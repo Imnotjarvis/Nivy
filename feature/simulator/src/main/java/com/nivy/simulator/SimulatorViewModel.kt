@@ -1,0 +1,296 @@
+package com.nivy.simulator
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewModelScope
+import com.nivy.base.threading.DispatchersProvider
+import com.nivy.base.time.TimeProvider
+import com.nivy.data.model.Simulation
+import com.nivy.data.model.SimulationId
+import com.nivy.data.model.SimulationItem
+import com.nivy.data.model.SimulationItemId
+import com.nivy.data.model.SimulationItemKind
+import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.SimulationRepository
+import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
+import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.navigation.SimulatorScreen
+import com.nivy.simulator.item.ItemDraft
+import com.nivy.simulator.item.ItemSheet
+import com.nivy.simulator.item.preview
+import com.nivy.simulator.usecase.MonthsAhead
+import com.nivy.simulator.usecase.SimulatorUseCase
+import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.R
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.YearMonth
+import java.util.UUID
+import javax.inject.Inject
+import kotlin.random.Random
+
+/**
+ * The simulator's page: the [simulation] shown among the [simulations], its [items], and once
+ * [ahead] is read, the [projection] over the [range]. [selectedMonth] is the month the month by
+ * month panel details, of the projection's months; null for the one under the most pressure.
+ * [sheet], [naming], [deleting] and [choosing] are the dialogs open.
+ */
+@Immutable
+data class SimulatorState(
+    val currency: String,
+    val simulations: ImmutableList<Simulation>,
+    val simulation: Simulation?,
+    val items: ImmutableList<PlanItem>,
+    val range: SimulatorRange,
+    val ahead: MonthsAhead?,
+    val projection: Projection?,
+    val selectedMonth: Int?,
+    val sheet: ItemSheet?,
+    val naming: Naming?,
+    val deleting: Boolean,
+    val choosing: Boolean,
+)
+
+/** The name dialog: a new simulation's, or the [simulation] renamed. */
+@Immutable
+data class Naming(val simulation: Simulation?)
+
+sealed interface SimulatorEvent {
+    data class SelectRange(val range: SimulatorRange) : SimulatorEvent
+    data class SelectMonth(val index: Int) : SimulatorEvent
+    data class SwitchItem(val item: SimulationItemId, val on: Boolean) : SimulatorEvent
+
+    // The simulations: the list to choose from, a new one, renaming and deleting the one shown.
+    data object Choose : SimulatorEvent
+    data class Show(val simulation: SimulationId) : SimulatorEvent
+    data object New : SimulatorEvent
+    data object Rename : SimulatorEvent
+    data class SaveName(val name: String) : SimulatorEvent
+    data object Delete : SimulatorEvent
+    data object ConfirmDelete : SimulatorEvent
+
+    // The add and edit sheet.
+    data object AddItem : SimulatorEvent
+    data class EditItem(val item: SimulationItemId) : SimulatorEvent
+    data class ChangeDraft(val draft: ItemDraft) : SimulatorEvent
+    data object SaveItem : SimulatorEvent
+    data object DeleteItem : SimulatorEvent
+
+    /** Closes whichever dialog is open. */
+    data object Dismiss : SimulatorEvent
+}
+
+/**
+ * The simulator: the simulation asked for, or the first, laid on the months ahead. A change to
+ * its items is saved at once, and the months worked out again with it.
+ */
+@Stable
+@HiltViewModel
+class SimulatorViewModel @Inject constructor(
+    private val simulatorUseCase: SimulatorUseCase,
+    private val simulationRepository: SimulationRepository,
+    private val currencyRepository: CurrencyRepository,
+    private val exchangeUseCase: ExchangeUseCase,
+    private val appPreferences: AppPreferences,
+    private val timeProvider: TimeProvider,
+    private val userWrites: UserWrites,
+    private val dispatchers: DispatchersProvider,
+) : ComposeViewModel<SimulatorState, SimulatorEvent>() {
+    private var currency by mutableStateOf("")
+    private var simulations by mutableStateOf<ImmutableList<Simulation>>(persistentListOf())
+    private var simulation by mutableStateOf<Simulation?>(null)
+    private var items by mutableStateOf<ImmutableList<PlanItem>>(persistentListOf())
+    private var range by mutableStateOf(SimulatorRange.OneYear)
+    private var ahead by mutableStateOf<MonthsAhead?>(null)
+    private var projection by mutableStateOf<Projection?>(null)
+    private var selectedMonth by mutableStateOf<Int?>(null)
+    private var sheet by mutableStateOf<ItemSheet?>(null)
+    private var naming by mutableStateOf<Naming?>(null)
+    private var deleting by mutableStateOf(false)
+    private var choosing by mutableStateOf(false)
+
+    // What one of the shown simulation's currency is in the base currency; null without a rate.
+    private var factor: Double? = 1.0
+    private var projectJob: Job? = null
+
+    @Composable
+    override fun uiState(): SimulatorState = SimulatorState(
+        currency = currency,
+        simulations = simulations,
+        simulation = simulation,
+        items = items,
+        range = range,
+        ahead = ahead,
+        projection = projection,
+        selectedMonth = selectedMonth,
+        sheet = sheet,
+        naming = naming,
+        deleting = deleting,
+        choosing = choosing,
+    )
+
+    fun start(screen: SimulatorScreen) {
+        viewModelScope.launch {
+            val base = currencyRepository.getBaseCurrency()
+            currency = base.code
+            show(screen.simulationId?.let(::SimulationId))
+            ahead = simulatorUseCase.monthsAhead(appPreferences.startDayOfMonth(), base)
+            project()
+        }
+    }
+
+    override fun onEvent(event: SimulatorEvent) {
+        when (event) {
+            is SimulatorEvent.SelectRange -> if (event.range != range) {
+                range = event.range
+                selectedMonth = null
+                project()
+            }
+            is SimulatorEvent.SelectMonth -> selectedMonth = event.index
+            is SimulatorEvent.SwitchItem -> switchItem(event.item, event.on)
+            SimulatorEvent.Choose -> choosing = true
+            is SimulatorEvent.Show -> {
+                choosing = false
+                viewModelScope.launch { show(event.simulation) }
+            }
+            SimulatorEvent.New -> {
+                choosing = false
+                naming = Naming(simulation = null)
+            }
+            SimulatorEvent.Rename -> naming = Naming(simulation)
+            is SimulatorEvent.SaveName -> saveName(event.name)
+            SimulatorEvent.Delete -> deleting = true
+            SimulatorEvent.ConfirmDelete -> deleteSimulation()
+            SimulatorEvent.AddItem -> openSheet(ItemDraft.new(firstMonth(), orderNum = nextItemOrder()))
+            is SimulatorEvent.EditItem ->
+                items.find { it.item.id == event.item }?.let { openSheet(ItemDraft.of(it.item)) }
+            is SimulatorEvent.ChangeDraft -> sheet = sheet?.let { openSheetState(event.draft) }
+            SimulatorEvent.SaveItem -> saveItem()
+            SimulatorEvent.DeleteItem -> deleteItem()
+            SimulatorEvent.Dismiss -> {
+                sheet = null
+                naming = null
+                deleting = false
+                choosing = false
+            }
+        }
+    }
+
+    // Shows the simulation with [id], or the first, and works the months out again with it.
+    private suspend fun show(id: SimulationId?) {
+        val all = simulationRepository.findAll()
+        simulations = all.toImmutableList()
+        val shown = all.find { it.id == id } ?: all.firstOrNull()
+        simulation = shown
+        factor = shown?.let { BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(currency)).factor(it.currency) }
+        selectedMonth = null
+        loadItems()
+    }
+
+    private suspend fun loadItems() {
+        val shown = simulation
+        val factor = factor
+        items = shown?.let { simulationRepository.findItems(it.id) }.orEmpty()
+            .map { item -> PlanItem(item, if (item.on && factor != null) whatIf(item.kind, factor) else null) }
+            .toImmutableList()
+        project()
+    }
+
+    // A newer projection replaces one still being worked out.
+    private fun project() {
+        val ahead = ahead ?: return
+        val plan = items.mapNotNull { it.whatIf }
+        val range = range
+        projectJob?.cancel()
+        projectJob = viewModelScope.launch {
+            // The same draws all day, so the savings' range holds still while the day's data does.
+            val random = Random(timeProvider.localDateNow().toEpochDay())
+            val projected = withContext(dispatchers.default) { project(ahead, plan, range, random) }
+            projection = projected
+            selectedMonth = selectedMonth?.takeIf { projected != null && it in projected.months.indices }
+        }
+    }
+
+    private fun switchItem(id: SimulationItemId, on: Boolean) {
+        val item = items.find { it.item.id == id }?.item ?: return
+        write { simulationRepository.saveItem(item.copy(on = on)) }
+    }
+
+    private fun openSheet(draft: ItemDraft) {
+        sheet = openSheetState(draft)
+    }
+
+    private fun openSheetState(draft: ItemDraft): ItemSheet =
+        ItemSheet(draft = draft, preview = preview(draft, items, ahead, factor), first = firstMonth())
+
+    private fun saveItem() {
+        val shown = simulation ?: return
+        val draft = sheet?.draft ?: return
+        val name = draft.name() ?: return
+        val kind: SimulationItemKind = draft.kind() ?: return
+        val item = SimulationItem(
+            id = draft.id ?: SimulationItemId(UUID.randomUUID()),
+            simulation = shown.id,
+            title = name,
+            on = draft.on,
+            kind = kind,
+            orderNum = draft.orderNum,
+        )
+        sheet = null
+        write { simulationRepository.saveItem(item) }
+    }
+
+    private fun deleteItem() {
+        val id = sheet?.draft?.id ?: return
+        sheet = null
+        write { simulationRepository.deleteItemById(id) }
+    }
+
+    private fun saveName(typed: String) {
+        val name = NotBlankTrimmedString.from(typed).getOrNull() ?: return
+        val renamed = naming?.simulation
+        naming = null
+        viewModelScope.launch {
+            val saved = renamed?.copy(name = name) ?: Simulation(
+                id = SimulationId(UUID.randomUUID()),
+                name = name,
+                currency = AssetCode.unsafe(currency),
+                orderNum = (simulations.maxOfOrNull { it.orderNum } ?: -1.0) + 1,
+            )
+            if (userWrites.run(R.string.msg_change_not_saved) { simulationRepository.save(saved) }) show(saved.id)
+        }
+    }
+
+    private fun deleteSimulation() {
+        val shown = simulation ?: return
+        deleting = false
+        viewModelScope.launch {
+            if (userWrites.run(R.string.msg_change_not_saved) { simulationRepository.deleteById(shown.id) }) show(null)
+        }
+    }
+
+    // Writes a change to the items, then reads them back and works the months out with them.
+    private fun write(change: suspend () -> Unit) {
+        viewModelScope.launch {
+            if (userWrites.run(R.string.msg_change_not_saved, change)) loadItems()
+        }
+    }
+
+    // The first month an item can fall in: the one after the current month.
+    private fun firstMonth() = ahead?.first ?: YearMonth.from(timeProvider.localDateNow()).plusMonths(1)
+
+    private fun nextItemOrder(): Double = (items.maxOfOrNull { it.item.orderNum } ?: -1.0) + 1
+}

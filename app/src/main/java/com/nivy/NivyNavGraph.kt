@@ -32,6 +32,7 @@ import com.nivy.navigation.PlannedPaymentsScreen
 import com.nivy.navigation.QuickAddsScreen
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.ReportScreen
+import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.TrendsScreen
 import com.nivy.navigation.Screen
 import com.nivy.navigation.SearchScreen
@@ -45,6 +46,7 @@ import com.nivy.quickadd.edit.EditQuickAddScreen
 import com.nivy.quickadd.list.QuickAddsScreen
 import com.nivy.reports.ReportScreen
 import com.nivy.reports.trends.TrendsScreen
+import com.nivy.simulator.SimulatorScreen
 import com.nivy.search.SearchScreen
 import com.nivy.settings.SettingsScreen
 import com.nivy.transaction.EditTransactionScreen
@@ -81,5 +83,6 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is CSVScreen -> CSVScreen(screen = screen)
         FeaturesScreen -> FeaturesScreenImpl()
         TrendsScreen -> TrendsScreen()
+        is SimulatorScreen -> SimulatorScreen(screen = screen)
     }
 }
