@@ -311,6 +311,53 @@
       "id": "9b9b9b9b-0000-4000-8000-000000000003"
     }
   ],
+  "simulations": [
+    {
+      "name": "First car",
+      "currency": "EUR",
+      "orderNum": 0.0,
+      "id": "5a5a5a5a-0000-4000-8000-000000000001"
+    }
+  ],
+  "simulationItems": [
+    {
+      "simulationId": "5a5a5a5a-0000-4000-8000-000000000001",
+      "title": "Car loan",
+      "enabled": true,
+      "kind": "financing",
+      "month": "2027-03",
+      "price": 15900.0,
+      "downPayment": 4900.0,
+      "payments": 60,
+      "rate": 0.0645,
+      "startCosts": 316.0,
+      "paymentCost": 3.5,
+      "finalPayment": 0.0,
+      "orderNum": 0.0,
+      "id": "5b5b5b5b-0000-4000-8000-000000000001"
+    },
+    {
+      "simulationId": "5a5a5a5a-0000-4000-8000-000000000001",
+      "title": "Car insurance",
+      "enabled": true,
+      "kind": "repeating",
+      "month": "2027-03",
+      "amount": 480.0,
+      "everyMonths": 12,
+      "orderNum": 1.0,
+      "id": "5b5b5b5b-0000-4000-8000-000000000002"
+    },
+    {
+      "simulationId": "5a5a5a5a-0000-4000-8000-000000000001",
+      "title": "Winter tyres",
+      "enabled": false,
+      "kind": "once",
+      "month": "2027-11",
+      "amount": 420.0,
+      "orderNum": 2.0,
+      "id": "5b5b5b5b-0000-4000-8000-000000000003"
+    }
+  ],
   "budgets": [
     {
       "name": "Food",

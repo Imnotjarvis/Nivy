@@ -53,6 +53,30 @@ class NivyRoomDatabaseMigrationTest {
     }
 
     @Test
+    fun migrate141to142_Simulations() {
+        helper.createDatabase(TestDb, 141).close()
+
+        // Two new tables: Room adds them, and checks the schema.
+        val newDb = helper.runMigrationsAndValidate(TestDb, 142, true)
+
+        val simulation = UUID.randomUUID()
+        newDb.execSQL(
+            "INSERT INTO simulations (name, currency, orderNum, id) VALUES ('First car', 'EUR', 0.0, '$simulation')"
+        )
+        newDb.execSQL(
+            "INSERT INTO simulation_items (simulationId, title, enabled, kind, month, amount, income, orderNum, " +
+                "id) VALUES ('$simulation', 'Winter tyres', 1, 'once', '2027-11', 420.0, 0, 0.0, " +
+                "'${UUID.randomUUID()}')"
+        )
+        newDb.query("SELECT everyMonths, price FROM simulation_items").use {
+            it.moveToFirst()
+            it.isNull(0) shouldBe true
+            it.isNull(1) shouldBe true
+        }
+        newDb.close()
+    }
+
+    @Test
     fun migrate140to141_PaymentNotificationTablesGo() {
         helper.createDatabase(TestDb, 140).apply {
             execSQL(
