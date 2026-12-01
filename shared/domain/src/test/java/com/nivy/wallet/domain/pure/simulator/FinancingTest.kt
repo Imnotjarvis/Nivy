@@ -1,0 +1,116 @@
+package com.nivy.wallet.domain.pure.simulator
+
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.Test
+import kotlin.math.pow
+
+/** A financing's numbers, as an offer states them and as the simulator works them out. */
+class FinancingTest {
+    @Test
+    fun `the payment comes from the TAN, a twelfth of it a month, rounded to the cent`() {
+        // given 11,000 borrowed for a 15,900 car, over 60 months at 6.45%
+
+        // then the payment, and what leaves each month with its 3.50 cost
+        FirstCar.borrowed shouldBe (11_000.0 plusOrMinus Cent)
+        FirstCar.payment shouldBe 214.97
+        FirstCar.monthly shouldBe 218.47
+    }
+
+    @Test
+    fun `the totals are the interest, the costs, and what's paid in all`() {
+        // the payments pay back 1,898.20 more than borrowed; 316.00 at the start and 3.50 a payment
+        FirstCar.interest shouldBe (1_898.20 plusOrMinus Cent)
+        FirstCar.costs shouldBe (526.0 plusOrMinus Cent)
+        FirstCar.total shouldBe (13_424.20 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `the TAEG counts every cost, so it's above the TAN`() {
+        FirstCar.effectiveRate.shouldNotBeNull() shouldBe (0.086861 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `without costs, the TAEG is the TAN compounded monthly`() {
+        // given
+        val plain = FirstCar.copy(startCosts = 0.0, paymentCost = 0.0)
+
+        // then
+        plain.effectiveRate.shouldNotBeNull() shouldBe ((1 + 0.0645 / 12).pow(12) - 1 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `a final payment, a month after the last, lowers the monthly ones`() {
+        // given 35 payments, then 6,500 in the 36th month
+        val withFinal = FirstCar.copy(payments = 35, finalPayment = 6_500.0)
+
+        // then
+        withFinal.payment shouldBe 177.23
+        withFinal.monthly shouldBe 180.73
+        withFinal.interest shouldBe (1_703.05 plusOrMinus Cent)
+        withFinal.costs shouldBe (438.50 plusOrMinus Cent)
+        withFinal.total shouldBe (13_141.55 plusOrMinus Cent)
+        withFinal.effectiveRate.shouldNotBeNull() shouldBe (0.085701 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `at no interest the amount is split evenly, and a cost for each payment still makes a TAEG`() {
+        // given a phone in 10 payments at 0%, 1.50 for each
+        val phone = Financing(price = 1_200.0, downPayment = 0.0, payments = 10, rate = 0.0, paymentCost = 1.5)
+
+        // then
+        phone.payment shouldBe 120.0
+        phone.interest shouldBe (0.0 plusOrMinus Cent)
+        phone.effectiveRate.shouldNotBeNull() shouldBe (0.027522 plusOrMinus Rate)
+        phone.copy(paymentCost = 0.0).effectiveRate.shouldNotBeNull() shouldBe (0.0 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `the TAN is worked back from the payment an offer states`() {
+        nominalRate(borrowed = 11_000.0, payments = 60, payment = 214.97)
+            .shouldNotBeNull() shouldBe (0.0645 plusOrMinus 0.0001)
+        nominalRate(borrowed = 11_000.0, payments = 35, payment = 177.23, finalPayment = 6_500.0)
+            .shouldNotBeNull() shouldBe (0.0645 plusOrMinus 0.0001)
+        nominalRate(borrowed = 1_200.0, payments = 10, payment = 120.0)
+            .shouldNotBeNull() shouldBe (0.0 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `payments that don't pay back what's borrowed have no rate`() {
+        nominalRate(borrowed = 1_200.0, payments = 10, payment = 100.0).shouldBeNull()
+    }
+
+    @Test
+    fun `at the effective rate, the payments discounted are worth what was received`() {
+        // given 1,000 received, then 12 monthly payments of 90
+        val flows = (1..12).map { it to 90.0 }
+
+        // when
+        val rate = effectiveRate(received = 1_000.0, flows = flows).shouldNotBeNull()
+
+        // then
+        rate shouldBe (0.154489 plusOrMinus Rate)
+        flows.sumOf { (month, amount) -> amount / (1 + rate).pow(month / 12.0) } shouldBe (1_000.0 plusOrMinus 1e-6)
+    }
+
+    @Test
+    fun `nothing to pay back has no effective rate`() {
+        effectiveRate(received = 1_000.0, flows = emptyList()).shouldBeNull()
+    }
+
+    private companion object {
+        const val Cent = 0.005
+        const val Rate = 0.000_001
+
+        val FirstCar = Financing(
+            price = 15_900.0,
+            downPayment = 4_900.0,
+            payments = 60,
+            rate = 0.0645,
+            startCosts = 316.0,
+            paymentCost = 3.5,
+        )
+    }
+}
