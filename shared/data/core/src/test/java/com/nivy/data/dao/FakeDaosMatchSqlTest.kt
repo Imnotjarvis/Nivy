@@ -8,6 +8,7 @@ import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeQuickAddDao
+import com.nivy.data.db.dao.fake.FakeSimulationDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
@@ -16,6 +17,8 @@ import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
+import com.nivy.data.db.entity.SimulationEntity
+import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -201,6 +204,45 @@ class FakeDaosMatchSqlTest {
 
         dao.findAll() shouldBe listOf(other)
     }
+
+    @Test
+    fun `simulations and each one's items come in their order, smallest first, as ORDER BY does`() = runTest {
+        val dao = FakeSimulationDao()
+        val later = SimulationEntity(name = "Holiday", currency = "EUR", orderNum = 2.0)
+        val car = SimulationEntity(name = "First car", currency = "EUR", orderNum = 1.0)
+        dao.saveMany(listOf(later, car))
+        val fuel = simulationItem(car.id, orderNum = 2.0)
+        val loan = simulationItem(car.id, orderNum = 1.0)
+        val flights = simulationItem(later.id, orderNum = 0.0)
+        dao.saveItems(listOf(fuel, loan, flights))
+
+        dao.findAll() shouldBe listOf(car, later)
+        dao.findItems(car.id) shouldBe listOf(loan, fuel)
+        dao.findAllItems() shouldBe listOf(flights, loan, fuel)
+    }
+
+    @Test
+    fun `deleting a simulation's items leaves the other simulations' items`() = runTest {
+        val dao = FakeSimulationDao()
+        val car = UUID.randomUUID()
+        val other = simulationItem(UUID.randomUUID())
+        dao.saveItems(listOf(simulationItem(car), simulationItem(car), other))
+
+        dao.deleteItemsOf(car)
+
+        dao.findAllItems() shouldBe listOf(other)
+    }
+
+    private fun simulationItem(simulationId: UUID, orderNum: Double = 0.0) = SimulationItemEntity(
+        simulationId = simulationId,
+        title = "Fuel",
+        enabled = true,
+        kind = SimulationItemEntity.Repeating,
+        month = "2027-03",
+        amount = 60.0,
+        everyMonths = 1,
+        orderNum = orderNum,
+    )
 
     private fun quickAdd(accountId: UUID, toAccountId: UUID? = null, orderNum: Double = 0.0) = QuickAddEntity(
         type = if (toAccountId != null) TransactionType.TRANSFER else TransactionType.EXPENSE,

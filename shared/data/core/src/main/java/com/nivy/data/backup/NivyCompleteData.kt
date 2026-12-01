@@ -11,6 +11,8 @@ import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
+import com.nivy.data.db.entity.SimulationEntity
+import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -52,6 +54,10 @@ data class NivyCompleteData(
     val exchangeRates: List<ExchangeRateEntity> = emptyList(),
     @SerialName("quickAdds")
     val quickAdds: List<QuickAddEntity> = emptyList(),
+    @SerialName("simulations")
+    val simulations: List<SimulationEntity> = emptyList(),
+    @SerialName("simulationItems")
+    val simulationItems: List<SimulationItemEntity> = emptyList(),
 )
 
 /**

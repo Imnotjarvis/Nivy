@@ -26,6 +26,8 @@ import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
+import com.nivy.data.db.entity.SimulationEntity
+import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -42,6 +44,7 @@ import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
+import com.nivy.data.repository.SimulationRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.fake.fakeRepositoryMemoFactory
@@ -54,6 +57,7 @@ import com.nivy.data.repository.mapper.ExchangeRateMapper
 import com.nivy.data.repository.mapper.LoanMapper
 import com.nivy.data.repository.mapper.PlannedPaymentRuleMapper
 import com.nivy.data.repository.mapper.QuickAddMapper
+import com.nivy.data.repository.mapper.SimulationMapper
 import com.nivy.data.repository.mapper.TagMapper
 import com.nivy.data.repository.mapper.TransactionMapper
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -172,6 +176,13 @@ class DeleteAllDataTest {
                 mapper = QuickAddMapper(),
                 dispatchersProvider = dispatchers,
             ),
+            simulationRepository = SimulationRepository(
+                simulationDao = db.simulationDao,
+                writeSimulationDao = db.writeSimulationDao,
+                mapper = SimulationMapper(),
+                databaseTransaction = databaseTransaction,
+                dispatchersProvider = dispatchers,
+            ),
         )
     }
 
@@ -209,6 +220,8 @@ class DeleteAllDataTest {
         db.accountValueDao.findAll(),
         db.exchangeRatesDao.findAll().first(),
         db.quickAddDao.findAll(),
+        db.simulationDao.findAll(),
+        db.simulationDao.findAllItems(),
     )
 
     private suspend fun fillEveryTable() {
@@ -276,5 +289,17 @@ class DeleteAllDataTest {
         )
         db.writeExchangeRatesDao.save(ExchangeRateEntity(baseCurrency = "EUR", currency = "USD", rate = 1.08))
         db.writeQuickAddDao.save(QuickAddEntity(type = TransactionType.EXPENSE, accountId = account.id, amount = 2.2))
+        val simulation = SimulationEntity(name = "First car", currency = "EUR")
+        db.writeSimulationDao.save(simulation)
+        db.writeSimulationDao.saveItem(
+            SimulationItemEntity(
+                simulationId = simulation.id,
+                title = "Winter tyres",
+                enabled = true,
+                kind = SimulationItemEntity.Once,
+                month = "2027-11",
+                amount = 420.0,
+            )
+        )
     }
 }

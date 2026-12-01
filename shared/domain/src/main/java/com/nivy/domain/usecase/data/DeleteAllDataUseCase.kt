@@ -17,6 +17,7 @@ import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
+import com.nivy.data.repository.SimulationRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import kotlinx.coroutines.withContext
@@ -39,6 +40,7 @@ class DeleteAllDataUseCase @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val loanRepository: LoanRepository,
     private val quickAddRepository: QuickAddRepository,
+    private val simulationRepository: SimulationRepository,
 ) {
     suspend operator fun invoke() {
         withContext(dispatchers.io) {
@@ -56,6 +58,7 @@ class DeleteAllDataUseCase @Inject constructor(
                 budgetRepository.deleteAll()
                 loanRepository.deleteAll()
                 quickAddRepository.deleteAll()
+                simulationRepository.deleteAll()
             }
             // also forgets the settings in AppPreferences, but not that the old ones were copied:
             // they aren't to come back

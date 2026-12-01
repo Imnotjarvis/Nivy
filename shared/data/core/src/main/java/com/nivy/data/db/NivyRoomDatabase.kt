@@ -19,6 +19,7 @@ import com.nivy.data.db.dao.read.LoanDao
 import com.nivy.data.db.dao.read.LoanRecordDao
 import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
 import com.nivy.data.db.dao.read.QuickAddDao
+import com.nivy.data.db.dao.read.SimulationDao
 import com.nivy.data.db.dao.read.TagAssociationDao
 import com.nivy.data.db.dao.read.TagDao
 import com.nivy.data.db.dao.read.TransactionDao
@@ -32,6 +33,7 @@ import com.nivy.data.db.dao.write.WriteLoanDao
 import com.nivy.data.db.dao.write.WriteLoanRecordDao
 import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
 import com.nivy.data.db.dao.write.WriteQuickAddDao
+import com.nivy.data.db.dao.write.WriteSimulationDao
 import com.nivy.data.db.dao.write.WriteTagAssociationDao
 import com.nivy.data.db.dao.write.WriteTagDao
 import com.nivy.data.db.dao.write.WriteTransactionDao
@@ -45,6 +47,8 @@ import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
+import com.nivy.data.db.entity.SimulationEntity
+import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -81,6 +85,7 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         PlannedPaymentRuleEntity::class, ExchangeRateEntity::class, BudgetEntity::class,
         LoanEntity::class, LoanRecordEntity::class, TagEntity::class, TagAssociationEntity::class,
         CreditCardEntity::class, AccountValueEntity::class, QuickAddEntity::class,
+        SimulationEntity::class, SimulationItemEntity::class,
     ],
     autoMigrations = [
         AutoMigration(
@@ -104,8 +109,10 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 139, to = 140),
         // 141: those two tables go again; payment notifications wait on their own branch.
         AutoMigration(from = 140, to = 141, spec = NivyRoomDatabase.DropPaymentNotifications::class),
+        // 142: simulations, the expenses and incomes tried on the months ahead.
+        AutoMigration(from = 141, to = 142),
     ],
-    version = 141,
+    version = 142,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
@@ -123,6 +130,7 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val creditCardDao: CreditCardDao
     abstract val accountValueDao: AccountValueDao
     abstract val quickAddDao: QuickAddDao
+    abstract val simulationDao: SimulationDao
 
     abstract val writeAccountDao: WriteAccountDao
     abstract val writeTransactionDao: WriteTransactionDao
@@ -137,6 +145,7 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val writeCreditCardDao: WriteCreditCardDao
     abstract val writeAccountValueDao: WriteAccountValueDao
     abstract val writeQuickAddDao: WriteQuickAddDao
+    abstract val writeSimulationDao: WriteSimulationDao
 
     companion object {
         const val DB_NAME = "ivywallet.db"

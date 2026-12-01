@@ -12,6 +12,7 @@ import com.nivy.data.db.dao.read.LoanDao
 import com.nivy.data.db.dao.read.LoanRecordDao
 import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
 import com.nivy.data.db.dao.read.QuickAddDao
+import com.nivy.data.db.dao.read.SimulationDao
 import com.nivy.data.db.dao.read.TagAssociationDao
 import com.nivy.data.db.dao.read.TagDao
 import com.nivy.data.db.dao.read.TransactionDao
@@ -25,6 +26,7 @@ import com.nivy.data.db.dao.write.WriteLoanDao
 import com.nivy.data.db.dao.write.WriteLoanRecordDao
 import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
 import com.nivy.data.db.dao.write.WriteQuickAddDao
+import com.nivy.data.db.dao.write.WriteSimulationDao
 import com.nivy.data.db.dao.write.WriteTagAssociationDao
 import com.nivy.data.db.dao.write.WriteTagDao
 import com.nivy.data.db.dao.write.WriteTransactionDao
@@ -87,6 +89,11 @@ object RoomDbModule {
     @Provides
     fun provideQuickAddDao(db: NivyRoomDatabase): QuickAddDao {
         return db.quickAddDao
+    }
+
+    @Provides
+    fun provideSimulationDao(db: NivyRoomDatabase): SimulationDao {
+        return db.simulationDao
     }
 
     @Provides
@@ -154,6 +161,11 @@ object RoomDbModule {
     @Provides
     fun provideWriteQuickAddDao(db: NivyRoomDatabase): WriteQuickAddDao {
         return db.writeQuickAddDao
+    }
+
+    @Provides
+    fun provideWriteSimulationDao(db: NivyRoomDatabase): WriteSimulationDao {
+        return db.writeSimulationDao
     }
 
     @Provides

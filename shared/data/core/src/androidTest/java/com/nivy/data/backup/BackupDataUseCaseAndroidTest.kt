@@ -82,6 +82,8 @@ class BackupDataUseCaseAndroidTest {
             exchangeRatesWriter = db.writeExchangeRatesDao,
             quickAddDao = db.quickAddDao,
             quickAddWriter = db.writeQuickAddDao,
+            simulationDao = db.simulationDao,
+            simulationWriter = db.writeSimulationDao,
             transaction = DatabaseTransaction(db, DataObserver()),
         )
     }
@@ -137,6 +139,8 @@ class BackupDataUseCaseAndroidTest {
         accountValues = db.accountValueDao.findAll(),
         exchangeRates = db.exchangeRatesDao.findAllManuallyOverridden(),
         quickAdds = db.quickAddDao.findAll(),
+        simulations = db.simulationDao.findAll(),
+        simulationItems = db.simulationDao.findAllItems(),
     ).tables()
 
     private suspend fun shouldHaveTheBackupsSettingsAndBalances() {
@@ -240,6 +244,8 @@ private fun NivyCompleteData.tables() = NivyCompleteData(
     accountValues = accountValues.sortedBy { it.id },
     exchangeRates = exchangeRates.sortedBy { "${it.baseCurrency} ${it.currency}" },
     quickAdds = quickAdds.sortedBy { it.id },
+    simulations = simulations.sortedBy { it.id },
+    simulationItems = simulationItems.sortedBy { it.id },
 )
 
 private val Far: Instant = Instant.parse("3000-01-01T00:00:00Z")

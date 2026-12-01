@@ -19,12 +19,15 @@ import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeQuickAddDao
+import com.nivy.data.db.dao.fake.FakeSimulationDao
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import com.nivy.data.db.entity.AccountEntity
 import com.nivy.data.db.entity.AccountValueEntity
 import com.nivy.data.db.entity.CreditCardEntity
+import com.nivy.data.db.entity.SimulationEntity
+import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
@@ -84,6 +87,7 @@ class BackupDataUseCaseTest {
         accountValueDao: FakeAccountValueDao = FakeAccountValueDao(),
         exchangeRatesDao: FakeExchangeRatesDao = FakeExchangeRatesDao(),
         quickAddDao: FakeQuickAddDao = FakeQuickAddDao(),
+        simulationDao: FakeSimulationDao = FakeSimulationDao(),
         fileSystem: FileSystem = mockk(relaxed = true),
         json: Json = this.json,
     ): BackupDataUseCase {
@@ -121,6 +125,8 @@ class BackupDataUseCaseTest {
             exchangeRatesWriter = exchangeRatesDao,
             quickAddDao = quickAddDao,
             quickAddWriter = quickAddDao,
+            simulationDao = simulationDao,
+            simulationWriter = simulationDao,
             transaction = FakeDatabaseTransaction(),
         )
     }
@@ -272,6 +278,7 @@ class BackupDataUseCaseTest {
         private val accountValues = FakeAccountValueDao()
         private val exchangeRates = FakeExchangeRatesDao()
         private val quickAdds = FakeQuickAddDao()
+        private val simulations = FakeSimulationDao()
         val preferences = AppPreferences(InMemoryPreferencesDataStore())
         val backup = newBackupDataUseCase(
             accountDao = accounts,
@@ -288,6 +295,7 @@ class BackupDataUseCaseTest {
             accountValueDao = accountValues,
             exchangeRatesDao = exchangeRates,
             quickAddDao = quickAdds,
+            simulationDao = simulations,
         )
 
         suspend fun tables() = NivyCompleteData(
@@ -304,6 +312,8 @@ class BackupDataUseCaseTest {
             accountValues = accountValues.findAll(),
             exchangeRates = exchangeRates.findAllManuallyOverridden(),
             quickAdds = quickAdds.findAll(),
+            simulations = simulations.findAll(),
+            simulationItems = simulations.findAllItems(),
         ).tables()
 
         suspend fun balance(account: String) =
@@ -465,6 +475,49 @@ class BackupDataUseCaseTest {
 
         // then
         restoredValues.findAll() shouldBe listOf(value)
+    }
+
+    @Test
+    fun `a backup keeps the simulations and what they add, switched on or off`() = runTest {
+        // given a simulation with a financing, switched on, and a one-off, switched off
+        val simulationDao = FakeSimulationDao()
+        val car = SimulationEntity(name = "First car", currency = "EUR", id = UUID.randomUUID())
+        val loan = SimulationItemEntity(
+            simulationId = car.id,
+            title = "Car loan",
+            enabled = true,
+            kind = SimulationItemEntity.Financing,
+            month = "2027-03",
+            price = 15_900.0,
+            downPayment = 4_900.0,
+            payments = 60,
+            rate = 0.0645,
+            startCosts = 316.0,
+            paymentCost = 3.5,
+            finalPayment = 0.0,
+            id = UUID.randomUUID(),
+        )
+        val tyres = SimulationItemEntity(
+            simulationId = car.id,
+            title = "Winter tyres",
+            enabled = false,
+            kind = SimulationItemEntity.Once,
+            month = "2027-11",
+            amount = 420.0,
+            orderNum = 1.0,
+            id = UUID.randomUUID(),
+        )
+        simulationDao.save(car)
+        simulationDao.saveItems(listOf(loan, tyres))
+        val backup = newBackupDataUseCase(simulationDao = simulationDao).generateJsonBackup()
+
+        // when
+        val restored = FakeSimulationDao()
+        newBackupDataUseCase(simulationDao = restored).importJson(backup)
+
+        // then
+        restored.findAll() shouldBe listOf(car)
+        restored.findAllItems() shouldBe listOf(loan, tyres)
     }
 
     @Test
@@ -774,6 +827,8 @@ private fun NivyCompleteData.tables() = NivyCompleteData(
     accountValues = accountValues.sortedBy { it.id },
     exchangeRates = exchangeRates.sortedBy { "${it.baseCurrency} ${it.currency}" },
     quickAdds = quickAdds.sortedBy { it.id },
+    simulations = simulations.sortedBy { it.id },
+    simulationItems = simulationItems.sortedBy { it.id },
 )
 
 /**
