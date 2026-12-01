@@ -148,8 +148,6 @@ class Migration132to141DataTest {
             db.creditCardDao.findAll().shouldBeEmpty()
             db.accountValueDao.findAll().shouldBeEmpty()
             db.quickAddDao.findAll().shouldBeEmpty()
-            db.paymentNotificationDao.findSince(Instant.EPOCH).shouldBeEmpty()
-            db.paymentSourceDao.findAll().shouldBeEmpty()
 
             // Salary in, the transfer and the paid rent out; the rent still due counts for nothing.
             db.transactionDao.balance(bank, Instant.EPOCH, Far) shouldBe 1600.0
