@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -254,6 +255,7 @@ private fun NoSimulation(onNew: () -> Unit) {
 // Where the savings chart marks a loan paid off: the first financing whose last payment falls
 // within the range, the month after it.
 @Composable
+@ReadOnlyComposable
 private fun paidOffGuide(state: SimulatorState, projection: Projection): Pair<Int, String>? {
     val months = projection.months.map { it.month }
     return state.items.filter { it.whatIf != null }.firstNotNullOfOrNull { plan ->

@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,6 +132,7 @@ private fun Rules(rules: List<PlannedPaymentRule>, currency: String) {
 
 // When a planned payment falls: once in a month, or every so often from a month, to another.
 @Composable
+@ReadOnlyComposable
 private fun schedule(rule: PlannedPaymentRule): String {
     val converter = LocalTimeConverter.current
     fun month(instant: Instant) = with(converter) { YearMonth.from(instant.toLocalDate()) }

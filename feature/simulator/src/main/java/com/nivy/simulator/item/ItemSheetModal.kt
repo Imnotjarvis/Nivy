@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -565,6 +566,7 @@ private fun BoxWithConstraintsScope.FieldDialogs(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun fieldLabel(field: Field): String = stringResource(
     when (field) {
         Field.Amount -> R.string.simulator_amount
@@ -734,6 +736,7 @@ internal fun BoxWithConstraintsScope.EveryModal(
 }
 
 @Composable
+@ReadOnlyComposable
 private fun everyOption(months: Int): String = when (months) {
     1 -> stringResource(R.string.simulator_option_month)
     MonthsPerYear -> stringResource(R.string.simulator_option_year)

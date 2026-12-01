@@ -1,9 +1,9 @@
 package com.nivy.simulator
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.expenseRed
@@ -63,6 +63,7 @@ internal fun pressureName(pressure: Pressure): String = stringResource(
 
 /** A pressure's color: green when low, orange when moderate, red when high, readable on [background]. */
 @Composable
+@ReadOnlyComposable
 internal fun pressureColor(pressure: Pressure, background: Color = MaterialTheme.colorScheme.background): Color =
     when (pressure) {
         Pressure.Low -> incomeGreen(background)
