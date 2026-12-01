@@ -18,10 +18,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.data.model.SimulationId
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.GroupTitle
@@ -38,8 +40,9 @@ import java.time.format.TextStyle
 import kotlin.math.abs
 
 /**
- * The trends under the net worth: the net worth, money in and out, spending, habits and records,
- * a group each. Tapping or dragging across a chart picks the month every chart marks.
+ * The trends under the net worth: the net worth, with the saved [simulations] once read, money in
+ * and out, spending, habits and records, a group each. Tapping or dragging across a chart picks
+ * the month every chart marks.
  */
 @Composable
 internal fun ColumnScope.TrendsSections(
@@ -47,7 +50,9 @@ internal fun ColumnScope.TrendsSections(
     range: TrendsRange,
     selected: Int,
     currency: String,
+    simulations: List<SimulationSummary>?,
     onSelect: (Int) -> Unit,
+    onOpenSimulator: (SimulationId?) -> Unit,
 ) {
     val months = detail.months
     val axis = monthAxis(months.map { it.period })
@@ -55,6 +60,10 @@ internal fun ColumnScope.TrendsSections(
 
     GroupTitle(stringResource(R.string.net_worth))
     NetWorthPanel(detail, range, selected, currency, onSelect)
+    if (simulations != null) {
+        Spacer(Modifier.height(16.dp))
+        WhatIfPanel(simulations, currency, onOpenSimulator)
+    }
     if (detail.accounts.isNotEmpty() && months.size > 1) {
         Spacer(Modifier.height(16.dp))
         AccountsPanel(detail.accounts, axis, selected, onSelect)

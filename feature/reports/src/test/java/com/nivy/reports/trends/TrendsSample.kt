@@ -7,15 +7,19 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
+import com.nivy.data.model.SimulationId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.ConsumerPrices
 import com.nivy.design.system.colors.Palette
+import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewCategory
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -175,7 +179,21 @@ internal object TrendsSample {
     }
 
     /** A year of trends, July marked, as a tap on its slot leaves it. */
-    val State = TrendsState(baseCurrency = "EUR", range = TrendsRange.Year, detail = Detail, selectedIndex = 7)
+    val State = TrendsState(
+        baseCurrency = "EUR",
+        range = TrendsRange.Year,
+        detail = Detail,
+        selectedIndex = 7,
+        // The simulator's first car: its down payment in March, then its payments and fuel.
+        simulations = persistentListOf(
+            SimulationSummary(
+                id = SimulationId(UUID(1L, 1L)),
+                name = "First car",
+                pressure = Pressure.Moderate,
+                yearChange = -7_983.76,
+            ),
+        ),
+    )
 
     private fun spend(
         day: LocalDate,

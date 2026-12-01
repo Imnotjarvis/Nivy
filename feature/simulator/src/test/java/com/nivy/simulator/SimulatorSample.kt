@@ -1,12 +1,16 @@
 package com.nivy.simulator
 
+import com.nivy.base.model.AccountType
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.model.Account
+import com.nivy.data.model.AccountId
 import com.nivy.data.model.Simulation
 import com.nivy.data.model.SimulationId
 import com.nivy.data.model.SimulationItem
 import com.nivy.data.model.SimulationItemId
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -14,14 +18,19 @@ import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.item.ItemSheet
 import com.nivy.simulator.item.preview
+import com.nivy.simulator.plan.PlanSheet
 import com.nivy.simulator.usecase.MonthsAhead
+import com.nivy.simulator.usecase.PlanTitles
+import com.nivy.simulator.usecase.plannedPayments
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
 import com.nivy.wallet.domain.pure.simulator.usualMonths
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.random.Random
 
@@ -104,6 +113,7 @@ internal object SimulatorSample {
         simulation: Simulation? = Car,
         choosing: Boolean = false,
         naming: Naming? = null,
+        plan: PlanSheet? = null,
     ): SimulatorState {
         val plans = items.map { PlanItem(it, if (it.on) whatIf(it.kind, 1.0) else null) }
         return SimulatorState(
@@ -119,8 +129,43 @@ internal object SimulatorSample {
             naming = naming,
             deleting = false,
             choosing = choosing,
+            plan = plan,
         )
     }
+
+    private val Bank = account("Bank", UUID(7L, 1L), 0xFF5C3DF5.toInt())
+    private val Card = account("Card", UUID(7L, 2L), 0xFF12B886.toInt())
+
+    /** Adding the first car as planned payments, paid from the bank account. */
+    fun plan(): PlanSheet = PlanSheet(
+        accounts = persistentListOf(Bank, Card),
+        account = Bank,
+        rules = plannedPayments(
+            items = Items.filter { it.on },
+            account = Bank.id,
+            factor = 1.0,
+            startDayOfMonth = 1,
+            titles = PlanTitles(
+                downPayment = { "$it, down payment" },
+                startCosts = { "$it, costs at the start" },
+                finalPayment = { "$it, final payment" },
+            ),
+            at = { it.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC) },
+        ).toImmutableList(),
+        noRate = false,
+    )
+
+    private fun account(name: String, id: UUID, color: Int) = Account(
+        id = AccountId(id),
+        name = NotBlankTrimmedString.unsafe(name),
+        asset = AssetCode.EUR,
+        color = ColorInt(color),
+        icon = null,
+        includeInBalance = true,
+        type = AccountType.BANK,
+        archived = false,
+        orderNum = 0.0,
+    )
 
     /** The add sheet with [draft], set against the first car's items. */
     fun sheet(draft: ItemDraft): ItemSheet {

@@ -1,13 +1,17 @@
 package com.nivy.reports.trends
 
+import com.nivy.data.model.SimulationId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.ConsumerPricesRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.domain.usecase.simulator.SimulationSummaries
+import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.simulator.Pressure
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -15,6 +19,7 @@ import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
+import java.util.UUID
 
 class TrendsViewModelTest {
     // The ranges asked for, in order.
@@ -37,6 +42,7 @@ class TrendsViewModelTest {
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } answers { base } },
         appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
         consumerPricesRepository = consumerPrices,
+        simulationSummaries = mockk<SimulationSummaries> { coEvery { summaries() } returns listOf(FirstCar) },
     )
 
     @Test
@@ -46,6 +52,13 @@ class TrendsViewModelTest {
             detail?.months?.size shouldBe 12
             selectedIndex shouldBe 11
             baseCurrency shouldBe "EUR"
+        }
+    }
+
+    @Test
+    fun `the saved simulations are read with the trends`() {
+        viewModel.runTest {
+            simulations shouldBe listOf(FirstCar)
         }
     }
 
@@ -118,5 +131,11 @@ class TrendsViewModelTest {
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")
+        val FirstCar = SimulationSummary(
+            id = SimulationId(UUID(1L, 1L)),
+            name = "First car",
+            pressure = Pressure.Moderate,
+            yearChange = -7_983.76,
+        )
     }
 }

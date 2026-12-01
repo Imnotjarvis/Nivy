@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
@@ -84,7 +85,9 @@ internal fun TrendsUi(
                 range = state.range,
                 selected = state.selectedIndex.coerceIn(0, detail.months.lastIndex),
                 currency = state.baseCurrency,
+                simulations = state.simulations,
                 onSelect = { onEvent(TrendsEvent.SelectMonth(it)) },
+                onOpenSimulator = { nav.navigateTo(SimulatorScreen(it?.value)) },
             )
         }
 
