@@ -186,3 +186,6 @@ data object ExchangeRatesScreen : Screen {
 data object FeaturesScreen : Screen
 
 data object TrendsScreen : Screen
+
+/** The simulator: expenses and incomes tried on the months ahead, [simulationId] shown, or the first. */
+data class SimulatorScreen(val simulationId: UUID? = null) : Screen
