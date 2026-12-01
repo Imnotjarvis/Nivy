@@ -36,8 +36,7 @@ class NotificationService @Inject constructor(
 
     fun showNotification(
         notification: NotificationCompat.Builder,
-        notificationId: Int,
-        tag: String? = null
+        notificationId: Int
     ) {
         try {
             val notificationManager =
@@ -47,7 +46,7 @@ class NotificationService @Inject constructor(
             val channel = (notification as NivyNotification).nivyChannel.create(context)
 
             notificationManager.createNotificationChannel(channel)
-            notificationManager.notify(tag, notificationId, notification.build())
+            notificationManager.notify(notificationId, notification.build())
         } catch (e: SecurityException) {
             // Some devices refuse to post without the notification permission.
             Timber.e(e)
