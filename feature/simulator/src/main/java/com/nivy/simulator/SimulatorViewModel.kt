@@ -7,16 +7,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.Toaster
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
+import com.nivy.data.model.Account
 import com.nivy.data.model.Simulation
 import com.nivy.data.model.SimulationId
 import com.nivy.data.model.SimulationItem
 import com.nivy.data.model.SimulationItemId
 import com.nivy.data.model.SimulationItemKind
+import com.nivy.data.model.pickable
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.SimulationRepository
 import com.nivy.domain.UserWrites
@@ -26,10 +30,14 @@ import com.nivy.navigation.SimulatorScreen
 import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.item.ItemSheet
 import com.nivy.simulator.item.preview
+import com.nivy.simulator.plan.PlanSheet
+import com.nivy.simulator.usecase.AddAsPlannedPaymentsUseCase
 import com.nivy.simulator.usecase.MonthsAhead
 import com.nivy.simulator.usecase.SimulatorUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.domain.logic.AccountCreator
+import com.nivy.wallet.domain.logic.model.CreateAccountData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -46,7 +54,7 @@ import kotlin.random.Random
  * The simulator's page: the [simulation] shown among the [simulations], its [items], and once
  * [ahead] is read, the [projection] over the [range]. [selectedMonth] is the month the month by
  * month panel details, of the projection's months; null for the one under the most pressure.
- * [sheet], [naming], [deleting] and [choosing] are the dialogs open.
+ * [sheet], [naming], [deleting], [choosing] and [plan] are the dialogs open.
  */
 @Immutable
 data class SimulatorState(
@@ -62,6 +70,7 @@ data class SimulatorState(
     val naming: Naming?,
     val deleting: Boolean,
     val choosing: Boolean,
+    val plan: PlanSheet?,
 )
 
 /** The name dialog: a new simulation's, or the [simulation] renamed. */
@@ -89,24 +98,35 @@ sealed interface SimulatorEvent {
     data object SaveItem : SimulatorEvent
     data object DeleteItem : SimulatorEvent
 
+    // Adding the simulation as planned payments, from or into an account, a new one too.
+    data object OpenPlan : SimulatorEvent
+    data class PlanAccount(val account: Account) : SimulatorEvent
+    data class CreateAccount(val data: CreateAccountData) : SimulatorEvent
+    data object ConfirmPlan : SimulatorEvent
+
     /** Closes whichever dialog is open. */
     data object Dismiss : SimulatorEvent
 }
 
 /**
  * The simulator: the simulation asked for, or the first, laid on the months ahead. A change to
- * its items is saved at once, and the months worked out again with it.
+ * its items is saved at once, and the months worked out again with it. Added as planned payments,
+ * the months are read again, those payments now planned.
  */
 @Stable
 @HiltViewModel
 class SimulatorViewModel @Inject constructor(
     private val simulatorUseCase: SimulatorUseCase,
+    private val addAsPlannedPayments: AddAsPlannedPaymentsUseCase,
     private val simulationRepository: SimulationRepository,
+    private val accountRepository: AccountRepository,
+    private val accountCreator: AccountCreator,
     private val currencyRepository: CurrencyRepository,
     private val exchangeUseCase: ExchangeUseCase,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
     private val userWrites: UserWrites,
+    private val toaster: Toaster,
     private val dispatchers: DispatchersProvider,
 ) : ComposeViewModel<SimulatorState, SimulatorEvent>() {
     private var currency by mutableStateOf("")
@@ -121,9 +141,11 @@ class SimulatorViewModel @Inject constructor(
     private var naming by mutableStateOf<Naming?>(null)
     private var deleting by mutableStateOf(false)
     private var choosing by mutableStateOf(false)
+    private var plan by mutableStateOf<PlanSheet?>(null)
 
     // What one of the shown simulation's currency is in the base currency; null without a rate.
     private var factor: Double? = 1.0
+    private var startDayOfMonth = 1
     private var projectJob: Job? = null
 
     @Composable
@@ -140,6 +162,7 @@ class SimulatorViewModel @Inject constructor(
         naming = naming,
         deleting = deleting,
         choosing = choosing,
+        plan = plan,
     )
 
     fun start(screen: SimulatorScreen) {
@@ -147,8 +170,8 @@ class SimulatorViewModel @Inject constructor(
             val base = currencyRepository.getBaseCurrency()
             currency = base.code
             show(screen.simulationId?.let(::SimulationId))
-            ahead = simulatorUseCase.monthsAhead(appPreferences.startDayOfMonth(), base)
-            project()
+            startDayOfMonth = appPreferences.startDayOfMonth()
+            readAhead()
         }
     }
 
@@ -180,11 +203,16 @@ class SimulatorViewModel @Inject constructor(
             is SimulatorEvent.ChangeDraft -> sheet = sheet?.let { openSheetState(event.draft) }
             SimulatorEvent.SaveItem -> saveItem()
             SimulatorEvent.DeleteItem -> deleteItem()
+            SimulatorEvent.OpenPlan -> viewModelScope.launch { openPlan(account = null) }
+            is SimulatorEvent.PlanAccount -> viewModelScope.launch { openPlan(event.account) }
+            is SimulatorEvent.CreateAccount -> createAccount(event.data)
+            SimulatorEvent.ConfirmPlan -> confirmPlan()
             SimulatorEvent.Dismiss -> {
                 sheet = null
                 naming = null
                 deleting = false
                 choosing = false
+                plan = null
             }
         }
     }
@@ -207,6 +235,60 @@ class SimulatorViewModel @Inject constructor(
             .map { item -> PlanItem(item, if (item.on && factor != null) whatIf(item.kind, factor) else null) }
             .toImmutableList()
         project()
+    }
+
+    // Reads what the months ahead are laid on, and works them out with the items.
+    private suspend fun readAhead() {
+        ahead = simulatorUseCase.monthsAhead(startDayOfMonth, AssetCode.unsafe(currency))
+        project()
+    }
+
+    // The plan for [account], or the one picked before, or the first that can be picked.
+    private suspend fun openPlan(account: Account?) {
+        val accounts = accountRepository.findAll().pickable().toImmutableList()
+        plan = planFor(accounts, account ?: plan?.account ?: accounts.firstOrNull())
+    }
+
+    // The planned payments the items switched on become in [account], in its currency.
+    private suspend fun planFor(accounts: ImmutableList<Account>, account: Account?): PlanSheet {
+        val shown = simulation
+        val toAccount = if (account != null && shown != null) {
+            BaseCurrencyRates(exchangeUseCase, account.asset).factor(shown.currency)
+        } else {
+            null
+        }
+        val rules = if (account != null && toAccount != null) {
+            addAsPlannedPayments.plan(items.map { it.item }, account.id, toAccount, startDayOfMonth)
+        } else {
+            emptyList()
+        }
+        return PlanSheet(accounts, account, rules.toImmutableList(), noRate = account != null && toAccount == null)
+    }
+
+    private fun createAccount(data: CreateAccountData) {
+        viewModelScope.launch {
+            accountCreator.createAccount(data) {
+                // The new one comes last, and is picked.
+                val accounts = accountRepository.findAll().pickable().toImmutableList()
+                plan = planFor(accounts, accounts.lastOrNull())
+            }
+        }
+    }
+
+    private fun confirmPlan() {
+        val rules = plan?.rules.orEmpty()
+        if (rules.isEmpty()) return
+        plan = null
+        viewModelScope.launch {
+            val added = userWrites.run(R.string.msg_change_not_saved) {
+                addAsPlannedPayments.add(rules, items.map { it.item })
+            }
+            if (added) {
+                toaster.show(R.string.simulator_plan_added)
+                loadItems()
+                readAhead()
+            }
+        }
     }
 
     // A newer projection replaces one still being worked out.

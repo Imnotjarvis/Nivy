@@ -86,6 +86,12 @@ class SimulatorPaparazziTest(
     }
 
     @Test
+    fun `snapshot adding as planned payments`() {
+        val state = SimulatorSample.state(plan = SimulatorSample.plan())
+        page(0) { SimulatorUi(state = state, onEvent = {}, scrollState = it) }
+    }
+
+    @Test
     fun `snapshot the months to pick from`() {
         page(0) {
             SimulatorUi(state = SimulatorSample.state(), onEvent = {}, scrollState = it)

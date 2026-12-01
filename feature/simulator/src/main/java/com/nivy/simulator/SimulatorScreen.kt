@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -29,6 +30,7 @@ import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.simulator.item.ItemSheetModal
+import com.nivy.simulator.plan.PlanSheetModal
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.GroupTitle
@@ -97,6 +99,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
         onEvent = onEvent,
     )
     SimulationDialogs(state, onEvent)
+    PlanSheetModal(plan = state.plan, currency = state.simulation?.currency?.code ?: state.currency, onEvent = onEvent)
 }
 
 @Composable
@@ -177,6 +180,7 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
     }
 
     if (simulation != null) {
+        if (state.items.any { it.item.on }) AddAsPlanned { onEvent(SimulatorEvent.OpenPlan) }
         if (projection != null) {
             Spacer(Modifier.height(24.dp))
             Footnote()
@@ -198,6 +202,27 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
             ) { onEvent(SimulatorEvent.Delete) }
         }
     }
+}
+
+// Going ahead: the items switched on become planned payments.
+@Composable
+private fun AddAsPlanned(onClick: () -> Unit) {
+    Spacer(Modifier.height(24.dp))
+    NivyOutlinedButton(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .testTag("simulator_add_planned"),
+        text = stringResource(R.string.simulator_add_planned),
+        iconStart = R.drawable.ic_planned_payments,
+        solidBackground = true,
+    ) { onClick() }
+    Spacer(Modifier.height(8.dp))
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = stringResource(R.string.simulator_add_planned_note),
+        style = MaterialTheme.typography.labelSmall.copy(color = Gray),
+    )
 }
 
 // Without a simulation: what one is for, and the button that makes one.
@@ -230,6 +255,7 @@ private fun NoSimulation(onNew: () -> Unit) {
 // Where the savings chart marks a loan paid off: the first financing whose last payment falls
 // within the range, the month after it.
 @Composable
+@ReadOnlyComposable
 private fun paidOffGuide(state: SimulatorState, projection: Projection): Pair<Int, String>? {
     val months = projection.months.map { it.month }
     return state.items.filter { it.whatIf != null }.firstNotNullOfOrNull { plan ->

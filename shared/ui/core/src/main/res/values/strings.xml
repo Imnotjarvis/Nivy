@@ -668,6 +668,10 @@
     <string name="trends_cheapest_week">Cheapest week</string>
     <string name="trends_weekday_date">%1$s, %2$s</string>
     <string name="trends_what_when">%1$s, %2$s</string>
+    <string name="trends_what_if_note">Try a purchase or a loan on this forecast, and see the months ahead</string>
+    <string name="trends_what_if_pressure">%1$s pressure</string>
+    <string name="trends_what_if_in_a_year">In a year, against this forecast</string>
+    <string name="trends_open_simulator">Open the simulator</string>
     <!-- The simulator: expenses and incomes tried on the months ahead, and the money pressure they bring -->
     <string name="simulator">Simulator</string>
     <string name="simulator_range_one_year">1Y</string>
@@ -818,6 +822,19 @@
     <string name="simulator_costs">Costs</string>
     <string name="simulator_in_all">In all</string>
     <string name="simulator_for_borrowed">For %1$s %2$s borrowed</string>
+    <string name="simulator_add_planned">Add as planned payments</string>
+    <string name="simulator_add_planned_note">When you go ahead: its items become planned payments, and switch off here so they don\'t count twice</string>
+    <string name="simulator_plan_account">Paid from or into</string>
+    <string name="simulator_plan_once">Once, in %1$s</string>
+    <string name="simulator_plan_every_month">Every month</string>
+    <string name="simulator_plan_every_year">Every year</string>
+    <string name="simulator_plan_from">%1$s, from %2$s</string>
+    <string name="simulator_plan_from_to">%1$s, %2$s to %3$s</string>
+    <string name="simulator_plan_no_rate">There\'s no rate from %1$s to %2$s: pick an account in %1$s</string>
+    <string name="simulator_plan_added">Added as planned payments</string>
+    <string name="simulator_plan_down_payment">%1$s, down payment</string>
+    <string name="simulator_plan_start_costs">%1$s, costs at the start</string>
+    <string name="simulator_plan_final_payment">%1$s, final payment</string>
     <string name="income_vs_expenses">Income vs expenses</string>
     <string name="net_worth">Net worth</string>
     <string name="borrowed_uppercase">Borrowed</string>

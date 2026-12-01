@@ -20,6 +20,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,6 +151,7 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
 
 // What a usual month saves, or takes from the savings, and how low they go.
 @Composable
+@ReadOnlyComposable
 private fun savingsSummary(projection: Projection, planned: Boolean, currency: String): String {
     val change = projection.most.month.change
     val lowest = projection.savings.lowest
@@ -235,6 +237,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
 
 // What the month would save, or take from the savings, without the simulation; null when it's the same.
 @Composable
+@ReadOnlyComposable
 private fun beforeNote(change: Double, before: Double, currency: String): String? = when {
     amount(change, currency) == amount(before, currency) -> null
     before >= 0 && change >= 0 -> stringResource(R.string.simulator_without_it, amount(before, currency))
@@ -248,6 +251,7 @@ private fun List<PlanItem>.inMonth(amountIn: (WhatIf) -> Double) =
         .filter { (_, value) -> value > 0 }
 
 @Composable
+@ReadOnlyComposable
 private fun titledAmounts(amounts: List<Pair<String, Double>>, currency: String): String =
     amounts.map { (title, value) -> stringResource(R.string.simulator_title_amount, title, amount(value, currency)) }
         .joinToString(", ")
@@ -564,6 +568,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
 
 // Where a month's money in comes from: planned payments, and the month of the past it's like.
 @Composable
+@ReadOnlyComposable
 private fun moneyInNote(month: SimulatedMonth, currency: String): String? {
     val usual = month.usual
     val from = usual.from
@@ -583,6 +588,7 @@ private fun moneyInNote(month: SimulatedMonth, currency: String): String? {
 
 // Which of its payments an item makes in [month].
 @Composable
+@ReadOnlyComposable
 private fun itemMonthNote(kind: SimulationItemKind, month: YearMonth): String? = when (kind) {
     is SimulationItemKind.Once -> null
     is SimulationItemKind.Repeating -> when (kind.months.value) {
@@ -603,6 +609,7 @@ private fun itemMonthNote(kind: SimulationItemKind, month: YearMonth): String? =
 
 // What a month leaves, or takes from the savings, and without the simulation when it's different.
 @Composable
+@ReadOnlyComposable
 private fun monthNote(month: SimulatedMonth, currency: String): String {
     val change = month.change
     val before = month.changeBefore
@@ -699,6 +706,7 @@ private fun SavingsNote(text: String) {
 
 // How low a busier month takes the savings, and how many months of spending that is.
 @Composable
+@ReadOnlyComposable
 private fun busierNote(projection: Projection, now: Double, currency: String): String {
     val low = projection.savings.lowest.low
     val most = projection.most.month
