@@ -53,6 +53,35 @@ class NivyRoomDatabaseMigrationTest {
     }
 
     @Test
+    fun migrate140to141_PaymentNotificationTablesGo() {
+        helper.createDatabase(TestDb, 140).apply {
+            execSQL(
+                "INSERT INTO payment_sources (kind, id, name, accountId, creditCardId) " +
+                    "VALUES ('app', 'test.bank', 'Bank', '${UUID.randomUUID()}', NULL)"
+            )
+            execSQL(
+                "INSERT INTO payment_notifications (id, packageName, notificationKey, postTime, title, " +
+                    "text, outcome, guessedAccount, reviewed) VALUES ('${UUID.randomUUID()}', " +
+                    "'test.bank', 'key', 0, 'Bank', 'Hai pagato 10 €', 'Added', 0, 0)"
+            )
+            close()
+        }
+
+        // Payment notifications wait on their own branch: their two tables go, read or not, and
+        // Room checks that nothing else changed.
+        val newDb = helper.runMigrationsAndValidate(TestDb, 141, true)
+
+        newDb.query(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' " +
+                "AND name IN ('payment_notifications', 'payment_sources')"
+        ).use {
+            it.moveToFirst()
+            it.getInt(0) shouldBe 0
+        }
+        newDb.close()
+    }
+
+    @Test
     fun migrate138to139_QuickAdds() {
         helper.createDatabase(TestDb, 138).close()
 
