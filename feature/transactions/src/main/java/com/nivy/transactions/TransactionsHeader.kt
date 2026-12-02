@@ -40,13 +40,12 @@ import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.BalanceRowMedium
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.isDarkColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.colors.accountColor
+import com.nivy.design.system.colors.onTint
 
 @Suppress("LongParameterList")
 @Composable
@@ -56,6 +55,7 @@ internal fun Header(
     currency: String,
     baseCurrency: String,
     itemColor: Color,
+    pickedColor: Color,
     account: Account?,
     category: Category?,
     balance: Double,
@@ -73,6 +73,8 @@ internal fun Header(
     onUpdateValue: (() -> Unit)? = null,
 ) {
     val contrastColor = readableOn(itemColor)
+    // The account's or category's color, deepened or lightened until it reads on its tint.
+    val secondaryColor = pickedColor.onTint(itemColor)
 
     val darkColor = isDarkColor(itemColor)
     StatusBarDarkText(darkText = !darkColor)
@@ -99,6 +101,7 @@ internal fun Header(
 
         Item(
             contrastColor = contrastColor,
+            secondaryColor = secondaryColor,
             account = account,
             category = category,
             showAccountModal = showAccountModal,
@@ -132,7 +135,7 @@ internal fun Header(
                     .clickableNoIndication(rememberInteractionSource()) {
                         onBalanceClick()
                     },
-                textColor = itemColor.dynamicContrast(),
+                textColor = secondaryColor,
                 currency = baseCurrency,
                 balance = balanceBaseCurrency,
                 balanceAmountPrefix = if (category != null) {
@@ -156,7 +159,7 @@ internal fun Header(
                     }
                 ),
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    color = itemColor.dynamicContrast(),
+                    color = secondaryColor,
                     fontWeight = FontWeight.Bold
                 )
             )
@@ -235,6 +238,7 @@ internal fun Header(
 @Composable
 private fun Item(
     contrastColor: Color,
+    secondaryColor: Color,
     account: Account?,
     category: Category?,
 
@@ -281,7 +285,7 @@ private fun Item(
                     Text(
                         text = stringResource(R.string.excluded),
                         style = MaterialTheme.typography.labelMedium.copy(
-                            color = accountColor(account.color.value).dynamicContrast(),
+                            color = secondaryColor,
                             fontWeight = FontWeight.Bold
                         )
                     )

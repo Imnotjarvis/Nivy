@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.ColorMode
@@ -116,7 +117,10 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onSetColorPalette = {
             viewModel.onEvent(SettingsEvent.SetColorPalette(it))
-        }
+        },
+        onSetColorStrength = {
+            viewModel.onEvent(SettingsEvent.SetColorStrength(it))
+        },
     )
 }
 
@@ -151,6 +155,7 @@ internal fun BoxWithConstraintsScope.UI(
     onSetCornerRadius: (Int?) -> Unit = {},
     onSetMinimalColors: (Boolean) -> Unit = {},
     onSetColorPalette: (ColorPalette) -> Unit = {},
+    onSetColorStrength: (ColorStrength) -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
@@ -158,6 +163,7 @@ internal fun BoxWithConstraintsScope.UI(
     var chooseLockDelayVisible by remember { mutableStateOf(false) }
     var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
     var chooseColorsVisible by remember { mutableStateOf(false) }
+    var chooseColorStrengthVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
@@ -377,6 +383,16 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
+            SettingsValueRow(
+                icon = R.drawable.ic_vue_weather_drop,
+                label = stringResource(R.string.color_strength),
+                value = ColorMode.strength.label(),
+            ) {
+                chooseColorStrengthVisible = true
+            }
+
+            Spacer(Modifier.height(12.dp))
+
             CustomFeatures(
                 onClick = { nav.navigateTo(FeaturesScreen) }
             )
@@ -446,6 +462,12 @@ internal fun BoxWithConstraintsScope.UI(
         dismiss = { chooseColorsVisible = false },
         onChoosePalette = onSetColorPalette,
         onChooseMinimal = { onSetMinimalColors(true) },
+    )
+
+    ChooseColorStrengthModal(
+        visible = chooseColorStrengthVisible,
+        dismiss = { chooseColorStrengthVisible = false },
+        onSet = onSetColorStrength,
     )
 
     DeleteModal(

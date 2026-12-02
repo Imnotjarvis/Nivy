@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
+import com.nivy.base.model.ColorStrength
 import kotlin.math.pow
 
 // Colors at or below this luminance count as dark.
@@ -171,32 +172,40 @@ private fun Color.softened(): Color {
     return Color.hsl(hsl[0], hsl[1] * ItemSaturation, hsl[2], alpha)
 }
 
-/** A light tint of this color over [surface]: a chip's or an icon's fill, calmer than the color. */
-fun Color.tintOver(surface: Color): Color = lerp(surface, this, TintShare)
+/**
+ * A tint of this color over [surface]: a chip's or an icon's fill. At the [strength] chosen in the
+ * settings: soft, a sixth of the way from the surface to the color, calmer than the color; full,
+ * the color itself.
+ */
+fun Color.tintOver(surface: Color, strength: ColorStrength = ColorMode.strength): Color =
+    lerp(surface, this, strength.shares().tint)
 
 /**
- * A big header's fill (an account's or a category's card, its page): a light tint of this color over
- * [surface], as chips have on light themes, and a stronger one on dark themes, where a light tint
- * shows little of the color.
+ * A big header's fill (an account's or a category's card, its page): this color's tint over
+ * [surface], as chips have it on light themes, and a stronger one on dark themes, where a light
+ * tint shows little of the color.
  */
-fun Color.headerTintOver(surface: Color): Color =
-    lerp(surface, this, if (isDarkColor(surface)) DarkHeaderShare else TintShare)
+fun Color.headerTintOver(surface: Color, strength: ColorStrength = ColorMode.strength): Color {
+    val shares = strength.shares()
+    return lerp(surface, this, if (isDarkColor(surface)) shares.darkHeader else shares.tint)
+}
 
 /** An item's color as a chip, an icon or a selection draws it: its [fill] and what's on it, [content]. */
 data class Tinted(val fill: Color, val content: Color)
 
-/** This color on [surface] as a chip, an icon or a selection: its light tint, and the color deepened on it. */
-fun Color.tinted(surface: Color): Tinted {
-    val fill = tintOver(surface)
+/** This color on [surface] as a chip, an icon or a selection: its tint, and the color deepened on it. */
+fun Color.tinted(surface: Color, strength: ColorStrength = ColorMode.strength): Tinted {
+    val fill = tintOver(surface, strength)
     return Tinted(fill, onTint(fill))
 }
 
 /**
- * Text and icons on this color's [tint]: the color itself, deeper on a light tint and lighter on a
- * dark one, as far as it takes to read at 4.5:1.
+ * Text and icons on this color's [tint]: the color itself, taken toward black or white, whichever
+ * reads better on the tint ([readableOn]), as far as it takes to read at 4.5:1. Deeper on a light
+ * tint, lighter on a dark one; on a strong tint of a mid-tone, as far as black or white itself.
  */
 fun Color.onTint(tint: Color): Color {
-    val toward = if (isDarkColor(tint)) White else Black
+    val toward = readableOn(tint)
     var share = 0f
     var shade = this
     while (contrastOf(shade, tint) < TintTextContrast && share < 1f) {
@@ -214,10 +223,23 @@ private fun contrastOf(a: Color, b: Color): Float {
 // A saved color keeps this much of its saturation.
 private const val ItemSaturation = 0.6f
 
-// A tint is its color a sixth of the way over the surface; the text on it is looked for in steps a
-// twentieth of the way to black or white.
-private const val TintShare = 0.16f
-private const val DarkHeaderShare = 0.3f
+// How much of its color a tint takes at a strength: chips, icons and the headers of light themes,
+// and the headers of dark ones.
+private class Shares(val tint: Float, val darkHeader: Float)
+
+private fun ColorStrength.shares(): Shares = when (this) {
+    ColorStrength.SOFT -> SoftShares
+    ColorStrength.MEDIUM -> MediumShares
+    ColorStrength.STRONG -> StrongShares
+    ColorStrength.FULL -> FullShares
+}
+
+private val SoftShares = Shares(tint = 0.16f, darkHeader = 0.3f)
+private val MediumShares = Shares(tint = 0.35f, darkHeader = 0.5f)
+private val StrongShares = Shares(tint = 0.6f, darkHeader = 0.7f)
+private val FullShares = Shares(tint = 1f, darkHeader = 1f)
+
+// The text on a tint is looked for in steps a twentieth of the way to black or white.
 private const val TintStep = 0.05f
 private const val TintTextContrast = 4.5f
 

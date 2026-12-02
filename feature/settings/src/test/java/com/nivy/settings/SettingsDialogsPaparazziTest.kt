@@ -5,9 +5,11 @@ import androidx.compose.runtime.Composable
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.design.system.colors.ColorMode
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
@@ -44,6 +46,23 @@ class SettingsDialogsPaparazziTest(
     @Test
     fun `snapshot the colors dialog`() = shot {
         ChooseColorsModal(visible = true, dismiss = {}, onChoosePalette = {}, onChooseMinimal = {})
+    }
+
+    // Soft, the strength the app starts with: the preview's header and chips in light tints.
+    @Test
+    fun `snapshot the color strength dialog`() = shot {
+        ChooseColorStrengthModal(visible = true, dismiss = {}, onSet = {})
+    }
+
+    // Full: the preview's header and chips in the colors themselves, their text still readable.
+    @Test
+    fun `snapshot the color strength dialog at full`() {
+        ColorMode.strength = ColorStrength.FULL
+        try {
+            shot { ChooseColorStrengthModal(visible = true, dismiss = {}, onSet = {}) }
+        } finally {
+            ColorMode.strength = ColorStrength.SOFT
+        }
     }
 
     // The date format dialog shows today's date: on a stopped clock, one that stays the same.

@@ -49,7 +49,6 @@ import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.GradientCutBottom
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.wallet.ui.theme.components.OnboardingButton
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.readableOn
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
@@ -57,6 +56,7 @@ import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1Row
 import androidx.compose.material3.MaterialTheme
 import com.nivy.navigation.rememberOnBack
 import com.nivy.design.system.colors.accountColor
+import com.nivy.design.system.colors.onTint
 
 @ExperimentalFoundationApi
 @Composable
@@ -230,9 +230,11 @@ private fun AccountCard(
     onClick: () -> Unit
 ) {
     val account = accountBalance.account
-    // A tint of the account's color, stronger on dark themes.
-    val headerColor = accountColor(account.color.value).headerTintOver(MaterialTheme.colorScheme.surface)
-    val dynamicContrast = headerColor.dynamicContrast()
+    // A tint of the account's color, stronger on dark themes, and the color itself, deepened or
+    // lightened until it reads on it.
+    val color = accountColor(account.color.value)
+    val headerColor = color.headerTintOver(MaterialTheme.colorScheme.surface)
+    val secondary = color.onTint(headerColor)
 
     Row(
         modifier = Modifier
@@ -250,7 +252,7 @@ private fun AccountCard(
         ItemIconMDefaultIcon(
             modifier = Modifier
                 .padding(vertical = 16.dp)
-                .background(dynamicContrast, PillShape),
+                .background(secondary, PillShape),
             iconName = account.icon?.id,
             defaultIcon = R.drawable.ic_custom_account_m,
             tint = headerColor
@@ -262,7 +264,7 @@ private fun AccountCard(
             Text(
                 text = account.name.value,
                 style = MaterialTheme.typography.titleLarge.copy(
-                    color = dynamicContrast,
+                    color = secondary,
                     fontWeight = FontWeight.ExtraBold
                 )
             )

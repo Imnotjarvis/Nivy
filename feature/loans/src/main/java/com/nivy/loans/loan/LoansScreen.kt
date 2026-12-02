@@ -55,10 +55,10 @@ import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ProgressBar
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.readableOn
 import com.nivy.loans.LoanModal
 import com.nivy.design.system.colors.toComposeColor
+import com.nivy.design.system.colors.onTint
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDateTime
@@ -334,8 +334,10 @@ private fun LoanHeader(
             Text(
                 text = loan.humanReadableType(),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    color = loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface)
-                        .dynamicContrast(),
+                    // The loan's color, deepened or lightened until it reads on its header.
+                    color = loan.color.value.toComposeColor().let { color ->
+                        color.onTint(color.headerTintOver(MaterialTheme.colorScheme.surface))
+                    },
                     fontWeight = FontWeight.Bold
                 )
             )

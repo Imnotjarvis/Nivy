@@ -173,6 +173,10 @@ class SettingsViewModel @Inject constructor(
                 appPreferences.setColorPalette(event.palette)
                 appPreferences.setMinimalColors(false)
             }
+            // Saved; the root view model updates how much of their color items show.
+            is SettingsEvent.SetColorStrength -> viewModelScope.launch {
+                appPreferences.setColorStrength(event.strength)
+            }
 
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
         }
