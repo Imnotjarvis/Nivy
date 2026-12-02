@@ -21,6 +21,8 @@ class PieChartHeaderPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
+    enum class Adds(val type: TransactionType) { Income(TransactionType.INCOME), Expenses(TransactionType.EXPENSE) }
+
     // Collapsed, with a total too wide to show whole: shortened, its number before its code.
     @Test
     fun `snapshot the collapsed header with a shortened total`() {
@@ -32,6 +34,28 @@ class PieChartHeaderPaparazziTest(
                     percentExpanded = 0f,
                     currency = "EUR",
                     amount = 1_234_567.89,
+                    onShowMonthModal = {},
+                    onSelectNextMonth = {},
+                    onSelectPreviousMonth = {},
+                    onSelectPeriod = {},
+                    onClose = {},
+                    onAdd = {},
+                )
+            }
+        }
+    }
+
+    // Expanded, with its +: in income's green or expenses' red, as the amounts it adds.
+    @Test
+    fun `snapshot the expanded header with its add button`(@TestParameter adds: Adds) {
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
+                Header(
+                    transactionType = adds.type,
+                    period = TimePeriod(month = Month.monthsList().first(), year = 2023),
+                    percentExpanded = 1f,
+                    currency = "EUR",
+                    amount = 1_234.5,
                     onShowMonthModal = {},
                     onSelectNextMonth = {},
                     onSelectPreviousMonth = {},

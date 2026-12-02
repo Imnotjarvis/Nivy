@@ -2,6 +2,7 @@ package com.nivy.settings
 
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.domain.RootScreen
 
@@ -25,5 +26,6 @@ sealed interface SettingsEvent {
     data class SetCornerRadius(val dp: Int?) : SettingsEvent
     data class SetMinimalColors(val minimal: Boolean) : SettingsEvent
     data class SetColorPalette(val palette: ColorPalette) : SettingsEvent
+    data class SetColorStrength(val strength: ColorStrength) : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
 }

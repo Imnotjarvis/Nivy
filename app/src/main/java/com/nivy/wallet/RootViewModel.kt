@@ -138,6 +138,11 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            // Accounts, categories and loans show as much of their color as the settings say.
+            appPreferences.colorStrength.collect { ColorMode.strength = it }
+        }
+
+        viewModelScope.launch {
             withContext(dispatchers.io) {
                 // initial app locked state
                 _appLocked.value = appPreferences.isAppLockEnabled()

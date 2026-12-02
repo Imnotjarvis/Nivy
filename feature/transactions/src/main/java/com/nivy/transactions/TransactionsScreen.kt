@@ -341,6 +341,7 @@ internal fun BoxWithConstraintsScope.UI(
                     currency = currency,
                     baseCurrency = baseCurrency,
                     itemColor = itemColor,
+                    pickedColor = pickedColor,
                     account = account,
                     category = category,
                     balance = balance,

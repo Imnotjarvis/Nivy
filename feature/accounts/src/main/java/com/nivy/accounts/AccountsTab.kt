@@ -74,7 +74,6 @@ import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.wallet.ui.theme.components.TwoAmountsRow
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.readableOn
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
@@ -82,6 +81,7 @@ import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.colors.onTint
 
 @Composable
 fun BoxWithConstraintsScope.AccountsTab() {
@@ -360,8 +360,11 @@ private fun AccountHeader(
     onBalanceClick: () -> Unit
 ) {
     val account = accountData.account
-    // A tint of the account's color, stronger on dark themes.
-    val headerColor = accountColor(account.color.value).headerTintOver(MaterialTheme.colorScheme.surface)
+    // A tint of the account's color, stronger on dark themes, and the secondary text in the color
+    // itself, deepened or lightened until it reads on it.
+    val color = accountColor(account.color.value)
+    val headerColor = color.headerTintOver(MaterialTheme.colorScheme.surface)
+    val secondaryColor = color.onTint(headerColor)
 
     Column(
         modifier = Modifier
@@ -401,7 +404,7 @@ private fun AccountHeader(
                 Text(
                     text = stringResource(R.string.archived),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = headerColor.dynamicContrast(),
+                        color = secondaryColor,
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -413,7 +416,7 @@ private fun AccountHeader(
                 Text(
                     text = stringResource(R.string.excluded),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = headerColor.dynamicContrast(),
+                        color = secondaryColor,
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -446,7 +449,7 @@ private fun AccountHeader(
                         onBalanceClick()
                     }
                     .testTag("baseCurrencyEquivalent"),
-                textColor = headerColor.dynamicContrast(),
+                textColor = secondaryColor,
                 currency = baseCurrency,
                 balance = accountData.balanceBaseCurrency,
             )

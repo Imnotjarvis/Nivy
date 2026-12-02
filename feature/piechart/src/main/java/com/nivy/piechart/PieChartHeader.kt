@@ -29,9 +29,10 @@ import com.nivy.wallet.utils.shortenAmount
 import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import com.nivy.ui.R
-import com.nivy.design.system.colors.shown
-import com.nivy.design.system.colors.Palette
 import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.colors.shown
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
@@ -127,11 +128,13 @@ internal fun Header(
                 // glides into their place, rather than jumping the gap's width once the button goes.
                 Spacer(Modifier.width(12.dp * percentExpanded))
 
+                // The green or the red of the amounts it adds, as on Home's card that opened the
+                // screen; the text color in minimal colors.
+                val page = MaterialTheme.colorScheme.background
                 val backgroundColor = if (transactionType == TransactionType.EXPENSE) {
-                    MaterialTheme.colorScheme.onSurface
+                    expenseRed(page)
                 } else {
-                    // Income's green, whatever the palette.
-                    Palette.Green.shown()
+                    incomeGreen(page)
                 }
                 CircleButtonFilled(
                     modifier = Modifier
@@ -139,12 +142,9 @@ internal fun Header(
                         .size(com.nivy.design.utils.lerp(1, 40, percentExpanded).dp),
                     clickAreaPadding = 4.dp,
                     icon = R.drawable.ic_plus,
-                    backgroundColor = backgroundColor,
-                    tint = if (transactionType == TransactionType.EXPENSE) {
-                        MaterialTheme.colorScheme.surface
-                    } else {
-                        White
-                    }
+                    backgroundColor = backgroundColor.shown(),
+                    // Black or white, whichever reads on it.
+                    tint = White,
                 ) {
                     onAdd(transactionType)
                 }

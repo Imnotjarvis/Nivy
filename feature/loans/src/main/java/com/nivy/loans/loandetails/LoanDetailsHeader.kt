@@ -27,10 +27,10 @@ import com.nivy.data.model.Loan
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.MediumBlack
 import com.nivy.design.system.colors.MediumWhite
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.isDarkColor
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.toComposeColor
+import com.nivy.design.system.colors.onTint
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.system.typography.numberTitleLarge
@@ -158,8 +158,10 @@ private fun LoanItem(
                 Text(
                     text = loan.humanReadableType(),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface)
-                            .dynamicContrast(),
+                        // The loan's color, deepened or lightened until it reads on its header.
+                        color = loan.color.value.toComposeColor().let { color ->
+                            color.onTint(color.headerTintOver(MaterialTheme.colorScheme.surface))
+                        },
                         fontWeight = FontWeight.Bold
                     )
                 )

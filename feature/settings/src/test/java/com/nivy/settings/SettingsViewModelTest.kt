@@ -9,6 +9,7 @@ import arrow.core.right
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
 import com.nivy.data.file.FileSystem
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
@@ -157,6 +158,13 @@ class SettingsViewModelTest {
 
         coVerify { appPreferences.setColorPalette(ColorPalette.SUNSET) }
         coVerify { appPreferences.setMinimalColors(false) }
+    }
+
+    @Test
+    fun `choosing how strong items' colors are saves it`() {
+        viewModel.onEvent(SettingsEvent.SetColorStrength(ColorStrength.FULL))
+
+        coVerify { appPreferences.setColorStrength(ColorStrength.FULL) }
     }
 
     @Test

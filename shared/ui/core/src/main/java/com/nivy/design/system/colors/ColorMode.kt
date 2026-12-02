@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
 
 /**
  * Whether the app is drawn in minimal colors: black, white and greys, but for Home's income and
@@ -16,6 +17,9 @@ object ColorMode {
 
     /** The palette the app's own colors come from (see AppColors), as chosen in the settings. */
     var palette: ColorPalette by mutableStateOf(ColorPalette.NIVY)
+
+    /** How much of their color accounts, categories and loans show (see tintOver), as chosen in the settings. */
+    var strength: ColorStrength by mutableStateOf(ColorStrength.SOFT)
 
     /** The phone's wallpaper's colors, on Android 12 and later: the theme reads them. */
     var wallpaper: AppColors? by mutableStateOf(null)

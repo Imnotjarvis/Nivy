@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import kotlinx.coroutines.flow.Flow
@@ -75,6 +76,12 @@ class AppPreferences @Inject constructor(
         ColorPalette.entries.find { it.name == prefs[ColorPaletteName] } ?: ColorPalette.NIVY
     }.distinctUntilChanged()
     suspend fun setColorPalette(palette: ColorPalette) = set(ColorPaletteName, palette.name)
+
+    /** How much of their color items show (see ColorMode), as it changes: soft until another is chosen. */
+    val colorStrength: Flow<ColorStrength> = dataStore.data.map { prefs ->
+        ColorStrength.entries.find { it.name == prefs[ColorStrengthName] } ?: ColorStrength.SOFT
+    }.distinctUntilChanged()
+    suspend fun setColorStrength(strength: ColorStrength) = set(ColorStrengthName, strength.name)
 
     suspend fun showNotifications(): Boolean = get(ShowNotifications, true)
     suspend fun setShowNotifications(show: Boolean) = set(ShowNotifications, show)
@@ -178,6 +185,7 @@ class AppPreferences @Inject constructor(
         private val CornerRadiusDp = intPreferencesKey("corner_radius")
         private val MinimalColors = booleanPreferencesKey("minimal_colors")
         private val ColorPaletteName = stringPreferencesKey("color_palette")
+        private val ColorStrengthName = stringPreferencesKey("color_strength")
         private val ShowNotifications = booleanPreferencesKey("show_notifications")
         private val HideCurrentBalance = booleanPreferencesKey("hide_current_balance")
         private val HideIncome = booleanPreferencesKey("hide_income")

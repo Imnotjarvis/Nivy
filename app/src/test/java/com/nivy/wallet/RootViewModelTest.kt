@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.biometric.BiometricPrompt
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
@@ -45,6 +46,7 @@ class RootViewModelTest {
     private val appLockSetting = MutableStateFlow(true)
     private val lockDelaySetting = MutableStateFlow(AppLockDelay.ONE_MINUTE)
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
+    private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { appLockEnabled } returns appLockSetting
         every { appLockDelay } returns lockDelaySetting
@@ -52,6 +54,7 @@ class RootViewModelTest {
         every { cornerRadius } returns emptyFlow()
         every { minimalColors } returns emptyFlow()
         every { colorPalette } returns paletteSetting
+        every { colorStrength } returns strengthSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
@@ -74,6 +77,7 @@ class RootViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         ColorMode.palette = ColorPalette.NIVY
+        ColorMode.strength = ColorStrength.SOFT
     }
 
     private fun viewModel() = RootViewModel(
@@ -112,6 +116,18 @@ class RootViewModelTest {
 
         // then
         ColorMode.palette shouldBe ColorPalette.SUNSET
+    }
+
+    @Test
+    fun `items' colors are as strong as chosen in the settings`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+
+        // when
+        strengthSetting.value = ColorStrength.STRONG
+
+        // then
+        ColorMode.strength shouldBe ColorStrength.STRONG
     }
 
     @Test
