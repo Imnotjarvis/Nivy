@@ -70,18 +70,18 @@ class SavingsTest {
     @Test
     fun `the first car's savings are lowest in March 2027, likely where its months add up to`() {
         // given the sample year with the first car
-        val usual = usualMonths(SimulatorSample.Past, SimulatorSample.YearMonths, SimulatorSample.Planned)
+        val usual = usualMonths(SimulatorSample.Past, SimulatorSample.YearMonths, SimulatorSample.Planned, false)
         val months = simulate(usual.shouldNotBeNull(), SimulatorSample.FirstCar)
 
         // when
         val savings = savingsAhead(SimulatorSample.Savings, months, SimulatorSample.Past, Random(7)).shouldNotBeNull()
 
-        // then: 10,239.55 after December's extra pay, 5,983.55 after March's down payment
+        // then: 500 more each month, 8,609.55 after December, 4,353.55 after March's down payment
         savings.lowest.month shouldBe YearMonth.of(2027, 3)
-        savings.lowest.likely shouldBe (5_983.55 plusOrMinus Likely)
+        savings.lowest.likely shouldBe (4_353.55 plusOrMinus Likely)
         savings.lowest.low shouldBeLessThan savings.lowest.likely
-        savings.with.first().likely shouldBe (10_239.55 plusOrMinus Likely)
-        savings.without.last() shouldBe (15_119.55 plusOrMinus 0.01)
+        savings.with.first().likely shouldBe (8_609.55 plusOrMinus Likely)
+        savings.without.last() shouldBe (14_109.55 plusOrMinus 0.01)
     }
 
     @Test
@@ -125,7 +125,6 @@ class SavingsTest {
                 plannedIncome = 0.0,
                 planned = 0.0,
                 everyday = 2_000.0 - before,
-                from = null,
             )
             return SimulatedMonth(usual, spent = before - change, received = 0.0)
         }

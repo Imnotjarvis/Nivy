@@ -26,6 +26,11 @@ internal object SimulatorSample {
 
     val Planned = YearMonths.associateWith { PlannedMonth(income = 0.0, expenses = 760.0) }
 
+    /** The same planned payments with the pay planned too, and a thirteenth in December. */
+    val PlannedPay = YearMonths.associateWith {
+        PlannedMonth(income = if (it.monthValue == 12) 3_960.0 else 1_980.0, expenses = 760.0)
+    }
+
     /** 4,900 down on a 15,900 car, 60 payments at 6.45%, a yearly insurance and fuel. */
     val FirstCar = listOf(
         WhatIf.Financed(

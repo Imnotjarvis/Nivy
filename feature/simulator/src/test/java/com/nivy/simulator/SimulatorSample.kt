@@ -58,13 +58,18 @@ internal object SimulatorSample {
         )
     }
 
+    // The pay planned, a thirteenth in December, with 760 of planned payments.
     val Ahead = (0L until 60L).map { First.plusMonths(it) }.let { months ->
+        val planned = months.associateWith {
+            PlannedMonth(income = if (it.monthValue == 12) 3_960.0 else 1_980.0, expenses = 760.0)
+        }
         MonthsAhead(
             first = First,
-            months = usualMonths(Past, months, months.associateWith { PlannedMonth(income = 0.0, expenses = 760.0) }),
+            months = usualMonths(Past, months, planned, incomeRepeats = true),
             past = Past,
             now = 8_109.55,
             start = 8_109.55,
+            incomeRepeats = true,
         )
     }
 

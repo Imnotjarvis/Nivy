@@ -40,10 +40,12 @@ import javax.inject.Inject
 
 /**
  * What a simulation is laid on, in the base currency, of the accounts in the balance: the
- * [months] ahead from the [first] one, as the [past] months had them, with the planned payments
- * due in each, five years of them; the savings [now], and the [start] they set off from at the
- * current month's end, with what the rest of the month likely brings. [months] is null with fewer
- * than three months of the past, the month's rest then left out.
+ * [months] ahead from the [first] one, with the planned payments due in each and the [past]
+ * months' median spending, five years of them; the savings [now], and the [start] they set off
+ * from at the current month's end, with what the rest of the month likely brings. With an income
+ * repeating among the planned payments, [incomeRepeats], the money in is only what's planned; else
+ * the past's median month's too. [months] is null with fewer than three months of the past, the
+ * month's rest then left out.
  */
 @Immutable
 data class MonthsAhead(
@@ -52,6 +54,7 @@ data class MonthsAhead(
     val past: List<PastMonth>,
     val now: Double,
     val start: Double,
+    val incomeRepeats: Boolean,
 )
 
 /** Reads what the simulator lays a simulation on. */
@@ -97,65 +100,81 @@ class SimulatorUseCase @Inject constructor(
             val planned = planned(listOf(thisMonth to thisRange) + ahead, accounts, rates)
 
             val savings = walletBalanceUseCase.balance(baseCurrency.code).toDouble()
-            val rest = usualMonths(past, listOf(thisMonth), planned)?.single()?.let { expected ->
+            val repeats = planned.incomeRepeats
+            val rest = usualMonths(past, listOf(thisMonth), planned.months, repeats)?.single()?.let { expected ->
                 val days = thisRange.days(timeConverter).toSet()
                 val soFar = flows.filter { it.day in days }
                 restOfMonth(
                     expected = expected,
-                    incomeSoFar = soFar.filter { it.income && !it.recurring }.sumOf { it.amount },
+                    incomeSoFar = soFar.filter { it.income }.sumOf { it.amount },
                     everydaySoFar = soFar.chosen().sumOf { it.amount },
                 )
             }
             MonthsAhead(
                 first = ahead.first().first,
-                months = usualMonths(past, ahead.map { it.first }, planned),
+                months = usualMonths(past, ahead.map { it.first }, planned.months, repeats),
                 past = past,
                 now = savings,
                 start = savings + (rest ?: 0.0),
+                incomeRepeats = repeats,
             )
         }
 
     /**
      * What planned payments have due in each of the [months], the current one first: the unpaid
      * ones planned so far, overdue ones of the current month too, and past the last one each
-     * recurring rule has planned, the ones it would plan next. Transfers stay within the wallet.
+     * recurring rule has planned, the ones it would plan next; and whether an income repeats among
+     * them, one a recurring rule plans. Transfers stay within the wallet.
      */
     private suspend fun planned(
         months: List<Pair<YearMonth, FromToTimeRange>>,
         accounts: Map<AccountId, Account>,
         rates: BaseCurrencyRates,
-    ): Map<YearMonth, PlannedMonth> {
+    ): Planned {
         val end = months.last().second.to()
+        val rules = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
+            .filter { it.type != TransactionType.TRANSFER }
+        val recurring = rules.map { it.id.value }.toSet()
         val due = transactionRepository.findAllDueToBetween(months.first().second.from(), end)
             .filter { !it.settled && it !is Transfer && it.getFromAccount() in accounts }
-            .map { Due(it.time, income = it is Income, amount = rates.inBase(it.getFromValue())) }
-        val zone = timeProvider.getZoneId()
-        val next = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
-            .filter { it.type != TransactionType.TRANSFER }
-            .flatMap { rule ->
-                val account = accounts[rule.account] ?: return@flatMap emptyList()
-                // None planned at all: every one so far was skipped, and there's nothing to follow.
-                val latest = transactionRepository.findAllByRecurringRuleId(rule.id.value)
-                    .maxOfOrNull { it.metadata.paidForDateTime ?: it.time } ?: return@flatMap emptyList()
-                val amount = rates.inBase(rule.amount.value, account.asset)
-                occurrences(rule, after = latest, until = end, zone = zone)
-                    .map { Due(it, income = rule.type == TransactionType.INCOME, amount = amount) }
+            .map {
+                Due(
+                    time = it.time,
+                    income = it is Income,
+                    amount = rates.inBase(it.getFromValue()),
+                    repeats = it.metadata.recurringRuleId in recurring,
+                )
             }
-        return (due + next)
+        val zone = timeProvider.getZoneId()
+        val next = rules.flatMap { rule ->
+            val account = accounts[rule.account] ?: return@flatMap emptyList()
+            // None planned at all: every one so far was skipped, and there's nothing to follow.
+            val latest = transactionRepository.findAllByRecurringRuleId(rule.id.value)
+                .maxOfOrNull { it.metadata.paidForDateTime ?: it.time } ?: return@flatMap emptyList()
+            val amount = rates.inBase(rule.amount.value, account.asset)
+            occurrences(rule, after = latest, until = end, zone = zone)
+                .map { Due(it, income = rule.type == TransactionType.INCOME, amount = amount, repeats = true) }
+        }
+        val inMonths = (due + next)
             .mapNotNull { payment -> months.firstOrNull { it.second.includes(payment.time) }?.first?.to(payment) }
-            .groupBy({ it.first }, { it.second })
-            .mapValues { (_, inMonth) ->
+        return Planned(
+            months = inMonths.groupBy({ it.first }, { it.second }).mapValues { (_, inMonth) ->
                 PlannedMonth(
                     income = inMonth.filter { it.income }.sumOf { it.amount },
                     expenses = inMonth.filterNot { it.income }.sumOf { it.amount },
                 )
-            }
+            },
+            incomeRepeats = inMonths.any { (_, payment) -> payment.income && payment.repeats },
+        )
     }
 
     private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 
-    // A planned payment: when it's due, and what it brings in or pays.
-    private class Due(val time: Instant, val income: Boolean, val amount: Double)
+    // A planned payment: when it's due, what it brings in or pays, and whether a recurring rule plans it.
+    private class Due(val time: Instant, val income: Boolean, val amount: Double, val repeats: Boolean)
+
+    // What planned payments have due in each month, and whether an income repeats among them.
+    private class Planned(val months: Map<YearMonth, PlannedMonth>, val incomeRepeats: Boolean)
 
     private companion object {
         const val PastMonthsCounted = 12

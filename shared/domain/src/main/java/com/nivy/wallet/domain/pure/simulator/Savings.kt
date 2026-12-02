@@ -4,6 +4,7 @@ import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.band
 import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.forecast.simulateMonths
+import com.nivy.wallet.domain.pure.spending.median
 import java.time.YearMonth
 import kotlin.random.Random
 
@@ -26,17 +27,17 @@ data class LowestSavings(val month: YearMonth, val likely: Double, val low: Doub
 /**
  * The savings from [start] through [months], each adding its change. Each month's everyday spending
  * also comes out more or less than [months] have it, by as much as one of the [past] months was
- * apart from their average, drawn as the forecasts draw past months ([simulateMonths]), the last
- * months' more often. More or less alike: the months ahead already repeat the past's, a December's
- * gifts too, and drawn only as more spending they would count twice. Null without months.
+ * apart from their median month, drawn as the forecasts draw past months ([simulateMonths]), the
+ * last months' more often. More or less alike, so that the likely savings stay where the months add
+ * up to, and the band shows how far a busier or a quieter run takes them. Null without months.
  */
 fun savingsAhead(start: Double, months: List<SimulatedMonth>, past: List<PastMonth>, random: Random): SavingsAhead? {
     if (months.isEmpty()) return null
     val expected = months.runningFold(start) { savings, month -> savings + month.change }.drop(1)
     val without = months.runningFold(start) { savings, month -> savings + month.changeBefore }.drop(1)
     // Spending more takes from the savings and spending less adds to them: oldest first.
-    val average = past.map { it.everyday }.average()
-    val apart = past.sortedBy { it.month }.flatMap { listOf(average - it.everyday, it.everyday - average) }
+    val usual = median(past.map { it.everyday }) ?: 0.0
+    val apart = past.sortedBy { it.month }.flatMap { listOf(usual - it.everyday, it.everyday - usual) }
     val runs = simulateMonths(0.0, apart, months.size, random)
         .map { noise -> DoubleArray(months.size) { expected[it] + noise[it] } }
     val bands = if (runs.isEmpty()) expected.map { Band(it, it, it) } else bandsByStep(runs)

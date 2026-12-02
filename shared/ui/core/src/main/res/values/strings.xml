@@ -719,7 +719,6 @@
     <string name="simulator_level_share">%1$s, %2$s</string>
     <string name="simulator_money_in">Money in</string>
     <string name="simulator_planned_amount">%1$s planned</string>
-    <string name="simulator_as_in">%1$s as in %2$s</string>
     <string name="simulator_as_most_months">%1$s as most months</string>
     <string name="simulator_down_payment_costs">Down payment and costs</string>
     <string name="simulator_start_costs_note">Its costs at the start</string>
@@ -759,7 +758,8 @@
     <string name="simulator_on_borrowed">on %1$s borrowed</string>
     <string name="simulator_of_your_income">Of your income</string>
     <string name="simulator_banks_third">banks: up to a third</string>
-    <string name="simulator_footnote">Based on your last 12 months and planned payments. Pressure is the share of income going out: low up to %1$s, moderate up to %2$s, high above</string>
+    <string name="simulator_footnote">Money in: your planned income. Spending: your planned payments and median month of the last 12. Pressure is the share of income going out: low up to %1$s, moderate up to %2$s, high above</string>
+    <string name="simulator_footnote_median_income">Money in: your median month of the last 12, as no income repeats in your planned payments. Spending: your planned payments and median month. Pressure is the share of income going out: low up to %1$s, moderate up to %2$s, high above</string>
     <string name="simulator_new">New simulation</string>
     <string name="simulator_rename">Rename</string>
     <string name="simulator_simulations">Simulations</string>

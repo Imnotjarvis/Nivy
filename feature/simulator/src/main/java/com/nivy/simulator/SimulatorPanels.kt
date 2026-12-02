@@ -566,22 +566,17 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     )
 }
 
-// Where a month's money in comes from: planned payments, and the month of the past it's like.
+// Where a month's money in comes from: planned payments, and the median month when no income repeats.
 @Composable
 @ReadOnlyComposable
 private fun moneyInNote(month: SimulatedMonth, currency: String): String? {
     val usual = month.usual
-    val from = usual.from
     return listOfNotNull(
         usual.plannedIncome.takeIf { it > 0 }?.let {
             stringResource(R.string.simulator_planned_amount, amount(it, currency))
         },
         usual.income.takeIf { it > 0 }?.let {
-            if (from != null) {
-                stringResource(R.string.simulator_as_in, amount(it, currency), monthYear(from))
-            } else {
-                stringResource(R.string.simulator_as_most_months, amount(it, currency))
-            }
+            stringResource(R.string.simulator_as_most_months, amount(it, currency))
         },
     ).joinToString(", ").ifEmpty { null }
 }
@@ -851,12 +846,19 @@ internal fun FinancingTiles(
     StatTiles(stats)
 }
 
-/** The note under the simulator's page: where its numbers come from, and what the levels mean. */
+/**
+ * The note under the simulator's page: where its numbers come from, the money in only what's planned
+ * when an income repeats among the planned payments, [incomeRepeats]; and what the levels mean.
+ */
 @Composable
-internal fun Footnote() {
+internal fun Footnote(incomeRepeats: Boolean) {
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResource(R.string.simulator_footnote, sharePercent(LowShare), sharePercent(1.0)),
+        text = stringResource(
+            if (incomeRepeats) R.string.simulator_footnote else R.string.simulator_footnote_median_income,
+            sharePercent(LowShare),
+            sharePercent(1.0),
+        ),
         style = MaterialTheme.typography.labelSmall.copy(color = Gray),
     )
 }

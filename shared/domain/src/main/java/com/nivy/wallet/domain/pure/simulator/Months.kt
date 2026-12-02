@@ -6,21 +6,20 @@ import com.nivy.wallet.domain.pure.spending.median
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** A month of the past: the money in that planned payments didn't bring, and the everyday spending. */
+/** A month of the past: all the money in, and the everyday spending. */
 data class PastMonth(val month: YearMonth, val income: Double, val everyday: Double)
 
 /**
- * Each of [months], with its days as the month's start day has them, in [flows]: the money in that
- * a planned payment didn't bring, and the everyday spending, the purchases made by choice. A
- * planned payment's bill or a loan's money isn't everyday spending; [flows] should hold no money
- * in from a loan either.
+ * Each of [months], with its days as the month's start day has them, in [flows]: all the money in,
+ * and the everyday spending, the purchases made by choice. A planned payment's bill or a loan's
+ * money isn't everyday spending; [flows] should hold no money in from a loan either.
  */
 fun pastMonths(flows: List<Flow>, months: List<Pair<YearMonth, List<LocalDate>>>): List<PastMonth> =
     months.map { (month, days) ->
         val inMonth = days.toSet().let { set -> flows.filter { it.day in set } }
         PastMonth(
             month = month,
-            income = inMonth.filter { it.income && !it.recurring }.sumOf { it.amount },
+            income = inMonth.filter { it.income }.sumOf { it.amount },
             everyday = inMonth.chosen().sumOf { it.amount },
         )
     }
@@ -29,10 +28,9 @@ fun pastMonths(flows: List<Flow>, months: List<Pair<YearMonth, List<LocalDate>>>
 data class PlannedMonth(val income: Double, val expenses: Double)
 
 /**
- * A month ahead as the past has it: the money in its planned payments bring, [plannedIncome], and
- * the rest, [income], as the month of the past it's like brought; what its planned payments pay,
- * [planned]; and its [everyday] spending, as in that month. [from] is that month of the past; null
- * when there's none like it, and the past's median month counts.
+ * A month ahead: the money in its planned payments bring, [plannedIncome], and [income], the past's
+ * median month's when no income repeats among the planned payments, else none; what its planned
+ * payments pay, [planned]; and its [everyday] spending, the past's median month's.
  */
 data class UsualMonth(
     val month: YearMonth,
@@ -40,36 +38,35 @@ data class UsualMonth(
     val plannedIncome: Double,
     val planned: Double,
     val everyday: Double,
-    val from: YearMonth?,
 ) {
     val moneyIn: Double get() = income + plannedIncome
     val spending: Double get() = planned + everyday
 }
 
 /**
- * The months [ahead] as [past] went: each like the latest month of [past] at the same time of the
- * year, so that December's extra pay and August's holidays come again, or like their median month
- * when the past has none; with what [planned] has due in it. Null with fewer than three months of
- * the past.
+ * The months [ahead], each with what [planned] has due in it and the everyday spending of [past]'s
+ * median month, so that a holiday or a big purchase doesn't come again. The money in is what's
+ * planned: with an income repeating among the planned payments, [incomeRepeats], only that, so that
+ * pay entered by hand before it was planned doesn't count twice; without one, the median month's
+ * money in too. Null with fewer than three months of the past.
  */
 fun usualMonths(
     past: List<PastMonth>,
     ahead: List<YearMonth>,
     planned: Map<YearMonth, PlannedMonth>,
+    incomeRepeats: Boolean,
 ): List<UsualMonth>? {
     if (past.size < MinPastMonths) return null
-    val typicalIncome = median(past.map { it.income }) ?: 0.0
-    val typicalEveryday = median(past.map { it.everyday }) ?: 0.0
+    val income = if (incomeRepeats) 0.0 else median(past.map { it.income }) ?: 0.0
+    val everyday = median(past.map { it.everyday }) ?: 0.0
     return ahead.map { month ->
-        val like = past.filter { it.month.month == month.month }.maxByOrNull { it.month }
         val due = planned[month]
         UsualMonth(
             month = month,
-            income = like?.income ?: typicalIncome,
+            income = income,
             plannedIncome = due?.income ?: 0.0,
             planned = due?.expenses ?: 0.0,
-            everyday = like?.everyday ?: typicalEveryday,
-            from = like?.month,
+            everyday = everyday,
         )
     }
 }
