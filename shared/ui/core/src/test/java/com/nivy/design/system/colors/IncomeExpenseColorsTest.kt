@@ -9,7 +9,7 @@ import org.junit.Test
 class IncomeExpenseColorsTest {
     @Test
     fun `on light backgrounds income and expenses read at 4,5 to 1`() {
-        for (background in listOf(White, MediumWhite, BackgroundLight, CardLight)) {
+        for (background in listOf(White, MediumWhite, BackgroundLight)) {
             contrast(incomeGreen(background), background) shouldBeGreaterThanOrEqual TextContrast
             contrast(expenseRed(background), background) shouldBeGreaterThanOrEqual TextContrast
         }

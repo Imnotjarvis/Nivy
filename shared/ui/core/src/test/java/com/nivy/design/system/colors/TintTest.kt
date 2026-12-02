@@ -14,17 +14,17 @@ class TintTest {
     @Test
     fun `a tint is the color a sixth of the way over the surface`() {
         // when
-        val tint = Palette.Nivy.tintOver(CardLight)
+        val tint = Palette.Nivy.tintOver(MediumWhite)
 
         // then
-        tint shouldBe lerp(CardLight, Palette.Nivy, 0.16f)
+        tint shouldBe lerp(MediumWhite, Palette.Nivy, 0.16f)
     }
 
     @Test
     fun `text on a tint reads at 4,5 to 1, for every color the picker gives, on both themes' cards`() {
         val colors = NIVY_COLOR_PICKER_HUES +
             (0 until 360 step 15).flatMap { hue -> (0..10).map { wheelColor(hue.toFloat(), it / 10f) } }
-        for (card in listOf(CardLight, CardDark)) {
+        for (card in listOf(MediumWhite, CardDark)) {
             for (color in colors) {
                 // given
                 val tint = color.tintOver(card)
@@ -41,7 +41,7 @@ class TintTest {
     @Test
     fun `text on a tint is the color itself where it already reads`() {
         // given a deep color on its light tint
-        val tint = Palette.NivyDark.tintOver(CardLight)
+        val tint = Palette.NivyDark.tintOver(MediumWhite)
 
         // then
         Palette.NivyDark.onTint(tint) shouldBe Palette.NivyDark
@@ -51,7 +51,7 @@ class TintTest {
     fun `text on a tint goes deeper on a light tint and lighter on a dark one`() {
         // given a bright color, which reads on neither card's tint as it is
         val color = Palette.Yellow
-        val onLight = color.onTint(color.tintOver(CardLight))
+        val onLight = color.onTint(color.tintOver(MediumWhite))
         // and a deep one
         val deep = Palette.NivyDark
         val onDark = deep.onTint(deep.tintOver(CardDark))

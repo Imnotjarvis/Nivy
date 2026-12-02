@@ -15,7 +15,6 @@ import com.nivy.design.system.colors.BackgroundDark
 import com.nivy.design.system.colors.BackgroundLight
 import com.nivy.design.system.colors.Black
 import com.nivy.design.system.colors.CardDark
-import com.nivy.design.system.colors.CardLight
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Green
@@ -40,11 +39,11 @@ import com.nivy.design.system.typography.NivyTypography
 
 // How the Nivy design maps onto Material3 color roles:
 //   background            the screen background, behind everything
-//   surface               modal, sheet and component backgrounds, and what sits on a card;
-//                         on the light theme the page's grey ("pure")
+//   surface               modal, sheet and component backgrounds, and what sits on a card
+//                         ("pure")
 //   onSurface             text and icons on it ("pureInverse")
-//   surfaceVariant        cards, chips and input backgrounds, a step lighter than the page
-//                         ("medium")
+//   surfaceVariant        cards, chips and input backgrounds: a step darker than the page on
+//                         the light theme, a step lighter on the dark one ("medium")
 //   onSurfaceVariant      secondary text and icons (gray)
 //   inverseSurface        the opposite theme's surfaceVariant ("mediumInverse")
 //   primary               the palette's accent (Nivy's purple); secondary its second color,
@@ -102,25 +101,25 @@ private fun nivyLightColorScheme(): ColorScheme = lightColorScheme(
 
     background = BackgroundLight,
     onBackground = Black,
-    surface = BackgroundLight,
+    surface = White,
     onSurface = Black,
-    surfaceVariant = CardLight,
+    surfaceVariant = MediumWhite,
     onSurfaceVariant = Gray,
     surfaceTint = Black,
     inverseSurface = CardDark,
     inverseOnSurface = White,
 
     outline = Gray,
-    outlineVariant = CardLight,
+    outlineVariant = MediumWhite,
     scrim = MediumBlack.copy(alpha = 0.8f),
 
-    surfaceBright = BackgroundLight,
-    surfaceDim = BackgroundLight,
-    surfaceContainer = BackgroundLight,
-    surfaceContainerHigh = BackgroundLight,
-    surfaceContainerHighest = BackgroundLight,
-    surfaceContainerLow = BackgroundLight,
-    surfaceContainerLowest = BackgroundLight,
+    surfaceBright = White,
+    surfaceDim = White,
+    surfaceContainer = White,
+    surfaceContainerHigh = White,
+    surfaceContainerHighest = White,
+    surfaceContainerLow = White,
+    surfaceContainerLowest = White,
 )
 
 private fun nivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = darkColorScheme(
@@ -152,7 +151,7 @@ private fun nivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = darkColorSc
     surfaceVariant = CardDark,
     onSurfaceVariant = Gray,
     surfaceTint = White,
-    inverseSurface = CardLight,
+    inverseSurface = MediumWhite,
     inverseOnSurface = darkSurface(isTrueBlack),
 
     outline = Gray,

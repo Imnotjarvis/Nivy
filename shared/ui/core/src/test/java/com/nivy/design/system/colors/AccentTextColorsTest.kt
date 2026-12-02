@@ -9,7 +9,7 @@ import org.junit.Test
 class AccentTextColorsTest {
     @Test
     fun `on light backgrounds a payment to come and tags read at 4,5 to 1`() {
-        for (background in listOf(White, MediumWhite, BackgroundLight, CardLight)) {
+        for (background in listOf(White, MediumWhite, BackgroundLight)) {
             contrast(upcomingOrange(background), background) shouldBeGreaterThanOrEqual TextContrast
             contrast(tagBlue(background), background) shouldBeGreaterThanOrEqual TextContrast
         }
