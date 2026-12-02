@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.forecast
 
+import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.percentile
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -107,6 +108,21 @@ fun simulateMonths(
             value
         }
     }
+}
+
+/**
+ * [values] with each one far from the rest brought back to the edge of the usual: 5 deviations from
+ * their median, a deviation being the median absolute deviation scaled to a standard deviation's.
+ * So a one-off, a car sold or a big purchase, doesn't steer what replays them, while months that
+ * vary keep how they vary, a loss now and then too. As they are when most are alike, with no
+ * deviation to go by.
+ */
+fun capped(values: List<Double>): List<Double> {
+    val middle = median(values) ?: return values
+    val deviation = median(values.map { abs(it - middle) }) ?: return values
+    if (deviation == 0.0) return values
+    val reach = OutlierDeviations * MadToDeviation * deviation
+    return values.map { it.coerceIn(middle - reach, middle + reach) }
 }
 
 /**
@@ -249,6 +265,12 @@ private const val MinShiftMonths = 6
 private const val MinSegment = 3
 private const val StepParts = 3
 private const val DriftParts = 2
+
+// A value further than this many deviations from the median is capped there; with 3 or 4, months
+// that lose money now and then were cut too, and bands held fewer outcomes. The median absolute
+// deviation times 1.4826 is a standard deviation's, for normally spread values.
+private const val OutlierDeviations = 5.0
+private const val MadToDeviation = 1.4826
 
 // A fit counts as better than a single level when it scores at least this much lower.
 private const val Evidence = 2.0
