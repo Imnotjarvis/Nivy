@@ -143,7 +143,7 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = savingsSummary(projection, planned, currency),
+            text = savingsSummary(projection, currency),
             style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
         )
     }
@@ -152,25 +152,25 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
 // What a usual month saves, or takes from the savings, and how low they go.
 @Composable
 @ReadOnlyComposable
-private fun savingsSummary(projection: Projection, planned: Boolean, currency: String): String {
+private fun savingsSummary(projection: Projection, currency: String): String {
     val change = projection.most.month.change
     val lowest = projection.savings.lowest
     val runsOut = projection.savings.with.indexOfFirst { it.likely < 0 }.takeIf { it >= 0 }
     return when {
         change >= 0 -> stringResource(
-            if (planned) R.string.simulator_you_would_save else R.string.simulator_you_save,
+            R.string.simulator_saving,
             amount(change, currency),
             currency,
             approxAmount(lowest.likely),
         )
         runsOut != null -> stringResource(
-            if (planned) R.string.simulator_runs_out else R.string.simulator_runs_out_now,
+            R.string.simulator_runs_out,
             amount(-change, currency),
             currency,
             monthYear(projection.months[runsOut].month),
         )
         else -> stringResource(
-            if (planned) R.string.simulator_from_savings else R.string.simulator_from_savings_now,
+            R.string.simulator_from_savings,
             amount(-change, currency),
             currency,
             approxAmount(lowest.likely),
@@ -655,8 +655,9 @@ internal fun SavingsPanel(
 ) {
     val savings = projection.savings
     val months = projection.months
+    val years = months.size / MonthsPerYear
     ChartPanel(
-        title = stringResource(R.string.simulator_savings_ahead),
+        title = pluralStringResource(R.plurals.simulator_savings_over, years, years),
         legend = {
             LegendDot(Nivy, stringResource(R.string.simulator_with_it))
             if (planned) {
@@ -810,13 +811,12 @@ private fun SavingsChart(projection: Projection, planned: Boolean, guide: Pair<I
 }
 
 /**
- * A financing's numbers: each month's payment and when the last is, its effective rate, the
+ * A financing's numbers: each month's payment and how many there are, its effective rate, the
  * interest and costs over what's borrowed, and the share of the usual month's [moneyIn] a payment
  * takes, [monthlyInBase] in the base currency, when both are known.
  */
 @Composable
 internal fun FinancingTiles(
-    kind: SimulationItemKind.Financing,
     financing: Financing,
     currency: String,
     monthlyInBase: Double?,
@@ -826,11 +826,7 @@ internal fun FinancingTiles(
         Stat(
             label = stringResource(R.string.simulator_each_month),
             value = "${amount(financing.monthly, currency)} $currency",
-            note = stringResource(
-                R.string.simulator_payments_to,
-                financing.payments,
-                monthYear(kind.start.plusMonths(financing.payments.toLong())),
-            ),
+            note = pluralStringResource(R.plurals.month_payments, financing.payments, financing.payments),
         ),
         Stat(
             label = stringResource(R.string.simulator_effective_rate),
@@ -860,7 +856,7 @@ internal fun FinancingTiles(
 internal fun Footnote() {
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResource(R.string.simulator_footnote),
+        text = stringResource(R.string.simulator_footnote, sharePercent(LowShare), sharePercent(1.0)),
         style = MaterialTheme.typography.labelSmall.copy(color = Gray),
     )
 }

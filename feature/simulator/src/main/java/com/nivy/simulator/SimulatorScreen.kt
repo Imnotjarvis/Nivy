@@ -171,7 +171,6 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
         val kind = plan.item.kind as? SimulationItemKind.Financing ?: return@forEach
         GroupTitle(plan.item.title.value)
         FinancingTiles(
-            kind = kind,
             financing = financing(kind, 1.0),
             currency = simulation?.currency?.code ?: currency,
             monthlyInBase = (plan.whatIf as? WhatIf.Financed)?.financing?.monthly,
@@ -217,12 +216,6 @@ private fun AddAsPlanned(onClick: () -> Unit) {
         iconStart = R.drawable.ic_planned_payments,
         solidBackground = true,
     ) { onClick() }
-    Spacer(Modifier.height(8.dp))
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResource(R.string.simulator_add_planned_note),
-        style = MaterialTheme.typography.labelSmall.copy(color = Gray),
-    )
 }
 
 // Without a simulation: what one is for, and the button that makes one.
@@ -237,7 +230,7 @@ private fun NoSimulation(onNew: () -> Unit) {
     ) {
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
-            text = stringResource(R.string.simulator_none),
+            text = stringResource(R.string.simulator_no_items),
             style = MaterialTheme.typography.labelMedium.copy(color = Gray),
         )
         Spacer(Modifier.height(20.dp))
