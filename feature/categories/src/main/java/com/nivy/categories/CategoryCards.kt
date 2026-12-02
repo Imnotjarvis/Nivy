@@ -1,5 +1,7 @@
 package com.nivy.categories
 
+import com.nivy.design.system.colors.headerTintOver
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,8 +51,6 @@ internal fun CategoryCard(
     compactModeEnabled: Boolean,
     onClick: () -> Unit
 ) {
-    val contrastColor = readableOn(categoryColor(categoryData.category.color.value))
-
     if (!compactModeEnabled) {
         Spacer(Modifier.height(16.dp))
         DefaultCategoryCard(onClick, categoryData, currency)
@@ -58,7 +58,6 @@ internal fun CategoryCard(
         Spacer(Modifier.height(8.dp))
         CompactCategoryCard(
             categoryData = categoryData,
-            contrastColor = contrastColor,
             currency = currency,
             onClick = onClick
         )
@@ -85,7 +84,9 @@ private fun DefaultCategoryCard(
         CategoryHeader(
             categoryData = categoryData,
             currency = currency,
-            contrastColor = readableOn(categoryColor(categoryData.category.color.value))
+            contrastColor = readableOn(
+                categoryColor(categoryData.category.color.value).headerTintOver(MaterialTheme.colorScheme.surface)
+            )
         )
 
         Spacer(Modifier.height(12.dp))
@@ -109,11 +110,12 @@ private fun DefaultCategoryCard(
 @Composable
 private fun CompactCategoryCard(
     categoryData: CategoryData,
-    contrastColor: Color,
     currency: String,
     onClick: () -> Unit
 ) {
     val category = categoryData.category
+    // A light tint of the category's color, its icon in a deeper shade of it.
+    val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
     val balancePrefixValue = compactBalancePrefix(
         income = categoryData.monthlyIncome,
         expenses = categoryData.monthlyExpenses
@@ -136,13 +138,13 @@ private fun CompactCategoryCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(PillShape)
-                    .background(categoryColor(category.color.value)),
+                    .background(tinted.fill),
                 contentAlignment = Alignment.Center,
             ) {
                 ItemIconSDefaultIcon(
                     iconName = category.icon?.id,
                     defaultIcon = R.drawable.ic_custom_account_s,
-                    tint = contrastColor
+                    tint = tinted.content
                 )
             }
 
@@ -214,7 +216,8 @@ private fun CategoryHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(categoryColor(category.color.value))
+            // A tint of the category's color, stronger on dark themes.
+            .background(categoryColor(category.color.value).headerTintOver(MaterialTheme.colorScheme.surface))
     ) {
         Spacer(Modifier.height(16.dp))
 

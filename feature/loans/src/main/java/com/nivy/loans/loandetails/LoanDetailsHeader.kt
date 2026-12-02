@@ -1,5 +1,7 @@
 package com.nivy.loans.loandetails
 
+import com.nivy.design.system.colors.tinted
+import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -156,7 +158,8 @@ private fun LoanItem(
                 Text(
                     text = loan.humanReadableType(),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = loan.color.value.toComposeColor().dynamicContrast(),
+                        color = loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface)
+                            .dynamicContrast(),
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -187,11 +190,10 @@ private fun LoanInfoCard(
 
     onAddRecord: () -> Unit
 ) {
-    val backgroundColor = if (isDarkColor(loan.color.value)) {
-        MediumBlack.copy(alpha = 0.9f)
-    } else {
-        MediumWhite.copy(alpha = 0.9f)
-    }
+    // A grey as dark as the page's tint, and on it the loan's account in a tint of the loan's color.
+    val darkPage = isDarkColor(loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface))
+    val backgroundColor = if (darkPage) MediumBlack.copy(alpha = 0.9f) else MediumWhite.copy(alpha = 0.9f)
+    val accountChip = loan.color.value.toComposeColor().tinted(if (darkPage) MediumBlack else MediumWhite)
 
     val contrastColor = readableOn(backgroundColor)
     val nav = navigation()
@@ -218,15 +220,15 @@ private fun LoanInfoCard(
             if (selectedLoanAccount != null) {
                 NivyButton(
                     modifier = Modifier.padding(end = 16.dp, top = 12.dp),
-                    backgroundColor = loan.color.value.toComposeColor(),
-                    iconTint = contrastColor,
+                    backgroundColor = accountChip.fill,
+                    iconTint = accountChip.content,
                     text = selectedLoanAccount.name.value,
                     iconStart = getCustomIconIdS(
                         iconName = selectedLoanAccount.icon?.id,
                         defaultIcon = R.drawable.ic_custom_account_s
                     ),
                     textStyle = MaterialTheme.typography.labelMedium.copy(
-                        color = contrastColor,
+                        color = accountChip.content,
                         fontWeight = FontWeight.ExtraBold
                     ),
                     padding = 8.dp,

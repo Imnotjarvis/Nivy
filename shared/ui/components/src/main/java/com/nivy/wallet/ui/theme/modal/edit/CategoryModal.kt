@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
+import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.colors.tinted
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +51,6 @@ import com.nivy.design.system.colors.asItemColor
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
-import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
@@ -205,16 +206,18 @@ fun IconNameRow(
 
         Spacer(Modifier.width(24.dp))
 
+        // The icon as the item's chips draw it: on a light tint of its color, in a deeper shade.
+        val tinted = color.asItemColor().tinted(MaterialTheme.colorScheme.surface)
         ItemIconMDefaultIcon(
             modifier = Modifier
                 .clip(PillShape)
-                .background(color.asItemColor(), PillShape)
+                .background(tinted.fill, PillShape)
                 .clickable {
                     showChooseIconModal()
                 }
                 .testTag("modal_item_icon"),
             iconName = icon,
-            tint = color.asItemColor().dynamicContrast(),
+            tint = tinted.content,
             defaultIcon = defaultIcon
         )
 

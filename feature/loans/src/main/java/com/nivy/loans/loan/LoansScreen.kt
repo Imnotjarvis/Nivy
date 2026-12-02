@@ -1,5 +1,6 @@
 package com.nivy.loans.loan
 
+import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -265,7 +266,7 @@ private fun LoanItem(
     onClick: () -> Unit
 ) {
     val loan = displayLoan.loan
-    val contrastColor = readableOn(loan.color.value.toComposeColor())
+    val contrastColor = readableOn(loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface))
 
     Column(
         modifier = Modifier
@@ -304,7 +305,7 @@ private fun LoanHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(loan.color.value.toComposeColor())
+            .background(loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface))
     ) {
         Spacer(Modifier.height(16.dp))
 
@@ -333,7 +334,8 @@ private fun LoanHeader(
             Text(
                 text = loan.humanReadableType(),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    color = loan.color.value.toComposeColor().dynamicContrast(),
+                    color = loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface)
+                        .dynamicContrast(),
                     fontWeight = FontWeight.Bold
                 )
             )

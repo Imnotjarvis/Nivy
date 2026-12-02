@@ -1,5 +1,6 @@
 package com.nivy.loans.loandetails
 
+import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -62,7 +63,9 @@ private fun BoxWithConstraintsScope.UI(
     state: LoanDetailsScreenState,
     onEventHandler: (LoanDetailsScreenEvent) -> Unit = {}
 ) {
-    val itemColor = state.loan?.color?.value?.toComposeColor() ?: Gray
+    // The page in a tint of the loan's color, stronger on dark themes.
+    val itemColor = (state.loan?.color?.value?.toComposeColor() ?: Gray)
+        .headerTintOver(MaterialTheme.colorScheme.surface)
 
     Column(
         modifier = Modifier

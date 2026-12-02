@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.design.system.colors.accountColor
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -95,9 +95,9 @@ private fun Account(
     testTag: String,
     onClick: () -> Unit
 ) {
-    val accountColor = accountColor(account.color.value)
-    val textColor =
-        if (selected) readableOn(accountColor) else MaterialTheme.colorScheme.onSurface
+    // Picked, a light tint of the account's color, its name and icon in a deeper shade of it.
+    val tinted = accountColor(account.color.value).tinted(MaterialTheme.colorScheme.surface)
+    val textColor = if (selected) tinted.content else MaterialTheme.colorScheme.onSurface
 
     val medium = MaterialTheme.colorScheme.surfaceVariant
     val rFull = PillShape
@@ -109,7 +109,7 @@ private fun Account(
                 border(2.dp, medium, rFull)
             }
             .thenIf(selected) {
-                background(accountColor, rFull)
+                background(tinted.fill, rFull)
             }
             .clickable(onClick = onClick)
             .testTag(testTag)

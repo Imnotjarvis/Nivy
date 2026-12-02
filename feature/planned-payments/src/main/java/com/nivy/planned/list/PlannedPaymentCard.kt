@@ -1,5 +1,6 @@
 package com.nivy.planned.list
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,6 @@ import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.categoryColor
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -164,16 +164,18 @@ private fun PlannedPaymentHeaderRow(
         val category =
             plannedPayment.category?.let { targetId -> categories.find { it.id == targetId } }
         if (category != null) {
+            // A light tint of the category's color, its name and icon in a deeper shade of it.
+            val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surfaceVariant)
             NivyButton(
-                iconTint = readableOn(categoryColor(category.color.value)),
+                iconTint = tinted.content,
                 iconStart = getCustomIconIdS(
                     category.icon?.id,
                     R.drawable.ic_custom_category_s
                 ),
                 text = category.name.value,
-                backgroundColor = categoryColor(category.color.value),
+                backgroundColor = tinted.fill,
                 textStyle = MaterialTheme.typography.labelMedium.copy(
-                    color = readableOn(categoryColor(category.color.value)),
+                    color = tinted.content,
                     fontWeight = FontWeight.ExtraBold
                 ),
                 padding = 8.dp,

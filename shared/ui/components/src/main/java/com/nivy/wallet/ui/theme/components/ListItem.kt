@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
+import com.nivy.design.system.colors.tinted
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,8 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.utils.thenIf
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 
@@ -30,8 +29,9 @@ fun ListItem(
     modifier: Modifier = Modifier,
     onClick: (selected: Boolean) -> Unit
 ) {
-    val textColor =
-        if (selectedColor != null) readableOn(selectedColor) else MaterialTheme.colorScheme.onSurface
+    // Picked, a light tint of its color, its name and icon in a deeper shade of it.
+    val tinted = selectedColor?.tinted(MaterialTheme.colorScheme.surface)
+    val textColor = tinted?.content ?: MaterialTheme.colorScheme.onSurface
 
     val medium = MaterialTheme.colorScheme.surfaceVariant
     val rFull = PillShape
@@ -39,12 +39,7 @@ fun ListItem(
     Row(
         modifier = modifier
             .clip(PillShape)
-            .thenIf(selectedColor == null) {
-                border(2.dp, medium, rFull)
-            }
-            .thenIf(selectedColor != null) {
-                background(selectedColor!!, rFull)
-            }
+            .then(if (tinted != null) Modifier.background(tinted.fill, rFull) else Modifier.border(2.dp, medium, rFull))
             .clickable(
                 onClick = {
                     onClick(selectedColor != null)

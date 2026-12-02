@@ -1,5 +1,6 @@
 package com.nivy.piechart
 
+import com.nivy.design.system.colors.tinted
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,7 +82,8 @@ internal fun AccountAmountCard(
 }
 
 // A slice's card under the chart: its icon in its color, its name, its share and its amount.
-// Filled with its color while its slice is selected.
+// A light tint of its color behind its icon, and over the whole row while its slice is selected,
+// the text and icon on it in a deeper shade of the color.
 @Composable
 private fun ShareCard(
     name: String,
@@ -94,9 +96,12 @@ private fun ShareCard(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val backgroundColor = if (selected) color else MaterialTheme.colorScheme.surfaceVariant
+    val card = MaterialTheme.colorScheme.surfaceVariant
+    // Selected, the row is the tint over the page; otherwise the icon is, over the card.
+    val tinted = color.tinted(if (selected) MaterialTheme.colorScheme.surface else card)
+    val backgroundColor = if (selected) tinted.fill else card
 
-    val textColor = readableOn(backgroundColor)
+    val textColor = if (selected) tinted.content else readableOn(backgroundColor)
 
     Row(
         modifier = Modifier
@@ -113,16 +118,16 @@ private fun ShareCard(
         Spacer(Modifier.width(20.dp))
 
         ItemIconM(
-            modifier = Modifier.background(color, PillShape),
+            modifier = Modifier.background(tinted.fill, PillShape),
             iconName = iconName,
-            tint = readableOn(color),
+            tint = tinted.content,
             iconContentScale = ContentScale.None,
             default = {
                 ItemIconMDefaultIcon(
-                    modifier = Modifier.background(color, PillShape),
+                    modifier = Modifier.background(tinted.fill, PillShape),
                     iconName = iconName,
                     defaultIcon = defaultIcon,
-                    tint = readableOn(color)
+                    tint = tinted.content
                 )
             }
         )

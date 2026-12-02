@@ -1,5 +1,6 @@
 package com.nivy.onboarding.steps
 
+import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -229,15 +230,16 @@ private fun AccountCard(
     onClick: () -> Unit
 ) {
     val account = accountBalance.account
-    val accountColor = accountColor(account.color.value)
-    val dynamicContrast = accountColor.dynamicContrast()
+    // A tint of the account's color, stronger on dark themes.
+    val headerColor = accountColor(account.color.value).headerTintOver(MaterialTheme.colorScheme.surface)
+    val dynamicContrast = headerColor.dynamicContrast()
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.large)
-            .background(accountColor, MaterialTheme.shapes.large)
+            .background(headerColor, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             },
@@ -251,7 +253,7 @@ private fun AccountCard(
                 .background(dynamicContrast, PillShape),
             iconName = account.icon?.id,
             defaultIcon = R.drawable.ic_custom_account_m,
-            tint = accountColor
+            tint = headerColor
         )
 
         Spacer(Modifier.width(20.dp))
@@ -269,7 +271,7 @@ private fun AccountCard(
                 amount = accountBalance.balance,
                 currency = account.asset.code,
                 amountFontWeight = FontWeight.ExtraBold,
-                textColor = readableOn(accountColor)
+                textColor = readableOn(headerColor)
             )
         }
 

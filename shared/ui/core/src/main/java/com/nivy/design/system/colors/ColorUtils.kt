@@ -175,6 +175,23 @@ private fun Color.softened(): Color {
 fun Color.tintOver(surface: Color): Color = lerp(surface, this, TintShare)
 
 /**
+ * A big header's fill (an account's or a category's card, its page): a light tint of this color over
+ * [surface], as chips have on light themes, and a stronger one on dark themes, where a light tint
+ * shows little of the color.
+ */
+fun Color.headerTintOver(surface: Color): Color =
+    lerp(surface, this, if (isDarkColor(surface)) DarkHeaderShare else TintShare)
+
+/** An item's color as a chip, an icon or a selection draws it: its [fill] and what's on it, [content]. */
+data class Tinted(val fill: Color, val content: Color)
+
+/** This color on [surface] as a chip, an icon or a selection: its light tint, and the color deepened on it. */
+fun Color.tinted(surface: Color): Tinted {
+    val fill = tintOver(surface)
+    return Tinted(fill, onTint(fill))
+}
+
+/**
  * Text and icons on this color's [tint]: the color itself, deeper on a light tint and lighter on a
  * dark one, as far as it takes to read at 4.5:1.
  */
@@ -200,6 +217,7 @@ private const val ItemSaturation = 0.6f
 // A tint is its color a sixth of the way over the surface; the text on it is looked for in steps a
 // twentieth of the way to black or white.
 private const val TintShare = 0.16f
+private const val DarkHeaderShare = 0.3f
 private const val TintStep = 0.05f
 private const val TintTextContrast = 4.5f
 

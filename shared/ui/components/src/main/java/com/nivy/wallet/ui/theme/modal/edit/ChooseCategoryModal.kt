@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -216,8 +217,9 @@ private fun CategoryRow(
     typed: String = "",
     takenByEnter: Boolean = false,
 ) {
-    val categoryColor = categoryColor(category.color.value)
-    val textColor = if (selected) readableOn(categoryColor) else MaterialTheme.colorScheme.onSurface
+    // A light tint of the category's color, for its icon and, picked, its row; on it a deeper shade.
+    val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
+    val textColor = if (selected) tinted.content else MaterialTheme.colorScheme.onSurface
     val shade = MaterialTheme.colorScheme.surfaceVariant
 
     Row(
@@ -226,7 +228,7 @@ private fun CategoryRow(
             .padding(horizontal = 16.dp)
             .clip(PillShape)
             .thenIf(selected) {
-                background(categoryColor)
+                background(tinted.fill)
             }
             .thenIf(takenByEnter && !selected) {
                 background(shade)
@@ -242,13 +244,13 @@ private fun CategoryRow(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .background(categoryColor, PillShape),
+                .background(tinted.fill, PillShape),
             contentAlignment = Alignment.Center
         ) {
             ItemIconSDefaultIcon(
                 iconName = category.icon?.id,
                 defaultIcon = R.drawable.ic_custom_category_s,
-                tint = readableOn(categoryColor)
+                tint = tinted.content
             )
         }
 
@@ -270,7 +272,7 @@ private fun CategoryRow(
         )
 
         if (selected) {
-            val deselectBtnBackground = readableOn(categoryColor)
+            val deselectBtnBackground = tinted.content
             NivyCircleButton(
                 modifier = Modifier
                     .size(32.dp),
