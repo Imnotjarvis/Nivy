@@ -91,6 +91,19 @@ class SimulatorUseCaseTest {
     // A one-off income planned for January 2027.
     private val bonus = income(bank, 1_000.0, "2027-01-15T10:00:00Z", settled = false, rule = UUID(3L, 2L))
 
+    // The pay, planned on the 1st from December 2026, so far for December: before, it was entered by hand.
+    private val salary = rent.copy(
+        id = PlannedPaymentRuleId(UUID(3L, 3L)),
+        type = TransactionType.INCOME,
+        amount = PositiveDouble.unsafe(2_000.0),
+        startDate = Instant.parse("2026-12-01T09:00:00Z"),
+    )
+    private val salaryPlanned = listOf(
+        income(bank, 2_000.0, "2026-12-01T09:00:00Z", settled = false, rule = salary.id.value),
+    )
+    private var rules = listOf(rent)
+    private var dueSalaries = emptyList<Transaction>()
+
     private val useCase = SimulatorUseCase(
         transactionRepository = mockk<TransactionRepository> {
             coEvery { findFirstPaidTime() } returns Instant.parse("2026-07-03T10:00:00Z")
@@ -100,13 +113,14 @@ class SimulatorUseCaseTest {
             }
             coEvery { findAllDueToBetween(any(), any()) } answers {
                 val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                (rentPlanned.filter { !it.settled } + bonus).filter { it.time in from..to }
+                (rentPlanned.filter { !it.settled } + bonus + dueSalaries).filter { it.time in from..to }
             }
             coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
+            coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
         plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository> {
-            coEvery { findAllByOneTime(oneTime = false) } returns listOf(rent)
+            coEvery { findAllByOneTime(oneTime = false) } answers { rules }
         },
         walletBalanceUseCase = mockk<WalletBalanceUseCase> {
             coEvery { balance(any(), any()) } returns BigDecimal.valueOf(5_000.0)
@@ -122,7 +136,7 @@ class SimulatorUseCaseTest {
         // when
         val ahead = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR)
 
-        // then: money in that planned payments didn't bring, and the everyday spending
+        // then: all the money in, and the everyday spending
         ahead.past shouldBe listOf(
             PastMonth(YearMonth.of(2026, 8), income = 2_000.0, everyday = 300.0),
             PastMonth(YearMonth.of(2026, 9), income = 2_000.0, everyday = 400.0),
@@ -145,6 +159,21 @@ class SimulatorUseCaseTest {
         // and as the past months went, the median one with none like them
         months.first().income shouldBe 2_000.0
         months.first().everyday shouldBe 400.0
+    }
+
+    @Test
+    fun `a planned pay comes in once, the pay entered by hand before it not again`() = runTest {
+        // given the pay planned from December, the past's pay having been entered by hand
+        rules = listOf(rent, salary)
+        dueSalaries = salaryPlanned
+
+        // when
+        val months = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR).months.shouldNotBeNull()
+
+        // then: each month's money in is what's planned in it, January's bonus too
+        months.first().moneyIn shouldBe 2_000.0
+        months[1].moneyIn shouldBe 2_000.0 + 1_000.0
+        months.last().moneyIn shouldBe 2_000.0
     }
 
     @Test

@@ -73,7 +73,7 @@ class ProjectionTest {
 
     @Test
     fun `a repeating amount's preview is its busiest month, or its first for money in`() {
-        // Every month from April 2027, after the car's down payment: August's holidays make it the busiest
+        // Every month from April 2027, after the car's down payment: March, with the car's insurance, is the busiest
         val tickets = SimulatorSample.draft().copy(
             type = ItemType.Repeating,
             title = "Concerts",
@@ -81,7 +81,7 @@ class ProjectionTest {
             month = YearMonth.of(2027, 4),
         )
 
-        preview(tickets, plans, SimulatorSample.Ahead, 1.0)?.month?.month shouldBe YearMonth.of(2027, 8)
+        preview(tickets, plans, SimulatorSample.Ahead, 1.0)?.month?.month shouldBe YearMonth.of(2028, 3)
         val pay = tickets.copy(title = "Tutoring", income = true)
         preview(pay, plans, SimulatorSample.Ahead, 1.0)?.month?.month shouldBe YearMonth.of(2027, 4)
     }
@@ -93,9 +93,9 @@ class ProjectionTest {
 
         val month = preview(fuel, plans, SimulatorSample.Ahead, 1.0)?.month.shouldNotBeNull()
 
-        // August 2027, its busiest month: the loan's payment and the fuel at its new amount, not at both
-        month.month shouldBe YearMonth.of(2027, 8)
-        month.spent shouldBe (218.47 + 100.0 plusOrMinus 0.001)
+        // March 2028, its busiest month: the loan's payment, the insurance, and the fuel at its new amount, not at both
+        month.month shouldBe YearMonth.of(2028, 3)
+        month.spent shouldBe (218.47 + 480.0 + 100.0 plusOrMinus 0.001)
     }
 
     @Test

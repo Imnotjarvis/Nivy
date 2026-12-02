@@ -182,7 +182,7 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
         if (state.items.any { it.item.on }) AddAsPlanned { onEvent(SimulatorEvent.OpenPlan) }
         if (projection != null) {
             Spacer(Modifier.height(24.dp))
-            Footnote()
+            Footnote(incomeRepeats = state.ahead?.incomeRepeats == true)
         }
         Spacer(Modifier.height(24.dp))
         Row(Modifier.padding(horizontal = 16.dp)) {
