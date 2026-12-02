@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.component.transaction
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -75,7 +76,9 @@ fun CompactTransactionRow(
             .testTag("compact_transaction_row"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val iconBackground = category?.let { categoryColor(it.color.value) } ?: outline
+        // A light tint of the category's color, its icon in a deeper shade of it.
+        val tinted = category?.let { categoryColor(it.color.value).tinted(page) }
+        val iconBackground = tinted?.fill ?: outline
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -89,7 +92,7 @@ fun CompactTransactionRow(
                 ItemIconSDefaultIcon(
                     iconName = category?.icon?.id,
                     defaultIcon = R.drawable.ic_custom_category_s,
-                    tint = readableOn(iconBackground),
+                    tint = tinted?.content ?: readableOn(iconBackground),
                 )
             }
         }

@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.edit.core
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -137,8 +138,11 @@ internal fun TransferRowMini(
     ) {
         Spacer(Modifier.width(24.dp))
 
-        val fromColor = fromAccount?.let { accountColor(it.color.value) } ?: Nivy
-        val fromContrastColor = readableOn(fromColor)
+        // An account picked, a light tint of its color; none yet, the accent asks for one.
+        val surface = MaterialTheme.colorScheme.surface
+        val fromTinted = fromAccount?.let { accountColor(it.color.value).tinted(surface) }
+        val fromColor = fromTinted?.fill ?: Nivy
+        val fromContrastColor = fromTinted?.content ?: readableOn(Nivy)
         NivyButton(
             text = fromAccount?.name?.value ?: stringResource(R.string.from),
             iconStart = R.drawable.ic_accounts,
@@ -157,8 +161,9 @@ internal fun TransferRowMini(
             tint = MaterialTheme.colorScheme.onSurface
         )
 
-        val toColor = toAccount?.let { accountColor(it.color.value) } ?: Nivy
-        val toContrastColor = readableOn(toColor)
+        val toTinted = toAccount?.let { accountColor(it.color.value).tinted(surface) }
+        val toColor = toTinted?.fill ?: Nivy
+        val toContrastColor = toTinted?.content ?: readableOn(Nivy)
         NivyButton(
             text = toAccount?.name?.value ?: stringResource(R.string.to),
             iconStart = R.drawable.ic_accounts,

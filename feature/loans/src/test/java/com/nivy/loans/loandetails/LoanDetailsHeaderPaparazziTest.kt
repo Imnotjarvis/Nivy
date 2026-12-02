@@ -1,5 +1,8 @@
 package com.nivy.loans.loandetails
 
+import com.nivy.design.system.colors.toComposeColor
+import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.colors.headerTintOver
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.LoanType
@@ -33,7 +36,7 @@ class LoanDetailsHeaderPaparazziTest(
                 loan = loan,
                 baseCurrency = "EUR",
                 progress = LoanProgress(total = 1_300.0, paid = 200.0, interestPaid = 50.0),
-                itemColor = Palette.Blue,
+                itemColor = loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface),
                 onAmountClick = {},
                 onEditLoan = {},
                 onDeleteLoan = {},

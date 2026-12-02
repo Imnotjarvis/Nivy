@@ -1,5 +1,6 @@
 package com.nivy.loans.loandetails
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -35,12 +36,9 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.MediumBlack
-import com.nivy.design.system.colors.MediumWhite
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
-import com.nivy.design.system.colors.isDarkColor
 import com.nivy.design.system.colors.toComposeColor
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
@@ -119,11 +117,13 @@ private fun LoanRecordItem(
                 if (loanRecord.interest) {
                     // Spacer(modifier = Modifier.width(8.dp))
 
-                    val textIconColor = if (isDarkColor(loan.color.value)) MediumWhite else MediumBlack
+                    // A light tint of the loan's color, the text and icon in a deeper shade of it.
+                    val tinted = loan.color.value.toComposeColor().tinted(MaterialTheme.colorScheme.surfaceVariant)
+                    val textIconColor = tinted.content
 
                     NivyButton(
                         modifier = Modifier.padding(start = 8.dp),
-                        backgroundColor = loan.color.value.toComposeColor(),
+                        backgroundColor = tinted.fill,
                         iconTint = textIconColor,
                         text = stringResource(R.string.interest),
                         iconStart = getCustomIconIdS(

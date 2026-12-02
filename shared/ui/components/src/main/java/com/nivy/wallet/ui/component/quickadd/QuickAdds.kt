@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.component.quickadd
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -178,11 +179,13 @@ private fun QuickAdd.accounts(baseData: AppBaseData): String {
     return "$from → ${name(to) ?: stringResource(R.string.deleted)}"
 }
 
-// The category's icon on its color, as Home's compact rows draw it; a transfer's arrows on grey.
+// The category's icon on a light tint of its color, as Home's compact rows draw it; a transfer's
+// arrows on grey.
 @Composable
 private fun QuickAddIcon(quickAdd: QuickAdd, baseData: AppBaseData, size: Dp) {
     val category = baseData.categories.find { it.id == quickAdd.category }
-    val background = category?.let { categoryColor(it.color.value) } ?: MaterialTheme.colorScheme.surfaceVariant
+    val tinted = category?.let { categoryColor(it.color.value).tinted(MaterialTheme.colorScheme.surface) }
+    val background = tinted?.fill ?: MaterialTheme.colorScheme.surfaceVariant
     Box(
         modifier = Modifier
             .size(size)
@@ -196,7 +199,7 @@ private fun QuickAddIcon(quickAdd: QuickAdd, baseData: AppBaseData, size: Dp) {
             ItemIconSDefaultIcon(
                 iconName = category?.icon?.id,
                 defaultIcon = R.drawable.ic_custom_category_s,
-                tint = readableOn(background),
+                tint = tinted?.content ?: readableOn(background),
             )
         }
     }

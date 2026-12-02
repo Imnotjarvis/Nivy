@@ -61,6 +61,34 @@ class TintTest {
         onDark.luminance() shouldBeGreaterThan deep.luminance()
     }
 
+    @Test
+    fun `a header's tint is the chips' on light themes and stronger on dark ones`() {
+        // when
+        val onLight = Palette.Nivy.headerTintOver(White)
+        val onDark = Palette.Nivy.headerTintOver(Black)
+
+        // then
+        onLight shouldBe Palette.Nivy.tintOver(White)
+        onDark shouldBe lerp(Black, Palette.Nivy, 0.3f)
+    }
+
+    @Test
+    fun `text on a header reads at 4,5 to 1, for every color the picker gives, on both themes`() {
+        val colors = NIVY_COLOR_PICKER_HUES +
+            (0 until 360 step 15).flatMap { hue -> (0..10).map { wheelColor(hue.toFloat(), it / 10f) } }
+        for (surface in listOf(White, Black, TrueBlack)) {
+            for (color in colors) {
+                // given
+                val header = color.headerTintOver(surface)
+
+                // then
+                withClue("$color on $surface") {
+                    contrast(readableOn(header), header) shouldBeGreaterThanOrEqual TextContrast
+                }
+            }
+        }
+    }
+
     private fun contrast(a: Color, b: Color): Double {
         val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
         return (light + 0.05) / (dark + 0.05)

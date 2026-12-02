@@ -1,5 +1,6 @@
 package com.nivy.accounts
 
+import com.nivy.design.system.colors.headerTintOver
 import com.nivy.design.system.motion.appearTween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
@@ -265,7 +266,8 @@ private fun AccountCard(
             )
     ) {
         val account = accountData.account
-        val contrastColor = readableOn(accountColor(account.color.value))
+        val contrastColor =
+            readableOn(accountColor(account.color.value).headerTintOver(MaterialTheme.colorScheme.surface))
         val currency = account.asset.code
 
         AccountHeader(
@@ -358,11 +360,13 @@ private fun AccountHeader(
     onBalanceClick: () -> Unit
 ) {
     val account = accountData.account
+    // A tint of the account's color, stronger on dark themes.
+    val headerColor = accountColor(account.color.value).headerTintOver(MaterialTheme.colorScheme.surface)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(accountColor(account.color.value))
+            .background(headerColor)
     ) {
         Spacer(Modifier.height(16.dp))
 
@@ -397,7 +401,7 @@ private fun AccountHeader(
                 Text(
                     text = stringResource(R.string.archived),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = accountColor(account.color.value).dynamicContrast(),
+                        color = headerColor.dynamicContrast(),
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -409,7 +413,7 @@ private fun AccountHeader(
                 Text(
                     text = stringResource(R.string.excluded),
                     style = MaterialTheme.typography.labelMedium.copy(
-                        color = accountColor(account.color.value).dynamicContrast(),
+                        color = headerColor.dynamicContrast(),
                         fontWeight = FontWeight.Bold
                     )
                 )
@@ -442,7 +446,7 @@ private fun AccountHeader(
                         onBalanceClick()
                     }
                     .testTag("baseCurrencyEquivalent"),
-                textColor = accountColor(account.color.value).dynamicContrast(),
+                textColor = headerColor.dynamicContrast(),
                 currency = baseCurrency,
                 balance = accountData.balanceBaseCurrency,
             )

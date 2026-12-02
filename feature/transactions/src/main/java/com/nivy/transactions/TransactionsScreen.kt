@@ -1,5 +1,6 @@
 package com.nivy.transactions
 
+import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -266,8 +267,10 @@ internal fun BoxWithConstraintsScope.UI(
 ) {
     val periodState = LocalPeriodState.current
     val screenSize = LocalScreenSize.current
-    val itemColor = account?.let { accountColor(it.color.value) }
+    val pickedColor = account?.let { accountColor(it.color.value) }
         ?: category?.let { categoryColor(it.color.value) } ?: Gray
+    // The top in a tint of the account's or category's color, stronger on dark themes.
+    val itemColor = pickedColor.headerTintOver(MaterialTheme.colorScheme.surface)
 
     var categoryModalData: CategoryModalData? by remember { mutableStateOf(null) }
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }

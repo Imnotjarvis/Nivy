@@ -1,5 +1,6 @@
 package com.nivy.onboarding.steps
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -55,7 +56,6 @@ import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.GradientCutBottom
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.OnboardingButton
-import com.nivy.design.system.colors.readableOn
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
 import com.nivy.design.system.colors.categoryColor
@@ -224,7 +224,8 @@ private fun CategoryCard(
     category: Category,
     onClick: () -> Unit
 ) {
-    val categoryColor = categoryColor(category.color.value)
+    // The icon on a light tint of the category's color, in a deeper shade of it.
+    val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surfaceVariant)
 
     Row(
         modifier = Modifier
@@ -241,10 +242,10 @@ private fun CategoryCard(
 
         ItemIconSDefaultIcon(
             modifier = Modifier
-                .background(categoryColor, PillShape),
+                .background(tinted.fill, PillShape),
             iconName = category.icon?.id,
             defaultIcon = R.drawable.ic_custom_category_s,
-            tint = readableOn(categoryColor)
+            tint = tinted.content
         )
 
         Spacer(Modifier.width(16.dp))

@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.edit.core
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -12,7 +13,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyBorderButton
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.categoryColor
 import androidx.compose.material3.MaterialTheme
 
@@ -45,7 +45,9 @@ private fun CategoryButton(
     category: Category,
     onClick: () -> Unit,
 ) {
-    val contrastColor = readableOn(categoryColor(category.color.value))
+    // A light tint of the category's color, its name and icon in a deeper shade of it.
+    val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
+    val contrastColor = tinted.content
     NivyButton(
         modifier = Modifier.padding(start = 24.dp),
         text = category.name.value,
@@ -53,7 +55,7 @@ private fun CategoryButton(
             iconName = category.icon?.id,
             defaultIcon = R.drawable.ic_custom_category_s
         ),
-        backgroundColor = categoryColor(category.color.value),
+        backgroundColor = tinted.fill,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = contrastColor,
             fontWeight = FontWeight.Bold

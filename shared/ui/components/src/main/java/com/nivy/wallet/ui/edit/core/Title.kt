@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.edit.core
 
+import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -49,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import com.nivy.data.model.Category
 import com.nivy.design.system.colors.categoryColor
-import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.typedHighlight
@@ -188,17 +188,17 @@ private fun Suggestion(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.width(8.dp))
-            val color = categoryColor(category.color.value)
+            val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
             Box(
                 modifier = Modifier
                     .size(32.dp)
-                    .background(color, PillShape),
+                    .background(tinted.fill, PillShape),
                 contentAlignment = Alignment.Center
             ) {
                 ItemIconSDefaultIcon(
                     iconName = category.icon?.id,
                     defaultIcon = R.drawable.ic_custom_category_s,
-                    tint = readableOn(color)
+                    tint = tinted.content
                 )
             }
         }
