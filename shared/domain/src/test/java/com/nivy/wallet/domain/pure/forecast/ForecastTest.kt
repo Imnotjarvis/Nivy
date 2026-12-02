@@ -155,6 +155,46 @@ class ForecastTest {
         (landed.toDouble() / Trials).shouldBeBetween(0.75, 0.85, 0.0)
     }
 
+    @Test
+    fun `a value far from the rest is capped at 5 deviations from the median`() {
+        // given 11 months that saved about 300, and a car sold
+        val months = listOf(300.0, 320.0, 280.0, 310.0, 290.0, 305.0, 295.0, 315.0, 285.0, 300.0, 310.0, 8_300.0)
+
+        // when
+        val capped = capped(months)
+
+        // then: the median 302.5, the median deviation 10, a standard deviation's 14.83
+        capped.dropLast(1) shouldBe months.dropLast(1)
+        capped.last() shouldBe (302.5 + 5 * 1.4826 * 10.0 plusOrMinus 1e-9)
+    }
+
+    @Test
+    fun `values that vary keep how they vary, and alike ones stay as they are`() {
+        val varied = listOf(100.0, 250.0, 400.0, 550.0, 700.0, -300.0)
+        val alike = listOf(100.0, 100.0, 100.0, 100.0, 5_000.0)
+
+        capped(varied) shouldBe varied
+        capped(alike) shouldBe alike
+        capped(emptyList()) shouldBe emptyList()
+    }
+
+    @Test
+    fun `8 times in 10, the net worth 3 months on lands in its band, months far from the rest capped`() {
+        // given months that save 300 to 1,200, and lose 1,200 more one time in 7 or so
+        val random = Random(6)
+        fun month() = 300.0 + random.nextDouble() * 900.0 - if (random.nextDouble() < 0.15) 1_200.0 else 0.0
+
+        // when 3 months after 12 are forecast, the 12 capped, and then happen
+        val landed = (1..Trials).count { trial ->
+            val past = capped(List(12) { month() })
+            val band = bandsByStep(simulateMonths(0.0, past, months = 3, Random(trial))).last()
+            (1..3).sumOf { month() } in band.low..band.high
+        }
+
+        // then
+        (landed.toDouble() / Trials).shouldBeBetween(0.75, 0.85, 0.0)
+    }
+
     private fun days(from: LocalDate, count: Int): List<LocalDate> = (0 until count).map { from.plusDays(it.toLong()) }
 
     private companion object {

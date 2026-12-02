@@ -6,6 +6,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.forecast.bandsByStep
+import com.nivy.wallet.domain.pure.forecast.capped
 import com.nivy.wallet.domain.pure.forecast.reach
 import com.nivy.wallet.domain.pure.forecast.shift
 import com.nivy.wallet.domain.pure.forecast.simulateMonths
@@ -45,14 +46,16 @@ data class HabitShift(
 
 /**
  * The net worth's outlook from [start], now, in the month [now]: the months ahead move as the past
- * months' [changes], oldest first, did, the last ones' more often. Null with less than
- * [MinOutlookMonths] of them.
+ * months' [changes], oldest first, did, the last ones' more often, a month far from the rest
+ * ([capped]) as the edge of the usual. Null with less than [MinOutlookMonths] of them.
  */
 internal fun netWorthOutlook(start: Double, changes: List<Double>, now: YearMonth, random: Random): NetWorthOutlook? {
     if (changes.size < MinOutlookMonths) return null
-    val bands = bandsByStep(simulateMonths(start, changes, ForecastMonths, random))
+    // A one-off month, a car sold or a big purchase, doesn't steer the months ahead.
+    val usual = capped(changes)
+    val bands = bandsByStep(simulateMonths(start, usual, ForecastMonths, random))
     val milestone = nextRound(start)?.let { amount ->
-        reach(simulateMonths(start, changes, MilestoneHorizon, random), amount)?.let { reached ->
+        reach(simulateMonths(start, usual, MilestoneHorizon, random), amount)?.let { reached ->
             LikelyMilestone(
                 amount = amount,
                 likely = now.plusMonths(reached.likely.toLong()),
