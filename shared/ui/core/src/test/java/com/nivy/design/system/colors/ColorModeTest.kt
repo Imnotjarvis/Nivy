@@ -205,8 +205,8 @@ class ColorModeTest {
         const val Tolerance = 0.01
         const val Degree = 1.0
 
-        // Where light-theme text sits: White, the grey laid over loan and item headers, the page, the cards.
-        val LightBackgrounds = listOf(White, MediumWhite, BackgroundLight, CardLight)
+        // Where light-theme text sits: the page, White, and the cards' grey.
+        val LightBackgrounds = listOf(White, MediumWhite, BackgroundLight)
 
         // Half of one of a channel's 256 steps.
         const val Channel = 0.5 / 255

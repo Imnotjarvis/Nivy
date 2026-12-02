@@ -96,7 +96,7 @@ class AppColorsTest {
         val backgrounds = if (ColorMode.dark) {
             listOf(Black, BackgroundDark, TrueBlack)
         } else {
-            listOf(MediumWhite, CardLight, BackgroundLight)
+            listOf(MediumWhite, BackgroundLight)
         }
         for (fill in listOf(Nivy, Green)) {
             for (background in backgrounds) {
@@ -118,7 +118,7 @@ class AppColorsTest {
 
     @Test
     fun `chart lines and marks stand 3 to 1 on their theme's cards, in every palette`() = everyPalette {
-        val cards = if (ColorMode.dark) listOf(MediumBlack, CardDark) else listOf(MediumWhite, CardLight)
+        val cards = if (ColorMode.dark) listOf(MediumBlack, CardDark) else listOf(MediumWhite)
         for (mark in listOf(Orange, Blue)) {
             for (card in cards) {
                 contrast(mark, card) shouldBeGreaterThanOrEqual MarkContrast
@@ -131,7 +131,7 @@ class AppColorsTest {
         val backgrounds = if (ColorMode.dark) {
             listOf(Black, MediumBlack, TrueBlack, CardDark)
         } else {
-            listOf(White, MediumWhite, BackgroundLight, CardLight)
+            listOf(White, MediumWhite, BackgroundLight)
         }
         for (background in backgrounds) {
             contrast(upcomingOrange(background), background) shouldBeGreaterThanOrEqual TextContrast

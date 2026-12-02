@@ -16,8 +16,8 @@ import java.util.Locale
 /**
  * Home's quick access, open: its buttons keep the page's 24 dp from the sides, as its title and
  * the arrow do, evenly spaced, so that the arrow lines up on the right with the buttons below it.
- * Measured on the round buttons as drawn, painted in a color nothing else on the panel has: their
- * own grey sits between the panel's white and the text's grey edges.
+ * Measured on the round buttons as drawn, painted in a color nothing else on the panel has, so that
+ * the theme's own colors can't make text or the panel pass for them.
  */
 class QuickAccessLayoutTest {
     private var frame: BufferedImage? = null
