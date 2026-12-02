@@ -45,6 +45,8 @@ import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.categoryColor
+import com.nivy.design.system.colors.onTint
+import com.nivy.design.system.colors.tintOver
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
@@ -132,15 +134,10 @@ internal fun TransactionHeaderRow(
                 accounts = accounts
             )
 
-            val accountBackgroundColor = if (shouldShowAccountSpecificColorInTransactions) {
-                account?.let { accountColor(it.color.value) } ?: MaterialTheme.colorScheme.surface
-            } else {
-                MaterialTheme.colorScheme.surface
-            }
-
             TransactionBadge(
                 text = account?.name?.value ?: stringResource(R.string.deleted),
-                backgroundColor = accountBackgroundColor,
+                color = account?.takeIf { shouldShowAccountSpecificColorInTransactions }
+                    ?.let { accountColor(it.color.value) },
                 icon = account?.icon?.id,
                 defaultIcon = R.drawable.ic_custom_account_s
             ) {
@@ -164,7 +161,7 @@ private fun CategoryBadgeDisplay(
 ) {
     TransactionBadge(
         text = category.name.value,
-        backgroundColor = categoryColor(category.color.value),
+        color = categoryColor(category.color.value),
         icon = category.icon?.id,
         defaultIcon = R.drawable.ic_custom_category_s
     ) {
@@ -201,20 +198,25 @@ internal fun getTransactionDescription(transaction: Transaction): String? {
     }
 }
 
+/**
+ * A pill naming a transaction's category or account. With the item's [color], a light tint of it
+ * with the name and icon in the color itself, deepened until they read; without, a plain pill.
+ */
 @Composable
 private fun TransactionBadge(
     text: String,
-    backgroundColor: Color,
+    color: Color?,
     icon: String?,
     @DrawableRes
     defaultIcon: Int,
 
     onClick: () -> Unit
 ) {
+    val fill = color?.tintOver(MaterialTheme.colorScheme.surfaceVariant) ?: MaterialTheme.colorScheme.surface
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .background(backgroundColor, PillShape)
+            .background(fill, PillShape)
             .clickable {
                 onClick()
             },
@@ -222,7 +224,7 @@ private fun TransactionBadge(
     ) {
         Spacer(Modifier.width(8.dp))
 
-        val contrastColor = readableOn(backgroundColor)
+        val contrastColor = color?.onTint(fill) ?: readableOn(fill)
 
         ItemIconSDefaultIcon(
             iconName = icon,
@@ -242,7 +244,7 @@ private fun TransactionBadge(
 
         // As much room after the text as before the icon's drawing, which sits a few dp inside
         // its box.
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
     }
 }
 
@@ -276,18 +278,22 @@ fun TransferAccounts(
     accountColors: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // Two tinted halves, the source account's color then the destination's, where both accounts
+    // are there to color them; a plain pill otherwise.
+    val card = MaterialTheme.colorScheme.surfaceVariant
+    val from = account?.takeIf { accountColors && toAccount != null }?.let { accountColor(it.color.value) }
+    val to = toAccount?.takeIf { from != null }?.let { accountColor(it.color.value) }
     Row(
         modifier = modifier
             .then(
-                if (accountColors && account != null && toAccount != null) {
+                if (from != null && to != null) {
                     Modifier
                         .background(
-                            // Two solid halves: the source account's color, then the destination's.
                             brush = Brush.horizontalGradient(
-                                0f to accountColor(account.color.value),
-                                0.5f to accountColor(account.color.value),
-                                0.5f to accountColor(toAccount.color.value),
-                                1f to accountColor(toAccount.color.value)
+                                0f to from.tintOver(card),
+                                0.5f to from.tintOver(card),
+                                0.5f to to.tintOver(card),
+                                1f to to.tintOver(card)
                             ),
                             shape = PillShape
                         )
@@ -299,12 +305,7 @@ fun TransferAccounts(
     ) {
         Spacer(Modifier.width(8.dp))
 
-        val accountContrastColor =
-            if (accountColors && account != null) {
-                readableOn(accountColor(account.color.value))
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
+        val accountContrastColor = from?.onTint(from.tintOver(card)) ?: MaterialTheme.colorScheme.onSurface
 
         ItemIconSDefaultIcon(
             iconName = account?.icon?.id,
@@ -330,12 +331,7 @@ fun TransferAccounts(
 
         Spacer(Modifier.width(12.dp))
 
-        val toAccountContrastColor =
-            if (accountColors && toAccount != null) {
-                readableOn(accountColor(toAccount.color.value))
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
+        val toAccountContrastColor = to?.onTint(to.tintOver(card)) ?: MaterialTheme.colorScheme.onSurface
 
         ItemIconSDefaultIcon(
             iconName = toAccount?.icon?.id,
@@ -356,6 +352,6 @@ fun TransferAccounts(
         )
 
         // As much room after the text as before the first icon's drawing, as a chip has.
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(14.dp))
     }
 }

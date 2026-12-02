@@ -3,6 +3,7 @@ package com.nivy.design.system.colors
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
@@ -17,11 +18,27 @@ class ColorModeTest {
     }
 
     @Test
-    fun `colors are drawn as their palette has them unless in minimal colors`() {
-        // Nivy's: its purple as it is, its green a deeper shade on light themes.
+    fun `the app's own colors are drawn as their palette has them`() {
         Green shouldBe NivyColors.second.light
-        Nivy shouldBe Palette.Nivy
-        Palette.Nivy.toArgb().toComposeColor() shouldBe Palette.Nivy
+        Nivy shouldBe NivyColors.accent.light
+    }
+
+    @Test
+    fun `a saved item color is drawn 40 percent less saturated, its hue and lightness kept`() {
+        listOf(Palette.Nivy, Palette.Green, Palette.Yellow, Palette.Red3, Palette.NivyDark).forEach { picked ->
+            // when
+            val shown = picked.toArgb().toComposeColor()
+
+            // then
+            val (hue, saturation, lightness) = hsl(picked)
+            val (shownHue, shownSaturation, shownLightness) = hsl(shown)
+            shownHue.toDouble() shouldBe (hue.toDouble() plusOrMinus Degree)
+            shownSaturation.toDouble() shouldBe (saturation * 0.6 plusOrMinus Tolerance)
+            shownLightness.toDouble() shouldBe (lightness.toDouble() plusOrMinus Tolerance)
+        }
+        // A grey picked has no saturation to lose.
+        val grey = Color(0xFF808080)
+        grey.toArgb().toComposeColor().toArgb() shouldBe grey.toArgb()
     }
 
     @Test
@@ -121,8 +138,8 @@ class ColorModeTest {
 
     @Test
     fun `white content on a fill follows the rule, other tints stay unless the fill went grey`() {
-        // A green button's white text turns black; on the brand purple it stays white.
-        readableTint(Green, White) shouldBe Black
+        // A bright green button's white text turns black; on the app's indigo it stays white.
+        readableTint(Palette.Green, White) shouldBe Black
         readableTint(Nivy, White) shouldBe White
         // A tint chosen for its color stays, as does anything on a translucent fill.
         readableTint(White, Green) shouldBe Green
@@ -147,8 +164,7 @@ class ColorModeTest {
         val gray = Gray
 
         // then
-        contrast(gray, White) shouldBeGreaterThanOrEqual TextContrast
-        contrast(gray, MediumWhite) shouldBeGreaterThanOrEqual TextContrast
+        for (background in LightBackgrounds) contrast(gray, background) shouldBeGreaterThanOrEqual TextContrast
     }
 
     @Test
@@ -160,8 +176,7 @@ class ColorModeTest {
         val gray = Gray
 
         // then
-        contrast(gray, White) shouldBeGreaterThanOrEqual TextContrast
-        contrast(gray, MediumWhite) shouldBeGreaterThanOrEqual TextContrast
+        for (background in LightBackgrounds) contrast(gray, background) shouldBeGreaterThanOrEqual TextContrast
     }
 
     @Test
@@ -184,8 +199,14 @@ class ColorModeTest {
         return (light + 0.05) / (dark + 0.05)
     }
 
+    private fun hsl(color: Color): FloatArray = FloatArray(3).also { ColorUtils.colorToHSL(color.toArgb(), it) }
+
     private companion object {
         const val Tolerance = 0.01
+        const val Degree = 1.0
+
+        // Where light-theme text sits: White, the grey laid over loan and item headers, the page, the cards.
+        val LightBackgrounds = listOf(White, MediumWhite, BackgroundLight, CardLight)
 
         // Half of one of a channel's 256 steps.
         const val Channel = 0.5 / 255

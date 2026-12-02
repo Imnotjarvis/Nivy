@@ -16,12 +16,14 @@ import java.util.Locale
 /**
  * Home's quick access, open: its buttons keep the page's 24 dp from the sides, as its title and
  * the arrow do, evenly spaced, so that the arrow lines up on the right with the buttons below it.
- * Measured on the round buttons as drawn.
+ * Measured on the round buttons as drawn, painted in a color nothing else on the panel has: their
+ * own grey sits between the panel's white and the text's grey edges.
  */
 class QuickAccessLayoutTest {
     private var frame: BufferedImage? = null
     private var circleColor = 0
     private var panelColor = 0
+    private var contentColor = 0
 
     @get:Rule
     val paparazzi = measuringPaparazzi { frame = it }
@@ -35,15 +37,18 @@ class QuickAccessLayoutTest {
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false, isTrueBlack = false) {
                 NivyPreview(theme = Theme.LIGHT) {
-                    circleColor = MaterialTheme.colorScheme.surface.toArgb()
-                    panelColor = MaterialTheme.colorScheme.surfaceVariant.toArgb()
-                    MoreMenu(
-                        expanded = true,
-                        headerExpanded = true,
-                        theme = Theme.LIGHT,
-                        setExpanded = {},
-                        onSwitchTheme = {},
-                    )
+                    MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(surface = CircleMark)) {
+                        circleColor = MaterialTheme.colorScheme.surface.toArgb()
+                        panelColor = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+                        contentColor = MaterialTheme.colorScheme.onSurface.toArgb()
+                        MoreMenu(
+                            expanded = true,
+                            headerExpanded = true,
+                            theme = Theme.LIGHT,
+                            setExpanded = {},
+                            onSwitchTheme = {},
+                        )
+                    }
                 }
             }
         }
@@ -71,17 +76,21 @@ class QuickAccessLayoutTest {
 
     // The rows of round buttons, top to bottom, each its circles' extents from left to right: the
     // bands of pixel rows where the circles' color shows, and in each band, the columns where it
-    // does. A pixel is a circle's when its color is nearer theirs than the panel's.
+    // does. A pixel is a circle's when its color is nearer theirs than the panel's and the text's.
     private fun circleRows(image: BufferedImage): List<List<IntRange>> {
         fun circle(x: Int, y: Int): Boolean {
             val pixel = image.getRGB(x, y)
-            return distance(pixel, circleColor) < distance(pixel, panelColor)
+            val toCircle = distance(pixel, circleColor)
+            return toCircle < distance(pixel, panelColor) && toCircle < distance(pixel, contentColor)
         }
         val width = 0 until image.width
         val bands = (0 until image.height).filter { y -> width.any { x -> circle(x, y) } }.runs()
         return bands.map { band -> width.filter { x -> band.any { y -> circle(x, y) } }.runs() }
     }
 }
+
+// A magenta, which nothing on the panel is.
+private val CircleMark = androidx.compose.ui.graphics.Color(0xFFFF00FF)
 
 // 24 dp at the Pixel 6 Pro's 3.5 pixels a dp; and a pixel either way, for rounding.
 private const val Margin = 84.0

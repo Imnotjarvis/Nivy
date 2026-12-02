@@ -82,23 +82,22 @@ fun wallpaperColors(light: ColorScheme, dark: ColorScheme): AppColors = AppColor
 
 private const val WallpaperPartnerShade = 0.5f
 
-// Nivy's own colors. Its green, orange and light blue stood under 2:1 on the light cards: on
-// light themes they are deeper shades of the same hues, at 3:1; on dark ones its purple is a
-// shade lighter, as far out on the dark cards as white text on it allows. The text tones are the
-// darker orange and blue that read at 4.5:1 on light backgrounds, and the hues on dark ones.
+// Nivy's own colors, calm and deep: an ink indigo, a sage green, an ochre and a slate blue. On
+// light themes they stand 4:1 and more on the cards; on dark ones the indigo is as light as white
+// text on it allows, the others soft tints of their hues. The text tones read at 5.4:1 and more.
 internal val NivyColors = AppColors(
-    accent = ThemeTones(Color(0xFF6B4DFF), Color(0xFF7155FF)),
-    accentLight = Color(0xFFD5CCFF),
-    accentDark = Color(0xFF352680),
-    second = ThemeTones(Color(0xFF009A70), Color(0xFF14CC9E)),
-    secondLight = Color(0xFFAAF2E0),
-    secondDark = Color(0xFF0A664F),
-    third = ThemeTones(Color(0xFFC47400), Color(0xFFF29F30)),
-    thirdLight = Color(0xFFFFDEB3),
-    thirdDark = Color(0xFF734B17),
-    thirdText = ThemeTones(Color(0xFF9E5A00), Color(0xFFF29F30)),
-    fourth = ThemeTones(Color(0xFF0090CA), Color(0xFF4CC3FF)),
-    fourthText = ThemeTones(Color(0xFF1A6E9E), Color(0xFFB3E6FF)),
+    accent = ThemeTones(Color(0xFF3F3D9B), Color(0xFF6866D4)),
+    accentLight = Color(0xFFDDDCF3),
+    accentDark = Color(0xFF2B2A63),
+    second = ThemeTones(Color(0xFF2E7A62), Color(0xFF6CC0A2)),
+    secondLight = Color(0xFFD2EAE0),
+    secondDark = Color(0xFF1E4C3E),
+    third = ThemeTones(Color(0xFF9C6A2A), Color(0xFFD4A66A)),
+    thirdLight = Color(0xFFF0E2CF),
+    thirdDark = Color(0xFF5A4220),
+    thirdText = ThemeTones(Color(0xFF85561A), Color(0xFFD4A66A)),
+    fourth = ThemeTones(Color(0xFF34698F), Color(0xFF93BEDB)),
+    fourthText = ThemeTones(Color(0xFF2C5C80), Color(0xFFBAD5E8)),
 )
 
 // Blue, cerulean, sand and reef pink.

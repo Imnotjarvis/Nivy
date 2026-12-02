@@ -92,8 +92,12 @@ class AppColorsTest {
     }
 
     @Test
-    fun `the accent and the second color stand 3 to 1 on the light cards and on the dark page`() = everyPalette {
-        val backgrounds = if (ColorMode.dark) listOf(Black, BackgroundDark, TrueBlack) else listOf(MediumWhite)
+    fun `the accent and second color stand 3 to 1 on the light cards and page, and the dark page`() = everyPalette {
+        val backgrounds = if (ColorMode.dark) {
+            listOf(Black, BackgroundDark, TrueBlack)
+        } else {
+            listOf(MediumWhite, CardLight, BackgroundLight)
+        }
         for (fill in listOf(Nivy, Green)) {
             for (background in backgrounds) {
                 contrast(fill, background) shouldBeGreaterThanOrEqual MarkContrast
@@ -105,23 +109,29 @@ class AppColorsTest {
     // as white text on them allows, 2.95:1 and over.
     @Test
     fun `on the dark cards, the accent stands out as far as white text on it allows`() = everyPalette {
-        if (ColorMode.dark) contrast(Nivy, MediumBlack) shouldBeGreaterThanOrEqual WhiteTextLimitOnDarkCards
+        if (ColorMode.dark) {
+            for (card in listOf(MediumBlack, CardDark)) {
+                contrast(Nivy, card) shouldBeGreaterThanOrEqual WhiteTextLimitOnDarkCards
+            }
+        }
     }
 
     @Test
     fun `chart lines and marks stand 3 to 1 on their theme's cards, in every palette`() = everyPalette {
-        val card = if (ColorMode.dark) MediumBlack else MediumWhite
+        val cards = if (ColorMode.dark) listOf(MediumBlack, CardDark) else listOf(MediumWhite, CardLight)
         for (mark in listOf(Orange, Blue)) {
-            contrast(mark, card) shouldBeGreaterThanOrEqual MarkContrast
+            for (card in cards) {
+                contrast(mark, card) shouldBeGreaterThanOrEqual MarkContrast
+            }
         }
     }
 
     @Test
     fun `payments to come and tags read at 4,5 to 1, in every palette`() = everyPalette {
         val backgrounds = if (ColorMode.dark) {
-            listOf(Black, MediumBlack, TrueBlack)
+            listOf(Black, MediumBlack, TrueBlack, CardDark)
         } else {
-            listOf(White, MediumWhite, BackgroundLight)
+            listOf(White, MediumWhite, BackgroundLight, CardLight)
         }
         for (background in backgrounds) {
             contrast(upcomingOrange(background), background) shouldBeGreaterThanOrEqual TextContrast

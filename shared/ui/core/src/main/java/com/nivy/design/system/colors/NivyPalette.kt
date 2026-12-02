@@ -21,10 +21,15 @@ val MediumBlack = Color(0xFF2B2C2D)
 val Black = Color(0xFF111114)
 val TrueBlack = Color(0xFF000000)
 
-// The screen backgrounds behind everything, a shade apart from White and Black so cards and
-// modals drawn in those stand out.
-val BackgroundLight = Color(0xFFFAFAFC)
+// The screen backgrounds behind everything. On the light theme a soft grey, which what sits on the
+// page or on a card (the bar, sheets, a card's chips and buttons) takes too; on the dark theme a
+// shade below Black, which those take.
+val BackgroundLight = Color(0xFFF1F1F4)
 val BackgroundDark = Color(0xFF09090A)
+
+// The cards, a step lighter than the page on both themes: tone, not color, sets them apart.
+val CardLight = Color(0xFFFFFFFF)
+val CardDark = Color(0xFF1D1D20)
 val Transparent = Color(0x00000000)
 
 /**

@@ -105,7 +105,7 @@ private fun LoanRecordItem(
                         padding = 8.dp,
                         iconEdgePadding = 8.dp,
                         // As much room after the text as before the icon's drawing.
-                        textEdgePadding = 16.dp
+                        textEdgePadding = 14.dp
                     ) {
                         nav.navigateTo(
                             TransactionsScreen(
@@ -137,7 +137,7 @@ private fun LoanRecordItem(
                         padding = 8.dp,
                         iconEdgePadding = 8.dp,
                         // As much room after the text as before the icon's drawing.
-                        textEdgePadding = 16.dp
+                        textEdgePadding = 14.dp
                     ) {
                         // do Nothing
                     }
@@ -242,7 +242,7 @@ internal fun InitialRecordItem(
             padding = 8.dp,
             iconEdgePadding = 8.dp,
             // As much room after the text as before the icon's drawing.
-            textEdgePadding = 16.dp,
+            textEdgePadding = 14.dp,
         ) {}
 
         val timeFormatter = LocalTimeFormatter.current

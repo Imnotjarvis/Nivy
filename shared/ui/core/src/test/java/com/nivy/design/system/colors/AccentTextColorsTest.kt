@@ -9,17 +9,17 @@ import org.junit.Test
 class AccentTextColorsTest {
     @Test
     fun `on light backgrounds a payment to come and tags read at 4,5 to 1`() {
-        for (background in listOf(White, MediumWhite, BackgroundLight)) {
+        for (background in listOf(White, MediumWhite, BackgroundLight, CardLight)) {
             contrast(upcomingOrange(background), background) shouldBeGreaterThanOrEqual TextContrast
             contrast(tagBlue(background), background) shouldBeGreaterThanOrEqual TextContrast
         }
     }
 
     @Test
-    fun `on dark backgrounds they are the palette's own orange and light blue`() {
-        for (background in listOf(Black, MediumBlack, TrueBlack)) {
-            upcomingOrange(background) shouldBe Palette.Orange
-            tagBlue(background) shouldBe Palette.BlueLight
+    fun `on dark backgrounds they are the palette's own dark tones`() {
+        for (background in listOf(Black, MediumBlack, TrueBlack, CardDark)) {
+            upcomingOrange(background) shouldBe NivyColors.thirdText.dark
+            tagBlue(background) shouldBe NivyColors.fourthText.dark
         }
     }
 

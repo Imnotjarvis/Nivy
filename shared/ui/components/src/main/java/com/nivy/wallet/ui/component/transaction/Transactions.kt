@@ -30,7 +30,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.colors.Palette
+import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.motion.appearTween
 
 // With this many transactions or fewer, the list gets a taller spacer at the end so it can scroll.
@@ -177,7 +177,8 @@ private fun LazyListScope.overdueSection(
                     expanded = overdue.expanded,
                     setExpanded = setExpanded,
                     title = stringResource(R.string.overdue),
-                    titleColor = Palette.Red,
+                    // A warning in the theme's red, as expenses: deep on light themes, soft on dark ones.
+                    titleColor = expenseRed(MaterialTheme.colorScheme.background),
                     baseCurrency = baseData.baseCurrency,
                     income = overdue.stats.income.toDouble(),
                     expenses = overdue.stats.expense.abs().toDouble()

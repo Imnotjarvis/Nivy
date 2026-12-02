@@ -133,7 +133,7 @@ fun ColumnScope.NivyColorPicker(
     if (!minimal) {
         ToneSlider(
             position = position,
-            color = selectedColor,
+            color = selectedColor.asItemColor(),
             onTone = { tone ->
                 position = position.copy(tone = tone)
                 onColorSelected(wheelColor(position.hue, tone))
@@ -203,16 +203,17 @@ private fun Ring(
     }
 }
 
-// The hues at the tone chosen, or the greys, round the ring from its top: a sweep starts at
-// 3 o'clock, a quarter turn on.
+// The hues at the tone chosen, as items draw them, or the greys, round the ring from its top: a
+// sweep starts at 3 o'clock, a quarter turn on.
 private fun ringBrush(minimal: Boolean, tone: Float): Brush = Brush.sweepGradient(
     (0..SweepStops).map { step ->
         val angle = (step * FullTurn / SweepStops + QuarterTurn) % FullTurn
-        if (minimal) wheelGrey(greyShareAt(angle)) else wheelColor(angle, tone)
+        if (minimal) wheelGrey(greyShareAt(angle)) else wheelColor(angle, tone).asItemColor()
     }
 )
 
-// The tone, light to dark, of the hue chosen; touched or dragged, the thumb goes to the finger.
+// The tone, light to dark, of the hue chosen, as items draw it; touched or dragged, the thumb goes
+// to the finger.
 @Composable
 private fun ToneSlider(position: WheelPosition, color: Color, onTone: (Float) -> Unit) {
     val setTone by rememberUpdatedState(onTone)
@@ -249,7 +250,7 @@ private fun ToneSlider(position: WheelPosition, color: Color, onTone: (Float) ->
         val inset = ThumbSize.toPx() / 2
         drawRoundRect(
             Brush.horizontalGradient(
-                (0..ToneStops).map { wheelColor(position.hue, it / ToneStops.toFloat()) },
+                (0..ToneStops).map { wheelColor(position.hue, it / ToneStops.toFloat()).asItemColor() },
                 startX = inset,
                 endX = size.width - inset,
             ),
