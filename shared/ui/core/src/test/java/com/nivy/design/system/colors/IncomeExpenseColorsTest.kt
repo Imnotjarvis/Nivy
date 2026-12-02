@@ -9,25 +9,26 @@ import org.junit.Test
 class IncomeExpenseColorsTest {
     @Test
     fun `on light backgrounds income and expenses read at 4,5 to 1`() {
-        for (background in listOf(White, MediumWhite, BackgroundLight)) {
+        for (background in listOf(White, MediumWhite, BackgroundLight, CardLight)) {
             contrast(incomeGreen(background), background) shouldBeGreaterThanOrEqual TextContrast
             contrast(expenseRed(background), background) shouldBeGreaterThanOrEqual TextContrast
         }
     }
 
     @Test
-    fun `on dark backgrounds they are the palette's own green and red`() {
-        for (background in listOf(Black, MediumBlack, TrueBlack)) {
-            incomeGreen(background) shouldBe Palette.Green
-            expenseRed(background) shouldBe Palette.Red
+    fun `on dark backgrounds they read at 4,5 to 1 too`() {
+        for (background in listOf(Black, MediumBlack, TrueBlack, CardDark, BackgroundDark)) {
+            contrast(incomeGreen(background), background) shouldBeGreaterThanOrEqual TextContrast
+            contrast(expenseRed(background), background) shouldBeGreaterThanOrEqual TextContrast
         }
     }
 
     @Test
     fun `they keep their color in minimal colors`() {
+        val green = incomeGreen(Black)
         ColorMode.minimal = true
         try {
-            incomeGreen(Black) shouldBe Palette.Green
+            incomeGreen(Black) shouldBe green
             expenseRed(White) shouldBe expenseRed(MediumWhite)
             (incomeGreen(White).red == incomeGreen(White).green) shouldBe false
         } finally {

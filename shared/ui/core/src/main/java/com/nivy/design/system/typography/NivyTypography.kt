@@ -9,15 +9,17 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.nivy.ui.R
 
-// Nivy sets everything, text and numbers alike, in JetBrains Mono. It stops at ExtraBold, so
-// the Black headings use that.
+// Nivy sets everything, text and numbers alike, in JetBrains Mono, each weight a step or two
+// lighter than its name: Black draws Bold, ExtraBold and Bold draw SemiBold, SemiBold draws
+// Medium, Medium draws Regular. Headings stay heavier than text, at a quieter volume, wherever a
+// weight is asked for.
 private val JetBrainsMono = FontFamily(
     Font(R.font.jetbrainsmono_regular, FontWeight.Normal),
-    Font(R.font.jetbrainsmono_medium, FontWeight.Medium),
-    Font(R.font.jetbrainsmono_semibold, FontWeight.SemiBold),
-    Font(R.font.jetbrainsmono_bold, FontWeight.Bold),
-    Font(R.font.jetbrainsmono_extrabold, FontWeight.ExtraBold),
-    Font(R.font.jetbrainsmono_extrabold, FontWeight.Black),
+    Font(R.font.jetbrainsmono_regular, FontWeight.Medium),
+    Font(R.font.jetbrainsmono_medium, FontWeight.SemiBold),
+    Font(R.font.jetbrainsmono_semibold, FontWeight.Bold),
+    Font(R.font.jetbrainsmono_semibold, FontWeight.ExtraBold),
+    Font(R.font.jetbrainsmono_bold, FontWeight.Black),
 )
 
 private fun mono(weight: FontWeight, size: TextUnit) = TextStyle(

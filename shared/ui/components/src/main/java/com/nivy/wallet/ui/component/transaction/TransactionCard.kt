@@ -35,7 +35,8 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.colors.onTint
+import com.nivy.design.system.colors.tintOver
 import com.nivy.design.system.colors.upcomingOrange
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
@@ -273,9 +274,7 @@ fun TypeAmountCurrency(
             TransactionType.INCOME -> {
                 AmountTypeStyle(
                     icon = R.drawable.ic_income,
-                    fill = incomeGreen(MaterialTheme.colorScheme.surfaceVariant),
-                    iconTint = White,
-                    textColor = incomeGreen(MaterialTheme.colorScheme.surfaceVariant)
+                    color = incomeGreen(MaterialTheme.colorScheme.surfaceVariant)
                 )
             }
 
@@ -285,9 +284,7 @@ fun TypeAmountCurrency(
                         // Upcoming Expense
                         AmountTypeStyle(
                             icon = R.drawable.ic_expense,
-                            fill = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant),
-                            iconTint = White,
-                            textColor = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant)
+                            color = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }
 
@@ -295,9 +292,7 @@ fun TypeAmountCurrency(
                         // Overdue Expense: a warning, red also in minimal colors.
                         AmountTypeStyle(
                             icon = R.drawable.ic_overdue,
-                            fill = expenseRed(MaterialTheme.colorScheme.surfaceVariant),
-                            iconTint = White,
-                            textColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+                            color = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }
 
@@ -305,9 +300,7 @@ fun TypeAmountCurrency(
                         // Normal Expense
                         AmountTypeStyle(
                             icon = R.drawable.ic_expense,
-                            fill = expenseRed(MaterialTheme.colorScheme.surfaceVariant),
-                            iconTint = White,
-                            textColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+                            color = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
                         )
                     }
                 }
@@ -317,18 +310,18 @@ fun TypeAmountCurrency(
                 // Transfer
                 AmountTypeStyle(
                     icon = R.drawable.ic_transfer,
-                    fill = Nivy,
-                    iconTint = White,
-                    textColor = Nivy
+                    color = Nivy
                 )
             }
         }
 
+        // The icon on a light tint of the amount's color, in the color itself, deepened until it reads.
+        val iconFill = style.color.tintOver(MaterialTheme.colorScheme.surfaceVariant)
         NivyIcon(
             modifier = Modifier
-                .background(style.fill, PillShape),
+                .background(iconFill, PillShape),
             icon = style.icon,
-            tint = readableTint(style.fill, style.iconTint)
+            tint = style.color.onTint(iconFill)
         )
 
         Spacer(Modifier.width(12.dp))
@@ -336,7 +329,7 @@ fun TypeAmountCurrency(
         AmountCurrencyB1(
             amount = amount,
             currency = currency,
-            textColor = style.textColor,
+            textColor = style.color,
             prefix = amountPrefix(transactionType)
         )
 
@@ -356,7 +349,5 @@ fun amountPrefix(type: TransactionType): String = when (type) {
 
 private data class AmountTypeStyle(
     @DrawableRes val icon: Int,
-    val fill: Color,
-    val iconTint: Color,
-    val textColor: Color
+    val color: Color
 )

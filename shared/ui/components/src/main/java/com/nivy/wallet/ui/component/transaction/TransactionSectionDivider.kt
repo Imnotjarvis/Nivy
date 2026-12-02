@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.Palette
+import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
 import com.nivy.design.system.typography.numberLabelMedium
@@ -180,7 +180,7 @@ private fun Preview_Expenses() {
         SectionDivider(
             expanded = true,
             title = "Overdue",
-            titleColor = Palette.Red,
+            titleColor = expenseRed(MaterialTheme.colorScheme.background),
             baseCurrency = "BGN",
             income = 0.0,
             expenses = 923.87

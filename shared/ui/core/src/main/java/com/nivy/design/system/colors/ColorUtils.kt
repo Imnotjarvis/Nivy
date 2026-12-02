@@ -3,6 +3,7 @@ package com.nivy.design.system.colors
 import androidx.annotation.ColorInt
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
@@ -151,14 +152,56 @@ private fun Color.hsv(
 }
 
 /**
- * A saved color (an account's, a category's, a loan's) as drawn: in minimal colors its grey, as
- * light as the color is, so items stay apart as they do in color and a grey picked there shows as
- * itself.
+ * A saved color (an account's, a category's, a loan's) as drawn: softer than picked, or in minimal
+ * colors its grey, as light as the color is, so items stay apart as they do in color and a grey
+ * picked there shows as itself.
  */
 fun Int.toComposeColor() = Color(this).asItemColor()
 
-/** A color picked for an item, as the item is drawn: its grey in minimal colors. */
-fun Color.asItemColor(): Color = if (ColorMode.minimal) greyscale() else this
+/** A color picked for an item, as the item is drawn: softer than picked, its grey in minimal colors. */
+fun Color.asItemColor(): Color = if (ColorMode.minimal) greyscale() else softened()
+
+/**
+ * This color 40% less saturated, its hue and lightness kept: people's own colors, mostly picked
+ * from bright hues, sit with the app's calm palette, as light or as dark as they were picked.
+ */
+private fun Color.softened(): Color {
+    val hsl = floatArrayOf(0f, 0f, 0f)
+    ColorUtils.colorToHSL(toArgb(), hsl)
+    return Color.hsl(hsl[0], hsl[1] * ItemSaturation, hsl[2], alpha)
+}
+
+/** A light tint of this color over [surface]: a chip's or an icon's fill, calmer than the color. */
+fun Color.tintOver(surface: Color): Color = lerp(surface, this, TintShare)
+
+/**
+ * Text and icons on this color's [tint]: the color itself, deeper on a light tint and lighter on a
+ * dark one, as far as it takes to read at 4.5:1.
+ */
+fun Color.onTint(tint: Color): Color {
+    val toward = if (isDarkColor(tint)) White else Black
+    var share = 0f
+    var shade = this
+    while (contrastOf(shade, tint) < TintTextContrast && share < 1f) {
+        share = (share + TintStep).coerceAtMost(1f)
+        shade = lerp(this, toward, share)
+    }
+    return shade
+}
+
+private fun contrastOf(a: Color, b: Color): Float {
+    val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
+    return (light + ContrastOffset) / (dark + ContrastOffset)
+}
+
+// A saved color keeps this much of its saturation.
+private const val ItemSaturation = 0.6f
+
+// A tint is its color a sixth of the way over the surface; the text on it is looked for in steps a
+// twentieth of the way to black or white.
+private const val TintShare = 0.16f
+private const val TintStep = 0.05f
+private const val TintTextContrast = 4.5f
 
 /**
  * The grey as light as this color, its luminance kept: the color in black and white, at the same
