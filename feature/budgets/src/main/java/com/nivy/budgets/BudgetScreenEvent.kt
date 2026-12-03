@@ -6,11 +6,13 @@ import com.nivy.data.model.Budget
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.navigation.BudgetScreen
 
 sealed interface BudgetScreenEvent {
-    /** Budgets shows [screen]: an opening of its own, or one gone back to. */
-    data class OnOpen(val screen: BudgetScreen) : BudgetScreenEvent
+    /** The Budget tab shows: it loads again, on the month it showed. */
+    data object OnOpen : BudgetScreenEvent
+
+    /** The bar's + on the Budget tab: the dialog of a new budget. */
+    data object OnNewBudget : BudgetScreenEvent
     data class OnReorder(val newOrder: List<DisplayBudget>) : BudgetScreenEvent
     data class OnCreateBudget(
         val name: NotBlankTrimmedString,

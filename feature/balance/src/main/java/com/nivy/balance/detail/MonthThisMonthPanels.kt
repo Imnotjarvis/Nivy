@@ -23,7 +23,9 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.navigation.BudgetScreen
+import com.nivy.navigation.MainScreen
+import com.nivy.wallet.LocalMainScreenState
+import com.nivy.wallet.data.model.MainTab
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
@@ -140,6 +142,7 @@ internal fun FreeToSpendPanel(
 @Composable
 internal fun SetBudgetPanel() {
     val nav = navigation()
+    val mainScreenState = LocalMainScreenState.current
     ChartPanel(
         modifier = Modifier.testTag("month_set_budget"),
         title = stringResource(R.string.month_free_to_spend),
@@ -152,7 +155,12 @@ internal fun SetBudgetPanel() {
             text = stringResource(R.string.add_budget),
             iconStart = R.drawable.ic_plus,
             solidBackground = true,
-            onClick = { nav.navigateTo(BudgetScreen()) },
+            // Budgets is a tab of the main screen, under this one: back there, on that tab, where the
+            // bar's + adds a budget.
+            onClick = {
+                mainScreenState.selectTab(MainTab.BUDGET)
+                if (!nav.back()) nav.navigateTo(MainScreen)
+            },
         )
     }
 }

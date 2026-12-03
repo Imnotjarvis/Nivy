@@ -46,10 +46,19 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 
+/**
+ * The main screen: the tab the user's on, under the bottom bar. Budget and Trends come from their
+ * own features, which this one doesn't depend on, so the app hands them in: [budgetTab],
+ * [trendsTab], and what the bar's + does on Budget, as [rememberNewBudget] remembers it.
+ */
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
 @Composable
-fun BoxWithConstraintsScope.MainScreen() {
+fun BoxWithConstraintsScope.MainScreen(
+    budgetTab: @Composable BoxWithConstraintsScope.() -> Unit,
+    trendsTab: @Composable BoxWithConstraintsScope.() -> Unit,
+    rememberNewBudget: @Composable () -> () -> Unit,
+) {
     val viewModel: MainViewModel = viewModel()
 
     LaunchedEffect(Unit) {
@@ -57,12 +66,15 @@ fun BoxWithConstraintsScope.MainScreen() {
     }
 
     val mainScreenState = LocalMainScreenState.current
-    // Back from the accounts tab goes to home; from home it leaves the app.
-    BackHandler(enabled = mainScreenState.tab == MainTab.ACCOUNTS) {
+    // Back from another tab goes to Home; from Home it leaves the app.
+    BackHandler(enabled = mainScreenState.tab != MainTab.HOME) {
         mainScreenState.selectTab(MainTab.HOME)
     }
     UI(
         tab = mainScreenState.tab,
+        budgetTab = budgetTab,
+        trendsTab = trendsTab,
+        rememberNewBudget = rememberNewBudget,
         selectTab = viewModel::selectTab,
         onCreateAccount = viewModel::createAccount,
         quickAdds = viewModel.quickAdds,
@@ -145,6 +157,9 @@ internal fun BoxWithConstraintsScope.QuickAddedMessage(
 @Composable
 private fun BoxWithConstraintsScope.UI(
     tab: MainTab,
+    budgetTab: @Composable BoxWithConstraintsScope.() -> Unit,
+    trendsTab: @Composable BoxWithConstraintsScope.() -> Unit,
+    rememberNewBudget: @Composable () -> () -> Unit,
 
     selectTab: (MainTab) -> Unit,
     onCreateAccount: (CreateAccountData) -> Unit,
@@ -156,6 +171,8 @@ private fun BoxWithConstraintsScope.UI(
     when (tab) {
         MainTab.HOME -> HomeTab()
         MainTab.ACCOUNTS -> AccountsTab()
+        MainTab.BUDGET -> budgetTab()
+        MainTab.TRENDS -> trendsTab()
     }
 
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
@@ -212,7 +229,8 @@ private fun BoxWithConstraintsScope.UI(
                 balance = 0.0,
                 baseCurrency = baseData.baseCurrency
             )
-        }
+        },
+        onAddBudget = rememberNewBudget(),
     )
 
     AccountModal(
@@ -233,6 +251,9 @@ private fun PreviewMainScreen() {
     NivyPreview {
         UI(
             tab = MainTab.HOME,
+            budgetTab = {},
+            trendsTab = {},
+            rememberNewBudget = { {} },
             selectTab = {},
             onCreateAccount = { },
             quickAdds = persistentListOf(),

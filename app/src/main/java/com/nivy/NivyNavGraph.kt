@@ -5,7 +5,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.balance.BalanceScreen
-import com.nivy.budgets.BudgetScreen
+import com.nivy.budgets.BudgetTab
+import com.nivy.budgets.rememberNewBudget
 import com.nivy.categories.CategoriesScreen
 import com.nivy.exchangerates.ExchangeRatesScreen
 import com.nivy.features.FeaturesScreenImpl
@@ -15,7 +16,6 @@ import com.nivy.loans.loan.LoansScreen
 import com.nivy.loans.loandetails.LoanDetailsScreen
 import com.nivy.main.MainScreen
 import com.nivy.navigation.BalanceScreen
-import com.nivy.navigation.BudgetScreen
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.EditPlannedScreen
@@ -33,7 +33,6 @@ import com.nivy.navigation.QuickAddsScreen
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SimulatorScreen
-import com.nivy.navigation.TrendsScreen
 import com.nivy.navigation.Screen
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.SettingsScreen
@@ -45,7 +44,7 @@ import com.nivy.planned.list.PlannedPaymentsScreen
 import com.nivy.quickadd.edit.EditQuickAddScreen
 import com.nivy.quickadd.list.QuickAddsScreen
 import com.nivy.reports.ReportScreen
-import com.nivy.reports.trends.TrendsScreen
+import com.nivy.reports.trends.TrendsTab
 import com.nivy.simulator.SimulatorScreen
 import com.nivy.search.SearchScreen
 import com.nivy.settings.SettingsScreen
@@ -61,7 +60,11 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
             // show nothing
         }
 
-        is MainScreen -> MainScreen()
+        is MainScreen -> MainScreen(
+            budgetTab = { BudgetTab() },
+            trendsTab = { TrendsTab() },
+            rememberNewBudget = { rememberNewBudget() },
+        )
         is OnboardingScreen -> OnboardingScreen()
         is ExchangeRatesScreen -> ExchangeRatesScreen()
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)
@@ -76,13 +79,11 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is BalanceScreen -> BalanceScreen()
         is ImportScreen -> ImportCSVScreen(screen = screen)
         is ReportScreen -> ReportScreen()
-        is BudgetScreen -> BudgetScreen(screen)
         is LoansScreen -> LoansScreen()
         is LoanDetailsScreen -> LoanDetailsScreen(screen = screen)
         is SearchScreen -> SearchScreen()
         is CSVScreen -> CSVScreen(screen = screen)
         FeaturesScreen -> FeaturesScreenImpl()
-        TrendsScreen -> TrendsScreen()
         is SimulatorScreen -> SimulatorScreen(screen = screen)
     }
 }

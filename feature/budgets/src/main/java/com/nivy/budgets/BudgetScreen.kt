@@ -19,7 +19,6 @@ import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.BudgetPage
-import com.nivy.navigation.BudgetScreen
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.design.system.shapes.PillShape
@@ -45,7 +44,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,18 +77,29 @@ import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import androidx.compose.material3.MaterialTheme
 
+/**
+ * The main screen's Budget tab. Each time it shows, it loads again, on the month it showed: the
+ * bar's + adds a budget ([rememberNewBudget]).
+ */
 @Composable
-fun BoxWithConstraintsScope.BudgetScreen(screen: BudgetScreen) {
+fun BoxWithConstraintsScope.BudgetTab() {
     val viewModel: BudgetViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
-    LaunchedEffect(screen) {
-        viewModel.onEvent(BudgetScreenEvent.OnOpen(screen))
+    LaunchedEffect(Unit) {
+        viewModel.onEvent(BudgetScreenEvent.OnOpen)
     }
 
     UI(
         state = uiState,
         onEvent = viewModel::onEvent
     )
+}
+
+/** What the bar's + does on the Budget tab: opens the dialog of a new budget. */
+@Composable
+fun rememberNewBudget(): () -> Unit {
+    val viewModel: BudgetViewModel = screenScopedViewModel()
+    return remember(viewModel) { { viewModel.onEvent(BudgetScreenEvent.OnNewBudget) } }
 }
 
 @Composable
@@ -109,7 +120,8 @@ private fun BoxWithConstraintsScope.UI(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .systemBarsPadding()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
         Spacer(Modifier.height(32.dp))
@@ -182,24 +194,6 @@ private fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(150.dp)) // scroll hack
     }
-
-    BudgetBottomBar(
-        onAdd = {
-            onEvent(
-                BudgetScreenEvent.OnBudgetModalData(
-                    BudgetModalData(
-                        budget = null,
-                        baseCurrency = state.baseCurrency,
-                        categories = state.categories,
-                        accounts = state.accounts.pickable(),
-                    )
-                )
-            )
-        },
-        onClose = {
-            nav.back()
-        },
-    )
 
     ReorderModalSingleType(
         visible = state.reorderModalVisible,
@@ -275,7 +269,7 @@ private fun Toolbar(
         ) {
             Text(
                 text = stringResource(R.string.budgets),
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.titleLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold
                 )

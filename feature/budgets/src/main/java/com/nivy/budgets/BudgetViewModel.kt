@@ -29,13 +29,13 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.navigation.BudgetScreen
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.data.model.pickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -91,7 +91,16 @@ class BudgetViewModel @Inject constructor(
 
     override fun onEvent(event: BudgetScreenEvent) {
         when (event) {
-            is BudgetScreenEvent.OnOpen -> open(event.screen)
+            is BudgetScreenEvent.OnOpen -> start()
+
+            is BudgetScreenEvent.OnNewBudget -> {
+                budgetModalData.value = BudgetModalData(
+                    budget = null,
+                    baseCurrency = baseCurrency.value,
+                    categories = categories.value,
+                    accounts = accounts.value.pickable(),
+                )
+            }
 
             is BudgetScreenEvent.OnCreateBudget -> {
                 createBudget(event.name, event.amount, event.categories, event.accounts)
@@ -125,15 +134,6 @@ class BudgetViewModel @Inject constructor(
 
             is BudgetScreenEvent.OnSetSavingsGoal -> setSavingsGoal(event.amount)
         }
-    }
-
-    // The opening shown, which keeps its month: an opening of its own starts on the current month.
-    private var opening: BudgetScreen? = null
-
-    private fun open(screen: BudgetScreen) {
-        if (screen != opening) period.value = null
-        opening = screen
-        start()
     }
 
     private fun start() {

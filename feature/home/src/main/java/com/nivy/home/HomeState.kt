@@ -1,7 +1,6 @@
 package com.nivy.home
 
 import androidx.compose.runtime.Immutable
-import com.nivy.base.model.Theme
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.home.usecase.Glance
 import com.nivy.wallet.data.AppBaseData
@@ -14,7 +13,6 @@ import java.math.BigDecimal
 
 @Immutable
 data class HomeState(
-    val theme: Theme,
 
     val period: TimePeriod,
     val baseData: AppBaseData,

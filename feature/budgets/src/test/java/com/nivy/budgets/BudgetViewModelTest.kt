@@ -30,7 +30,6 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.navigation.BudgetScreen
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
@@ -61,7 +60,6 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     private var transactions = listOf<Transaction>()
     private var savingsGoal = 0.0
 
-    private val opening = BudgetScreen()
     private lateinit var viewModel: BudgetViewModel
 
     @Before
@@ -205,8 +203,8 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `back on Budgets, from a budget's page, it shows the month it showed`() {
-        openBudgets(BudgetScreenEvent.OnPreviousMonth, BudgetScreenEvent.OnOpen(opening)) {
+    fun `shown again, back from a budget's page or from another tab, Budget shows the month it showed`() {
+        openBudgets(BudgetScreenEvent.OnPreviousMonth, BudgetScreenEvent.OnOpen) {
             period?.month shouldBe Month.fromMonthValue(10)
         }
     }
@@ -219,9 +217,11 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `Budgets opened anew shows the current month`() {
-        openBudgets(BudgetScreenEvent.OnPreviousMonth, BudgetScreenEvent.OnOpen(BudgetScreen())) {
-            period?.month shouldBe Month.fromMonthValue(11)
+    fun `the bar's + opens the dialog of a new budget, every account and category to pick from`() {
+        openBudgets(BudgetScreenEvent.OnNewBudget) {
+            budgetModalData?.budget shouldBe null
+            budgetModalData?.baseCurrency shouldBe "EUR"
+            budgetModalData?.accounts shouldBe listOf(bank, card, dollars, offBalance)
         }
     }
 
@@ -249,10 +249,10 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
     }
 
-    // Budgets loads as it's opened, here from Home.
+    // The Budget tab loads as it shows.
     private fun openBudgets(vararg events: BudgetScreenEvent, verify: BudgetScreenState.() -> Unit = {}) =
         viewModel.runTest(
-            events = listOf(BudgetScreenEvent.OnOpen(opening)) + events,
+            events = listOf(BudgetScreenEvent.OnOpen) + events,
             context = paparazzi.context,
             verify = verify,
         )

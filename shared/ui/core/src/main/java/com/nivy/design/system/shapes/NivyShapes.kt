@@ -53,7 +53,10 @@ val ShapeTop: Shape
  * 4 dp. Further in, like a card's chips and buttons, a block keeps the app's radius: less a wider
  * inset, its corners would come out nearly square.
  */
-fun nestedShape(inset: Dp): Shape = RoundedCornerShape((AppCornerRadius.value - inset).coerceAtLeast(4.dp))
+fun nestedShape(inset: Dp): Shape = RoundedCornerShape(nestedRadius(inset))
+
+/** The radius of [nestedShape]'s corners. */
+fun nestedRadius(inset: Dp): Dp = (AppCornerRadius.value - inset).coerceAtLeast(4.dp)
 
 /** Pills follow the app's corner radius; square elements (round icon buttons) stay circles. */
 val PillShape: Shape get() = Pill(AppCornerRadius.value)

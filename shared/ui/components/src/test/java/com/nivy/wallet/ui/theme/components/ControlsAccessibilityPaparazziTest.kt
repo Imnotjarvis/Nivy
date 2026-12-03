@@ -50,8 +50,10 @@ class ControlsAccessibilityPaparazziTest {
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().height(96.dp)) {
                         TabsBottomBar(
-                            start = { Tab(R.drawable.ic_home, "Home", selected = true) },
-                            end = { Tab(R.drawable.ic_accounts, "Accounts", selected = false) },
+                            tabs = {
+                                Tab(R.drawable.ic_home, "Home", selected = true)
+                                Tab(R.drawable.ic_accounts, "Accounts", selected = false)
+                            },
                         )
                     }
                 }
@@ -60,7 +62,14 @@ class ControlsAccessibilityPaparazziTest {
         }
     }
 
+    // As the main screen's bar draws them: icons only, which TalkBack reads by name.
     @Composable
     private fun RowScope.Tab(@DrawableRes icon: Int, name: String, selected: Boolean) =
-        BottomBarTab(icon = icon, name = name, selected = selected, selectedColor = Nivy) {}
+        BottomBarTab(
+            icon = icon,
+            name = name,
+            selected = selected,
+            selectedColor = Nivy,
+            showName = false,
+        ) {}
 }
