@@ -9,9 +9,13 @@ import java.awt.image.BufferedImage
 /**
  * Paparazzi drawing a Pixel 6 Pro's frame at its full resolution, without the system bars, and
  * handing each frame to [onFrame] for the test to measure, rather than writing or verifying it.
+ * [screenHeight], in pixels, makes the frame taller, to measure a whole screen that scrolls.
  */
-fun measuringPaparazzi(onFrame: (BufferedImage) -> Unit) = Paparazzi(
-    deviceConfig = DeviceConfig.PIXEL_6_PRO,
+fun measuringPaparazzi(
+    screenHeight: Int = DeviceConfig.PIXEL_6_PRO.screenHeight,
+    onFrame: (BufferedImage) -> Unit,
+) = Paparazzi(
+    deviceConfig = DeviceConfig.PIXEL_6_PRO.copy(screenHeight = screenHeight),
     showSystemUi = false,
     useDeviceResolution = true,
     snapshotHandler = object : SnapshotHandler {

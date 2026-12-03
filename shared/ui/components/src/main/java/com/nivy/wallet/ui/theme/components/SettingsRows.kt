@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -50,22 +51,40 @@ fun SettingsButtonRow(
     )
 }
 
-/** A setting showing its current value on the right. */
+/**
+ * A settings row's icon, in a slot as wide in every row so their text lines up, drawn [size] big.
+ * Each icon takes its own size, so they all look as big: their drawings fill their boxes
+ * differently, and at its size each one's outline covers about as much as the others', as
+ * Material's icon keylines balance a circle, a square and a long shape. Bigger than its slot, an
+ * icon spills into the room around it.
+ */
+@Composable
+fun SettingsRowIcon(@DrawableRes icon: Int, size: Dp, tint: Color, modifier: Modifier = Modifier) {
+    Icon(
+        modifier = modifier.size(IconSlot).requiredSize(size),
+        painter = painterResource(icon),
+        contentDescription = null,
+        tint = tint,
+    )
+}
+
+private val IconSlot = 48.dp
+
+/**
+ * A setting showing its current value on the right. [iconSize] is the icon's ([SettingsRowIcon]):
+ * the 24 dp the icons drawn on a 24 dp grid have, unless their drawing fills it more or less.
+ */
 @Composable
 fun SettingsValueRow(
     @DrawableRes icon: Int,
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
     SettingsButtonRow(modifier = modifier, onClick = onClick, start = 12.dp) {
-        Icon(
-            modifier = Modifier.size(48.dp).padding(12.dp),
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
-        )
+        SettingsRowIcon(icon = icon, size = iconSize, tint = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(8.dp))
         Text(
             modifier = Modifier.weight(1f).padding(vertical = 20.dp),

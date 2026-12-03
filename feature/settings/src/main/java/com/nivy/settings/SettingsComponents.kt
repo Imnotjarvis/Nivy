@@ -32,6 +32,7 @@ import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivySwitch
 import com.nivy.wallet.ui.theme.components.SettingsButtonRow
+import com.nivy.wallet.ui.theme.components.SettingsRowIcon
 
 @Composable
 internal fun StartDateOfMonth(
@@ -43,10 +44,9 @@ internal fun StartDateOfMonth(
     ) {
         Spacer(Modifier.width(12.dp))
 
-        Icon(
-            modifier = Modifier.size(48.dp).padding(2.dp),
-            painter = painterResource(id = R.drawable.ic_custom_calendar_m),
-            contentDescription = null,
+        SettingsRowIcon(
+            icon = R.drawable.ic_custom_calendar_m,
+            size = 41.dp,
             tint = MaterialTheme.colorScheme.onSurface
         )
 
@@ -86,10 +86,10 @@ internal fun CustomFeatures(
     ) {
         Spacer(Modifier.width(12.dp))
 
-        Icon(
-            modifier = Modifier.size(48.dp).padding(0.dp),
-            painter = painterResource(id = R.drawable.ic_custom_programming_m),
-            contentDescription = null,
+        // The brackets leave much of their box empty: drawn bigger, they look as big.
+        SettingsRowIcon(
+            icon = R.drawable.ic_custom_programming_m,
+            size = 54.dp,
             tint = MaterialTheme.colorScheme.onSurface
         )
 
@@ -109,6 +109,7 @@ internal fun CustomFeatures(
 @Composable
 internal fun AppThemeButton(
     @DrawableRes icon: Int,
+    iconSize: Dp,
     label: String,
     onClick: () -> Unit
 ) {
@@ -117,7 +118,7 @@ internal fun AppThemeButton(
         text = label,
         backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
         textColor = MaterialTheme.colorScheme.onSurface,
-        iconPadding = 6.dp,
+        iconSize = iconSize,
         description = stringResource(R.string.tap_to_switch_theme),
         onClick = onClick
     )
@@ -130,6 +131,7 @@ internal fun AppSwitch(
     text: String,
     icon: Int,
     description: String = "",
+    iconSize: Dp = 48.dp,
 ) {
     SettingsButtonRow(
         onClick = {
@@ -138,12 +140,7 @@ internal fun AppSwitch(
     ) {
         Spacer(Modifier.width(12.dp))
 
-        Icon(
-            modifier = Modifier.size(48.dp).padding(0.dp),
-            painter = painterResource(id = icon),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface
-        )
+        SettingsRowIcon(icon = icon, size = iconSize, tint = MaterialTheme.colorScheme.onSurface)
 
         Spacer(Modifier.width(8.dp))
 
@@ -188,7 +185,7 @@ internal fun ExportCSV(
     SettingsDefaultButton(
         icon = R.drawable.ic_vue_pc_printer,
         text = stringResource(R.string.export_to_csv),
-        iconPadding = 6.dp,
+        iconSize = 27.dp,
         description = stringResource(R.string.do_not_use_for_backup_purposes)
     ) {
         onExportToCSV()
@@ -201,7 +198,7 @@ internal fun SettingsPrimaryButton(
     text: String,
     backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     textColor: Color = White,
-    iconPadding: Dp = 0.dp,
+    iconSize: Dp = 48.dp,
     description: String? = null,
     onClick: () -> Unit
 ) {
@@ -213,12 +210,7 @@ internal fun SettingsPrimaryButton(
     ) {
         Spacer(Modifier.width(12.dp))
 
-        Icon(
-            modifier = Modifier.size(48.dp).padding(iconPadding),
-            painter = painterResource(id = icon),
-            contentDescription = null,
-            tint = content
-        )
+        SettingsRowIcon(icon = icon, size = iconSize, tint = content)
 
         Spacer(Modifier.width(8.dp))
 
@@ -266,10 +258,9 @@ internal fun CurrencyButton(
     ) {
         Spacer(Modifier.width(12.dp))
 
-        Icon(
-            modifier = Modifier.size(48.dp).padding(0.dp),
-            painter = painterResource(id = R.drawable.ic_currency),
-            contentDescription = null,
+        SettingsRowIcon(
+            icon = R.drawable.ic_currency,
+            size = 46.dp,
             tint = MaterialTheme.colorScheme.onSurface
         )
 
@@ -330,7 +321,7 @@ internal fun SettingsSectionDivider(
 internal fun SettingsDefaultButton(
     @DrawableRes icon: Int,
     text: String,
-    iconPadding: Dp = 0.dp,
+    iconSize: Dp = 48.dp,
     description: String? = null,
     onClick: () -> Unit,
 ) {
@@ -339,7 +330,7 @@ internal fun SettingsDefaultButton(
         text = text,
         backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
         textColor = MaterialTheme.colorScheme.onSurface,
-        iconPadding = iconPadding,
+        iconSize = iconSize,
         description = description
     ) {
         onClick()
