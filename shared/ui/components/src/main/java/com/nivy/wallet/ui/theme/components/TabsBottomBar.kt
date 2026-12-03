@@ -22,7 +22,18 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -226,8 +237,9 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
 /**
  * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], and its name beside it,
  * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor],
- * with a mark along the bar's top edge above them in the classic [style]. Without [onClick], as in
- * a sample of the bar, it can't be tapped and TalkBack skips it.
+ * with a mark along the bar's top edge above them in the classic [style]. Chosen, they fade to it
+ * as the page changes, a fifth of a second, and the icon pops; the tab left fades back. Without
+ * [onClick], as in a sample of the bar, it can't be tapped and TalkBack skips it.
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -241,7 +253,13 @@ fun RowScope.BottomBarTab(
     style: BottomBarStyle = AppBottomBar.style,
     onClick: (() -> Unit)?,
 ) {
-    val content = if (selected) selectedColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val content by animateColorAsState(
+        targetValue = if (selected) selectedColor else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = appearTween(),
+        label = "tab_content",
+    )
+    val mark = animateFloatAsState(if (selected) 1f else 0f, appearTween(), label = "tab_mark")
+    val pop = rememberPop(selected)
     val interaction = if (onClick == null) {
         Modifier
     } else {
@@ -254,16 +272,22 @@ fun RowScope.BottomBarTab(
             .then(interaction),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected && style == BottomBarStyle.CLASSIC) {
+        if (style == BottomBarStyle.CLASSIC) {
             Spacer(
                 Modifier.align(Alignment.TopCenter)
                     .size(width = MarkWidth, height = MarkHeight)
+                    .graphicsLayer { alpha = mark.value }
                     .background(selectedColor, RoundedCornerShape(bottomStart = MarkHeight, bottomEnd = MarkHeight)),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             NivyIcon(
-                modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
+                modifier = (if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier)
+                    // Read as it's drawn: the pop doesn't recompose the tab.
+                    .graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                    },
                 icon = icon,
                 tint = content,
                 contentDescription = name.takeIf { !showName && onClick != null },
@@ -282,6 +306,27 @@ fun RowScope.BottomBarTab(
         }
     }
 }
+
+// The icon's scale: 1, but as its tab is chosen, a fifth bigger, then back, a little past as it
+// settles: not as the bar first shows it selected. Chosen again before it settles, it settles from
+// where it is.
+@Composable
+private fun rememberPop(selected: Boolean): State<Float> {
+    val pop = remember { Animatable(1f) }
+    var wasSelected by remember { mutableStateOf(selected) }
+    LaunchedEffect(selected) {
+        val chosen = selected && !wasSelected
+        wasSelected = selected
+        if (chosen) pop.animateTo(PopScale, tween(PopUpMillis, easing = FastOutSlowInEasing))
+        pop.animateTo(1f, spring(dampingRatio = PopDamping, stiffness = Spring.StiffnessMedium))
+    }
+    return pop.asState()
+}
+
+// Up to a fifth bigger in 120 ms, then a spring back that goes a little past.
+private const val PopScale = 1.2f
+private const val PopUpMillis = 120
+private const val PopDamping = 0.5f
 
 /**
  * What the + button ([BottomBarFab]) opens over [TabsBottomBar], [shown] from 0, closed, to 1,
@@ -458,13 +503,16 @@ private val MessageInset = 8.dp
  * The + button at the end of [TabsBottomBar]'s row, with the blocks' corners, which TalkBack reads
  * as [contentDescription]. It stays as it is while [BottomBarMenu] opens, its buttons coming out
  * from behind it, level with it. [iconRotation] turns the + alone, into an x say; it's read as the
- * button is drawn, so animating it doesn't recompose it.
+ * button is drawn, so animating it doesn't recompose it. The + is [contentColor], by default
+ * what's readable on [backgroundColor]: fading the button between colors, fade it to what's
+ * readable on where it's going, or it would flip from light to dark partway.
  */
 @Composable
 fun BottomBarFab(
     backgroundColor: Color,
     contentDescription: String,
     modifier: Modifier = Modifier,
+    contentColor: Color = readableTint(backgroundColor, White),
     iconRotation: () -> Float = { 0f },
     onClick: () -> Unit,
 ) {
@@ -486,6 +534,7 @@ fun BottomBarFab(
             .zIndex(FabZIndex)
             .then(modifier),
         backgroundColor = backgroundColor,
+        contentColor = contentColor,
         contentDescription = contentDescription,
         iconRotation = iconRotation,
         onClick = onClick,
@@ -498,6 +547,7 @@ fun BottomBarFab(
 private fun BottomBarAddIcon(
     backgroundColor: Color,
     modifier: Modifier = Modifier,
+    contentColor: Color = readableTint(backgroundColor, White),
     contentDescription: String? = null,
     iconRotation: () -> Float = { 0f },
     onClick: (() -> Unit)? = null,
@@ -511,7 +561,7 @@ private fun BottomBarAddIcon(
             .padding(FabIconPadding)
             .graphicsLayer { rotationZ = iconRotation() },
         icon = R.drawable.ic_add,
-        tint = readableTint(backgroundColor, White),
+        tint = contentColor,
         contentDescription = contentDescription
     )
 }

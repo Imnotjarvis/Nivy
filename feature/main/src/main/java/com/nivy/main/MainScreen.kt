@@ -223,11 +223,13 @@ private fun BoxWithConstraintsScope.UI(
     onQuickAdd: (QuickAdd) -> Unit,
     onEditQuickAdd: (QuickAdd) -> Unit,
 ) {
-    when (tab) {
-        MainTab.HOME -> HomeTab()
-        MainTab.ACCOUNTS -> AccountsTab()
-        MainTab.BUDGET -> budgetTab()
-        MainTab.TRENDS -> trendsTab()
+    TabPages(tab) { shown ->
+        when (shown) {
+            MainTab.HOME -> HomeTab()
+            MainTab.ACCOUNTS -> AccountsTab()
+            MainTab.BUDGET -> budgetTab()
+            MainTab.TRENDS -> trendsTab()
+        }
     }
 
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }

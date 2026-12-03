@@ -1,6 +1,9 @@
 package com.nivy.main
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.derivedStateOf
@@ -163,10 +166,16 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     // + & x button: in the tab's color, the add menu on Home and Trends (as an x, the theme's gray),
     // a new account on Accounts and a new budget on Budget.
+    // The tab's color, or the menu's grey as it opens: fading as the page or the menu does, its +
+    // to what's readable on the new color.
+    val fabColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else tab.bottomBarColor
+    val fabFill by animateColorAsState(fabColor, appearTween(), label = "add_fill")
+    val fabSign by animateColorAsState(readableTint(fabColor, White), appearTween(), label = "add_sign")
     BottomBarFab(
         iconRotation = { 45f * appeared.value },
         modifier = Modifier.testTag("fab_add"),
-        backgroundColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else tab.bottomBarColor,
+        backgroundColor = fabFill,
+        contentColor = fabSign,
         contentDescription = when (tab) {
             // It opens the add menu, and as an x closes it.
             MainTab.HOME, MainTab.TRENDS -> stringResource(if (expanded) R.string.close else R.string.add)
