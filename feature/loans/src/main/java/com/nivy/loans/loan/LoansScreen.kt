@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.base.model.Theme
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.LoanType
 import com.nivy.design.utils.outlineBehind
 import com.nivy.design.system.typography.numberTitleSmall
@@ -65,19 +66,21 @@ import java.time.LocalDateTime
 import com.nivy.design.system.typography.numberBodyLarge
 
 @Composable
-fun BoxWithConstraintsScope.LoansScreen() {
+fun BoxWithConstraintsScope.LoansScreen(bottomBarStyle: BottomBarStyle) {
     val viewModel: LoanViewModel = viewModel()
     val state = viewModel.uiState()
     UI(
         state = state,
-        onEventHandler = viewModel::onEvent
+        onEventHandler = viewModel::onEvent,
+        bottomBarStyle = bottomBarStyle,
     )
 }
 
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: LoanScreenState,
-    onEventHandler: (LoanScreenEvent) -> Unit = {}
+    onEventHandler: (LoanScreenEvent) -> Unit = {},
+    bottomBarStyle: BottomBarStyle = BottomBarStyle.PILL,
 ) {
     val nav = navigation()
     Column(
@@ -151,6 +154,7 @@ private fun BoxWithConstraintsScope.UI(
 
     LoanBottomBar(
         tab = state.selectedTab,
+        style = bottomBarStyle,
         selectTab = { onEventHandler.invoke(LoanScreenEvent.OnTabChanged(it)) },
         onAdd = {
             onEventHandler.invoke(LoanScreenEvent.OnAddLoan)
@@ -394,7 +398,7 @@ private val testDateTime = LocalDateTime.of(2023, 4, 20, 0, 35)
 
 @Preview
 @Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
+private fun Preview(theme: Theme = Theme.LIGHT, bottomBarStyle: BottomBarStyle = BottomBarStyle.PILL) {
     val state = LoanScreenState(
         selectedTab = LoanTab.PENDING,
         completedLoans = persistentListOf(
@@ -436,17 +440,18 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
     )
     NivyPreview(theme) {
         UI(
-            state = state
-        ) {}
+            state = state,
+            bottomBarStyle = bottomBarStyle,
+        )
     }
 }
 
 /** For screenshot testing */
 @Composable
-fun LoanScreenUiTest(isDark: Boolean) {
+fun LoanScreenUiTest(isDark: Boolean, bottomBarStyle: BottomBarStyle = BottomBarStyle.PILL) {
     val theme = when (isDark) {
         true -> Theme.DARK
         false -> Theme.LIGHT
     }
-    Preview(theme)
+    Preview(theme, bottomBarStyle)
 }

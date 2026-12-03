@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.ui.testing.measuringPaparazzi
@@ -37,18 +38,17 @@ class AddButtonLayoutTest {
 
     @Test
     fun `the + keeps its place, size and corners as the add menu opens`() {
-        // given
-        val closed = plus(render(expanded = false))
+        BottomBarStyle.entries.forEach { style ->
+            val closed = plus(render(expanded = false, style = style))
+            val open = plus(render(expanded = true, style = style))
 
-        // when
-        val open = plus(render(expanded = true))
-
-        // then
-        assertEquals("rows of the button", closed.size, open.size)
-        closed.zip(open).forEachIndexed { row, (before, after) ->
-            assertEquals("row $row: the button's top (px)", before.y.toDouble(), after.y.toDouble(), Tolerance)
-            assertEquals("row $row: its left edge (px)", before.first.toDouble(), after.first.toDouble(), Tolerance)
-            assertEquals("row $row: its right edge (px)", before.last.toDouble(), after.last.toDouble(), Tolerance)
+            assertEquals("$style: rows of the button", closed.size, open.size)
+            closed.zip(open).forEachIndexed { row, (before, after) ->
+                val location = "$style, row $row"
+                assertEquals("$location: top (px)", before.y.toDouble(), after.y.toDouble(), Tolerance)
+                assertEquals("$location: left edge (px)", before.first.toDouble(), after.first.toDouble(), Tolerance)
+                assertEquals("$location: right edge (px)", before.last.toDouble(), after.last.toDouble(), Tolerance)
+            }
         }
     }
 
@@ -78,14 +78,15 @@ class AddButtonLayoutTest {
         }
     }
 
-    private fun render(expanded: Boolean): BufferedImage {
-        paparazzi.snapshot(name = "${if (expanded) "open" else "closed"} ${AppCornerRadius.value}") {
+    private fun render(expanded: Boolean, style: BottomBarStyle = BottomBarStyle.PILL): BufferedImage {
+        paparazzi.snapshot(name = "$style ${if (expanded) "open" else "closed"} ${AppCornerRadius.value}") {
             NivyPreview(theme = Theme.LIGHT) {
                 surface = MaterialTheme.colorScheme.surface.toArgb()
                 tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     BottomBar(
                         tab = MainTab.HOME,
+                        style = style,
                         selectTab = {},
                         expanded = expanded,
                         setExpanded = {},

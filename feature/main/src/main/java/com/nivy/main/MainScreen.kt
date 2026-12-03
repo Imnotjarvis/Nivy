@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.accounts.AccountsTab
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
@@ -65,6 +66,7 @@ import java.util.UUID
 @ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.MainScreen(
+    bottomBarStyle: BottomBarStyle,
     budgetTab: @Composable BoxWithConstraintsScope.() -> Unit,
     trendsTab: @Composable BoxWithConstraintsScope.() -> Unit,
     rememberNewBudget: @Composable () -> () -> Unit,
@@ -86,6 +88,7 @@ fun BoxWithConstraintsScope.MainScreen(
     }
     UI(
         tab = mainScreenState.tab,
+        bottomBarStyle = bottomBarStyle,
         budgetTab = budgetTab,
         trendsTab = trendsTab,
         rememberNewBudget = rememberNewBudget,
@@ -105,6 +108,7 @@ fun BoxWithConstraintsScope.MainScreen(
     )
 
     AddedMessage(
+        style = bottomBarStyle,
         added = viewModel.added,
         autoAdded = viewModel.autoAdded,
         baseData = viewModel.baseData,
@@ -158,6 +162,7 @@ internal fun BoxWithConstraintsScope.AddedMessage(
     baseData: AppBaseData,
     onUndo: () -> Unit,
     onUndoAutomatic: () -> Unit,
+    style: BottomBarStyle = BottomBarStyle.PILL,
 ) {
     val text = when {
         added != null -> stringResource(
@@ -173,6 +178,7 @@ internal fun BoxWithConstraintsScope.AddedMessage(
     var shown by remember { mutableStateOf(text) }
     if (text != null) shown = text
     BottomBarMessage(
+        style = style,
         visible = text != null,
         text = shown.orEmpty(),
         action = stringResource(R.string.undo),
@@ -222,6 +228,7 @@ private fun BoxWithConstraintsScope.UI(
     baseData: AppBaseData,
     onQuickAdd: (QuickAdd) -> Unit,
     onEditQuickAdd: (QuickAdd) -> Unit,
+    bottomBarStyle: BottomBarStyle = BottomBarStyle.PILL,
 ) {
     when (tab) {
         MainTab.HOME -> HomeTab()
@@ -236,6 +243,7 @@ private fun BoxWithConstraintsScope.UI(
     val nav = navigation()
     BottomBar(
         tab = tab,
+        style = bottomBarStyle,
         selectTab = selectTab,
         expanded = addMenuExpanded,
         setExpanded = { addMenuExpanded = it },

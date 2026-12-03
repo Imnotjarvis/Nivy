@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
@@ -53,7 +54,7 @@ import kotlin.math.roundToInt
 
 @ExperimentalFoundationApi
 @Composable
-fun BoxWithConstraintsScope.SettingsScreen() {
+fun BoxWithConstraintsScope.SettingsScreen(bottomBarStyle: BottomBarStyle) {
     val viewModel: SettingsViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
     val rootScreen = rootScreen()
@@ -61,6 +62,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     UI(
         currencyCode = uiState.currencyCode,
         theme = uiState.currentTheme,
+        bottomBarStyle = bottomBarStyle,
         onSwitchTheme = {
             viewModel.onEvent(SettingsEvent.SwitchTheme)
         },
@@ -121,6 +123,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetColorStrength = {
             viewModel.onEvent(SettingsEvent.SetColorStrength(it))
         },
+        onSetBottomBarStyle = {
+            viewModel.onEvent(SettingsEvent.SetBottomBarStyle(it))
+        },
     )
 }
 
@@ -156,6 +161,8 @@ internal fun BoxWithConstraintsScope.UI(
     onSetMinimalColors: (Boolean) -> Unit = {},
     onSetColorPalette: (ColorPalette) -> Unit = {},
     onSetColorStrength: (ColorStrength) -> Unit = {},
+    bottomBarStyle: BottomBarStyle = BottomBarStyle.PILL,
+    onSetBottomBarStyle: (BottomBarStyle) -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
@@ -164,6 +171,7 @@ internal fun BoxWithConstraintsScope.UI(
     var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
     var chooseColorsVisible by remember { mutableStateOf(false) }
     var chooseColorStrengthVisible by remember { mutableStateOf(false) }
+    var chooseBottomBarStyleVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
@@ -393,6 +401,16 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
+            SettingsValueRow(
+                icon = R.drawable.ic_vue_pc_monitor,
+                label = stringResource(R.string.bottom_bar),
+                value = stringResource(bottomBarStyle.label),
+            ) {
+                chooseBottomBarStyleVisible = true
+            }
+
+            Spacer(Modifier.height(12.dp))
+
             CustomFeatures(
                 onClick = { nav.navigateTo(FeaturesScreen) }
             )
@@ -468,6 +486,13 @@ internal fun BoxWithConstraintsScope.UI(
         visible = chooseColorStrengthVisible,
         dismiss = { chooseColorStrengthVisible = false },
         onSet = onSetColorStrength,
+    )
+
+    ChooseBottomBarStyleModal(
+        visible = chooseBottomBarStyleVisible,
+        selected = bottomBarStyle,
+        dismiss = { chooseBottomBarStyleVisible = false },
+        onSelect = onSetBottomBarStyle,
     )
 
     DeleteModal(

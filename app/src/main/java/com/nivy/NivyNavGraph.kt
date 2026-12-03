@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.balance.BalanceScreen
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.budgets.BudgetTab
 import com.nivy.budgets.rememberNewBudget
 import com.nivy.categories.CategoriesScreen
@@ -54,13 +55,14 @@ import com.nivy.transactions.TransactionsScreen
 @ExperimentalFoundationApi
 @ExperimentalAnimationApi
 @Composable
-fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
+fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?, bottomBarStyle: BottomBarStyle) {
     when (screen) {
         null -> {
             // show nothing
         }
 
         is MainScreen -> MainScreen(
+            bottomBarStyle = bottomBarStyle,
             budgetTab = { BudgetTab() },
             trendsTab = { TrendsTab() },
             rememberNewBudget = { rememberNewBudget() },
@@ -71,7 +73,7 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is TransactionsScreen -> TransactionsScreen(screen = screen)
         is PieChartStatisticScreen -> PieChartStatisticScreen(screen = screen)
         is CategoriesScreen -> CategoriesScreen()
-        is SettingsScreen -> SettingsScreen()
+        is SettingsScreen -> SettingsScreen(bottomBarStyle)
         is PlannedPaymentsScreen -> PlannedPaymentsScreen()
         is EditPlannedScreen -> EditPlannedScreen(screen = screen)
         is QuickAddsScreen -> QuickAddsScreen()
@@ -79,7 +81,7 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is BalanceScreen -> BalanceScreen()
         is ImportScreen -> ImportCSVScreen(screen = screen)
         is ReportScreen -> ReportScreen()
-        is LoansScreen -> LoansScreen()
+        is LoansScreen -> LoansScreen(bottomBarStyle)
         is LoanDetailsScreen -> LoanDetailsScreen(screen = screen)
         is SearchScreen -> SearchScreen()
         is CSVScreen -> CSVScreen(screen = screen)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -16,9 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The main screen's bar, docked along the bottom: the tabs' icons alone, the selected one in its
- * palette color with its mark along the bar's top edge, the + in that color at the bar's end. Without
- * the phone's bars, which the test would draw over it.
+ * The main screen's bar on each tab, with either the Pill tray or the Classic selected-tab mark.
+ * Without the phone's bars, which the test would draw over it.
  */
 @RunWith(TestParameterInjector::class)
 class MainBottomBarPaparazziTest(
@@ -30,13 +30,19 @@ class MainBottomBarPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot the bar on each tab`(@TestParameter tab: MainTab) {
+    fun `snapshot the bar on each tab`(@TestParameter tab: MainTab) = shot(tab, BottomBarStyle.PILL)
+
+    @Test
+    fun `snapshot the classic bar on each tab`(@TestParameter tab: MainTab) = shot(tab, BottomBarStyle.CLASSIC)
+
+    private fun shot(tab: MainTab, style: BottomBarStyle) {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 // The whole screen, as the main screen gives it.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     BottomBar(
                         tab = tab,
+                        style = style,
                         selectTab = {},
                         expanded = false,
                         setExpanded = {},

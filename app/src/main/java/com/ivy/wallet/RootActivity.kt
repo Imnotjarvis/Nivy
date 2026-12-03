@@ -30,6 +30,7 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.NivyNavGraph
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
@@ -134,6 +135,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
             }
 
             val appLocked by viewModel.appLocked.collectAsState()
+            val bottomBarStyle by appPreferences.bottomBarStyle.collectAsState(BottomBarStyle.PILL)
             when (appLocked) {
                 null -> { // display nothing
                 }
@@ -170,7 +172,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
                             timeProvider = timeProvider,
                             timeFormatter = timeFormatter,
                         ) {
-                            NivyNavGraph(screen)
+                            NivyNavGraph(screen, bottomBarStyle)
                         }
                     }
                 }

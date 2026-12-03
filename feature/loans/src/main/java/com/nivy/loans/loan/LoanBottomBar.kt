@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.wallet.NivyPreview
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Blue
@@ -21,16 +22,19 @@ import com.nivy.wallet.ui.theme.components.BottomBarFab
 internal fun BoxWithConstraintsScope.LoanBottomBar(
     tab: LoanTab,
     selectTab: (LoanTab) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    style: BottomBarStyle = BottomBarStyle.PILL,
 ) {
     // The main screen's bar: its purple and green, the + button at its end; the tabs named.
     TabsBottomBar(
+        style = style,
         tabs = {
             BottomBarTab(
                 icon = R.drawable.ic_custom_loan_s,
                 name = stringResource(R.string.pending),
                 selected = tab == LoanTab.PENDING,
-                selectedColor = Nivy
+                selectedColor = Nivy,
+                style = style,
             ) {
                 selectTab(LoanTab.PENDING)
             }
@@ -38,7 +42,8 @@ internal fun BoxWithConstraintsScope.LoanBottomBar(
                 icon = R.drawable.ic_custom_loan_s,
                 name = stringResource(R.string.completed),
                 selected = tab == LoanTab.COMPLETED,
-                selectedColor = Green
+                selectedColor = Green,
+                style = style,
             ) {
                 selectTab(LoanTab.COMPLETED)
             }
