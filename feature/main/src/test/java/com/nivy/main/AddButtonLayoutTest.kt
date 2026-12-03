@@ -30,7 +30,7 @@ import kotlin.math.sqrt
 class AddButtonLayoutTest {
     private var frame: BufferedImage? = null
     private var surface = 0
-    private var hairline = 0
+    private var tray = 0
 
     @get:Rule
     val paparazzi = measuringPaparazzi { frame = it }
@@ -82,7 +82,7 @@ class AddButtonLayoutTest {
         paparazzi.snapshot(name = "${if (expanded) "open" else "closed"} ${AppCornerRadius.value}") {
             NivyPreview(theme = Theme.LIGHT) {
                 surface = MaterialTheme.colorScheme.surface.toArgb()
-                hairline = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+                tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     BottomBar(
                         tab = MainTab.HOME,
@@ -110,7 +110,7 @@ class AddButtonLayoutTest {
     }
 
     // The + in the bottom right corner, 64 dp, 16 dp from the edge, 8 dp above the screen's bottom,
-    // with the bar's or the menu's surface around it.
+    // with the page or the menu's surface around it.
     private fun plus(image: BufferedImage) =
         outline(image, xs = image.width - px(PlusRegion) until image.width)
 
@@ -144,8 +144,8 @@ class AddButtonLayoutTest {
         return (maxOf { it.last } - row.last).toDouble()
     }
 
-    // A pixel of a button, its fill or the edge's blend: far from the surface and the hairline.
-    private fun button(pixel: Int) = distance(pixel, surface) > Far && distance(pixel, hairline) > Far
+    // A pixel of a button, its fill or the edge's blend: far from the surface and the tabs' tray.
+    private fun button(pixel: Int) = distance(pixel, surface) > Far && distance(pixel, tray) > Far
 
     private fun distance(a: Int, b: Int) =
         listOf(16, 8, 0).sumOf { shift -> abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) }
