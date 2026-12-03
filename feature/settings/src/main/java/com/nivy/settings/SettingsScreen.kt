@@ -237,7 +237,7 @@ internal fun BoxWithConstraintsScope.UI(
             SettingsDefaultButton(
                 icon = R.drawable.ic_vue_security_shield,
                 text = stringResource(R.string.backup_data),
-                iconPadding = 8.dp
+                iconSize = 28.dp
             ) {
                 onBackupData()
             }
@@ -247,7 +247,8 @@ internal fun BoxWithConstraintsScope.UI(
             SettingsPrimaryButton(
                 icon = R.drawable.ic_export_csv,
                 text = stringResource(R.string.import_data),
-                backgroundColor = Green
+                backgroundColor = Green,
+                iconSize = 41.dp
             ) {
                 nav.navigateTo(
                     ImportScreen(
@@ -269,6 +270,11 @@ internal fun BoxWithConstraintsScope.UI(
                     Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
                     Theme.AUTO -> R.drawable.home_more_menu_auto_mode
                 },
+                // The sun's rays reach their box's edges; the moon leaves more of it empty.
+                iconSize = when (theme) {
+                    Theme.LIGHT, Theme.AUTO -> 27.dp
+                    Theme.DARK, Theme.AMOLED_DARK -> 31.dp
+                },
                 label = when (theme) {
                     Theme.LIGHT -> stringResource(R.string.light_mode)
                     Theme.DARK -> stringResource(R.string.dark_mode)
@@ -286,6 +292,7 @@ internal fun BoxWithConstraintsScope.UI(
             SettingsDefaultButton(
                 icon = R.drawable.ic_currency,
                 text = stringResource(R.string.exchange_rates),
+                iconSize = 46.dp,
             ) {
                 nav.navigateTo(ExchangeRatesScreen)
             }
@@ -296,7 +303,9 @@ internal fun BoxWithConstraintsScope.UI(
                 lockApp = lockApp,
                 onSetLockApp = onSetLockApp,
                 text = stringResource(R.string.lock_app),
-                icon = R.drawable.ic_custom_fingerprint_m
+                icon = R.drawable.ic_custom_fingerprint_m,
+                // Narrow: drawn bigger, it looks as big.
+                iconSize = 54.dp
             )
 
             if (lockApp) {
@@ -305,7 +314,8 @@ internal fun BoxWithConstraintsScope.UI(
                 SettingsValueRow(
                     icon = R.drawable.ic_vue_main_timer,
                     label = stringResource(R.string.lock_after_leaving),
-                    value = lockDelay.label()
+                    value = lockDelay.label(),
+                    iconSize = 28.dp
                 ) {
                     chooseLockDelayVisible = true
                 }
@@ -317,7 +327,8 @@ internal fun BoxWithConstraintsScope.UI(
                 lockApp = showNotifications,
                 onSetLockApp = onSetShowNotifications,
                 text = stringResource(R.string.show_notifications),
-                icon = R.drawable.ic_notification_m
+                icon = R.drawable.ic_notification_m,
+                iconSize = 43.dp
             )
 
             Spacer(Modifier.height(12.dp))
@@ -363,7 +374,8 @@ internal fun BoxWithConstraintsScope.UI(
             SettingsValueRow(
                 icon = R.drawable.ic_vue_main_calendar,
                 label = stringResource(R.string.date_format),
-                value = dateFormat.example()
+                value = dateFormat.example(),
+                iconSize = 26.dp
             ) {
                 chooseDateFormatVisible = true
             }
@@ -373,7 +385,8 @@ internal fun BoxWithConstraintsScope.UI(
             SettingsValueRow(
                 icon = R.drawable.ic_vue_design_bezier,
                 label = stringResource(R.string.corner_radius),
-                value = stringResource(R.string.corner_radius_value, AppCornerRadius.value.value.roundToInt())
+                value = stringResource(R.string.corner_radius_value, AppCornerRadius.value.value.roundToInt()),
+                iconSize = 26.dp
             ) {
                 chooseCornerRadiusVisible = true
             }
@@ -384,6 +397,8 @@ internal fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.ic_custom_palette_m,
                 label = stringResource(R.string.colors),
                 value = if (ColorMode.minimal) stringResource(R.string.colors_minimal) else ColorMode.palette.label(),
+                // Drawn on a 48 dp grid, with its margins.
+                iconSize = 42.dp,
             ) {
                 chooseColorsVisible = true
             }
@@ -394,6 +409,7 @@ internal fun BoxWithConstraintsScope.UI(
                 icon = R.drawable.ic_vue_weather_drop,
                 label = stringResource(R.string.color_strength),
                 value = ColorMode.strength.label(),
+                iconSize = 30.dp,
             ) {
                 chooseColorStrengthVisible = true
             }
