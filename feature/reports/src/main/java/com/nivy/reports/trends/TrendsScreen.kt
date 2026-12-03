@@ -9,7 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
@@ -24,16 +25,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.BackButtonType
-import com.nivy.wallet.ui.theme.components.NivyToolbar
+import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.SegmentedButton
 
+/** The main screen's Trends tab: each time it shows, it loads again. */
 @Composable
-fun TrendsScreen() {
+fun TrendsTab() {
     val viewModel: TrendsViewModel = screenScopedViewModel()
     TrendsUi(
         state = viewModel.uiState(),
@@ -41,8 +43,9 @@ fun TrendsScreen() {
     )
 }
 
-// The close button and the title, the range to look back over, the net worth now as the big
-// number, then the trends in groups of panels.
+// The title, with Reports beside it as the Accounts tab has its order button, the range to look
+// back over, the net worth now as the big number, then the trends in groups of panels, room left
+// below them to scroll the last above the bottom bar.
 @Composable
 internal fun TrendsUi(
     state: TrendsState,
@@ -56,22 +59,34 @@ internal fun TrendsUi(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(scrollState),
     ) {
-        NivyToolbar(
-            backButtonType = BackButtonType.CLOSE,
-            onBack = { nav.back() },
-        )
+        Spacer(Modifier.height(32.dp))
 
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.trends),
-            style = MaterialTheme.typography.headlineMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 24.dp, end = 16.dp),
+                text = stringResource(R.string.trends),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.ExtraBold
+                )
             )
-        )
+
+            CircleButtonFilled(
+                modifier = Modifier.testTag("trends_reports"),
+                icon = R.drawable.home_more_menu_reports,
+                contentDescription = stringResource(R.string.reports),
+            ) {
+                nav.navigateTo(ReportScreen)
+            }
+
+            Spacer(Modifier.width(24.dp))
+        }
 
         Spacer(Modifier.height(16.dp))
         RangeChips(range = state.range, onSelect = { onEvent(TrendsEvent.SelectRange(it)) })
@@ -91,7 +106,7 @@ internal fun TrendsUi(
             )
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(150.dp))
     }
 }
 

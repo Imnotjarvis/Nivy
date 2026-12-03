@@ -44,9 +44,7 @@ class QuickAccessLayoutTest {
                         MoreMenu(
                             expanded = true,
                             headerExpanded = true,
-                            theme = Theme.LIGHT,
                             setExpanded = {},
-                            onSwitchTheme = {},
                         )
                     }
                 }
@@ -55,23 +53,23 @@ class QuickAccessLayoutTest {
 
         // then
         val image = frame!!
-        val (arrow, first, second) = circleRows(image)
+        val rows = circleRows(image)
+        assertEquals("rows of round buttons: the arrow's, then the buttons'", 2, rows.size)
+        val (arrow, row) = rows
         assertEquals("round buttons in the arrow's row", 1, arrow.size)
-        for (row in listOf(first, second)) {
-            assertEquals("buttons in a row", 4, row.size)
-            val before = row.first().first
-            val after = image.width - 1 - row.last().last
-            assertEquals("room before the first button (px)", Margin, before.toDouble(), Tolerance)
-            assertEquals("room after the last button (px)", Margin, after.toDouble(), Tolerance)
-            assertEquals(
-                "the arrow's right edge to the last button's (px)",
-                arrow.single().last.toDouble(),
-                row.last().last.toDouble(),
-                Tolerance,
-            )
-            val gaps = row.zipWithNext { left, right -> (right.first - left.last).toDouble() }
-            gaps.forEach { assertEquals("gaps between the buttons (px)", gaps.first(), it, Tolerance) }
-        }
+        assertEquals("buttons in the row", 4, row.size)
+        val before = row.first().first
+        val after = image.width - 1 - row.last().last
+        assertEquals("room before the first button (px)", Margin, before.toDouble(), Tolerance)
+        assertEquals("room after the last button (px)", Margin, after.toDouble(), Tolerance)
+        assertEquals(
+            "the arrow's right edge to the last button's (px)",
+            arrow.single().last.toDouble(),
+            row.last().last.toDouble(),
+            Tolerance,
+        )
+        val gaps = row.zipWithNext { left, right -> (right.first - left.last).toDouble() }
+        gaps.forEach { assertEquals("gaps between the buttons (px)", gaps.first(), it, Tolerance) }
     }
 
     // The rows of round buttons, top to bottom, each its circles' extents from left to right: the

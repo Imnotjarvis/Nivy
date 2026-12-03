@@ -172,10 +172,6 @@ private fun BoxWithConstraintsScope.HomeUi(
     MoreMenu(
         expanded = moreMenuExpanded,
         headerExpanded = uiState.expanded,
-        theme = uiState.theme,
-        onSwitchTheme = {
-            onEvent(HomeEvent.SwitchTheme)
-        },
         setExpanded = setMoreMenuExpanded,
     )
 
@@ -339,7 +335,6 @@ private fun BoxWithConstraintsScope.PreviewHomeTab(
     NivyMaterial3Preview(isDark) {
         HomeUi(
             uiState = HomeState(
-                theme = Theme.AUTO,
                 baseData = AppBaseData(
                     baseCurrency = "",
                     accounts = persistentListOf(),

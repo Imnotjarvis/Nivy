@@ -23,9 +23,9 @@ internal fun BoxWithConstraintsScope.LoanBottomBar(
     selectTab: (LoanTab) -> Unit,
     onAdd: () -> Unit
 ) {
-    // The main screen's bar: its purple and green, the + button beside the tabs.
+    // The main screen's bar: its purple and green, the + button at its end; the tabs named.
     TabsBottomBar(
-        start = {
+        tabs = {
             BottomBarTab(
                 icon = R.drawable.ic_custom_loan_s,
                 name = stringResource(R.string.pending),
@@ -34,8 +34,6 @@ internal fun BoxWithConstraintsScope.LoanBottomBar(
             ) {
                 selectTab(LoanTab.PENDING)
             }
-        },
-        end = {
             BottomBarTab(
                 icon = R.drawable.ic_custom_loan_s,
                 name = stringResource(R.string.completed),

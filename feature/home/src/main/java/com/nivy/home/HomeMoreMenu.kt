@@ -38,7 +38,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.nivy.base.model.Theme
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.thenIf
 import com.nivy.design.utils.clickableNoIndication
@@ -46,13 +45,10 @@ import com.nivy.design.utils.colorLerp
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.statusBarInset
 import com.nivy.design.utils.toDensityPx
-import com.nivy.navigation.BudgetScreen
 import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.LoansScreen
-import com.nivy.navigation.TrendsScreen
 import com.nivy.navigation.PlannedPaymentsScreen
-import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.SettingsScreen
 import com.nivy.navigation.navigation
@@ -91,10 +87,8 @@ fun BoxWithConstraintsScope.MoreMenu(
     expanded: Boolean,
     // Whether Home's header is expanded, at the list's top: the button collapses with it.
     headerExpanded: Boolean,
-    theme: Theme,
 
     setExpanded: (Boolean) -> Unit,
-    onSwitchTheme: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val screenSize = LocalScreenSize.current
@@ -170,10 +164,7 @@ fun BoxWithConstraintsScope.MoreMenu(
                 setExpanded(false)
             }
 
-            Content(
-                theme = theme,
-                onSwitchTheme = onSwitchTheme,
-            )
+            Content()
         }
     }
 
@@ -227,10 +218,7 @@ private val ShapeBottom: Shape
     get() = RoundedCornerShape(bottomStart = AppCornerRadius.value, bottomEnd = AppCornerRadius.value)
 
 @Composable
-private fun ColumnScope.Content(
-    theme: Theme,
-    onSwitchTheme: () -> Unit,
-) {
+private fun ColumnScope.Content() {
     // The title beside the arrow, where Home's header row is: as tall as the arrow, so that both
     // center alike.
     Box(
@@ -250,119 +238,50 @@ private fun ColumnScope.Content(
 
     Spacer(Modifier.height(8.dp))
 
-    QuickAccess(
-        theme = theme,
-        onSwitchTheme = onSwitchTheme
-    )
+    QuickAccess()
 
     Spacer(Modifier.height(24.dp))
 }
 
-// Two rows of buttons, the outer ones 24 dp from the sides, as the title and the arrow are, the
-// others evenly between them.
+// One row of buttons, the outer ones 24 dp from the sides, as the title and the arrow are, the
+// others evenly between them. Budget and Trends are the main screen's tabs; the theme is in
+// Settings, Reports on Trends.
 @Composable
-private fun QuickAccess(
-    theme: Theme,
-    onSwitchTheme: () -> Unit
-) {
-    Column {
-        val nav = navigation()
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+private fun QuickAccess() {
+    val nav = navigation()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        MoreMenuButton(
+            icon = R.drawable.home_more_menu_settings,
+            label = stringResource(R.string.settings)
         ) {
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_settings,
-                label = stringResource(R.string.settings)
-            ) {
-                nav.navigateTo(SettingsScreen)
-            }
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_categories,
-                label = stringResource(R.string.categories)
-            ) {
-                nav.navigateTo(CategoriesScreen)
-            }
-
-            MoreMenuButton(
-                icon = when (theme) {
-                    Theme.LIGHT -> R.drawable.home_more_menu_light_mode
-                    Theme.DARK -> R.drawable.home_more_menu_dark_mode
-                    Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
-                    Theme.AUTO -> R.drawable.home_more_menu_auto_mode
-                },
-                label = when (theme) {
-                    Theme.LIGHT -> stringResource(R.string.light_mode)
-                    Theme.DARK -> stringResource(R.string.dark_mode)
-                    Theme.AMOLED_DARK -> stringResource(R.string.amoled_mode)
-                    Theme.AUTO -> stringResource(R.string.auto_mode)
-                },
-                backgroundColor = when (theme) {
-                    Theme.LIGHT -> MaterialTheme.colorScheme.surface
-                    Theme.DARK -> MaterialTheme.colorScheme.onSurface
-                    Theme.AMOLED_DARK -> MaterialTheme.colorScheme.onSurface
-                    Theme.AUTO -> MaterialTheme.colorScheme.surface
-                },
-                tint = when (theme) {
-                    Theme.LIGHT -> MaterialTheme.colorScheme.onSurface
-                    Theme.DARK -> MaterialTheme.colorScheme.surface
-                    Theme.AMOLED_DARK -> MaterialTheme.colorScheme.surface
-                    Theme.AUTO -> MaterialTheme.colorScheme.onSurface
-                }
-            ) {
-                onSwitchTheme()
-            }
-
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_planned_payments,
-                label = stringResource(R.string.planned_payments)
-            ) {
-                nav.navigateTo(PlannedPaymentsScreen)
-            }
+            nav.navigateTo(SettingsScreen)
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        // Second Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+        MoreMenuButton(
+            icon = R.drawable.home_more_menu_categories,
+            label = stringResource(R.string.categories)
         ) {
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_reports,
-                label = stringResource(R.string.reports),
-            ) {
-                nav.navigateTo(ReportScreen)
-            }
+            nav.navigateTo(CategoriesScreen)
+        }
 
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_budgets,
-                label = stringResource(R.string.budgets),
-            ) {
-                nav.navigateTo(BudgetScreen())
-            }
+        MoreMenuButton(
+            icon = R.drawable.home_more_menu_planned_payments,
+            label = stringResource(R.string.planned_payments)
+        ) {
+            nav.navigateTo(PlannedPaymentsScreen)
+        }
 
-            MoreMenuButton(
-                icon = R.drawable.home_more_menu_loans,
-                label = stringResource(R.string.loans),
-            ) {
-                nav.navigateTo(LoansScreen)
-            }
-
-            MoreMenuButton(
-                icon = R.drawable.ic_vue_chart_trend_up,
-                label = stringResource(R.string.trends),
-            ) {
-                nav.navigateTo(TrendsScreen)
-            }
+        MoreMenuButton(
+            icon = R.drawable.home_more_menu_loans,
+            label = stringResource(R.string.loans),
+        ) {
+            nav.navigateTo(LoansScreen)
         }
     }
 }
@@ -371,10 +290,6 @@ private fun QuickAccess(
 private fun MoreMenuButton(
     @DrawableRes icon: Int,
     label: String,
-
-    backgroundColor: Color = MaterialTheme.colorScheme.surface,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-
     onClick: () -> Unit
 ) {
     // As wide as its circle, so that a row spaces the circles evenly; the label spreads past it,
@@ -386,8 +301,8 @@ private fun MoreMenuButton(
         CircleButtonFilled(
             modifier = Modifier.size(ButtonSize),
             icon = icon,
-            backgroundColor = backgroundColor,
-            tint = tint,
+            backgroundColor = MaterialTheme.colorScheme.surface,
+            tint = MaterialTheme.colorScheme.onSurface,
             clickAreaPadding = 14.dp,
             onClick = onClick
         )
@@ -421,10 +336,8 @@ private fun BoxWithConstraintsScope.Preview_Expanded() {
         MoreMenu(
             expanded = true,
             headerExpanded = true,
-            theme = Theme.LIGHT,
             setExpanded = {
             },
-            onSwitchTheme = {},
         )
     }
 }
@@ -438,11 +351,9 @@ private fun BoxWithConstraintsScope.Preview() {
         MoreMenu(
             expanded = expanded,
             headerExpanded = true,
-            theme = Theme.LIGHT,
             setExpanded = {
                 expanded = it
             },
-            onSwitchTheme = {},
         )
     }
 }

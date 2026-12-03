@@ -13,8 +13,6 @@ sealed interface HomeEvent {
     data object HiddenIncomeClick : HomeEvent
     data class SetExpanded(val expanded: Boolean) : HomeEvent
 
-    data object SwitchTheme : HomeEvent
-
     data class SetPeriod(val period: TimePeriod) : HomeEvent
 
     data class PayOrGetPlanned(val transaction: Transaction) : HomeEvent

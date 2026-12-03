@@ -7,8 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
-import com.nivy.base.model.Theme
-import com.nivy.base.model.next
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
@@ -100,7 +98,6 @@ class HomeViewModel @Inject constructor(
     private val dataObserver: DataObserver,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
 
-    private var currentTheme by mutableStateOf(Theme.AUTO)
     private var period by mutableStateOf(periodState.selected)
     private var baseData by mutableStateOf(
         AppBaseData(
@@ -149,7 +146,6 @@ class HomeViewModel @Inject constructor(
         }
 
         return HomeState(
-            theme = currentTheme,
             period = period,
             baseData = baseData,
             history = history,
@@ -189,7 +185,6 @@ class HomeViewModel @Inject constructor(
                 HomeEvent.SelectPreviousMonth -> onSelectPreviousMonth()
                 is HomeEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
                 is HomeEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
-                HomeEvent.SwitchTheme -> switchTheme()
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
                 is HomeEvent.SetExpanded -> setExpanded(event.expanded)
             }
@@ -230,7 +225,6 @@ class HomeViewModel @Inject constructor(
         val hideBalance = appPreferences.hideCurrentBalance()
         val hideIncome = appPreferences.hideIncome()
 
-        currentTheme = settings.theme
         period = timePeriod
         this.hideBalance = hideBalance
         this.hideIncome = hideIncome
@@ -370,15 +364,6 @@ class HomeViewModel @Inject constructor(
         delay(RevealHiddenFor)
 
         hideIncome = true
-    }
-
-    private fun switchTheme() {
-        viewModelScope.launch {
-            val theme = themeState.theme.next()
-            appPreferences.setTheme(theme)
-            themeState.switchTheme(theme)
-            currentTheme = theme
-        }
     }
 
     private suspend fun payOrGetPlanned(transaction: Transaction) {

@@ -9,7 +9,12 @@ import org.junit.Before
 import org.junit.Rule
 import java.util.Locale
 
-open class PaparazziScreenshotTest {
+/**
+ * A screenshot test on a phone with its status and navigation bars, unless [showSystemUi] is false:
+ * the test's insets are none, so what sits along the bottom edge would show under the drawn
+ * navigation bar.
+ */
+open class PaparazziScreenshotTest(showSystemUi: Boolean = true) {
 
     @Before
     fun setup() {
@@ -19,7 +24,7 @@ open class PaparazziScreenshotTest {
     @get:Rule
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_6_PRO,
-        showSystemUi = true,
+        showSystemUi = showSystemUi,
         maxPercentDifference = 0.005
     )
 

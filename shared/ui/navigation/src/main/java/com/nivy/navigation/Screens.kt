@@ -152,15 +152,6 @@ data object ReportScreen : Screen {
         get() = true
 }
 
-/**
- * Budgets. Each opening is its own screen: gone back to, it's the same one, and shows the month it
- * showed; opened anew, it shows the current month.
- */
-class BudgetScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
-
 data object LoansScreen : Screen {
     override val isLegacy: Boolean
         get() = true
@@ -184,8 +175,6 @@ data object ExchangeRatesScreen : Screen {
 }
 
 data object FeaturesScreen : Screen
-
-data object TrendsScreen : Screen
 
 /** The simulator: expenses and incomes tried on the months ahead, [simulationId] shown, or the first. */
 data class SimulatorScreen(val simulationId: UUID? = null) : Screen
