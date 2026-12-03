@@ -31,17 +31,20 @@ internal object SimulatorSample {
         PlannedMonth(income = if (it.monthValue == 12) 3_960.0 else 1_980.0, expenses = 760.0)
     }
 
-    /** 4,900 down on a 15,900 car, 60 payments at 6.45%, a yearly insurance and fuel. */
+    /** 4,900 down on a 15,900 car, 60 payments at 6.45%, with its costs. */
+    val Car = Financing(
+        price = 15_900.0,
+        downPayment = 4_900.0,
+        payments = 60,
+        rate = 0.0645,
+        startCosts = 316.0,
+        paymentCost = 3.5,
+    )
+
+    /** [Car] from March 2027, a yearly insurance and fuel. */
     val FirstCar = listOf(
         WhatIf.Financed(
-            financing = Financing(
-                price = 15_900.0,
-                downPayment = 4_900.0,
-                payments = 60,
-                rate = 0.0645,
-                startCosts = 316.0,
-                paymentCost = 3.5,
-            ),
+            financing = Car,
             start = YearMonth.of(2027, 3),
         ),
         WhatIf.Repeating(amount = 480.0, months = 12, from = YearMonth.of(2027, 3)),

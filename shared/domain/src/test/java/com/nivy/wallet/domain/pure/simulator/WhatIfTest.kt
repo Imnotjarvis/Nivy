@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Car
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -59,13 +60,5 @@ class WhatIfTest {
     private companion object {
         val March2027: YearMonth = YearMonth.of(2027, 3)
         val November2027: YearMonth = YearMonth.of(2027, 11)
-        val Car = Financing(
-            price = 15_900.0,
-            downPayment = 4_900.0,
-            payments = 60,
-            rate = 0.0645,
-            startCosts = 316.0,
-            paymentCost = 3.5,
-        )
     }
 }

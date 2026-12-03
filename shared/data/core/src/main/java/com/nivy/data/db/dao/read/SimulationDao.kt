@@ -11,9 +11,6 @@ interface SimulationDao {
     @Query("SELECT * FROM simulations ORDER BY orderNum ASC")
     suspend fun findAll(): List<SimulationEntity>
 
-    @Query("SELECT * FROM simulations WHERE id = :id")
-    suspend fun findById(id: UUID): SimulationEntity?
-
     @Query("SELECT * FROM simulation_items WHERE simulationId = :simulationId ORDER BY orderNum ASC")
     suspend fun findItems(simulationId: UUID): List<SimulationItemEntity>
 
