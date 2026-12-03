@@ -24,6 +24,13 @@ class PlannedPaymentRuleRepository @Inject constructor(
                 .mapNotNull { with(mapper) { it.toDomain() }.orLogged() }
         }
 
+    /** The rules added on their own when they come due. */
+    suspend fun findAllAutomatic(): List<PlannedPaymentRule> =
+        withContext(dispatchersProvider.io) {
+            plannedPaymentRuleDao.findAllAutomatic()
+                .mapNotNull { with(mapper) { it.toDomain() }.orLogged() }
+        }
+
     suspend fun findById(id: PlannedPaymentRuleId): PlannedPaymentRule? =
         withContext(dispatchersProvider.io) {
             plannedPaymentRuleDao.findById(id.value)

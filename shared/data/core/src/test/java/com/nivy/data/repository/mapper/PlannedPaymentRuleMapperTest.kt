@@ -33,6 +33,16 @@ class PlannedPaymentRuleMapperTest {
     }
 
     @Test
+    fun `an automatic rule stays automatic`() {
+        // when
+        val rule = with(mapper) { RecurringEntity.copy(automatic = true).toDomain() }.shouldBeRight()
+
+        // then
+        rule.automatic shouldBe true
+        with(mapper) { rule.toEntity() }.automatic shouldBe true
+    }
+
+    @Test
     fun `one-time rule has no interval`() {
         // given
         val entity = RecurringEntity.copy(oneTime = true)

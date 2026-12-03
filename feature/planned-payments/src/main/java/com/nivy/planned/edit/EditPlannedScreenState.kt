@@ -31,6 +31,8 @@ data class EditPlannedScreenState(
     // The account's credit cards a planned expense can be paid with, and the one it's paid with.
     val creditCards: ImmutableList<CreditCard>,
     val creditCard: CreditCard?,
+    // Added on its due date when the app opens, without a Pay or Get tap.
+    val automatic: Boolean = false,
     val category: Category?,
     val amount: Double,
     // Whether the form makes a rule: a start date, an interval or one time, and an amount.

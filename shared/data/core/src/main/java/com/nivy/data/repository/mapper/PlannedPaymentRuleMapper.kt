@@ -49,6 +49,7 @@ class PlannedPaymentRuleMapper @Inject constructor() {
             // Paid once, it has nothing to end.
             endDate = endDate.takeUnless { oneTime },
             creditCard = creditCardId?.let(::CreditCardId),
+            automatic = automatic,
         )
     }
 
@@ -66,6 +67,7 @@ class PlannedPaymentRuleMapper @Inject constructor() {
         creditCardId = creditCard?.value,
         toAccountId = toAccount?.value,
         endDate = endDate,
+        automatic = automatic,
         id = id.value,
     )
 }

@@ -16,12 +16,13 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.NivyComponentPreview
 
-// A Material3 switch in Nivy's colors: green when on, a gray outline when off.
+// A Material3 switch in Nivy's colors: green when on, a gray outline when off. Without
+// onEnabledChange it only shows the state, for a row that toggles it as a whole.
 @Composable
 fun NivySwitch(
     enabled: Boolean,
     modifier: Modifier = Modifier,
-    onEnabledChange: (checked: Boolean) -> Unit
+    onEnabledChange: ((checked: Boolean) -> Unit)?
 ) {
     Switch(
         modifier = modifier,

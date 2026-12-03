@@ -1,5 +1,8 @@
 package com.nivy.main
 
+import kotlinx.collections.immutable.persistentListOf
+import com.nivy.domain.usecase.planned.AutomaticPaymentsUseCase
+import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CategoryId
@@ -39,6 +42,7 @@ import java.util.UUID
 class MainViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val quickAddUseCase = mockk<QuickAddUseCase>(relaxUnitFun = true)
+    private val automaticPaymentsUseCase = mockk<AutomaticPaymentsUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
 
     private val viewModel = MainViewModel(
@@ -49,6 +53,7 @@ class MainViewModelTest {
         categoryRepository = mockk(relaxed = true),
         quickAddRepository = mockk(relaxed = true),
         quickAddUseCase = quickAddUseCase,
+        automaticPaymentsUseCase = automaticPaymentsUseCase,
         userWrites = UserWrites(mockk(relaxed = true)),
         nav = nav,
     )
@@ -83,6 +88,42 @@ class MainViewModelTest {
         // then
         coVerify { quickAddUseCase.undo(MetroAdded.id) }
         viewModel.added shouldBe null
+    }
+
+    @Test
+    fun `the automatic payments that came due are added as the app opens, and can be taken back`() =
+        runTest(dispatcher) {
+            // given
+            val salary = mockk<AutoPaid>()
+            coEvery { automaticPaymentsUseCase.addDue() } returns listOf(salary)
+
+            // when
+            viewModel.addAutomaticPayments()
+            runCurrent()
+
+            // then
+            viewModel.autoAdded shouldBe persistentListOf(salary)
+
+            // when
+            viewModel.undoAutomatic()
+            runCurrent()
+
+            // then
+            coVerify { automaticPaymentsUseCase.undo(listOf(salary)) }
+            viewModel.autoAdded shouldBe null
+        }
+
+    @Test
+    fun `with nothing come due, nothing is told`() = runTest(dispatcher) {
+        // given
+        coEvery { automaticPaymentsUseCase.addDue() } returns emptyList()
+
+        // when
+        viewModel.addAutomaticPayments()
+        runCurrent()
+
+        // then
+        viewModel.autoAdded shouldBe null
     }
 
     @Test

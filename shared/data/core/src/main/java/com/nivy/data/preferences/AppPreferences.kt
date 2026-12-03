@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
@@ -165,6 +166,13 @@ class AppPreferences @Inject constructor(
         dataStore.data.first()[ConsumerPricesTriedAt]?.let(Instant::ofEpochMilli)
     suspend fun setConsumerPricesTried(at: Instant) = set(ConsumerPricesTriedAt, at.toEpochMilli())
 
+    /**
+     * The due transactions of automatic planned payments that were added and then taken back: they
+     * stay due, to be paid or skipped by hand, rather than be added again.
+     */
+    suspend fun declinedAutomaticPayments(): Set<String> = get(DeclinedAutomaticPayments, emptySet())
+    suspend fun setDeclinedAutomaticPayments(ids: Set<String>) = set(DeclinedAutomaticPayments, ids)
+
     private suspend fun <T> get(key: Preferences.Key<T>, default: T): T =
         dataStore.data.first()[key] ?: default
 
@@ -197,6 +205,7 @@ class AppPreferences @Inject constructor(
         private val ExchangeRatesSyncedAt = longPreferencesKey("exchange_rates_synced_at")
         private val ConsumerPriceIndex = stringPreferencesKey("consumer_price_index")
         private val ConsumerPricesTriedAt = longPreferencesKey("consumer_prices_tried_at")
+        private val DeclinedAutomaticPayments = stringSetPreferencesKey("declined_automatic_payments")
         private const val CardDismissedSuffix = "_cj_dismissed"
 
         // The settings that used to live in the database's settings table.

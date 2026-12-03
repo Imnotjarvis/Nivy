@@ -15,6 +15,7 @@ dependencies {
     implementation(projects.shared.ui.core)
     implementation(projects.shared.ui.navigation)
     implementation(projects.shared.ui.components)
+    implementation(libs.compose.lifecycle.runtime)
 
     testImplementation(projects.shared.ui.testing)
 }

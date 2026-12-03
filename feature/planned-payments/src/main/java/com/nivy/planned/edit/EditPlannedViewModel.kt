@@ -88,6 +88,7 @@ class EditPlannedViewModel @Inject constructor(
     private var toAccount by mutableStateOf<Account?>(null)
     private var allCreditCards by mutableStateOf<List<CreditCard>>(emptyList())
     private var creditCard by mutableStateOf<CreditCard?>(null)
+    private var automatic by mutableStateOf(false)
     private var category by mutableStateOf<Category?>(null)
     private var amount by mutableDoubleStateOf(0.0)
     private var currency by mutableStateOf("")
@@ -118,6 +119,7 @@ class EditPlannedViewModel @Inject constructor(
             toAccount = toAccount,
             creditCards = accountCreditCards(transactionType, allCreditCards, account),
             creditCard = creditCard,
+            automatic = automatic,
             category = category,
             amount = amount,
             initialTitle = initialTitle,
@@ -142,6 +144,7 @@ class EditPlannedViewModel @Inject constructor(
             is EditPlannedScreenEvent.OnAccountChanged -> updateAccount(event.newAccount)
             is EditPlannedScreenEvent.OnToAccountChanged -> updateToAccount(event.newAccount)
             is EditPlannedScreenEvent.OnCreditCardChanged -> updateCreditCard(event.creditCard)
+            is EditPlannedScreenEvent.OnAutomaticChanged -> updateAutomatic(event.automatic)
             is EditPlannedScreenEvent.OnAmountChanged -> updateAmount(event.newAmount)
             is EditPlannedScreenEvent.OnTitleChanged -> updateTitle(event.newTitle)
             is EditPlannedScreenEvent.OnRuleChanged -> updateRule(event.schedule)
@@ -196,6 +199,7 @@ class EditPlannedViewModel @Inject constructor(
         account = accountRepository.findById(rule.account)
         toAccount = rule.toAccount?.let { accountRepository.findById(it) }
         creditCard = allCreditCards.find { it.id == rule.creditCard }
+        automatic = rule.automatic
         category = rule.category?.let { categoryRepository.findById(it) }
         amount = rule.amount.value
 
@@ -282,6 +286,12 @@ class EditPlannedViewModel @Inject constructor(
         saveIfEditMode()
     }
 
+    private fun updateAutomatic(newAutomatic: Boolean) {
+        automatic = newAutomatic
+
+        saveIfEditMode()
+    }
+
     private fun updateTransactionType(newTransactionType: TransactionType) {
         // Only an expense or a transfer is paid with a card.
         if (newTransactionType != transactionType) {
@@ -354,6 +364,7 @@ class EditPlannedViewModel @Inject constructor(
             },
             endDate = endDate.takeUnless { oneTime }?.let { with(timeConverter) { it.toUTC() } },
             creditCard = creditCard?.id,
+            automatic = automatic,
         )
     }.getOrNull()
 

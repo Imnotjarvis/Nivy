@@ -15,6 +15,8 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.planned.AutoPaid
+import com.nivy.domain.usecase.planned.AutomaticPaymentsUseCase
 import com.nivy.domain.usecase.quickadd.QuickAddUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
@@ -45,6 +47,7 @@ class MainViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val quickAddRepository: QuickAddRepository,
     private val quickAddUseCase: QuickAddUseCase,
+    private val automaticPaymentsUseCase: AutomaticPaymentsUseCase,
     private val userWrites: UserWrites,
     private val nav: Navigation,
 ) : ViewModel() {
@@ -65,7 +68,12 @@ class MainViewModel @Inject constructor(
     var added by mutableStateOf<QuickAdded?>(null)
         private set
 
+    /** The automatic planned payments just added, while they can still be taken back. */
+    var autoAdded by mutableStateOf<ImmutableList<AutoPaid>?>(null)
+        private set
+
     private var undoShown: Job? = null
+    private var addingDue: Job? = null
 
     /** Again on coming back to the main screen: the quick adds may have changed meanwhile. */
     fun start() {
@@ -122,6 +130,28 @@ class MainViewModel @Inject constructor(
         )
     }
 
+    /**
+     * Adds the automatic planned payments that have come due, as the app opens or comes back, and
+     * tells which, to take back. One run at a time: the next adds what this one left.
+     */
+    fun addAutomaticPayments() {
+        if (addingDue?.isActive == true) return
+        addingDue = viewModelScope.launch {
+            var paid = emptyList<AutoPaid>()
+            userWrites.run(R.string.msg_change_not_saved) { paid = automaticPaymentsUseCase.addDue() }
+            if (paid.isNotEmpty()) showUndo(paid.toImmutableList())
+        }
+    }
+
+    /** Takes back the automatic planned payments just added: they're due again. */
+    fun undoAutomatic() {
+        val last = autoAdded ?: return
+        hideUndo()
+        viewModelScope.launch {
+            userWrites.run(R.string.msg_change_not_saved) { automaticPaymentsUseCase.undo(last) }
+        }
+    }
+
     /** Takes back what the last quick add saved. */
     fun undo() {
         val last = added ?: return
@@ -147,22 +177,35 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    // One message at a time: the latest replaces the other.
     private fun showUndo(quickAdded: QuickAdded) {
+        hideUndo()
         added = quickAdded
-        undoShown?.cancel()
         undoShown = viewModelScope.launch {
             delay(UndoShownMillis)
             added = null
         }
     }
 
+    private fun showUndo(paid: ImmutableList<AutoPaid>) {
+        hideUndo()
+        autoAdded = paid
+        undoShown = viewModelScope.launch {
+            delay(AutoUndoShownMillis)
+            autoAdded = null
+        }
+    }
+
     private fun hideUndo() {
         undoShown?.cancel()
         added = null
+        autoAdded = null
     }
 
     private companion object {
-        // Long enough to read it and reach Undo.
+        // Long enough to read it and reach Undo; longer for what was added without a tap, as the
+        // app opens, when it's least expected.
         const val UndoShownMillis = 5_000L
+        const val AutoUndoShownMillis = 8_000L
     }
 }

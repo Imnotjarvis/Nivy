@@ -4,14 +4,24 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.accounts.AccountsTab
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.Expense
+import com.nivy.data.model.Income
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.Transfer
+import com.nivy.data.model.getFromValue
+import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.home.HomeTab
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.LocalMainScreenState
@@ -64,6 +74,10 @@ fun BoxWithConstraintsScope.MainScreen(
     LaunchedEffect(Unit) {
         viewModel.start()
     }
+    // Each time the app opens or comes back to the main screen: what came due adds itself.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.addAutomaticPayments()
+    }
 
     val mainScreenState = LocalMainScreenState.current
     // Back from another tab goes to Home; from Home it leaves the app.
@@ -90,7 +104,13 @@ fun BoxWithConstraintsScope.MainScreen(
         dismiss = viewModel::dismissAmount,
     )
 
-    QuickAddedMessage(added = viewModel.added, baseData = viewModel.baseData, onUndo = viewModel::undo)
+    AddedMessage(
+        added = viewModel.added,
+        autoAdded = viewModel.autoAdded,
+        baseData = viewModel.baseData,
+        onUndo = viewModel::undo,
+        onUndoAutomatic = viewModel::undoAutomatic,
+    )
 }
 
 /** The amount of [quickAdd], which has none of its own, entered on the keypad, under its name. */
@@ -127,30 +147,65 @@ internal fun BoxWithConstraintsScope.QuickAddAmount(
     )
 }
 
-/** What the last quick add saved, with Undo, above the bar while it can be taken back. */
+/**
+ * What was just added, with Undo, above the bar while it can be taken back: what the last quick add
+ * saved, or the automatic planned payments added as the app opened.
+ */
 @Composable
-internal fun BoxWithConstraintsScope.QuickAddedMessage(
+internal fun BoxWithConstraintsScope.AddedMessage(
     added: QuickAdded?,
+    autoAdded: ImmutableList<AutoPaid>?,
     baseData: AppBaseData,
     onUndo: () -> Unit,
+    onUndoAutomatic: () -> Unit,
 ) {
+    val text = when {
+        added != null -> stringResource(
+            R.string.quick_add_added,
+            added.quickAdd.name(baseData),
+            amountAndCode(added.value.amount.value, added.value.asset.code),
+        )
+        autoAdded != null -> autoAdded.message(baseData)
+        else -> null
+    }
     // Always there, hidden while there's nothing to take back, so that it fades in; it reads as
     // it did while it fades out.
-    var shown by remember { mutableStateOf(added) }
-    if (added != null) shown = added
+    var shown by remember { mutableStateOf(text) }
+    if (text != null) shown = text
     BottomBarMessage(
-        visible = added != null,
-        text = shown?.let {
-            stringResource(
-                R.string.quick_add_added,
-                it.quickAdd.name(baseData),
-                amountAndCode(it.value.amount.value, it.value.asset.code),
-            )
-        }.orEmpty(),
+        visible = text != null,
+        text = shown.orEmpty(),
         action = stringResource(R.string.undo),
-        onAction = onUndo,
+        onAction = if (added != null) onUndo else onUndoAutomatic,
     )
 }
+
+// One payment by its name and amount, as a quick add is; more by their count.
+@Composable
+@ReadOnlyComposable
+private fun ImmutableList<AutoPaid>.message(baseData: AppBaseData): String {
+    val paid = singleOrNull()?.paid ?: return pluralStringResource(R.plurals.automatic_payments_added, size, size)
+    val value = paid.getFromValue()
+    return stringResource(
+        R.string.automatic_payment_added,
+        paid.name(baseData),
+        amountAndCode(value.amount.value, value.asset.code),
+    )
+}
+
+// Its title, or else its category's name, or else what it is.
+@Composable
+@ReadOnlyComposable
+private fun Transaction.name(baseData: AppBaseData): String =
+    title?.value
+        ?: baseData.categories.find { it.id == category }?.name?.value
+        ?: stringResource(
+            when (this) {
+                is Income -> R.string.income
+                is Expense -> R.string.expense
+                is Transfer -> R.string.transfer
+            }
+        )
 
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
