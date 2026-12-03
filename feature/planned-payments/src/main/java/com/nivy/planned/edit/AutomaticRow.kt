@@ -41,7 +41,9 @@ internal fun AutomaticRow(
             .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NivyIcon(icon = R.drawable.ic_refresh)
+        // The blocks around it have 32 dp icons: 4 dp around this 24 dp one puts its middle, and
+        // the text after it, where theirs are.
+        NivyIcon(icon = R.drawable.ic_refresh, modifier = Modifier.padding(4.dp))
 
         Spacer(Modifier.width(8.dp))
 
