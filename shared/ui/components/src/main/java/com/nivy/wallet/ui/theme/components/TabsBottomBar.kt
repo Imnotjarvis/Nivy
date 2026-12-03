@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,17 +48,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.motion.PanelSolidAt
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.ShapeTop
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.navigationBarInset
 import com.nivy.design.utils.rememberInteractionSource
+import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
+import com.nivy.wallet.data.model.MainTab
 import kotlin.math.roundToInt
 
 // The bottom bar of the main screen and of Loans, in one place so the two look the same, and the
@@ -72,6 +78,16 @@ private val FabEndMargin = 16.dp
 
 // What scrolls under the bar fades into the page over this much above it.
 private val PageFade = 16.dp
+
+// The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
+// one white. Its tabs start this far in, and stop this far before the + button.
+private val ClassicHairline = 1.dp
+private val ClassicTabsStart = 8.dp
+private val ClassicTabsGap = 8.dp
+
+// On the classic bar, the selected tab's mark, along the bar's top edge above it.
+private val MarkWidth = 36.dp
+private val MarkHeight = 4.dp
 
 // The screen's blocks' margin from its edges, which the tabs' tray, the add menu and the message
 // keep.
@@ -95,14 +111,16 @@ private const val FabZIndex = 200f
 private const val MenuZIndex = 150f
 
 /**
- * The bar along the bottom edge, docked: the page's color, on down under the phone's navigation
- * bar, what scrolls under it fading into the page above it. Its [tabs] share a tray with the
- * blocks' corners and color, the blocks' margin from the screen's start, level with the + button
- * ([BottomBarFab]) at the bar's end and as tall, as far before it as the add menu's buttons are
- * apart. Taps on the bar don't reach what's behind it.
+ * The bar along the bottom edge, docked, on down under the phone's navigation bar, in the style
+ * chosen in the settings ([AppBottomBar]). Pill: the page's color, what scrolls under it fading
+ * into the page above it, its [tabs] in a tray with the blocks' corners and color, the blocks'
+ * margin from the screen's start, level with the + button ([BottomBarFab]) at the bar's end and as
+ * tall, as far before it as the add menu's buttons are apart. Classic: as wide as the screen, under
+ * a hairline, its tabs sharing its row but for the room the + takes. Taps on the bar don't reach
+ * what's behind it.
  *
- * [contentAlpha] fades the tabs, not their tray. It's read as they're drawn, so animating it
- * doesn't recompose the bar.
+ * [contentAlpha] fades the tabs, not the tray or the bar. It's read as they're drawn, so animating
+ * it doesn't recompose the bar.
  */
 @Composable
 fun BoxWithConstraintsScope.TabsBottomBar(
@@ -110,40 +128,106 @@ fun BoxWithConstraintsScope.TabsBottomBar(
     modifier: Modifier = Modifier,
     contentAlpha: () -> Float = { 1f },
 ) {
-    val page = MaterialTheme.colorScheme.background
-    Row(
+    val style = AppBottomBar.style
+    val background = style.barBackground()
+    TabsBottomBarLayout(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             // Drawn above the bar's top edge, outside it: taps on what fades there still reach it.
-            .drawBehind {
-                val fade = PageFade.toPx()
-                drawRect(
-                    Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = -fade, endY = 0f),
-                    topLeft = Offset(0f, -fade),
-                    size = Size(size.width, fade),
-                )
+            .thenIf(style == BottomBarStyle.PILL) {
+                drawBehind {
+                    val fade = PageFade.toPx()
+                    drawRect(
+                        Brush.verticalGradient(
+                            listOf(background.copy(alpha = 0f), background),
+                            startY = -fade,
+                            endY = 0f,
+                        ),
+                        topLeft = Offset(0f, -fade),
+                        size = Size(size.width, fade),
+                    )
+                }
             }
-            .background(page)
+            .background(background)
             .consumeClicks(rememberInteractionSource())
-            .navigationBarsPadding()
-            .height(BarHeight)
-            .padding(start = BlockMargin, top = FabInset, end = FabEndMargin + FabSize + MenuGap, bottom = FabInset)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            // As Modifier.alpha does: clipped to the tabs while they fade.
-            .graphicsLayer {
-                alpha = contentAlpha()
-                clip = alpha < 1f
-            },
-    ) {
-        tabs()
+            .navigationBarsPadding(),
+        style = style,
+        contentAlpha = contentAlpha,
+        tabs = tabs,
+    )
+}
+
+// The bar's line (Classic) and its row of tabs, in their tray (Pill): docked by [TabsBottomBar], or
+// drawn as a sample by [BottomBarStylePreview].
+@Composable
+private fun TabsBottomBarLayout(
+    style: BottomBarStyle,
+    modifier: Modifier = Modifier,
+    contentAlpha: () -> Float = { 1f },
+    tabs: @Composable RowScope.() -> Unit,
+) {
+    val fill = MaterialTheme.colorScheme.surfaceVariant
+    val tabModifier = when (style) {
+        BottomBarStyle.PILL ->
+            Modifier
+                .padding(start = BlockMargin, top = FabInset, end = FabEndMargin + FabSize + MenuGap, bottom = FabInset)
+                .clip(MaterialTheme.shapes.medium)
+                .background(fill)
+
+        BottomBarStyle.CLASSIC -> Modifier.padding(
+            start = ClassicTabsStart,
+            end = FabEndMargin + FabSize + ClassicTabsGap,
+        )
+    }
+
+    Column(modifier) {
+        if (style == BottomBarStyle.CLASSIC) {
+            Spacer(Modifier.fillMaxWidth().height(ClassicHairline).background(fill))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().height(BarHeight).then(tabModifier)
+                // As Modifier.alpha does: clipped to the tabs while they fade.
+                .graphicsLayer {
+                    alpha = contentAlpha()
+                    clip = alpha < 1f
+                },
+            content = tabs,
+        )
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun BottomBarStyle.barBackground(): Color = when (this) {
+    BottomBarStyle.PILL -> MaterialTheme.colorScheme.background
+    BottomBarStyle.CLASSIC -> MaterialTheme.colorScheme.surface
+}
+
+/**
+ * Home's bar in [style], as the settings show it to choose: its tabs and its + as the bar draws
+ * them, there to look at, not to tap.
+ */
+@Composable
+fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().background(style.barBackground())) {
+        TabsBottomBarLayout(style = style, modifier = Modifier.fillMaxWidth()) {
+            MainBottomBarTabs(tab = MainTab.HOME, style = style)
+        }
+        BottomBarAddIcon(
+            modifier = Modifier.align(Alignment.BottomEnd)
+                .padding(end = FabEndMargin, bottom = FabInset)
+                .size(FabSize),
+            backgroundColor = MainTab.HOME.bottomBarColor,
+        )
     }
 }
 
 /**
  * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], and its name beside it,
- * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor].
+ * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor],
+ * with a mark along the bar's top edge above them in the classic [style]. Without [onClick], as in
+ * a sample of the bar, it can't be tapped and TalkBack skips it.
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -154,23 +238,35 @@ fun RowScope.BottomBarTab(
     modifier: Modifier = Modifier,
     showName: Boolean = true,
     iconSize: Dp = Dp.Unspecified,
-    onClick: () -> Unit,
+    style: BottomBarStyle = AppBottomBar.style,
+    onClick: (() -> Unit)?,
 ) {
     val content = if (selected) selectedColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val interaction = if (onClick == null) {
+        Modifier
+    } else {
+        Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick).testTag(name.lowercase())
+    }
     Box(
         modifier = modifier
             .weight(1f)
             .fillMaxHeight()
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .testTag(name.lowercase()),
+            .then(interaction),
         contentAlignment = Alignment.Center,
     ) {
+        if (selected && style == BottomBarStyle.CLASSIC) {
+            Spacer(
+                Modifier.align(Alignment.TopCenter)
+                    .size(width = MarkWidth, height = MarkHeight)
+                    .background(selectedColor, RoundedCornerShape(bottomStart = MarkHeight, bottomEnd = MarkHeight)),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             NivyIcon(
                 modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
                 icon = icon,
                 tint = content,
-                contentDescription = name.takeUnless { showName },
+                contentDescription = name.takeIf { !showName && onClick != null },
             )
             if (showName) {
                 Spacer(modifier = Modifier.width(4.dp))
@@ -314,13 +410,15 @@ fun BoxWithConstraintsScope.BottomBarMessage(
     )
     if (!visible && shown == 0f) return
     val shape = MaterialTheme.shapes.medium
+    // Above the bar's top edge: the classic bar's is its hairline.
+    val barHeight = if (AppBottomBar.style == BottomBarStyle.CLASSIC) BarHeight + ClassicHairline else BarHeight
     Row(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .zIndex(MenuZIndex)
             .graphicsLayer { alpha = shown }
             .navigationBarsPadding()
-            .padding(start = BlockMargin, end = BlockMargin, bottom = BarHeight + BarGap)
+            .padding(start = BlockMargin, end = BlockMargin, bottom = barHeight + BarGap)
             .fillMaxWidth()
             .height(MessageHeight)
             .shadow(MessageElevation, shape)
@@ -372,7 +470,7 @@ fun BottomBarFab(
 ) {
     val screenSize = LocalScreenSize.current
     val navigationBar = navigationBarInset()
-    NivyIcon(
+    BottomBarAddIcon(
         modifier = Modifier
             // At the bar's end, above the navigation bar, as far from the bar's top as its bottom.
             .layout { measurable, _ ->
@@ -386,10 +484,30 @@ fun BottomBarFab(
                 }
             }
             .zIndex(FabZIndex)
-            .then(modifier)
+            .then(modifier),
+        backgroundColor = backgroundColor,
+        contentDescription = contentDescription,
+        iconRotation = iconRotation,
+        onClick = onClick,
+    )
+}
+
+// The + button as the bar draws it, with the blocks' corners, the + readable on [backgroundColor].
+// Without [onClick], as in a sample of the bar, it's a picture: it can't be tapped.
+@Composable
+private fun BottomBarAddIcon(
+    backgroundColor: Color,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    iconRotation: () -> Float = { 0f },
+    onClick: (() -> Unit)? = null,
+) {
+    val interaction = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick, role = Role.Button)
+    NivyIcon(
+        modifier = modifier
             .clip(MaterialTheme.shapes.medium)
             .background(backgroundColor)
-            .clickable(onClick = onClick, role = Role.Button)
+            .then(interaction)
             .padding(FabIconPadding)
             .graphicsLayer { rotationZ = iconRotation() },
         icon = R.drawable.ic_add,

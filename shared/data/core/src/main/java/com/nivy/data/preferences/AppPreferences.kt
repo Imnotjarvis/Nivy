@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
@@ -83,6 +84,11 @@ class AppPreferences @Inject constructor(
         ColorStrength.entries.find { it.name == prefs[ColorStrengthName] } ?: ColorStrength.SOFT
     }.distinctUntilChanged()
     suspend fun setColorStrength(strength: ColorStrength) = set(ColorStrengthName, strength.name)
+
+    val bottomBarStyle: Flow<BottomBarStyle> = dataStore.data.map { prefs ->
+        BottomBarStyle.entries.find { it.name == prefs[BottomBarStyleName] } ?: BottomBarStyle.PILL
+    }.distinctUntilChanged()
+    suspend fun setBottomBarStyle(style: BottomBarStyle) = set(BottomBarStyleName, style.name)
 
     suspend fun showNotifications(): Boolean = get(ShowNotifications, true)
     suspend fun setShowNotifications(show: Boolean) = set(ShowNotifications, show)
@@ -194,6 +200,7 @@ class AppPreferences @Inject constructor(
         private val MinimalColors = booleanPreferencesKey("minimal_colors")
         private val ColorPaletteName = stringPreferencesKey("color_palette")
         private val ColorStrengthName = stringPreferencesKey("color_strength")
+        private val BottomBarStyleName = stringPreferencesKey("bottom_bar_style")
         private val ShowNotifications = booleanPreferencesKey("show_notifications")
         private val HideCurrentBalance = booleanPreferencesKey("hide_current_balance")
         private val HideIncome = booleanPreferencesKey("hide_income")

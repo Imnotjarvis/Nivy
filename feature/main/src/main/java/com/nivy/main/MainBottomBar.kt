@@ -1,7 +1,5 @@
 package com.nivy.main
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,9 +20,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.zIndex
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Blue
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
@@ -34,7 +29,8 @@ import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import com.nivy.wallet.ui.theme.components.TabsBottomBar
-import com.nivy.wallet.ui.theme.components.BottomBarTab
+import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
+import com.nivy.wallet.ui.theme.components.bottomBarColor
 import com.nivy.wallet.ui.theme.components.BottomBarFab
 import com.nivy.wallet.ui.theme.components.BottomBarMenu
 import com.nivy.wallet.ui.theme.components.BottomBarMenuButton
@@ -47,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.QuickAdd
 import com.nivy.design.system.colors.Gray
@@ -95,21 +90,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     TabsBottomBar(
         contentAlpha = { 1f - appeared.value },
-        tabs = {
-            // Their icons alone, each in its palette color when it's selected.
-            MainTab.entries.forEach { mainTab ->
-                BottomBarTab(
-                    icon = mainTab.icon,
-                    name = stringResource(mainTab.label),
-                    selected = tab == mainTab,
-                    selectedColor = mainTab.color,
-                    showName = false,
-                    iconSize = mainTab.iconSize,
-                ) {
-                    selectTab(mainTab)
-                }
-            }
-        },
+        tabs = { MainBottomBarTabs(tab, selectTab = selectTab) },
     )
 
     if (shown) {
@@ -185,7 +166,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
     BottomBarFab(
         iconRotation = { 45f * appeared.value },
         modifier = Modifier.testTag("fab_add"),
-        backgroundColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else tab.color,
+        backgroundColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else tab.bottomBarColor,
         contentDescription = when (tab) {
             // It opens the add menu, and as an x closes it.
             MainTab.HOME, MainTab.TRENDS -> stringResource(if (expanded) R.string.close else R.string.add)
@@ -200,44 +181,6 @@ internal fun BoxWithConstraintsScope.BottomBar(
         }
     }
 }
-
-// The tabs as the bar shows them: Home in the palette's accent, Accounts in its second color,
-// Budget in its third and Trends in its fourth. Their icons are a third bigger than elsewhere, as
-// the + beside them is: Home's and Accounts' are drawn on 32 dp, and Budget's and Trends', on a
-// smaller grid, on 22 dp, to look as big.
-@get:DrawableRes
-private val MainTab.icon: Int
-    get() = when (this) {
-        MainTab.HOME -> R.drawable.ic_home
-        MainTab.ACCOUNTS -> R.drawable.ic_accounts
-        MainTab.BUDGET -> R.drawable.ic_budget_xl
-        MainTab.TRENDS -> R.drawable.ic_vue_chart_diagram
-    }
-
-@get:StringRes
-private val MainTab.label: Int
-    get() = when (this) {
-        MainTab.HOME -> R.string.home
-        MainTab.ACCOUNTS -> R.string.accounts
-        MainTab.BUDGET -> R.string.budgets
-        MainTab.TRENDS -> R.string.trends
-    }
-
-private val MainTab.color: Color
-    get() = when (this) {
-        MainTab.HOME -> Nivy
-        MainTab.ACCOUNTS -> Green
-        MainTab.BUDGET -> Orange
-        MainTab.TRENDS -> Blue
-    }
-
-private val MainTab.iconSize: Dp
-    get() = when (this) {
-        MainTab.HOME, MainTab.ACCOUNTS -> 32.dp * TabIconScale
-        MainTab.BUDGET, MainTab.TRENDS -> 22.dp * TabIconScale
-    }
-
-private const val TabIconScale = 4f / 3
 
 /**
  * The quick adds the add menu shows, in their order, with the accounts and categories they show: a

@@ -7,7 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
@@ -23,7 +25,8 @@ import kotlin.math.sqrt
 
 /**
  * The + at the bar's end stays as it is when it opens the add menu, only turning into an x: the
- * same place, size and corners, the settings' corner radius, as the menu's buttons have. Measured
+ * same place, size and corners, the settings' corner radius, as the menu's buttons have; on the
+ * pill-shaped bar and on the classic one alike. Measured
  * on outlines, each row's leftmost and rightmost pixel of a button, as the + and the x inside it
  * differ.
  */
@@ -37,18 +40,26 @@ class AddButtonLayoutTest {
 
     @Test
     fun `the + keeps its place, size and corners as the add menu opens`() {
-        // given
-        val closed = plus(render(expanded = false))
+        BottomBarStyle.entries.forEach { style ->
+            // given
+            AppBottomBar.style = style
+            try {
+                val closed = plus(render(expanded = false))
 
-        // when
-        val open = plus(render(expanded = true))
+                // when
+                val open = plus(render(expanded = true))
 
-        // then
-        assertEquals("rows of the button", closed.size, open.size)
-        closed.zip(open).forEachIndexed { row, (before, after) ->
-            assertEquals("row $row: the button's top (px)", before.y.toDouble(), after.y.toDouble(), Tolerance)
-            assertEquals("row $row: its left edge (px)", before.first.toDouble(), after.first.toDouble(), Tolerance)
-            assertEquals("row $row: its right edge (px)", before.last.toDouble(), after.last.toDouble(), Tolerance)
+                // then
+                assertEquals("$style: rows of the button", closed.size, open.size)
+                closed.zip(open).forEachIndexed { row, (before, after) ->
+                    val at = "$style, row $row"
+                    assertEquals("$at: the button's top (px)", before.y.toDouble(), after.y.toDouble(), Tolerance)
+                    assertEquals("$at: its left edge (px)", before.first.toDouble(), after.first.toDouble(), Tolerance)
+                    assertEquals("$at: its right edge (px)", before.last.toDouble(), after.last.toDouble(), Tolerance)
+                }
+            } finally {
+                AppBottomBar.style = BottomBarStyle.PILL
+            }
         }
     }
 
@@ -79,7 +90,8 @@ class AddButtonLayoutTest {
     }
 
     private fun render(expanded: Boolean): BufferedImage {
-        paparazzi.snapshot(name = "${if (expanded) "open" else "closed"} ${AppCornerRadius.value}") {
+        val state = if (expanded) "open" else "closed"
+        paparazzi.snapshot(name = "${AppBottomBar.style} $state ${AppCornerRadius.value}") {
             NivyPreview(theme = Theme.LIGHT) {
                 surface = MaterialTheme.colorScheme.surface.toArgb()
                 tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()

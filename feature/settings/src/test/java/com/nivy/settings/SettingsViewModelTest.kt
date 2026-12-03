@@ -8,6 +8,7 @@ import arrow.core.left
 import arrow.core.right
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.data.file.FileSystem
@@ -165,6 +166,13 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.SetColorStrength(ColorStrength.FULL))
 
         coVerify { appPreferences.setColorStrength(ColorStrength.FULL) }
+    }
+
+    @Test
+    fun `choosing the classic bottom bar saves it`() {
+        viewModel.onEvent(SettingsEvent.SetBottomBarStyle(BottomBarStyle.CLASSIC))
+
+        coVerify { appPreferences.setBottomBarStyle(BottomBarStyle.CLASSIC) }
     }
 
     @Test

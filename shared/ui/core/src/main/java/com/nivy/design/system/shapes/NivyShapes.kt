@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.base.DefaultCornerRadiusDp
+import com.nivy.base.model.BottomBarStyle
 import kotlin.math.abs
 
 /**
@@ -29,6 +30,15 @@ object AppCornerRadius {
     var matchPhone: Dp by mutableStateOf(DefaultCornerRadiusDp.dp)
 
     val value: Dp get() = setting ?: matchPhone
+}
+
+/**
+ * The bottom bar's look, as chosen in the settings: its tabs in a pill-shaped tray beside the +
+ * button, or classic, along a bar from edge to edge under a line. The bar reads it while composing,
+ * so changing it redraws the bar.
+ */
+object AppBottomBar {
+    var style: BottomBarStyle by mutableStateOf(BottomBarStyle.PILL)
 }
 
 /** Material's shapes, all with the app's corner radius. */

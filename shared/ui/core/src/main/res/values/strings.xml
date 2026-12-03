@@ -437,6 +437,9 @@
     <string name="color_strength_medium">Medium</string>
     <string name="color_strength_strong">Strong</string>
     <string name="color_strength_full">Full</string>
+    <string name="bottom_bar">Bottom bar</string>
+    <string name="bottom_bar_pill">Pill</string>
+    <string name="bottom_bar_classic">Classic</string>
     <string name="corner_radius">Corner radius</string>
     <string name="corner_radius_value">%1$d dp</string>
     <string name="match_my_phone">Match my phone</string>

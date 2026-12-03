@@ -1,6 +1,7 @@
 package com.nivy.settings
 
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
@@ -27,5 +28,6 @@ sealed interface SettingsEvent {
     data class SetMinimalColors(val minimal: Boolean) : SettingsEvent
     data class SetColorPalette(val palette: ColorPalette) : SettingsEvent
     data class SetColorStrength(val strength: ColorStrength) : SettingsEvent
+    data class SetBottomBarStyle(val style: BottomBarStyle) : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
 }
