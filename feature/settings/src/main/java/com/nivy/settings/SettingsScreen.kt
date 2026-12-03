@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
@@ -31,6 +32,7 @@ import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.deleteRed
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.ExchangeRatesScreen
@@ -121,6 +123,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetColorStrength = {
             viewModel.onEvent(SettingsEvent.SetColorStrength(it))
         },
+        onSetBottomBarStyle = {
+            viewModel.onEvent(SettingsEvent.SetBottomBarStyle(it))
+        },
     )
 }
 
@@ -156,6 +161,7 @@ internal fun BoxWithConstraintsScope.UI(
     onSetMinimalColors: (Boolean) -> Unit = {},
     onSetColorPalette: (ColorPalette) -> Unit = {},
     onSetColorStrength: (ColorStrength) -> Unit = {},
+    onSetBottomBarStyle: (BottomBarStyle) -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
@@ -164,6 +170,7 @@ internal fun BoxWithConstraintsScope.UI(
     var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
     var chooseColorsVisible by remember { mutableStateOf(false) }
     var chooseColorStrengthVisible by remember { mutableStateOf(false) }
+    var chooseBottomBarStyleVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
@@ -393,6 +400,16 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
+            SettingsValueRow(
+                icon = R.drawable.ic_vue_media_screenmirroring,
+                label = stringResource(R.string.bottom_bar),
+                value = AppBottomBar.style.label(),
+            ) {
+                chooseBottomBarStyleVisible = true
+            }
+
+            Spacer(Modifier.height(12.dp))
+
             CustomFeatures(
                 onClick = { nav.navigateTo(FeaturesScreen) }
             )
@@ -468,6 +485,12 @@ internal fun BoxWithConstraintsScope.UI(
         visible = chooseColorStrengthVisible,
         dismiss = { chooseColorStrengthVisible = false },
         onSet = onSetColorStrength,
+    )
+
+    ChooseBottomBarStyleModal(
+        visible = chooseBottomBarStyleVisible,
+        dismiss = { chooseBottomBarStyleVisible = false },
+        onChoose = onSetBottomBarStyle,
     )
 
     DeleteModal(

@@ -5,11 +5,13 @@ import androidx.compose.runtime.Composable
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
@@ -62,6 +64,23 @@ class SettingsDialogsPaparazziTest(
             shot { ChooseColorStrengthModal(visible = true, dismiss = {}, onSet = {}) }
         } finally {
             ColorMode.strength = ColorStrength.SOFT
+        }
+    }
+
+    // Pill-shaped, the style the app starts with, chosen: each style with Home's bar drawn in it.
+    @Test
+    fun `snapshot the bottom bar dialog`() = shot {
+        ChooseBottomBarStyleModal(visible = true, dismiss = {}, onChoose = {})
+    }
+
+    // Classic chosen: the choice marked on the other style.
+    @Test
+    fun `snapshot the bottom bar dialog, classic chosen`() {
+        AppBottomBar.style = BottomBarStyle.CLASSIC
+        try {
+            shot { ChooseBottomBarStyleModal(visible = true, dismiss = {}, onChoose = {}) }
+        } finally {
+            AppBottomBar.style = BottomBarStyle.PILL
         }
     }
 

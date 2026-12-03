@@ -177,6 +177,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetColorStrength -> viewModelScope.launch {
                 appPreferences.setColorStrength(event.strength)
             }
+            is SettingsEvent.SetBottomBarStyle -> viewModelScope.launch {
+                appPreferences.setBottomBarStyle(event.style)
+            }
 
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
         }

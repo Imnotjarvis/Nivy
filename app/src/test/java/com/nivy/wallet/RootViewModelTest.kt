@@ -4,11 +4,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.biometric.BiometricPrompt
 import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -47,6 +49,7 @@ class RootViewModelTest {
     private val lockDelaySetting = MutableStateFlow(AppLockDelay.ONE_MINUTE)
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
+    private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { appLockEnabled } returns appLockSetting
         every { appLockDelay } returns lockDelaySetting
@@ -55,6 +58,7 @@ class RootViewModelTest {
         every { minimalColors } returns emptyFlow()
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
+        every { bottomBarStyle } returns barStyleSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
@@ -78,6 +82,7 @@ class RootViewModelTest {
         Dispatchers.resetMain()
         ColorMode.palette = ColorPalette.NIVY
         ColorMode.strength = ColorStrength.SOFT
+        AppBottomBar.style = BottomBarStyle.PILL
     }
 
     private fun viewModel() = RootViewModel(
@@ -128,6 +133,18 @@ class RootViewModelTest {
 
         // then
         ColorMode.strength shouldBe ColorStrength.STRONG
+    }
+
+    @Test
+    fun `the bottom bar is pill-shaped or classic, as chosen in the settings`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+
+        // when
+        barStyleSetting.value = BottomBarStyle.CLASSIC
+
+        // then
+        AppBottomBar.style shouldBe BottomBarStyle.CLASSIC
     }
 
     @Test

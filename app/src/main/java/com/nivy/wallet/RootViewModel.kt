@@ -13,6 +13,7 @@ import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.domain.features.Features
@@ -140,6 +141,11 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch {
             // Accounts, categories and loans show as much of their color as the settings say.
             appPreferences.colorStrength.collect { ColorMode.strength = it }
+        }
+
+        viewModelScope.launch {
+            // The bottom bar is pill-shaped or classic, as chosen in the settings.
+            appPreferences.bottomBarStyle.collect { AppBottomBar.style = it }
         }
 
         viewModelScope.launch {
