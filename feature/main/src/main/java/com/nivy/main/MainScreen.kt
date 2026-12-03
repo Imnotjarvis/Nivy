@@ -1,26 +1,27 @@
 package com.nivy.main
 
-import com.nivy.domain.usecase.planned.AutoPaid
-import com.nivy.data.model.getFromValue
-import com.nivy.data.model.Transfer
-import com.nivy.data.model.Transaction
-import com.nivy.data.model.Income
-import com.nivy.data.model.Expense
-import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.Lifecycle
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.accounts.AccountsTab
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.Expense
+import com.nivy.data.model.Income
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.Transfer
+import com.nivy.data.model.getFromValue
+import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.home.HomeTab
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.LocalMainScreenState
@@ -181,6 +182,7 @@ internal fun BoxWithConstraintsScope.AddedMessage(
 
 // One payment by its name and amount, as a quick add is; more by their count.
 @Composable
+@ReadOnlyComposable
 private fun ImmutableList<AutoPaid>.message(baseData: AppBaseData): String {
     val paid = singleOrNull()?.paid ?: return pluralStringResource(R.plurals.automatic_payments_added, size, size)
     val value = paid.getFromValue()
@@ -193,6 +195,7 @@ private fun ImmutableList<AutoPaid>.message(baseData: AppBaseData): String {
 
 // Its title, or else its category's name, or else what it is.
 @Composable
+@ReadOnlyComposable
 private fun Transaction.name(baseData: AppBaseData): String =
     title?.value
         ?: baseData.categories.find { it.id == category }?.name?.value
