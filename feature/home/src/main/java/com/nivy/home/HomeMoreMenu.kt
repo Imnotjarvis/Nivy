@@ -1,5 +1,7 @@
 package com.nivy.home
 
+import com.nivy.wallet.ui.theme.components.TabHeaderTop
+import com.nivy.wallet.ui.theme.components.TabHeaderHeight
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -103,10 +105,10 @@ fun BoxWithConstraintsScope.MoreMenu(
     val nav = navigation()
     val searchLabel = stringResource(R.string.search_transactions)
 
-    // 24 dp from the edge, as the page's text is from the other one; the button is 48 dp wide, as
-    // tall as the header's row and centered on it.
+    // 24 dp from the edge, as the page's text is from the other one; the button is as wide as the
+    // header's row is tall, and centered on it, as the tabs' buttons are on theirs.
     val xButtonEnd = screenSize.width - 24.dp.toDensityPx()
-    val yButtonMiddle = 20.dp.toDensityPx() + statusBarInset() + 24.dp.toDensityPx()
+    val yButtonMiddle = TabHeaderTop.toDensityPx() + statusBarInset() + (TabHeaderHeight / 2).toDensityPx()
 
     // As the list scrolls the button shrinks and fades with the header, as the pie chart's add
     // button does, keeping its right edge and middle; then it goes, and the month takes its room.
@@ -173,7 +175,7 @@ fun BoxWithConstraintsScope.MoreMenu(
             modifier = Modifier
                 // Read while laying out and drawing, so that the collapse doesn't recompose Home.
                 .layout { measurable, _ ->
-                    val size = (48.dp.toPx() * headerShown.value.coerceAtLeast(0f)).roundToInt()
+                    val size = (TabHeaderHeight.toPx() * headerShown.value.coerceAtLeast(0f)).roundToInt()
                     val placeable = measurable.measure(Constraints.fixed(size, size))
 
                     layout(placeable.width, placeable.height) {
@@ -223,8 +225,8 @@ private fun ColumnScope.Content() {
     // center alike.
     Box(
         modifier = Modifier
-            .padding(top = 20.dp, start = 24.dp)
-            .height(48.dp),
+            .padding(top = TabHeaderTop, start = 24.dp)
+            .height(TabHeaderHeight),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(

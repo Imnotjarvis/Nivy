@@ -176,11 +176,14 @@ private fun BoxWithConstraintsScope.UI(
     }
 
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
+    var addMenuExpanded by remember { mutableStateOf(false) }
 
     val nav = navigation()
     BottomBar(
         tab = tab,
         selectTab = selectTab,
+        expanded = addMenuExpanded,
+        setExpanded = { addMenuExpanded = it },
 
         onAddIncome = {
             nav.navigateTo(

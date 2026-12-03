@@ -38,6 +38,8 @@ class MainBottomBarPaparazziTest(
                     BottomBar(
                         tab = tab,
                         selectTab = {},
+                        expanded = false,
+                        setExpanded = {},
                         onAddIncome = {},
                         onAddExpense = {},
                         onAddTransfer = {},

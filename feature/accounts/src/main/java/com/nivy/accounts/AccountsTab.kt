@@ -18,6 +18,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
+import com.nivy.wallet.ui.theme.components.TabHeader
 import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
@@ -116,32 +117,10 @@ private fun BoxWithConstraintsScope.UI(
         state = listState
     ) {
         item {
-            Spacer(Modifier.height(32.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Spacer(Modifier.width(24.dp))
-
-                Column {
-                    Text(
-                        text = stringResource(R.string.accounts),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    )
-                }
-
-                Spacer(Modifier.weight(1f))
-
+            TabHeader(title = stringResource(R.string.accounts)) {
                 ReorderButton {
-                    onEvent(
-                        AccountsEvent.OnReorderModalVisible(reorderVisible = true)
-                    )
+                    onEvent(AccountsEvent.OnReorderModalVisible(reorderVisible = true))
                 }
-
-                Spacer(Modifier.width(24.dp))
             }
             if (!state.hideTotalBalance) {
                 Column(Modifier.graphicsLayer { alpha = totalsShown.value }) {
