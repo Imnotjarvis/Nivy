@@ -16,20 +16,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.TabHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.SegmentedButton
 
@@ -63,29 +62,16 @@ internal fun TrendsUi(
             .navigationBarsPadding()
             .verticalScroll(scrollState),
     ) {
-        Spacer(Modifier.height(32.dp))
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 24.dp, end = 16.dp),
-                text = stringResource(R.string.trends),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
+        TabHeader(title = stringResource(R.string.trends)) {
+            // Its icon is drawn on 24 dp, the reorder buttons' on 32: in more room, as big a circle.
             CircleButtonFilled(
                 modifier = Modifier.testTag("trends_reports"),
                 icon = R.drawable.home_more_menu_reports,
                 contentDescription = stringResource(R.string.reports),
+                clickAreaPadding = 12.dp,
             ) {
                 nav.navigateTo(ReportScreen)
             }
-
-            Spacer(Modifier.width(24.dp))
         }
 
         Spacer(Modifier.height(16.dp))

@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -58,11 +56,13 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.component.quickadd.QuickAddTile
 import kotlinx.collections.immutable.ImmutableList
 
-// The bar's buttons and their expand animation share one state.
+// The add menu is open while [expanded]; the + and the menu's buttons share its animation.
 @Composable
 internal fun BoxWithConstraintsScope.BottomBar(
     tab: MainTab,
     selectTab: (MainTab) -> Unit,
+    expanded: Boolean,
+    setExpanded: (Boolean) -> Unit,
 
     onAddIncome: () -> Unit,
     onAddExpense: () -> Unit,
@@ -74,20 +74,18 @@ internal fun BoxWithConstraintsScope.BottomBar(
     showAddAccountModal: () -> Unit,
     onAddBudget: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-
     val modalId = remember { UUID.randomUUID() }
 
     AddModalBackHandling(
         modalId = modalId,
         visible = expanded
     ) {
-        expanded = false
+        setExpanded(false)
     }
 
     // Like a dialog, the menu comes and goes in a fifth of a second: over the screen, which dims,
-    // the panel turns solid along the bottom edge and the buttons come out of the + as it rises
-    // level with them and turns into an x, all together.
+    // the panel turns solid along the bottom edge and the buttons come out from behind the + as it
+    // turns into an x, all together.
     val appeared = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
         animationSpec = appearTween(),
@@ -122,7 +120,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
                 .drawBehind { drawRect(Color.Black, alpha = CoveredDimAlpha * appeared.value) }
                 // No ripple: on the dim it would wash over the whole screen as the menu closes.
                 .clickable(interactionSource = null, indication = null, enabled = expanded) {
-                    expanded = false
+                    setExpanded(false)
                 }
                 .zIndex(100f)
         )
@@ -144,15 +142,15 @@ internal fun BoxWithConstraintsScope.BottomBar(
                         quickAdds = quickAdds.quickAdds,
                         baseData = quickAdds.baseData,
                         onQuickAdd = {
-                            expanded = false
+                            setExpanded(false)
                             quickAdds.onQuickAdd(it)
                         },
                         onEditQuickAdd = {
-                            expanded = false
+                            setExpanded(false)
                             quickAdds.onEditQuickAdd(it)
                         },
                         onEdit = {
-                            expanded = false
+                            setExpanded(false)
                             quickAdds.onEdit()
                         },
                     )
@@ -185,7 +183,6 @@ internal fun BoxWithConstraintsScope.BottomBar(
     // + & x button: in the tab's color, the add menu on Home and Trends (as an x, the theme's gray),
     // a new account on Accounts and a new budget on Budget.
     BottomBarFab(
-        open = { appeared.value },
         iconRotation = { 45f * appeared.value },
         modifier = Modifier.testTag("fab_add"),
         backgroundColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else tab.color,
@@ -197,7 +194,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
         },
     ) {
         when (tab) {
-            MainTab.HOME, MainTab.TRENDS -> expanded = !expanded
+            MainTab.HOME, MainTab.TRENDS -> setExpanded(!expanded)
             MainTab.ACCOUNTS -> showAddAccountModal()
             MainTab.BUDGET -> onAddBudget()
         }

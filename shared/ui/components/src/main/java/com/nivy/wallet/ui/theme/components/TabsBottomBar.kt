@@ -42,16 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.motion.PanelSolidAt
 import com.nivy.design.system.motion.appearTween
-import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeTop
-import com.nivy.design.system.shapes.nestedRadius
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.consumeClicks
@@ -80,9 +77,8 @@ private val TabsGap = 8.dp
 // The screen's blocks' margin from its edges, which the add menu and the message keep.
 private val BlockMargin = 16.dp
 
-// The add menu's buttons, their icon over their name, are as tall as the +, with this gap between
-// them and above them; the + rises level with them and takes their corners as they come out from
-// behind it.
+// The add menu's buttons, their icon over their name, are as tall as the + and level with it, with
+// this gap between them and above them: they come out from behind it.
 private val MenuButtonHeight = FabSize
 private val MenuGap = 12.dp
 
@@ -204,10 +200,9 @@ fun RowScope.BottomBarTab(
  * What the + button ([BottomBarFab]) opens over [TabsBottomBar], [shown] from 0, closed, to 1,
  * open. A panel along the bottom edge, as tall as the menu, turns solid as it comes, and then
  * [above] fades in on it over the bar, as Home's more menu does. The [buttons]
- * ([BottomBarMenuButton]) come out from behind the +, which rises level with them as they do
- * ([BottomBarFab]'s open), and unfold to its left, the first ahead and on top, until they share
- * the bar's width: nothing of them shows right of the +'s middle. Taps on the panel don't reach
- * what's behind it.
+ * ([BottomBarMenuButton]) come out from behind the +, level with it, and unfold to its left, the
+ * first ahead and on top, until they share the bar's width: nothing of them shows right of the
+ * +'s middle. Taps on the panel don't reach what's behind it.
  *
  * [modifier] is the panel's.
  */
@@ -235,12 +230,12 @@ fun BoxWithConstraintsScope.BottomBarMenu(
             }
             .consumeClicks(rememberInteractionSource())
             .navigationBarsPadding()
-            .padding(BlockMargin)
+            .padding(start = BlockMargin, top = BlockMargin, end = BlockMargin, bottom = FabInset)
             .graphicsLayer { alpha = ((shown() - PanelSolidAt) / (1f - PanelSolidAt)).coerceIn(0f, 1f) }
     ) {
         above()
 
-        // The buttons' place.
+        // The buttons' place, level with the +.
         Spacer(Modifier.height(MenuGap + MenuButtonHeight))
     }
 
@@ -250,28 +245,25 @@ fun BoxWithConstraintsScope.BottomBarMenu(
             .align(Alignment.BottomStart)
             .zIndex(MenuZIndex)
             .navigationBarsPadding()
-            // Up to the open +'s middle, as tall as the buttons and their margin below them.
-            .padding(start = BlockMargin, end = FabEndMargin + MenuButtonHeight / 2)
+            // Up to the +'s middle, level with it: as tall as it, the bar's inset below.
+            .padding(start = BlockMargin, end = FabEndMargin + MenuButtonHeight / 2, bottom = FabInset)
             .fillMaxWidth()
-            .height(BlockMargin + MenuButtonHeight)
+            .height(MenuButtonHeight)
             .clipToBounds()
     ) { measurables, constraints ->
-        // As tall as the + and level with it, as it rises from the bar's inset to their margin;
-        // from its middle, at this layout's end, to their places across the bar.
-        val fraction = shown()
-        val height = MenuButtonHeight.roundToPx()
-        val bottom = lerp(FabInset, BlockMargin, fraction).roundToPx()
+        // From the +'s middle, at this layout's end, to their places across the bar.
         val from = constraints.maxWidth
         val gap = MenuGap.roundToPx()
         val buttonsWidth = from - gap - (MenuButtonHeight / 2).roundToPx()
         val width = (buttonsWidth - gap * (measurables.size - 1)) / measurables.size
-        val placeables = measurables.map { it.measure(Constraints.fixed(width, height)) }
+        val placeables = measurables.map { it.measure(Constraints.fixed(width, constraints.maxHeight)) }
         layout(constraints.maxWidth, constraints.maxHeight) {
+            val fraction = shown()
             placeables.forEachIndexed { index, placeable ->
                 val to = index * (width + gap)
                 placeable.place(
                     x = (from + (to - from) * fraction).roundToInt(),
-                    y = constraints.maxHeight - bottom - height,
+                    y = 0,
                     zIndex = -index.toFloat()
                 )
             }
@@ -374,46 +366,37 @@ private val MessageHeight = 56.dp
 private val MessageInset = 8.dp
 
 /**
- * The + button at the end of [TabsBottomBar]'s row, with the corners of a block inside it, which
- * TalkBack reads as [contentDescription]. As [open] goes from 0 to 1, with [BottomBarMenu]'s
- * shown, it rises level with the menu's buttons and takes their corners, so that they come out
- * from behind it. [iconRotation] turns the + alone, into an x say. Both are read as the
- * button is laid out and drawn, so animating them doesn't recompose it.
+ * The + button at the end of [TabsBottomBar]'s row, with the blocks' corners, which TalkBack reads
+ * as [contentDescription]. It stays as it is while [BottomBarMenu] opens, its buttons coming out
+ * from behind it, level with it. [iconRotation] turns the + alone, into an x say; it's read as the
+ * button is drawn, so animating it doesn't recompose it.
  */
 @Composable
 fun BottomBarFab(
     backgroundColor: Color,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    open: () -> Float = { 0f },
     iconRotation: () -> Float = { 0f },
     onClick: () -> Unit,
 ) {
     val screenSize = LocalScreenSize.current
     val navigationBar = navigationBarInset()
-    val barRadius = nestedRadius(FabInset)
-    val menuRadius = AppCornerRadius.value
     NivyIcon(
         modifier = Modifier
-            // At the bar's end, above the navigation bar: in the bar's row, or as the menu's
-            // buttons, their margin below it.
+            // At the bar's end, above the navigation bar, as far from the bar's top as its bottom.
             .layout { measurable, _ ->
                 val size = FabSize.roundToPx()
                 val placeable = measurable.measure(Constraints.fixed(size, size))
                 layout(size, size) {
-                    val bottom = lerp(FabInset, BlockMargin, open()).roundToPx()
                     placeable.place(
                         x = screenSize.width - FabEndMargin.roundToPx() - size,
-                        y = screenSize.height - navigationBar - bottom - size,
+                        y = screenSize.height - navigationBar - FabInset.roundToPx() - size,
                     )
                 }
             }
             .zIndex(FabZIndex)
             .then(modifier)
-            .graphicsLayer {
-                shape = RoundedCornerShape(lerp(barRadius, menuRadius, open()))
-                clip = true
-            }
+            .clip(MaterialTheme.shapes.medium)
             .background(backgroundColor)
             .clickable(onClick = onClick, role = Role.Button)
             .padding(FabIconPadding)

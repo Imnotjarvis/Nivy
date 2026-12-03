@@ -62,6 +62,7 @@ import com.nivy.data.model.pickable
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.ui.theme.components.TabHeader
 import com.nivy.wallet.ui.theme.components.BudgetBattery
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.design.utils.clickableNoIndication
@@ -124,14 +125,14 @@ private fun BoxWithConstraintsScope.UI(
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(32.dp))
-
-        Toolbar(
-            timeRange = state.timeRange,
-            setReorderModalVisible = {
-                onEvent(BudgetScreenEvent.OnReorderModalVisible(it))
+        TabHeader(
+            title = stringResource(R.string.budgets),
+            subtitle = state.timeRange?.toDisplay(LocalTimeFormatter.current),
+        ) {
+            ReorderButton {
+                onEvent(BudgetScreenEvent.OnReorderModalVisible(true))
             }
-        )
+        }
 
         if (state.period != null) {
             Spacer(Modifier.height(16.dp))
@@ -251,49 +252,6 @@ private fun BoxWithConstraintsScope.UI(
             onEvent(BudgetScreenEvent.OnBudgetModalData(null))
         }
     )
-}
-
-@Composable
-private fun Toolbar(
-    timeRange: com.nivy.wallet.data.model.FromToTimeRange?,
-    setReorderModalVisible: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 24.dp, end = 16.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.budgets),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            if (timeRange != null) {
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    text = timeRange.toDisplay(LocalTimeFormatter.current),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
-            }
-        }
-
-        ReorderButton {
-            setReorderModalVisible(true)
-        }
-
-        Spacer(Modifier.width(24.dp))
-    }
 }
 
 @Composable

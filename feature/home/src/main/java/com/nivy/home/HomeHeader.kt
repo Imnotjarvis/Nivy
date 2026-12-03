@@ -1,5 +1,7 @@
 package com.nivy.home
 
+import com.nivy.wallet.ui.theme.components.TabHeaderTop
+import com.nivy.wallet.ui.theme.components.TabHeaderHeight
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Spring
@@ -89,7 +91,7 @@ internal fun HomeHeader(
             label = "Home Header Expand Collapse"
         )
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(TabHeaderTop))
 
         HeaderStickyRow(
             percentExpanded = percentExpanded,
@@ -135,8 +137,8 @@ private fun HeaderStickyRow(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             // As tall as the more-menu button at its end (a 32 dp icon in 8 dp of padding), which
-            // sits on its own at the same top: everything centers on that button.
-            .height(48.dp),
+            // sits on its own at the same top, as the tabs' headers do: everything centers on it.
+            .height(TabHeaderHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.End,
     ) {
