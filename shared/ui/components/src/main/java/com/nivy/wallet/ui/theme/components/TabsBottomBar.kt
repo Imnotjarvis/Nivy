@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.animateFloatAsState
@@ -31,6 +30,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
@@ -60,34 +62,29 @@ import kotlin.math.roundToInt
 // The bottom bar of the main screen and of Loans, in one place so the two look the same, and the
 // menu the main screen's + opens over it.
 
-// How tall the bar's tabs are, above the phone's navigation bar; the + button at its end is a
-// square inside it, as tall as the add menu's buttons, as far from the bar's top as its bottom.
+// How tall the bar is, above the phone's navigation bar; the + button at its end is a square
+// inside it, as tall as the add menu's buttons, as far from the bar's top as its bottom. The tabs'
+// tray beside it is as tall and level with it.
 private val BarHeight = 80.dp
 private val FabSize = 64.dp
 private val FabInset = (BarHeight - FabSize) / 2
 private val FabEndMargin = 16.dp
 
-// A hairline along the bar's top: on the light theme, the bar and the page are nearly one white.
-private val Hairline = 1.dp
+// What scrolls under the bar fades into the page over this much above it.
+private val PageFade = 16.dp
 
-// The tabs start this far in, and stop this far before the + button.
-private val TabsStart = 8.dp
-private val TabsGap = 8.dp
-
-// The screen's blocks' margin from its edges, which the add menu and the message keep.
+// The screen's blocks' margin from its edges, which the tabs' tray, the add menu and the message
+// keep.
 private val BlockMargin = 16.dp
 
 // The add menu's buttons, their icon over their name, are as tall as the + and level with it, with
-// this gap between them and above them: they come out from behind it.
+// this gap between them and above them: they come out from behind it. The tabs' tray keeps it
+// before the +.
 private val MenuButtonHeight = FabSize
 private val MenuGap = 12.dp
 
 // Above the bar, the message.
 private val BarGap = 12.dp
-
-// The selected tab's mark, along the bar's top edge above it.
-private val MarkWidth = 36.dp
-private val MarkHeight = 4.dp
 
 private val MessageElevation = 8.dp
 
@@ -98,11 +95,13 @@ private const val FabZIndex = 200f
 private const val MenuZIndex = 150f
 
 /**
- * The bar along the bottom edge, docked: as wide as the screen, under a hairline, on down under
- * the phone's navigation bar. Its [tabs] share its row, all but the room the + button
- * ([BottomBarFab]) takes at its end. Taps on the bar don't reach what's behind it.
+ * The bar along the bottom edge, docked: the page's color, on down under the phone's navigation
+ * bar, what scrolls under it fading into the page above it. Its [tabs] share a tray with the
+ * blocks' corners and color, the blocks' margin from the screen's start, level with the + button
+ * ([BottomBarFab]) at the bar's end and as tall, as far before it as the add menu's buttons are
+ * apart. Taps on the bar don't reach what's behind it.
  *
- * [contentAlpha] fades the tabs, not the bar. It's read as they're drawn, so animating it
+ * [contentAlpha] fades the tabs, not their tray. It's read as they're drawn, so animating it
  * doesn't recompose the bar.
  */
 @Composable
@@ -111,40 +110,40 @@ fun BoxWithConstraintsScope.TabsBottomBar(
     modifier: Modifier = Modifier,
     contentAlpha: () -> Float = { 1f },
 ) {
-    Column(
+    val page = MaterialTheme.colorScheme.background
+    Row(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            // Drawn above the bar's top edge, outside it: taps on what fades there still reach it.
+            .drawBehind {
+                val fade = PageFade.toPx()
+                drawRect(
+                    Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = -fade, endY = 0f),
+                    topLeft = Offset(0f, -fade),
+                    size = Size(size.width, fade),
+                )
+            }
+            .background(page)
             .consumeClicks(rememberInteractionSource())
             .navigationBarsPadding()
+            .height(BarHeight)
+            .padding(start = BlockMargin, top = FabInset, end = FabEndMargin + FabSize + MenuGap, bottom = FabInset)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            // As Modifier.alpha does: clipped to the tabs while they fade.
+            .graphicsLayer {
+                alpha = contentAlpha()
+                clip = alpha < 1f
+            },
     ) {
-        Spacer(
-            Modifier
-                .fillMaxWidth()
-                .height(Hairline)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BarHeight)
-                .padding(start = TabsStart, end = FabEndMargin + FabSize + TabsGap)
-                // As Modifier.alpha does: clipped to the tabs while they fade.
-                .graphicsLayer {
-                    alpha = contentAlpha()
-                    clip = alpha < 1f
-                },
-        ) {
-            tabs()
-        }
+        tabs()
     }
 }
 
 /**
  * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], and its name beside it,
- * unless [showName] is false, when TalkBack still reads it.
- * Selected, they take [selectedColor], with a short mark along the bar's top edge above them.
+ * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor].
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -166,14 +165,6 @@ fun RowScope.BottomBarTab(
             .testTag(name.lowercase()),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) {
-            Spacer(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .size(width = MarkWidth, height = MarkHeight)
-                    .background(selectedColor, RoundedCornerShape(bottomStart = MarkHeight, bottomEnd = MarkHeight))
-            )
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             NivyIcon(
                 modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
@@ -329,7 +320,7 @@ fun BoxWithConstraintsScope.BottomBarMessage(
             .zIndex(MenuZIndex)
             .graphicsLayer { alpha = shown }
             .navigationBarsPadding()
-            .padding(start = BlockMargin, end = BlockMargin, bottom = Hairline + BarHeight + BarGap)
+            .padding(start = BlockMargin, end = BlockMargin, bottom = BarHeight + BarGap)
             .fillMaxWidth()
             .height(MessageHeight)
             .shadow(MessageElevation, shape)
