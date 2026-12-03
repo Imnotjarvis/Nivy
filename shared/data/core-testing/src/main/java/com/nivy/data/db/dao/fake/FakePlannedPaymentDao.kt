@@ -19,6 +19,8 @@ class FakePlannedPaymentDao : PlannedPaymentRuleDao, WritePlannedPaymentRuleDao 
             .sortedWith(compareByDescending<PlannedPaymentRuleEntity> { it.amount }.thenBy { it.startDate })
     }
 
+    override suspend fun findAllAutomatic(): List<PlannedPaymentRuleEntity> = items.filter { it.automatic }
+
     override suspend fun findById(id: UUID): PlannedPaymentRuleEntity? {
         return items.find { it.id == id }
     }

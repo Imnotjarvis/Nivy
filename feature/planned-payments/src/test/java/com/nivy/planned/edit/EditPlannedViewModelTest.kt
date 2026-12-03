@@ -410,6 +410,35 @@ class EditPlannedViewModelTest {
     }
 
     @Test
+    fun `a new plan set to add itself is saved so`() {
+        // given
+        newPlan()
+
+        // when
+        viewModel.runTest(
+            events = listOf(monthly, EditPlannedScreenEvent.OnAutomaticChanged(true), EditPlannedScreenEvent.OnSave)
+        ) {}
+
+        // then
+        saved.single().automatic shouldBe true
+    }
+
+    @Test
+    fun `an existing plan shows whether it adds itself, and turning it off saves it`() {
+        // given
+        val automaticGym = gym.copy(automatic = true)
+        coEvery { ruleRepository.findById(gym.id) } returns automaticGym
+        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+        viewModel.runTest { automatic shouldBe true }
+
+        // when
+        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnAutomaticChanged(false))) {}
+
+        // then
+        saved.single().automatic shouldBe false
+    }
+
+    @Test
     fun `deleting a plan deletes its unpaid payments too, and closes the editor`() {
         // given
         viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))

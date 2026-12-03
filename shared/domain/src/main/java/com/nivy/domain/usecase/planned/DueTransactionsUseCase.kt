@@ -35,14 +35,15 @@ class DueTransactionsUseCase @Inject constructor(
         )
 
     /**
-     * Settles a due [transaction] now; its due time becomes the time it was paid for. A transfer
-     * between two currencies moves its amount at the day's rate, when there's one.
+     * Settles a due [transaction] [at] a time, now unless given; its due time becomes the time it
+     * was paid for. A transfer between two currencies moves its amount at the day's rate, when
+     * there's one.
      * @return the paid transaction, or null if it was already settled
      */
-    suspend fun pay(transaction: Transaction): Transaction? {
+    suspend fun pay(transaction: Transaction, at: Instant? = null): Transaction? {
         if (transaction.settled) return null
         // Paid with a credit card, it counts when the card charges it.
-        val paid = creditCardChargeUseCase.dated(atTodaysRate(transaction).paidNow())
+        val paid = creditCardChargeUseCase.dated(atTodaysRate(transaction).paidAt(at ?: timeProvider.utcNow()))
         // One database transaction: the payment and what it changes in its rule land together.
         databaseTransaction.run {
             transactionRepository.save(paid)
@@ -84,9 +85,8 @@ class DueTransactionsUseCase @Inject constructor(
             transaction
         }
 
-    private fun Transaction.paidNow(): Transaction {
-        val now = timeProvider.utcNow()
-        val metadata = metadata.copy(paidForDateTime = time)
-        return copy(settled = true, time = now, metadata = metadata)
+    private fun Transaction.paidAt(time: Instant): Transaction {
+        val metadata = metadata.copy(paidForDateTime = this.time)
+        return copy(settled = true, time = time, metadata = metadata)
     }
 }

@@ -104,6 +104,20 @@ class DueTransactionsUseCaseTest {
     }
 
     @Test
+    fun `paid at a time, it's settled then, paid for its due time`() = runTest {
+        // given: an automatic payment added a day late
+        val due = expense(rule = MonthlyRule.id, settled = false)
+
+        // when
+        val paid = useCase.pay(due, at = DueTime)
+
+        // then
+        paid?.settled shouldBe true
+        paid?.time shouldBe DueTime
+        paid?.metadata?.paidForDateTime shouldBe DueTime
+    }
+
+    @Test
     fun `paying saves the payment and the rule's next occurrences in one database transaction`() = runTest {
         // given
         val writes = mutableListOf<Boolean>()

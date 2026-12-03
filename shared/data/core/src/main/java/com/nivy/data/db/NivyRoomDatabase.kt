@@ -111,8 +111,10 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 140, to = 141, spec = NivyRoomDatabase.DropPaymentNotifications::class),
         // 142: simulations, the expenses and incomes tried on the months ahead.
         AutoMigration(from = 141, to = 142),
+        // 143: planned payments added on their own when they come due.
+        AutoMigration(from = 142, to = 143),
     ],
-    version = 142,
+    version = 143,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)

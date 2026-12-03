@@ -96,6 +96,13 @@
     <string name="new_quick_add">New quick add</string>
     <string name="any_amount">Any amount</string>
     <string name="quick_add_added">Added %1$s, %2$s</string>
+    <string name="planned_automatic">Add automatically</string>
+    <string name="planned_automatic_description">On its due date, as the app opens</string>
+    <string name="automatic_payment_added">Added automatically: %1$s, %2$s</string>
+    <plurals name="automatic_payments_added">
+        <item quantity="one">Added automatically: %d planned payment</item>
+        <item quantity="other">Added automatically: %d planned payments</item>
+    </plurals>
     <string name="undo">Undo</string>
     <string name="quick_add_confirm_deletion_description">The transactions it added stay</string>
     <string name="no_quick_adds">No quick adds</string>

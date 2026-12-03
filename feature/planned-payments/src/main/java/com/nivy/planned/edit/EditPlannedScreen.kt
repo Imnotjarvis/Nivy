@@ -156,6 +156,13 @@ internal fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(12.dp))
 
+        AutomaticRow(
+            automatic = state.automatic,
+            onAutomaticChange = { onEvent(EditPlannedScreenEvent.OnAutomaticChanged(it)) },
+        )
+
+        Spacer(Modifier.height(12.dp))
+
         Description(
             description = state.description,
             onAddDescription = { open.description = true },
