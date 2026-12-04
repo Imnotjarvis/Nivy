@@ -1,4 +1,4 @@
-package com.nivy.wallet.ui.theme.components
+package com.nivy.settings
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
@@ -27,25 +27,22 @@ import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.thenIf
 
 /**
- * A row of Settings: in 16 dp from the screen's sides, in the theme's light grey, its content [start]
- * in from its own side. Tapping it does [onClick].
+ * A row of Settings: in 16 dp from the screen's sides, in the theme's light grey. Tapping it does
+ * [onClick].
  */
 @Composable
-fun SettingsButtonRow(
-    modifier: Modifier = Modifier,
+internal fun SettingsButtonRow(
     onClick: (() -> Unit)? = null,
-    start: Dp = 0.dp,
     backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(backgroundColor, MaterialTheme.shapes.medium)
-            .thenIf(onClick != null) { clickable { onClick?.invoke() } }
-            .padding(start = start),
+            .thenIf(onClick != null) { clickable { onClick?.invoke() } },
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -59,9 +56,9 @@ fun SettingsButtonRow(
  * icon spills into the room around it.
  */
 @Composable
-fun SettingsRowIcon(@DrawableRes icon: Int, size: Dp, tint: Color, modifier: Modifier = Modifier) {
+internal fun SettingsRowIcon(@DrawableRes icon: Int, size: Dp, tint: Color) {
     Icon(
-        modifier = modifier.size(IconSlot).requiredSize(size),
+        modifier = Modifier.size(IconSlot).requiredSize(size),
         painter = painterResource(icon),
         contentDescription = null,
         tint = tint,
@@ -75,15 +72,15 @@ private val IconSlot = 48.dp
  * the 24 dp the icons drawn on a 24 dp grid have, unless their drawing fills it more or less.
  */
 @Composable
-fun SettingsValueRow(
+internal fun SettingsValueRow(
     @DrawableRes icon: Int,
     label: String,
     value: String,
-    modifier: Modifier = Modifier,
     iconSize: Dp = 24.dp,
     onClick: () -> Unit,
 ) {
-    SettingsButtonRow(modifier = modifier, onClick = onClick, start = 12.dp) {
+    SettingsButtonRow(onClick = onClick) {
+        Spacer(Modifier.width(12.dp))
         SettingsRowIcon(icon = icon, size = iconSize, tint = MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.width(8.dp))
         Text(

@@ -143,21 +143,19 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    /** Takes back the automatic planned payments just added: they're due again. */
-    fun undoAutomatic() {
-        val last = autoAdded ?: return
-        hideUndo()
-        viewModelScope.launch {
-            userWrites.run(R.string.msg_change_not_saved) { automaticPaymentsUseCase.undo(last) }
-        }
-    }
-
-    /** Takes back what the last quick add saved. */
+    /**
+     * Takes back what the message offers to: what the last quick add saved, or the automatic planned
+     * payments just added, which are due again.
+     */
     fun undo() {
-        val last = added ?: return
+        val quick = added
+        val automatic = autoAdded
         hideUndo()
         viewModelScope.launch {
-            userWrites.run(R.string.msg_change_not_saved) { quickAddUseCase.undo(last.transaction) }
+            userWrites.run(R.string.msg_change_not_saved) {
+                quick?.let { quickAddUseCase.undo(it.transaction) }
+                automatic?.let { automaticPaymentsUseCase.undo(it) }
+            }
         }
     }
 

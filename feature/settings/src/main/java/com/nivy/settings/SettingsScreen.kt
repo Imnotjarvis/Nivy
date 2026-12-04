@@ -46,7 +46,6 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.theme.components.NivyToolbar
-import com.nivy.wallet.ui.theme.components.SettingsValueRow
 import com.nivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
 import com.nivy.wallet.ui.theme.modal.CurrencyModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
@@ -263,7 +262,7 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(16.dp))
 
-            AppThemeButton(
+            SettingsDefaultButton(
                 icon = when (theme) {
                     Theme.LIGHT -> R.drawable.home_more_menu_light_mode
                     Theme.DARK -> R.drawable.home_more_menu_dark_mode
@@ -275,12 +274,13 @@ internal fun BoxWithConstraintsScope.UI(
                     Theme.LIGHT, Theme.AUTO -> 27.dp
                     Theme.DARK, Theme.AMOLED_DARK -> 31.dp
                 },
-                label = when (theme) {
+                text = when (theme) {
                     Theme.LIGHT -> stringResource(R.string.light_mode)
                     Theme.DARK -> stringResource(R.string.dark_mode)
                     Theme.AMOLED_DARK -> stringResource(R.string.amoled_mode)
                     Theme.AUTO -> stringResource(R.string.auto_mode)
-                }
+                },
+                description = stringResource(R.string.tap_to_switch_theme)
             ) {
                 onSwitchTheme()
             }
@@ -363,8 +363,11 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
-            StartDateOfMonth(
-                startDateOfMonth = startDateOfMonth
+            SettingsValueRow(
+                icon = R.drawable.ic_custom_calendar_m,
+                label = stringResource(R.string.start_date_of_month),
+                value = startDateOfMonth.toString(),
+                iconSize = 41.dp
             ) {
                 chooseStartDateOfMonthVisible = true
             }
@@ -426,9 +429,14 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
-            CustomFeatures(
-                onClick = { nav.navigateTo(FeaturesScreen) }
-            )
+            SettingsDefaultButton(
+                icon = R.drawable.ic_custom_programming_m,
+                text = stringResource(R.string.advanced_features),
+                // The brackets leave much of their box empty: drawn bigger, they look as big.
+                iconSize = 54.dp
+            ) {
+                nav.navigateTo(FeaturesScreen)
+            }
         }
 
         item {

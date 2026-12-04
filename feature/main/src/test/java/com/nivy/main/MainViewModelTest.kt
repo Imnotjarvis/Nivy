@@ -105,7 +105,7 @@ class MainViewModelTest {
             viewModel.autoAdded shouldBe persistentListOf(salary)
 
             // when
-            viewModel.undoAutomatic()
+            viewModel.undo()
             runCurrent()
 
             // then

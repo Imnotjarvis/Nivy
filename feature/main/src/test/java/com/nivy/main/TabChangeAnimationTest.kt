@@ -49,10 +49,8 @@ class TabChangeAnimationTest {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT) {
                 page = MaterialTheme.colorScheme.background.toArgb()
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    TabPages(tab = changingTab()) { shown ->
-                        Box(Modifier.fillMaxSize().background(if (shown == MainTab.HOME) OldPage else NewPage))
-                    }
+                TabPages(tab = changingTab()) { shown ->
+                    Box(Modifier.fillMaxSize().background(if (shown == MainTab.HOME) OldPage else NewPage))
                 }
             }
         }

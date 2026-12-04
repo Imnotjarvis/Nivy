@@ -28,101 +28,8 @@ import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivySwitch
-import com.nivy.wallet.ui.theme.components.SettingsButtonRow
-import com.nivy.wallet.ui.theme.components.SettingsRowIcon
-
-@Composable
-internal fun StartDateOfMonth(
-    startDateOfMonth: Int,
-    onClick: () -> Unit
-) {
-    SettingsButtonRow(
-        onClick = onClick
-    ) {
-        Spacer(Modifier.width(12.dp))
-
-        SettingsRowIcon(
-            icon = R.drawable.ic_custom_calendar_m,
-            size = 41.dp,
-            tint = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        Text(
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 20.dp),
-            text = stringResource(R.string.start_date_of_month),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        Spacer(Modifier.width(16.dp))
-
-        Text(
-            text = startDateOfMonth.toString(),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.width(32.dp))
-    }
-}
-
-@Composable
-internal fun CustomFeatures(
-    onClick: () -> Unit
-) {
-    SettingsButtonRow(
-        onClick = onClick
-    ) {
-        Spacer(Modifier.width(12.dp))
-
-        // The brackets leave much of their box empty: drawn bigger, they look as big.
-        SettingsRowIcon(
-            icon = R.drawable.ic_custom_programming_m,
-            size = 54.dp,
-            tint = MaterialTheme.colorScheme.onSurface
-        )
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Text(
-            modifier = Modifier.padding(vertical = 20.dp),
-            text = stringResource(R.string.advanced_features),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
-    }
-}
-
-@Composable
-internal fun AppThemeButton(
-    @DrawableRes icon: Int,
-    iconSize: Dp,
-    label: String,
-    onClick: () -> Unit
-) {
-    SettingsPrimaryButton(
-        icon = icon,
-        text = label,
-        backgroundColor = MaterialTheme.colorScheme.surfaceVariant,
-        textColor = MaterialTheme.colorScheme.onSurface,
-        iconSize = iconSize,
-        description = stringResource(R.string.tap_to_switch_theme),
-        onClick = onClick
-    )
-}
 
 @Composable
 internal fun AppSwitch(
@@ -321,7 +228,7 @@ internal fun SettingsSectionDivider(
 internal fun SettingsDefaultButton(
     @DrawableRes icon: Int,
     text: String,
-    iconSize: Dp = 48.dp,
+    iconSize: Dp,
     description: String? = null,
     onClick: () -> Unit,
 ) {
