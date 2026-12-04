@@ -58,9 +58,11 @@ import com.nivy.design.system.colors.readableOn
 import com.nivy.loans.LoanModal
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.design.system.colors.onTint
+import com.nivy.design.system.motion.rememberFadeThrough
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDateTime
+import kotlin.math.sign
 import com.nivy.design.system.typography.numberBodyLarge
 
 @Composable
@@ -74,11 +76,14 @@ fun BoxWithConstraintsScope.LoansScreen() {
 }
 
 @Composable
-private fun BoxWithConstraintsScope.UI(
+internal fun BoxWithConstraintsScope.UI(
     state: LoanScreenState,
     onEventHandler: (LoanScreenEvent) -> Unit = {}
 ) {
     val nav = navigation()
+    // The list, or the message that takes its place, is the tab's the fade through shows, from the
+    // latest state: another tab picked, it fades through to that tab's, sliding the way the tabs lie.
+    val tab = rememberFadeThrough(target = state.selectedTab, slide = { from, to -> to.compareTo(from).sign })
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -107,13 +112,13 @@ private fun BoxWithConstraintsScope.UI(
 
         val scrollState = rememberScrollPositionListState(key = "loans_lazy_column")
 
-        val loans = if (state.selectedTab == LoanTab.PENDING) {
+        val loans = if (tab.shown == LoanTab.PENDING) {
             state.pendingLoans
         } else {
             state.completedLoans
         }
 
-        LazyColumn(state = scrollState) {
+        LazyColumn(modifier = tab.modifier, state = scrollState) {
             items(loans, key = { it.loan.id.value }) { item ->
                 Spacer(Modifier.height(16.dp))
 
@@ -139,7 +144,8 @@ private fun BoxWithConstraintsScope.UI(
             EmptyState(
                 icon = R.drawable.ic_custom_loan_l,
                 title = stringResource(R.string.no_loans),
-                text = stringResource(R.string.no_loans_description)
+                text = stringResource(R.string.no_loans_description),
+                modifier = tab.modifier,
             )
 
             Spacer(Modifier.weight(1f))
@@ -390,51 +396,56 @@ private val testDateTime = LocalDateTime.of(2023, 4, 20, 0, 35)
 @Preview
 @Composable
 private fun Preview(theme: Theme = Theme.LIGHT) {
-    val state = LoanScreenState(
-        selectedTab = LoanTab.PENDING,
-        completedLoans = persistentListOf(
-            DisplayLoan(
-                loan = previewLoan(
-                    name = "Loan 3",
-                    amount = 7000.0,
-                    color = Blue,
-                    type = LoanType.LEND,
-                    dateTime = testDateTime,
-                    icon = "bank",
-                ),
-                loanTotalAmount = 7000.0,
-                amountPaid = 8000.0,
-                percentPaid = 0.8
-            ),
-        ),
-        pendingLoans = persistentListOf(
-            DisplayLoan(
-                loan = previewLoan(
-                    name = "Loan 3",
-                    amount = 7000.0,
-                    color = Blue,
-                    type = LoanType.LEND,
-                    dateTime = testDateTime,
-                    icon = "bank",
-                ),
-                loanTotalAmount = 7000.0,
-                amountPaid = 8000.0,
-                percentPaid = 0.8
-            ),
-        ),
-        accounts = persistentListOf(),
-        totalOweAmount = "1000.00 INR",
-        totalOwedAmount = "1500.0 INR",
-        loanModalData = null,
-        reorderModalVisible = false,
-        dateTime = Instant.now()
-    )
     NivyPreview(theme) {
         UI(
-            state = state
+            state = sampleLoanScreenState()
         ) {}
     }
 }
+
+/**
+ * A loan lent in each tab, the pending one selected, as the screenshots show it. Its colors are the
+ * theme's at the call.
+ */
+internal fun sampleLoanScreenState() = LoanScreenState(
+    selectedTab = LoanTab.PENDING,
+    completedLoans = persistentListOf(
+        DisplayLoan(
+            loan = previewLoan(
+                name = "Loan 3",
+                amount = 7000.0,
+                color = Blue,
+                type = LoanType.LEND,
+                dateTime = testDateTime,
+                icon = "bank",
+            ),
+            loanTotalAmount = 7000.0,
+            amountPaid = 8000.0,
+            percentPaid = 0.8
+        ),
+    ),
+    pendingLoans = persistentListOf(
+        DisplayLoan(
+            loan = previewLoan(
+                name = "Loan 3",
+                amount = 7000.0,
+                color = Blue,
+                type = LoanType.LEND,
+                dateTime = testDateTime,
+                icon = "bank",
+            ),
+            loanTotalAmount = 7000.0,
+            amountPaid = 8000.0,
+            percentPaid = 0.8
+        ),
+    ),
+    accounts = persistentListOf(),
+    totalOweAmount = "1000.00 INR",
+    totalOwedAmount = "1500.0 INR",
+    loanModalData = null,
+    reorderModalVisible = false,
+    dateTime = Instant.now()
+)
 
 /** For screenshot testing */
 @Composable
