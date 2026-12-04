@@ -12,14 +12,14 @@ import androidx.compose.ui.Alignment
 // or closes up behind it, rather than jumping.
 
 /**
- * A block opening in place, in 150 ms: it grows from nothing to its height as it
+ * A block opening in place, in 200 ms: it grows from nothing to its height as it
  * fades in, shown from its top down, and what's under it follows.
  */
 fun openInPlace(): EnterTransition =
     expandVertically(appearTween(), expandFrom = Alignment.Top) + fadeIn(appearTween())
 
 /**
- * A block closing in place, in 150 ms: it shrinks to nothing as it fades out, hidden
+ * A block closing in place, in 200 ms: it shrinks to nothing as it fades out, hidden
  * from its bottom up, and what's under it follows.
  */
 fun closeInPlace(): ExitTransition =

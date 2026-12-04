@@ -79,7 +79,7 @@ import androidx.compose.ui.semantics.semantics
 
 /**
  * Home's menu under the arrow at its top end: a panel from the top, as tall as its content, over
- * Home, which dims. Like a dialog, it comes and goes in 150 ms, dropping a little as it
+ * Home, which dims. Like a dialog, it comes and goes in 200 ms, dropping a little as it
  * comes in: solid first, then its content fades in on it, so that Home never shows through it. The
  * arrow stays where it is and turns to point up: the menu closes from where it opened, as from the
  * dim and Back.

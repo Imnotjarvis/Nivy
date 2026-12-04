@@ -28,7 +28,7 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 
 /**
- * A panel's fold opens and closes in 150 ms: its legend and its chart grow from
+ * A panel's fold opens and closes in 200 ms: its legend and its chart grow from
  * nothing as they fade in, or shrink as they fade out, the panel's height following, and what's
  * under the panel with it. Measured on frames 20 ms apart, down the screen's middle, the panel
  * folded or opened once the first frame is drawn.

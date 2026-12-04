@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AppearTest {
     @Test
-    fun `appearing takes 150 ms`() {
+    fun `appearing takes 200 ms`() {
         // when
         val spec = appearTween<Float>()
 
@@ -15,4 +15,4 @@ class AppearTest {
 }
 
 // How long screens and dialogs take to come and go, in ms.
-private const val AppearMillis = 150
+private const val AppearMillis = 200

@@ -19,7 +19,7 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 
 /**
- * On an account's page, the chart folded closes in 150 ms, and the history under it
+ * On an account's page, the chart folded closes in 200 ms, and the history under it
  * slides up with it, as far under the panel at every frame as at rest, rather than jumping or
  * trailing. Measured on frames 20 ms apart, on a screen tall enough for the whole page, the chart
  * open as the page shows and folded once the first frame is drawn.

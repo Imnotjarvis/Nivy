@@ -31,7 +31,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The categories come and go in 150 ms: a row that leaves fades out where it was, and
+ * The categories come and go in 200 ms: a row that leaves fades out where it was, and
  * the rows under it, or in another order, slide to their new places. Measured on frames 20 ms
  * apart, the screen changing once the first frame is drawn, its cards told apart by their headers'
  * colors.

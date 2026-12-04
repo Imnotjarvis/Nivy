@@ -81,7 +81,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
         setExpanded(false)
     }
 
-    // Like a dialog, the menu comes and goes in 150 ms: over the screen, which dims,
+    // Like a dialog, the menu comes and goes in 200 ms: over the screen, which dims,
     // the panel turns solid along the bottom edge and the buttons come out from behind the + as it
     // turns into an x, all together.
     val appeared = animateFloatAsState(
