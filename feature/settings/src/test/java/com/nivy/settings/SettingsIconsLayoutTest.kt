@@ -6,7 +6,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
+import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -63,12 +66,8 @@ class SettingsIconsLayoutTest(
 private fun BufferedImage.iconSizes(): List<Pair<Int, Double>> {
     val page = getRGB(1, height / 3)
     val inBlocks = px(BlockMargin) + 4
-    val rows = (0 until height).filter { y -> distance(getRGB(inBlocks, y), page) > Page }
-    val blocks = rows.fold(mutableListOf<IntRange>()) { blocks, y ->
-        val last = blocks.lastOrNull()
-        if (last != null && last.last == y - 1) blocks[blocks.lastIndex] = last.first..y else blocks += y..y
-        blocks
-    }.filter { it.last - it.first >= px(RowMinHeight) }
+    val rows = (0 until height).filter { y -> colorDistance(getRGB(inBlocks, y), page) > Page }
+    val blocks = rows.runs().filter { it.last - it.first >= px(RowMinHeight) }
     return blocks.mapIndexed { index, block -> index + 1 to iconSize(block, getRGB(inBlocks + 2, block.center())) }
 }
 
@@ -78,7 +77,7 @@ private fun BufferedImage.iconSize(block: IntRange, background: Int): Double {
     var x = px(BlockMargin) + Inset
     var gap = 0
     while (gap < px(IconGap) && x < width) {
-        val ink = ys.filter { y -> distance(getRGB(x, y), background) > Ink }
+        val ink = ys.filter { y -> colorDistance(getRGB(x, y), background) > Ink }
         if (ink.isNotEmpty()) {
             columns += Triple(x, ink.first(), ink.last() + 1)
             gap = 0
@@ -122,13 +121,9 @@ private fun area(polygon: List<Pair<Int, Int>>): Double = abs(
 
 private fun IntRange.center() = (first + last) / 2
 
-private fun distance(a: Int, b: Int) =
-    listOf(16, 8, 0).sumOf { shift -> abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) }
-
 private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
-// measuringPaparazzi's Pixel 6 Pro: 3.5 px a dp; tall enough for the whole screen.
-private const val PxPerDp = 3.5
+// Tall enough for the whole screen.
 private const val ScreenHeight = 7_500
 
 // The rows, the lock's delay among them: the currency, export, backup and import, and from the

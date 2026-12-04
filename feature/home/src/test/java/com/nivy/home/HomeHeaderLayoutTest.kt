@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import com.nivy.base.model.Theme
-import com.nivy.ui.testing.PageHeader
+import com.nivy.ui.testing.assertMainScreenHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import org.junit.Rule
@@ -30,6 +30,6 @@ class HomeHeaderLayoutTest {
         }
 
         // then
-        PageHeader.measure(frame!!).assertMainScreenHeader(hasTitle = false)
+        frame!!.assertMainScreenHeader(hasTitle = false)
     }
 }

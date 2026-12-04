@@ -17,11 +17,11 @@ import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
+import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.MainTab
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -100,7 +100,7 @@ class TabChangeAnimationTest {
                 tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
                 grey = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Bar(changingTab())
+                    SampleBottomBar(tab = changingTab())
                 }
             }
         }
@@ -111,17 +111,17 @@ class TabChangeAnimationTest {
         assertTrue("the + changes", change > 0)
         val before = frames.first()
         val after = frames.last()
-        assertTrue("before, the + is the accent", distance(before.plus(), Nivy.toArgb()) < Clear)
-        assertTrue("after, the + is Accounts' green", distance(after.plus(), green) < Clear)
-        assertTrue("after, the icon is green", distance(after.icon().ink, green) < Clear)
+        assertTrue("before, the + is the accent", colorDistance(before.plus(), Nivy.toArgb()) < Clear)
+        assertTrue("after, the + is Accounts' green", colorDistance(after.plus(), green) < Clear)
+        assertTrue("after, the icon is green", colorDistance(after.icon().ink, green) < Clear)
         val fading = frames.after(change, 80)
         assertTrue(
             "80 ms in, the + is between its colors: ${fading.plus().hex()}",
-            distance(fading.plus(), Nivy.toArgb()) > Clear && distance(fading.plus(), green) > Clear,
+            colorDistance(fading.plus(), Nivy.toArgb()) > Clear && colorDistance(fading.plus(), green) > Clear,
         )
         assertTrue(
             "80 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
-            distance(fading.icon().ink, grey) > Clear && distance(fading.icon().ink, green) > Clear,
+            colorDistance(fading.icon().ink, grey) > Clear && colorDistance(fading.icon().ink, green) > Clear,
         )
         val popped = (1..PopFrames).maxOf { frames.after(change, it * FrameMillis).icon().width }
         assertTrue(
@@ -142,27 +142,6 @@ class TabChangeAnimationTest {
         return tab
     }
 
-    @androidx.compose.runtime.Composable
-    private fun androidx.compose.foundation.layout.BoxWithConstraintsScope.Bar(tab: MainTab) = BottomBar(
-        tab = tab,
-        selectTab = {},
-        expanded = false,
-        setExpanded = {},
-        onAddIncome = {},
-        onAddExpense = {},
-        onAddTransfer = {},
-        onAddPlannedPayment = {},
-        quickAdds = QuickAddsMenu(
-            quickAdds = persistentListOf(),
-            baseData = AppBaseData("EUR", persistentListOf(), persistentListOf()),
-            onQuickAdd = {},
-            onEditQuickAdd = {},
-            onEdit = {},
-        ),
-        showAddAccountModal = {},
-        onAddBudget = {},
-    )
-
     // The frame [millis] after the one at [index].
     private fun List<BufferedImage>.after(index: Int, millis: Int) =
         this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
@@ -179,15 +158,12 @@ class TabChangeAnimationTest {
         val left = px(TrayStart + TabWidth)
         val xs = left until left + px(TabWidth)
         val ys = height - px(BarHeight - TrayInset) until height - px(TrayInset)
-        val ink = xs.flatMap { x -> ys.map { y -> getRGB(x, y) } }.filter { distance(it, tray) > Clear }
-        val columns = xs.filter { x -> ys.any { y -> distance(getRGB(x, y), tray) > Clear } }
-        return Icon(width = columns.size, ink = ink.maxBy { distance(it, tray) })
+        val ink = xs.flatMap { x -> ys.map { y -> getRGB(x, y) } }.filter { colorDistance(it, tray) > Clear }
+        val columns = xs.filter { x -> ys.any { y -> colorDistance(getRGB(x, y), tray) > Clear } }
+        return Icon(width = columns.size, ink = ink.maxBy { colorDistance(it, tray) })
     }
 
     private class Icon(val width: Int, val ink: Int)
-
-    private fun distance(a: Int, b: Int) =
-        listOf(16, 8, 0).sumOf { shift -> abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) }
 
     private fun Int.hex() = "#%06X".format(this and 0xFFFFFF)
 
@@ -214,10 +190,9 @@ private val Partly = 0.05..0.95
 private const val PopFrames = 20
 private const val MinPop = 1.1
 
-// measuringPaparazzi's Pixel 6 Pro: 3.5 px a dp. The bar: 80 dp, its tray 8 dp in from its top and
-// bottom, from 16 dp in to 92 dp before the screen's end, a quarter of it each tab's; the +, 64 dp,
-// 16 dp from the end and 8 dp from the bottom, looked at 14 dp inside its corner.
-private const val PxPerDp = 3.5
+// The bar: 80 dp, its tray 8 dp in from its top and bottom, from 16 dp in to 92 dp before the
+// screen's end, a quarter of it each tab's; the +, 64 dp, 16 dp from the end and 8 dp from the
+// bottom, looked at 14 dp inside its corner.
 private const val BarHeight = 80.0
 private const val TrayInset = 8.0
 private const val TrayStart = 16.0

@@ -9,16 +9,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.data.model.MainTab
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -75,25 +73,7 @@ class TabsTrayLayoutTest {
                 tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
                 page = MaterialTheme.colorScheme.background.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BottomBar(
-                        tab = MainTab.HOME,
-                        selectTab = {},
-                        expanded = false,
-                        setExpanded = {},
-                        onAddIncome = {},
-                        onAddExpense = {},
-                        onAddTransfer = {},
-                        onAddPlannedPayment = {},
-                        quickAdds = QuickAddsMenu(
-                            quickAdds = persistentListOf(),
-                            baseData = AppBaseData("EUR", persistentListOf(), persistentListOf()),
-                            onQuickAdd = {},
-                            onEditQuickAdd = {},
-                            onEdit = {},
-                        ),
-                        showAddAccountModal = {},
-                        onAddBudget = {},
-                    )
+                    SampleBottomBar()
                 }
             }
         }
@@ -105,7 +85,9 @@ class TabsTrayLayoutTest {
 
     // The +: the bounds of what's far from the page and the tray at the bar's end.
     private fun BufferedImage.plusBounds(): Bounds =
-        bounds(width - px(PlusRegion).toInt() until width) { distance(it, page) > Far && distance(it, tray) > Far }
+        bounds(width - px(PlusRegion).toInt() until width) {
+            colorDistance(it, page) > Far && colorDistance(it, tray) > Far
+        }
 
     private fun BufferedImage.bounds(xs: IntRange, inside: (Int) -> Boolean): Bounds {
         val ys = height - px(BarBand).toInt() until height
@@ -118,16 +100,10 @@ class TabsTrayLayoutTest {
         )
     }
 
-    private fun distance(a: Int, b: Int) =
-        listOf(16, 8, 0).sumOf { shift -> abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) }
-
-    private fun px(dp: Dp) = (dp.value * PxPerDp).toDouble()
+    private fun px(dp: Dp) = dp.value * PxPerDp
 
     private class Bounds(val left: Int, val right: Int, val top: Int, val bottom: Int)
 }
-
-// measuringPaparazzi's Pixel 6 Pro: 3.5 px a dp.
-private const val PxPerDp = 3.5f
 
 // The blocks' margin; the add menu's buttons' gap, kept between the tray and the +.
 private val BlockMargin = 16.dp

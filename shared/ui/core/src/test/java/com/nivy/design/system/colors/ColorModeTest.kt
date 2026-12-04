@@ -194,11 +194,6 @@ class ColorModeTest {
         minimal shouldBe Color(0xFF939199)
     }
 
-    private fun contrast(a: Color, b: Color): Double {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (light + 0.05) / (dark + 0.05)
-    }
-
     private fun hsl(color: Color): FloatArray = FloatArray(3).also { ColorUtils.colorToHSL(color.toArgb(), it) }
 
     private companion object {
@@ -210,6 +205,5 @@ class ColorModeTest {
 
         // Half of one of a channel's 256 steps.
         const val Channel = 0.5 / 255
-        const val TextContrast = 4.5
     }
 }

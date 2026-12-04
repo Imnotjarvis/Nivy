@@ -1,7 +1,5 @@
 package com.nivy.design.system.colors
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -30,11 +28,6 @@ class MinimalToneTest {
             minimalTone(rank) shouldNotBe minimalTone(rank + 1)
         }
         minimalTone(Tones) shouldBe minimalTone(0)
-    }
-
-    private fun contrast(a: Color, b: Color): Double {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (light + 0.05) / (dark + 0.05)
     }
 
     private companion object {

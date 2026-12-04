@@ -1,6 +1,6 @@
 package com.nivy.budgets
 
-import com.nivy.ui.testing.PageHeader
+import com.nivy.ui.testing.assertMainScreenHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import org.junit.Rule
 import org.junit.Test
@@ -22,6 +22,6 @@ class BudgetHeaderLayoutTest {
         paparazzi.snapshot { BudgetScreenUiTest(isDark = false) }
 
         // then
-        PageHeader.measure(frame!!).assertMainScreenHeader()
+        frame!!.assertMainScreenHeader()
     }
 }

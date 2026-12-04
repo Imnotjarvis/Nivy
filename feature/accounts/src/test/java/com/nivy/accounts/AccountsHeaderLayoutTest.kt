@@ -1,6 +1,6 @@
 package com.nivy.accounts
 
-import com.nivy.ui.testing.PageHeader
+import com.nivy.ui.testing.assertMainScreenHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import org.junit.Rule
 import org.junit.Test
@@ -19,6 +19,6 @@ class AccountsHeaderLayoutTest {
         paparazzi.snapshot { AccountsTabNonCompactUITest(dark = false) }
 
         // then
-        PageHeader.measure(frame!!).assertMainScreenHeader()
+        frame!!.assertMainScreenHeader()
     }
 }

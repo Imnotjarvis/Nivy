@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -93,15 +94,6 @@ private val CircleMark = androidx.compose.ui.graphics.Color(0xFFFF00FF)
 // 24 dp at the Pixel 6 Pro's 3.5 pixels a dp; and a pixel either way, for rounding.
 private const val Margin = 84.0
 private const val Tolerance = 1.0
-
-// The runs of consecutive numbers in this ascending list.
-private fun List<Int>.runs(): List<IntRange> {
-    val runs = mutableListOf<IntRange>()
-    forEach { i ->
-        if (runs.lastOrNull()?.last == i - 1) runs[runs.lastIndex] = runs.last().first..i else runs += i..i
-    }
-    return runs
-}
 
 private fun distance(a: Int, b: Int): Int {
     val x = Color(a)

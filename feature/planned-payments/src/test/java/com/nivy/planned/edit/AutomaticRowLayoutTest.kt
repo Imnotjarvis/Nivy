@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -73,11 +74,7 @@ private data class LineUp(val iconMiddle: Double, val textStart: Int)
 private fun BufferedImage.blocks(): List<IntRange> {
     val page = getRGB(0, 0)
     val rows = (0 until height).filter { y -> getRGB(width / 2, y) != page }
-    return rows.fold(mutableListOf()) { blocks, y ->
-        val last = blocks.lastOrNull()
-        if (last != null && last.last == y - 1) blocks[blocks.lastIndex] = last.first..y else blocks += y..y
-        blocks
-    }
+    return rows.runs()
 }
 
 // The block's ink, dark on its light background: from the left, the icon's columns, then a gap,
