@@ -216,6 +216,81 @@ class HomeViewModelTest : ComposeViewModelTest() {
         }
     }
 
+    @Test
+    fun `the content's period follows a month picked once its content is loaded`() {
+        // December's transactions come after Home has shown it picked.
+        balance.complete(BigDecimal("1234.50"))
+        val december = CompletableDeferred<Unit>()
+        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers {
+            val month = firstArg<ClosedTimeRange>().from.atZone(ZoneId.of("UTC")).toLocalDate()
+            if (month.monthValue == 12) december.await()
+            persistentListOf(TransactionHistoryDateDivider(date = month, income = 0.0, expenses = 1.0))
+        }
+        val states = mutableListOf<HomeState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(HomeEvent.SelectNextMonth)
+                december.complete(Unit)
+            },
+        ) {
+            // then
+            contentPeriod shouldBe December
+        }
+        val picked = states.drop(states.indexOfFirst { it.period == December })
+        val whole = picked.indexOfFirst { it.contentPeriod != null }
+        picked.take(whole).forEach { it.contentPeriod shouldBe null }
+        picked[whole] shouldBe states.last()
+    }
+
+    @Test
+    fun `a month picked back before the other's content came is whole only once it's loaded again`() {
+        // December's transactions don't come: November is picked again first.
+        balance.complete(BigDecimal("1234.50"))
+        val december = CompletableDeferred<Unit>()
+        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers {
+            val month = firstArg<ClosedTimeRange>().from.atZone(ZoneId.of("UTC")).toLocalDate()
+            if (month.monthValue == 12) december.await()
+            persistentListOf(TransactionHistoryDateDivider(date = month, income = 0.0, expenses = 1.0))
+        }
+        val states = mutableListOf<HomeState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(HomeEvent.SelectNextMonth)
+                viewModel.onEvent(HomeEvent.SelectPreviousMonth)
+            },
+        ) {
+            // then
+            contentPeriod shouldBe November
+        }
+        val picked = states.drop(states.indexOfFirst { it.period == December })
+        val whole = picked.indexOfFirst { it.contentPeriod != null }
+        picked.take(whole).forEach { it.contentPeriod shouldBe null }
+        picked[whole] shouldBe states.last()
+    }
+
+    @Test
+    fun `during the first load, the content's period follows the period at once`() {
+        // The balance doesn't come: the first load doesn't end.
+        val states = mutableListOf<HomeState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { viewModel.onEvent(HomeEvent.SelectNextMonth) },
+        ) {
+            // then
+            period shouldBe December
+            balanceLoaded shouldBe false
+        }
+        states.forEach { it.contentPeriod shouldBe it.period }
+    }
+
     private companion object {
         // A planned payment due today.
         val DueRent = Expense(
@@ -242,6 +317,9 @@ class HomeViewModelTest : ComposeViewModelTest() {
             baseCurrency = "EUR",
             nextPayment = null,
         )
+
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
+        val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 
         /** November 6, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 6, 12, 0))

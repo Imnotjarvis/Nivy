@@ -99,6 +99,11 @@ class HomeViewModel @Inject constructor(
 ) : ComposeViewModel<HomeState, HomeEvent>() {
 
     private var period by mutableStateOf(periodState.selected)
+    private var contentPeriod by mutableStateOf<TimePeriod?>(periodState.selected)
+
+    // Whether a load has ended: until one has, Home fills in step by step, its content the period's
+    // loading, whichever it is.
+    private var loadedOnce = false
     private var baseData by mutableStateOf(
         AppBaseData(
             baseCurrency = "",
@@ -147,6 +152,7 @@ class HomeViewModel @Inject constructor(
 
         return HomeState(
             period = period,
+            contentPeriod = contentPeriod,
             baseData = baseData,
             history = history,
             historyLoaded = historyLoaded,
@@ -226,6 +232,8 @@ class HomeViewModel @Inject constructor(
         val hideIncome = appPreferences.hideIncome()
 
         period = timePeriod
+        // Another period's content is on its way: until all of it is, what the state holds isn't whole.
+        if (timePeriod != contentPeriod) contentPeriod = timePeriod.takeIf { !loadedOnce }
         this.hideBalance = hideBalance
         this.hideIncome = hideIncome
 
@@ -250,6 +258,9 @@ class HomeViewModel @Inject constructor(
         timer.step("glance") { loadGlance(withAccounts) }
         timer.step("balance") { loadBalance(settings.baseCurrency) }
         timer.done()
+        // Written last: Home shows the period's content once all of it is there.
+        contentPeriod = timePeriod
+        loadedOnce = true
         // Once all Home shows has loaded, which the download and the rates it rewrites would slow.
         viewModelScope.launch(dispatchers.io) {
             syncExchangeRatesUseCase.syncIfDue(currencyRepository.getBaseCurrency())

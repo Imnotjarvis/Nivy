@@ -15,6 +15,9 @@ import java.math.BigDecimal
 data class HomeState(
 
     val period: TimePeriod,
+    // The period whose content the state holds in full, or null while another month's content is on
+    // its way, the state then a mix of two.
+    val contentPeriod: TimePeriod?,
     val baseData: AppBaseData,
 
     val history: ImmutableList<TransactionHistoryItem>,
