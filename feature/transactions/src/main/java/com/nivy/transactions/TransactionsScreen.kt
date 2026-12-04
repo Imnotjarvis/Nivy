@@ -314,7 +314,10 @@ internal fun BoxWithConstraintsScope.UI(
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
     val shown = month.shown
-    val rowsAnimated = rowsAnimated(whole = contentPeriod != null, changing = month.changing)
+    // While the chart folds or opens, the rows under it hold still and follow its edge: sliding on
+    // their own, they'd trail behind it.
+    var chartFolding by remember { mutableStateOf(false) }
+    val rowsAnimated = rowsAnimated(whole = contentPeriod != null, changing = month.changing, folding = chartFolding)
 
     val swipeListenerState = rememberSwipeListenerState()
     Column(
@@ -501,6 +504,7 @@ internal fun BoxWithConstraintsScope.UI(
                         currency = currency,
                         expanded = periodChartExpanded,
                         onExpandedChange = setPeriodChartExpanded,
+                        onFoldingChange = { chartFolding = it },
                     )
                 }
             }
@@ -604,19 +608,19 @@ internal fun BoxWithConstraintsScope.UI(
     )
 }
 
-// Whether the rows move on their own: not while a month's change moves them with its figures, nor
-// unless the content was [whole] before it changed too, so that what's left from another month or
-// another page is replaced, not faded out row by row. A lazy list fades a row in by whether it
-// animates in the frame it's added, and out by whether it did the last time it was drawn, so they're
-// animated from the frame after whole content is drawn.
+// Whether the rows move on their own: not while a month's change moves them with its figures or the
+// chart's fold with its edge, nor unless the content was [whole] before it changed too, so that
+// what's left from another month or another page is replaced, not faded out row by row. A lazy list
+// fades a row in by whether it animates in the frame it's added, and out by whether it did the last
+// time it was drawn, so they're animated from the frame after whole content is drawn.
 @Composable
-private fun rowsAnimated(whole: Boolean, changing: Boolean): Boolean {
+private fun rowsAnimated(whole: Boolean, changing: Boolean, folding: Boolean): Boolean {
     var wasWhole by remember { mutableStateOf(false) }
     LaunchedEffect(whole) {
         withFrameNanos {}
         wasWhole = whole
     }
-    return whole && wasWhole && !changing
+    return whole && wasWhole && !changing && !folding
 }
 
 /**
