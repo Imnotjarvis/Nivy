@@ -346,8 +346,9 @@ jobs:
         with:
           cache-provider: basic
           # Save from every branch, not only the default one, so later runs skip the
-          # ~10 min plugin download. This job resolves almost everything the others need, and the
-          # tools of the checks, lint and demo jobs (resolveDetektTools, resolveLintAndDemoTools).
+          # ~10 min plugin download. This job resolves almost everything the others need, the
+          # tools of the checks, lint and demo jobs (resolveDetektTools, resolveLintAndDemoTools)
+          # and the instrumented tests' libraries (resolveInstrumentedTestLibraries).
           # A failed run saves nothing: see the job's last step.
           cache-read-only: false
 
@@ -382,12 +383,13 @@ jobs:
         run: python3 -I scripts/printCompilerProblems.py
 
       # Puts the other jobs' tools in the Gradle caches this job saves: detekt's for the checks job,
-      # lint's and the demo build's for theirs, which otherwise download them every run. On its own
-      # and best effort: detekt's come from GitHub's release servers, which sometimes time out, and
-      # a failed download shouldn't fail the tests. Those jobs then download what's missing.
+      # lint's and the demo build's for theirs, and the instrumented tests' libraries for the lint
+      # and build jobs, which otherwise download them every run. On its own and best effort: detekt's
+      # come from GitHub's release servers, which sometimes time out, and a failed download shouldn't
+      # fail the tests. Those jobs then download what's missing.
       - name: Resolve the other jobs' tools
         run: |
-          ./gradlew resolveDetektTools :app:resolveLintAndDemoTools --continue ||
+          ./gradlew resolveDetektTools :app:resolveLintAndDemoTools resolveInstrumentedTestLibraries --continue ||
             echo "::warning::Some of the other jobs' tools weren't downloaded; those jobs download them."
 
       - name: Keep the newest 750 MB of the build cache
