@@ -42,6 +42,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Temporary: fails this job on purpose, to see what the analysis does then. Out before merging.
+      - name: Fail on purpose
+        run: exit 1
+
       - name: Did code CodeQL reads change?
         id: changes
         env:
