@@ -45,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -245,15 +244,12 @@ private fun AccountCard(
             )
     ) {
         val account = accountData.account
-        val contrastColor =
-            readableOn(accountColor(account.color.value).headerTintOver(MaterialTheme.colorScheme.surface))
         val currency = account.asset.code
 
         AccountHeader(
             accountData = accountData,
             currency = currency,
             baseCurrency = baseCurrency,
-            contrastColor = contrastColor,
             onBalanceClick = onBalanceClick
         )
 
@@ -335,7 +331,6 @@ private fun AccountHeader(
     accountData: AccountData,
     currency: String,
     baseCurrency: String,
-    contrastColor: Color,
     onBalanceClick: () -> Unit
 ) {
     val account = accountData.account
@@ -343,6 +338,7 @@ private fun AccountHeader(
     // itself, deepened or lightened until it reads on it.
     val color = accountColor(account.color.value)
     val headerColor = color.headerTintOver(MaterialTheme.colorScheme.surface)
+    val contrastColor = readableOn(headerColor)
     val secondaryColor = color.onTint(headerColor)
 
     Column(

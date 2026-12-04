@@ -23,7 +23,7 @@ import com.nivy.wallet.data.model.MainTab
  * told.
  */
 @Composable
-internal fun BoxWithConstraintsScope.TabPages(
+internal fun TabPages(
     tab: MainTab,
     page: @Composable BoxWithConstraintsScope.(MainTab) -> Unit,
 ) {

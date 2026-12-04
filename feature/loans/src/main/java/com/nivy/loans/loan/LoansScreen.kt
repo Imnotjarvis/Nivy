@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -265,9 +264,6 @@ private fun LoanItem(
     displayLoan: DisplayLoan,
     onClick: () -> Unit
 ) {
-    val loan = displayLoan.loan
-    val contrastColor = readableOn(loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface))
-
     Column(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -282,7 +278,6 @@ private fun LoanItem(
     ) {
         LoanHeader(
             displayLoan = displayLoan,
-            contrastColor = contrastColor,
         )
 
         Spacer(Modifier.height(12.dp))
@@ -298,14 +293,16 @@ private fun LoanItem(
 @Composable
 private fun LoanHeader(
     displayLoan: DisplayLoan,
-    contrastColor: Color,
 ) {
     val loan = displayLoan.loan
+    val color = loan.color.value.toComposeColor()
+    val headerColor = color.headerTintOver(MaterialTheme.colorScheme.surface)
+    val contrastColor = readableOn(headerColor)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface))
+            .background(headerColor)
     ) {
         Spacer(Modifier.height(16.dp))
 
@@ -335,9 +332,7 @@ private fun LoanHeader(
                 text = loan.humanReadableType(),
                 style = MaterialTheme.typography.labelMedium.copy(
                     // The loan's color, deepened or lightened until it reads on its header.
-                    color = loan.color.value.toComposeColor().let { color ->
-                        color.onTint(color.headerTintOver(MaterialTheme.colorScheme.surface))
-                    },
+                    color = color.onTint(headerColor),
                     fontWeight = FontWeight.Bold
                 )
             )

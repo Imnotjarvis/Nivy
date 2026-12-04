@@ -16,11 +16,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.accounts.AccountsTab
 import com.nivy.base.model.TransactionType
-import com.nivy.data.model.Expense
-import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
-import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromValue
+import com.nivy.data.temp.migration.getTransactionType
 import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.home.HomeTab
 import com.nivy.wallet.NivyPreview
@@ -47,6 +45,7 @@ import com.nivy.data.model.QuickAdd
 import com.nivy.navigation.QuickAddsScreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.component.quickadd.currency
 import com.nivy.wallet.ui.component.quickadd.name
 import com.nivy.wallet.ui.theme.components.BottomBarMessage
@@ -109,7 +108,6 @@ fun BoxWithConstraintsScope.MainScreen(
         autoAdded = viewModel.autoAdded,
         baseData = viewModel.baseData,
         onUndo = viewModel::undo,
-        onUndoAutomatic = viewModel::undoAutomatic,
     )
 }
 
@@ -157,7 +155,6 @@ internal fun BoxWithConstraintsScope.AddedMessage(
     autoAdded: ImmutableList<AutoPaid>?,
     baseData: AppBaseData,
     onUndo: () -> Unit,
-    onUndoAutomatic: () -> Unit,
 ) {
     val text = when {
         added != null -> stringResource(
@@ -176,7 +173,7 @@ internal fun BoxWithConstraintsScope.AddedMessage(
         visible = text != null,
         text = shown.orEmpty(),
         action = stringResource(R.string.undo),
-        onAction = if (added != null) onUndo else onUndoAutomatic,
+        onAction = onUndo,
     )
 }
 
@@ -199,13 +196,7 @@ private fun ImmutableList<AutoPaid>.message(baseData: AppBaseData): String {
 private fun Transaction.name(baseData: AppBaseData): String =
     title?.value
         ?: baseData.categories.find { it.id == category }?.name?.value
-        ?: stringResource(
-            when (this) {
-                is Income -> R.string.income
-                is Expense -> R.string.expense
-                is Transfer -> R.string.transfer
-            }
-        )
+        ?: stringResource(getTransactionType().label())
 
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
