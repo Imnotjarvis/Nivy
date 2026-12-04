@@ -168,13 +168,13 @@ class TabChangeAnimationTest {
         assertTrue("before, the + is the accent", colorDistance(before.plus(), Nivy.toArgb()) < Clear)
         assertTrue("after, the + is Accounts' green", colorDistance(after.plus(), green) < Clear)
         assertTrue("after, the icon is green", colorDistance(after.icon().ink, green) < Clear)
-        val fading = frames.after(change, 60)
+        val fading = frames.after(change, 80)
         assertTrue(
-            "60 ms in, the + is between its colors: ${fading.plus().hex()}",
+            "80 ms in, the + is between its colors: ${fading.plus().hex()}",
             colorDistance(fading.plus(), Nivy.toArgb()) > Clear && colorDistance(fading.plus(), green) > Clear,
         )
         assertTrue(
-            "60 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
+            "80 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
             colorDistance(fading.icon().ink, grey) > Clear && colorDistance(fading.icon().ink, green) > Clear,
         )
         val popped = (1..PopFrames).maxOf { frames.after(change, it * FrameMillis).icon().width }

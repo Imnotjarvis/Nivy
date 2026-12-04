@@ -48,13 +48,13 @@ class SegmentedTrackMotionTest {
         assertEquals("before, the fill spans the first option", First, before)
         val change = frames.indexOfFirst { it.fill() != before }
         assertTrue("the fill moves", change > 0)
-        val sliding = frames.after(change, 80).fill()
+        val sliding = frames.after(change, 100).fill()
         assertTrue(
-            "80 ms in, the fill is between the options: $sliding",
+            "100 ms in, the fill is between the options: $sliding",
             sliding.first > First.first && sliding.first < Second.first,
         )
         assertTrue(
-            "80 ms in, it's as wide as an option: ${sliding.count()} px",
+            "100 ms in, it's as wide as an option: ${sliding.count()} px",
             abs(sliding.count() - First.count()) <= 2,
         )
         val last = frames.last().fill()
@@ -73,9 +73,9 @@ class SegmentedTrackMotionTest {
         listOf("picked" to Second, "left" to First).forEach { (name, option) ->
             val start = frames.first().ink(option)
             val end = frames.last().ink(option)
-            val fading = frames.after(change, 80).ink(option)
+            val fading = frames.after(change, 100).ink(option)
             assertTrue(
-                "80 ms in, the label $name is between ${start.hex()} and ${end.hex()}: ${fading.hex()}",
+                "100 ms in, the label $name is between ${start.hex()} and ${end.hex()}: ${fading.hex()}",
                 colorDistance(fading, start) > Clear && colorDistance(fading, end) > Clear,
             )
         }
@@ -119,7 +119,7 @@ class SegmentedTrackMotionTest {
     }
 
     // An option's label: the color furthest from what's behind it, over the label's middle, where
-    // the fill's ends don't reach 80 ms in. What's behind it shows above the label, inside the fill.
+    // the fill's ends don't reach 100 ms in. What's behind it shows above the label, inside the fill.
     private fun BufferedImage.ink(option: IntRange): Int {
         val (center, middle) = (option.first + option.last) / 2 to height / 2
         val behind = getRGB(center, middle - px(AboveLabel))
