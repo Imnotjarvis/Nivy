@@ -52,7 +52,9 @@ fun <T> FadeThrough(
  * it. The next target is drawn only from its turn.
  *
  * Targets with the same [contentKey] are the same content: it follows them where it is, without
- * the change. What's shown keeps drawing the last target of its own key while it leaves.
+ * the change. What's shown keeps drawing the last target of its own key while it leaves. A target
+ * whose key is null isn't content yet, as a screen's before its first load: the first target with
+ * a key takes its place at once, without the change.
  *
  * [slide] says which way a change goes when content follows other content in time: 1 when the
  * new target comes after what's shown, -1 when before, 0 when neither. What's shown then leaves a
@@ -92,6 +94,8 @@ private fun <T> rememberChange(
     // ms: what's shown leaves until OutMillis, when the target takes its place and comes in, until
     // ChangeMillis.
     var shownKey by remember { mutableStateOf(targetKey) }
+    // A null key isn't content yet: there's nothing to change from.
+    if (shownKey == null && targetKey != null) shownKey = targetKey
     val latest = remember { mutableMapOf<Any?, T>() }
     latest[targetKey] = target
     latest.keys.retainAll(setOf(shownKey, targetKey))

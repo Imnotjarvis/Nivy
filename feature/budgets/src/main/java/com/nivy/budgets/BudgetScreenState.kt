@@ -17,6 +17,9 @@ data class BudgetScreenState(
     val savings: SavingsGoal,
     val timeRange: FromToTimeRange?,
     val period: TimePeriod?,
+    // The period whose content the state holds in full, or null while another month's content is on
+    // its way, the state then a mix of two, and until the first load ends.
+    val contentPeriod: TimePeriod?,
     val reorderModalVisible: Boolean,
     val budgetModalData: BudgetModalData?
 )

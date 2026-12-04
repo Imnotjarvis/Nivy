@@ -23,6 +23,7 @@ import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.colors.deleteRed
+import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.data.model.Budget
 import com.nivy.base.model.TransactionType
 import androidx.compose.ui.graphics.Color
@@ -105,20 +106,27 @@ fun rememberNewBudget(): () -> Unit {
 }
 
 @Composable
-private fun BoxWithConstraintsScope.UI(
+internal fun BoxWithConstraintsScope.UI(
     state: BudgetScreenState,
     modifier: Modifier = Modifier,
     onEvent: (BudgetScreenEvent) -> Unit = {}
 ) {
-    val nav = navigation()
     var deletingBudget by remember { mutableStateOf<Budget?>(null) }
     var savingsGoalModalVisible by remember { mutableStateOf(false) }
-    val month = state.period?.toDisplayLong(
-        startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-        timeProvider = LocalTimeProvider.current,
-        timeConverter = LocalTimeConverter.current,
-        timeFormatter = LocalTimeFormatter.current,
-    ).orEmpty()
+
+    // What the tab shows of a month is the last state whose month was whole: while another month's
+    // content is on its way, the one before stays, then fades through to it, sliding the way time
+    // goes. The same month loading again changes where it is. A whole state's period is its content's.
+    // Until the first load ends no state is whole, and the tab shows the latest: it fills in as it loads.
+    var whole by remember { mutableStateOf(state) }
+    if (state.contentPeriod != null || whole.contentPeriod == null) whole = state
+    val month = rememberFadeThrough(
+        target = whole,
+        contentKey = { it.contentPeriod },
+        slide = { from, to ->
+            if (from.period != null && to.period != null) to.period.directionFrom(from.period) else 0
+        },
+    )
 
     Column(
         modifier = modifier
@@ -151,37 +159,13 @@ private fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(24.dp))
 
-        SavingsGoalItem(
-            savings = state.savings,
-            currency = state.baseCurrency,
-        ) {
-            savingsGoalModalVisible = true
-        }
-
-        for (item in state.budgets) {
-            Spacer(Modifier.height(24.dp))
-
-            BudgetItem(
-                displayBudget = item,
-                baseCurrency = state.baseCurrency,
-                onEdit = {
-                    onEvent(
-                        BudgetScreenEvent.OnBudgetModalData(
-                            BudgetModalData(
-                                budget = item.budget,
-                                baseCurrency = state.baseCurrency,
-                                categories = state.categories,
-                                accounts = state.accounts.pickable(item.budget.accounts),
-                                autoFocusKeyboard = false
-                            )
-                        )
-                    )
-                },
-                onDelete = { deletingBudget = item.budget },
-            ) {
-                state.timeRange?.let { nav.navigateTo(budgetPage(item, month, it.toCloseTimeRange())) }
-            }
-        }
+        MonthContent(
+            state = month.shown,
+            modifier = month.modifier,
+            onEvent = onEvent,
+            onSavingsGoal = { savingsGoalModalVisible = true },
+            onDelete = { deletingBudget = it },
+        )
 
         if (state.budgets.isEmpty()) {
             Spacer(Modifier.weight(1f))
@@ -254,6 +238,58 @@ private fun BoxWithConstraintsScope.UI(
             onEvent(BudgetScreenEvent.OnBudgetModalData(null))
         }
     )
+}
+
+// What belongs to the month: the savings goal and the budgets, with what was saved and spent in it.
+// A budget's tap opens its page on this month.
+@Composable
+private fun MonthContent(
+    state: BudgetScreenState,
+    onEvent: (BudgetScreenEvent) -> Unit,
+    onSavingsGoal: () -> Unit,
+    onDelete: (Budget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val nav = navigation()
+    val month = state.period?.toDisplayLong(
+        startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+        timeProvider = LocalTimeProvider.current,
+        timeConverter = LocalTimeConverter.current,
+        timeFormatter = LocalTimeFormatter.current,
+    ).orEmpty()
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        SavingsGoalItem(
+            savings = state.savings,
+            currency = state.baseCurrency,
+            onClick = onSavingsGoal,
+        )
+
+        for (item in state.budgets) {
+            Spacer(Modifier.height(24.dp))
+
+            BudgetItem(
+                displayBudget = item,
+                baseCurrency = state.baseCurrency,
+                onEdit = {
+                    onEvent(
+                        BudgetScreenEvent.OnBudgetModalData(
+                            BudgetModalData(
+                                budget = item.budget,
+                                baseCurrency = state.baseCurrency,
+                                categories = state.categories,
+                                accounts = state.accounts.pickable(item.budget.accounts),
+                                autoFocusKeyboard = false
+                            )
+                        )
+                    )
+                },
+                onDelete = { onDelete(item.budget) },
+            ) {
+                state.timeRange?.let { nav.navigateTo(budgetPage(item, month, it.toCloseTimeRange())) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -393,29 +429,31 @@ private fun budgetPage(item: DisplayBudget, month: String, range: ClosedTimeRang
 @Composable
 fun BudgetScreenUiTest(isDark: Boolean) {
     NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT) {
-        UI(
-            state = BudgetScreenState(
-                baseCurrency = "EUR",
-                budgets = persistentListOf(
-                    sampleBudget("Groceries", amount = 400.0, spent = 318.4, categories = 1),
-                    sampleBudget("Eating out", amount = 150.0, spent = 172.5, categories = 1),
-                    sampleBudget("Everything", amount = 2000.0, spent = 1240.0, categories = 0),
-                    sampleBudget("Transport", amount = 120.0, spent = 30.0, categories = 2),
-                ),
-                categories = persistentListOf(),
-                accounts = persistentListOf(),
-                savings = SavingsGoal(goal = 500.0, saved = 320.0),
-                timeRange = FromToTimeRange(
-                    from = Instant.parse("2023-11-01T00:00:00Z"),
-                    to = Instant.parse("2023-11-30T23:59:59Z"),
-                ),
-                period = TimePeriod(month = Month.fromMonthValue(11), year = 2023),
-                reorderModalVisible = false,
-                budgetModalData = null,
-            )
-        )
+        UI(state = SampleBudgetState)
     }
 }
+
+/** November 2023 with a savings goal, budgets within their amounts and one over, as the screenshots show it. */
+internal val SampleBudgetState = BudgetScreenState(
+    baseCurrency = "EUR",
+    budgets = persistentListOf(
+        sampleBudget("Groceries", amount = 400.0, spent = 318.4, categories = 1),
+        sampleBudget("Eating out", amount = 150.0, spent = 172.5, categories = 1),
+        sampleBudget("Everything", amount = 2000.0, spent = 1240.0, categories = 0),
+        sampleBudget("Transport", amount = 120.0, spent = 30.0, categories = 2),
+    ),
+    categories = persistentListOf(),
+    accounts = persistentListOf(),
+    savings = SavingsGoal(goal = 500.0, saved = 320.0),
+    timeRange = FromToTimeRange(
+        from = Instant.parse("2023-11-01T00:00:00Z"),
+        to = Instant.parse("2023-11-30T23:59:59Z"),
+    ),
+    period = TimePeriod(month = Month.fromMonthValue(11), year = 2023),
+    contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2023),
+    reorderModalVisible = false,
+    budgetModalData = null,
+)
 
 private fun sampleBudget(name: String, amount: Double, spent: Double, categories: Int) = DisplayBudget(
     budget = Budget(

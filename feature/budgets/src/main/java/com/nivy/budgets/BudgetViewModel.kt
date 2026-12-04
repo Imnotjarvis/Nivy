@@ -64,6 +64,7 @@ class BudgetViewModel @Inject constructor(
     private val baseCurrency = mutableStateOf("")
     private val timeRange = mutableStateOf<FromToTimeRange?>(null)
     private val period = mutableStateOf<TimePeriod?>(null)
+    private val contentPeriod = mutableStateOf<TimePeriod?>(null)
     private val budgets = mutableStateOf<ImmutableList<DisplayBudget>>(persistentListOf())
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
@@ -84,6 +85,7 @@ class BudgetViewModel @Inject constructor(
             savings = savings.value,
             timeRange = timeRange.value,
             period = period.value,
+            contentPeriod = contentPeriod.value,
             reorderModalVisible = reorderModalVisible.value,
             budgetModalData = budgetModalData.value
         )
@@ -167,19 +169,30 @@ class BudgetViewModel @Inject constructor(
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             this@BudgetViewModel.timeRange.value = timeRange
             period.value = selectedPeriod
+            // Written last: the tab shows the period's content once all of it is there.
+            contentPeriod.value = selectedPeriod
         }
     }
 
     private fun selectMonth(increment: Long) {
         val month = period.value?.month ?: return
         val year = period.value?.year ?: timeProvider.localDateNow().year
-        period.value = month.incrementMonthPeriod(increment, year)
-        start()
+        show(month.incrementMonthPeriod(increment, year))
     }
 
     // The current month again, as Budgets shows until the user goes to another.
     private fun selectThisMonth() {
-        period.value = null
+        show(TimePeriod.currentMonth(startDayOfMonth = periodState.startDayOfMonth, timeProvider = timeProvider))
+    }
+
+    // The month picked: its label and dates at once, its content once it's loaded.
+    private fun show(picked: TimePeriod) {
+        // Another month's content is on its way: until all of it is, what the state holds isn't whole.
+        // Written before the month, as its dates are: a state with the new month is never said whole
+        // or under the old month's dates.
+        if (picked != contentPeriod.value) contentPeriod.value = null
+        timeRange.value = picked.toRange(startDateOfMonth = periodState.startDayOfMonth, timeConverter, timeProvider)
+        period.value = picked
         start()
     }
 

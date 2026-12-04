@@ -31,13 +31,17 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
@@ -56,6 +60,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
     private val budgetRepository = mockk<BudgetRepository>(relaxUnitFun = true)
     private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
+    private val transactionRepository = mockk<TransactionRepository>()
     private var budgets = listOf<Budget>()
     private var transactions = listOf<Transaction>()
     private var savingsGoal = 0.0
@@ -66,11 +71,9 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     fun setup() {
         coEvery { budgetRepository.findAll() } answers { budgets }
         coEvery { budgetRepository.findMaxOrderNum() } answers { budgets.maxOfOrNull { it.orderNum } ?: 0.0 }
-        val transactionRepository = mockk<TransactionRepository> {
-            coEvery { findAllBetween(any(), any()) } answers {
-                val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                transactions.filter { it.time in from..to }
-            }
+        coEvery { transactionRepository.findAllBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            transactions.filter { it.time in from..to }
         }
         coEvery { appPreferences.startDayOfMonth() } returns 1
         coEvery { appPreferences.settings() } answers {
@@ -79,7 +82,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,
             budgetRepository = budgetRepository,
-            periodState = mockk<PeriodState>(relaxed = true),
+            periodState = PeriodState(FixedTime),
             categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
             accountRepository = mockk<AccountRepository> {
                 coEvery { findAll() } returns listOf(bank, card, dollars, offBalance)
@@ -249,6 +252,100 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
     }
 
+    @Test
+    fun `the content's period follows a month picked only once its content is loaded`() {
+        // December's transactions come after the tab has shown it picked.
+        budgets = listOf(budget("All"))
+        transactions = listOf(
+            expense(bank, 30.0, "2026-11-03T10:00:00Z"),
+            expense(bank, 40.0, "2026-12-03T10:00:00Z"),
+        )
+        val december = holdTransactions(from = "2026-12-01T00:00:00Z")
+        val states = mutableListOf<BudgetScreenState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BudgetScreenEvent.OnOpen)
+                viewModel.onEvent(BudgetScreenEvent.OnNextMonth)
+                december.complete(Unit)
+            },
+            context = paparazzi.context,
+        ) {
+            // then
+            contentPeriod shouldBe December
+        }
+        val picked = states.filter { it.period == December }
+        val whole = picked.indexOfFirst { it.contentPeriod != null }
+        picked.take(whole).forEach { it.contentPeriod shouldBe null }
+        picked[whole].contentPeriod shouldBe December
+        picked[whole].spentOf("All") shouldBe 40.0
+    }
+
+    @Test
+    fun `a month picked shows its label and dates at once`() {
+        // December's transactions don't come: its load doesn't end.
+        holdTransactions(from = "2026-12-01T00:00:00Z")
+        val states = mutableListOf<BudgetScreenState>()
+        val decemberDates = December.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime)
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BudgetScreenEvent.OnOpen)
+                viewModel.onEvent(BudgetScreenEvent.OnNextMonth)
+            },
+            context = paparazzi.context,
+        ) {
+            // then
+            period shouldBe December
+        }
+        states.first { it.period == December }.timeRange shouldBe decemberDates
+    }
+
+    @Test
+    fun `back to this month, the selector stays`() {
+        // November's second load ends only after the tab has gone back to it.
+        var loads = 0
+        val again = CompletableDeferred<Unit>()
+        coEvery { transactionRepository.findAllBetween(any(), any()) } coAnswers {
+            if (loads++ == 2) again.await()
+            emptyList()
+        }
+        val states = mutableListOf<BudgetScreenState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BudgetScreenEvent.OnOpen)
+                viewModel.onEvent(BudgetScreenEvent.OnPreviousMonth)
+                viewModel.onEvent(BudgetScreenEvent.OnThisMonth)
+                again.complete(Unit)
+            },
+            context = paparazzi.context,
+        ) {
+            // then
+            period shouldBe November
+        }
+        loads shouldBe 3
+        states.drop(states.indexOfFirst { it.period != null }).forEach { it.period shouldNotBe null }
+    }
+
+    // The transactions of the month that begins [from] come only once the returned deferred
+    // completes; the other months' come at once.
+    private fun holdTransactions(from: String): CompletableDeferred<Unit> {
+        val held = CompletableDeferred<Unit>()
+        coEvery { transactionRepository.findAllBetween(any(), any()) } coAnswers {
+            val (start, end) = firstArg<Instant>() to secondArg<Instant>()
+            if (start == Instant.parse(from)) held.await()
+            transactions.filter { it.time in start..end }
+        }
+        return held
+    }
+
     // The Budget tab loads as it shows.
     private fun openBudgets(vararg events: BudgetScreenEvent, verify: BudgetScreenState.() -> Unit = {}) =
         viewModel.runTest(
@@ -329,6 +426,9 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             loanRecordId = null,
             purchaseDateTime = null,
         )
+
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
+        val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
