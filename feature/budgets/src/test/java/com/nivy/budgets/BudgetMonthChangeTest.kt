@@ -72,7 +72,7 @@ class BudgetMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -86,7 +86,7 @@ class BudgetMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -105,10 +105,10 @@ class BudgetMonthChangeTest {
         val change = frames.indexOfFirst { !it.same(old, bar) }
         assertTrue("the bars change", change > 0)
         val row = bar.first + BarPadding / 2
-        val arriving = frames.after(change, 160).fillLength(row, page)
+        val arriving = frames.after(change, 100).fillLength(row, page)
         val atRest = rest.fillLength(row, page)
         assertTrue(
-            "160 ms in, the bar's fill is as long as at rest: $arriving px, $atRest px at rest",
+            "100 ms in, the bar's fill is as long as at rest: $arriving px, $atRest px at rest",
             abs(arriving - atRest) <= Subpixel,
         )
     }
@@ -164,7 +164,7 @@ class BudgetMonthChangeTest {
 
     // What a month change has in common, checked against [rest], [label] the month's dates and
     // selector: the bars fade out and the new month comes in to its place. Returns where the first
-    // bar that changes starts on its middle row, 160 ms in and at rest.
+    // bar that changes starts on its middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
@@ -173,9 +173,9 @@ class BudgetMonthChangeTest {
         assertTrue("the bars change", change > 0)
         val fading = frames.after(change, 40).ink(bar, page) / old.ink(bar, page)
         assertTrue("40 ms in, the old month's bars are fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(bar, page) / rest.ink(bar, page)
-        assertTrue("160 ms in, the new month's bars are coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new month's bars are coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
         val middle = (bar.first + bar.last) / 2

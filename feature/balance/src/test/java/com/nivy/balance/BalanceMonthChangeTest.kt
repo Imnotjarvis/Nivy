@@ -68,7 +68,7 @@ class BalanceMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label, balance)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -83,7 +83,7 @@ class BalanceMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label, balance)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -119,7 +119,7 @@ class BalanceMonthChangeTest {
     // What a month change has in common, checked against [rest], [label] the month's label and
     // [balance] the current balance's figure: the figures fade out, the current balance's staying as
     // it is, and the new month comes in to its place. Returns where the figures start on their
-    // middle row, 160 ms in and at rest.
+    // middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange, balance: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
@@ -130,9 +130,9 @@ class BalanceMonthChangeTest {
         val fading = leaving.ink(figures, page) / old.ink(figures, page)
         assertTrue("40 ms in, the figures are fading: %.2f".format(fading), fading in Partly)
         assertTrue("40 ms in, the current balance is as it was", leaving.same(old, balance))
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(figures, page) / rest.ink(figures, page)
-        assertTrue("160 ms in, the new figures are coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new figures are coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
         val middle = (figures.first + figures.last) / 2
