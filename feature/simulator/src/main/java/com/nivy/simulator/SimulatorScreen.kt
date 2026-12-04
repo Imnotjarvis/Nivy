@@ -19,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
@@ -37,6 +42,7 @@ import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.theme.components.BackButtonType
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.NivyToolbar
+import kotlin.math.sign
 
 @Composable
 fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
@@ -50,7 +56,8 @@ fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
 /**
  * The close button, the simulation shown in a pill that opens the others, the title and the range
  * to look ahead over; then the money pressure, a usual month, the simulation's items, the months
- * one by one, the savings, and each financing's numbers. Its dialogs open over it.
+ * one by one, the savings, and each financing's numbers. Another range picked, what's under its
+ * selector changes once that range's months are worked out. Its dialogs open over it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.SimulatorUi(
@@ -59,6 +66,21 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
     scrollState: ScrollState = rememberScrollState(),
 ) {
     val nav = navigation()
+    // What the page shows under the range's selector is the last state that was whole: while another
+    // range's projection is on its way, the one before stays, then fades through to it, sliding the
+    // way the selector's fill went. The same range's projection changes where it is. A whole state's
+    // projection, if it has one, is its range's. Without a projection the page follows the latest.
+    var whole by remember { mutableStateOf(state) }
+    if (state.projection == null || state.projection.range == state.range) whole = state
+    val range = rememberFadeThrough(
+        target = whole,
+        contentKey = { it.projection?.range },
+        slide = { from, to ->
+            val old = from.projection?.range
+            val new = to.projection?.range
+            if (old != null && new != null) new.compareTo(old).sign else 0
+        },
+    )
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -88,7 +110,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
         )
         Spacer(Modifier.height(16.dp))
         RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
-        SimulatorContent(state, onEvent)
+        SimulatorContent(state = range.shown, modifier = range.modifier, onEvent = onEvent)
         Spacer(Modifier.height(48.dp))
     }
 
@@ -102,107 +124,116 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
     PlanSheetModal(plan = state.plan, currency = state.simulation?.currency?.code ?: state.currency, onEvent = onEvent)
 }
 
+// What lies under the range's selector, as one block: the money pressure, a usual month, the
+// simulation's items, the months one by one, the savings, each financing's numbers and the buttons.
 @Composable
-private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) -> Unit) {
-    val ahead = state.ahead
-    val projection = state.projection
-    val simulation = state.simulation
-    val planned = state.items.any { it.whatIf != null }
-    val currency = state.currency
-    val simulationCurrency = simulation?.currency?.code ?: currency
+private fun SimulatorContent(
+    state: SimulatorState,
+    onEvent: (SimulatorEvent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        val ahead = state.ahead
+        val projection = state.projection
+        val simulation = state.simulation
+        val planned = state.items.any { it.whatIf != null }
+        val currency = state.currency
+        val simulationCurrency = simulation?.currency?.code ?: currency
 
-    if (ahead != null && ahead.months == null) {
-        Spacer(Modifier.height(24.dp))
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.simulator_needs_months, ahead.past.size),
-            style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
-        )
-    }
-    if (projection != null) {
-        Spacer(Modifier.height(24.dp))
-        PressureHeadline(projection, planned, currency)
-        Spacer(Modifier.height(16.dp))
-        UsualMonthPanel(projection.most.month, state.items, currency)
-    }
-
-    GroupTitle(stringResource(R.string.simulator_what_if))
-    // Without a simulation the button makes one.
-    val (add, addEvent) = if (simulation == null) {
-        R.string.simulator_new to SimulatorEvent.New
-    } else {
-        R.string.simulator_add to SimulatorEvent.AddItem
-    }
-    ItemsPanel(
-        items = state.items,
-        currency = simulationCurrency,
-        // An item switched on that does nothing: its currency has no rate to the base currency.
-        noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
-            stringResource(R.string.simulator_no_rate, simulationCurrency, currency)
-        } else {
-            null
-        },
-        onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
-        onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
-        add = add,
-        onAdd = { onEvent(addEvent) },
-    )
-
-    if (projection != null) {
-        if (state.range != SimulatorRange.FiveYears) {
-            GroupTitle(stringResource(R.string.simulator_month_by_month))
-            val months = projection.months
-            PressurePanel(
-                months = months,
-                selected = (state.selectedMonth ?: months.indices.maxBy { months[it].share }).coerceIn(months.indices),
-                items = state.items,
-                currency = currency,
-                onSelect = { onEvent(SimulatorEvent.SelectMonth(it)) },
+        if (ahead != null && ahead.months == null) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                text = stringResource(R.string.simulator_needs_months, ahead.past.size),
+                style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
             )
         }
-        GroupTitle(stringResource(R.string.simulator_your_savings))
-        SavingsPanel(
-            projection = projection,
-            planned = planned,
-            now = ahead?.now ?: 0.0,
-            start = ahead?.start ?: 0.0,
-            guide = paidOffGuide(state, projection),
-            currency = currency,
-        )
-    }
-
-    state.items.filter { it.item.on }.forEach { plan ->
-        val kind = plan.item.kind as? SimulationItemKind.Financing ?: return@forEach
-        GroupTitle(plan.item.title.value)
-        FinancingTiles(
-            financing = financing(kind, 1.0),
-            currency = simulationCurrency,
-            monthlyInBase = (plan.whatIf as? WhatIf.Financed)?.financing?.monthly,
-            moneyIn = projection?.most?.month?.let { it.usual.moneyIn + it.received },
-        )
-    }
-
-    if (simulation != null) {
-        if (state.items.any { it.item.on }) AddAsPlanned { onEvent(SimulatorEvent.OpenPlan) }
         if (projection != null) {
             Spacer(Modifier.height(24.dp))
-            Footnote(incomeRepeats = state.ahead?.incomeRepeats == true)
+            PressureHeadline(projection, planned, currency)
+            Spacer(Modifier.height(16.dp))
+            UsualMonthPanel(projection.most.month, state.items, currency)
         }
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.padding(horizontal = 16.dp)) {
-            NivyOutlinedButton(
-                modifier = Modifier.weight(1f),
-                text = stringResource(R.string.simulator_rename),
-                iconStart = R.drawable.ic_edit,
-                solidBackground = true,
-            ) { onEvent(SimulatorEvent.Rename) }
-            Spacer(Modifier.width(12.dp))
-            NivyOutlinedButton(
-                modifier = Modifier.weight(1f),
-                text = stringResource(R.string.delete),
-                iconStart = R.drawable.ic_delete,
-                solidBackground = true,
-            ) { onEvent(SimulatorEvent.Delete) }
+
+        GroupTitle(stringResource(R.string.simulator_what_if))
+        // Without a simulation the button makes one.
+        val (add, addEvent) = if (simulation == null) {
+            R.string.simulator_new to SimulatorEvent.New
+        } else {
+            R.string.simulator_add to SimulatorEvent.AddItem
+        }
+        ItemsPanel(
+            items = state.items,
+            currency = simulationCurrency,
+            // An item switched on that does nothing: its currency has no rate to the base currency.
+            noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
+                stringResource(R.string.simulator_no_rate, simulationCurrency, currency)
+            } else {
+                null
+            },
+            onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
+            onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
+            add = add,
+            onAdd = { onEvent(addEvent) },
+        )
+
+        if (projection != null) {
+            if (projection.range != SimulatorRange.FiveYears) {
+                GroupTitle(stringResource(R.string.simulator_month_by_month))
+                val months = projection.months
+                PressurePanel(
+                    months = months,
+                    selected = (state.selectedMonth ?: months.indices.maxBy { months[it].share })
+                        .coerceIn(months.indices),
+                    items = state.items,
+                    currency = currency,
+                    onSelect = { onEvent(SimulatorEvent.SelectMonth(it)) },
+                )
+            }
+            GroupTitle(stringResource(R.string.simulator_your_savings))
+            SavingsPanel(
+                projection = projection,
+                planned = planned,
+                now = ahead?.now ?: 0.0,
+                start = ahead?.start ?: 0.0,
+                guide = paidOffGuide(state, projection),
+                currency = currency,
+            )
+        }
+
+        state.items.filter { it.item.on }.forEach { plan ->
+            val kind = plan.item.kind as? SimulationItemKind.Financing ?: return@forEach
+            GroupTitle(plan.item.title.value)
+            FinancingTiles(
+                financing = financing(kind, 1.0),
+                currency = simulationCurrency,
+                monthlyInBase = (plan.whatIf as? WhatIf.Financed)?.financing?.monthly,
+                moneyIn = projection?.most?.month?.let { it.usual.moneyIn + it.received },
+            )
+        }
+
+        if (simulation != null) {
+            if (state.items.any { it.item.on }) AddAsPlanned { onEvent(SimulatorEvent.OpenPlan) }
+            if (projection != null) {
+                Spacer(Modifier.height(24.dp))
+                Footnote(incomeRepeats = state.ahead?.incomeRepeats == true)
+            }
+            Spacer(Modifier.height(24.dp))
+            Row(Modifier.padding(horizontal = 16.dp)) {
+                NivyOutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.simulator_rename),
+                    iconStart = R.drawable.ic_edit,
+                    solidBackground = true,
+                ) { onEvent(SimulatorEvent.Rename) }
+                Spacer(Modifier.width(12.dp))
+                NivyOutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.delete),
+                    iconStart = R.drawable.ic_delete,
+                    solidBackground = true,
+                ) { onEvent(SimulatorEvent.Delete) }
+            }
         }
     }
 }

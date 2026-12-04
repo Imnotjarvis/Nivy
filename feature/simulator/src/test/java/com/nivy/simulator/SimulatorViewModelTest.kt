@@ -116,6 +116,7 @@ class SimulatorViewModelTest {
     @Test
     fun `another range works out its months, the busiest picked again`() =
         test(SimulatorEvent.SelectMonth(5), SimulatorEvent.SelectRange(SimulatorRange.TwoYears)) {
+            projection?.range shouldBe SimulatorRange.TwoYears
             projection?.months?.size shouldBe 24
             selectedMonth.shouldBeNull()
         }

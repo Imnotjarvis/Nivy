@@ -56,9 +56,10 @@ fun <T> FadeThrough(
  * whose key is null isn't content yet, as a screen's before its first load: the first target with
  * a key takes its place at once, without the change.
  *
- * [slide] says which way a change goes when content follows other content in time: 1 when the
- * new target comes after what's shown, -1 when before, 0 when neither. What's shown then leaves a
- * little toward where time comes from, and the new one comes in from where it goes.
+ * [slide] says which way a change goes when content follows other content, in time or along a
+ * selector, as a later month or a longer range: 1 when the new target comes after what's shown, -1
+ * when before, 0 when neither. What's shown then leaves a little toward where the change comes
+ * from, and the new one comes in from where it goes.
  */
 @Composable
 fun <T> rememberFadeThrough(
@@ -133,7 +134,7 @@ private fun <T> rememberChange(
     val modifier = remember(grow, layoutDirection) {
         Modifier.graphicsLayer {
             val at = time.value
-            // Time goes toward the layout's end: the new content starts this far toward it.
+            // What comes after lies toward the layout's end: the new content starts this far toward it.
             val toEnd = way * SlideDistance.toPx() * if (layoutDirection == LayoutDirection.Rtl) -1 else 1
             if (at < OutMillis) {
                 val left = FastOutLinearInEasing.transform(at / OutMillis)
@@ -171,6 +172,6 @@ private const val InMillis = 210f
 private const val ChangeMillis = OutMillis + InMillis
 private const val GrowFrom = 0.92f
 
-// How far from its place content that follows other content in time comes in; what's shown
-// leaves half as far.
+// How far from its place content that follows other content comes in; what's shown leaves half
+// as far.
 private val SlideDistance = 30.dp
