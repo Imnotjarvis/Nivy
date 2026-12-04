@@ -1,7 +1,7 @@
 package com.nivy.categories
 
 import android.database.sqlite.SQLiteFullException
-import androidx.lifecycle.viewModelScope
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -12,7 +12,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.ui.R
-import com.nivy.ui.testing.runComposeTest
+import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.data.SortOrder
 import com.nivy.wallet.domain.pure.data.IncomeExpenseTransferPair
@@ -22,9 +22,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
-import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
-import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDateTime
@@ -58,6 +55,7 @@ class CategoriesViewModelTest {
         features = mockk(relaxed = true),
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
         userWrites = UserWrites(toaster),
     )
 
@@ -133,23 +131,7 @@ class CategoriesViewModelTest {
 
     /** The state once the screen has loaded and each of [events] has run to its end, one after the other. */
     private fun stateAfter(vararg events: CategoriesScreenEvent, verify: CategoriesScreenState.() -> Unit) =
-        runComposeTest(
-            present = { viewModel.uiState() },
-            actions = {
-                settle()
-                events.forEach {
-                    viewModel.onEvent(it)
-                    settle()
-                }
-            },
-            verify = verify,
-        )
-
-    // The view model works on threads of its own, not on a dispatcher a test can pass: what it
-    // started is waited for.
-    private fun settle() = runBlocking {
-        viewModel.viewModelScope.coroutineContext.job.children.toList().joinAll()
-    }
+        viewModel.runTest(events = events.toList(), verify = verify)
 
     // What the reorder dialog sends: the list in its new order, the moved one numbered before the first.
     private fun salaryMovedToTheTop() = listOf(salary.copy(orderNum = -1.0), transport, food).data()
