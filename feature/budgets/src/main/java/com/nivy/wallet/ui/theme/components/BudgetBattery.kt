@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.readableOn
+import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -42,7 +45,8 @@ import kotlin.math.abs
 /**
  * How much of a budget is spent: a bar filling in one calm color while within it, and red only once
  * it's exceeded, so that exceeded budgets stand out. Its content, [trailing] at its end too, reads
- * on what's under it, as [readableOnFill] draws it.
+ * on what's under it, as [readableOnFill] draws it. When what's spent changes, the fill glides to its
+ * new length, drawn at it the first time; its color, the icon and the wording change at once.
  */
 @Composable
 fun BudgetBattery(
@@ -56,6 +60,8 @@ fun BudgetBattery(
 ) {
     if (budget == 0.0) return
     val percentSpent = expenses / budget
+    // Read while drawing: the glide doesn't recompose the bar.
+    val spent by animateFloatAsState(percentSpent.toFloat(), appearTween(), label = "spent")
 
     val fill = if (percentSpent > 1.0) expenseRed(backgroundNotFilled) else Nivy
     // For the background: readableOnFill redraws what the fill covers.
@@ -71,7 +77,7 @@ fun BudgetBattery(
                 drawRect(
                     color = fill,
                     size = size.copy(
-                        width = (size.width * percentSpent).toFloat()
+                        width = size.width * spent
                     )
                 )
             }
@@ -80,7 +86,7 @@ fun BudgetBattery(
                     onClick?.invoke()
                 }
             }
-            .readableOnFill(fraction = percentSpent, fill = fill)
+            .readableOnFill(fraction = { spent }, fill = fill)
             .padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -140,11 +146,11 @@ fun BudgetBattery(
 /**
  * Draws the content over the first [fraction] of the width, where a bar's [fill] covers it, in
  * the color that reads on the fill; the rest keeps its own colors, those for the bar's background.
- * A text the fill's edge cuts through reads on both sides of it.
+ * A text the fill's edge cuts through reads on both sides of it. [fraction] is read while drawing,
+ * so the recoloring follows a fill that glides, at every frame.
  */
-internal fun Modifier.readableOnFill(fraction: Double, fill: Color): Modifier {
+internal fun Modifier.readableOnFill(fraction: () -> Float, fill: Color): Modifier {
     val onFill = readableOn(fill)
-    val covered = fraction.coerceIn(0.0, 1.0).toFloat()
     return this
         // A layer of its own, so that the recoloring reaches the content alone.
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -153,7 +159,7 @@ internal fun Modifier.readableOnFill(fraction: Double, fill: Color): Modifier {
             // Keeps the content's shapes, in onFill.
             drawRect(
                 color = onFill,
-                size = size.copy(width = size.width * covered),
+                size = size.copy(width = size.width * fraction().coerceIn(0f, 1f)),
                 blendMode = BlendMode.SrcIn,
             )
         }
