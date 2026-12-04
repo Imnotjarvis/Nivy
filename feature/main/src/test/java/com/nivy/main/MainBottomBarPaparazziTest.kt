@@ -11,9 +11,7 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.MainTab
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -50,25 +48,7 @@ class MainBottomBarPaparazziTest(
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 // The whole screen, as the main screen gives it.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BottomBar(
-                        tab = tab,
-                        selectTab = {},
-                        expanded = false,
-                        setExpanded = {},
-                        onAddIncome = {},
-                        onAddExpense = {},
-                        onAddTransfer = {},
-                        onAddPlannedPayment = {},
-                        quickAdds = QuickAddsMenu(
-                            quickAdds = persistentListOf(),
-                            baseData = AppBaseData("EUR", persistentListOf(), persistentListOf()),
-                            onQuickAdd = {},
-                            onEditQuickAdd = {},
-                            onEdit = {},
-                        ),
-                        showAddAccountModal = {},
-                        onAddBudget = {},
-                    )
+                    SampleBottomBar(tab = tab)
                 }
             }
         }

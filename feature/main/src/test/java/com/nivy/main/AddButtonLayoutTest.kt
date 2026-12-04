@@ -11,16 +11,14 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.data.model.MainTab
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -96,25 +94,7 @@ class AddButtonLayoutTest {
                 surface = MaterialTheme.colorScheme.surface.toArgb()
                 tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    BottomBar(
-                        tab = MainTab.HOME,
-                        selectTab = {},
-                        expanded = expanded,
-                        setExpanded = {},
-                        onAddIncome = {},
-                        onAddExpense = {},
-                        onAddTransfer = {},
-                        onAddPlannedPayment = {},
-                        quickAdds = QuickAddsMenu(
-                            quickAdds = persistentListOf(),
-                            baseData = AppBaseData("EUR", persistentListOf(), persistentListOf()),
-                            onQuickAdd = {},
-                            onEditQuickAdd = {},
-                            onEdit = {},
-                        ),
-                        showAddAccountModal = {},
-                        onAddBudget = {},
-                    )
+                    SampleBottomBar(expanded = expanded)
                 }
             }
         }
@@ -142,7 +122,7 @@ class AddButtonLayoutTest {
     // How far in from its straight side a corner of [radius] is, halfway down its curve: a
     // quarter circle's x at half its height, R(1 - cos 30°).
     private fun cornerInset(radius: Dp): Double {
-        val r = (radius.value * PxPerDp).toDouble()
+        val r = radius.value * PxPerDp
         return r - sqrt(r * r - (r / 2) * (r / 2))
     }
 
@@ -157,10 +137,7 @@ class AddButtonLayoutTest {
     }
 
     // A pixel of a button, its fill or the edge's blend: far from the surface and the tabs' tray.
-    private fun button(pixel: Int) = distance(pixel, surface) > Far && distance(pixel, tray) > Far
-
-    private fun distance(a: Int, b: Int) =
-        listOf(16, 8, 0).sumOf { shift -> abs((a shr shift and 0xFF) - (b shr shift and 0xFF)) }
+    private fun button(pixel: Int) = colorDistance(pixel, surface) > Far && colorDistance(pixel, tray) > Far
 
     private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
@@ -169,9 +146,6 @@ class AddButtonLayoutTest {
         val last = range.last
     }
 }
-
-// measuringPaparazzi's Pixel 6 Pro: 3.5 px a dp.
-private const val PxPerDp = 3.5f
 
 // The +'s corner of the screen, and the band of rows from its top, less 4 dp, to the bottom; the
 // menu's last button's end, from the screen's right edge, and how much of it is looked at.

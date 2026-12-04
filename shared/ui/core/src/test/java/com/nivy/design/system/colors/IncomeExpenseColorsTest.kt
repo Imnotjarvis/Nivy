@@ -1,7 +1,5 @@
 package com.nivy.design.system.colors
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -34,14 +32,5 @@ class IncomeExpenseColorsTest {
         } finally {
             ColorMode.minimal = false
         }
-    }
-
-    private fun contrast(a: Color, b: Color): Double {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (light + 0.05) / (dark + 0.05)
-    }
-
-    private companion object {
-        const val TextContrast = 4.5
     }
 }

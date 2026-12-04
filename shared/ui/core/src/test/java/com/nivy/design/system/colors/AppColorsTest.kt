@@ -2,8 +2,6 @@ package com.nivy.design.system.colors
 
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateObserver
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import com.nivy.base.model.ColorPalette
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
@@ -150,13 +148,7 @@ class AppColorsTest {
         }
     }
 
-    private fun contrast(a: Color, b: Color): Double {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (light + 0.05) / (dark + 0.05)
-    }
-
     private companion object {
-        const val TextContrast = 4.5
         const val MarkContrast = 3.0
         const val WhiteTextLimitOnDarkCards = 2.95
     }

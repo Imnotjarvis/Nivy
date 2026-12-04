@@ -1,7 +1,7 @@
 package com.nivy.reports.trends
 
 import com.nivy.base.model.Theme
-import com.nivy.ui.testing.PageHeader
+import com.nivy.ui.testing.assertMainScreenHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import org.junit.Rule
@@ -25,6 +25,6 @@ class TrendsHeaderLayoutTest {
         }
 
         // then
-        PageHeader.measure(frame!!).assertMainScreenHeader()
+        frame!!.assertMainScreenHeader()
     }
 }

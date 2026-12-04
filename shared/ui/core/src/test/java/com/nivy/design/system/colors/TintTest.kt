@@ -196,11 +196,6 @@ class TintTest {
     private fun hue(color: Color): Float =
         FloatArray(3).also { ColorUtils.colorToHSL(color.toArgb(), it) }[0]
 
-    private fun contrast(a: Color, b: Color): Double {
-        val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-        return (light + 0.05) / (dark + 0.05)
-    }
-
     // How far apart two colors are, in RGB.
     private fun distance(a: Color, b: Color): Float {
         val (red, green, blue) = Triple(a.red - b.red, a.green - b.green, a.blue - b.blue)
@@ -208,7 +203,6 @@ class TintTest {
     }
 
     private companion object {
-        const val TextContrast = 4.5
         const val HueTolerance = 10.0
 
         // Every color the picker gives: its hues, and the wheel's hues at every tone.
