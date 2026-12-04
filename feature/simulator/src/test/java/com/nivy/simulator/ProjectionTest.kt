@@ -52,6 +52,15 @@ class ProjectionTest {
     }
 
     @Test
+    fun `a projection carries the range it was worked out over`() {
+        val plan = plans.mapNotNull { it.whatIf }
+
+        val two = project(SimulatorSample.Ahead, plan, SimulatorRange.TwoYears, Random(1)).shouldNotBeNull()
+
+        two.range shouldBe SimulatorRange.TwoYears
+    }
+
+    @Test
     fun `without months ahead there's nothing to project`() {
         val ahead = SimulatorSample.Ahead.copy(months = null)
 

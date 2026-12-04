@@ -30,9 +30,13 @@ enum class SimulatorRange(val months: Int) {
 @Immutable
 data class PlanItem(val item: SimulationItem, val whatIf: WhatIf?)
 
-/** The simulation over the range: each month ahead with what it adds, [most] months, and the savings. */
+/**
+ * The simulation over the [range] it was worked out over: each month ahead with what it adds,
+ * [most] months, and the savings.
+ */
 @Immutable
 data class Projection(
+    val range: SimulatorRange,
     val months: ImmutableList<SimulatedMonth>,
     val most: MostMonths,
     val savings: SavingsAhead,
@@ -70,5 +74,5 @@ fun project(ahead: MonthsAhead, plan: List<WhatIf>, range: SimulatorRange, rando
     val months = simulate(ahead.months?.take(range.months) ?: return null, plan)
     val most = mostMonths(months)
     val savings = savingsAhead(ahead.start, months, ahead.past, random)
-    return if (most != null && savings != null) Projection(months.toImmutableList(), most, savings) else null
+    return if (most != null && savings != null) Projection(range, months.toImmutableList(), most, savings) else null
 }
