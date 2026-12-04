@@ -60,6 +60,10 @@ class PieChartStatisticViewModel @Inject constructor(
     private var treatTransfersAsIncomeExpense by mutableStateOf(false)
     private var transactionType by mutableStateOf(TransactionType.INCOME)
     private var period by mutableStateOf(TimePeriod())
+    private var contentPeriod by mutableStateOf<TimePeriod?>(null)
+
+    // The page whose chart the state holds: one view model serves expenses, income and budgets' pages.
+    private var contentScreen: PieChartStatisticScreen? = null
     private var baseCurrency by mutableStateOf("")
     private var totalAmount by mutableDoubleStateOf(0.0)
     private var categoryAmounts by mutableStateOf<ImmutableList<CategoryAmount>>(persistentListOf())
@@ -102,6 +106,11 @@ class PieChartStatisticViewModel @Inject constructor(
             showBreakdownToggle = showBreakdownToggle,
             accountAmounts = accountAmounts,
             selectedAccount = selectedAccount,
+            // What the view model holds is left from the last time the screen showed: since the month
+            // changed elsewhere, it's another month's until this one loads. Read once per composition
+            // is enough: the screen's is new each time it appears, and a month picked on it writes the
+            // content period here once its chart is loaded.
+            contentPeriod = contentPeriod?.takeIf { it == periodState.selected },
         )
     }
 
@@ -133,6 +142,8 @@ class PieChartStatisticViewModel @Inject constructor(
         screen: PieChartStatisticScreen
     ) {
         loadLatest {
+            // Another month's or another page's chart is held: until this one's is loaded, it isn't whole.
+            if (periodState.selected != contentPeriod || screen != contentScreen) contentPeriod = null
             budgetPage = screen.budgetPage
             // The split last chosen, by category or by account.
             breakdown = if (appPreferences.pieChartByAccount()) Breakdown.Accounts else Breakdown.Categories
@@ -149,6 +160,7 @@ class PieChartStatisticViewModel @Inject constructor(
                 transactions = budgetExpenses?.toImmutableList() ?: screen.transactions,
                 transfersAsIncomeExpenseValue = screen.treatTransfersAsIncomeExpense
             )
+            contentScreen = screen
         }
     }
 
@@ -215,6 +227,8 @@ class PieChartStatisticViewModel @Inject constructor(
         accountAmounts = pieChartData.accountAmounts
         showBreakdownToggle = pieChartData.accountsCovered > 1
         selectedAccount = null
+        // Written last: the screen shows the period's chart once all of it is there.
+        contentPeriod = periodValue
     }
 
     // A budget's page lists its transactions under the chart, as Home lists its own.

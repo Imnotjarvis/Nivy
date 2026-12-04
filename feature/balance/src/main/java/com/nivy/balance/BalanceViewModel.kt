@@ -55,7 +55,11 @@ class BalanceViewModel @Inject constructor(
 
         return BalanceState(
             period = period,
-            contentPeriod = contentPeriod,
+            // What the view model holds is left from the last time the screen showed: since the month
+            // changed elsewhere, it's another month's until this one loads. Read once per composition
+            // is enough: the screen's is new each time it appears, and a month picked on it also
+            // clears the content period here.
+            contentPeriod = contentPeriod?.takeIf { it == periodState.selected },
             balanceAfterPlannedPayments = balanceAfterPlannedPayments,
             currentBalance = currentBalance,
             baseCurrencyCode = baseCurrencyCode,

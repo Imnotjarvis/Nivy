@@ -34,4 +34,7 @@ data class PieChartStatisticState(
     val showBreakdownToggle: Boolean = false,
     val accountAmounts: ImmutableList<AccountAmount> = persistentListOf(),
     val selectedAccount: Account? = null,
+    // The period whose chart the state holds; null while what it holds is another month's or another
+    // page's, left from the last time the screen showed, until this one's is loaded.
+    val contentPeriod: TimePeriod? = period,
 )

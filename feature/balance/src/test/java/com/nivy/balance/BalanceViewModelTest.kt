@@ -159,6 +159,33 @@ class BalanceViewModelTest {
         states.drop(states.indexOfFirst { it.detail != null }).forEach { it.detail shouldNotBe null }
     }
 
+    @Test
+    fun `back on the screen after the month changed elsewhere, what it holds isn't the month's`() {
+        viewModel.runTest { contentPeriod shouldBe November }
+        val states = mutableListOf<BalanceState>()
+
+        // when
+        periodState.select(December)
+        runComposeTest(present = { viewModel.uiState().also { states += it } }) {
+            // then
+            contentPeriod shouldBe December
+        }
+        states.first().contentPeriod shouldBe null
+    }
+
+    @Test
+    fun `back on the screen in the same month, what it holds is still the month's`() {
+        viewModel.runTest { contentPeriod shouldBe November }
+        val states = mutableListOf<BalanceState>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { states += it } }) {
+            // then
+            contentPeriod shouldBe November
+        }
+        states.first().contentPeriod shouldBe November
+    }
+
     private companion object {
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
