@@ -25,6 +25,7 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,6 +33,7 @@ import java.awt.image.BufferedImage
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
+import kotlin.math.abs
 
 /**
  * Another month picked, the page keeps what it shows of the old one whole while the state says it
@@ -120,6 +122,50 @@ class PeriodChangeTest {
     }
 
     @Test
+    fun `the new month's history is as visible as its figures`() {
+        // given
+        val label = labelRows()
+        val rest = atRest(Later)
+
+        // when
+        animate(to = Later)
+
+        // then
+        val old = frames.first()
+        val figures = (0 until label.first).filter { y -> !old.same(rest, y..y) }
+        val change = frames.indexOfFirst { frame -> figures.any { y -> !frame.same(old, y..y) } }
+        assertTrue("the figures change", change > 0)
+        val row = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().last()
+        val arriving = frames.after(change, 160)
+        val coming = arriving.figureInk(figures) / rest.figureInk(figures)
+        val rowComing = arriving.ink(row) / rest.ink(row)
+        assertTrue(
+            "160 ms in, the history's row is as visible as the figures: %.2f, %.2f".format(rowComing, coming),
+            abs(rowComing - coming) < Alike,
+        )
+    }
+
+    @Test
+    fun `a row removed after a month change fades out`() {
+        // given
+        val more = Later.copy(history = (Later.history + Bus).toImmutableList())
+        val settled = atRest(more)
+        val rest = atRest(Later)
+        val row = (0 until rest.height).filter { y -> !settled.same(rest, y..y) }.runs().last()
+
+        // when
+        animate(to = more, then = Later)
+
+        // then
+        val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
+            .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
+        assertTrue("the row is removed", change > 0)
+        val removing = frames.after(change, 100)
+        val shown = removing.ink(row) / settled.ink(row)
+        assertTrue("100 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
+    }
+
+    @Test
     fun `the same month's content changes where it is`() {
         // given
         val new = PageSample.State.copy(history = MoreHistory)
@@ -129,9 +175,15 @@ class PeriodChangeTest {
         animate(to = new)
 
         // then
-        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        val old = frames.first()
+        val changed = (0 until rest.height).filter { y -> !old.same(rest, y..y) }
+        val change = frames.indexOfFirst { !it.same(old, 0 until it.height) }
         assertTrue("the content changes", change > 0)
-        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+        // The day's total, there before and after, is the new one at once, and what's above it stays
+        // as it is: the month doesn't fade through. The row added fades in, as rows do.
+        assertTrue("the day's total changes in one frame", frames[change].same(rest, changed.runs().first()))
+        assertTrue("what doesn't change stays as it is", frames.all { it.same(old, 0 until changed.first()) })
+        assertTrue("300 ms in, the page is drawn as at rest", frames.after(change, 300).same(rest, 0 until rest.height))
     }
 
     // What a month change has in common, checked against [rest], [label] the switcher's label: the
@@ -168,14 +220,18 @@ class PeriodChangeTest {
         return rows.first()..rows.last()
     }
 
-    // [from], then [to], once the first frame is drawn.
-    private fun animate(from: PageState = PageSample.State, to: PageState) {
+    // [from], then [to], once the first frame is drawn; then [then], once [to] has settled.
+    private fun animate(from: PageState = PageSample.State, to: PageState, then: PageState? = null) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             Page {
                 var state by remember { mutableStateOf(from) }
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
                     state = to
+                    if (then != null) {
+                        repeat(SettleMillis / FrameMillis) { withFrameNanos {} }
+                        state = then
+                    }
                 }
                 state
             }
@@ -238,6 +294,9 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
+// How long a month change is given to settle, in ms: it's done in about a third of a second.
+private const val SettleMillis = 500
+
 // The months either side of the sample's, with their own figures and history: December's ahead of
 // today, so without a chart; October's over, its chart drawn to its end.
 private val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
@@ -289,6 +348,19 @@ private val Earlier = PageState(
     ),
 )
 
+// A bus ticket on December's 2nd, after its lunch: the day's total is left as it is, so only the row
+// changes.
+private val Bus = TransactionHistoryEntry(
+    previewTransaction(
+        type = TransactionType.EXPENSE,
+        account = PageSample.Bank,
+        amount = 2.5,
+        time = Instant.parse("2026-12-02T08:00:00Z"),
+        title = "Bus",
+        id = UUID(0, 5),
+    )
+)
+
 // November's history with another coffee the same day.
 private val MoreHistory = persistentListOf(
     TransactionHistoryDateDivider(LocalDate.of(2026, 11, 24), income = 0.0, expenses = 7.6),
@@ -326,3 +398,6 @@ private const val CardEnd = 190.0
 
 // How much of the ink counts as part of it.
 private val Partly = 0.05..0.95
+
+// How far apart two parts' shares of their ink can be and still be as visible.
+private const val Alike = 0.1

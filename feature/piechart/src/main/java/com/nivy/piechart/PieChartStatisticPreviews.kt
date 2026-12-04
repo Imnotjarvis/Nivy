@@ -300,9 +300,10 @@ private fun sampleCategory(name: String, color: Color, icon: String) = Category(
     orderNum = 0.0,
 )
 
+// Its id is its title's: the same on every composition, as the list's rows are told apart by it.
 private fun sampleExpense(account: Account, category: Category, amount: Double, title: String, time: String) =
     Expense(
-        id = TransactionId(UUID.randomUUID()),
+        id = TransactionId(UUID.nameUUIDFromBytes(title.toByteArray())),
         title = NotBlankTrimmedString.unsafe(title),
         description = null,
         category = category.id,

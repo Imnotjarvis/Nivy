@@ -68,19 +68,25 @@ fun <T> rememberFadeThrough(
     slide: (from: T, to: T) -> Int = { _, _ -> 0 },
 ): FadingContent<T> {
     val change = rememberChange(target, contentKey, grow = false, slide)
-    return FadingContent(change.latest.getValue(change.shownKey), change.modifier)
+    return FadingContent(change.latest.getValue(change.shownKey), change.modifier, change.changing)
 }
 
-/** What a fade through has on screen, [shown], and the [modifier] that fades what draws it. */
-class FadingContent<T>(val shown: T, val modifier: Modifier)
+/**
+ * What a fade through has on screen, [shown], and the [modifier] that fades what draws it. [changing]
+ * from the moment a change starts until the new content is at rest, through interruptions: for what
+ * would animate on its own as the content changes, as a list's rows, to hold still while the change
+ * moves it as a whole. It changes only then, so reading it doesn't recompose on every frame.
+ */
+class FadingContent<T>(val shown: T, val modifier: Modifier, val changing: Boolean)
 
-// A fade through as it stands: the key on screen and the target's, each one's latest target, and
-// the modifier that draws the change on what's shown.
+// A fade through as it stands: the key on screen and the target's, each one's latest target, the
+// modifier that draws the change on what's shown, and whether it's changing.
 private class Change<T>(
     val shownKey: Any?,
     val targetKey: Any?,
     val latest: Map<Any?, T>,
     val modifier: Modifier,
+    val changing: Boolean,
 )
 
 @Composable
@@ -106,11 +112,15 @@ private fun <T> rememberChange(
     // goes, the two the same unless the target changed while what's shown was leaving.
     var way by remember { mutableIntStateOf(0) }
     val currentSlide by rememberUpdatedState(slide)
+    // Set as a change starts and cleared once one comes to rest: a change interrupted leaves it set
+    // for the one that takes over.
+    var changing by remember { mutableStateOf(false) }
     LaunchedEffect(targetKey) {
         if (targetKey == shownKey) {
             // Chosen again while it was leaving, it comes back; while it was coming in, it goes on.
             time.runTo(if (time.value < OutMillis) 0f else ChangeMillis)
         } else {
+            changing = true
             when {
                 // At rest, the change starts from its beginning.
                 time.value == ChangeMillis -> {
@@ -127,6 +137,7 @@ private fun <T> rememberChange(
                 }
             }
         }
+        changing = false
     }
 
     // Read while drawing: the change doesn't recompose the content.
@@ -151,7 +162,7 @@ private fun <T> rememberChange(
             }
         }
     }
-    return Change(shownKey, targetKey, latest, modifier)
+    return Change(shownKey, targetKey, latest, modifier, changing)
 }
 
 // Runs the change's clock at its own pace, forward or back: the content's easing is applied where
