@@ -88,6 +88,7 @@ class TransactionsViewModel @Inject constructor(
 ) : ComposeViewModel<TransactionsState, TransactionsEvent>() {
 
     private val period = mutableStateOf(periodState.selected)
+    private val contentPeriod = mutableStateOf<TimePeriod?>(periodState.selected)
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private val baseCurrency = mutableStateOf("")
@@ -150,6 +151,7 @@ class TransactionsViewModel @Inject constructor(
     override fun uiState(): TransactionsState {
         return TransactionsState(
             period = period.value,
+            contentPeriod = contentPeriod.value,
             baseCurrency = baseCurrency.value,
             currency = currency.value,
             categories = categories.value,
@@ -507,6 +509,8 @@ class TransactionsViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             period.value = timePeriod
+            // Another period's content is on its way: until all of it is, what the state holds isn't whole.
+            if (timePeriod != contentPeriod.value) contentPeriod.value = null
 
             val baseCurrencyValue = currencyRepository.getBaseCurrency().code
             baseCurrency.value = baseCurrencyValue
@@ -570,6 +574,8 @@ class TransactionsViewModel @Inject constructor(
 
                 else -> error("no id provided")
             }
+            // Written last: the page shows the period's content once all of it is there.
+            contentPeriod.value = timePeriod
         }
     }
 }

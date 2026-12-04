@@ -271,6 +271,61 @@ class TransactionsViewModelTest {
     }
 
     @Test
+    fun `the content's period follows a month picked once its content is loaded`() {
+        // December's figures come after the page has shown it picked.
+        val december = CompletableDeferred<Unit>()
+        coEvery { accountTransactionsUseCase.transactions(any(), any()) } coAnswers {
+            val range = secondArg<ClosedTimeRange>()
+            if (range.from == Instant.parse("2026-12-01T00:00:00Z")) december.await()
+            transactionsIn(range)
+        }
+        viewModel.start(bankPage)
+        val states = mutableListOf<TransactionsState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(TransactionsEvent.NextMonth(bankPage))
+                december.complete(Unit)
+            },
+        ) {
+            // then
+            contentPeriod shouldBe TimePeriod(month = December, year = 2026)
+        }
+        states.first { it.contentPeriod == TimePeriod(month = December, year = 2026) } shouldBe states.last()
+    }
+
+    @Test
+    fun `a month picked back before the other's content came is whole only once it's loaded again`() {
+        // December's figures don't come: November is picked again first.
+        val december = CompletableDeferred<Unit>()
+        coEvery { accountTransactionsUseCase.transactions(any(), any()) } coAnswers {
+            val range = secondArg<ClosedTimeRange>()
+            if (range.from == Instant.parse("2026-12-01T00:00:00Z")) december.await()
+            transactionsIn(range)
+        }
+        viewModel.start(bankPage)
+        val states = mutableListOf<TransactionsState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(TransactionsEvent.NextMonth(bankPage))
+                viewModel.onEvent(TransactionsEvent.PreviousMonth(bankPage))
+            },
+        ) {
+            // then
+            contentPeriod shouldBe TimePeriod(month = November, year = 2026)
+        }
+        val picked = states.drop(1)
+        val whole = picked.indexOfFirst { it.contentPeriod != null }
+        picked.take(whole).forEach { it.contentPeriod shouldBe null }
+        picked[whole] shouldBe states.last()
+    }
+
+    @Test
     fun `a period chosen for a page is the one the app's screens show`() {
         // given
         viewModel.start(bankPage)
@@ -510,6 +565,7 @@ class TransactionsViewModelTest {
     private companion object {
         val Eur = AssetCode.unsafe("EUR")
         val Usd = AssetCode.unsafe("USD")
+        val November = Month.fromMonthValue(11)
         val December = Month.fromMonthValue(12)
         val January = Month.fromMonthValue(1)
 

@@ -36,13 +36,12 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.BalanceRowMedium
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.isDarkColor
-import kotlinx.collections.immutable.ImmutableList
+import com.nivy.design.system.motion.FadingContent
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.onTint
@@ -51,7 +50,8 @@ import com.nivy.design.system.colors.onTint
 @Composable
 internal fun Header(
     screen: TransactionsScreen,
-    history: ImmutableList<TransactionHistoryItem>,
+    // The month's figures in the cards, and a category's under its name, which change with it.
+    month: FadingContent<PeriodContent>,
     currency: String,
     baseCurrency: String,
     itemColor: Color,
@@ -108,8 +108,10 @@ internal fun Header(
             showCategoryModal = showCategoryModal
         )
 
+        // A category's figure, or the unspecified one's, is its month's; an account's, its balance, isn't.
+        val figure = month.shown.takeIf { account == null }
         BalanceRow(
-            modifier = Modifier
+            modifier = (if (figure != null) month.modifier else Modifier)
                 .padding(start = 32.dp)
                 .testTag("balance")
                 .clickableNoIndication(rememberInteractionSource()) {
@@ -117,11 +119,11 @@ internal fun Header(
                 },
             textColor = contrastColor,
             currency = currency,
-            balance = balance,
+            balance = figure?.balance ?: balance,
             balanceAmountPrefix = if (category != null) {
                 balancePrefix(
-                    income = income,
-                    expenses = expenses
+                    income = month.shown.income,
+                    expenses = month.shown.expenses
                 )
             } else {
                 null
@@ -189,14 +191,15 @@ internal fun Header(
             )
         } else {
             IncomeExpensesCards(
-                history = history,
+                history = month.shown.history,
                 currency = currency,
-                income = income,
-                expenses = expenses,
+                income = month.shown.income,
+                expenses = month.shown.expenses,
 
                 hasAddButtons = true,
 
                 itemColor = itemColor,
+                figuresModifier = month.modifier,
                 incomeHeaderCardClicked = {
                     if (account != null) {
                         nav.navigateTo(
