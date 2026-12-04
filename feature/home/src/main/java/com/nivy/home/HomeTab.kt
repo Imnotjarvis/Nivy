@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.data.model.Transaction
+import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.home.customerjourney.CustomerJourney
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.wallet.NivyPreview
@@ -74,7 +76,7 @@ fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
 @Composable
-private fun BoxWithConstraintsScope.HomeUi(
+internal fun BoxWithConstraintsScope.HomeUi(
     uiState: HomeState,
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -93,6 +95,18 @@ private fun BoxWithConstraintsScope.HomeUi(
 
     val pullToSearch = rememberPullToSearch()
     val nav = navigation()
+
+    // What the list shows is the last state whose month was whole: while another month's content is
+    // on its way, the one before stays, then fades through to it, sliding the way time goes. The
+    // same month loading again changes where it is. A whole state's period is its content's.
+    var whole by remember { mutableStateOf(uiState) }
+    if (uiState.contentPeriod != null) whole = uiState
+    val month = rememberFadeThrough(
+        target = whole,
+        contentKey = { it.contentPeriod },
+        slide = { from, to -> to.period.directionFrom(from.period) },
+    )
+    val shown = month.shown
 
     Column(
         modifier = modifier
@@ -125,51 +139,56 @@ private fun BoxWithConstraintsScope.HomeUi(
             nav.navigateTo(SearchScreen)
         }
 
-        HomeLazyColumn(
-            modifier = Modifier.nestedScroll(pullToSearch),
-            hideBalance = uiState.hideBalance,
-            hideIncome = uiState.hideIncome,
-            onSetExpand = {
-                onEvent(HomeEvent.SetExpanded(it))
-            },
-            balance = uiState.balance,
-            onBalanceClick = {
-                onEvent(HomeEvent.BalanceClick)
-            },
-            onHiddenBalanceClick = {
-                onEvent(HomeEvent.HiddenBalanceClick)
-            },
-            onHiddenIncomeClick = {
-                onEvent(HomeEvent.HiddenIncomeClick)
-            },
+        // A new list for each month shown: a list's first rows don't fade in one by one, so a month
+        // the fade through brings comes with its rows as visible as its totals, and rows added in it
+        // later fade in.
+        key(shown.contentPeriod) {
+            HomeLazyColumn(
+                modifier = month.modifier.nestedScroll(pullToSearch),
+                hideBalance = shown.hideBalance,
+                hideIncome = shown.hideIncome,
+                onSetExpand = {
+                    onEvent(HomeEvent.SetExpanded(it))
+                },
+                balance = shown.balance,
+                onBalanceClick = {
+                    onEvent(HomeEvent.BalanceClick)
+                },
+                onHiddenBalanceClick = {
+                    onEvent(HomeEvent.HiddenBalanceClick)
+                },
+                onHiddenIncomeClick = {
+                    onEvent(HomeEvent.HiddenIncomeClick)
+                },
 
-            period = uiState.period,
-            listState = listState,
+                period = shown.period,
+                listState = listState,
 
-            baseData = uiState.baseData,
+                baseData = shown.baseData,
 
-            upcoming = uiState.upcoming,
-            overdue = uiState.overdue,
+                upcoming = shown.upcoming,
+                overdue = shown.overdue,
 
-            stats = uiState.stats,
-            statsLoaded = uiState.statsLoaded,
-            balanceLoaded = uiState.balanceLoaded,
-            history = uiState.history,
-            historyLoaded = uiState.historyLoaded,
+                stats = shown.stats,
+                statsLoaded = shown.statsLoaded,
+                balanceLoaded = shown.balanceLoaded,
+                history = shown.history,
+                historyLoaded = shown.historyLoaded,
 
-            customerJourneyCards = uiState.customerJourneyCards,
-            shouldShowAccountSpecificColorInTransactions = uiState.shouldShowAccountSpecificColorInTransactions,
-            compactTransactions = uiState.compactTransactions,
+                customerJourneyCards = shown.customerJourneyCards,
+                shouldShowAccountSpecificColorInTransactions = shown.shouldShowAccountSpecificColorInTransactions,
+                compactTransactions = shown.compactTransactions,
 
-            onPayOrGet = { onEvent(HomeEvent.PayOrGetPlanned(it)) },
-            onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
-            onSkipTransaction = { onEvent(HomeEvent.SkipPlanned(it)) },
-            setUpcomingExpanded = { onEvent(HomeEvent.SetUpcomingExpanded(it)) },
-            setOverdueExpanded = { onEvent(HomeEvent.SetOverdueExpanded(it)) },
-            onSkipAllTransactions = {
-                skipAllModalVisible = true
-            }
-        )
+                onPayOrGet = { onEvent(HomeEvent.PayOrGetPlanned(it)) },
+                onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
+                onSkipTransaction = { onEvent(HomeEvent.SkipPlanned(it)) },
+                setUpcomingExpanded = { onEvent(HomeEvent.SetUpcomingExpanded(it)) },
+                setOverdueExpanded = { onEvent(HomeEvent.SetOverdueExpanded(it)) },
+                onSkipAllTransactions = {
+                    skipAllModalVisible = true
+                }
+            )
+        }
     }
 
     MoreMenu(
@@ -338,35 +357,7 @@ private fun BoxWithConstraintsScope.PreviewHomeTab(
 ) {
     NivyMaterial3Preview(isDark) {
         HomeUi(
-            uiState = HomeState(
-                baseData = AppBaseData(
-                    baseCurrency = "",
-                    accounts = persistentListOf(),
-                    categories = persistentListOf()
-                ),
-                balance = BigDecimal.ZERO,
-                balanceLoaded = true,
-                customerJourneyCards = persistentListOf(),
-                history = persistentListOf(),
-                historyLoaded = true,
-                stats = stats,
-                statsLoaded = true,
-                upcoming = DueSection(
-                    trns = persistentListOf(),
-                    stats = IncomeExpensePair.zero(),
-                    expanded = false,
-                ),
-                overdue = DueSection(
-                    trns = persistentListOf(),
-                    stats = IncomeExpensePair.zero(),
-                    expanded = false,
-                ),
-                period = TimePeriod(month = Month.monthsList().first(), year = 2023),
-                hideBalance = false,
-                hideIncome = false,
-                expanded = false,
-                shouldShowAccountSpecificColorInTransactions = false
-            ),
+            uiState = SampleHomeState.copy(stats = stats),
             onEvent = {}
         )
     }
@@ -384,3 +375,35 @@ fun HomeUiTest(isDark: Boolean, stats: IncomeExpensePair = IncomeExpensePair.zer
         PreviewHomeTab(isDark, stats)
     }
 }
+
+/** Home in January 2023 with nothing in it, as the previews and the screenshots show it. */
+internal val SampleHomeState = HomeState(
+    baseData = AppBaseData(
+        baseCurrency = "",
+        accounts = persistentListOf(),
+        categories = persistentListOf()
+    ),
+    balance = BigDecimal.ZERO,
+    balanceLoaded = true,
+    customerJourneyCards = persistentListOf(),
+    history = persistentListOf(),
+    historyLoaded = true,
+    stats = IncomeExpensePair.zero(),
+    statsLoaded = true,
+    upcoming = DueSection(
+        trns = persistentListOf(),
+        stats = IncomeExpensePair.zero(),
+        expanded = false,
+    ),
+    overdue = DueSection(
+        trns = persistentListOf(),
+        stats = IncomeExpensePair.zero(),
+        expanded = false,
+    ),
+    period = TimePeriod(month = Month.monthsList().first(), year = 2023),
+    contentPeriod = TimePeriod(month = Month.monthsList().first(), year = 2023),
+    hideBalance = false,
+    hideIncome = false,
+    expanded = false,
+    shouldShowAccountSpecificColorInTransactions = false
+)
