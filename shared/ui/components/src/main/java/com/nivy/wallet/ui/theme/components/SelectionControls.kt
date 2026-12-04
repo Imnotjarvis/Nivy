@@ -53,7 +53,7 @@ import kotlin.math.floor
 /**
  * A track of options, one per label, the [selected] one filled with the brand color; [onSelect]
  * gets the index of the one tapped. Picking another slides the fill there as the labels fade to
- * their colors, a fifth of a second. The caller gives the room at its sides with [modifier].
+ * their colors, in 150 ms. The caller gives the room at its sides with [modifier].
  */
 @Composable
 fun SegmentedTrack(

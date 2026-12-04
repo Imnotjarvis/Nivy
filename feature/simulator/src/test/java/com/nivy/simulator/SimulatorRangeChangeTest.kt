@@ -58,7 +58,7 @@ class SimulatorRangeChangeTest {
 
         // then
         val (start, atRest) = changing(rest)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -71,7 +71,7 @@ class SimulatorRangeChangeTest {
 
         // then
         val (start, atRest) = changing(rest)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -108,7 +108,7 @@ class SimulatorRangeChangeTest {
 
     // What a range change has in common, checked against [rest]: the content fades out and the new
     // range's comes in to its place. Returns where the first rows that change start on their middle
-    // row, 160 ms in and at rest.
+    // row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
@@ -117,9 +117,9 @@ class SimulatorRangeChangeTest {
         assertTrue("the content changes", change > 0)
         val fading = frames.after(change, 40).ink(part, page) / old.ink(part, page)
         assertTrue("40 ms in, the old range's content is fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(part, page) / rest.ink(part, page)
-        assertTrue("160 ms in, the new range's content is coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new range's content is coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new range is drawn as at rest", done.same(rest, 0 until rest.height))
         val middle = (part.first + part.last) / 2

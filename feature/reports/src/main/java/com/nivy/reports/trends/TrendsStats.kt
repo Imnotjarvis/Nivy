@@ -58,11 +58,12 @@ internal fun adjustedForInflation(
 }
 
 /**
- * The trends of the range's [months] from the [flows] in them. [netWorth] and [balances] are
+ * The trends of [range], its [months], from the [flows] in them. [netWorth] and [balances] are
  * every account's at each month's end. Days before [trackedSince], before the app was used, aren't
  * days without spending. [changeMonths] are the complete months the categories' change compares.
  */
 internal fun trends(
+    range: TrendsRange,
     months: List<MonthSpan>,
     changeMonths: List<MonthSpan>,
     flows: List<Flow>,
@@ -79,6 +80,7 @@ internal fun trends(
         monthTrend(month, inRange, netWorth[index], smallEdge, today, trackedSince)
     }
     return TrendsDetail(
+        range = range,
         months = trend.toImmutableList(),
         accounts = accountSeries(balances).toImmutableList(),
         categories = categorySeries(months, inRange).toImmutableList(),

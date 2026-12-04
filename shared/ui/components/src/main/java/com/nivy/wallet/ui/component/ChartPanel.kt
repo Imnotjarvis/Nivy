@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.component
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,8 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -27,6 +31,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -35,7 +41,10 @@ import com.nivy.wallet.utils.springBounce
 /**
  * A chart's panel: its [title], a [legend] beside it, and the chart below. With [onExpandedChange],
  * its title's row folds it down to itself, and opens it again, as the arrow at its end shows; the
- * legend then goes under the title.
+ * legend then goes under the title, and what the fold hides closes and opens in place, the panel's
+ * height following. [onFoldingChange] is told when a fold starts moving and when it comes to rest:
+ * for what's under the panel that would move on its own, as a list's rows, to hold still meanwhile
+ * and follow the panel's edge.
  */
 @Composable
 fun ChartPanel(
@@ -44,6 +53,7 @@ fun ChartPanel(
     modifier: Modifier = Modifier,
     expanded: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
+    onFoldingChange: (Boolean) -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -78,17 +88,34 @@ fun ChartPanel(
             Spacer(Modifier.weight(1f))
             if (onExpandedChange == null) legend() else FoldArrow(expanded)
         }
-        if (expanded) {
-            if (onExpandedChange != null) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = legend,
-                )
+        if (onExpandedChange == null) {
+            if (expanded) {
+                Spacer(Modifier.height(16.dp))
+                content()
             }
-            Spacer(Modifier.height(16.dp))
-            content()
+        } else {
+            // Shown or hidden at once as the panel first shows; a change opens or closes it softly.
+            val fold = remember { MutableTransitionState(expanded) }
+            fold.targetState = expanded
+            val folding = !fold.isIdle
+            val currentOnFoldingChange by rememberUpdatedState(onFoldingChange)
+            // A panel that leaves mid-fold isn't folding anymore.
+            DisposableEffect(folding) {
+                currentOnFoldingChange(folding)
+                onDispose { currentOnFoldingChange(false) }
+            }
+            AnimatedVisibility(visibleState = fold, enter = openInPlace(), exit = closeInPlace()) {
+                Column(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = legend,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    content()
+                }
+            }
         }
     }
 }

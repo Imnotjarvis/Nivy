@@ -53,6 +53,7 @@ private fun BoxWithConstraintsScope.Preview(isDark: Boolean = false) {
                 customExchangeRateState = CustomExchangeRateState(),
                 tags = persistentListOf(),
                 transactionAssociatedTags = persistentListOf(),
+                loaded = true,
             ),
             onEvent = {},
         )

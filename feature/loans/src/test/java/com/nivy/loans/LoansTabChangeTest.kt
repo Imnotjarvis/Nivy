@@ -49,7 +49,7 @@ class LoansTabChangeTest {
 
         // then
         val (start, atRest) = changing(rest)
-        assertTrue("160 ms in, the new list lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new list lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -62,7 +62,7 @@ class LoansTabChangeTest {
 
         // then
         val (start, atRest) = changing(rest)
-        assertTrue("160 ms in, the new list lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new list lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -77,7 +77,7 @@ class LoansTabChangeTest {
 
         // then
         val (start, atRest) = changing(rest)
-        assertTrue("160 ms in, the message lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the message lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -97,7 +97,7 @@ class LoansTabChangeTest {
 
     // What a tab change has in common, checked against [rest]: the list shown fades out and the new
     // tab's comes in to its place. Returns where the first rows the new tab draws in start on their
-    // middle row, 160 ms in and at rest.
+    // middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, 0)
@@ -110,9 +110,9 @@ class LoansTabChangeTest {
         assertTrue("the list changes", change > 0)
         val fading = frames.after(change, 40).ink(leaving, page) / old.ink(leaving, page)
         assertTrue("40 ms in, the old tab's list is fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val arrived = arriving.ink(coming, page) / rest.ink(coming, page)
-        assertTrue("160 ms in, the new tab's list is coming in: %.2f".format(arrived), arrived in Partly)
+        assertTrue("100 ms in, the new tab's list is coming in: %.2f".format(arrived), arrived in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new tab is drawn as at rest", done.same(rest, 0 until rest.height))
         val middle = (coming.first + coming.last) / 2

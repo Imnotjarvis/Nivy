@@ -24,8 +24,9 @@ import java.awt.image.BufferedImage
  * state says it isn't, until the new month's content is all there; then what belongs to the month,
  * under the current balance, changes by a fade through, sliding the way time goes: a later month
  * comes in from the end, an earlier one from the start. The current balance stays as it is. The
- * same month's content changes where it is. Measured on frames 20 ms apart, the state changing
- * once the first frame is drawn.
+ * same month's content changes where it is. Content left from another month, which the state says
+ * isn't whole, is replaced at once. Measured on frames 20 ms apart, the state changing once the
+ * first frame is drawn.
  */
 class BalanceMonthChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -67,7 +68,7 @@ class BalanceMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label, balance)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -82,7 +83,7 @@ class BalanceMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label, balance)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -100,10 +101,25 @@ class BalanceMonthChangeTest {
         assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
+    @Test
+    fun `another month's content, left from before, is replaced at once`() {
+        // given
+        val left = November.copy(period = December, contentPeriod = null)
+        val rest = atRest(Later)
+
+        // when
+        animate(from = left, to = Later)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the content changes", change > 0)
+        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
     // What a month change has in common, checked against [rest], [label] the month's label and
     // [balance] the current balance's figure: the figures fade out, the current balance's staying as
     // it is, and the new month comes in to its place. Returns where the figures start on their
-    // middle row, 160 ms in and at rest.
+    // middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange, balance: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
@@ -114,9 +130,9 @@ class BalanceMonthChangeTest {
         val fading = leaving.ink(figures, page) / old.ink(figures, page)
         assertTrue("40 ms in, the figures are fading: %.2f".format(fading), fading in Partly)
         assertTrue("40 ms in, the current balance is as it was", leaving.same(old, balance))
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(figures, page) / rest.ink(figures, page)
-        assertTrue("160 ms in, the new figures are coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new figures are coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
         val middle = (figures.first + figures.last) / 2
@@ -142,11 +158,11 @@ class BalanceMonthChangeTest {
         return rows
     }
 
-    // November, then [to], once the first frame is drawn.
-    private fun animate(to: BalanceState) {
+    // [from], then [to], once the first frame is drawn.
+    private fun animate(from: BalanceState = November, to: BalanceState) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             Screen {
-                var state by remember { mutableStateOf(November) }
+                var state by remember { mutableStateOf(from) }
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
                     state = to

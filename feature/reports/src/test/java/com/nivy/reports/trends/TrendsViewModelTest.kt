@@ -36,7 +36,7 @@ class TrendsViewModelTest {
                 asked += range
                 // Marked, when computed with the prices downloaded.
                 val marked = persistentListOf(1.0).takeIf { pricesDownloaded }
-                detail(months = range.months ?: 1).copy(adjustedNetWorth = marked)
+                detail(range, months = range.months ?: 1).copy(adjustedNetWorth = marked)
             }
         },
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } answers { base } },
@@ -69,6 +69,7 @@ class TrendsViewModelTest {
         ) {
             range shouldBe TrendsRange.ThreeMonths
             detail?.months?.size shouldBe 3
+            detail?.range shouldBe TrendsRange.ThreeMonths
             selectedIndex shouldBe 2
             asked.last() shouldBe TrendsRange.ThreeMonths
         }
@@ -107,7 +108,8 @@ class TrendsViewModelTest {
         coVerify(exactly = 0) { consumerPrices.syncIfDue() }
     }
 
-    private fun detail(months: Int) = TrendsDetail(
+    private fun detail(range: TrendsRange, months: Int) = TrendsDetail(
+        range = range,
         months = (1..months).map { month ->
             MonthTrend(
                 period = TimePeriod(month = Month.fromMonthValue(month), year = 2026),

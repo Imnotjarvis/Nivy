@@ -43,7 +43,8 @@ import kotlin.math.abs
  * isn't, until the new month's content is all there; then the list below the header changes by a
  * fade through, sliding the way time goes: a later month comes in from the end, an earlier one from
  * the start, its history's rows as visible as its totals. The same month's content changes where it
- * is. Measured on frames 20 ms apart, the state changing once the first frame is drawn.
+ * is. Content left from another month, which the state says isn't whole, is replaced at once.
+ * Measured on frames 20 ms apart, the state changing once the first frame is drawn.
  */
 @OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 class HomeMonthChangeTest {
@@ -79,7 +80,7 @@ class HomeMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -93,7 +94,7 @@ class HomeMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -136,9 +137,24 @@ class HomeMonthChangeTest {
         assertTrue("the rest of the list is whole", adding.same(rest, 0 until added.first))
     }
 
+    @Test
+    fun `another month's content, left from before, is replaced at once`() {
+        // given
+        val left = January.copy(period = February, contentPeriod = null)
+        val rest = atRest(Later)
+
+        // when
+        animate(from = left, to = Later)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the content changes", change > 0)
+        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
     // What a month change has in common, checked against [rest], [label] the month's label: the
     // totals fade out, the new month comes in to its place, its history's last row as visible as its
-    // totals. Returns where the totals start on their middle row, 160 ms in and at rest.
+    // totals. Returns where the totals start on their middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
@@ -149,12 +165,12 @@ class HomeMonthChangeTest {
         assertTrue("the totals change", change > 0)
         val fading = frames.after(change, 40).ink(totals, page) / old.ink(totals, page)
         assertTrue("40 ms in, the totals are fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(totals, page) / rest.ink(totals, page)
-        assertTrue("160 ms in, the new totals are coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new totals are coming in: %.2f".format(coming), coming in Partly)
         val rowComing = arriving.ink(row, page) / rest.ink(row, page)
         assertTrue(
-            "160 ms in, the history's row is as visible as the totals: %.2f, %.2f".format(rowComing, coming),
+            "100 ms in, the history's row is as visible as the totals: %.2f, %.2f".format(rowComing, coming),
             abs(rowComing - coming) < Alike,
         )
         val done = frames.after(change, 360)
@@ -173,11 +189,11 @@ class HomeMonthChangeTest {
         return rows.first()..rows.last()
     }
 
-    // January, then [to], once the first frame is drawn; then [then], once [to] has settled.
-    private fun animate(to: HomeState, then: HomeState? = null) {
+    // [from], then [to], once the first frame is drawn; then [then], once [to] has settled.
+    private fun animate(from: HomeState = January, to: HomeState, then: HomeState? = null) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             Home {
-                var state by remember { mutableStateOf(January) }
+                var state by remember { mutableStateOf(from) }
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
                     state = to
@@ -230,7 +246,7 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
-// How long a month change is given to settle, in ms: it's done in about a third of a second.
+// How long a month change is given to settle, in ms: it's done in about a fifth of a second.
 private const val SettleMillis = 500
 
 // January 24, 2023, noon, in UTC: the sample's month is this one.

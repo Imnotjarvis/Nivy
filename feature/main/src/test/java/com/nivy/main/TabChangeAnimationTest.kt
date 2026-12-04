@@ -32,7 +32,7 @@ import kotlin.math.abs
 /**
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
  * one fades in, growing to its size from a little smaller. On the bar, the tab's icon and the +
- * take their new colors over a fifth of a second, and the icon pops: bigger, then back. Home's menu
+ * take their new colors over 150 ms, and the icon pops: bigger, then back. Home's menu
  * arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured on
  * frames 20 ms apart, Accounts chosen on Home as the frames start.
  */
@@ -64,13 +64,36 @@ class TabChangeAnimationTest {
         val fading = mix(frames.after(change, 40).middle())
         assertTrue("40 ms in, the old page is fading: $fading", fading.old in Partly)
         assertTrue("40 ms in, the new page isn't there yet: $fading", fading.new < None)
-        val growing = frames.after(change, 160)
+        val growing = frames.after(change, 100)
         val middle = mix(growing.middle())
-        assertTrue("160 ms in, the old page is gone: $middle", middle.old < None)
-        assertTrue("160 ms in, the new page is fading in: $middle", middle.new in Partly)
-        assertTrue("160 ms in, it's smaller than the screen", mix(growing.getRGB(2, 2)).new < None)
+        assertTrue("100 ms in, the old page is gone: $middle", middle.old < None)
+        assertTrue("100 ms in, the new page is fading in: $middle", middle.new in Partly)
+        assertTrue("100 ms in, it's smaller than the screen", mix(growing.getRGB(2, 2)).new < None)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new page fills the screen", done.middle() == new && done.getRGB(2, 2) == new)
+    }
+
+    @Test
+    fun `a change is over 200 ms after it starts`() {
+        // when
+        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
+            NivyPreview(theme = Theme.LIGHT) {
+                TabPages(tab = changingTab()) { shown, content ->
+                    Box(content.fillMaxSize().background(if (shown == MainTab.HOME) OldPage else NewPage))
+                }
+            }
+        }
+
+        // then
+        val change = frames.indexOfFirst { it.middle() != OldPage.toArgb() }
+        assertTrue("the page changes", change > 0)
+        val rest = frames.last()
+        val done = frames.after(change, 200)
+        assertTrue(
+            "200 ms in, the new page is drawn as at rest",
+            done.getRGB(0, 0, done.width, done.height, null, 0, done.width)
+                .contentEquals(rest.getRGB(0, 0, rest.width, rest.height, null, 0, rest.width)),
+        )
     }
 
     @Test
@@ -145,13 +168,13 @@ class TabChangeAnimationTest {
         assertTrue("before, the + is the accent", colorDistance(before.plus(), Nivy.toArgb()) < Clear)
         assertTrue("after, the + is Accounts' green", colorDistance(after.plus(), green) < Clear)
         assertTrue("after, the icon is green", colorDistance(after.icon().ink, green) < Clear)
-        val fading = frames.after(change, 80)
+        val fading = frames.after(change, 60)
         assertTrue(
-            "80 ms in, the + is between its colors: ${fading.plus().hex()}",
+            "60 ms in, the + is between its colors: ${fading.plus().hex()}",
             colorDistance(fading.plus(), Nivy.toArgb()) > Clear && colorDistance(fading.plus(), green) > Clear,
         )
         assertTrue(
-            "80 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
+            "60 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
             colorDistance(fading.icon().ink, grey) > Clear && colorDistance(fading.icon().ink, green) > Clear,
         )
         val popped = (1..PopFrames).maxOf { frames.after(change, it * FrameMillis).icon().width }

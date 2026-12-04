@@ -326,6 +326,68 @@ class TransactionsViewModelTest {
     }
 
     @Test
+    fun `back on the screen after the month changed elsewhere, what it holds isn't the month's`() {
+        // given
+        viewModel.start(bankPage)
+        viewModel.runTest { contentPeriod shouldBe TimePeriod(month = November, year = 2026) }
+        val states = mutableListOf<TransactionsState>()
+
+        // when
+        periodState.select(TimePeriod(month = December, year = 2026))
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { viewModel.start(bankPage) },
+        ) {
+            // then
+            contentPeriod shouldBe TimePeriod(month = December, year = 2026)
+        }
+        states.first().contentPeriod shouldBe null
+    }
+
+    @Test
+    fun `back on the screen in the same month, what it holds is still the month's`() {
+        // given
+        viewModel.start(bankPage)
+        viewModel.runTest { contentPeriod shouldBe TimePeriod(month = November, year = 2026) }
+        val states = mutableListOf<TransactionsState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { viewModel.start(bankPage) },
+        ) {
+            // then
+            contentPeriod shouldBe TimePeriod(month = November, year = 2026)
+        }
+        states.forEach { it.contentPeriod shouldBe TimePeriod(month = November, year = 2026) }
+    }
+
+    @Test
+    fun `another page in the same month isn't whole until it's loaded`() {
+        // given: the dollars' balance comes once this completes
+        val dollarsBalance = CompletableDeferred<Unit>()
+        coEvery { accountBalanceUseCase.balance(dollars, any()) } coAnswers {
+            dollarsBalance.await()
+            AccountBalanceDetails(firstArg(), BigDecimal(120))
+        }
+        viewModel.start(bankPage)
+        viewModel.runTest { contentPeriod shouldBe TimePeriod(month = November, year = 2026) }
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = { viewModel.start(TransactionsScreen(accountId = dollars.id.value)) },
+        ) {
+            // then
+            contentPeriod shouldBe null
+        }
+        runComposeTest(present = { viewModel.uiState() }, actions = { dollarsBalance.complete(Unit) }) {
+            contentPeriod shouldBe TimePeriod(month = November, year = 2026)
+            account shouldBe dollars
+        }
+    }
+
+    @Test
     fun `a period chosen for a page is the one the app's screens show`() {
         // given
         viewModel.start(bankPage)

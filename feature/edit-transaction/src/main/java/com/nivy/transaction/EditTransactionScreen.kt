@@ -1,8 +1,10 @@
 package com.nivy.transaction
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -16,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +28,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -33,6 +37,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.domain.RootScreen
 import com.nivy.navigation.EditPlannedScreen
@@ -97,6 +103,7 @@ internal fun BoxWithConstraintsScope.UI(
 
     // This is to scroll the column to the customExchangeCard composable when it is shown
     var customExchangeRatePosition by remember { mutableFloatStateOf(0F) }
+    val rateCardGap = with(LocalDensity.current) { RateCardGap.toPx() }
     LaunchedEffect(key1 = state.customExchangeRateState.showCard) {
         val scrollInt =
             if (state.customExchangeRateState.showCard) customExchangeRatePosition.roundToInt() else 0
@@ -148,8 +155,8 @@ internal fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(32.dp))
 
-        if (state.dueDate != null) {
-            PlannedDueDate(dueDate = state.dueDate) { onEvent(EditTransactionViewEvent.OnDueDateChanged(it)) }
+        Fold(value = state.dueDate, loaded = state.loaded) { dueDate ->
+            PlannedDueDate(dueDate = dueDate) { onEvent(EditTransactionViewEvent.OnDueDateChanged(it)) }
 
             Spacer(Modifier.height(12.dp))
         }
@@ -167,45 +174,47 @@ internal fun BoxWithConstraintsScope.UI(
             onEditTime = { onEvent(EditTransactionViewEvent.OnChangeTime) },
         )
 
-        if (state.creditCards.isNotEmpty()) {
+        Fold(value = state.creditCards.ifEmpty { null }, loaded = state.loaded) { cards ->
             Spacer(Modifier.height(12.dp))
 
             CardChoice(
-                cards = state.creditCards,
+                cards = cards,
                 selected = state.creditCard,
                 onSelect = { onEvent(EditTransactionViewEvent.OnCreditCardChanged(it)) },
                 coveredBottom = { bottomSheetHeight },
             )
         }
 
-        if (state.chargeDate != null) {
+        Fold(value = state.chargeDate, loaded = state.loaded) { chargeDate ->
             Spacer(Modifier.height(8.dp))
 
             ChargeDate(
-                chargeDate = state.chargeDate,
+                chargeDate = chargeDate,
                 canMoveEarlier = state.canMoveChargeEarlier,
                 onMove = { onEvent(EditTransactionViewEvent.OnMoveCharge(it)) },
             )
         }
 
-        if (state.showsRateCard) {
-            Spacer(Modifier.height(12.dp))
+        Fold(
+            visible = state.showsRateCard,
+            loaded = state.loaded,
+            // How far down the card is, under the gap above it.
+            modifier = Modifier.onGloballyPositioned { coordinates ->
+                customExchangeRatePosition = (coordinates.positionInParent().y + rateCardGap) * 0.3f
+            },
+        ) {
+            Spacer(Modifier.height(RateCardGap))
 
-            TransferRateCard(
-                state = state,
-                onEvent = onEvent,
-                onEditRate = { open.exchangeRate = true },
-                onPositionChange = { customExchangeRatePosition = it },
-            )
+            TransferRateCard(state = state, onEvent = onEvent, onEditRate = { open.exchangeRate = true })
         }
 
-        if (state.canBecomePlanned) {
+        Fold(visible = state.canBecomePlanned, loaded = state.loaded) {
             Spacer(Modifier.height(12.dp))
 
             PlanItButton(state = state, title = { titleTextFieldValue.text })
         }
 
-        if (state.repeatable) {
+        Fold(visible = state.repeatable, loaded = state.loaded) {
             Spacer(Modifier.height(12.dp))
 
             RepeatButton(screen = screen, state = state, title = { titleTextFieldValue.text })
@@ -300,13 +309,12 @@ private fun PlannedDueDate(dueDate: Instant, onChange: (LocalDateTime) -> Unit) 
     }
 }
 
-/** A transfer's rate between its accounts' currencies; [onPositionChange] gets how far down the card is. */
+/** A transfer's rate between its accounts' currencies. */
 @Composable
 private fun TransferRateCard(
     state: EditTransactionViewState,
     onEvent: (EditTransactionViewEvent) -> Unit,
     onEditRate: () -> Unit,
-    onPositionChange: (Float) -> Unit,
 ) {
     CustomExchangeRateCard(
         fromCurrencyCode = state.currency,
@@ -316,11 +324,38 @@ private fun TransferRateCard(
             // Set exchangeRate to null to reset
             onEvent(EditTransactionViewEvent.UpdateExchangeRate(null))
         },
-        modifier = Modifier.onGloballyPositioned { coordinates ->
-            onPositionChange(coordinates.positionInParent().y * 0.3f)
-        },
         onClick = onEditRate,
     )
+}
+
+// The space above a transfer's rate card.
+private val RateCardGap = 12.dp
+
+// A block that comes and goes with what the transaction is, with the space that goes with it: once
+// the editor is [loaded] it opens and closes in place, what's under it following; before, as the
+// transaction is read, it's drawn at once, a new block each time it comes or goes.
+@Composable
+private fun Fold(
+    visible: Boolean,
+    loaded: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    key(if (loaded) null else visible) {
+        AnimatedVisibility(visible = visible, modifier = modifier, enter = openInPlace(), exit = closeInPlace()) {
+            Column(content = content)
+        }
+    }
+}
+
+// A block for a [value] that can be absent: while it closes, it's drawn with the last value it had.
+@Composable
+private fun <T : Any> Fold(value: T?, loaded: Boolean, content: @Composable ColumnScope.(T) -> Unit) {
+    val last = remember { mutableStateOf(value) }
+    if (value != null) last.value = value
+    Fold(visible = value != null, loaded = loaded) {
+        last.value?.let { content(it) }
+    }
 }
 
 /** Turns the new transaction into a planned payment, with what's entered so far. */

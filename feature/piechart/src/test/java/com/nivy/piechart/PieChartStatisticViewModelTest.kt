@@ -84,9 +84,10 @@ class PieChartStatisticViewModelTest {
         coEvery { pieChartByAccount() } returns false
         coEvery { setPieChartByAccount(any()) } just Runs
     }
+    private val periodState = PeriodState(FixedTime)
     private val viewModel = PieChartStatisticViewModel(
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
-        periodState = PeriodState(FixedTime),
+        periodState = periodState,
         pieChartUseCase = pieChartUseCase,
         appPreferences = appPreferences,
         timeProvider = FixedTime,
@@ -243,6 +244,77 @@ class PieChartStatisticViewModelTest {
         }
     }
 
+    @Test
+    fun `opened again after the month changed, what it holds isn't the month's`() {
+        // given
+        viewModel.runTest(events = listOf(start)) { contentPeriod shouldBe November }
+        val states = mutableListOf<PieChartStatisticState>()
+
+        // when
+        periodState.select(December)
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { viewModel.onEvent(start) },
+        ) {
+            // then
+            contentPeriod shouldBe December
+        }
+        states.first().contentPeriod shouldBe null
+    }
+
+    @Test
+    fun `opened for income after expenses, the chart isn't whole until it's loaded`() {
+        // given: the income's chart comes once this completes
+        val income = CompletableDeferred<Unit>()
+        coEvery {
+            pieChartUseCase.pieChart(any(), any(), TransactionType.INCOME, any(), any(), any(), any())
+        } coAnswers {
+            income.await()
+            byCategory
+        }
+        viewModel.runTest(events = listOf(start)) { contentPeriod shouldBe November }
+
+        // when
+        val incomePage = PieChartStatisticEvent.OnStart(PieChartStatisticScreen(type = TransactionType.INCOME))
+        viewModel.runTest(events = listOf(incomePage)) {
+            // then
+            contentPeriod shouldBe null
+        }
+        runComposeTest(present = { viewModel.uiState() }, actions = { income.complete(Unit) }) {
+            contentPeriod shouldBe November
+            totalAmount shouldBe byCategory.totalAmount
+        }
+    }
+
+    @Test
+    fun `a month picked changes label and content together`() {
+        // given: each month's total is its number, December's coming once this completes
+        val december = CompletableDeferred<Unit>()
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            val month = secondArg<FromToTimeRange>().from!!.atZone(ZoneId.of("UTC")).monthValue
+            if (month == 12) december.await()
+            PieChartData(totalAmount = month.toDouble(), categoryAmounts = persistentListOf())
+        }
+        viewModel.runTest(events = listOf(start)) { contentPeriod shouldBe November }
+        val states = mutableListOf<PieChartStatisticState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(PieChartStatisticEvent.OnSelectNextMonth)
+                december.complete(Unit)
+            },
+        ) {
+            // then
+            contentPeriod shouldBe December
+        }
+        states.forEach { state ->
+            state.totalAmount shouldBe (if (state.period == December) 12.0 else 11.0)
+            if (state.contentPeriod != null) state.contentPeriod shouldBe state.period
+        }
+    }
+
     private val start = PieChartStatisticEvent.OnStart(PieChartStatisticScreen(type = TransactionType.EXPENSE))
     private val card = account(AccountId(UUID.randomUUID())).copy(name = NotBlankTrimmedString.unsafe("Card"))
 
@@ -312,6 +384,9 @@ class PieChartStatisticViewModelTest {
     )
 
     private companion object {
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
+        val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
+
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
     }

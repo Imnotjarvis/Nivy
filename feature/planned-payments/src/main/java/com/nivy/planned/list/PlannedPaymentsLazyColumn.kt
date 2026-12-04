@@ -31,6 +31,7 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.appearTween
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.absoluteValue
@@ -64,8 +65,10 @@ internal fun PlannedPaymentsLazyColumn(
             .navigationBarsPadding(),
         state = listState
     ) {
-        item {
-            header()
+        item(key = "header") {
+            Animated {
+                header()
+            }
         }
 
         plannedPaymentItems(
@@ -109,74 +112,98 @@ private fun LazyListScope.plannedPaymentItems(
     setRecurringExpanded: (Boolean) -> Unit,
 ) {
     if (oneTime.isNotEmpty()) {
-        item {
-            SectionDivider(
-                expanded = oneTimeExpanded,
-                setExpanded = setOneTimeExpanded,
-                title = stringResource(R.string.one_time_payments),
-                titleColor = MaterialTheme.colorScheme.onSurface,
-                baseCurrency = currency,
-                income = oneTimeIncome,
-                expenses = oneTimeExpenses.absoluteValue
-            )
+        item(key = "one_time_section") {
+            Animated {
+                SectionDivider(
+                    expanded = oneTimeExpanded,
+                    setExpanded = setOneTimeExpanded,
+                    title = stringResource(R.string.one_time_payments),
+                    titleColor = MaterialTheme.colorScheme.onSurface,
+                    baseCurrency = currency,
+                    income = oneTimeIncome,
+                    expenses = oneTimeExpenses.absoluteValue
+                )
+            }
         }
 
         if (oneTimeExpanded) {
             itemsIndexed(oneTime, key = { _, item -> item.id.value }) { _, item ->
-                PlannedPaymentCard(
-                    baseCurrency = currency,
-                    categories = categories,
-                    accounts = accounts,
-                    plannedPayment = item,
-                ) { plannedPaymentRule ->
-                    onPlannedPaymentClick(
-                        nav = nav,
-                        rule = plannedPaymentRule
-                    )
+                Animated {
+                    PlannedPaymentCard(
+                        baseCurrency = currency,
+                        categories = categories,
+                        accounts = accounts,
+                        plannedPayment = item,
+                    ) { plannedPaymentRule ->
+                        onPlannedPaymentClick(
+                            nav = nav,
+                            rule = plannedPaymentRule
+                        )
+                    }
                 }
             }
         }
     }
 
     if (recurring.isNotEmpty()) {
-        item {
-            SectionDivider(
-                expanded = recurringExpanded,
-                setExpanded = setRecurringExpanded,
-                title = stringResource(R.string.recurring_payments),
-                titleColor = MaterialTheme.colorScheme.onSurface,
-                baseCurrency = currency,
-                income = recurringIncome,
-                expenses = recurringExpenses.absoluteValue
-            )
+        item(key = "recurring_section") {
+            Animated {
+                SectionDivider(
+                    expanded = recurringExpanded,
+                    setExpanded = setRecurringExpanded,
+                    title = stringResource(R.string.recurring_payments),
+                    titleColor = MaterialTheme.colorScheme.onSurface,
+                    baseCurrency = currency,
+                    income = recurringIncome,
+                    expenses = recurringExpenses.absoluteValue
+                )
+            }
         }
 
         if (recurringExpanded) {
             itemsIndexed(recurring, key = { _, item -> item.id.value }) { _, item ->
-                PlannedPaymentCard(
-                    baseCurrency = currency,
-                    categories = categories,
-                    accounts = accounts,
-                    plannedPayment = item,
-                ) { plannedPaymentRule ->
-                    onPlannedPaymentClick(
-                        nav = nav,
-                        rule = plannedPaymentRule
-                    )
+                Animated {
+                    PlannedPaymentCard(
+                        baseCurrency = currency,
+                        categories = categories,
+                        accounts = accounts,
+                        plannedPayment = item,
+                    ) { plannedPaymentRule ->
+                        onPlannedPaymentClick(
+                            nav = nav,
+                            rule = plannedPaymentRule
+                        )
+                    }
                 }
             }
         }
     }
 
     if (oneTime.isEmpty() && recurring.isEmpty()) {
-        item {
-            NoPlannedPaymentsEmptyState()
+        item(key = "empty_state") {
+            Animated {
+                NoPlannedPaymentsEmptyState()
+            }
         }
     }
 
-    item {
-        // last spacer - scroll hack
-        Spacer(Modifier.height(150.dp))
+    item(key = "last_item_spacer") {
+        Animated {
+            // last spacer - scroll hack
+            Spacer(Modifier.height(150.dp))
+        }
+    }
+}
+
+// [content], fading in as its item is added, fading out as it's removed and sliding to its new place
+// when what's above it changes. In a column, as the list lays out an item's own children: a
+// section's header and a card are each a spacer, then what's under it.
+@Composable
+private fun LazyItemScope.Animated(content: @Composable () -> Unit) {
+    Column(
+        Modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
+    ) {
+        content()
     }
 }
 

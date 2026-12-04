@@ -40,7 +40,7 @@ import kotlin.math.abs
 /**
  * The period's money added up, under its switcher, its title folding it: on an account's page what
  * came in and what went out, each line's end with what it came to; on a category's, its one line
- * over the period before's, as the net worth screen's pace.
+ * over the period before's, as the net worth screen's pace. [onFoldingChange] as [ChartPanel]'s.
  */
 @Composable
 internal fun PeriodChartPanel(
@@ -50,6 +50,7 @@ internal fun PeriodChartPanel(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onFoldingChange: (Boolean) -> Unit = {},
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val green = incomeGreen(panel)
@@ -67,6 +68,7 @@ internal fun PeriodChartPanel(
             },
             expanded = expanded,
             onExpandedChange = onExpandedChange,
+            onFoldingChange = onFoldingChange,
         ) {
             AddedUpLines(chart, lines = listOf(income to green, expenses to red), currency = currency)
             AxisLabels(chartAxis(chart))
@@ -103,6 +105,7 @@ internal fun PeriodChartPanel(
             },
             expanded = expanded,
             onExpandedChange = onExpandedChange,
+            onFoldingChange = onFoldingChange,
         ) {
             AddedUpLines(chart, lines = listOf(line to color), currency = null)
             AxisLabels(chartAxis(chart))

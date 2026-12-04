@@ -1,7 +1,9 @@
 package com.nivy.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -14,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +35,8 @@ import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.deleteRed
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.typography.numberLabelMedium
@@ -66,6 +71,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
             viewModel.onEvent(SettingsEvent.SwitchTheme)
         },
         lockApp = uiState.lockApp,
+        loaded = uiState.loaded,
         lockDelay = uiState.lockDelay,
         showNotifications = uiState.showNotifications,
         hideCurrentBalance = uiState.hideCurrentBalance,
@@ -137,6 +143,7 @@ internal fun BoxWithConstraintsScope.UI(
     onSwitchTheme: () -> Unit,
     lockApp: Boolean,
     onSetCurrency: (String) -> Unit,
+    loaded: Boolean = true,
     lockDelay: AppLockDelay = AppLockDelay.Default,
     startDateOfMonth: Int = 1,
     dateFormat: DateDisplayFormat = DateDisplayFormat.Default,
@@ -308,16 +315,22 @@ internal fun BoxWithConstraintsScope.UI(
                 iconSize = 54.dp
             )
 
-            if (lockApp) {
-                Spacer(Modifier.height(12.dp))
+            // Once the settings are [loaded], switching Lock app opens and closes the row in place, the
+            // rest following; before, as they're read, it's drawn at once.
+            key(if (loaded) null else lockApp) {
+                AnimatedVisibility(visible = lockApp, enter = openInPlace(), exit = closeInPlace()) {
+                    Column {
+                        Spacer(Modifier.height(12.dp))
 
-                SettingsValueRow(
-                    icon = R.drawable.ic_vue_main_timer,
-                    label = stringResource(R.string.lock_after_leaving),
-                    value = lockDelay.label(),
-                    iconSize = 28.dp
-                ) {
-                    chooseLockDelayVisible = true
+                        SettingsValueRow(
+                            icon = R.drawable.ic_vue_main_timer,
+                            label = stringResource(R.string.lock_after_leaving),
+                            value = lockDelay.label(),
+                            iconSize = 28.dp
+                        ) {
+                            chooseLockDelayVisible = true
+                        }
+                    }
                 }
             }
 

@@ -40,8 +40,9 @@ import kotlin.math.abs
  * isn't, until the new month's content is all there; then the figures in the header's cards, a
  * category's under its name, the chart and the history change by a fade through, sliding the way
  * time goes: a later month comes in from the end, an earlier one from the start. An account's balance
- * stays as it is. The same month's content changes where it is. Measured on frames 20 ms apart, the
- * state changing once the first frame is drawn.
+ * stays as it is. The same month's content changes where it is. Content left from another month or
+ * another page, which the state says isn't whole, is replaced at once, its rows too. Measured on
+ * frames 20 ms apart, the state changing once the first frame is drawn.
  */
 class PeriodChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -83,7 +84,7 @@ class PeriodChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
         assertTrue("the account's balance stays as it is", frames.all { it.same(frames.first(), balance) })
     }
 
@@ -118,7 +119,7 @@ class PeriodChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -136,11 +137,11 @@ class PeriodChangeTest {
         val change = frames.indexOfFirst { frame -> figures.any { y -> !frame.same(old, y..y) } }
         assertTrue("the figures change", change > 0)
         val row = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().last()
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.figureInk(figures) / rest.figureInk(figures)
         val rowComing = arriving.ink(row) / rest.ink(row)
         assertTrue(
-            "160 ms in, the history's row is as visible as the figures: %.2f, %.2f".format(rowComing, coming),
+            "100 ms in, the history's row is as visible as the figures: %.2f, %.2f".format(rowComing, coming),
             abs(rowComing - coming) < Alike,
         )
     }
@@ -160,9 +161,9 @@ class PeriodChangeTest {
         val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
             .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
         assertTrue("the row is removed", change > 0)
-        val removing = frames.after(change, 100)
+        val removing = frames.after(change, 80)
         val shown = removing.ink(row) / settled.ink(row)
-        assertTrue("100 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
+        assertTrue("80 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
     }
 
     @Test
@@ -186,9 +187,60 @@ class PeriodChangeTest {
         assertTrue("300 ms in, the page is drawn as at rest", frames.after(change, 300).same(rest, 0 until rest.height))
     }
 
+    @Test
+    fun `another month's content, left from before, is replaced at once`() {
+        // given
+        val left = Earlier.copy(period = PageSample.November, contentPeriod = null)
+        val rest = atRest(PageSample.State)
+
+        // when
+        animate(from = left, to = PageSample.State)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the content changes", change > 0)
+        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
+    @Test
+    fun `another page's rows don't fade as this page's arrive`() {
+        // given
+        val other = PageSample.State.copy(history = OtherHistory)
+        val rest = atRest(other)
+
+        // when
+        animate(to = PageSample.State.copy(contentPeriod = null), then = other)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the rows change", change > 0)
+        val moving = frames.drop(change).indexOfFirst { !it.same(rest, 0 until rest.height) }
+        assertTrue("${moving * FrameMillis} ms after the rows arrive, the page isn't as at rest", moving < 0)
+    }
+
+    @Test
+    fun `back on the same page, a row gone still fades out`() {
+        // given
+        val more = PageSample.State.copy(history = (PageSample.State.history + EarlyBus).toImmutableList())
+        val settled = atRest(more)
+        val rest = atRest(PageSample.State)
+        val row = (0 until rest.height).filter { y -> !settled.same(rest, y..y) }.runs().last()
+
+        // when
+        animate(to = more, then = PageSample.State)
+
+        // then
+        val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
+            .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
+        assertTrue("the row is removed", change > 0)
+        val removing = frames.after(change, 80)
+        val shown = removing.ink(row) / settled.ink(row)
+        assertTrue("80 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
+    }
+
     // What a month change has in common, checked against [rest], [label] the switcher's label: the
     // figures in the cards fade out, the new month comes in to its place. Returns where the new
-    // content starts on its first row that changed, 160 ms in and at rest.
+    // content starts on its first row that changed, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val figures = (0 until label.first).filter { y -> !old.same(rest, y..y) }
@@ -197,9 +249,9 @@ class PeriodChangeTest {
         val fading = frames.after(change, 40).figureInk(figures) / old.figureInk(figures)
         assertTrue("40 ms in, the figures are fading: %.2f".format(fading), fading in Partly)
         val content = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(content) / rest.ink(content)
-        assertTrue("160 ms in, the new content is coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new content is coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
         val row = content.middle()
@@ -294,7 +346,7 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
-// How long a month change is given to settle, in ms: it's done in about a third of a second.
+// How long a month change is given to settle, in ms: it's done in about a fifth of a second.
 private const val SettleMillis = 500
 
 // The months either side of the sample's, with their own figures and history: December's ahead of
@@ -359,6 +411,34 @@ private val Bus = TransactionHistoryEntry(
         title = "Bus",
         id = UUID(0, 5),
     )
+)
+
+// A bus ticket on November's 24th, before the coffee: the day's total is left as it is, so only the
+// row changes.
+private val EarlyBus = TransactionHistoryEntry(
+    previewTransaction(
+        type = TransactionType.EXPENSE,
+        account = PageSample.Bank,
+        amount = 2.5,
+        time = Instant.parse("2026-11-24T07:00:00Z"),
+        title = "Bus",
+        id = UUID(0, 6),
+    )
+)
+
+// Another page's November: a taxi on the 20th.
+private val OtherHistory = persistentListOf(
+    TransactionHistoryDateDivider(LocalDate.of(2026, 11, 20), income = 0.0, expenses = 18.0),
+    TransactionHistoryEntry(
+        previewTransaction(
+            type = TransactionType.EXPENSE,
+            account = PageSample.Bank,
+            amount = 18.0,
+            time = Instant.parse("2026-11-20T22:00:00Z"),
+            title = "Taxi",
+            id = UUID(0, 7),
+        )
+    ),
 )
 
 // November's history with another coffee the same day.

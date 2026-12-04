@@ -68,7 +68,7 @@ internal object PageSample {
 
 /**
  * What the sample page shows of a period: [contentPeriod]'s content, or a mix while it's null, under
- * [period]'s switcher. Bank's page, or [category]'s with it.
+ * [period]'s switcher. Bank's page, or [category]'s with it, its chart open when [chartExpanded].
  */
 internal data class PageState(
     val period: TimePeriod,
@@ -79,6 +79,7 @@ internal data class PageState(
     val contentPeriod: TimePeriod? = period,
     val balance: Double = 2_419.5,
     val category: Category? = null,
+    val chartExpanded: Boolean = false,
 )
 
 /** Bank's page, or the category's, showing [state]. */
@@ -115,7 +116,7 @@ internal fun BoxWithConstraintsScope.SamplePage(state: PageState) {
         deleteModal1Visible = false,
         onDeleteModal1Visible = {},
         periodChart = state.periodChart,
-        periodChartExpanded = false,
+        periodChartExpanded = state.chartExpanded,
         onChoosePeriodModal = {},
     )
 }

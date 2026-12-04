@@ -48,6 +48,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import io.kotest.matchers.shouldBe
@@ -581,6 +582,37 @@ class EditTransactionViewModelTest {
 
         viewModel.runTest {
             canSave shouldBe false
+        }
+    }
+
+    @Test
+    fun `the editor is loaded once its transaction is shown`() {
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = { viewModel.start(newTransaction(TransactionType.EXPENSE, wallet)) },
+        ) {
+            loaded shouldBe true
+        }
+    }
+
+    @Test
+    fun `opened again, the editor isn't loaded until the next transaction is shown`() {
+        // given: the view model is the same one each time the editor opens, still holding the last transaction
+        viewModel.start(newTransaction(TransactionType.EXPENSE, wallet))
+        val accounts = CompletableDeferred<Unit>()
+        coEvery { accountRepository.findAll() } coAnswers {
+            accounts.await()
+            persistentListOf(bank, wallet, dollars, amexAccount)
+        }
+
+        // then: neither before the next one is asked for
+        viewModel.runTest { loaded shouldBe false }
+        // nor while it's read
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = { viewModel.start(newTransaction(TransactionType.TRANSFER, bank)) },
+        ) {
+            loaded shouldBe false
         }
     }
 

@@ -30,6 +30,8 @@ const val AllMonthsAtMost = 60
  */
 @Immutable
 data class TrendsDetail(
+    // The range the trends were computed for.
+    val range: TrendsRange,
     val months: ImmutableList<MonthTrend>,
     // The net worth for the next months, at the range's pace.
     // What each account held at each month's end, the largest first, then the others together.

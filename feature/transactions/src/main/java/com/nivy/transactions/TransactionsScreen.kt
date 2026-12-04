@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyListState
@@ -288,9 +289,11 @@ internal fun BoxWithConstraintsScope.UI(
 
     // What the page shows of a month is the last of it that was whole: while another month's content
     // is on its way, the one before stays, then fades through to it, sliding the way time goes. The
-    // same month loading again changes where it is. Before any was whole, it's what there is.
+    // same month loading again changes where it is. Before any was whole, it's what there is, and the
+    // first whole content takes its place at once.
     val content = PeriodContent(
         period = contentPeriod ?: period,
+        contentPeriod = contentPeriod,
         balance = balance,
         income = income,
         expenses = expenses,
@@ -307,10 +310,14 @@ internal fun BoxWithConstraintsScope.UI(
     if (contentPeriod != null) whole = content
     val month = rememberFadeThrough(
         target = whole,
-        contentKey = { it.period },
+        contentKey = { it.contentPeriod },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
     val shown = month.shown
+    // While the chart folds or opens, the rows under it hold still and follow its edge: sliding on
+    // their own, they'd trail behind it.
+    var chartFolding by remember { mutableStateOf(false) }
+    val rowsAnimated = rowsAnimated(whole = contentPeriod != null, changing = month.changing, folding = chartFolding)
 
     val swipeListenerState = rememberSwipeListenerState()
     Column(
@@ -497,6 +504,7 @@ internal fun BoxWithConstraintsScope.UI(
                         currency = currency,
                         expanded = periodChartExpanded,
                         onExpandedChange = setPeriodChartExpanded,
+                        onFoldingChange = { chartFolding = it },
                     )
                 }
             }
@@ -541,8 +549,7 @@ internal fun BoxWithConstraintsScope.UI(
                 emptyStateText = emptyStateText,
                 shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
                 compact = compactTransactions,
-                // The month's change moves the rows with its figures, not one by one.
-                animated = !month.changing,
+                animated = rowsAnimated,
                 itemModifier = month.modifier,
             )
         }
@@ -601,13 +608,30 @@ internal fun BoxWithConstraintsScope.UI(
     )
 }
 
+// Whether the rows move on their own: not while a month's change moves them with its figures or the
+// chart's fold with its edge, nor unless the content was [whole] before it changed too, so that
+// what's left from another month or another page is replaced, not faded out row by row. A lazy list
+// fades a row in by whether it animates in the frame it's added, and out by whether it did the last
+// time it was drawn, so they're animated from the frame after whole content is drawn.
+@Composable
+private fun rowsAnimated(whole: Boolean, changing: Boolean, folding: Boolean): Boolean {
+    var wasWhole by remember { mutableStateOf(false) }
+    LaunchedEffect(whole) {
+        withFrameNanos {}
+        wasWhole = whole
+    }
+    return whole && wasWhole && !changing && !folding
+}
+
 /**
- * What the page shows of a [period]: what changes with the month. A category's [balance], or the
+ * What the page shows of a [period]: what changes with the month. [contentPeriod] is the [period]
+ * when this is all of its content, null while it isn't whole. A category's [balance], or the
  * unspecified one's, is the month's too; an account's isn't, and is drawn from the latest state.
  */
 @Immutable
 internal data class PeriodContent(
     val period: TimePeriod,
+    val contentPeriod: TimePeriod?,
     val balance: Double,
     val income: Double,
     val expenses: Double,
