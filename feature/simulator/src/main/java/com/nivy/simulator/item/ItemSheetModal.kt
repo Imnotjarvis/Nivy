@@ -42,15 +42,14 @@ import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.SimulatorEvent
-import com.nivy.simulator.amount
 import com.nivy.simulator.monthName
 import com.nivy.simulator.monthYear
-import com.nivy.simulator.pressureName
 import com.nivy.simulator.ratePercent
 import com.nivy.simulator.sharePercent
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.components.SegmentedButton
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
@@ -60,6 +59,8 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAmount
 import java.time.YearMonth
 import java.util.UUID
 import kotlin.math.abs
@@ -149,15 +150,18 @@ private fun ColumnScope.SheetContent(
     Spacer(Modifier.height(32.dp))
     ModalTitle(stringResource(if (draft.id == null) R.string.simulator_add else R.string.simulator_edit_title))
     Spacer(Modifier.height(24.dp))
-    Track(
-        labels = listOf(R.string.simulator_once, R.string.simulator_repeating, R.string.simulator_financing),
+    SegmentedTrack(
+        labels = listOf(R.string.simulator_once, R.string.simulator_repeating, R.string.simulator_financing)
+            .map { stringResource(it) },
         selected = draft.type.ordinal,
+        modifier = Modifier.padding(horizontal = 24.dp),
     ) { change(draft.copy(type = ItemType.entries[it])) }
     if (draft.type != ItemType.Financing) {
         Spacer(Modifier.height(12.dp))
-        Track(
-            labels = listOf(R.string.simulator_money_out, R.string.simulator_money_in),
+        SegmentedTrack(
+            labels = listOf(R.string.simulator_money_out, R.string.simulator_money_in).map { stringResource(it) },
             selected = if (draft.income) 1 else 0,
+            modifier = Modifier.padding(horizontal = 24.dp),
         ) { change(draft.copy(income = it == 1)) }
     }
     Spacer(Modifier.height(24.dp))
@@ -165,13 +169,13 @@ private fun ColumnScope.SheetContent(
     Spacer(Modifier.height(16.dp))
     when (draft.type) {
         ItemType.Once -> Fields {
-            FieldRow(stringResource(R.string.simulator_amount), money(draft.amount, currency), first = true) {
+            FieldRow(stringResource(R.string.simulator_amount), amountAndCode(draft.amount, currency), first = true) {
                 open(Field.Amount)
             }
             FieldRow(stringResource(R.string.simulator_when), monthYear(draft.month)) { open(Field.Month) }
         }
         ItemType.Repeating -> Fields {
-            FieldRow(stringResource(R.string.simulator_amount), money(draft.amount, currency), first = true) {
+            FieldRow(stringResource(R.string.simulator_amount), amountAndCode(draft.amount, currency), first = true) {
                 open(Field.Amount)
             }
             FieldRow(stringResource(R.string.simulator_every), everyOption(draft.every)) { open(Field.Every) }
@@ -193,16 +197,16 @@ private fun ColumnScope.SheetContent(
 @Composable
 private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDraft) -> Unit, open: (Field) -> Unit) {
     Fields {
-        FieldRow(stringResource(R.string.simulator_price), money(draft.price, currency), first = true) {
+        FieldRow(stringResource(R.string.simulator_price), amountAndCode(draft.price, currency), first = true) {
             open(Field.Price)
         }
         FieldRow(stringResource(R.string.simulator_when), monthYear(draft.month)) { open(Field.Month) }
-        FieldRow(stringResource(R.string.simulator_down_payment), money(draft.downPayment, currency)) {
+        FieldRow(stringResource(R.string.simulator_down_payment), amountAndCode(draft.downPayment, currency)) {
             open(Field.DownPayment)
         }
         FieldRow(
             label = stringResource(R.string.simulator_borrowed),
-            value = money(draft.borrowed.coerceAtLeast(0.0), currency),
+            value = amountAndCode(draft.borrowed.coerceAtLeast(0.0), currency),
             worked = true,
         )
     }
@@ -224,7 +228,7 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
         } else {
             FieldRow(
                 label = stringResource(R.string.simulator_monthly_payment),
-                value = money(payment, currency),
+                value = amountAndCode(payment, currency),
                 note = stringResource(R.string.simulator_monthly_payment_note),
             ) { open(Field.Payment) }
             FieldRow(
@@ -251,17 +255,17 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
     Fields {
         FieldRow(
             label = stringResource(R.string.simulator_costs_at_start),
-            value = money(draft.startCosts, currency),
+            value = amountAndCode(draft.startCosts, currency),
             note = stringResource(R.string.simulator_costs_at_start_note),
             first = true,
         ) { open(Field.StartCosts) }
-        FieldRow(stringResource(R.string.simulator_cost_each_payment), money(draft.paymentCost, currency)) {
+        FieldRow(stringResource(R.string.simulator_cost_each_payment), amountAndCode(draft.paymentCost, currency)) {
             open(Field.PaymentCost)
         }
         FieldRow(
             label = stringResource(R.string.simulator_final_payment),
             value = if (draft.finalPayment > 0) {
-                money(draft.finalPayment, currency)
+                amountAndCode(draft.finalPayment, currency)
             } else {
                 stringResource(R.string.simulator_none_value)
             },
@@ -288,13 +292,15 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
         val month = preview.month
         when {
             financing != null -> {
-                Headline(stringResource(R.string.simulator_a_month, amount(financing.monthly, currency), currency))
+                Headline(
+                    stringResource(R.string.simulator_a_month, formatAmount(financing.monthly, currency), currency)
+                )
                 Line(
                     if (financing.finalPayment > 0) {
                         stringResource(
                             R.string.simulator_payments_then,
                             financing.payments,
-                            amount(financing.finalPayment, currency),
+                            formatAmount(financing.finalPayment, currency),
                             currency,
                             monthYear(draft.month.plusMonths(financing.payments + 1L)),
                         )
@@ -312,12 +318,20 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
                     stringResource(R.string.simulator_taeg_note),
                     financing.effectiveRate?.let { ratePercent(it) } ?: "-",
                 )
-                ResultRow(stringResource(R.string.simulator_interest), null, money(financing.interest, currency))
-                ResultRow(stringResource(R.string.simulator_costs), null, money(financing.costs, currency))
+                ResultRow(
+                    stringResource(R.string.simulator_interest),
+                    null,
+                    amountAndCode(financing.interest, currency),
+                )
+                ResultRow(stringResource(R.string.simulator_costs), null, amountAndCode(financing.costs, currency))
                 ResultRow(
                     stringResource(R.string.simulator_in_all),
-                    stringResource(R.string.simulator_for_borrowed, amount(financing.borrowed, currency), currency),
-                    money(financing.total, currency),
+                    stringResource(
+                        R.string.simulator_for_borrowed,
+                        formatAmount(financing.borrowed, currency),
+                        currency,
+                    ),
+                    amountAndCode(financing.total, currency),
                 )
             }
             draft.type == ItemType.Once && month != null -> {
@@ -335,20 +349,24 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
                     stringResource(
                         if (left >= 0) R.string.simulator_that_month else R.string.simulator_that_month_only
                     ),
-                    money(abs(left), baseCurrency),
+                    amountAndCode(abs(left), baseCurrency),
                 )
             }
             draft.type == ItemType.Once -> Headline(
                 stringResource(
                     R.string.simulator_amount_in,
-                    amount(draft.amount, currency),
+                    formatAmount(draft.amount, currency),
                     currency,
                     monthYear(draft.month),
                 )
             )
             else -> {
                 Headline(
-                    stringResource(R.string.simulator_a_month, amount(draft.amount / draft.every, currency), currency)
+                    stringResource(
+                        R.string.simulator_a_month,
+                        formatAmount(draft.amount / draft.every, currency),
+                        currency,
+                    )
                 )
                 val until = draft.until
                 Line(
@@ -409,26 +427,6 @@ private fun ResultRow(title: String, note: String?, value: String) {
             text = value,
             style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
         )
-    }
-}
-
-// Options in a track, the chosen one filled.
-@Composable
-private fun Track(labels: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 24.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
-            .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(8.dp))
-        labels.forEachIndexed { index, label ->
-            if (index > 0) Spacer(Modifier.width(8.dp))
-            SegmentedButton(label = stringResource(label), selected = index == selected) { onSelect(index) }
-        }
-        Spacer(Modifier.width(8.dp))
     }
 }
 
@@ -522,7 +520,7 @@ private fun BoxWithConstraintsScope.FieldDialogs(
         initialAmount = amountField?.let { draft.valueOf(it) },
         dismiss = close,
         decimalCountMax = if (amountField == Field.Payments) 0 else 2,
-        emptyAmount = if (amountField in Optional) amount(0.0, currency) else null,
+        emptyAmount = if (amountField in Optional) formatAmount(0.0, currency) else null,
         header = {
             Spacer(Modifier.height(24.dp))
             Text(
@@ -766,9 +764,6 @@ private fun RowScope.Pill(label: String, selected: Boolean, enabled: Boolean = t
         ),
     )
 }
-
-// An amount with its currency after it: "420.00 EUR".
-private fun money(value: Double, currency: String): String = "${amount(value, currency)} $currency"
 
 private val AmountFields = setOf(
     Field.Amount, Field.Price, Field.DownPayment, Field.Payments, Field.Rate,

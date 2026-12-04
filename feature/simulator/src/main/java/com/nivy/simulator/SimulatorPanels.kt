@@ -1,6 +1,7 @@
 package com.nivy.simulator
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,10 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -47,10 +45,8 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
@@ -68,9 +64,13 @@ import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.components.SegmentedButton
+import com.nivy.wallet.ui.theme.components.NivySwitch
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
+import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAmount
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -79,27 +79,20 @@ import kotlin.math.roundToInt
 /** The ranges to look ahead over, in a track, the chosen one filled. */
 @Composable
 internal fun RangeTrack(range: SimulatorRange, onSelect: (SimulatorRange) -> Unit) {
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
-            .selectableGroup()
-            .testTag("simulator_range"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(8.dp))
-        SimulatorRange.entries.forEachIndexed { index, option ->
-            if (index > 0) Spacer(Modifier.width(8.dp))
+    SegmentedTrack(
+        labels = SimulatorRange.entries.map { option ->
             val label = when (option) {
                 SimulatorRange.OneYear -> R.string.simulator_range_one_year
                 SimulatorRange.TwoYears -> R.string.simulator_range_two_years
                 SimulatorRange.FiveYears -> R.string.simulator_range_five_years
             }
-            SegmentedButton(label = stringResource(label), selected = option == range) { onSelect(option) }
-        }
-        Spacer(Modifier.width(8.dp))
-    }
+            stringResource(label)
+        },
+        selected = range.ordinal,
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .testTag("simulator_range"),
+    ) { onSelect(SimulatorRange.entries[it]) }
 }
 
 /**
@@ -159,19 +152,19 @@ private fun savingsSummary(projection: Projection, currency: String): String {
     return when {
         change >= 0 -> stringResource(
             R.string.simulator_saving,
-            amount(change, currency),
+            formatAmount(change, currency),
             currency,
             approxAmount(lowest.likely),
         )
         runsOut != null -> stringResource(
             R.string.simulator_runs_out,
-            amount(-change, currency),
+            formatAmount(-change, currency),
             currency,
             monthYear(projection.months[runsOut].month),
         )
         else -> stringResource(
             R.string.simulator_from_savings,
-            amount(-change, currency),
+            formatAmount(-change, currency),
             currency,
             approxAmount(lowest.likely),
             monthYear(lowest.month),
@@ -197,10 +190,10 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
             title = stringResource(R.string.simulator_usual_spending),
             note = stringResource(
                 R.string.simulator_planned_everyday,
-                amount(usual.planned, currency),
-                amount(usual.everyday, currency),
+                formatAmount(usual.planned, currency),
+                formatAmount(usual.everyday, currency),
             ),
-            value = "${amount(usual.spending, currency)} $currency",
+            value = amountAndCode(usual.spending, currency),
             dot = Gray,
         )
         val spending = items.inMonth { it.spentIn(most.month) }
@@ -209,7 +202,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
             InfoRow(
                 title = stringResource(R.string.simulator_what_if),
                 note = titledAmounts(spending, currency),
-                value = "${amount(most.spent, currency)} $currency",
+                value = amountAndCode(most.spent, currency),
                 dot = Orange,
             )
         }
@@ -219,7 +212,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
             InfoRow(
                 title = stringResource(R.string.simulator_more_money_in),
                 note = titledAmounts(received, currency),
-                value = "+${amount(most.received, currency)} $currency",
+                value = "+${amountAndCode(most.received, currency)}",
                 valueColor = incomeGreen(panel),
                 dot = Green,
             )
@@ -229,7 +222,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
         InfoRow(
             title = stringResource(if (change >= 0) R.string.simulator_left else R.string.simulator_from_your_savings),
             note = beforeNote(change, most.changeBefore, currency),
-            value = "${amount(abs(change), currency)} $currency",
+            value = amountAndCode(abs(change), currency),
             dot = if (change >= 0) MaterialTheme.colorScheme.surface else expenseRed(panel),
         )
     }
@@ -239,10 +232,10 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
 @Composable
 @ReadOnlyComposable
 private fun beforeNote(change: Double, before: Double, currency: String): String? = when {
-    amount(change, currency) == amount(before, currency) -> null
-    before >= 0 && change >= 0 -> stringResource(R.string.simulator_without_it, amount(before, currency))
-    before >= 0 -> stringResource(R.string.simulator_saved_without_it, amount(before, currency))
-    else -> stringResource(R.string.simulator_short_without_it, amount(-before, currency))
+    formatAmount(change, currency) == formatAmount(before, currency) -> null
+    before >= 0 && change >= 0 -> stringResource(R.string.simulator_without_it, formatAmount(before, currency))
+    before >= 0 -> stringResource(R.string.simulator_saved_without_it, formatAmount(before, currency))
+    else -> stringResource(R.string.simulator_short_without_it, formatAmount(-before, currency))
 }
 
 // The items that [amountIn] a month, with that amount: what they spend or bring in.
@@ -253,7 +246,9 @@ private fun List<PlanItem>.inMonth(amountIn: (WhatIf) -> Double) =
 @Composable
 @ReadOnlyComposable
 private fun titledAmounts(amounts: List<Pair<String, Double>>, currency: String): String =
-    amounts.map { (title, value) -> stringResource(R.string.simulator_title_amount, title, amount(value, currency)) }
+    amounts.map { (title, value) ->
+        stringResource(R.string.simulator_title_amount, title, formatAmount(value, currency))
+    }
         .joinToString(", ")
 
 /**
@@ -294,7 +289,8 @@ private fun PressureMeter(usual: Double, added: Double, moneyIn: Double) {
 
 /**
  * The simulation's items: each with what it does and a switch, tapped to change it, and the
- * button that adds one. [noRate] says why the items are left out, when their currency has no rate.
+ * button, labeled [add], that adds one, or makes the first simulation. [noRate] says why the items
+ * are left out, when their currency has no rate.
  */
 @Composable
 internal fun ItemsPanel(
@@ -303,6 +299,7 @@ internal fun ItemsPanel(
     noRate: String?,
     onSwitch: (PlanItem, Boolean) -> Unit,
     onEdit: (PlanItem) -> Unit,
+    @StringRes add: Int,
     onAdd: () -> Unit,
 ) {
     Column(
@@ -336,7 +333,7 @@ internal fun ItemsPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("simulator_add"),
-            text = stringResource(R.string.simulator_add),
+            text = stringResource(add),
             iconStart = R.drawable.ic_plus,
             solidBackground = true,
         ) { onAdd() }
@@ -379,18 +376,7 @@ private fun ItemRow(plan: PlanItem, currency: String, onSwitch: (Boolean) -> Uni
             )
         }
         Spacer(Modifier.width(8.dp))
-        Switch(
-            checked = item.on,
-            onCheckedChange = onSwitch,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = readableTint(Green, White),
-                checkedTrackColor = Green,
-                checkedBorderColor = Green,
-                uncheckedThumbColor = Gray,
-                uncheckedTrackColor = MaterialTheme.colorScheme.surface,
-                uncheckedBorderColor = Gray,
-            ),
-        )
+        NivySwitch(enabled = item.on, onEnabledChange = onSwitch)
     }
 }
 
@@ -528,7 +514,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     InfoRow(
         title = stringResource(R.string.simulator_money_in),
         note = moneyInNote(month, currency),
-        value = "+${amount(usual.moneyIn, currency)} $currency",
+        value = "+${amountAndCode(usual.moneyIn, currency)}",
         valueColor = incomeGreen(panel),
     )
     Spacer(Modifier.height(12.dp))
@@ -536,10 +522,10 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
         title = stringResource(R.string.simulator_usual_spending),
         note = stringResource(
             R.string.simulator_planned_everyday,
-            amount(usual.planned, currency),
-            amount(usual.everyday, currency),
+            formatAmount(usual.planned, currency),
+            formatAmount(usual.everyday, currency),
         ),
-        value = "-${amount(usual.spending, currency)} $currency",
+        value = "-${amountAndCode(usual.spending, currency)}",
         valueColor = expenseRed(panel),
     )
     items.forEach { plan ->
@@ -552,9 +538,9 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
             title = plan.item.title.value,
             note = itemMonthNote(plan.item.kind, month.month),
             value = if (received > 0) {
-                "+${amount(received, currency)} $currency"
+                "+${amountAndCode(received, currency)}"
             } else {
-                "-${amount(spent, currency)} $currency"
+                "-${amountAndCode(spent, currency)}"
             },
             valueColor = if (received > 0) incomeGreen(panel) else expenseRed(panel),
         )
@@ -573,10 +559,10 @@ private fun moneyInNote(month: SimulatedMonth, currency: String): String? {
     val usual = month.usual
     return listOfNotNull(
         usual.plannedIncome.takeIf { it > 0 }?.let {
-            stringResource(R.string.simulator_planned_amount, amount(it, currency))
+            stringResource(R.string.simulator_planned_amount, formatAmount(it, currency))
         },
         usual.income.takeIf { it > 0 }?.let {
-            stringResource(R.string.simulator_as_most_months, amount(it, currency))
+            stringResource(R.string.simulator_as_most_months, formatAmount(it, currency))
         },
     ).joinToString(", ").ifEmpty { null }
 }
@@ -597,7 +583,7 @@ private fun itemMonthNote(kind: SimulationItemKind, month: YearMonth): String? =
             after == 0 && kind.downPayment.value > 0 -> stringResource(R.string.simulator_down_payment_costs)
             after == 0 -> stringResource(R.string.simulator_start_costs_note)
             after <= kind.payments.value -> stringResource(R.string.simulator_payment_of, after, kind.payments.value)
-            else -> stringResource(R.string.simulator_final_payment_note)
+            else -> stringResource(R.string.simulator_final_payment)
         }
     }
 }
@@ -608,28 +594,29 @@ private fun itemMonthNote(kind: SimulationItemKind, month: YearMonth): String? =
 private fun monthNote(month: SimulatedMonth, currency: String): String {
     val change = month.change
     val before = month.changeBefore
-    val same = month.spent <= 0 && month.received <= 0 || amount(change, currency) == amount(before, currency)
+    val same = month.spent <= 0 && month.received <= 0 ||
+        formatAmount(change, currency) == formatAmount(before, currency)
     return when {
-        change >= 0 && same -> stringResource(R.string.simulator_month_left, amount(change, currency), currency)
+        change >= 0 && same -> stringResource(R.string.simulator_month_left, formatAmount(change, currency), currency)
         change >= 0 && before >= 0 ->
             stringResource(
                 R.string.simulator_month_left_without,
-                amount(change, currency),
+                formatAmount(change, currency),
                 currency,
-                amount(before, currency),
+                formatAmount(before, currency),
             )
         change >= 0 -> stringResource(
             R.string.simulator_month_left_short_without,
-            amount(change, currency),
+            formatAmount(change, currency),
             currency,
-            amount(-before, currency),
+            formatAmount(-before, currency),
         )
-        same || before >= 0 -> stringResource(R.string.simulator_month_short, amount(-change, currency), currency)
+        same || before >= 0 -> stringResource(R.string.simulator_month_short, formatAmount(-change, currency), currency)
         else -> stringResource(
             R.string.simulator_month_short_without,
-            amount(-change, currency),
+            formatAmount(-change, currency),
             currency,
-            amount(-before, currency),
+            formatAmount(-before, currency),
         )
     }
 }
@@ -708,7 +695,12 @@ private fun busierNote(projection: Projection, now: Double, currency: String): S
     val most = projection.most.month
     val spending = most.usual.spending + most.spent
     if (low <= 0 || spending <= 0) {
-        return stringResource(R.string.simulator_as_low_as_short, approxAmount(low), currency, amount(now, currency))
+        return stringResource(
+            R.string.simulator_as_low_as_short,
+            approxAmount(low),
+            currency,
+            formatAmount(now, currency),
+        )
     }
     val months = (low / spending).roundToInt()
     val spendingMonths = if (months < 1) {
@@ -721,7 +713,7 @@ private fun busierNote(projection: Projection, now: Double, currency: String): S
         approxAmount(low),
         currency,
         spendingMonths,
-        amount(now, currency),
+        formatAmount(now, currency),
     )
 }
 
@@ -820,7 +812,7 @@ internal fun FinancingTiles(
     val stats = listOfNotNull(
         Stat(
             label = stringResource(R.string.simulator_each_month),
-            value = "${amount(financing.monthly, currency)} $currency",
+            value = amountAndCode(financing.monthly, currency),
             note = pluralStringResource(R.plurals.month_payments, financing.payments, financing.payments),
         ),
         Stat(
@@ -830,8 +822,8 @@ internal fun FinancingTiles(
         ),
         Stat(
             label = stringResource(R.string.simulator_interest_and_costs),
-            value = "${amount(financing.interest + financing.costs, currency)} $currency",
-            note = stringResource(R.string.simulator_on_borrowed, amount(financing.borrowed, currency)),
+            value = amountAndCode(financing.interest + financing.costs, currency),
+            note = stringResource(R.string.simulator_on_borrowed, formatAmount(financing.borrowed, currency)),
         ),
         if (moneyIn != null && moneyIn > 0 && monthlyInBase != null) {
             Stat(

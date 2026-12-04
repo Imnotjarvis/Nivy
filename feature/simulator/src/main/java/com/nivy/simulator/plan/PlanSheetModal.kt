@@ -24,7 +24,6 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.design.system.colors.Gray
 import com.nivy.simulator.SimulatorEvent
-import com.nivy.simulator.amount
 import com.nivy.simulator.monthYear
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
@@ -36,6 +35,7 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
+import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
 import java.time.Instant
 import java.time.YearMonth
@@ -124,7 +124,7 @@ private fun Rules(rules: List<PlannedPaymentRule>, currency: String) {
                 note = schedule(rule),
                 // A recurring one's months, from and to, take a second line.
                 noteLines = 2,
-                value = "${amount(rule.amount.value, currency)} $currency",
+                value = amountAndCode(rule.amount.value, currency),
             )
         }
     }

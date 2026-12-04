@@ -95,10 +95,10 @@ data class ItemDraft(
     fun name(): NotBlankTrimmedString? = NotBlankTrimmedString.from(title).getOrNull()
 
     companion object {
-        /** A new item, money out, falling in [month]: a one-off unless [type] says otherwise. */
-        fun new(month: YearMonth, orderNum: Double, type: ItemType = ItemType.Once) = ItemDraft(
+        /** A new item, money out, falling in [month]: a one-off. */
+        fun new(month: YearMonth, orderNum: Double) = ItemDraft(
             id = null,
-            type = type,
+            type = ItemType.Once,
             title = "",
             income = false,
             amount = 0.0,

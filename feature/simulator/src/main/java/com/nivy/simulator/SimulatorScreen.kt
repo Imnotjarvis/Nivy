@@ -109,6 +109,7 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
     val simulation = state.simulation
     val planned = state.items.any { it.whatIf != null }
     val currency = state.currency
+    val simulationCurrency = simulation?.currency?.code ?: currency
 
     if (ahead != null && ahead.months == null) {
         Spacer(Modifier.height(24.dp))
@@ -126,23 +127,26 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
     }
 
     GroupTitle(stringResource(R.string.simulator_what_if))
-    if (simulation == null) {
-        NoSimulation { onEvent(SimulatorEvent.New) }
+    // Without a simulation the button makes one.
+    val (add, addEvent) = if (simulation == null) {
+        R.string.simulator_new to SimulatorEvent.New
     } else {
-        ItemsPanel(
-            items = state.items,
-            currency = simulation.currency.code,
-            // An item switched on that does nothing: its currency has no rate to the base currency.
-            noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
-                stringResource(R.string.simulator_no_rate, simulation.currency.code, currency)
-            } else {
-                null
-            },
-            onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
-            onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
-            onAdd = { onEvent(SimulatorEvent.AddItem) },
-        )
+        R.string.simulator_add to SimulatorEvent.AddItem
     }
+    ItemsPanel(
+        items = state.items,
+        currency = simulationCurrency,
+        // An item switched on that does nothing: its currency has no rate to the base currency.
+        noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
+            stringResource(R.string.simulator_no_rate, simulationCurrency, currency)
+        } else {
+            null
+        },
+        onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
+        onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
+        add = add,
+        onAdd = { onEvent(addEvent) },
+    )
 
     if (projection != null) {
         if (state.range != SimulatorRange.FiveYears) {
@@ -172,7 +176,7 @@ private fun SimulatorContent(state: SimulatorState, onEvent: (SimulatorEvent) ->
         GroupTitle(plan.item.title.value)
         FinancingTiles(
             financing = financing(kind, 1.0),
-            currency = simulation?.currency?.code ?: currency,
+            currency = simulationCurrency,
             monthlyInBase = (plan.whatIf as? WhatIf.Financed)?.financing?.monthly,
             moneyIn = projection?.most?.month?.let { it.usual.moneyIn + it.received },
         )
@@ -216,33 +220,6 @@ private fun AddAsPlanned(onClick: () -> Unit) {
         iconStart = R.drawable.ic_planned_payments,
         solidBackground = true,
     ) { onClick() }
-}
-
-// Without a simulation: what one is for, and the button that makes one.
-@Composable
-private fun NoSimulation(onNew: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
-            .padding(horizontal = 16.dp, vertical = 20.dp),
-    ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            text = stringResource(R.string.simulator_no_items),
-            style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-        )
-        Spacer(Modifier.height(20.dp))
-        NivyOutlinedButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("simulator_new"),
-            text = stringResource(R.string.simulator_new),
-            iconStart = R.drawable.ic_plus,
-            solidBackground = true,
-        ) { onNew() }
-    }
 }
 
 // Where the savings chart marks a loan paid off: the first financing whose last payment falls

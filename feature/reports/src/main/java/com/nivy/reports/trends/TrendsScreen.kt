@@ -3,22 +3,17 @@ package com.nivy.reports.trends
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,7 +25,7 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.TabHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
-import com.nivy.wallet.ui.theme.components.SegmentedButton
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
 
 /** The main screen's Trends tab: each time it shows, it loads again. */
 @Composable
@@ -99,22 +94,13 @@ internal fun TrendsUi(
 /** The ranges to look back over, in a track, the chosen one filled. */
 @Composable
 private fun RangeChips(range: TrendsRange, onSelect: (TrendsRange) -> Unit) {
-    Row(
+    SegmentedTrack(
+        labels = TrendsRange.entries.map { rangeLabel(it) },
+        selected = range.ordinal,
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
-            .selectableGroup()
             .testTag("trends_range"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(8.dp))
-        TrendsRange.entries.forEachIndexed { index, option ->
-            if (index > 0) Spacer(Modifier.width(8.dp))
-            SegmentedButton(label = rangeLabel(option), selected = option == range) { onSelect(option) }
-        }
-        Spacer(Modifier.width(8.dp))
-    }
+    ) { onSelect(TrendsRange.entries[it]) }
 }
 
 @Composable
