@@ -152,7 +152,11 @@ class HomeViewModel @Inject constructor(
 
         return HomeState(
             period = period,
-            contentPeriod = contentPeriod,
+            // What the view model holds is left from the last time Home showed: since the month
+            // changed elsewhere, it's another month's until this one loads. Read once per composition
+            // is enough: Home's is new each time it appears, and a month picked on Home also clears
+            // the content period here.
+            contentPeriod = contentPeriod?.takeIf { it == periodState.selected },
             baseData = baseData,
             history = history,
             historyLoaded = historyLoaded,

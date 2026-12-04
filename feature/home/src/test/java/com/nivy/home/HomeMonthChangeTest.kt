@@ -43,7 +43,8 @@ import kotlin.math.abs
  * isn't, until the new month's content is all there; then the list below the header changes by a
  * fade through, sliding the way time goes: a later month comes in from the end, an earlier one from
  * the start, its history's rows as visible as its totals. The same month's content changes where it
- * is. Measured on frames 20 ms apart, the state changing once the first frame is drawn.
+ * is. Content left from another month, which the state says isn't whole, is replaced at once.
+ * Measured on frames 20 ms apart, the state changing once the first frame is drawn.
  */
 @OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 class HomeMonthChangeTest {
@@ -136,6 +137,21 @@ class HomeMonthChangeTest {
         assertTrue("the rest of the list is whole", adding.same(rest, 0 until added.first))
     }
 
+    @Test
+    fun `another month's content, left from before, is replaced at once`() {
+        // given
+        val left = January.copy(period = February, contentPeriod = null)
+        val rest = atRest(Later)
+
+        // when
+        animate(from = left, to = Later)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the content changes", change > 0)
+        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
     // What a month change has in common, checked against [rest], [label] the month's label: the
     // totals fade out, the new month comes in to its place, its history's last row as visible as its
     // totals. Returns where the totals start on their middle row, 160 ms in and at rest.
@@ -173,11 +189,11 @@ class HomeMonthChangeTest {
         return rows.first()..rows.last()
     }
 
-    // January, then [to], once the first frame is drawn; then [then], once [to] has settled.
-    private fun animate(to: HomeState, then: HomeState? = null) {
+    // [from], then [to], once the first frame is drawn; then [then], once [to] has settled.
+    private fun animate(from: HomeState = January, to: HomeState, then: HomeState? = null) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             Home {
-                var state by remember { mutableStateOf(January) }
+                var state by remember { mutableStateOf(from) }
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
                     state = to

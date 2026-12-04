@@ -27,8 +27,9 @@ import java.awt.image.BufferedImage
 /**
  * The other split picked, the ring and the cards change by a fade through, the total staying; another
  * month, the total, the ring and the cards do, sliding the way time goes: a later month comes in
- * from the end, an earlier one from the start. A slice tapped changes where it is. Measured on
- * frames 20 ms apart, the state changing once the first frame is drawn.
+ * from the end, an earlier one from the start. A slice tapped changes where it is. A chart left from
+ * another month, which the state says isn't whole, is replaced at once. Measured on frames 20 ms
+ * apart, the state changing once the first frame is drawn.
  */
 class PieChartChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -61,7 +62,12 @@ class PieChartChangeTest {
     @Test
     fun `a later month fades through from the end`() {
         // given
-        val new = PieChartSample.State.copy(period = December, totalAmount = 1_480.0, categoryAmounts = Later)
+        val new = PieChartSample.State.copy(
+            period = December,
+            contentPeriod = December,
+            totalAmount = 1_480.0,
+            categoryAmounts = Later,
+        )
         val rest = atRest(new)
 
         // when
@@ -76,7 +82,12 @@ class PieChartChangeTest {
     @Test
     fun `an earlier month comes from the start`() {
         // given
-        val new = PieChartSample.State.copy(period = October, totalAmount = 1_120.0, categoryAmounts = Earlier)
+        val new = PieChartSample.State.copy(
+            period = October,
+            contentPeriod = October,
+            totalAmount = 1_120.0,
+            categoryAmounts = Earlier,
+        )
         val rest = atRest(new)
 
         // when
@@ -103,6 +114,27 @@ class PieChartChangeTest {
         assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
+    @Test
+    fun `a chart left from another month is replaced at once`() {
+        // given
+        val left = PieChartSample.State.copy(contentPeriod = null)
+        val new = PieChartSample.State.copy(
+            period = December,
+            contentPeriod = December,
+            totalAmount = 1_480.0,
+            categoryAmounts = Later,
+        )
+        val rest = atRest(new)
+
+        // when
+        animate(from = left, to = new)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the content changes", change > 0)
+        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
     // What a month change has in common, checked against [rest]: the total fades out, the new month
     // comes in to its place. Returns where the first card starts on its row 160 ms in.
     private fun changing(rest: BufferedImage): Int {
@@ -120,11 +152,11 @@ class PieChartChangeTest {
         return arriving.cardStart(row = rest.firstCard().middle())
     }
 
-    // The sample, then [to], once the first frame is drawn.
-    private fun animate(to: PieChartStatisticState) {
+    // [from], then [to], once the first frame is drawn.
+    private fun animate(from: PieChartStatisticState = PieChartSample.State, to: PieChartStatisticState) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             PieChart {
-                var state by remember { mutableStateOf(PieChartSample.State) }
+                var state by remember { mutableStateOf(from) }
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
                     state = to

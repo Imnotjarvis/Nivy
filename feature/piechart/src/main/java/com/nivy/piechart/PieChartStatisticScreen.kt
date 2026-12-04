@@ -20,7 +20,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -80,16 +82,20 @@ internal fun BoxWithConstraintsScope.UI(
     val noTransactions = stringResource(R.string.no_transactions)
     val budgetNoExpenses = budgetPage?.let { stringResource(R.string.budget_no_expenses, it.month) }.orEmpty()
     // Another month's total, and another month's or split's ring and cards, take the place of those
-    // shown by a fade through, a month's sliding the way time goes. Both follow the latest state, so
-    // on a month change they run in step; what changes within a month and split changes where it is.
+    // shown by a fade through, a month's sliding the way time goes. Both follow the last state whose
+    // chart was whole, so on a month change they run in step; what changes within a month and split
+    // changes where it is. Before any was whole, it's what there is, and the first whole chart takes
+    // its place at once.
+    var whole by remember { mutableStateOf(state) }
+    if (state.contentPeriod != null) whole = state
     val month = rememberFadeThrough(
-        target = state,
-        contentKey = { it.period },
+        target = whole,
+        contentKey = { it.contentPeriod },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
     val split = rememberFadeThrough(
-        target = state,
-        contentKey = { it.period to it.breakdown },
+        target = whole,
+        contentKey = { it.contentPeriod?.to(it.breakdown) },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
 
