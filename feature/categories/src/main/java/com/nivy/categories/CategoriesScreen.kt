@@ -1,6 +1,7 @@
 package com.nivy.categories
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +38,7 @@ import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.design.system.colors.categoryColor
+import com.nivy.design.system.motion.appearTween
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalSet
 import com.nivy.wallet.ui.theme.modal.ModalTitle
@@ -121,17 +123,26 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         items(state.categories, key = { it.category.id.value }) { categoryData ->
-            CategoryCard(
-                currency = state.baseCurrency,
-                categoryData = categoryData,
-                compactModeEnabled = state.compactCategoriesModeEnabled,
-            ) {
-                nav.navigateTo(
-                    TransactionsScreen(
-                        accountId = null,
-                        categoryId = categoryData.category.id.value
-                    )
+            // One node for the card and the spacer above it, so that they move as one.
+            Column(
+                Modifier.animateItem(
+                    fadeInSpec = appearTween(),
+                    placementSpec = appearTween(),
+                    fadeOutSpec = appearTween()
                 )
+            ) {
+                CategoryCard(
+                    currency = state.baseCurrency,
+                    categoryData = categoryData,
+                    compactModeEnabled = state.compactCategoriesModeEnabled,
+                ) {
+                    nav.navigateTo(
+                        TransactionsScreen(
+                            accountId = null,
+                            categoryId = categoryData.category.id.value
+                        )
+                    )
+                }
             }
         }
 

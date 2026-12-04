@@ -41,7 +41,7 @@ private fun Preview(
             categories = persistentListOf(
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Groceries".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Groceries"),
                         color = ColorInt(Palette.Green.toArgb()),
                         icon = IconAsset.unsafe("groceries"),
@@ -53,7 +53,7 @@ private fun Preview(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Fun".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Fun"),
                         color = ColorInt(Palette.Orange.toArgb()),
                         icon = IconAsset.unsafe("game"),
@@ -65,7 +65,7 @@ private fun Preview(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Nivy".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Nivy"),
                         color = ColorInt(Palette.NivyDark.toArgb()),
                         icon = IconAsset.unsafe("star"),
@@ -77,7 +77,7 @@ private fun Preview(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Food".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Food"),
                         color = ColorInt(Palette.GreenLight.toArgb()),
                         icon = IconAsset.unsafe("atom"),
@@ -89,7 +89,7 @@ private fun Preview(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Shisha".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Shisha"),
                         color = ColorInt(Palette.GreenDark.toArgb()),
                         icon = IconAsset.unsafe("drink"),
@@ -121,7 +121,7 @@ private fun PreviewWithSearchBarEnabled(
             categories = persistentListOf(
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Groceries".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Groceries"),
                         color = ColorInt(Palette.Green.toArgb()),
                         icon = IconAsset.unsafe("groceries"),
@@ -133,7 +133,7 @@ private fun PreviewWithSearchBarEnabled(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Fun".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Fun"),
                         color = ColorInt(Palette.Orange.toArgb()),
                         icon = IconAsset.unsafe("game"),
@@ -145,7 +145,7 @@ private fun PreviewWithSearchBarEnabled(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Nivy".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Nivy"),
                         color = ColorInt(Palette.NivyDark.toArgb()),
                         icon = IconAsset.unsafe("star"),
@@ -157,7 +157,7 @@ private fun PreviewWithSearchBarEnabled(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Food".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Food"),
                         color = ColorInt(Palette.GreenLight.toArgb()),
                         icon = IconAsset.unsafe("atom"),
@@ -169,7 +169,7 @@ private fun PreviewWithSearchBarEnabled(
                 ),
                 CategoryData(
                     category = Category(
-                        id = CategoryId(UUID.randomUUID()),
+                        id = CategoryId(UUID.nameUUIDFromBytes("Shisha".toByteArray())),
                         name = NotBlankTrimmedString.unsafe("Shisha"),
                         color = ColorInt(Palette.GreenDark.toArgb()),
                         icon = IconAsset.unsafe("drink"),
