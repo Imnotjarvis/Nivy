@@ -84,8 +84,8 @@ internal fun HomeGlance(
         },
         transitionSpec = {
             // One after the other, so that the two facts never show over each other: the old one
-            // sinks as it fades out, then the new one rises as it fades in, in the 200 ms screens
-            // take, by a tenth of its height as screens move by a tenth of theirs.
+            // sinks as it fades out, then the new one rises as it fades in, in 200 ms, by a tenth of
+            // its height as screens move by a tenth of theirs.
             val rise = { height: Int -> (height * AppearRiseFraction).roundToInt() }
             (fadeIn(come()) + slideInVertically(come(), rise))
                 .togetherWith(fadeOut(leave()) + slideOutVertically(leave(), rise))

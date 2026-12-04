@@ -9,7 +9,7 @@ import com.nivy.wallet.data.model.MainTab
 /**
  * The main screen's pages, [tab]'s showing, each drawn by [page]. Changing tabs, the old page fades
  * out first, then the new one fades in, growing to its size from a little smaller: Material's fade
- * through, for pages that don't lie side by side or one above another. A third of a second, all
+ * through, for pages that don't lie side by side or one above another. A fifth of a second, all
  * told.
  *
  * A page draws straight into the screen's box, not into one of its own: its dialogs and menus

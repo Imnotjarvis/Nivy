@@ -238,7 +238,7 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
  * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], and its name beside it,
  * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor],
  * with a mark along the bar's top edge above them in the classic [style]. Chosen, they fade to it
- * as the page changes, a fifth of a second, and the icon pops; the tab left fades back. Without
+ * as the page changes, in 150 ms, and the icon pops; the tab left fades back. Without
  * [onClick], as in a sample of the bar, it can't be tapped and TalkBack skips it.
  */
 @Composable

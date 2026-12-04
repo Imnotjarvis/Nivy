@@ -25,7 +25,7 @@ import kotlin.math.abs
 /**
  * [target] as [content] draws it. When it changes, what's shown fades out first, then the new one
  * fades in, growing to its size from a little smaller: Material's fade through, for content that
- * takes another's place, as the main screen's pages do. A third of a second, all told.
+ * takes another's place, as the main screen's pages do. A fifth of a second, all told.
  *
  * Nothing is drawn around [content]: it's called where this is, for what's shown and, unseen until
  * its turn, for what comes next, and it gives the modifier it gets to what it draws. What it
@@ -176,10 +176,10 @@ private suspend fun Animatable<Float, AnimationVector1D>.runTo(
 
 private val Unseen = Modifier.graphicsLayer { alpha = 0f }
 
-// What's shown is gone in the first 90 ms; the new content comes in over the next 210 ms, from 92%
+// What's shown is gone in the first 60 ms; the new content comes in over the next 140 ms, from 92%
 // of its size where it grows.
-private const val OutMillis = 90f
-private const val InMillis = 210f
+private const val OutMillis = 60f
+private const val InMillis = 140f
 private const val ChangeMillis = OutMillis + InMillis
 private const val GrowFrom = 0.92f
 
