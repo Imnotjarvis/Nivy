@@ -9,6 +9,7 @@ import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.ui.testing.outlineSide
 import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
@@ -17,7 +18,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.awt.image.BufferedImage
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Settings' icons look about as big as each other: the outline of each one's drawing, its convex
@@ -89,35 +89,8 @@ private fun BufferedImage.iconSize(block: IntRange, background: Int): Double {
     val corners = columns.flatMap { (x, top, bottom) ->
         listOf(x to top, x to bottom, x + 1 to top, x + 1 to bottom)
     }
-    return sqrt(area(hull(corners))) / PxPerDp
+    return outlineSide(corners) / PxPerDp
 }
-
-// Andrew's monotone chain: the outline around the points, counterclockwise.
-private fun hull(points: List<Pair<Int, Int>>): List<Pair<Int, Int>> {
-    val sorted = points.distinct().sortedWith(compareBy({ it.first }, { it.second }))
-    fun cross(o: Pair<Int, Int>, a: Pair<Int, Int>, b: Pair<Int, Int>) =
-        (a.first - o.first).toLong() * (b.second - o.second) - (a.second - o.second).toLong() * (b.first - o.first)
-    fun half(points: List<Pair<Int, Int>>): List<Pair<Int, Int>> {
-        val chain = mutableListOf<Pair<Int, Int>>()
-        points.forEach { p ->
-            while (chain.size >= 2 && cross(chain[chain.size - 2], chain.last(), p) <= 0) {
-                chain.removeAt(chain.lastIndex)
-            }
-            chain += p
-        }
-        return chain.dropLast(1)
-    }
-    return half(sorted) + half(sorted.reversed())
-}
-
-// The shoelace formula.
-private fun area(polygon: List<Pair<Int, Int>>): Double = abs(
-    polygon.indices.sumOf { i ->
-        val (x1, y1) = polygon[i]
-        val (x2, y2) = polygon[(i + 1) % polygon.size]
-        x1.toLong() * y2 - x2.toLong() * y1
-    }
-) / 2.0
 
 private fun IntRange.center() = (first + last) / 2
 

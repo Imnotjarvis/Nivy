@@ -43,9 +43,9 @@ fun RowScope.MainBottomBarTabs(
 }
 
 // The tabs as the bar shows them: Home in the palette's accent, Accounts in its second color,
-// Budget in its third and Trends in its fourth. Their icons are a third bigger than elsewhere, as
-// the + beside them is: Home's and Accounts' are drawn on 32 dp, and Budget's and Trends', on a
-// smaller grid, on 22 dp, to look as big.
+// Budget in its third and Trends in its fourth. Each drawing fills its box differently, so each is
+// drawn at its own size and the four look as big as each other, about 21 dp across, the dollar
+// sign, a narrow shape, a little taller.
 @get:DrawableRes
 private val MainTab.icon: Int
     get() = when (this) {
@@ -75,8 +75,7 @@ val MainTab.bottomBarColor: Color
 
 private val MainTab.iconSize: Dp
     get() = when (this) {
-        MainTab.HOME, MainTab.ACCOUNTS -> 32.dp * TabIconScale
-        MainTab.BUDGET, MainTab.TRENDS -> 22.dp * TabIconScale
+        MainTab.HOME, MainTab.ACCOUNTS -> 43.dp
+        MainTab.BUDGET -> 32.dp
+        MainTab.TRENDS -> 24.dp
     }
-
-private const val TabIconScale = 4f / 3
