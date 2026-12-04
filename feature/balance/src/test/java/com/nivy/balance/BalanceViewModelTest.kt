@@ -8,16 +8,19 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -34,6 +37,10 @@ class BalanceViewModelTest {
 
     private val periodState = PeriodState(FixedTime)
 
+    private val monthDetailUseCase = mockk<MonthDetailUseCase> {
+        coEvery { detail(any(), any(), any()) } returns MonthDetail.Empty
+    }
+
     private val viewModel = BalanceViewModel(
         dueTransactionsUseCase = mockk<DueTransactionsUseCase> {
             coEvery { dueBalance(any(), any()) } returns -100.0
@@ -45,9 +52,7 @@ class BalanceViewModelTest {
         walletBalanceUseCase = walletBalanceUseCase,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
-        monthDetailUseCase = mockk<MonthDetailUseCase> {
-            coEvery { detail(any(), any(), any()) } returns MonthDetail.Empty
-        },
+        monthDetailUseCase = monthDetailUseCase,
     )
 
     @Before
@@ -96,7 +101,72 @@ class BalanceViewModelTest {
         }
     }
 
+    @Test
+    fun `the content's period follows a month picked only once its content is loaded`() {
+        // December's detail comes after the screen has shown it picked.
+        val december = CompletableDeferred<Unit>()
+        coEvery { monthDetailUseCase.detail(any(), any(), any()) } coAnswers {
+            if (firstArg<TimePeriod>() == December) {
+                december.await()
+                DecemberDetail
+            } else {
+                NovemberDetail
+            }
+        }
+        val states = mutableListOf<BalanceState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BalanceEvent.OnNextMonth)
+                december.complete(Unit)
+            },
+        ) {
+            // then
+            contentPeriod shouldBe December
+        }
+        val picked = states.filter { it.period == December }
+        val whole = picked.indexOfFirst { it.contentPeriod != null }
+        picked.take(whole).forEach { it.contentPeriod shouldBe null }
+        picked[whole].contentPeriod shouldBe December
+        picked[whole].detail shouldBe DecemberDetail
+    }
+
+    @Test
+    fun `the same month loading again keeps its detail`() {
+        // The month's detail comes again only after the screen has asked for it.
+        var loads = 0
+        val again = CompletableDeferred<Unit>()
+        coEvery { monthDetailUseCase.detail(any(), any(), any()) } coAnswers {
+            if (loads++ > 0) again.await()
+            NovemberDetail
+        }
+        val states = mutableListOf<BalanceState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BalanceEvent.OnSetPeriod(November))
+                again.complete(Unit)
+            },
+        ) {
+            // then
+            detail shouldBe NovemberDetail
+        }
+        loads shouldBe 2
+        states.drop(states.indexOfFirst { it.detail != null }).forEach { it.detail shouldNotBe null }
+    }
+
     private companion object {
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
+        val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
+
+        // Each month's detail, told apart by how the balance moved.
+        val NovemberDetail = MonthDetail.Empty.copy(sinceStart = 120.0)
+        val DecemberDetail = MonthDetail.Empty.copy(sinceStart = -45.0)
+
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
     }
