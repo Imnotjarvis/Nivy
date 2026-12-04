@@ -39,6 +39,7 @@ class BalanceViewModel @Inject constructor(
 ) : ComposeViewModel<BalanceState, BalanceEvent>() {
 
     private var period by mutableStateOf(periodState.selected)
+    private var contentPeriod by mutableStateOf<TimePeriod?>(periodState.selected)
     private var baseCurrencyCode by mutableStateOf("")
     private var currentBalance by mutableDoubleStateOf(0.0)
     private var plannedPaymentsAmount by mutableDoubleStateOf(0.0)
@@ -54,6 +55,7 @@ class BalanceViewModel @Inject constructor(
 
         return BalanceState(
             period = period,
+            contentPeriod = contentPeriod,
             balanceAfterPlannedPayments = balanceAfterPlannedPayments,
             currentBalance = currentBalance,
             baseCurrencyCode = baseCurrencyCode,
@@ -78,6 +80,8 @@ class BalanceViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             baseCurrencyCode = currencyRepository.getBaseCurrency().code
             period = timePeriod
+            // Another period's content is on its way: until all of it is, what the state holds isn't whole.
+            if (timePeriod != contentPeriod) contentPeriod = null
 
             currentBalance = walletBalanceUseCase.balance(baseCurrencyCode).toDouble()
 
@@ -93,11 +97,14 @@ class BalanceViewModel @Inject constructor(
             balanceAfterPlannedPayments =
                 currentBalance + plannedPaymentsAmount
 
-            // The month's detail takes longer: the balances come first, then it below them.
-            detail = null
+            // The month's detail takes longer: the balances come first, then it below them. Until it
+            // comes, the state keeps the detail before: the same month's, or another month's while the
+            // state isn't whole.
             detail = ioThread {
                 monthDetailUseCase.detail(timePeriod, startDay, baseCurrencyCode)
             }
+            // Written last: the screen shows the period's content once all of it is there.
+            contentPeriod = timePeriod
         }
     }
 

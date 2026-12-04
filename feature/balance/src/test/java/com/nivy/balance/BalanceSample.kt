@@ -238,6 +238,7 @@ internal object BalanceSample {
 
     val State = BalanceState(
         period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
+        contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
         baseCurrencyCode = "EUR",
         currentBalance = Detail.balances[8],
         plannedPaymentsAmount = ComingUp.sumOf { it.amount },

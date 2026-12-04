@@ -38,6 +38,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
@@ -81,6 +82,17 @@ internal fun BoxWithConstraintsScope.UI(
 ) {
     var choosePeriodModal: ChoosePeriodModalData? by remember { mutableStateOf(null) }
 
+    // What the screen shows of a month is the last state whose month was whole: while another month's
+    // content is on its way, the one before stays, then fades through to it, sliding the way time
+    // goes. The same month loading again changes where it is. A whole state's period is its content's.
+    var whole by remember { mutableStateOf(state) }
+    if (state.contentPeriod != null) whole = state
+    val month = rememberFadeThrough(
+        target = whole,
+        contentKey = { it.contentPeriod },
+        slide = { from, to -> to.period.directionFrom(from.period) },
+    )
+
     // The balances, then the month in detail under them: the screen scrolls.
     Column(
         modifier = Modifier
@@ -108,28 +120,12 @@ internal fun BoxWithConstraintsScope.UI(
         CurrentBalance(
             currency = state.baseCurrencyCode,
             currentBalance = state.currentBalance,
-            detail = state.detail,
         )
 
-        Spacer(Modifier.height(24.dp))
-
-        NivyDividerLine(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
+        MonthContent(
+            state = month.shown,
+            modifier = month.modifier,
         )
-
-        Spacer(Modifier.height(24.dp))
-
-        BalanceAfterPlannedPayments(
-            currency = state.baseCurrencyCode,
-            currentBalance = state.currentBalance,
-            plannedPaymentsAmount = state.plannedPaymentsAmount,
-            balanceAfterPlannedPayments = state.balanceAfterPlannedPayments
-        )
-
-        state.detail?.let { detail ->
-            MonthSections(detail = detail, currency = state.baseCurrencyCode, month = state.period.month)
-        }
 
         Spacer(Modifier.height(32.dp))
     }
@@ -191,7 +187,6 @@ private fun TopBar(
 private fun ColumnScope.CurrentBalance(
     currency: String,
     currentBalance: Double,
-    detail: MonthDetail?,
 ) {
     Text(
         modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -209,8 +204,47 @@ private fun ColumnScope.CurrentBalance(
         currency = currency,
         balance = currentBalance
     )
+}
 
-    // How it moved since the month began, while it's the current month.
+// What belongs to the month: how the balance moved since it began, the balance after its planned
+// payments, and the month in detail. How it moved comes and goes with the month and moves what's
+// under it, so all of it is here: nothing else on the screen moves when the month changes.
+@Composable
+private fun MonthContent(
+    state: BalanceState,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SinceStart(currency = state.baseCurrencyCode, detail = state.detail)
+
+        Spacer(Modifier.height(24.dp))
+
+        NivyDividerLine(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        BalanceAfterPlannedPayments(
+            currency = state.baseCurrencyCode,
+            currentBalance = state.currentBalance,
+            plannedPaymentsAmount = state.plannedPaymentsAmount,
+            balanceAfterPlannedPayments = state.balanceAfterPlannedPayments
+        )
+
+        state.detail?.let { detail ->
+            MonthSections(detail = detail, currency = state.baseCurrencyCode, month = state.period.month)
+        }
+    }
+}
+
+// How the balance moved since the month began, while it's the current month.
+@Composable
+private fun ColumnScope.SinceStart(
+    currency: String,
+    detail: MonthDetail?,
+) {
     val change = detail?.sinceStart
     val firstDay = detail?.days?.firstOrNull()
     if (change != null && firstDay != null) {
@@ -308,6 +342,7 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
         UI(
             state = BalanceState(
                 period = TimePeriod(month = Month.monthsList().first()),
+                contentPeriod = TimePeriod(month = Month.monthsList().first()),
                 baseCurrencyCode = "BGN",
                 currentBalance = 9326.55,
                 balanceAfterPlannedPayments = 8426.0,
