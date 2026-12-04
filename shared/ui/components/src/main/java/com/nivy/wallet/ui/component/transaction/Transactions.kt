@@ -56,8 +56,9 @@ fun LazyListScope.transactions(
     onSkipAllTransactions: (List<Transaction>) -> Unit = {},
     // The history as compact rows; upcoming and overdue keep their cards, with Pay and Skip.
     compact: Boolean = false,
-    // Items fade in as they're added: for a list that fills in after its screen shows.
-    fadeIn: Boolean = false,
+    // Items fade in, fade out and slide to their new places; false for a list whose content a fade
+    // through is changing as a whole.
+    animated: Boolean = true,
     // Every item's, on what it draws: to change what the list shows as one, with what's around it.
     itemModifier: Modifier = Modifier,
 ) {
@@ -68,7 +69,7 @@ fun LazyListScope.transactions(
         onPayOrGet = onPayOrGet,
         onSkipTransaction = onSkipTransaction,
         setExpanded = setUpcomingExpanded,
-        fadeIn = fadeIn,
+        animated = animated,
         modifier = itemModifier,
     )
 
@@ -81,7 +82,7 @@ fun LazyListScope.transactions(
         onSkipAllTransactions = onSkipAllTransactions,
         shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
         setExpanded = setOverdueExpanded,
-        fadeIn = fadeIn,
+        animated = animated,
         modifier = itemModifier,
     )
 
@@ -93,13 +94,13 @@ fun LazyListScope.transactions(
         dateDividerMarginTop = dateDividerMarginTop,
         onPayOrGet = onPayOrGet,
         compact = compact,
-        fadeIn = fadeIn,
+        animated = animated,
         modifier = itemModifier,
     )
 
     if (upcoming?.trns.isNullOrEmpty() && overdue?.trns.isNullOrEmpty() && history.isEmpty()) {
-        item {
-            FadingIn(fadeIn, itemModifier) {
+        item(key = "empty_state") {
+            Animated(animated, itemModifier) {
                 EmptyState(
                     icon = R.drawable.ic_notransactions,
                     title = emptyStateTitle,
@@ -114,6 +115,7 @@ fun LazyListScope.transactions(
         upcoming = upcoming,
         overdue = overdue,
         lastItemSpacer = lastItemSpacer,
+        animated = animated,
         modifier = itemModifier,
     )
 }
@@ -126,7 +128,7 @@ private fun LazyListScope.upcomingSection(
     onPayOrGet: (Transaction) -> Unit,
     onSkipTransaction: (Transaction) -> Unit,
     setExpanded: (Boolean) -> Unit,
-    fadeIn: Boolean,
+    animated: Boolean,
     modifier: Modifier,
 ) {
     if (upcoming == null) return // guard
@@ -135,7 +137,7 @@ private fun LazyListScope.upcomingSection(
         item(
             key = "upcoming_section"
         ) {
-            FadingIn(fadeIn, modifier) {
+            Animated(animated, modifier) {
                 SectionDivider(
                     expanded = upcoming.expanded,
                     setExpanded = setExpanded,
@@ -156,7 +158,7 @@ private fun LazyListScope.upcomingSection(
                 shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
                 onPayOrGet = onPayOrGet,
                 onSkipTransaction = onSkipTransaction,
-                fadeIn = fadeIn,
+                animated = animated,
                 modifier = modifier,
             )
         }
@@ -172,7 +174,7 @@ private fun LazyListScope.overdueSection(
     onSkipTransaction: (Transaction) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     setExpanded: (Boolean) -> Unit,
-    fadeIn: Boolean,
+    animated: Boolean,
     modifier: Modifier,
 ) {
     if (overdue == null) return
@@ -181,7 +183,7 @@ private fun LazyListScope.overdueSection(
         item(
             key = "overdue_section"
         ) {
-            FadingIn(fadeIn, modifier) {
+            Animated(animated, modifier) {
                 SectionDivider(
                     expanded = overdue.expanded,
                     setExpanded = setExpanded,
@@ -196,8 +198,8 @@ private fun LazyListScope.overdueSection(
         }
 
         if (overdue.expanded) {
-            item {
-                FadingIn(fadeIn, modifier) {
+            item(key = "overdue_skip_all") {
+                Animated(animated, modifier) {
                     val isLightTheme = MaterialTheme.colorScheme.surface == White
                     NivyButton(
                         modifier = Modifier.padding(horizontal = 24.dp),
@@ -221,7 +223,7 @@ private fun LazyListScope.overdueSection(
                 shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
                 onPayOrGet = onPayOrGet,
                 onSkipTransaction = onSkipTransaction,
-                fadeIn = fadeIn,
+                animated = animated,
                 modifier = modifier,
             )
         }
@@ -235,7 +237,7 @@ private fun LazyListScope.trnItems(
     shouldShowAccountSpecificColorInTransactions: Boolean,
     onPayOrGet: (Transaction) -> Unit,
     onSkipTransaction: (Transaction) -> Unit,
-    fadeIn: Boolean,
+    animated: Boolean,
     modifier: Modifier,
 ) {
     items(
@@ -243,7 +245,7 @@ private fun LazyListScope.trnItems(
         key = { it.id.value }
     ) {
         val nav = navigation()
-        FadingIn(fadeIn, modifier) {
+        Animated(animated, modifier) {
             TransactionCard(
                 baseData = baseData,
 
@@ -270,7 +272,7 @@ private fun LazyListScope.historySection(
 
     onPayOrGet: (Transaction) -> Unit,
     compact: Boolean,
-    fadeIn: Boolean,
+    animated: Boolean,
     modifier: Modifier,
 ) {
     if (history.isNotEmpty()) {
@@ -283,7 +285,7 @@ private fun LazyListScope.historySection(
                 }
             }
         ) {
-            FadingIn(fadeIn, modifier) {
+            Animated(animated, modifier) {
                 when (it) {
                     is TransactionHistoryEntry -> {
                         val nav = navigation()
@@ -329,23 +331,23 @@ private fun LazyListScope.historySection(
 }
 
 /**
- * [content], fading in as its item is added when [fadeIn]: rows that come in after the list shows
- * appear softly. Without placement or fade-out animations, other changes stay as they were. Drawn
- * with [modifier], when there's one.
+ * [content], drawn with [modifier]. When [animated], its item fades in as it's added, fades out as
+ * it's removed and slides to its new place when what's above it changes: rows come and go softly,
+ * and what's around them follows. Switching [animated] keeps [content] as it is.
  *
  * In a column, as the list lays out an item's own children: a section's or a day's header is a
  * spacer then its row, and in a box the row would cover its spacer, losing the room above it.
  */
 @Composable
-private fun LazyItemScope.FadingIn(fadeIn: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    when {
-        fadeIn -> Column(
-            modifier.animateItem(fadeInSpec = appearTween(), placementSpec = null, fadeOutSpec = null)
-        ) {
-            content()
+private fun LazyItemScope.Animated(animated: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Column(
+        if (animated) {
+            modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
+        } else {
+            modifier
         }
-        modifier != Modifier -> Column(modifier) { content() }
-        else -> content()
+    ) {
+        content()
     }
 }
 
@@ -367,22 +369,25 @@ private fun LazyListScope.scrollHackSpacer(
     overdue: DueSection?,
 
     lastItemSpacer: Dp?,
+    animated: Boolean,
     modifier: Modifier,
 ) {
-    item {
-        if (lastItemSpacer != null) {
-            Spacer(modifier.height(lastItemSpacer))
-        } else {
-            // last spacer - scroll hack
-            val trnCount = history.size.plus(
-                if (upcoming != null && upcoming.expanded) upcoming.trns.size else 0
-            ).plus(
-                if (overdue != null && overdue.expanded) overdue.trns.size else 0
-            )
-            if (trnCount <= FewTransactions) {
-                Spacer(modifier.height(300.dp))
+    item(key = "last_item_spacer") {
+        Animated(animated, modifier) {
+            if (lastItemSpacer != null) {
+                Spacer(Modifier.height(lastItemSpacer))
             } else {
-                Spacer(modifier.height(150.dp))
+                // last spacer - scroll hack
+                val trnCount = history.size.plus(
+                    if (upcoming != null && upcoming.expanded) upcoming.trns.size else 0
+                ).plus(
+                    if (overdue != null && overdue.expanded) overdue.trns.size else 0
+                )
+                if (trnCount <= FewTransactions) {
+                    Spacer(Modifier.height(300.dp))
+                } else {
+                    Spacer(Modifier.height(150.dp))
+                }
             }
         }
     }

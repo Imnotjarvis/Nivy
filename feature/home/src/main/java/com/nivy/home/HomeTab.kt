@@ -341,7 +341,6 @@ private fun HomeLazyColumn(
                 onSkipTransaction = onSkipTransaction,
                 onSkipAllTransactions = onSkipAllTransactions,
                 compact = compactTransactions,
-                fadeIn = true,
             )
         }
     }

@@ -31,11 +31,11 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Home's list fades its rows in as they come. Fading in must leave the list as it is laid out:
- * a section's or a day's header keeps the room above and below it, so the list fading in draws
- * exactly what the plain list draws, with full cards or compact rows.
+ * The list's rows fade and slide as they come and go. Animating them must leave the list as it is
+ * laid out: a section's or a day's header keeps the room above and below it, so the animated list
+ * at rest draws exactly what the list without animations draws, with full cards or compact rows.
  */
-class TransactionsFadeInTest {
+class TransactionsAtRestTest {
     private val frames = mutableListOf<BufferedImage>()
 
     @get:Rule
@@ -47,30 +47,30 @@ class TransactionsFadeInTest {
     }
 
     @Test
-    fun `the list fading in is drawn as the plain list is`() {
+    fun `the animated list at rest is drawn as the one without animations`() {
         for (compact in listOf(false, true)) {
             frames.clear()
-            paparazzi.snapshot { HomeList(fadeIn = false, compact = compact) }
-            paparazzi.snapshot { HomeList(fadeIn = true, compact = compact) }
-            val (plain, fadingIn) = frames
-            assertSameImage(plain, fadingIn, "compact = $compact")
+            paparazzi.snapshot { HomeList(animated = false, compact = compact) }
+            paparazzi.snapshot { HomeList(animated = true, compact = compact) }
+            val (still, animated) = frames
+            assertSameImage(still, animated, "compact = $compact")
         }
     }
 
-    private fun assertSameImage(plain: BufferedImage, fadingIn: BufferedImage, case: String) {
-        assertEquals("$case: size", plain.width to plain.height, fadingIn.width to fadingIn.height)
-        val rows = (0 until plain.height).filter { y ->
-            (0 until plain.width).any { x -> plain.getRGB(x, y) != fadingIn.getRGB(x, y) }
+    private fun assertSameImage(still: BufferedImage, animated: BufferedImage, case: String) {
+        assertEquals("$case: size", still.width to still.height, animated.width to animated.height)
+        val rows = (0 until still.height).filter { y ->
+            (0 until still.width).any { x -> still.getRGB(x, y) != animated.getRGB(x, y) }
         }
         assertTrue(
-            "$case: fading in drew ${rows.size} of ${plain.height} rows otherwise, from row ${rows.firstOrNull()}",
+            "$case: animated drew ${rows.size} of ${still.height} rows otherwise, from row ${rows.firstOrNull()}",
             rows.isEmpty(),
         )
     }
 
     // As on Home: the line under the cash flow, then payments to come and two days of history.
     @Composable
-    private fun HomeList(fadeIn: Boolean, compact: Boolean) {
+    private fun HomeList(animated: Boolean, compact: Boolean) {
         NivyMaterial3Theme(dark = false, isTrueBlack = false) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {
                 LazyColumn {
@@ -97,7 +97,7 @@ class TransactionsFadeInTest {
                         setUpcomingExpanded = {},
                         setOverdueExpanded = {},
                         compact = compact,
-                        fadeIn = fadeIn,
+                        animated = animated,
                     )
                 }
             }

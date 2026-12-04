@@ -541,6 +541,8 @@ internal fun BoxWithConstraintsScope.UI(
                 emptyStateText = emptyStateText,
                 shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
                 compact = compactTransactions,
+                // The month's change moves the rows with its figures, not one by one.
+                animated = !month.changing,
                 itemModifier = month.modifier,
             )
         }
