@@ -33,7 +33,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The tab's cards come and go in 150 ms: a card that leaves fades out where it was,
+ * The tab's cards come and go in 200 ms: a card that leaves fades out where it was,
  * and the cards and the line under it slide to their new places. Measured on frames 20 ms apart,
  * the tab changing once the first frame is drawn, its compact cards told apart by their headers'
  * colors.

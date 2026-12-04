@@ -35,7 +35,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /**
- * The editor's blocks that come and go with what the transaction is open and close in 150 ms: a
+ * The editor's blocks that come and go with what the transaction is open and close in 200 ms: a
  * block grows from nothing as it fades in, or shrinks as it fades out, what's under it following.
  * Measured on frames 20 ms apart, on a screen tall enough to show what's under a block above the
  * amount's panel, the editor changed once the first frame is drawn.

@@ -29,7 +29,7 @@ import kotlin.math.abs
 
 /**
  * Picking another option of a [SegmentedTrack] slides its fill there, and the labels fade to their
- * colors, over 150 ms. Measured on frames 20 ms apart, along the row through the
+ * colors, over 200 ms. Measured on frames 20 ms apart, along the row through the
  * track's middle, a track of four options with the second picked as the frames start.
  */
 class SegmentedTrackMotionTest {

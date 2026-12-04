@@ -39,7 +39,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The list's rows come and go in 150 ms: a row removed fades out where it was, one
+ * The list's rows come and go in 200 ms: a row removed fades out where it was, one
  * added or a section opened fades in, and what's under them slides to its new place. Without its
  * animations the list changes at once. Measured on frames 20 ms apart, the list changing once the
  * first frame is drawn.

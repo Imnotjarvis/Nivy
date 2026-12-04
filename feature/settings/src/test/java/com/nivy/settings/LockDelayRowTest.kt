@@ -20,7 +20,7 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 
 /**
- * Lock app's "Lock after leaving" row opens and closes in 150 ms as the switch goes on and off: it
+ * Lock app's "Lock after leaving" row opens and closes in 200 ms as the switch goes on and off: it
  * grows from nothing as it fades in, or shrinks as it fades out, the rows under it following.
  * Measured on frames 20 ms apart, on the screen's left half (the switch moves at its own pace on the
  * right), on a screen tall enough to show the row under it, switched once the first frame is drawn.

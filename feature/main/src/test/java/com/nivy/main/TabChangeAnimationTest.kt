@@ -32,7 +32,7 @@ import kotlin.math.abs
 /**
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
  * one fades in, growing to its size from a little smaller. On the bar, the tab's icon and the +
- * take their new colors over 150 ms, and the icon pops: bigger, then back. Home's menu
+ * take their new colors over 200 ms, and the icon pops: bigger, then back. Home's menu
  * arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured on
  * frames 20 ms apart, Accounts chosen on Home as the frames start.
  */

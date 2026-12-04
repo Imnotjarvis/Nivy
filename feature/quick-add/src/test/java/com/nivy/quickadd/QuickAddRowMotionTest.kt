@@ -33,7 +33,7 @@ import java.util.UUID
 import com.nivy.quickadd.list.UI as QuickAddList
 
 /**
- * The quick adds come and go in 150 ms: one deleted fades out where it was, and in
+ * The quick adds come and go in 200 ms: one deleted fades out where it was, and in
  * another order they slide to their new places. Measured on frames 20 ms apart, the list changing
  * once the first frame is drawn, its rows told apart by their icons' colors.
  */

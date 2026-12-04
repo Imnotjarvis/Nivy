@@ -37,7 +37,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The planned payments come and go in 150 ms: a section closed or a payment deleted
+ * The planned payments come and go in 200 ms: a section closed or a payment deleted
  * fades out where it was, and what's under it slides up to its new place. Measured on frames 20 ms
  * apart, the list changing once the first frame is drawn.
  */
