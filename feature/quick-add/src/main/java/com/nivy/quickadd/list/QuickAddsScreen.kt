@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.appearTween
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
@@ -86,7 +87,9 @@ internal fun BoxWithConstraintsScope.UI(
                 quickAdd = quickAdd,
                 baseData = state.baseData,
                 onClick = { nav.navigateTo(EditQuickAddScreen(quickAddId = quickAdd.id.value, type = quickAdd.type)) },
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier
+                    .animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
+                    .padding(horizontal = 16.dp),
             )
         }
 

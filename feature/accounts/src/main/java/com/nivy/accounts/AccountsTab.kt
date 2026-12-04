@@ -95,13 +95,16 @@ fun BoxWithConstraintsScope.AccountsTab(modifier: Modifier = Modifier) {
     )
 }
 
-/** The tab; its account cards fade in as they come, unless [fadeIn] is false. */
+/**
+ * The tab; its account cards, and the line under them, fade in as they come, fade out as they go
+ * and slide to their new places, unless [animated] is false.
+ */
 @Composable
-private fun BoxWithConstraintsScope.UI(
+internal fun BoxWithConstraintsScope.UI(
     state: AccountsState,
     modifier: Modifier = Modifier,
     onEvent: (AccountsEvent) -> Unit = {},
-    fadeIn: Boolean = true,
+    animated: Boolean = true,
 ) {
     val nav = navigation()
     // Until the accounts are loaded, the totals keep their place, empty; then they fade in.
@@ -146,9 +149,17 @@ private fun BoxWithConstraintsScope.UI(
             }
         }
         items(state.shownAccountsData, key = { it.account.id.value }) {
-            // Fading in as they're added: when loaded, or shown by a filter.
-            val appearing = Modifier.animateItem(fadeInSpec = appearTween(), placementSpec = null, fadeOutSpec = null)
-            Column(if (fadeIn) appearing else Modifier) {
+            Column(
+                if (animated) {
+                    Modifier.animateItem(
+                        fadeInSpec = appearTween(),
+                        placementSpec = appearTween(),
+                        fadeOutSpec = appearTween()
+                    )
+                } else {
+                    Modifier
+                }
+            ) {
                 Spacer(Modifier.height(16.dp))
                 AccountCard(
                     baseCurrency = state.baseCurrency,
@@ -174,26 +185,39 @@ private fun BoxWithConstraintsScope.UI(
         }
 
         if (state.archivedCount > 0) {
-            item {
-                Spacer(Modifier.height(24.dp))
-
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onEvent(AccountsEvent.OnShowArchived(!state.showArchived)) }
-                        .padding(vertical = 12.dp)
-                        .testTag("accounts_show_archived"),
-                    text = if (state.showArchived) {
-                        stringResource(R.string.hide_archived_accounts)
+            // Keyed, so that it slides with the cards above it rather than being taken for another.
+            item(key = "show_archived") {
+                Column(
+                    if (animated) {
+                        Modifier.animateItem(
+                            fadeInSpec = appearTween(),
+                            placementSpec = appearTween(),
+                            fadeOutSpec = appearTween()
+                        )
                     } else {
-                        stringResource(R.string.show_archived_accounts, state.archivedCount.toString())
-                    },
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Gray,
-                        fontWeight = FontWeight.Bold
+                        Modifier
+                    }
+                ) {
+                    Spacer(Modifier.height(24.dp))
+
+                    Text(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onEvent(AccountsEvent.OnShowArchived(!state.showArchived)) }
+                            .padding(vertical = 12.dp)
+                            .testTag("accounts_show_archived"),
+                        text = if (state.showArchived) {
+                            stringResource(R.string.hide_archived_accounts)
+                        } else {
+                            stringResource(R.string.show_archived_accounts, state.archivedCount.toString())
+                        },
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = Gray,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -576,7 +600,7 @@ private fun AccountsTabSample(theme: Theme, compact: Boolean) {
             loaded = true,
         )
         // Previews and screenshots draw one frame: the cards as shown, not as they start to fade in.
-        UI(state = state, fadeIn = false)
+        UI(state = state, animated = false)
     }
 }
 
