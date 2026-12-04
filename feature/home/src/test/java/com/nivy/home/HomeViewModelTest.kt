@@ -291,6 +291,35 @@ class HomeViewModelTest : ComposeViewModelTest() {
         states.forEach { it.contentPeriod shouldBe it.period }
     }
 
+    @Test
+    fun `back on the screen after the month changed elsewhere, what it holds isn't the month's`() {
+        balance.complete(BigDecimal("1234.50"))
+        viewModel.runTest { contentPeriod shouldBe November }
+        val states = mutableListOf<HomeState>()
+
+        // when
+        periodState.select(December)
+        runComposeTest(present = { viewModel.uiState().also { states += it } }) {
+            // then
+            contentPeriod shouldBe December
+        }
+        states.first().contentPeriod shouldBe null
+    }
+
+    @Test
+    fun `back on the screen in the same month, what it holds is still the month's`() {
+        balance.complete(BigDecimal("1234.50"))
+        viewModel.runTest { contentPeriod shouldBe November }
+        val states = mutableListOf<HomeState>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { states += it } }) {
+            // then
+            contentPeriod shouldBe November
+        }
+        states.first().contentPeriod shouldBe November
+    }
+
     private companion object {
         // A planned payment due today.
         val DueRent = Expense(

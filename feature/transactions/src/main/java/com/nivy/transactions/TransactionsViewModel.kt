@@ -89,6 +89,10 @@ class TransactionsViewModel @Inject constructor(
 
     private val period = mutableStateOf(periodState.selected)
     private val contentPeriod = mutableStateOf<TimePeriod?>(periodState.selected)
+
+    // The page whose content the state holds: one view model serves every account's and category's.
+    // None before the first load, whose content is the period's as it comes in.
+    private var contentScreen: TransactionsScreen? = null
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private val baseCurrency = mutableStateOf("")
@@ -151,7 +155,11 @@ class TransactionsViewModel @Inject constructor(
     override fun uiState(): TransactionsState {
         return TransactionsState(
             period = period.value,
-            contentPeriod = contentPeriod.value,
+            // What the view model holds is left from the last time a page showed: since the month
+            // changed elsewhere, it's another month's until this one loads. Read once per composition
+            // is enough: the page's is new each time it appears, and a month picked on it also clears
+            // the content period here.
+            contentPeriod = contentPeriod.value?.takeIf { it == periodState.selected },
             baseCurrency = baseCurrency.value,
             currency = currency.value,
             categories = categories.value,
@@ -495,6 +503,11 @@ class TransactionsViewModel @Inject constructor(
 
     private var loadJob: Job? = null
 
+    // Whether the state holds [timePeriod]'s content of [screen], or the content coming in before the
+    // first load ends.
+    private fun holdsContent(screen: TransactionsScreen, timePeriod: TimePeriod): Boolean =
+        timePeriod == contentPeriod.value && (contentScreen == null || contentScreen == screen)
+
     fun start(
         screen: TransactionsScreen,
         timePeriod: TimePeriod = periodState.selected,
@@ -509,8 +522,9 @@ class TransactionsViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             period.value = timePeriod
-            // Another period's content is on its way: until all of it is, what the state holds isn't whole.
-            if (timePeriod != contentPeriod.value) contentPeriod.value = null
+            // Another period's or another page's content is on its way: until all of it is, what the
+            // state holds isn't whole.
+            if (!holdsContent(screen, timePeriod)) contentPeriod.value = null
 
             val baseCurrencyValue = currencyRepository.getBaseCurrency().code
             baseCurrency.value = baseCurrencyValue
@@ -576,6 +590,7 @@ class TransactionsViewModel @Inject constructor(
             }
             // Written last: the page shows the period's content once all of it is there.
             contentPeriod.value = timePeriod
+            contentScreen = screen
         }
     }
 }
