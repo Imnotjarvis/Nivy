@@ -1,0 +1,288 @@
+package com.nivy.simulator
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.nivy.data.model.SimulationItemKind
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Orange
+import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.shapes.PillShape
+import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.simulator.Financing
+import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
+import com.nivy.wallet.ui.component.AxisLabels
+import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.InfoRow
+import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.pressureName
+import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAmount
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+
+/**
+ * Month by month: each month's spending as a share of its money in, the usual part and what the
+ * simulation adds, against all of it and four fifths; and the [selected] month in detail.
+ */
+@Composable
+internal fun PressurePanel(
+    months: List<SimulatedMonth>,
+    selected: Int,
+    items: List<PlanItem>,
+    currency: String,
+    onSelect: (Int) -> Unit,
+) {
+    ChartPanel(
+        title = stringResource(R.string.simulator_pressure),
+        legend = {
+            LegendDot(Gray, stringResource(R.string.simulator_usual))
+            Spacer(Modifier.width(12.dp))
+            LegendDot(Orange, stringResource(R.string.simulator_what_if))
+        },
+    ) {
+        PressureBars(months, selected, onSelect)
+        val axis = monthAxis(months.map { it.month })
+        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
+        Spacer(Modifier.height(20.dp))
+        MonthBreakdown(months[selected], items, currency)
+    }
+}
+
+@Composable
+private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: (Int) -> Unit) {
+    val panel = MaterialTheme.colorScheme.surfaceVariant
+    val slotColor = MaterialTheme.colorScheme.surface
+    val measurer = rememberTextMeasurer()
+    val guideStyle = MaterialTheme.typography.labelSmall.copy(color = Gray)
+    val overStyle = MaterialTheme.typography.labelSmall.copy(
+        color = expenseRed(panel),
+        fontWeight = FontWeight.ExtraBold,
+    )
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(168.dp)
+            .testTag("simulator_pressure_bars")
+            .pointerInput(months.size) {
+                detectTapGestures { onSelect((it.x / size.width * months.size).toInt().coerceIn(0, months.lastIndex)) }
+            }
+    ) {
+        val headroom = 18.dp.toPx()
+        val chart = size.height - headroom
+        val slot = size.width / months.size
+        val bar = slot * BarWidth
+        val gap = MeterGap.toPx()
+        fun y(share: Double) = size.height - (share.coerceAtMost(Cap) / Cap).toFloat() * chart
+        drawRoundRect(
+            slotColor,
+            topLeft = Offset(selected * slot, 0f),
+            size = Size(slot, size.height),
+            cornerRadius = CornerRadius(8.dp.toPx()),
+        )
+        drawLine(Gray, Offset(0f, y(1.0)), Offset(size.width, y(1.0)), 1.dp.toPx())
+        drawLine(
+            Gray,
+            Offset(0f, y(LowShare)),
+            Offset(size.width, y(LowShare)),
+            1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+        )
+        months.forEachIndexed { index, month ->
+            val left = index * slot + (slot - bar) / 2
+            val moneyIn = month.usual.moneyIn + month.received
+            val usualShare = if (moneyIn > 0) month.usual.spending / moneyIn else Cap
+            val usualTop = y(usualShare)
+            roundBar(Gray, left, bar, usualTop, size.height)
+            if (month.spent > 0) roundBar(Orange, left, bar, y(month.share), usualTop - gap)
+            if (month.share > Cap) {
+                val text = measurer.measure(sharePercent(month.share), overStyle)
+                val textLeft = (left + bar / 2 - text.size.width / 2f).coerceIn(0f, size.width - text.size.width)
+                drawText(text, topLeft = Offset(textLeft, 0f))
+            }
+        }
+        val all = measurer.measure("100%", guideStyle)
+        drawText(all, topLeft = Offset(0f, y(1.0) - all.size.height))
+        val fifth = measurer.measure("80%", guideStyle)
+        drawText(fifth, topLeft = Offset(0f, y(LowShare) - fifth.size.height))
+    }
+}
+
+private fun DrawScope.roundBar(color: Color, left: Float, width: Float, top: Float, bottom: Float) {
+    val height = bottom - top
+    if (height <= 0f) return
+    drawRoundRect(color, Offset(left, top), Size(width, height), CornerRadius(minOf(width / 2, height / 2)))
+}
+
+// A month in detail: its level, what comes in, the usual spending, each item, and what's left.
+@Composable
+private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currency: String) {
+    val panel = MaterialTheme.colorScheme.surfaceVariant
+    val usual = month.usual
+    Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            modifier = Modifier.weight(1f),
+            text = monthYear(month.month),
+            style = MaterialTheme.typography.titleSmall.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.ExtraBold,
+            ),
+        )
+        val color = pressureColor(month.pressure, panel)
+        Spacer(
+            Modifier
+                .size(8.dp)
+                .background(color, PillShape)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(
+                R.string.simulator_level_share,
+                pressureName(month.pressure),
+                sharePercent(month.share),
+            ),
+            style = MaterialTheme.typography.labelMedium.copy(color = color, fontWeight = FontWeight.ExtraBold),
+        )
+    }
+    Spacer(Modifier.height(16.dp))
+    InfoRow(
+        title = stringResource(R.string.simulator_money_in),
+        note = moneyInNote(month, currency),
+        value = "+${amountAndCode(usual.moneyIn, currency)}",
+        valueColor = incomeGreen(panel),
+    )
+    Spacer(Modifier.height(12.dp))
+    InfoRow(
+        title = stringResource(R.string.simulator_usual_spending),
+        note = stringResource(
+            R.string.simulator_planned_everyday,
+            formatAmount(usual.planned, currency),
+            formatAmount(usual.everyday, currency),
+        ),
+        value = "-${amountAndCode(usual.spending, currency)}",
+        valueColor = expenseRed(panel),
+    )
+    items.forEach { plan ->
+        val whatIf = plan.whatIf ?: return@forEach
+        val spent = whatIf.spentIn(month.month)
+        val received = whatIf.receivedIn(month.month)
+        if (spent <= 0 && received <= 0) return@forEach
+        Spacer(Modifier.height(12.dp))
+        InfoRow(
+            title = plan.item.title.value,
+            note = itemMonthNote(plan.item.kind, month.month),
+            value = if (received > 0) {
+                "+${amountAndCode(received, currency)}"
+            } else {
+                "-${amountAndCode(spent, currency)}"
+            },
+            valueColor = if (received > 0) incomeGreen(panel) else expenseRed(panel),
+        )
+    }
+    Spacer(Modifier.height(16.dp))
+    PanelNote(
+        text = monthNote(month, currency),
+        color = if (month.change < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+// Where a month's money in comes from: planned payments, and the median month when no income repeats.
+@Composable
+@ReadOnlyComposable
+private fun moneyInNote(month: SimulatedMonth, currency: String): String? {
+    val usual = month.usual
+    return listOfNotNull(
+        usual.plannedIncome.takeIf { it > 0 }?.let {
+            stringResource(R.string.simulator_planned_amount, formatAmount(it, currency))
+        },
+        usual.income.takeIf { it > 0 }?.let {
+            stringResource(R.string.simulator_as_most_months, formatAmount(it, currency))
+        },
+    ).joinToString(", ").ifEmpty { null }
+}
+
+// Which of its payments an item makes in [month].
+@Composable
+@ReadOnlyComposable
+private fun itemMonthNote(kind: SimulationItemKind, month: YearMonth): String? = when (kind) {
+    is SimulationItemKind.Once -> null
+    is SimulationItemKind.Repeating -> when (kind.months.value) {
+        1 -> null
+        MonthsPerYear -> stringResource(R.string.simulator_every_named_month, monthName(month))
+        else -> stringResource(R.string.simulator_note_every_months, kind.months.value)
+    }
+    is SimulationItemKind.Financing -> {
+        val after = ChronoUnit.MONTHS.between(kind.start, month).toInt()
+        when {
+            after == 0 && kind.downPayment.value > 0 -> stringResource(R.string.simulator_down_payment_costs)
+            after == 0 -> stringResource(R.string.simulator_start_costs_note)
+            after <= kind.payments.value -> stringResource(R.string.simulator_payment_of, after, kind.payments.value)
+            else -> stringResource(R.string.simulator_final_payment)
+        }
+    }
+}
+
+// What a month leaves, or takes from the savings, and without the simulation when it's different.
+@Composable
+@ReadOnlyComposable
+private fun monthNote(month: SimulatedMonth, currency: String): String {
+    val change = month.change
+    val before = month.changeBefore
+    val same = month.spent <= 0 && month.received <= 0 ||
+        formatAmount(change, currency) == formatAmount(before, currency)
+    return when {
+        change >= 0 && same -> stringResource(R.string.simulator_month_left, formatAmount(change, currency), currency)
+        change >= 0 && before >= 0 ->
+            stringResource(
+                R.string.simulator_month_left_without,
+                formatAmount(change, currency),
+                currency,
+                formatAmount(before, currency),
+            )
+        change >= 0 -> stringResource(
+            R.string.simulator_month_left_short_without,
+            formatAmount(change, currency),
+            currency,
+            formatAmount(-before, currency),
+        )
+        same || before >= 0 -> stringResource(R.string.simulator_month_short, formatAmount(-change, currency), currency)
+        else -> stringResource(
+            R.string.simulator_month_short_without,
+            formatAmount(-change, currency),
+            currency,
+            formatAmount(-before, currency),
+        )
+    }
+}
+
+// The bars stop at 150%, a month above it labeled with its share.
+private const val Cap = 1.5
+private const val BarWidth = 0.5f

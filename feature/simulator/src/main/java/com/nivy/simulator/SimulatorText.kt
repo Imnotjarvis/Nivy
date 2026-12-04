@@ -124,4 +124,4 @@ private const val InitialsUpTo = 24
 private const val ShortName = 3
 private const val Half = 0.5f
 private const val Hundred = 100
-private const val MonthsPerYear = 12
+internal const val MonthsPerYear = 12
