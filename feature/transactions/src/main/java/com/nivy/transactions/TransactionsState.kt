@@ -16,6 +16,9 @@ import kotlinx.collections.immutable.persistentListOf
 @Immutable
 data class TransactionsState(
     val period: TimePeriod,
+    // The period whose content the state holds in full, or null while another month's content is on
+    // its way, the state then a mix of two.
+    val contentPeriod: TimePeriod?,
     val baseCurrency: String,
     val currency: String,
     val categories: ImmutableList<Category>,

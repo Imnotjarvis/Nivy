@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Transaction
 import com.nivy.design.system.colors.isLight
+import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.thenIf
 import com.nivy.wallet.LocalPeriodState
@@ -96,6 +98,7 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
     UI(
         screen = screen,
         period = uiState.period,
+        contentPeriod = uiState.contentPeriod,
         baseCurrency = uiState.baseCurrency,
         currency = uiState.currency,
 
@@ -237,6 +240,7 @@ internal fun BoxWithConstraintsScope.UI(
     deleteModal1Visible: Boolean,
     onDeleteModal1Visible: (Boolean) -> Unit,
 
+    contentPeriod: TimePeriod? = period,
     initWithTransactions: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
     upcomingExpanded: Boolean = true,
@@ -282,6 +286,32 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
+    // What the page shows of a month is the last of it that was whole: while another month's content
+    // is on its way, the one before stays, then fades through to it, sliding the way time goes. The
+    // same month loading again changes where it is. Before any was whole, it's what there is.
+    val content = PeriodContent(
+        period = contentPeriod ?: period,
+        balance = balance,
+        income = income,
+        expenses = expenses,
+        history = history,
+        upcoming = upcoming,
+        upcomingIncome = upcomingIncome,
+        upcomingExpenses = upcomingExpenses,
+        overdue = overdue,
+        overdueIncome = overdueIncome,
+        overdueExpenses = overdueExpenses,
+        periodChart = periodChart,
+    )
+    var whole by remember { mutableStateOf(content) }
+    if (contentPeriod != null) whole = content
+    val month = rememberFadeThrough(
+        target = whole,
+        contentKey = { it.period },
+        slide = { from, to -> to.period.directionFrom(from.period) },
+    )
+    val shown = month.shown
+
     val swipeListenerState = rememberSwipeListenerState()
     Column(
         modifier = Modifier
@@ -314,7 +344,7 @@ internal fun BoxWithConstraintsScope.UI(
         val emptyStateTitle = stringResource(R.string.no_transactions)
         val emptyStateText = stringResource(
             R.string.no_transactions_for_period,
-            period.toDisplayLong(
+            shown.period.toDisplayLong(
                 startDateOfMonth = periodState.startDayOfMonth,
                 timeProvider = timeProvider,
                 timeConverter = timeConverter,
@@ -335,7 +365,7 @@ internal fun BoxWithConstraintsScope.UI(
             item {
                 Header(
                     screen = screen,
-                    history = history,
+                    month = month,
                     income = income,
                     expenses = expenses,
                     currency = currency,
@@ -458,12 +488,12 @@ internal fun BoxWithConstraintsScope.UI(
                 onSetPeriod = onSetPeriod,
             )
 
-            if (periodChart != null) {
+            if (shown.periodChart != null) {
                 item(key = "period_chart") {
                     PeriodChartPanel(
-                        modifier = Modifier.padding(top = 16.dp),
-                        chart = periodChart,
-                        period = period,
+                        modifier = month.modifier.padding(top = 16.dp),
+                        chart = shown.periodChart,
+                        period = shown.period,
                         currency = currency,
                         expanded = periodChartExpanded,
                         onExpandedChange = setPeriodChartExpanded,
@@ -478,26 +508,26 @@ internal fun BoxWithConstraintsScope.UI(
                     categories
                 ),
                 upcoming = DueSection(
-                    trns = upcoming,
+                    trns = shown.upcoming,
                     stats = IncomeExpensePair(
-                        income = upcomingIncome.toBigDecimal(),
-                        expense = upcomingExpenses.toBigDecimal()
+                        income = shown.upcomingIncome.toBigDecimal(),
+                        expense = shown.upcomingExpenses.toBigDecimal()
                     ),
                     expanded = upcomingExpanded
                 ),
                 setUpcomingExpanded = setUpcomingExpanded,
 
                 overdue = DueSection(
-                    trns = overdue,
+                    trns = shown.overdue,
                     stats = IncomeExpensePair(
-                        income = overdueIncome.toBigDecimal(),
-                        expense = overdueExpenses.toBigDecimal()
+                        income = shown.overdueIncome.toBigDecimal(),
+                        expense = shown.overdueExpenses.toBigDecimal()
                     ),
                     expanded = overdueExpanded
                 ),
                 setOverdueExpanded = setOverdueExpanded,
 
-                history = history,
+                history = shown.history,
                 lastItemSpacer = with(density) {
                     (screenSize.height * 0.7f).toDp()
                 },
@@ -511,6 +541,7 @@ internal fun BoxWithConstraintsScope.UI(
                 emptyStateText = emptyStateText,
                 shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
                 compact = compactTransactions,
+                itemModifier = month.modifier,
             )
         }
     }
@@ -567,6 +598,26 @@ internal fun BoxWithConstraintsScope.UI(
         }
     )
 }
+
+/**
+ * What the page shows of a [period]: what changes with the month. A category's [balance], or the
+ * unspecified one's, is the month's too; an account's isn't, and is drawn from the latest state.
+ */
+@Immutable
+internal data class PeriodContent(
+    val period: TimePeriod,
+    val balance: Double,
+    val income: Double,
+    val expenses: Double,
+    val history: ImmutableList<TransactionHistoryItem>,
+    val upcoming: ImmutableList<Transaction>,
+    val upcomingIncome: Double,
+    val upcomingExpenses: Double,
+    val overdue: ImmutableList<Transaction>,
+    val overdueIncome: Double,
+    val overdueExpenses: Double,
+    val periodChart: PeriodChart?,
+)
 
 // Rounded corners top effect: the list's surface starts under the header, its corners over the
 // header's color.

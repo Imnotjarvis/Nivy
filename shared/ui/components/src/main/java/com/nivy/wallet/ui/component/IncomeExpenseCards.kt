@@ -39,7 +39,8 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.shapes.nestedShape
 
-@Suppress("ParameterNaming")
+// The figures' modifier goes to both cards' figures, which change together.
+@Suppress("ParameterNaming", "ModifierReused", "ComposeModifierReused")
 @Composable
 fun IncomeExpensesCards(
     history: List<TransactionHistoryItem>,
@@ -50,6 +51,8 @@ fun IncomeExpensesCards(
     hasAddButtons: Boolean,
     itemColor: Color,
     modifier: Modifier = Modifier,
+    // Draws the figures, each card's amount and count, apart from its title and button.
+    figuresModifier: Modifier = Modifier,
 
     incomeHeaderCardClicked: () -> Unit = {},
     expenseHeaderCardClicked: () -> Unit = {},
@@ -75,6 +78,7 @@ fun IncomeExpensesCards(
             greenButton = true,
 
             itemColor = itemColor,
+            figuresModifier = figuresModifier,
             onHeaderCardClicked = { incomeHeaderCardClicked() }
         ) {
             onAddTransaction(TransactionType.INCOME)
@@ -96,6 +100,7 @@ fun IncomeExpensesCards(
             greenButton = false,
 
             itemColor = itemColor,
+            figuresModifier = figuresModifier,
             onHeaderCardClicked = { expenseHeaderCardClicked() }
         ) {
             onAddTransaction(TransactionType.EXPENSE)
@@ -170,9 +175,10 @@ private const val NoValue = "–"
 /**
  * @param amountTone, countTone what the amount and the count are: green, red, or with no tone
  * (null) in the card's text color.
+ * @param figuresModifier draws the amount and the count, apart from the card: named for them.
  */
 @Composable
-@Suppress("ParameterNaming")
+@Suppress("ParameterNaming", "ModifierNaming", "ComposeModifierNaming", "ModifierParameter")
 private fun RowScope.HeaderCard(
     title: String,
     currencyCode: String,
@@ -186,6 +192,7 @@ private fun RowScope.HeaderCard(
 
     itemColor: Color,
 
+    figuresModifier: Modifier = Modifier,
     countTone: Tone? = null,
     onHeaderCardClicked: () -> Unit = {},
     onAddClick: () -> Unit
@@ -214,49 +221,51 @@ private fun RowScope.HeaderCard(
             )
         )
 
-        Spacer(Modifier.height(12.dp))
-
         // Green and red as on Home's cards, also in minimal colors.
         fun Tone?.color() = when (this) {
             Tone.Up -> incomeGreen(backgroundColor)
             Tone.Down -> expenseRed(backgroundColor)
             null -> contrastColor
         }
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = amount,
-            style = MaterialTheme.typography.numberTitleLarge.copy(
-                color = amountTone.color(),
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = currencyCode,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = contrastColor,
-                fontWeight = FontWeight.Normal
-            )
-        )
+        Column(figuresModifier) {
+            Spacer(Modifier.height(12.dp))
 
-        Spacer(Modifier.height(12.dp))
+            Text(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                text = amount,
+                style = MaterialTheme.typography.numberTitleLarge.copy(
+                    color = amountTone.color(),
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+            Text(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                text = currencyCode,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    color = contrastColor,
+                    fontWeight = FontWeight.Normal
+                )
+            )
 
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = count,
-            style = MaterialTheme.typography.numberTitleLarge.copy(
-                color = countTone.color(),
-                fontWeight = FontWeight.ExtraBold
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                text = count,
+                style = MaterialTheme.typography.numberTitleLarge.copy(
+                    color = countTone.color(),
+                    fontWeight = FontWeight.ExtraBold
+                )
             )
-        )
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = countLabel,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = contrastColor,
-                fontWeight = FontWeight.Normal
+            Text(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                text = countLabel,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    color = contrastColor,
+                    fontWeight = FontWeight.Normal
+                )
             )
-        )
+        }
 
         Spacer(Modifier.height(24.dp))
 
