@@ -7,6 +7,7 @@ import com.nivy.wallet.ui.component.transaction.transactions
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -36,6 +37,7 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +79,19 @@ internal fun BoxWithConstraintsScope.UI(
     val budgetPage = state.budgetPage
     val noTransactions = stringResource(R.string.no_transactions)
     val budgetNoExpenses = budgetPage?.let { stringResource(R.string.budget_no_expenses, it.month) }.orEmpty()
+    // Another month's total, and another month's or split's ring and cards, take the place of those
+    // shown by a fade through, a month's sliding the way time goes. Both follow the latest state, so
+    // on a month change they run in step; what changes within a month and split changes where it is.
+    val month = rememberFadeThrough(
+        target = state,
+        contentKey = { it.period },
+        slide = { from, to -> to.period.directionFrom(from.period) },
+    )
+    val split = rememberFadeThrough(
+        target = state,
+        contentKey = { it.period to it.breakdown },
+        slide = { from, to -> to.period.directionFrom(from.period) },
+    )
 
     LazyColumn(
         modifier = Modifier
@@ -90,7 +105,7 @@ internal fun BoxWithConstraintsScope.UI(
                 period = state.period,
                 percentExpanded = percentExpanded,
                 currency = state.baseCurrency,
-                amount = state.totalAmount,
+                amount = month.shown.totalAmount,
                 onShowMonthModal = {
                     onEvent(PieChartStatisticEvent.OnShowMonthModal(state.period))
                 },
@@ -146,23 +161,23 @@ internal fun BoxWithConstraintsScope.UI(
             }
 
             BalanceRow(
-                modifier = Modifier
+                modifier = month.modifier
                     .padding(start = 32.dp, end = 16.dp)
                     .testTag("piechart_total_amount")
                     .alpha(percentExpanded),
                 currency = state.baseCurrency,
-                balance = state.totalAmount,
+                balance = month.shown.totalAmount,
             )
         }
 
         breakdownToggle(state = state, onEvent = onEvent)
 
-        breakdownChart(state = state, onEvent = onEvent)
+        breakdownChart(state = split.shown, modifier = split.modifier, onEvent = onEvent)
 
-        if (state.breakdown == Breakdown.Accounts) {
-            accountCards(state = state, nav = nav)
+        if (split.shown.breakdown == Breakdown.Accounts) {
+            accountCards(state = split.shown, modifier = split.modifier, nav = nav)
         } else {
-            categoryCards(state = state, nav = nav)
+            categoryCards(state = split.shown, modifier = split.modifier, nav = nav)
         }
 
         if (budgetPage != null) {
@@ -199,42 +214,46 @@ private fun LazyListScope.breakdownToggle(
     }
 }
 
-// The chart, split by category or by account.
+// The chart, split by category or by account, drawn with [modifier].
 private fun LazyListScope.breakdownChart(
     state: PieChartStatisticState,
+    modifier: Modifier,
     onEvent: (PieChartStatisticEvent) -> Unit,
 ) {
     item {
-        Spacer(Modifier.height(if (state.showBreakdownToggle) 32.dp else 40.dp))
+        Column(modifier) {
+            Spacer(Modifier.height(if (state.showBreakdownToggle) 32.dp else 40.dp))
 
-        when (state.breakdown) {
-            Breakdown.Categories -> PieChart(
-                type = state.transactionType,
-                slices = remember(state.categoryAmounts) { categorySlices(state.categoryAmounts) },
-                selected = state.selectedCategory,
-                onSliceClick = { clicked ->
-                    onEvent(PieChartStatisticEvent.OnCategoryClicked(clicked))
-                }
-            )
+            when (state.breakdown) {
+                Breakdown.Categories -> PieChart(
+                    type = state.transactionType,
+                    slices = remember(state.categoryAmounts) { categorySlices(state.categoryAmounts) },
+                    selected = state.selectedCategory,
+                    onSliceClick = { clicked ->
+                        onEvent(PieChartStatisticEvent.OnCategoryClicked(clicked))
+                    }
+                )
 
-            Breakdown.Accounts -> PieChart(
-                type = state.transactionType,
-                slices = remember(state.accountAmounts) { accountSlices(state.accountAmounts) },
-                selected = state.selectedAccount,
-                onSliceClick = { clickedAccount ->
-                    onEvent(PieChartStatisticEvent.OnAccountClicked(clickedAccount))
-                }
-            )
+                Breakdown.Accounts -> PieChart(
+                    type = state.transactionType,
+                    slices = remember(state.accountAmounts) { accountSlices(state.accountAmounts) },
+                    selected = state.selectedAccount,
+                    onSliceClick = { clickedAccount ->
+                        onEvent(PieChartStatisticEvent.OnAccountClicked(clickedAccount))
+                    }
+                )
+            }
+
+            Spacer(Modifier.height(48.dp))
         }
-
-        Spacer(Modifier.height(48.dp))
     }
 }
 
-// Each account's card, with its share of what the accounts paid, or took in, together. A tap
-// opens the account.
+// Each account's card, with its share of what the accounts paid, or took in, together, drawn with
+// [modifier]. A tap opens the account.
 private fun LazyListScope.accountCards(
     state: PieChartStatisticState,
+    modifier: Modifier,
     nav: Navigation,
 ) {
     val total = state.accountAmounts.sumOf { it.amount }
@@ -242,24 +261,27 @@ private fun LazyListScope.accountCards(
         items = state.accountAmounts,
         key = { _, item -> "account ${item.account.id.value}" },
     ) { index, item ->
-        if (index != 0) {
-            Spacer(Modifier.height(16.dp))
-        }
+        Column(modifier) {
+            if (index != 0) {
+                Spacer(Modifier.height(16.dp))
+            }
 
-        AccountAmountCard(
-            accountAmount = item,
-            currency = state.baseCurrency,
-            totalAmount = total,
-            selected = state.selectedAccount == item.account,
-        ) {
-            nav.navigateTo(TransactionsScreen(accountId = item.account.id.value))
+            AccountAmountCard(
+                accountAmount = item,
+                currency = state.baseCurrency,
+                totalAmount = total,
+                selected = state.selectedAccount == item.account,
+            ) {
+                nav.navigateTo(TransactionsScreen(accountId = item.account.id.value))
+            }
         }
     }
 }
 
-// Each category's card. A tap opens the category's transactions of the chart.
+// Each category's card, drawn with [modifier]. A tap opens the category's transactions of the chart.
 private fun LazyListScope.categoryCards(
     state: PieChartStatisticState,
+    modifier: Modifier,
     nav: Navigation,
 ) {
     itemsIndexed(
@@ -267,24 +289,26 @@ private fun LazyListScope.categoryCards(
         key = { _, item -> item.category?.id?.value ?: "unspecified" },
     ) { index, item ->
         if (item.amount != 0.0) {
-            if (index != 0) {
-                Spacer(Modifier.height(16.dp))
-            }
+            Column(modifier) {
+                if (index != 0) {
+                    Spacer(Modifier.height(16.dp))
+                }
 
-            CategoryAmountCard(
-                categoryAmount = item,
-                currency = state.baseCurrency,
-                totalAmount = state.totalAmount,
-                selectedCategory = state.selectedCategory
-            ) {
-                nav.navigateTo(
-                    TransactionsScreen(
-                        categoryId = item.category?.id?.value,
-                        unspecifiedCategory = item.isCategoryUnspecified,
-                        accountIdFilterList = state.accountIdFilterList,
-                        transactions = item.associatedTransactions
+                CategoryAmountCard(
+                    categoryAmount = item,
+                    currency = state.baseCurrency,
+                    totalAmount = state.totalAmount,
+                    selectedCategory = state.selectedCategory
+                ) {
+                    nav.navigateTo(
+                        TransactionsScreen(
+                            categoryId = item.category?.id?.value,
+                            unspecifiedCategory = item.isCategoryUnspecified,
+                            accountIdFilterList = state.accountIdFilterList,
+                            transactions = item.associatedTransactions
+                        )
                     )
-                )
+                }
             }
         }
     }

@@ -12,6 +12,7 @@ import com.nivy.wallet.utils.withDayOfMonthSafe
 import com.nivy.ui.time.TimeFormatter
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.math.sign
 
 private const val MonthNameAbbreviationLength = 3
 
@@ -62,6 +63,18 @@ data class TimePeriod(
 
     fun isValid(): Boolean =
         month != null || fromToRange != null || lastNRange != null
+
+    /**
+     * Which way this period lies from [other]: 1 when it's a later month, -1 when an earlier one, 0
+     * when it's the same month or when either isn't a month (a range, the last N, all time). A month
+     * without a year is 0 too: it's this year's, which only a clock can tell, and the months the app
+     * moves between always have one.
+     */
+    fun directionFrom(other: TimePeriod): Int {
+        val day = year?.let { month?.firstDay(it) } ?: return 0
+        val otherDay = other.year?.let { other.month?.firstDay(it) } ?: return 0
+        return day.compareTo(otherDay).sign
+    }
 
     fun toRange(
         startDateOfMonth: Int,
