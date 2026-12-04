@@ -39,7 +39,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The list's rows come and go in a fifth of a second: a row removed fades out where it was, one
+ * The list's rows come and go in 150 ms: a row removed fades out where it was, one
  * added or a section opened fades in, and what's under them slides to its new place. Without its
  * animations the list changes at once. Measured on frames 20 ms apart, the list changing once the
  * first frame is drawn.
@@ -108,17 +108,17 @@ class TransactionsRowMotionTest {
 
     // What a row coming or going has in common, checked against [rest]: [full] is the list at rest
     // with the row, [lower] the one where what's under the row lies lower, [upper] the one where it
-    // lies higher. 100 ms in, what's under the row lies between its two places, and the row, where
+    // lies higher. 80 ms in, what's under the row lies between its two places, and the row, where
     // that hasn't reached it, is partly drawn; 300 ms in, the list from the row down is drawn as at
     // rest. Above it, a section's arrow turns on its own, at its own pace.
     private fun moving(full: BufferedImage, lower: BufferedImage, upper: BufferedImage, rest: BufferedImage) {
         val page = rest.getRGB(0, rest.height - 1)
         val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
         assertTrue("the list changes", change > 0)
-        val at = frames.after(change, 100)
+        val at = frames.after(change, 80)
         val end = at.lastInk(page)
         assertTrue(
-            "100 ms in, what's under the row lies between its places: ${upper.lastInk(page)} < $end < " +
+            "80 ms in, what's under the row lies between its places: ${upper.lastInk(page)} < $end < " +
                 "${lower.lastInk(page)}",
             end in upper.lastInk(page) + 1 until lower.lastInk(page),
         )
@@ -127,7 +127,7 @@ class TransactionsRowMotionTest {
         val start = (0 until upper.height).first { y -> !upper.same(lower, y..y, upper.width / 2) }
         val row = start until start + end - upper.lastInk(page)
         val shown = at.ink(row, page) / full.ink(row, page)
-        assertTrue("100 ms in, the row is partly drawn: %.2f".format(shown), shown in Partly)
+        assertTrue("80 ms in, the row is partly drawn: %.2f".format(shown), shown in Partly)
         val done = frames.after(change, 300)
         assertTrue("300 ms in, the list is drawn as at rest", done.same(rest, start until rest.height))
     }

@@ -84,7 +84,7 @@ class PeriodChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
         assertTrue("the account's balance stays as it is", frames.all { it.same(frames.first(), balance) })
     }
 
@@ -119,7 +119,7 @@ class PeriodChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -137,11 +137,11 @@ class PeriodChangeTest {
         val change = frames.indexOfFirst { frame -> figures.any { y -> !frame.same(old, y..y) } }
         assertTrue("the figures change", change > 0)
         val row = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().last()
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.figureInk(figures) / rest.figureInk(figures)
         val rowComing = arriving.ink(row) / rest.ink(row)
         assertTrue(
-            "160 ms in, the history's row is as visible as the figures: %.2f, %.2f".format(rowComing, coming),
+            "100 ms in, the history's row is as visible as the figures: %.2f, %.2f".format(rowComing, coming),
             abs(rowComing - coming) < Alike,
         )
     }
@@ -161,9 +161,9 @@ class PeriodChangeTest {
         val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
             .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
         assertTrue("the row is removed", change > 0)
-        val removing = frames.after(change, 100)
+        val removing = frames.after(change, 80)
         val shown = removing.ink(row) / settled.ink(row)
-        assertTrue("100 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
+        assertTrue("80 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
     }
 
     @Test
@@ -233,14 +233,14 @@ class PeriodChangeTest {
         val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
             .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
         assertTrue("the row is removed", change > 0)
-        val removing = frames.after(change, 100)
+        val removing = frames.after(change, 80)
         val shown = removing.ink(row) / settled.ink(row)
-        assertTrue("100 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
+        assertTrue("80 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
     }
 
     // What a month change has in common, checked against [rest], [label] the switcher's label: the
     // figures in the cards fade out, the new month comes in to its place. Returns where the new
-    // content starts on its first row that changed, 160 ms in and at rest.
+    // content starts on its first row that changed, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val figures = (0 until label.first).filter { y -> !old.same(rest, y..y) }
@@ -249,9 +249,9 @@ class PeriodChangeTest {
         val fading = frames.after(change, 40).figureInk(figures) / old.figureInk(figures)
         assertTrue("40 ms in, the figures are fading: %.2f".format(fading), fading in Partly)
         val content = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(content) / rest.ink(content)
-        assertTrue("160 ms in, the new content is coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new content is coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
         val row = content.middle()
@@ -346,7 +346,7 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
-// How long a month change is given to settle, in ms: it's done in about a third of a second.
+// How long a month change is given to settle, in ms: it's done in about a fifth of a second.
 private const val SettleMillis = 500
 
 // The months either side of the sample's, with their own figures and history: December's ahead of

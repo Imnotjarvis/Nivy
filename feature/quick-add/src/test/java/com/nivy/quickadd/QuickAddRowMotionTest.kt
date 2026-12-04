@@ -33,7 +33,7 @@ import java.util.UUID
 import com.nivy.quickadd.list.UI as QuickAddList
 
 /**
- * The quick adds come and go in a fifth of a second: one deleted fades out where it was, and in
+ * The quick adds come and go in 150 ms: one deleted fades out where it was, and in
  * another order they slide to their new places. Measured on frames 20 ms apart, the list changing
  * once the first frame is drawn, its rows told apart by their icons' colors.
  */
@@ -63,8 +63,8 @@ class QuickAddRowMotionTest {
         // The metro, first, goes second: the list draws it over the coffee it passes.
         val (metro, from) = before.icons().first()
         val to = after.icons()[1].also { assertTrue("the metro goes second", it.color == metro) }.top
-        val now = frames.after(change, 100).top(metro)
-        assertTrue("100 ms in, the row lies between its places: $from < $now < $to", now in from + 1 until to)
+        val now = frames.after(change, 80).top(metro)
+        assertTrue("80 ms in, the row lies between its places: $from < $now < $to", now in from + 1 until to)
         assertTrue("300 ms in, the list is drawn as at rest", frames.after(change, 300).same(after))
     }
 
@@ -81,8 +81,8 @@ class QuickAddRowMotionTest {
         val change = frames.indexOfFirst { !it.same(frames.first()) }
         assertTrue("the list changes", change > 0)
         val (lunch, top) = before.icons().last()
-        val shown = frames.after(change, 100).drawn(top + Inside, lunch, before.page())
-        assertTrue("100 ms in, the row deleted is partly drawn: %.2f".format(shown), shown in Partly)
+        val shown = frames.after(change, 80).drawn(top + Inside, lunch, before.page())
+        assertTrue("80 ms in, the row deleted is partly drawn: %.2f".format(shown), shown in Partly)
         assertTrue("300 ms in, the list is drawn as at rest", frames.after(change, 300).same(after))
     }
 

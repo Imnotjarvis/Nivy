@@ -80,7 +80,7 @@ class HomeMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -94,7 +94,7 @@ class HomeMonthChangeTest {
 
         // then
         val (start, atRest) = changing(rest, label)
-        assertTrue("160 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -154,7 +154,7 @@ class HomeMonthChangeTest {
 
     // What a month change has in common, checked against [rest], [label] the month's label: the
     // totals fade out, the new month comes in to its place, its history's last row as visible as its
-    // totals. Returns where the totals start on their middle row, 160 ms in and at rest.
+    // totals. Returns where the totals start on their middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
@@ -165,12 +165,12 @@ class HomeMonthChangeTest {
         assertTrue("the totals change", change > 0)
         val fading = frames.after(change, 40).ink(totals, page) / old.ink(totals, page)
         assertTrue("40 ms in, the totals are fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(totals, page) / rest.ink(totals, page)
-        assertTrue("160 ms in, the new totals are coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the new totals are coming in: %.2f".format(coming), coming in Partly)
         val rowComing = arriving.ink(row, page) / rest.ink(row, page)
         assertTrue(
-            "160 ms in, the history's row is as visible as the totals: %.2f, %.2f".format(rowComing, coming),
+            "100 ms in, the history's row is as visible as the totals: %.2f, %.2f".format(rowComing, coming),
             abs(rowComing - coming) < Alike,
         )
         val done = frames.after(change, 360)
@@ -246,7 +246,7 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
-// How long a month change is given to settle, in ms: it's done in about a third of a second.
+// How long a month change is given to settle, in ms: it's done in about a fifth of a second.
 private const val SettleMillis = 500
 
 // January 24, 2023, noon, in UTC: the sample's month is this one.

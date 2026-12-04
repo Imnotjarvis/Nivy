@@ -76,7 +76,7 @@ class PieChartChangeTest {
         // then
         val start = changing(rest)
         val atRest = rest.cardStart()
-        assertTrue("160 ms in, the first card lies toward the end: $start px, $atRest px at rest", start > atRest)
+        assertTrue("100 ms in, the first card lies toward the end: $start px, $atRest px at rest", start > atRest)
     }
 
     @Test
@@ -96,7 +96,7 @@ class PieChartChangeTest {
         // then
         val start = changing(rest)
         val atRest = rest.cardStart()
-        assertTrue("160 ms in, the first card lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("100 ms in, the first card lies toward the start: $start px, $atRest px at rest", start < atRest)
     }
 
     @Test
@@ -136,7 +136,7 @@ class PieChartChangeTest {
     }
 
     // What a month change has in common, checked against [rest]: the total fades out, the new month
-    // comes in to its place. Returns where the first card starts on its row 160 ms in.
+    // comes in to its place. Returns where the first card starts on its row 100 ms in.
     private fun changing(rest: BufferedImage): Int {
         val old = frames.first()
         val total = old.aboveToggle().filter { y -> !old.same(rest, y..y) }
@@ -144,9 +144,9 @@ class PieChartChangeTest {
         assertTrue("the total changes", change > 0)
         val fading = frames.after(change, 40).ink(total) / old.ink(total)
         assertTrue("40 ms in, the total is fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 160)
+        val arriving = frames.after(change, 100)
         val coming = arriving.ink(rest.firstCard()) / rest.ink(rest.firstCard())
-        assertTrue("160 ms in, the first card is coming in: %.2f".format(coming), coming in Partly)
+        assertTrue("100 ms in, the first card is coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
         return arriving.cardStart(row = rest.firstCard().middle())

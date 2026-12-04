@@ -31,7 +31,7 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The categories come and go in a fifth of a second: a row that leaves fades out where it was, and
+ * The categories come and go in 150 ms: a row that leaves fades out where it was, and
  * the rows under it, or in another order, slide to their new places. Measured on frames 20 ms
  * apart, the screen changing once the first frame is drawn, its cards told apart by their headers'
  * colors.
@@ -62,15 +62,15 @@ class CategoryRowMotionTest {
         val page = before.page()
         val change = frames.indexOfFirst { !it.same(frames.first()) }
         assertTrue("the screen changes", change > 0)
-        val at = frames.after(change, 100)
+        val at = frames.after(change, 80)
         val (funColor, funTop) = before.headers()[1]
         val shown = at.drawn(funTop + Inside, funColor, page)
-        assertTrue("100 ms in, the row that leaves is partly drawn: %.2f".format(shown), shown in Partly)
+        assertTrue("80 ms in, the row that leaves is partly drawn: %.2f".format(shown), shown in Partly)
         val (groceries, from) = before.headers()[2]
         val to = after.headers().first { it.color == groceries }.top
         val now = at.top(groceries)
         assertTrue(
-            "100 ms in, the row that stays lies between its places: $to < $now < $from",
+            "80 ms in, the row that stays lies between its places: $to < $now < $from",
             now in to + 1 until from,
         )
         assertTrue("300 ms in, the screen is drawn as at rest", frames.after(change, 300).same(after))
@@ -93,8 +93,8 @@ class CategoryRowMotionTest {
         // Shisha, first, goes last: the list draws it over the rows it passes.
         val (shisha, from) = before.headers().first()
         val to = after.headers().last().also { assertTrue("Shisha goes last", it.color == shisha) }.top
-        val now = frames.after(change, 100).top(shisha)
-        assertTrue("100 ms in, the row lies between its places: $from < $now < $to", now in from + 1 until to)
+        val now = frames.after(change, 80).top(shisha)
+        assertTrue("80 ms in, the row lies between its places: $from < $now < $to", now in from + 1 until to)
         assertTrue("300 ms in, the screen is drawn as at rest", frames.after(change, 300).same(after))
     }
 
