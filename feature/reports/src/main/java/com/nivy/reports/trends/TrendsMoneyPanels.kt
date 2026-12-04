@@ -38,7 +38,6 @@ import java.time.YearMonth
 @Composable
 internal fun NetWorthPanel(
     detail: TrendsDetail,
-    range: TrendsRange,
     selected: Int,
     currency: String,
     onSelect: (Int) -> Unit,
@@ -49,7 +48,7 @@ internal fun NetWorthPanel(
     val outlook = detail.outlook
     val adjusted = detail.adjustedNetWorth
     ChartPanel(
-        title = overTitle(range, months.first().period),
+        title = overTitle(detail.range, months.first().period),
         legend = {
             // Under the others, as beside them it doesn't fit on smaller phones.
             Column(horizontalAlignment = Alignment.End) {

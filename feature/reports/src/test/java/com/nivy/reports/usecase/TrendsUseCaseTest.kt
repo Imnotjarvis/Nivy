@@ -214,6 +214,15 @@ class TrendsUseCaseTest {
     }
 
     @Test
+    fun `the trends carry the range they were computed for`() = runTest {
+        // when
+        val trends = useCase.trends(TrendsRange.SixMonths, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then
+        trends.range shouldBe TrendsRange.SixMonths
+    }
+
+    @Test
     fun `all goes back to the first paid transaction's month`() = runTest {
         // given
         firstPaid = Instant.parse("2026-09-03T10:00:00Z")

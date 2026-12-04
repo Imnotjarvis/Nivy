@@ -92,6 +92,7 @@ class TrendsUseCase @Inject constructor(
             val perEuro = rates.factor(AssetCode.EUR) ?: 1.0
 
             val detail = trends(
+                range = range,
                 months = months.map { it.first },
                 changeMonths = changeMonths.map { it.first },
                 flows = flows,

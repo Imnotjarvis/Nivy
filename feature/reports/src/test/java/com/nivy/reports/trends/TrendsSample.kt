@@ -153,6 +153,7 @@ internal object TrendsSample {
     )
 
     val Detail: TrendsDetail = trends(
+        range = TrendsRange.Year,
         months = Months,
         changeMonths = ChangeMonths,
         flows = Flows,

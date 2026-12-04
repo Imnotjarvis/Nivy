@@ -47,7 +47,6 @@ import kotlin.math.abs
 @Composable
 internal fun ColumnScope.TrendsSections(
     detail: TrendsDetail,
-    range: TrendsRange,
     selected: Int,
     currency: String,
     simulations: List<SimulationSummary>?,
@@ -56,10 +55,10 @@ internal fun ColumnScope.TrendsSections(
 ) {
     val months = detail.months
     val axis = monthAxis(months.map { it.period })
-    val phrase = rangePhrase(range, months.first().period)
+    val phrase = rangePhrase(detail.range, months.first().period)
 
     GroupTitle(stringResource(R.string.net_worth))
-    NetWorthPanel(detail, range, selected, currency, onSelect)
+    NetWorthPanel(detail, selected, currency, onSelect)
     if (simulations != null) {
         Spacer(Modifier.height(16.dp))
         WhatIfPanel(simulations, currency, onOpenSimulator)
@@ -113,11 +112,11 @@ internal fun ColumnScope.TrendsSections(
 
 /** The net worth now, and how it moved over the range: of how much, when it started above nothing. */
 @Composable
-internal fun NetWorthSummary(detail: TrendsDetail, range: TrendsRange, currency: String) {
+internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
     val months = detail.months
     val first = months.first().netWorth
     val change = months.last().netWorth - first
-    val phrase = rangePhrase(range, months.first().period)
+    val phrase = rangePhrase(detail.range, months.first().period)
     val page = MaterialTheme.colorScheme.background
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
