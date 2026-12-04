@@ -25,10 +25,6 @@ class SimulationRepository @Inject constructor(
         simulationDao.findAll().mapNotNull { with(mapper) { it.toDomain() }.orLogged() }
     }
 
-    suspend fun findById(id: SimulationId): Simulation? = withContext(dispatchersProvider.io) {
-        simulationDao.findById(id.value)?.let { with(mapper) { it.toDomain() }.orLogged() }
-    }
-
     /** [simulation]'s items, in their order. */
     suspend fun findItems(simulation: SimulationId): List<SimulationItem> = withContext(dispatchersProvider.io) {
         simulationDao.findItems(simulation.value).mapNotNull { with(mapper) { it.toDomain() }.orLogged() }

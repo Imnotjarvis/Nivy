@@ -40,7 +40,6 @@ class SimulationRepositoryTest {
 
         // then
         repository.findAll() shouldBe listOf(Car)
-        repository.findById(Car.id) shouldBe Car
         repository.findItems(Car.id) shouldBe listOf(Tyres)
     }
 

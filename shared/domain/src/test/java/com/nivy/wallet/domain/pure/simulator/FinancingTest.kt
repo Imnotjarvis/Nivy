@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Car
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -14,28 +15,28 @@ class FinancingTest {
         // given 11,000 borrowed for a 15,900 car, over 60 months at 6.45%
 
         // then the payment, and what leaves each month with its 3.50 cost
-        FirstCar.borrowed shouldBe (11_000.0 plusOrMinus Cent)
-        FirstCar.payment shouldBe 214.97
-        FirstCar.monthly shouldBe 218.47
+        Car.borrowed shouldBe (11_000.0 plusOrMinus Cent)
+        Car.payment shouldBe 214.97
+        Car.monthly shouldBe 218.47
     }
 
     @Test
     fun `the totals are the interest, the costs, and what's paid in all`() {
         // the payments pay back 1,898.20 more than borrowed; 316.00 at the start and 3.50 a payment
-        FirstCar.interest shouldBe (1_898.20 plusOrMinus Cent)
-        FirstCar.costs shouldBe (526.0 plusOrMinus Cent)
-        FirstCar.total shouldBe (13_424.20 plusOrMinus Cent)
+        Car.interest shouldBe (1_898.20 plusOrMinus Cent)
+        Car.costs shouldBe (526.0 plusOrMinus Cent)
+        Car.total shouldBe (13_424.20 plusOrMinus Cent)
     }
 
     @Test
     fun `the TAEG counts every cost, so it's above the TAN`() {
-        FirstCar.effectiveRate.shouldNotBeNull() shouldBe (0.086861 plusOrMinus Rate)
+        Car.effectiveRate.shouldNotBeNull() shouldBe (0.086861 plusOrMinus Rate)
     }
 
     @Test
     fun `without costs, the TAEG is the TAN compounded monthly`() {
         // given
-        val plain = FirstCar.copy(startCosts = 0.0, paymentCost = 0.0)
+        val plain = Car.copy(startCosts = 0.0, paymentCost = 0.0)
 
         // then
         plain.effectiveRate.shouldNotBeNull() shouldBe ((1 + 0.0645 / 12).pow(12) - 1 plusOrMinus Rate)
@@ -44,7 +45,7 @@ class FinancingTest {
     @Test
     fun `a final payment, a month after the last, lowers the monthly ones`() {
         // given 35 payments, then 6,500 in the 36th month
-        val withFinal = FirstCar.copy(payments = 35, finalPayment = 6_500.0)
+        val withFinal = Car.copy(payments = 35, finalPayment = 6_500.0)
 
         // then
         withFinal.payment shouldBe 177.23
@@ -103,14 +104,5 @@ class FinancingTest {
     private companion object {
         const val Cent = 0.005
         const val Rate = 0.000_001
-
-        val FirstCar = Financing(
-            price = 15_900.0,
-            downPayment = 4_900.0,
-            payments = 60,
-            rate = 0.0645,
-            startCosts = 316.0,
-            paymentCost = 3.5,
-        )
     }
 }

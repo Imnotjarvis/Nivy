@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -20,9 +19,9 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.ui.R
-import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
+import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 
 /**
@@ -71,13 +70,3 @@ internal fun WhatIfPanel(simulations: List<SimulationSummary>, currency: String,
         ) { onOpen(null) }
     }
 }
-
-@Composable
-@ReadOnlyComposable
-private fun pressureName(pressure: Pressure): String = stringResource(
-    when (pressure) {
-        Pressure.Low -> R.string.simulator_pressure_low
-        Pressure.Moderate -> R.string.simulator_pressure_moderate
-        Pressure.High -> R.string.simulator_pressure_high
-    }
-)

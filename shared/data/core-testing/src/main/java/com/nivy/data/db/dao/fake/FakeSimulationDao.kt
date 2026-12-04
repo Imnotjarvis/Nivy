@@ -14,8 +14,6 @@ class FakeSimulationDao : SimulationDao, WriteSimulationDao {
 
     override suspend fun findAll(): List<SimulationEntity> = simulations.sortedBy { it.orderNum }
 
-    override suspend fun findById(id: UUID): SimulationEntity? = simulations.find { it.id == id }
-
     override suspend fun findItems(simulationId: UUID): List<SimulationItemEntity> =
         items.filter { it.simulationId == simulationId }.sortedBy { it.orderNum }
 

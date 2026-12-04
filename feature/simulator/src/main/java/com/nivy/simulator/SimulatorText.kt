@@ -13,7 +13,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.ui.component.evenly
-import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.formatAmount
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -48,19 +48,6 @@ internal fun sharePercent(share: Double): String =
 /** A yearly rate as a percent, to two decimals: "6.45%". */
 internal fun ratePercent(rate: Double): String = "%.2f%%".format(rate * Hundred)
 
-/** An amount as the app writes it, without its currency: "1,480.00". */
-internal fun amount(value: Double, currency: String): String = value.format(currency)
-
-@Composable
-@ReadOnlyComposable
-internal fun pressureName(pressure: Pressure): String = stringResource(
-    when (pressure) {
-        Pressure.Low -> R.string.simulator_pressure_low
-        Pressure.Moderate -> R.string.simulator_pressure_moderate
-        Pressure.High -> R.string.simulator_pressure_high
-    }
-)
-
 /** A pressure's color: green when low, orange when moderate, red when high, readable on [background]. */
 @Composable
 @ReadOnlyComposable
@@ -90,11 +77,11 @@ internal fun everyPhrase(months: Int): String = when (months) {
 internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Double?): String = when (kind) {
     is SimulationItemKind.Once -> stringResource(
         R.string.simulator_once_note,
-        signedIf(kind.income, amount(kind.amount.value, currency)),
+        signedIf(kind.income, formatAmount(kind.amount.value, currency)),
         monthYear(kind.month),
     )
     is SimulationItemKind.Repeating -> {
-        val value = signedIf(kind.income, amount(kind.amount.value, currency))
+        val value = signedIf(kind.income, formatAmount(kind.amount.value, currency))
         val until = kind.until
         if (until == null) {
             stringResource(
@@ -114,12 +101,12 @@ internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Doubl
         }
     }
     is SimulationItemKind.Financing -> {
-        val each = amount(monthly ?: 0.0, currency)
+        val each = formatAmount(monthly ?: 0.0, currency)
         val last = monthYear(kind.start.plusMonths(kind.payments.value.toLong()))
         if (kind.downPayment.value > 0) {
             stringResource(
                 R.string.simulator_financing_down,
-                amount(kind.downPayment.value, currency),
+                formatAmount(kind.downPayment.value, currency),
                 monthYear(kind.start),
                 each,
                 last,
@@ -137,4 +124,4 @@ private const val InitialsUpTo = 24
 private const val ShortName = 3
 private const val Half = 0.5f
 private const val Hundred = 100
-private const val MonthsPerYear = 12
+internal const val MonthsPerYear = 12

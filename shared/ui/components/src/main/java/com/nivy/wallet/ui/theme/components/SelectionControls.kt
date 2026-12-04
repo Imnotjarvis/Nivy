@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +65,33 @@ fun RowScope.SegmentedButton(
             textAlign = TextAlign.Center
         )
     )
+}
+
+/**
+ * A track of [SegmentedButton]s, one per label, the [selected] one filled; [onSelect] gets the
+ * index of the one tapped. The caller gives the room at its sides with [modifier].
+ */
+@Composable
+fun SegmentedTrack(
+    labels: List<String>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
+            .selectableGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(8.dp))
+        labels.forEachIndexed { index, label ->
+            if (index > 0) Spacer(Modifier.width(8.dp))
+            SegmentedButton(label = label, selected = index == selected) { onSelect(index) }
+        }
+        Spacer(Modifier.width(8.dp))
+    }
 }
 
 /**

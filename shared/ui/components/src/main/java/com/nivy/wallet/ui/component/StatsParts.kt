@@ -4,11 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.Category
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.toComposeColor
+import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.utils.format
 import java.text.DecimalFormat
 import java.time.DayOfWeek
@@ -45,6 +48,17 @@ fun approxAmount(amount: Double): String {
     val step = if (abs(amount) >= ApproxFrom) ApproxStep else 1.0
     return DecimalFormat("#,##0").format((amount / step).roundToInt() * step)
 }
+
+/** A month's money pressure, by name: "Low", "Moderate" or "High". */
+@Composable
+@ReadOnlyComposable
+fun pressureName(pressure: Pressure): String = stringResource(
+    when (pressure) {
+        Pressure.Low -> R.string.simulator_pressure_low
+        Pressure.Moderate -> R.string.simulator_pressure_moderate
+        Pressure.High -> R.string.simulator_pressure_high
+    }
+)
 
 private const val ApproxFrom = 100.0
 private const val ApproxStep = 10.0

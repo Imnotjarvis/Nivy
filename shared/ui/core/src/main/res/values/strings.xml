@@ -739,7 +739,6 @@
     <string name="simulator_down_payment_costs">Down payment and costs</string>
     <string name="simulator_start_costs_note">Its costs at the start</string>
     <string name="simulator_payment_of">Payment %1$d of %2$d</string>
-    <string name="simulator_final_payment_note">Final payment</string>
     <string name="simulator_every_named_month">Every %1$s</string>
     <string name="simulator_note_every_months">Every %1$d months</string>
     <string name="simulator_month_left">%1$s %2$s left</string>

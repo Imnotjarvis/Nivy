@@ -58,7 +58,8 @@ class AddAsPlannedPaymentsUseCase @Inject constructor(
                 startCosts = { resourceProvider.getString(R.string.simulator_plan_start_costs, it) },
                 finalPayment = { resourceProvider.getString(R.string.simulator_plan_final_payment, it) },
             ),
-            at = { day -> with(timeConverter) { day.atTime(Noon).toUTC() } },
+            // Midday: the day stays the same in any time zone the phone moves to.
+            at = { day -> with(timeConverter) { day.atTime(LocalTime.NOON).toUTC() } },
         )
 
     /** Saves [rules], plans their payments, and switches off the [items] they came from. */
@@ -70,11 +71,6 @@ class AddAsPlannedPaymentsUseCase @Inject constructor(
             }
             items.filter { it.on }.forEach { simulationRepository.saveItem(it.copy(on = false)) }
         }
-    }
-
-    private companion object {
-        // Midday: the day stays the same in any time zone the phone moves to.
-        val Noon: LocalTime = LocalTime.NOON
     }
 }
 
