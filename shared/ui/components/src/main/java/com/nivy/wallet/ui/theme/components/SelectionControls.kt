@@ -1,6 +1,8 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -14,10 +16,22 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -27,49 +41,19 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.nestedShape
-import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
+import kotlin.math.ceil
+import kotlin.math.floor
 
 // The controls that pick one of a few options, in one place so their selected state looks, and
 // reads, the same everywhere.
 
 /**
- * One option of a two-option switch, such as a loan's "Borrow" or "Lend": its label in a pill,
- * filled with the brand color when selected.
- */
-@Composable
-fun RowScope.SegmentedButton(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    // The track around the two options keeps 8 dp around them: corners concentric with its own.
-    val shape = nestedShape(8.dp)
-    Text(
-        modifier = modifier
-            .weight(1f)
-            .clip(shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 8.dp)
-            .thenIf(selected) {
-                background(Nivy, shape)
-            }
-            .padding(vertical = 8.dp),
-        text = label,
-        style = MaterialTheme.typography.bodyLarge.copy(
-            // Readable on the fill, also where minimal colors turn it into the text color.
-            color = if (selected) readableTint(Nivy, White) else Gray,
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center
-        )
-    )
-}
-
-/**
- * A track of [SegmentedButton]s, one per label, the [selected] one filled; [onSelect] gets the
- * index of the one tapped. The caller gives the room at its sides with [modifier].
+ * A track of options, one per label, the [selected] one filled with the brand color; [onSelect]
+ * gets the index of the one tapped. Picking another slides the fill there as the labels fade to
+ * their colors, a fifth of a second. The caller gives the room at its sides with [modifier].
  */
 @Composable
 fun SegmentedTrack(
@@ -78,20 +62,75 @@ fun SegmentedTrack(
     modifier: Modifier = Modifier,
     onSelect: (Int) -> Unit,
 ) {
+    // Where each option is in the track, as laid out: the fill goes from one to the other, either
+    // way the layout runs.
+    val options = remember(labels.size) { List(labels.size) { Rect.Zero }.toMutableStateList() }
+    val position by animateFloatAsState(selected.toFloat(), appearTween(), label = "track_fill")
+    // The track keeps 8 dp around the options: corners concentric with its own.
+    val shape = nestedShape(8.dp)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
-            .selectableGroup(),
+            .selectableGroup()
+            // Read as it's drawn: the slide doesn't recompose the track.
+            .drawBehind {
+                val from = floor(position)
+                val option = lerp(options[from.toInt()], options[ceil(position).toInt()], position - from)
+                // 8 dp inside the option's top and bottom, rounded to pixels as padding rounds it.
+                val inset = 8.dp.roundToPx().toFloat()
+                val fill = Size(option.width, option.height - 2 * inset)
+                translate(option.left, option.top + inset) {
+                    drawOutline(shape.createOutline(fill, layoutDirection, this), Nivy)
+                }
+            },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(8.dp))
         labels.forEachIndexed { index, label ->
             if (index > 0) Spacer(Modifier.width(8.dp))
-            SegmentedButton(label = label, selected = index == selected) { onSelect(index) }
+            SegmentedOption(
+                label = label,
+                selected = index == selected,
+                shape = shape,
+                modifier = Modifier.onPlaced { options[index] = it.boundsInParent() },
+            ) { onSelect(index) }
         }
         Spacer(Modifier.width(8.dp))
     }
+}
+
+// One option of SegmentedTrack: its label, tappable within [shape]. The track draws the fill
+// behind it.
+@Composable
+private fun RowScope.SegmentedOption(
+    label: String,
+    selected: Boolean,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val color by animateColorAsState(
+        // Readable on the fill, also where minimal colors turn it into the text color.
+        targetValue = if (selected) readableTint(Nivy, White) else Gray,
+        animationSpec = appearTween(),
+        label = "track_label",
+    )
+    Text(
+        modifier = modifier
+            .weight(1f)
+            .clip(shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            // Outside the fill, and inside it, around the label.
+            .padding(vertical = 8.dp)
+            .padding(vertical = 8.dp),
+        text = label,
+        style = MaterialTheme.typography.bodyLarge.copy(
+            color = color,
+            fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center
+        )
+    )
 }
 
 /**
