@@ -28,3 +28,23 @@ dependencies {
     // test APK got that one, and its process crashed before the first test: none ever ran.
     androidTestImplementation(libs.androidx.work)
 }
+
+// CI's test job runs this after its tests, with resolveDetektTools and for the same reason: the
+// Gradle caches it saves then hold the libraries of this module's instrumented tests. The lint job
+// reads these tests and the build job builds them for the emulator; both downloaded the libraries
+// from Maven Central every run, and lint failed when it answered "429 Too Many Requests". Only
+// downloaded libraries: this build's own modules on these classpaths would have to be built first.
+tasks.register("resolveInstrumentedTestLibraries") {
+    val libraries = files(
+        listOf("debugAndroidTestCompileClasspath", "debugAndroidTestRuntimeClasspath").map { name ->
+            // The Android plugin creates a variant's configurations after this script runs.
+            provider {
+                configurations.getByName(name).incoming
+                    .artifactView { componentFilter { it is ModuleComponentIdentifier } }
+                    .files
+            }
+        },
+    )
+    inputs.files(libraries)
+    doLast { logger.lifecycle("The instrumented tests' libraries: ${libraries.files.size} files") }
+}
