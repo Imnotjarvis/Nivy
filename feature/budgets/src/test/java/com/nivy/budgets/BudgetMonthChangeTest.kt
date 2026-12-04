@@ -24,6 +24,7 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 import java.time.Instant
 import java.time.LocalDateTime
+import kotlin.math.abs
 
 /**
  * Another month picked, the Budget tab keeps what it shows of the old one whole while the state
@@ -89,6 +90,30 @@ class BudgetMonthChangeTest {
     }
 
     @Test
+    fun `a new month's bars come in at their lengths`() {
+        // given
+        val label = labelRows()
+        val rest = atRest(Later)
+
+        // when
+        animate(to = Later)
+
+        // then
+        val old = frames.first()
+        val page = rest.getRGB(0, rest.height - 1)
+        val bar = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
+        val change = frames.indexOfFirst { !it.same(old, bar) }
+        assertTrue("the bars change", change > 0)
+        val row = bar.first + BarPadding / 2
+        val arriving = frames.after(change, 160).fillLength(row, page)
+        val atRest = rest.fillLength(row, page)
+        assertTrue(
+            "160 ms in, the bar's fill is as long as at rest: $arriving px, $atRest px at rest",
+            abs(arriving - atRest) <= Subpixel,
+        )
+    }
+
+    @Test
     fun `the same month's content changes where it is`() {
         // given
         val new = November.copy(budgets = spent(November, 12.5))
@@ -98,9 +123,14 @@ class BudgetMonthChangeTest {
         animate(to = new)
 
         // then
-        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        val old = frames.first()
+        val change = frames.indexOfFirst { !it.same(old, 0 until it.height) }
         assertTrue("the content changes", change > 0)
-        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+        // What doesn't change stays as it is at every frame: the month doesn't fade through. The bars
+        // glide to what's spent now, as bars do.
+        val still = (0 until rest.height).filter { y -> old.same(rest, y..y) }.runs()
+        assertTrue("what doesn't change stays as it is", frames.all { frame -> still.all { frame.same(old, it) } })
+        assertTrue("300 ms in, the tab is drawn as at rest", frames.after(change, 300).same(rest, 0 until rest.height))
     }
 
     @Test
@@ -195,6 +225,13 @@ class BudgetMonthChangeTest {
     private fun BufferedImage.ink(rows: IntRange, page: Int): Double =
         rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
 
+    // How long the fill of the bar that [row] crosses in its padding is, from where the bar starts.
+    private fun BufferedImage.fillLength(row: Int, page: Int): Int {
+        val start = start(row, page)
+        val fill = getRGB(start + FillProbe, row)
+        return (start + FillProbe until width).first { x -> colorDistance(getRGB(x, row), fill) > Blending } - start
+    }
+
     // Where something is first drawn on [row], from the screen's start.
     private fun BufferedImage.start(row: Int, page: Int): Int = (0 until width).first { x -> getRGB(x, row) != page }
 
@@ -253,6 +290,16 @@ private val Nothing = November.copy(
     budgets = persistentListOf(),
     savings = SavingsGoal(goal = 0.0, saved = 0.0),
 )
+
+// A bar's vertical padding, in px: 16 dp.
+private const val BarPadding = 56
+
+// How far into a bar its fill is sampled, past its rounded corner, in px; how far a color may be
+// from it to count as the fill, blended at its edge; and how far, in px, the slide may shift its
+// start and end apart.
+private const val FillProbe = 60
+private const val Blending = 6
+private const val Subpixel = 2
 
 // How much of the ink counts as part of it.
 private val Partly = 0.05..0.95

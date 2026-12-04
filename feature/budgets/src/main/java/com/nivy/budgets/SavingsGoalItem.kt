@@ -1,5 +1,6 @@
 package com.nivy.budgets
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -36,7 +39,8 @@ import kotlin.math.abs
 
 /**
  * The monthly savings goal, laid out as a budget is: its name and amount, then a bar of what the
- * month saved towards it, in income's green. Tapping it sets the goal.
+ * month saved towards it, in income's green, which glides to its new length when it changes. Tapping
+ * it sets the goal.
  */
 @Composable
 internal fun SavingsGoalItem(
@@ -106,7 +110,9 @@ private fun SavingsBar(
     onClick: () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.surfaceVariant
-    val fraction = if (savings.goal > 0) (savings.saved / savings.goal).coerceIn(0.0, 1.0) else 0.0
+    val saved = if (savings.goal > 0) (savings.saved / savings.goal).coerceIn(0.0, 1.0) else 0.0
+    // Read while drawing: the glide doesn't recompose the bar.
+    val fraction by animateFloatAsState(saved.toFloat(), appearTween(), label = "saved")
     val fill = incomeGreen(background)
     // For the background: readableOnFill redraws what the fill covers.
     val onBar = MaterialTheme.colorScheme.onSurface
@@ -117,10 +123,10 @@ private fun SavingsBar(
             .clip(MaterialTheme.shapes.medium)
             .background(background)
             .drawBehind {
-                drawRect(color = fill, size = size.copy(width = (size.width * fraction).toFloat()))
+                drawRect(color = fill, size = size.copy(width = size.width * fraction))
             }
             .clickable { onClick() }
-            .readableOnFill(fraction = fraction, fill = fill)
+            .readableOnFill(fraction = { fraction }, fill = fill)
             .padding(vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

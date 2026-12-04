@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
@@ -159,13 +160,17 @@ internal fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(24.dp))
 
-        MonthContent(
-            state = month.shown,
-            modifier = month.modifier,
-            onEvent = onEvent,
-            onSavingsGoal = { savingsGoalModalVisible = true },
-            onDelete = { deletingBudget = it },
-        )
+        // A new block for each month shown: a month the fade through brings comes with its bars at
+        // their lengths, and the same month loading again keeps its bars, which glide.
+        key(month.shown.contentPeriod) {
+            MonthContent(
+                state = month.shown,
+                modifier = month.modifier,
+                onEvent = onEvent,
+                onSavingsGoal = { savingsGoalModalVisible = true },
+                onDelete = { deletingBudget = it },
+            )
+        }
 
         if (state.budgets.isEmpty()) {
             Spacer(Modifier.weight(1f))
@@ -266,27 +271,31 @@ private fun MonthContent(
         )
 
         for (item in state.budgets) {
-            Spacer(Modifier.height(24.dp))
+            // Each budget its own, so that its bar keeps its length when a budget above it goes or the
+            // order changes, and doesn't glide from another's.
+            key(item.budget.id) {
+                Spacer(Modifier.height(24.dp))
 
-            BudgetItem(
-                displayBudget = item,
-                baseCurrency = state.baseCurrency,
-                onEdit = {
-                    onEvent(
-                        BudgetScreenEvent.OnBudgetModalData(
-                            BudgetModalData(
-                                budget = item.budget,
-                                baseCurrency = state.baseCurrency,
-                                categories = state.categories,
-                                accounts = state.accounts.pickable(item.budget.accounts),
-                                autoFocusKeyboard = false
+                BudgetItem(
+                    displayBudget = item,
+                    baseCurrency = state.baseCurrency,
+                    onEdit = {
+                        onEvent(
+                            BudgetScreenEvent.OnBudgetModalData(
+                                BudgetModalData(
+                                    budget = item.budget,
+                                    baseCurrency = state.baseCurrency,
+                                    categories = state.categories,
+                                    accounts = state.accounts.pickable(item.budget.accounts),
+                                    autoFocusKeyboard = false
+                                )
                             )
                         )
-                    )
-                },
-                onDelete = { onDelete(item.budget) },
-            ) {
-                state.timeRange?.let { nav.navigateTo(budgetPage(item, month, it.toCloseTimeRange())) }
+                    },
+                    onDelete = { onDelete(item.budget) },
+                ) {
+                    state.timeRange?.let { nav.navigateTo(budgetPage(item, month, it.toCloseTimeRange())) }
+                }
             }
         }
     }
