@@ -83,6 +83,9 @@ import androidx.compose.ui.semantics.semantics
  * comes in: solid first, then its content fades in on it, so that Home never shows through it. The
  * arrow stays where it is and turns to point up: the menu closes from where it opened, as from the
  * dim and Back.
+ *
+ * The arrow is drawn beside Home's content, not in it, to stay over the panel: [arrowModifier] is
+ * the content's own, so that the arrow fades and grows with it as the main screen changes tabs.
  */
 @Composable
 fun BoxWithConstraintsScope.MoreMenu(
@@ -92,6 +95,7 @@ fun BoxWithConstraintsScope.MoreMenu(
 
     setExpanded: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    arrowModifier: Modifier = Modifier,
 ) {
     val screenSize = LocalScreenSize.current
 
@@ -171,46 +175,52 @@ fun BoxWithConstraintsScope.MoreMenu(
     }
 
     if (buttonShown) {
-        CircleButtonFilled(
-            modifier = Modifier
-                // Read while laying out and drawing, so that the collapse doesn't recompose Home.
-                .layout { measurable, _ ->
-                    val size = (TabHeaderHeight.toPx() * headerShown.value.coerceAtLeast(0f)).roundToInt()
-                    val placeable = measurable.measure(Constraints.fixed(size, size))
-
-                    layout(placeable.width, placeable.height) {
-                        placeable.place(
-                            x = (xButtonEnd - size).roundToInt(),
-                            y = (yButtonMiddle - size / 2f).roundToInt(),
-                        )
-                    }
-                }
-                .graphicsLayer {
-                    alpha = headerShown.value.coerceIn(0f, 1f)
-                    rotationZ = -180f * progress.value
-                }
+        // In a box as big as the page, which is what grows about the screen's middle.
+        Box(
+            modifier = arrowModifier
+                .fillMaxSize()
                 // Over the panel also while it leaves.
                 .thenIf(shown) {
                     zIndex(520f)
                 }
-                // Search is on Home, pulled down from the list's top: screen readers also reach it here.
-                .semantics {
-                    customActions = listOf(
-                        CustomAccessibilityAction(searchLabel) {
-                            nav.navigateTo(SearchScreen)
-                            true
-                        }
-                    )
-                }
-                .testTag("home_more_menu_arrow"),
-            backgroundColor = colorLerp(
-                MaterialTheme.colorScheme.surfaceVariant,
-                MaterialTheme.colorScheme.surface,
-                progress.value
-            ),
-            icon = R.drawable.ic_expandarrow
         ) {
-            setExpanded(!expanded)
+            CircleButtonFilled(
+                modifier = Modifier
+                    // Read while laying out and drawing, so that the collapse doesn't recompose Home.
+                    .layout { measurable, _ ->
+                        val size = (TabHeaderHeight.toPx() * headerShown.value.coerceAtLeast(0f)).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(size, size))
+
+                        layout(placeable.width, placeable.height) {
+                            placeable.place(
+                                x = (xButtonEnd - size).roundToInt(),
+                                y = (yButtonMiddle - size / 2f).roundToInt(),
+                            )
+                        }
+                    }
+                    .graphicsLayer {
+                        alpha = headerShown.value.coerceIn(0f, 1f)
+                        rotationZ = -180f * progress.value
+                    }
+                    // Search is on Home, pulled down from the list's top: screen readers also reach it here.
+                    .semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(searchLabel) {
+                                nav.navigateTo(SearchScreen)
+                                true
+                            }
+                        )
+                    }
+                    .testTag("home_more_menu_arrow"),
+                backgroundColor = colorLerp(
+                    MaterialTheme.colorScheme.surfaceVariant,
+                    MaterialTheme.colorScheme.surface,
+                    progress.value
+                ),
+                icon = R.drawable.ic_expandarrow
+            ) {
+                setExpanded(!expanded)
+            }
         }
     }
 }

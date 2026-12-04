@@ -59,15 +59,18 @@ import java.math.BigDecimal
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
 @Composable
-fun BoxWithConstraintsScope.HomeTab() {
+fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
     val viewModel: HomeViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
     // Logcat's "Fully drawn" time: from launch to the month's transactions on screen.
     ReportDrawnWhen { uiState.historyLoaded }
 
-    HomeUi(uiState, viewModel::onEvent)
+    HomeUi(uiState, viewModel::onEvent, modifier)
 }
 
+// Its modifier goes to its content and to its menu's arrow, which is drawn beside the content to
+// stay over the menu's panel.
+@Suppress("ModifierReused", "ComposeModifierReused")
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
 @Composable
@@ -173,6 +176,7 @@ private fun BoxWithConstraintsScope.HomeUi(
         expanded = moreMenuExpanded,
         headerExpanded = uiState.expanded,
         setExpanded = setMoreMenuExpanded,
+        arrowModifier = modifier,
     )
 
     ChoosePeriodModal(

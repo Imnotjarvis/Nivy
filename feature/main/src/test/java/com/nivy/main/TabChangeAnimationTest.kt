@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
+import com.nivy.home.MoreMenu
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
@@ -31,7 +32,8 @@ import kotlin.math.abs
 /**
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
  * one fades in, growing to its size from a little smaller. On the bar, the tab's icon and the +
- * take their new colors over a fifth of a second, and the icon pops: bigger, then back. Measured on
+ * take their new colors over a fifth of a second, and the icon pops: bigger, then back. Home's menu
+ * arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured on
  * frames 20 ms apart, Accounts chosen on Home as the frames start.
  */
 class TabChangeAnimationTest {
@@ -49,8 +51,8 @@ class TabChangeAnimationTest {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT) {
                 page = MaterialTheme.colorScheme.background.toArgb()
-                TabPages(tab = changingTab()) { shown ->
-                    Box(Modifier.fillMaxSize().background(if (shown == MainTab.HOME) OldPage else NewPage))
+                TabPages(tab = changingTab()) { shown, content ->
+                    Box(content.fillMaxSize().background(if (shown == MainTab.HOME) OldPage else NewPage))
                 }
             }
         }
@@ -69,6 +71,35 @@ class TabChangeAnimationTest {
         assertTrue("160 ms in, it's smaller than the screen", mix(growing.getRGB(2, 2)).new < None)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new page fills the screen", done.middle() == new && done.getRGB(2, 2) == new)
+    }
+
+    @Test
+    fun `Home's menu arrow fades out with its page`() {
+        // when
+        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
+            NivyPreview(theme = Theme.LIGHT) {
+                page = MaterialTheme.colorScheme.background.toArgb()
+                TabPages(tab = changingTab()) { shown, content ->
+                    if (shown == MainTab.HOME) {
+                        MoreMenu(expanded = false, headerExpanded = true, setExpanded = {}, arrowModifier = content)
+                    }
+                }
+            }
+        }
+
+        // then
+        val (x, y) = frames.first().arrowInk()
+        val ink = frames.first().getRGB(x, y)
+        assertTrue("the arrow is drawn: ${ink.hex()}", colorDistance(ink, page) > Clear)
+        val change = frames.indexOfFirst { it.getRGB(x, y) != ink }
+        assertTrue("the arrow changes", change > 0)
+        val fading = frames.after(change, 40).getRGB(x, y)
+        assertTrue(
+            "40 ms in, the arrow is fading: ${fading.hex()}",
+            colorDistance(fading, ink) > Clear && colorDistance(fading, page) > Clear,
+        )
+        val gone = frames.after(change, 160).getRGB(x, y)
+        assertTrue("160 ms in, it's gone: ${gone.hex()}", colorDistance(gone, page) < Clear)
     }
 
     // How much of each page [color] has, over the page's color: the least squares of
@@ -148,6 +179,13 @@ class TabChangeAnimationTest {
 
     private fun BufferedImage.middle() = getRGB(width / 2, height / 2)
 
+    // Where Home's arrow is darkest: its sign's ink, in the header's row at the screen's end.
+    private fun BufferedImage.arrowInk(): Pair<Int, Int> {
+        val xs = width - px(ArrowEnd + ArrowSize) until width - px(ArrowEnd)
+        val ys = px(ArrowTop) until px(ArrowTop + ArrowSize)
+        return xs.flatMap { x -> ys.map { y -> x to y } }.maxBy { (x, y) -> colorDistance(getRGB(x, y), page) }
+    }
+
     // The + button's fill: inside it, by its top left corner, clear of the + itself.
     private fun BufferedImage.plus() =
         getRGB(width - px(PlusEnd + PlusSize - PlusInset), height - px(PlusBottom + PlusSize - PlusInset))
@@ -201,3 +239,8 @@ private const val PlusEnd = 16.0
 private const val PlusBottom = 8.0
 private const val PlusSize = 64.0
 private const val PlusInset = 14.0
+
+// Home's arrow: 48 dp, in the header's row 20 dp from the top, 24 dp from the screen's end.
+private const val ArrowTop = 20.0
+private const val ArrowEnd = 24.0
+private const val ArrowSize = 48.0

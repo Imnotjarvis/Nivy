@@ -58,14 +58,15 @@ import java.util.UUID
 /**
  * The main screen: the tab the user's on, under the bottom bar. Budget and Trends come from their
  * own features, which this one doesn't depend on, so the app hands them in: [budgetTab],
- * [trendsTab], and what the bar's + does on Budget, as [rememberNewBudget] remembers it.
+ * [trendsTab], each taking its content's modifier as the other tabs do, and what the bar's + does
+ * on Budget, as [rememberNewBudget] remembers it.
  */
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.MainScreen(
-    budgetTab: @Composable BoxWithConstraintsScope.() -> Unit,
-    trendsTab: @Composable BoxWithConstraintsScope.() -> Unit,
+    budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
+    trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     rememberNewBudget: @Composable () -> () -> Unit,
 ) {
     val viewModel: MainViewModel = viewModel()
@@ -203,8 +204,8 @@ private fun Transaction.name(baseData: AppBaseData): String =
 @Composable
 private fun BoxWithConstraintsScope.UI(
     tab: MainTab,
-    budgetTab: @Composable BoxWithConstraintsScope.() -> Unit,
-    trendsTab: @Composable BoxWithConstraintsScope.() -> Unit,
+    budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
+    trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     rememberNewBudget: @Composable () -> () -> Unit,
 
     selectTab: (MainTab) -> Unit,
@@ -214,12 +215,12 @@ private fun BoxWithConstraintsScope.UI(
     onQuickAdd: (QuickAdd) -> Unit,
     onEditQuickAdd: (QuickAdd) -> Unit,
 ) {
-    TabPages(tab) { shown ->
+    TabPages(tab) { shown, content ->
         when (shown) {
-            MainTab.HOME -> HomeTab()
-            MainTab.ACCOUNTS -> AccountsTab()
-            MainTab.BUDGET -> budgetTab()
-            MainTab.TRENDS -> trendsTab()
+            MainTab.HOME -> HomeTab(content)
+            MainTab.ACCOUNTS -> AccountsTab(content)
+            MainTab.BUDGET -> budgetTab(content)
+            MainTab.TRENDS -> trendsTab(content)
         }
     }
 

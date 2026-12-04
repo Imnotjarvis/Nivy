@@ -29,11 +29,12 @@ import com.nivy.wallet.ui.theme.components.SegmentedTrack
 
 /** The main screen's Trends tab: each time it shows, it loads again. */
 @Composable
-fun TrendsTab() {
+fun TrendsTab(modifier: Modifier = Modifier) {
     val viewModel: TrendsViewModel = screenScopedViewModel()
     TrendsUi(
         state = viewModel.uiState(),
         onEvent = viewModel::onEvent,
+        modifier = modifier,
     )
 }
 
@@ -44,13 +45,14 @@ fun TrendsTab() {
 internal fun TrendsUi(
     state: TrendsState,
     onEvent: (TrendsEvent) -> Unit,
+    modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
 ) {
     val nav = navigation()
     // A Material3 screen gets no Surface from the app (only legacy screens do), so it paints the
     // theme's background itself: white, dark or black with the theme.
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()

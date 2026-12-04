@@ -61,8 +61,8 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         }
 
         is MainScreen -> MainScreen(
-            budgetTab = { BudgetTab() },
-            trendsTab = { TrendsTab() },
+            budgetTab = { BudgetTab(it) },
+            trendsTab = { TrendsTab(it) },
             rememberNewBudget = { rememberNewBudget() },
         )
         is OnboardingScreen -> OnboardingScreen()
