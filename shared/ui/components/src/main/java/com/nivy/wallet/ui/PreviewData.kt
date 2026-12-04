@@ -134,7 +134,10 @@ fun previewLoanRecord(
     type = type,
 )
 
-/** A planned payment rule for previews and screenshot tests; one-time without an [interval]. */
+/**
+ * A planned payment rule for previews and screenshot tests, its id from its [title]; one-time
+ * without an [interval].
+ */
 fun previewPlannedPaymentRule(
     account: AccountId,
     title: String,
@@ -146,7 +149,7 @@ fun previewPlannedPaymentRule(
     toAccount: AccountId? = null,
     endDate: Instant? = null,
 ): PlannedPaymentRule = PlannedPaymentRule(
-    id = PlannedPaymentRuleId(UUID.randomUUID()),
+    id = PlannedPaymentRuleId(UUID.nameUUIDFromBytes(title.toByteArray())),
     type = type,
     account = account,
     toAccount = toAccount,
