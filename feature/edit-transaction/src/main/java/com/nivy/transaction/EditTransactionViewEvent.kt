@@ -52,7 +52,10 @@ data class EditTransactionViewState(
     val backgroundProcessingStarted: Boolean,
     val customExchangeRateState: CustomExchangeRateState,
     val tags: ImmutableList<Tag>,
-    val transactionAssociatedTags: ImmutableList<TagId>
+    val transactionAssociatedTags: ImmutableList<TagId>,
+    // This opening's transaction is read and shown whole: before, the editor shows what's left of the
+    // last one, filling in as this one is read.
+    val loaded: Boolean,
 )
 
 sealed interface EditTransactionViewEvent {

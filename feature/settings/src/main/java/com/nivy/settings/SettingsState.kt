@@ -16,4 +16,7 @@ data class SettingsState(
     val startDateOfMonth: Int,
     val dateFormat: DateDisplayFormat,
     val progressState: Boolean,
+    // This showing of Settings has read them: before, it shows what's left of the last one, filling
+    // in as they're read.
+    val loaded: Boolean,
 )

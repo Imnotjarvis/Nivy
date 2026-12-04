@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.TransactionType
@@ -101,6 +102,9 @@ class EditTransactionViewModel @Inject constructor(
     private var displayLoanHelper by mutableStateOf(EditTransactionDisplayLoan())
     private var repeatable by mutableStateOf(false)
 
+    // How many times a transaction was read and shown whole.
+    private var shown by mutableIntStateOf(0)
+
     private var paidHistory: Instant? = null
 
     // This is used to when the transaction is associated with a loan/loan record,
@@ -154,11 +158,15 @@ class EditTransactionViewModel @Inject constructor(
 
             tags.show(all = tagList.await(), transaction = loadedTransaction().id)
             display(loadedTransaction!!)
+            shown++
         }
     }
 
     @Composable
     override fun uiState(): EditTransactionViewState {
+        // The view model is the same one each time the editor opens, still holding the transaction it
+        // showed last: what it holds is this opening's once a transaction was shown since it opened.
+        val shownBefore = remember { shown }
         return EditTransactionViewState(
             transactionType = transactionType,
             initialTitle = initialTitle,
@@ -185,7 +193,8 @@ class EditTransactionViewModel @Inject constructor(
             backgroundProcessingStarted = backgroundProcessingStarted,
             customExchangeRateState = rateCard.state,
             tags = tags.all,
-            transactionAssociatedTags = tags.associated
+            transactionAssociatedTags = tags.associated,
+            loaded = shown != shownBefore,
         )
     }
 

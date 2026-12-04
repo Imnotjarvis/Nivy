@@ -3,8 +3,11 @@ package com.nivy.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
@@ -74,8 +77,12 @@ class SettingsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): SettingsState {
+        // The view model is the same one each time Settings shows, still holding what it showed last:
+        // its values are this showing's once they're read again.
+        var loaded by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             onStart()
+            loaded = true
         }
 
         return SettingsState(
@@ -90,6 +97,7 @@ class SettingsViewModel @Inject constructor(
             dateFormat = dateFormatState.format,
             progressState = progressState.value,
             hideIncome = hideIncome.value,
+            loaded = loaded,
         )
     }
 

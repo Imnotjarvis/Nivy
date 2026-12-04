@@ -190,6 +190,7 @@ private fun BoxWithConstraintsScope.Editor(
             customExchangeRateState = exchangeRate,
             tags = Tags,
             transactionAssociatedTags = associatedTags,
+            loaded = true,
         ),
         onEvent = {},
     )

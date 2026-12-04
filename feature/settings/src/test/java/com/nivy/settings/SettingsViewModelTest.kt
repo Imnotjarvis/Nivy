@@ -2,6 +2,7 @@ package com.nivy.settings
 
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
+import androidx.lifecycle.viewModelScope
 import arrow.core.None
 import arrow.core.Some
 import arrow.core.left
@@ -30,14 +31,20 @@ import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
 import com.nivy.ui.R
+import com.nivy.ui.testing.runTest
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -87,6 +94,9 @@ class SettingsViewModelTest {
 
     @After
     fun tearDown() {
+        // What an event started on another thread comes back to the main dispatcher: it ends before
+        // the dispatcher goes, or it would fail there after its test, and be reported by a later one.
+        runBlocking { viewModel.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
         Dispatchers.resetMain()
     }
 
@@ -144,6 +154,25 @@ class SettingsViewModelTest {
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved, any()) }
         verify(exactly = 0) { nav.navigateTo(any()) }
+    }
+
+    @Test
+    fun `Settings is loaded once its values are read`() {
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+
+        viewModel.runTest { loaded shouldBe true }
+    }
+
+    @Test
+    fun `shown again, Settings isn't loaded until its values are read again`() {
+        // given: the view model is the same one each time Settings shows, still holding what it showed last
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        viewModel.runTest { loaded shouldBe true }
+        val lock = CompletableDeferred<Boolean>()
+        coEvery { appPreferences.isAppLockEnabled() } coAnswers { lock.await() }
+
+        // then
+        viewModel.runTest { loaded shouldBe false }
     }
 
     @Test
