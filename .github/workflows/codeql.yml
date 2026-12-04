@@ -62,7 +62,9 @@ jobs:
   kotlin:
     name: Analyze (java-kotlin)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    # Skipped only when the changes job says no code changed. When that job fails or is cut short
+    # its answer is missing, and the analysis runs: a skipped check counts as passed.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
