@@ -84,12 +84,13 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.onTint
 
 @Composable
-fun BoxWithConstraintsScope.AccountsTab() {
+fun BoxWithConstraintsScope.AccountsTab(modifier: Modifier = Modifier) {
     val viewModel: AccountsViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
     UI(
         state = uiState,
+        modifier = modifier,
         onEvent = viewModel::onEvent
     )
 }
@@ -98,6 +99,7 @@ fun BoxWithConstraintsScope.AccountsTab() {
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: AccountsState,
+    modifier: Modifier = Modifier,
     onEvent: (AccountsEvent) -> Unit = {},
     fadeIn: Boolean = true,
 ) {
@@ -109,7 +111,7 @@ private fun BoxWithConstraintsScope.UI(
         listState = rememberScrollPositionListState(key = "accounts_lazy_column")
     }
     LazyColumn(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding(),

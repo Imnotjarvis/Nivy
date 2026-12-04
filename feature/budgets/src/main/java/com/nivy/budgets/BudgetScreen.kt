@@ -83,7 +83,7 @@ import androidx.compose.material3.MaterialTheme
  * bar's + adds a budget ([rememberNewBudget]).
  */
 @Composable
-fun BoxWithConstraintsScope.BudgetTab() {
+fun BoxWithConstraintsScope.BudgetTab(modifier: Modifier = Modifier) {
     val viewModel: BudgetViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
     LaunchedEffect(Unit) {
@@ -92,6 +92,7 @@ fun BoxWithConstraintsScope.BudgetTab() {
 
     UI(
         state = uiState,
+        modifier = modifier,
         onEvent = viewModel::onEvent
     )
 }
@@ -106,6 +107,7 @@ fun rememberNewBudget(): () -> Unit {
 @Composable
 private fun BoxWithConstraintsScope.UI(
     state: BudgetScreenState,
+    modifier: Modifier = Modifier,
     onEvent: (BudgetScreenEvent) -> Unit = {}
 ) {
     val nav = navigation()
@@ -119,7 +121,7 @@ private fun BoxWithConstraintsScope.UI(
     ).orEmpty()
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
