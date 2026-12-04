@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,10 +43,11 @@ class ControlsAccessibilityPaparazziTest {
         paparazzi.snapshot {
             NivyPreview {
                 Column(Modifier.padding(top = 48.dp)) {
-                    Row(Modifier.padding(16.dp)) {
-                        SegmentedButton(label = "Borrow", selected = true) {}
-                        SegmentedButton(label = "Lend", selected = false) {}
-                    }
+                    SegmentedTrack(
+                        labels = listOf("Borrow", "Lend"),
+                        selected = 0,
+                        modifier = Modifier.padding(16.dp),
+                    ) {}
                     BoxWithConstraints(Modifier.fillMaxWidth().height(96.dp)) {
                         TabsBottomBar(
                             tabs = {

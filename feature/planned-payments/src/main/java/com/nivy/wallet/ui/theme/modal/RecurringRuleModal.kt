@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -53,7 +52,7 @@ import java.time.LocalTime
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
-import com.nivy.wallet.ui.theme.components.SegmentedButton
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
 
 data class RecurringRuleModalData(
     val initialStartDate: LocalDateTime?,
@@ -210,32 +209,12 @@ private fun TwoChoices(
     firstSelected: Boolean,
     onSelectFirst: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 24.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge),
-        verticalAlignment = Alignment.CenterVertically
+    SegmentedTrack(
+        labels = listOf(first, second),
+        selected = if (firstSelected) 0 else 1,
+        modifier = Modifier.padding(horizontal = 24.dp),
     ) {
-        Spacer(Modifier.width(8.dp))
-
-        SegmentedButton(
-            label = first,
-            selected = firstSelected,
-        ) {
-            onSelectFirst(true)
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        SegmentedButton(
-            label = second,
-            selected = !firstSelected,
-        ) {
-            onSelectFirst(false)
-        }
-
-        Spacer(Modifier.width(8.dp))
+        onSelectFirst(it == 0)
     }
 }
 

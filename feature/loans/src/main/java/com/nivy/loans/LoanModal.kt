@@ -1,14 +1,10 @@
 package com.nivy.loans
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +57,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
-import com.nivy.wallet.ui.theme.components.SegmentedButton
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
 
 data class LoanModalData(
     val loan: Loan?,
@@ -380,32 +376,12 @@ private fun ColumnScope.LoanTypePicker(
 
     Spacer(Modifier.height(16.dp))
 
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 24.dp)
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge),
-        verticalAlignment = Alignment.CenterVertically
+    SegmentedTrack(
+        labels = listOf(stringResource(R.string.borrow_money), stringResource(R.string.lend_money)),
+        selected = if (type == LoanType.BORROW) 0 else 1,
+        modifier = Modifier.padding(horizontal = 24.dp),
     ) {
-        Spacer(Modifier.width(8.dp))
-
-        SegmentedButton(
-            label = stringResource(R.string.borrow_money),
-            selected = type == LoanType.BORROW,
-        ) {
-            onTypeSelected(LoanType.BORROW)
-        }
-
-        Spacer(Modifier.width(8.dp))
-
-        SegmentedButton(
-            label = stringResource(R.string.lend_money),
-            selected = type == LoanType.LEND,
-        ) {
-            onTypeSelected(LoanType.LEND)
-        }
-
-        Spacer(Modifier.width(8.dp))
+        onTypeSelected(if (it == 0) LoanType.BORROW else LoanType.LEND)
     }
 }
 
