@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
@@ -27,16 +28,15 @@ import com.nivy.wallet.domain.data.SortOrder
 import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
-import com.nivy.wallet.utils.ioThread
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @Stable
@@ -53,6 +53,7 @@ class CategoriesViewModel @Inject constructor(
     private val features: Features,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
+    private val dispatchers: DispatchersProvider,
     private val userWrites: UserWrites,
 ) : ComposeViewModel<CategoriesScreenState, CategoriesScreenEvent>() {
 
@@ -108,14 +109,14 @@ class CategoriesViewModel @Inject constructor(
     private fun start() {
         // The search field starts empty, so the list does too.
         searchQuery.value = ""
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(dispatchers.io) {
             initialise()
             loadCategories()
         }
     }
 
     private suspend fun initialise() {
-        ioThread {
+        withContext(dispatchers.io) {
             val range = TimePeriod.currentMonth(
                 startDayOfMonth = periodState.startDayOfMonth,
                 timeProvider = timeProvider,
@@ -137,13 +138,13 @@ class CategoriesViewModel @Inject constructor(
                 appPreferences.categorySortOrder(default = SortOrder.DEFAULT.orderNum)
             )
 
-            this.sortOrder.value = sortOrder
+            this@CategoriesViewModel.sortOrder.value = sortOrder
         }
     }
 
     private suspend fun loadCategories() {
-        com.nivy.wallet.utils.scopedIOThread { scope ->
-            val categories = categoryRepository.findAll().mapAsync(scope) {
+        withContext(dispatchers.io) {
+            val categories = categoryRepository.findAll().mapAsync(this) {
                 val catIncomeExpense = categoryIncomeExpenseUseCase.incomeExpense(
                     transactions = transactions,
                     accountFilterList = allAccounts,
@@ -160,7 +161,7 @@ class CategoriesViewModel @Inject constructor(
             }
 
             val sortedList = categories.inOrder(sortOrder.value).toImmutableList()
-            this.categories.value = sortedList
+            this@CategoriesViewModel.categories.value = sortedList
         }
     }
 
@@ -176,7 +177,7 @@ class CategoriesViewModel @Inject constructor(
 
         if (sortOrder == SortOrder.DEFAULT) {
             val saved = userWrites.run(R.string.msg_change_not_saved) {
-                ioThread {
+                withContext(dispatchers.io) {
                     sortedList.forEachIndexed { index, categoryData ->
                         categoryRepository.save(categoryData.category.copy(orderNum = index.toDouble()))
                     }
@@ -198,7 +199,7 @@ class CategoriesViewModel @Inject constructor(
     }
 
     override fun onEvent(event: CategoriesScreenEvent) {
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch(dispatchers.default) {
             when (event) {
                 is CategoriesScreenEvent.OnReorder -> reorder(event.newOrder, event.sortOrder)
                 is CategoriesScreenEvent.OnCreateCategory -> createCategory(event.createCategoryData)
