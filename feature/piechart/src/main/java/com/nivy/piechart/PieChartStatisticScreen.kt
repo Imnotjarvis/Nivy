@@ -30,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.TransactionsScreen
@@ -107,7 +106,6 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         stickyHeader {
             Header(
-                transactionType = state.transactionType,
                 period = state.period,
                 percentExpanded = percentExpanded,
                 currency = state.baseCurrency,
@@ -126,14 +124,6 @@ internal fun BoxWithConstraintsScope.UI(
                 onClose = {
                     nav.back()
                 },
-                onAdd = { trnType ->
-                    nav.navigateTo(
-                        EditTransactionScreen(
-                            initialTransactionId = null,
-                            type = trnType
-                        )
-                    )
-                }
             )
         }
 
