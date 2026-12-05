@@ -323,6 +323,34 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
+    fun `a month's budgets come with its buckets, not before them`() {
+        // The split takes its time, as its reads do.
+        budgets = listOf(budget("All"))
+        val buckets = CompletableDeferred<Unit>()
+        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } coAnswers {
+            buckets.await()
+            split(firstArg<FromToTimeRange>().from())
+        }
+        val states = mutableListOf<BudgetScreenState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BudgetScreenEvent.OnOpen)
+                buckets.complete(Unit)
+            },
+            context = paparazzi.context,
+        ) {
+            // then
+            budgets.map { it.budget.name.value } shouldBe listOf("All")
+            split shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
+        }
+        // The tab shows what's loaded so far: budgets alone would show, then drop under the buckets.
+        states.filter { it.split == null }.forEach { it.budgets shouldBe emptyList() }
+    }
+
+    @Test
     fun `a month picked shows its label and dates at once`() {
         // December's transactions don't come: its load doesn't end.
         holdTransactions(from = "2026-12-01T00:00:00Z")

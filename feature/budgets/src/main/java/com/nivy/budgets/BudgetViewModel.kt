@@ -157,7 +157,7 @@ class BudgetViewModel @Inject constructor(
 
             val range = timeRange.toCloseTimeRange()
             val transactions = transactionRepository.findAllBetween(range.from, range.to)
-            this@BudgetViewModel.budgets.value = budgets.map {
+            val shown = budgets.map {
                 val expenses = it.expensesIn(transactions)
                 DisplayBudget(
                     budget = it,
@@ -165,14 +165,19 @@ class BudgetViewModel @Inject constructor(
                 )
             }.toImmutableList()
             // The month's buckets, from what the tab has just read.
-            split.value = monthSplitUseCase.split(
+            val monthSplit = monthSplitUseCase.split(
                 range = timeRange,
                 paid = transactions,
                 accounts = accounts.value,
                 categories = categories.value,
                 baseCurrency = baseCurrency.code,
             )
-            setAsideShare.value = appPreferences.setAsideShare()
+            val share = appPreferences.setAsideShare()
+            // Written together, nothing awaited in between: the tab shows what's loaded so far, and
+            // budgets shown before their buckets would drop under them a moment later.
+            this@BudgetViewModel.budgets.value = shown
+            split.value = monthSplit
+            setAsideShare.value = share
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             this@BudgetViewModel.timeRange.value = timeRange
             period.value = selectedPeriod
