@@ -6,7 +6,7 @@ import kotlin.math.abs
 
 // What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
 
-/** What the legend of "Left to go for it" says of the month's days: none outside the current month. */
+/** What the legend of "Spending money left" says of the month's days: none outside the current month. */
 internal sealed interface DaysLegend {
     data class Left(val days: Int) : DaysLegend
     data object LastDay : DaysLegend
@@ -18,10 +18,10 @@ internal fun daysLegend(split: MonthSplit): DaysLegend? = when {
     else -> DaysLegend.LastDay
 }
 
-/** Whether the chart of what's left shows: there's something to go for it, and days to draw. */
+/** Whether the chart of what's left shows: there's spending money, and days to draw. */
 internal fun showsChart(split: MonthSplit): Boolean = split.free > 0 && split.elapsed > 0
 
-/** What's left to go for it before the first day, all of it, then after each day so far. */
+/** The spending money left before the first day, all of it, then after each day so far. */
 internal fun leftAfterEachDay(split: MonthSplit): List<Double> =
     split.spentByDay.runningFold(split.free) { left, spent -> left - spent }
 
@@ -53,7 +53,7 @@ internal fun paceNote(split: MonthSplit): PaceNote = when {
 /**
  * The four tiles' figures. While days are left, what's left for each of the [perDayDays] to come;
  * after, what was spent a day over the days gone. What was [spent], and its [spentShare] of what
- * was free (null when nothing was). How far [under] or over an even pace the month is, by the [by]
+ * was free (null when nothing was). How far [ahead] of an even pace the month is, or behind it, by the [by]
  * day. What was [putAway].
  */
 internal data class TileFigures(
@@ -63,7 +63,7 @@ internal data class TileFigures(
     val spent: Double,
     val spentShare: Double?,
     val pace: Double,
-    val under: Boolean,
+    val ahead: Boolean,
     val by: LocalDate,
     val putAway: Double,
 )
@@ -79,14 +79,14 @@ internal fun tileFigures(split: MonthSplit): TileFigures? {
         spent = split.spent,
         spentShare = if (split.free > 0) split.spent / split.free else null,
         pace = abs(split.aheadOfEvenPace),
-        under = split.aheadOfEvenPace >= 0,
+        ahead = split.aheadOfEvenPace >= 0,
         by = split.firstDay.plusDays(split.elapsed - 1L),
         putAway = split.putAway,
     )
 }
 
 /** The buckets, in the order they come out of the salary. */
-internal enum class Bucket { Bills, Investments, SetAside, GoForIt }
+internal enum class Bucket { Bills, Investments, SetAside, SpendingMoney }
 
 /**
  * A bucket's step of the split: its [amount] and [share] of the salary, and its part of the track,
@@ -99,8 +99,11 @@ internal data class SplitStep(
     val start: Float,
     val width: Float,
 ) {
-    /** Whether it's written as coming out of the salary: a bucket with something in it; Go for it is what's left. */
-    val comesOut: Boolean get() = bucket != Bucket.GoForIt && amount > 0
+    /**
+     * Whether it's written as coming out of the salary: a bucket with something in it; the spending
+     * money is what's left.
+     */
+    val comesOut: Boolean get() = bucket != Bucket.SpendingMoney && amount > 0
 }
 
 /** The four steps of a split with a salary: each starts where the buckets before it end. */
@@ -109,7 +112,7 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
         Bucket.Bills to split.bills.total,
         Bucket.Investments to split.investments.total,
         Bucket.SetAside to split.setAside,
-        Bucket.GoForIt to split.free,
+        Bucket.SpendingMoney to split.free,
     )
     var before = 0.0
     return amounts.map { (bucket, amount) ->
@@ -157,8 +160,8 @@ internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
     }
 }
 
-/** Whether "Inside Go for it" has anything to title: what was spent, or the [budgets] that follow. */
-internal fun showsInsideGoForIt(split: MonthSplit, budgets: Boolean): Boolean = split.spent > 0 || budgets
+/** Whether "From spending money" has anything to title: what was spent, or the [budgets] that follow. */
+internal fun showsSpendingSection(split: MonthSplit, budgets: Boolean): Boolean = split.spent > 0 || budgets
 
 /** A row of "Where it went": a category's [name], null for none, or the [rest] of them. */
 internal data class SpendRow(val name: String?, val amount: Double, val share: Double, val rest: Boolean = false)

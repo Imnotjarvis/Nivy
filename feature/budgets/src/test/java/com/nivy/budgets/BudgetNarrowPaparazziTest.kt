@@ -1,0 +1,82 @@
+package com.nivy.budgets
+
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.resources.Density
+import com.nivy.base.model.Theme
+import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.budgets.split.Investments
+import com.nivy.design.system.NivyMaterial3Theme
+import com.nivy.wallet.NivyPreview
+import kotlinx.collections.immutable.persistentListOf
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.util.Locale
+import java.util.UUID
+
+/**
+ * The Budget tab's page and the buckets' sheet on a phone 360 dp wide, as many are, with amounts in
+ * the thousands: the longest names, amounts and notes all keep their room. Drawn at twice the size
+ * of a dp, as the whole page is.
+ */
+class BudgetNarrowPaparazziTest {
+    @get:Rule
+    val paparazzi = Paparazzi(
+        deviceConfig = narrowPhone(height = 4500),
+        showSystemUi = false,
+        useDeviceResolution = true,
+        maxPercentDifference = 0.005,
+    )
+
+    // A salary of 6,500: bills, investments and what's set aside each over a thousand, 2,340 left.
+    private val split = SampleSplit.copy(
+        salary = 6500.0,
+        bills = SampleSplit.bills.copy(paid = 1465.0),
+        investments = Investments(moved = 1300.0, planned = 0.0, accounts = persistentListOf("Broker")),
+        setAside = 1300.0,
+    )
+    private val state = SampleBudgetState.copy(split = split)
+
+    @Before
+    fun setup() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @Test
+    fun `snapshot the whole page on a narrow phone`() {
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                BudgetScreenUiTest(isDark = false, state = state)
+            }
+        }
+    }
+
+    @Test
+    fun `snapshot the buckets' sheet on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
+                    UI(state = state)
+                    BucketsSheet(
+                        id = UUID(0, 1),
+                        split = split,
+                        setAsideShare = 0.2,
+                        currency = "EUR",
+                        dismiss = {},
+                        onSave = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private fun narrowPhone(height: Int) = DeviceConfig.PIXEL_6_PRO.copy(
+        screenWidth = 720,
+        screenHeight = height,
+        xdpi = 320,
+        ydpi = 320,
+        density = Density.XHIGH,
+    )
+}

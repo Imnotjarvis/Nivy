@@ -16,7 +16,7 @@ class BucketsDraftTest {
     }
 
     @Test
-    fun `what's left to go for it is the salary less the other buckets`() {
+    fun `the spending money is the salary less the other buckets`() {
         asAmount.free(bills = 560.0, investments = 300.0) shouldBe 740.0
     }
 

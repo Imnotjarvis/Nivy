@@ -1,15 +1,21 @@
 package com.nivy.budgets.buckets
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.split.MonthSplit
 import com.nivy.design.system.colors.Blue
@@ -52,10 +59,9 @@ import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.format
 
 /**
- * The month's buckets, over its budgets: what's left to go for it, its figures, how the salary is
+ * The month's buckets, over its budgets: the spending money left, its figures, how the salary is
  * split, the bills still due, and where what was spent went. [budgets] says whether budgets follow.
  * [onChange] opens the buckets' sheet.
  */
@@ -66,7 +72,7 @@ internal fun ColumnScope.BucketsSections(
     budgets: Boolean,
     onChange: () -> Unit,
 ) {
-    LeftToGoForItPanel(split, currency)
+    SpendingMoneyLeftPanel(split, currency)
     tileFigures(split)?.let {
         Spacer(Modifier.height(16.dp))
         BucketTiles(it, currency)
@@ -77,7 +83,7 @@ internal fun ColumnScope.BucketsSections(
         Spacer(Modifier.height(16.dp))
         BillsDuePanel(split, currency)
     }
-    if (showsInsideGoForIt(split, budgets)) GroupTitle(stringResource(R.string.buckets_inside_go_for_it))
+    if (showsSpendingSection(split, budgets)) GroupTitle(stringResource(R.string.buckets_from_spending_money))
     if (split.spent > 0) {
         WhereItWentPanel(split, currency)
         // 32 dp to the first budget, which keeps 24 above it.
@@ -118,7 +124,7 @@ internal fun bucketColor(bucket: Bucket): Color = if (ColorMode.minimal) {
         Bucket.Bills -> Blue
         Bucket.Investments -> Orange
         Bucket.SetAside -> Green
-        Bucket.GoForIt -> Nivy
+        Bucket.SpendingMoney -> Nivy
     }
 }
 
@@ -129,16 +135,16 @@ internal fun bucketName(bucket: Bucket): String = stringResource(
         Bucket.Bills -> R.string.buckets_bills
         Bucket.Investments -> R.string.buckets_investments
         Bucket.SetAside -> R.string.buckets_set_aside
-        Bucket.GoForIt -> R.string.buckets_go_for_it
+        Bucket.SpendingMoney -> R.string.buckets_spending_money
     }
 )
 
 @Composable
-private fun LeftToGoForItPanel(split: MonthSplit, currency: String) {
+private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
         modifier = Modifier.testTag("buckets_left"),
-        title = stringResource(R.string.buckets_left_to_go_for_it),
+        title = stringResource(R.string.buckets_spending_money_left),
         legend = {
             when (val legend = daysLegend(split)) {
                 is DaysLegend.Left -> LegendText(
@@ -167,7 +173,7 @@ private fun LeftToGoForItPanel(split: MonthSplit, currency: String) {
         // A month that hasn't started has nothing to chart or say yet.
         if (showsChart(split)) {
             Spacer(Modifier.height(20.dp))
-            LeftChart(split, bucketColor(Bucket.GoForIt))
+            LeftChart(split, bucketColor(Bucket.SpendingMoney))
             ChartLabels(split)
             Spacer(Modifier.height(16.dp))
             PanelNote(paceNoteText(paceNote(split), currency))
@@ -189,7 +195,7 @@ private fun paceNoteText(note: PaceNote, currency: String): String = when (note)
 }
 
 /**
- * What was left to go for it after each day so far, in Go for it's color, over the even pace,
+ * The spending money left after each day so far, in its bucket's color, over the even pace,
  * dotted, which spends the same every day: from all that's free to nothing by the month's end. In
  * the current month today is marked. Its notes say in words what it draws, for screen readers.
  */
@@ -265,14 +271,13 @@ private fun BucketTiles(tiles: TileFigures, currency: String) {
             Stat(
                 label = stringResource(if (tiles.ongoing) R.string.buckets_spent_so_far else R.string.buckets_spent),
                 value = amountAndCode(tiles.spent, currency),
-                note = tiles.spentShare?.let { stringResource(R.string.buckets_of_go_for_it, percent(it)) }.orEmpty(),
+                note = tiles.spentShare?.let { stringResource(R.string.buckets_of_the_total, percent(it)) }.orEmpty(),
             ),
             Stat(
-                label = stringResource(R.string.buckets_against_even_pace),
-                value = stringResource(
-                    if (tiles.under) R.string.buckets_under else R.string.buckets_over,
-                    tiles.pace.format(currency),
+                label = stringResource(
+                    if (tiles.ahead) R.string.buckets_ahead_of_pace else R.string.buckets_behind_pace
                 ),
+                value = amountAndCode(tiles.pace, currency),
                 note = stringResource(R.string.buckets_by, dayLabel(tiles.by)),
             ),
             Stat(
@@ -324,25 +329,63 @@ private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): Strin
         InvestmentsNote.NothingMoved -> stringResource(R.string.buckets_nothing_moved)
     }
     Bucket.SetAside -> stringResource(R.string.buckets_kept_locked)
-    Bucket.GoForIt -> if (split.left >= 0) {
+    Bucket.SpendingMoney -> if (split.left >= 0) {
         stringResource(R.string.buckets_left, amountAndCode(split.left, currency))
     } else {
         stringResource(R.string.buckets_over, amountAndCode(-split.left, currency))
     }
 }
 
-// A step of the split: the bucket's row, and under it its part of the salary on a track, starting
-// where the buckets before it end.
+// A step of the split: the bucket's name beside its amount, its note beside its share of the
+// salary, and under them its part of the salary on a track, starting where the buckets before it
+// end. Each pair has a line of its own: on a narrow phone a long name and an amount in the
+// thousands both keep their room.
 @Composable
 private fun Step(step: SplitStep, note: String, currency: String) {
     val color = bucketColor(step.bucket)
-    InfoRow(
-        dot = color,
-        title = bucketName(step.bucket),
-        note = note,
-        value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
-        trailing = percent(step.share),
-    )
+    Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(StepDot)
+                .background(color, MaterialTheme.shapes.extraSmall)
+        )
+        Spacer(Modifier.width(StepDotGap))
+        Text(
+            modifier = Modifier.weight(1f),
+            text = bucketName(step.bucket),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
+            maxLines = 1,
+            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        )
+    }
+    // Under the name, past the dot.
+    Row(modifier = Modifier.padding(start = 8.dp + StepDot + StepDotGap, end = 8.dp)) {
+        Text(
+            modifier = Modifier
+                .weight(1f)
+                .alignByBaseline(),
+            text = note,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall.copy(color = Gray),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            modifier = Modifier.alignByBaseline(),
+            text = percent(step.share),
+            maxLines = 1,
+            style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Bold),
+        )
+    }
     Spacer(Modifier.height(8.dp))
     val track = MaterialTheme.colorScheme.surface
     Canvas(
@@ -400,10 +443,14 @@ private fun WhereItWentPanel(split: MonthSplit, currency: String) {
                     share = row.share,
                 )
             },
-            color = bucketColor(Bucket.GoForIt),
+            color = bucketColor(Bucket.SpendingMoney),
         )
     }
 }
 
 private const val EdgeRoom = 0.12f
 private val Dash = 4.dp
+
+// A step's dot and its distance from the name, as a row's in a panel.
+private val StepDot = 10.dp
+private val StepDotGap = 10.dp

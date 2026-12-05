@@ -37,7 +37,7 @@ internal val SampleToday = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 
 
 /**
  * November 2026 seen on the 15th: a salary of 2,000 split into bills, investments, 20% set aside
- * and the rest to go for it, some of it spent; budgets within their amounts and one over.
+ * and the rest as spending money, some of it spent; budgets within their amounts and one over.
  */
 internal val SampleSplit = MonthSplit(
     salary = 2000.0,
