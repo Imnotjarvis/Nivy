@@ -281,7 +281,7 @@
     <string name="month_your_money">Your money</string>
     <string name="month_free_to_spend">Free to spend</string>
     <string name="month_per_day">%1$s %2$s a day</string>
-    <plurals name="month_days_left_budget">
+    <plurals name="month_days_left_spending">
         <item quantity="one">for the %1$d day left, from your spending money</item>
         <item quantity="other">for the %1$d days left, from your spending money</item>
     </plurals>

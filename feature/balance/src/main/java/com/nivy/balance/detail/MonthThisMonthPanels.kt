@@ -66,7 +66,7 @@ internal fun FreeToSpendPanel(
         if (free.left >= 0) {
             BigNumber(stringResource(R.string.month_per_day, free.perDay.format(currency), currency))
             Spacer(Modifier.height(4.dp))
-            Subtext(pluralStringResource(R.plurals.month_days_left_budget, free.daysLeft, free.daysLeft))
+            Subtext(pluralStringResource(R.plurals.month_days_left_spending, free.daysLeft, free.daysLeft))
             Spacer(Modifier.height(16.dp))
             val whole = (free.spent + free.left).coerceAtLeast(Double.MIN_VALUE)
             val likely = outlook?.left?.let { free.left - it.likely }
