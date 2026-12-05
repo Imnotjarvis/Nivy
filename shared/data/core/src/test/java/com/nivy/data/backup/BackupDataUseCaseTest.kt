@@ -409,6 +409,28 @@ class BackupDataUseCaseTest {
     }
 
     @Test
+    fun `a backup whose salary or share isn't an amount or a share leaves them as they are`() = runTest {
+        // given: values no dialog of the app lets through, as a file made by hand could carry
+        val appPreferences = AppPreferences(InMemoryPreferencesDataStore())
+        appPreferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
+        val useCase = newBackupDataUseCase(appPreferences = appPreferences)
+
+        // when
+        listOf("NaN", "Infinity", "-5").forEach { salary ->
+            useCase.importJson("""{"sharedPrefs": {"buckets_salary": "$salary"}}""")
+        }
+        listOf("NaN", "1.5", "-0.1").forEach { share ->
+            useCase.importJson(
+                """{"sharedPrefs": {"buckets_salary": "3000.0", "buckets_set_aside_share": "$share"}}"""
+            )
+        }
+
+        // then
+        appPreferences.salary() shouldBe 2_000.0
+        appPreferences.setAsideShare() shouldBe 0.2
+    }
+
+    @Test
     fun `a backup's account without a currency takes the backup's base currency`() = runTest {
         // given
         val accountDao = FakeAccountDao()

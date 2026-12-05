@@ -12,15 +12,15 @@ import java.time.LocalDate
  * A transfer in the base currency: what left [from], [sent], and what reached [to], [received];
  * an amount without a rate is null. An account the wallet doesn't hold is null.
  */
-data class Move(val from: Account?, val to: Account?, val sent: Double?, val received: Double?)
+internal data class Move(val from: Account?, val to: Account?, val sent: Double?, val received: Double?)
 
 /**
  * The split of the month of [days], seen [today], amounts in the base currency. [paid] are the
  * month's paid flows of every account, and [moves] its paid transfers; [due] are the flows still
- * due in it, and [planned] the transfers. Only what's paid out of the accounts in the balance
- * counts; a bill still due is listed whatever its account.
+ * due in it, and [planned] the transfers. Only what's paid, or due, out of the accounts in the
+ * balance counts: a bill counts the same before and after it's paid.
  */
-fun monthSplit(
+internal fun monthSplit(
     salary: Double,
     setAside: Double,
     days: List<LocalDate>,
@@ -31,7 +31,7 @@ fun monthSplit(
     planned: List<Move>,
 ): MonthSplit {
     val elapsed = elapsed(days, today)
-    val flows = paid.filter { it.account?.includeInBalance == true }
+    val flows = paid.filter { it.inBalance() }
     // Spending entered ahead as paid counts once its day comes.
     val soFar = elapsed.toSet()
     val chosen = flows.chosen().filter { it.day in soFar }
@@ -39,7 +39,7 @@ fun monthSplit(
         salary = salary,
         bills = Bills(
             paid = flows.fixed().sumOf { it.amount },
-            due = due.filter { it.purchase }
+            due = due.filter { it.purchase && it.inBalance() }
                 .sortedBy { it.day }
                 .map { DueBill(it.day, it.title ?: it.category?.name?.value, it.account?.name?.value, it.amount) }
                 .toImmutableList(),
@@ -56,6 +56,8 @@ fun monthSplit(
             .toImmutableList(),
     )
 }
+
+private fun Flow.inBalance(): Boolean = account?.includeInBalance == true
 
 // The days so far, as the month page counts them: to today in the current month, every day of a
 // month that's over, none of one that hasn't started.

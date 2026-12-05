@@ -77,13 +77,25 @@ class SplitRulesTest {
             ),
         )
 
-        // then: by day, of any account, the one outside the balance too
+        // then: by day; the one out of an account outside the balance isn't the wallet's to pay
         split.bills.due shouldBe listOf(
             DueBill(LocalDate.of(2026, 11, 20), "Gym", "Main Bank", 35.0),
-            DueBill(LocalDate.of(2026, 11, 25), null, "Savings box", 10.0),
             DueBill(LocalDate.of(2026, 11, 28), "Utilities", "Card", 60.0),
         )
         split.bills.paid shouldBe 0.0
+    }
+
+    @Test
+    fun `a bill counts the same still due and once it's paid`() {
+        // given: a bill out of the main account, and one out of an account outside the balance
+        val bills = listOf(
+            bill(day = 20, amount = 35.0, title = "Gym"),
+            bill(day = 25, amount = 10.0, title = "Box fee", account = SavingsBox),
+        )
+
+        // then
+        split(due = bills).bills.total shouldBe 35.0
+        split(paid = bills, today = LocalDate.of(2026, 11, 30)).bills.total shouldBe 35.0
     }
 
     @Test
