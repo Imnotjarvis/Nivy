@@ -185,14 +185,19 @@ class BackupDataUseCase @Inject constructor(
         }
     }
 
-    // Backups carry a few settings, as strings, under their old SharedPreferences names.
+    // Backups carry a few settings, as strings, under their old SharedPreferences names, and the
+    // buckets' salary and share set aside (none when it's set aside as an amount) under new ones:
+    // SettingsBackup stays as older versions read it.
     private suspend fun getSharedPrefsData(): HashMap<String, String> = hashMapOf(
         AppPreferences.BackupShowNotifications to appPreferences.showNotifications().toString(),
         AppPreferences.BackupAppLockEnabled to appPreferences.isAppLockEnabled().toString(),
         AppPreferences.BackupHideCurrentBalance to appPreferences.hideCurrentBalance().toString(),
         AppPreferences.BackupTransfersAsIncomeExpense to
             appPreferences.transfersAsIncomeExpense().toString(),
-    )
+        AppPreferences.BackupSalary to appPreferences.salary().toString(),
+    ).apply {
+        appPreferences.setAsideShare()?.let { put(AppPreferences.BackupSetAsideShare, it.toString()) }
+    }
 
     // Whatever fails is the result's error, shown to the user.
     @Suppress("TooGenericExceptionCaught")
@@ -381,6 +386,17 @@ class BackupDataUseCase @Inject constructor(
             ?.let { appPreferences.setHideCurrentBalance(it) }
         backupPrefs.flag(AppPreferences.BackupTransfersAsIncomeExpense)
             ?.let { appPreferences.setTransfersAsIncomeExpense(it) }
+        // The buckets come with their salary; the amount set aside is the backup's buffer amount,
+        // and without a share it was set as that amount.
+        backupPrefs[AppPreferences.BackupSalary]?.toDoubleOrNull()?.let { salary ->
+            appPreferences.setBuckets(
+                salary = salary,
+                setAside = completeData.settings.firstOrNull()?.bufferAmount
+                    ?: appPreferences.settings()?.bufferAmount
+                    ?: 0.0,
+                share = backupPrefs[AppPreferences.BackupSetAsideShare]?.toDoubleOrNull(),
+            )
+        }
     }
 
     private fun Map<String, String>.flag(key: String): Boolean? = this[key]?.toBooleanStrictOrNull()

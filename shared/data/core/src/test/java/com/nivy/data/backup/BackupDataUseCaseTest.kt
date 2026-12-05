@@ -352,6 +352,63 @@ class BackupDataUseCaseTest {
         }
 
     @Test
+    fun `a backup carries the buckets' salary and share set aside, and brings them back`() = runTest {
+        // given: 400 of a salary of 2,000 set aside, as a fifth of it
+        val made = AppPreferences(InMemoryPreferencesDataStore())
+        made.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = ""))
+        made.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
+
+        // when
+        val backupJson = newBackupDataUseCase(appPreferences = made).generateJsonBackup()
+        val restored = AppPreferences(InMemoryPreferencesDataStore())
+        newBackupDataUseCase(appPreferences = restored).importJson(backupJson)
+
+        // then
+        val sharedPrefs = json.decodeFromString<NivyCompleteData>(backupJson).sharedPrefs
+        sharedPrefs[AppPreferences.BackupSalary] shouldBe "2000.0"
+        sharedPrefs[AppPreferences.BackupSetAsideShare] shouldBe "0.2"
+        restored.salary() shouldBe 2_000.0
+        restored.setAsideShare() shouldBe 0.2
+        restored.settings()?.bufferAmount shouldBe 400.0
+    }
+
+    @Test
+    fun `a backup with an amount set aside, not a share, brings back no share`() = runTest {
+        // given: a share set aside here; the backup's 300 set aside is an amount
+        val appPreferences = AppPreferences(InMemoryPreferencesDataStore())
+        appPreferences.setBuckets(salary = 1_000.0, setAside = 100.0, share = 0.1)
+        val backupJson = """
+            {
+                "settings": [{"theme": "AUTO", "currency": "EUR", "bufferAmount": 300.0, "name": ""}],
+                "sharedPrefs": {"buckets_salary": "2500.0"}
+            }
+        """.trimIndent()
+
+        // when
+        newBackupDataUseCase(appPreferences = appPreferences).importJson(backupJson)
+
+        // then
+        appPreferences.salary() shouldBe 2_500.0
+        appPreferences.setAsideShare() shouldBe null
+        appPreferences.settings()?.bufferAmount shouldBe 300.0
+    }
+
+    @Test
+    fun `a backup without the buckets leaves the salary and the share set aside as they are`() = runTest {
+        // given
+        val appPreferences = AppPreferences(InMemoryPreferencesDataStore())
+        appPreferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
+        val backupJson = """{"sharedPrefs": {"hide_current_balance": "true"}}"""
+
+        // when
+        newBackupDataUseCase(appPreferences = appPreferences).importJson(backupJson)
+
+        // then
+        appPreferences.salary() shouldBe 2_000.0
+        appPreferences.setAsideShare() shouldBe 0.2
+    }
+
+    @Test
     fun `a backup's account without a currency takes the backup's base currency`() = runTest {
         // given
         val accountDao = FakeAccountDao()

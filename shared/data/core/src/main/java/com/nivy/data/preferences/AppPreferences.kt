@@ -248,5 +248,7 @@ class AppPreferences @Inject constructor(
         const val BackupAppLockEnabled = "lock_app"
         const val BackupHideCurrentBalance = "hide_current_balance"
         const val BackupTransfersAsIncomeExpense = "transfers_as_inc_exp"
+        const val BackupSalary = "buckets_salary"
+        const val BackupSetAsideShare = "buckets_set_aside_share"
     }
 }
