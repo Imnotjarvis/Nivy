@@ -280,11 +280,11 @@
     <string name="month_free_to_spend">Free to spend</string>
     <string name="month_per_day">%1$s %2$s a day</string>
     <plurals name="month_days_left_budget">
-        <item quantity="one">for the %1$d day left, to stay on budget</item>
-        <item quantity="other">for the %1$d days left, to stay on budget</item>
+        <item quantity="one">for the %1$d day left, from your spending money</item>
+        <item quantity="other">for the %1$d days left, from your spending money</item>
     </plurals>
-    <string name="month_over">over your budget</string>
-    <string name="month_set_budget">Set a total budget to see what you can spend each day</string>
+    <string name="month_over">over your spending money</string>
+    <string name="month_set_salary">Set your salary on Budgets to see what you can spend each day</string>
     <string name="month_spent_amount">%1$s %2$s spent</string>
     <string name="month_left_amount">%1$s %2$s left</string>
     <string name="month_budget_over">%1$s %2$s over</string>

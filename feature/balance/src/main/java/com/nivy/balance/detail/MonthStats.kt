@@ -11,6 +11,7 @@ import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.trackedSince
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.SmallPurchaseEdgeIndex
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -135,13 +136,13 @@ private fun places(spends: List<Flow>): List<Place> =
         .sortedWith(compareByDescending<Place> { it.visits }.thenByDescending { it.total })
 
 /**
- * What can be spent a day for the rest of the month to stay within the [budget], once what's
- * [spent] and the [plannedExpenses] still due are taken from it, or null when no day is left.
+ * What's left of the month's spending money for each day still to come: only while the month runs,
+ * with a salary set to split, and null from its last day on.
  */
-internal fun freeToSpend(budget: Double, spent: Double, plannedExpenses: Double, daysLeft: Int): FreeToSpend? {
-    if (daysLeft <= 0) return null
-    val left = budget - spent - plannedExpenses
-    return FreeToSpend(perDay = left / daysLeft, daysLeft = daysLeft, spent = spent, left = left)
+internal fun MonthSplit.freeToSpend(): FreeToSpend? {
+    val perDay = leftADay ?: return null
+    if (!current || salary <= 0) return null
+    return FreeToSpend(perDay = perDay, daysLeft = daysLeft, spent = spent, left = left)
 }
 
 /** The lowest of the [balances] planned after the [actualDays], when it's below the last actual one. */

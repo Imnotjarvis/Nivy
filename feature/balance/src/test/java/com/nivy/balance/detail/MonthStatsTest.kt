@@ -9,11 +9,17 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.split.Bills
+import com.nivy.wallet.domain.pure.split.DueBill
+import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
 import com.nivy.wallet.ui.previewCategory
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -137,23 +143,36 @@ class MonthStatsTest {
     }
 
     @Test
-    fun `free to spend is what's left of the budget a day, after what's spent and still due`() {
-        val free = freeToSpend(budget = 1_500.0, spent = 352.85, plannedExpenses = 600.0, daysLeft = 21)!!
+    fun `free to spend is what's left of the spending money for each day still to come`() {
+        // The Budget tab's sample month on the 15th: of the 740 of spending money, 219.20 spent.
+        val free = split().freeToSpend()!!
 
-        free.left shouldBe (547.15 plusOrMinus Cent)
-        free.perDay shouldBe (547.15 / 21 plusOrMinus Cent)
+        free.spent shouldBe (219.20 plusOrMinus Cent)
+        free.left shouldBe (520.80 plusOrMinus Cent)
+        free.daysLeft shouldBe 15
+        free.perDay shouldBe (34.72 plusOrMinus Cent)
     }
 
     @Test
-    fun `past the budget, nothing is left to spend`() {
-        val free = freeToSpend(budget = 100.0, spent = 150.0, plannedExpenses = 0.0, daysLeft = 10)!!
+    fun `past the spending money, nothing is left to spend`() {
+        val free = split(spentByDay = List(14) { 0.0 } + 800.0).freeToSpend()!!
 
-        free.left shouldBe (-50.0 plusOrMinus Cent)
+        free.left shouldBe (-60.0 plusOrMinus Cent)
     }
 
     @Test
-    fun `without a day left, there's no free to spend`() {
-        freeToSpend(budget = 100.0, spent = 10.0, plannedExpenses = 0.0, daysLeft = 0).shouldBeNull()
+    fun `on the month's last day, there's no free to spend`() {
+        split(spentByDay = List(30) { 0.0 }).freeToSpend().shouldBeNull()
+    }
+
+    @Test
+    fun `without a salary, there's no free to spend`() {
+        split(salary = 0.0).freeToSpend().shouldBeNull()
+    }
+
+    @Test
+    fun `a month that isn't the current one has no free to spend`() {
+        split(current = false, spentByDay = emptyList()).freeToSpend().shouldBeNull()
     }
 
     @Test
@@ -176,6 +195,24 @@ class MonthStatsTest {
     }
 
     private fun november(): Habits? = habits(Purchases)
+
+    // The Budget tab's sample month: 560 of bills, 300 invested and 400 set aside from a salary of
+    // 2,000 leave 740 of spending money.
+    private fun split(
+        salary: Double = 2_000.0,
+        spentByDay: List<Double> = List(14) { 0.0 } + 219.20,
+        current: Boolean = true,
+    ) = MonthSplit(
+        salary = salary,
+        bills = Bills(paid = 465.0, due = persistentListOf(DueBill(LocalDate.of(2026, 11, 20), "Gym", null, 95.0))),
+        investments = Investments(moved = 300.0, planned = 0.0, accounts = persistentListOf("Broker")),
+        setAside = 400.0,
+        firstDay = LocalDate.of(2026, 11, 1),
+        days = 30,
+        current = current,
+        spentByDay = spentByDay.toImmutableList(),
+        whereItWent = persistentListOf(),
+    )
 
     private fun habits(spends: List<Flow>, trackedSince: LocalDate? = null): Habits? = habits(
         spends = spends,

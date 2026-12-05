@@ -7,6 +7,7 @@ import com.nivy.balance.detail.Runway
 import com.nivy.balance.detail.UnusualCategory
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
+import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -27,6 +28,8 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
@@ -34,6 +37,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -77,6 +81,8 @@ class MonthDetailUseCaseTest {
         expense(day = 25, amount = 550.0, title = "Card bill", paid = false),
     )
     private val budgets = mutableListOf(budget("Total", 1_500.0))
+    private var salary = 0.0
+    private var setAside = 0.0
 
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllBetween(any(), any()) } answers {
@@ -112,15 +118,33 @@ class MonthDetailUseCaseTest {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
     }
 
-    private val useCase = MonthDetailUseCase(
+    private val appPreferences = mockk<AppPreferences> {
+        coEvery { salary() } answers { salary }
+        coEvery { settings() } answers {
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside, name = "")
+        }
+    }
+
+    private val useCase = useCase(FixedTime)
+
+    // The detail as seen at [time]: the month's split is worked out from the same fakes.
+    private fun useCase(time: FixedTimeProvider) = MonthDetailUseCase(
         transactionRepository = transactionRepository,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts.toList() } },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Shopping, Groceries) },
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } answers { budgets.toList() } },
         walletBalanceUseCase = walletBalanceUseCase,
         accountBalanceUseCase = accountBalanceUseCase,
+        monthSplitUseCase = MonthSplitUseCase(
+            transactionRepository = transactionRepository,
+            exchangeUseCase = exchangeUseCase,
+            appPreferences = appPreferences,
+            timeProvider = time,
+            timeConverter = TestTimeConverter(),
+            dispatchers = TestDispatchersProvider,
+        ),
         exchangeUseCase = exchangeUseCase,
-        timeProvider = FixedTime,
+        timeProvider = time,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
@@ -161,44 +185,97 @@ class MonthDetailUseCaseTest {
     }
 
     @Test
-    fun `free to spend is what's left of the total budget, after what it counts and what's still due`() = runTest {
-        // when
-        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+    fun `with a salary set, free to spend is what's left of the spending money for the days left`() = runTest {
+        // given the Budget tab's sample month, seen on November 15th
+        salary = 2_000.0
+        setAside = 400.0
+        accounts += Broker
+        held[Broker] = 300.0
+        transactions.clear()
+        transactions += listOf(
+            income(day = 1, amount = 2_000.0, title = "Salary"),
+            expense(day = 1, amount = 400.0, title = "Rent", recurring = true),
+            expense(day = 5, amount = 25.0, title = "Phone", recurring = true),
+            expense(day = 10, amount = 40.0, title = "Internet", recurring = true),
+            expense(day = 3, amount = 70.0, title = "Lidl", category = Groceries),
+            expense(day = 12, amount = 48.40, title = "Lidl", category = Groceries, account = Card),
+            expense(day = 7, amount = 62.30, title = "Dinner"),
+            expense(day = 14, amount = 24.0, title = "Cinema"),
+            expense(day = 15, amount = 14.50, title = "Bus"),
+            transfer(day = 2, from = Bank, to = Broker, amount = 300.0),
+            expense(day = 22, amount = 60.0, title = "Electricity", recurring = true, paid = false),
+            expense(day = 20, amount = 35.0, title = "Gym", recurring = true, paid = false),
+        )
 
-        // then: of the 1,500, 549.30 went out as Budgets counts it, the loan's money and the account
-        // kept apart too, and 600 is still due.
+        // when
+        val detail = useCase(Fifteenth).detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then: 560 of bills, 300 invested and 400 set aside leave 740 of spending money, of which
+        // 219.20 went by choice.
         val free = detail.freeToSpend!!
-        free.spent shouldBe (549.30 plusOrMinus Cent)
-        free.left shouldBe (350.70 plusOrMinus Cent)
-        free.daysLeft shouldBe 21
-        free.perDay shouldBe (350.70 / 21 plusOrMinus Cent)
-        detail.needsBudget shouldBe false
+        free.spent shouldBe (219.20 plusOrMinus Cent)
+        free.left shouldBe (520.80 plusOrMinus Cent)
+        free.perDay shouldBe (34.72 plusOrMinus Cent)
+        free.daysLeft shouldBe 15
+        detail.needsSalary shouldBe false
     }
 
     @Test
-    fun `a total budget for some accounts counts only theirs`() = runTest {
-        // given
-        budgets[0] = budget("Total", 1_500.0, accounts = listOf(Bank))
-
-        // when
-        val free = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR").freeToSpend!!
-
-        // then: the card's and the account kept apart's purchases left out.
-        free.spent shouldBe (430.30 plusOrMinus Cent)
-        free.left shouldBe (469.70 plusOrMinus Cent)
-    }
-
-    @Test
-    fun `without a total budget there's nothing to spend from, and the month asks for one`() = runTest {
-        // given only a budget for shopping
-        budgets[0] = budget("Shopping", 100.0, categories = listOf(Shopping))
+    fun `without a salary there's nothing to spend from, and the month asks for one`() = runTest {
+        // given no budget either
+        budgets.clear()
 
         // when
         val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
 
         // then
         detail.freeToSpend.shouldBeNull()
-        detail.needsBudget shouldBe true
+        detail.needsSalary shouldBe true
+    }
+
+    @Test
+    fun `a total budget alone gives nothing to spend from`() = runTest {
+        // given the total budget of 1,500 the month starts with, and no salary
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.freeToSpend.shouldBeNull()
+        detail.needsSalary shouldBe true
+    }
+
+    @Test
+    fun `a month that isn't the current one has nothing to spend, and asks for nothing`() = runTest {
+        // given
+        salary = 2_000.0
+
+        // when
+        val months = listOf(October, December).map { useCase.detail(it, startDayOfMonth = 1, baseCurrency = "EUR") }
+
+        // then
+        months.forEach { detail ->
+            detail.freeToSpend.shouldBeNull()
+            detail.needsSalary shouldBe false
+        }
+    }
+
+    @Test
+    fun `on the month's last day nothing is left to spend, and nothing is asked`() = runTest {
+        // given
+        salary = 2_000.0
+
+        // when
+        val detail = useCase(LastDay).detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.today shouldBe LocalDate.of(2026, 11, 30)
+        detail.freeToSpend.shouldBeNull()
+        detail.needsSalary shouldBe false
+
+        // and without a salary either
+        salary = 0.0
+        useCase(LastDay).detail(November, startDayOfMonth = 1, baseCurrency = "EUR").needsSalary shouldBe false
     }
 
     @Test
@@ -331,7 +408,7 @@ class MonthDetailUseCaseTest {
         detail.sinceStart.shouldBeNull()
         detail.lowest.shouldBeNull()
         detail.freeToSpend.shouldBeNull()
-        detail.needsBudget shouldBe false
+        detail.needsSalary shouldBe false
         detail.comingUp shouldBe emptyList()
         detail.plannedDays shouldBe emptySet()
         detail.habits!!.purchases shouldBe 2
@@ -357,7 +434,8 @@ class MonthDetailUseCaseTest {
 
     @Test
     fun `the outlook spends ahead as the everyday days before did, on top of what's planned`() = runTest {
-        // given 10 euros of everyday spending each day from October 2nd to yesterday, and a bill
+        // given a salary, 10 euros of everyday spending each day from October 2nd to yesterday, and a bill
+        salary = 2_000.0
         transactions.removeAll { it is Expense && it.settled && it.time.isBefore(at(9, 0)) }
         transactions += (2..31).map { day -> expense(day = day, month = 10, amount = 10.0, title = "Bakery") }
         transactions += (1..8).map { day -> expense(day = day, amount = 10.0, title = "Bakery") }
@@ -461,6 +539,7 @@ class MonthDetailUseCaseTest {
         val Bank = account("Main Bank", n = 1)
         val Card = account("Credit card", n = 2, type = AccountType.CREDIT_CARD)
         val Hidden = account("Savings box", n = 3, inBalance = false)
+        val Broker = account("Broker", n = 5, type = AccountType.INVESTMENT)
         val Shopping = Category(
             id = CategoryId(UUID(9L, 1L)),
             name = NotBlankTrimmedString.unsafe("Shopping"),
@@ -478,6 +557,8 @@ class MonthDetailUseCaseTest {
 
         /** November 9, 2026, noon, in UTC: a Monday. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 9, 12, 0))
+        val Fifteenth = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+        val LastDay = FixedTimeProvider(LocalDateTime.of(2026, 11, 30, 12, 0))
 
         fun account(
             name: String,
@@ -552,6 +633,20 @@ class MonthDetailUseCaseTest {
             metadata = Metadata,
             value = PositiveValue(PositiveDouble.unsafe(amount), Eur),
             account = Bank.id,
+        )
+
+        fun transfer(day: Int, from: Account, to: Account, amount: Double) = Transfer(
+            id = TransactionId(UUID.randomUUID()),
+            title = null,
+            description = null,
+            category = null,
+            time = at(day, 9),
+            settled = true,
+            metadata = Metadata,
+            fromAccount = from.id,
+            fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),
+            toAccount = to.id,
+            toValue = PositiveValue(PositiveDouble.unsafe(amount), to.asset),
         )
 
         val Metadata = TransactionMetadata(

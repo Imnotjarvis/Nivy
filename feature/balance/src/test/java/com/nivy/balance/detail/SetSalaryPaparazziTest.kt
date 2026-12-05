@@ -18,11 +18,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Free to spend without a total budget to spend from: what to set, and the way to Budgets. In light
- * and dark, in both color modes.
+ * Free to spend without a salary to spend from: what to set, and the way to Budgets. In light and
+ * dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
-class SetBudgetPaparazziTest(
+class SetSalaryPaparazziTest(
     @TestParameter
     private val theme: PaparazziTheme,
     @TestParameter
@@ -31,12 +31,12 @@ class SetBudgetPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot free to spend without a total budget`() {
+    fun `snapshot free to spend without a salary`() {
         val dark = theme == PaparazziTheme.Dark
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = BalanceSample.November9) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
-                    SetBudgetPanel()
+                    SetSalaryPanel()
                 }
             }
         }
