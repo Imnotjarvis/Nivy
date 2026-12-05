@@ -98,7 +98,10 @@ internal data class SplitStep(
     val share: Double,
     val start: Float,
     val width: Float,
-)
+) {
+    /** Whether it's written as coming out of the salary: a bucket with something in it; Go for it is what's left. */
+    val comesOut: Boolean get() = bucket != Bucket.GoForIt && amount > 0
+}
 
 /** The four steps of a split with a salary: each starts where the buckets before it end. */
 internal fun splitSteps(split: MonthSplit): List<SplitStep> {
@@ -147,11 +150,15 @@ internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
     val investments = split.investments
     return when {
         investments.planned > 0 -> InvestmentsNote.StillToMove(investments.planned)
+        // As much came back out as went in: the accounts are still named, but nothing stayed.
+        investments.moved <= 0 -> InvestmentsNote.NothingMoved
         investments.accounts.size == 1 -> InvestmentsNote.MovedTo(investments.accounts.single())
-        investments.accounts.size > 1 -> InvestmentsNote.MovedToMany(investments.accounts.size)
-        else -> InvestmentsNote.NothingMoved
+        else -> InvestmentsNote.MovedToMany(investments.accounts.size)
     }
 }
+
+/** Whether "Inside Go for it" has anything to title: what was spent, or the [budgets] that follow. */
+internal fun showsInsideGoForIt(split: MonthSplit, budgets: Boolean): Boolean = split.spent > 0 || budgets
 
 /** A row of "Where it went": a category's [name], null for none, or the [rest] of them. */
 internal data class SpendRow(val name: String?, val amount: Double, val share: Double, val rest: Boolean = false)

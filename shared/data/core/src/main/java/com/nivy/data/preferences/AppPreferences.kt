@@ -137,7 +137,6 @@ class AppPreferences @Inject constructor(
     suspend fun baseCurrency(): String? = dataStore.data.first()[BaseCurrency]
     suspend fun setBaseCurrency(code: String) = set(BaseCurrency, code)
     suspend fun setTheme(theme: Theme) = set(ThemeName, theme.name)
-    suspend fun setBufferAmount(amount: Double) = set(BufferAmount, amount)
 
     /** The salary each month's buckets split, in the base currency: 0 until it's set. */
     suspend fun salary(): Double = get(Salary, 0.0)

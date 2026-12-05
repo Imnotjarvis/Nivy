@@ -167,6 +167,34 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `with as much back out of investments as went in, nothing moved`() {
+        // The accounts it went into are still named, but nothing stayed in them.
+        investmentsNote(month.copy(investments = Investments(0.0, 0.0, persistentListOf("Broker")))) shouldBe
+            InvestmentsNote.NothingMoved
+    }
+
+    @Test
+    fun `a bucket comes out of the salary when there's something in it, and Go for it never does`() {
+        val steps = splitSteps(month.copy(investments = Investments(0.0, 0.0, persistentListOf())))
+
+        steps.map { it.bucket to it.comesOut } shouldBe listOf(
+            Bucket.Bills to true,
+            Bucket.Investments to false,
+            Bucket.SetAside to true,
+            Bucket.GoForIt to false,
+        )
+    }
+
+    @Test
+    fun `Inside Go for it is titled when something was spent or budgets follow`() {
+        val unspent = month.copy(spentByDay = persistentListOf(0.0), whereItWent = persistentListOf())
+
+        showsInsideGoForIt(month, budgets = false) shouldBe true
+        showsInsideGoForIt(unspent, budgets = true) shouldBe true
+        showsInsideGoForIt(unspent, budgets = false) shouldBe false
+    }
+
+    @Test
     fun `where it went shows each category's share of what was spent`() {
         whereItWent(month).map { it.name } shouldBe listOf("Groceries", "Eating out", "Leisure", "Transport")
         whereItWent(month).first().share shouldBe (0.54 plusOrMinus 0.01)

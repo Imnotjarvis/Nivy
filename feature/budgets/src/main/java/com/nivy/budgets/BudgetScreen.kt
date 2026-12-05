@@ -258,7 +258,12 @@ private fun MonthContent(
         val split = state.split
         when {
             split == null -> Unit
-            split.salary > 0 -> BucketsSections(split, state.baseCurrency, onChange = onBuckets)
+            split.salary > 0 -> BucketsSections(
+                split = split,
+                currency = state.baseCurrency,
+                budgets = state.budgets.isNotEmpty(),
+                onChange = onBuckets,
+            )
             else -> SetUpBucketsPanel(onSetUp = onBuckets)
         }
 

@@ -120,8 +120,8 @@
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to go for it -->
     <string name="buckets_left_to_go_for_it">Left to go for it</string>
     <plurals name="buckets_days_left">
-        <item quantity="one">%d day left</item>
-        <item quantity="other">%d days left</item>
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="buckets_last_day">Last day</string>
     <string name="buckets_a_day_of">%1$s a day, of %2$s this month</string>
@@ -133,13 +133,13 @@
     <string name="buckets_nothing_left">Nothing is left after the bills, investments and what\'s set aside</string>
     <string name="buckets_left_a_day">Left a day</string>
     <plurals name="buckets_for_days">
-        <item quantity="one">for %d day</item>
-        <item quantity="other">for %d days</item>
+        <item quantity="one">for %1$d day</item>
+        <item quantity="other">for %1$d days</item>
     </plurals>
     <string name="buckets_spent_a_day">Spent a day</string>
     <plurals name="buckets_over_days">
-        <item quantity="one">over %d day</item>
-        <item quantity="other">over %d days</item>
+        <item quantity="one">over %1$d day</item>
+        <item quantity="other">over %1$d days</item>
     </plurals>
     <string name="buckets_spent_so_far">Spent so far</string>
     <string name="buckets_spent">Spent</string>
@@ -158,8 +158,8 @@
     <string name="buckets_still_to_move">%1$s still to move</string>
     <string name="buckets_moved_to">Moved to %1$s</string>
     <plurals name="buckets_moved_to_accounts">
-        <item quantity="one">Moved to %d account</item>
-        <item quantity="other">Moved to %d accounts</item>
+        <item quantity="one">Moved to %1$d account</item>
+        <item quantity="other">Moved to %1$d accounts</item>
     </plurals>
     <string name="buckets_nothing_moved">Nothing moved yet</string>
     <string name="buckets_set_aside">Set aside</string>

@@ -55,10 +55,16 @@ import com.nivy.wallet.utils.format
 
 /**
  * The month's buckets, over its budgets: what's left to go for it, its figures, how the salary is
- * split, the bills still due, and where what was spent went. [onChange] opens the buckets' sheet.
+ * split, the bills still due, and where what was spent went. [budgets] says whether budgets follow.
+ * [onChange] opens the buckets' sheet.
  */
 @Composable
-internal fun ColumnScope.BucketsSections(split: MonthSplit, currency: String, onChange: () -> Unit) {
+internal fun ColumnScope.BucketsSections(
+    split: MonthSplit,
+    currency: String,
+    budgets: Boolean,
+    onChange: () -> Unit,
+) {
     LeftToGoForItPanel(split, currency)
     tileFigures(split)?.let {
         Spacer(Modifier.height(16.dp))
@@ -70,7 +76,7 @@ internal fun ColumnScope.BucketsSections(split: MonthSplit, currency: String, on
         Spacer(Modifier.height(16.dp))
         BillsDuePanel(split, currency)
     }
-    GroupTitle(stringResource(R.string.buckets_inside_go_for_it))
+    if (showsInsideGoForIt(split, budgets)) GroupTitle(stringResource(R.string.buckets_inside_go_for_it))
     if (split.spent > 0) {
         WhereItWentPanel(split, currency)
         // 32 dp to the first budget, which keeps 24 above it.
@@ -322,7 +328,7 @@ private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): Strin
 }
 
 // A step of the split: the bucket's row, and under it its part of the salary on a track, starting
-// where the buckets before it end. All but Go for it come out of the salary.
+// where the buckets before it end.
 @Composable
 private fun Step(step: SplitStep, note: String, currency: String) {
     val color = bucketColor(step.bucket)
@@ -330,7 +336,7 @@ private fun Step(step: SplitStep, note: String, currency: String) {
         dot = color,
         title = bucketName(step.bucket),
         note = note,
-        value = (if (step.bucket == Bucket.GoForIt) "" else "-") + amountAndCode(step.amount, currency),
+        value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
         trailing = percent(step.share),
     )
     Spacer(Modifier.height(8.dp))
