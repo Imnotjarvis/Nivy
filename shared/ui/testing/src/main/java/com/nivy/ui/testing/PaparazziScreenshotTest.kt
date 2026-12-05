@@ -12,7 +12,9 @@ import java.util.Locale
 /**
  * A screenshot test on a phone with its status and navigation bars, unless [showSystemUi] is false:
  * the test's insets are none, so what sits along the bottom edge would show under the drawn
- * navigation bar.
+ * navigation bar. Each picture is taken with Compose free to compose again, whatever the tests
+ * before left queued ([releaseComposeMainDispatcher]): what makes room for a part once it's
+ * measured, as a dialog does for its row of buttons, is drawn as it settles, not a step before.
  */
 open class PaparazziScreenshotTest(showSystemUi: Boolean = true) {
 
@@ -31,6 +33,7 @@ open class PaparazziScreenshotTest(showSystemUi: Boolean = true) {
     /** Snapshots [content] in [theme], and in minimal colors when [minimal] is true. */
     protected fun snapshot(theme: PaparazziTheme, minimal: Boolean = false, content: @Composable () -> Unit) {
         ColorMode.minimal = minimal
+        releaseComposeMainDispatcher()
         try {
             paparazzi.snapshot {
                 NivyMaterial3Theme(

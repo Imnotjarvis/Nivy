@@ -14,19 +14,14 @@ import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
-import com.nivy.ui.testing.releaseComposeMainDispatcher
 import com.nivy.wallet.NivyPreview
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
 
 /**
  * The settings' option dialogs, each with an option chosen: in light and dark, in both color modes.
- * Each as it stands once it's open, whatever test ran before: a dialog makes room for its row of
- * buttons once that row is measured, so it composes twice, and a picture taken before the second
- * time has the dialog's last lines under the buttons. Without the system bars, which would be
- * drawn over that row.
+ * Without the system bars, which would be drawn over a dialog's row of buttons.
  */
 @RunWith(TestParameterInjector::class)
 class SettingsDialogsPaparazziTest(
@@ -36,9 +31,6 @@ class SettingsDialogsPaparazziTest(
     private val colors: Colors,
 ) : PaparazziScreenshotTest(showSystemUi = false) {
     enum class Colors { Default, Minimal }
-
-    @Before
-    fun letComposeRun() = releaseComposeMainDispatcher()
 
     @Test
     fun `snapshot the date format dialog`() = shot {
