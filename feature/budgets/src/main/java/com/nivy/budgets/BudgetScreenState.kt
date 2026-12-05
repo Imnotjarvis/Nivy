@@ -1,6 +1,7 @@
 package com.nivy.budgets
 
 import com.nivy.budgets.model.DisplayBudget
+import com.nivy.budgets.split.MonthSplit
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -14,7 +15,10 @@ data class BudgetScreenState(
     val budgets: ImmutableList<DisplayBudget>,
     val categories: ImmutableList<Category>,
     val accounts: ImmutableList<Account>,
-    val savings: SavingsGoal,
+    // How the month's salary splits into buckets: null until it's loaded.
+    val split: MonthSplit?,
+    // What's set aside as a share of the salary, from 0 to 1, when it's set as one: null as an amount.
+    val setAsideShare: Double?,
     val timeRange: FromToTimeRange?,
     val period: TimePeriod?,
     // The period whose content the state holds in full, or null while another month's content is on
@@ -23,7 +27,3 @@ data class BudgetScreenState(
     val reorderModalVisible: Boolean,
     val budgetModalData: BudgetModalData?
 )
-
-/** The monthly savings goal, [goal] (none when 0), and what the month [saved] so far. */
-@Immutable
-data class SavingsGoal(val goal: Double, val saved: Double)

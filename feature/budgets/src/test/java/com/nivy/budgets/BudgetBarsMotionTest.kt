@@ -25,7 +25,7 @@ import java.awt.image.BufferedImage
 import java.time.LocalDateTime
 
 /**
- * The same month loading again with more spent or saved, the Budget tab's bars glide to their new
+ * The same month loading again with more spent, the Budget tab's bars glide to their new
  * length, the text the fill reaches recolored as it passes; what depends on the side of the amount
  * a budget is on, as its fill's color, changes at once. Measured on frames 20 ms apart, the state
  * changing once the first frame is drawn.
@@ -40,7 +40,7 @@ class BudgetBarsMotionTest {
     fun `a budget's bar glides to what's spent now`() {
         // given
         val old = atRest(November)
-        val new = November.withGroceries(spent = 390.0)
+        val new = November.withGroceries(spent = 290.0)
         val rest = atRest(new)
 
         // when
@@ -54,7 +54,7 @@ class BudgetBarsMotionTest {
     fun `the text the fill reaches is recolored as the fill passes`() {
         // given
         val from = November.withGroceries(spent = 40.0)
-        val to = November.withGroceries(spent = 390.0)
+        val to = November.withGroceries(spent = 290.0)
         val old = atRest(from)
         val rest = atRest(to)
 
@@ -91,24 +91,10 @@ class BudgetBarsMotionTest {
     }
 
     @Test
-    fun `the savings goal's bar glides`() {
-        // given
-        val old = atRest(November)
-        val new = November.copy(savings = November.savings.copy(saved = 450.0))
-        val rest = atRest(new)
-
-        // when
-        animate(from = November, to = new)
-
-        // then
-        gliding(old, rest)
-    }
-
-    @Test
     fun `a budget over its amount turns at once`() {
         // given
         val old = atRest(November)
-        val new = November.withGroceries(spent = 450.0)
+        val new = November.withGroceries(spent = 350.0)
         val rest = atRest(new)
 
         // when
@@ -240,11 +226,12 @@ private const val Edge = 8
 private const val Ink = 150
 private const val Tolerance = 6
 
-// January 24, 2024, noon, in UTC: none of the months shown is the current one, as in the screenshots.
+// January 24, 2024, noon, in UTC: none of the months shown is the current one.
 private val Today = FixedTimeProvider(LocalDateTime.of(2024, 1, 24, 12, 0))
 
-// The sample's month: the screenshots'.
-private val November = SampleBudgetState
+// The sample's month, the screenshots', without its buckets: the budgets' bars within the screen's
+// height.
+private val November = SampleBudgetState.copy(split = null)
 
 // This month with [spent] on the groceries, the first budget.
 private fun BudgetScreenState.withGroceries(spent: Double) =

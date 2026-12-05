@@ -472,6 +472,8 @@
     "show_notifications": "false",
     "hide_current_balance": "true",
     "transfers_as_inc_exp": "true",
-    "lock_app": "true"
+    "lock_app": "true",
+    "buckets_salary": "2000.0",
+    "buckets_set_aside_share": "0.075"
   }
 }

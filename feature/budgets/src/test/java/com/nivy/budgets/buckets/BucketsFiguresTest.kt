@@ -1,0 +1,221 @@
+package com.nivy.budgets.buckets
+
+import com.nivy.budgets.SampleSplit
+import com.nivy.budgets.split.Bills
+import com.nivy.budgets.split.CategorySpend
+import com.nivy.budgets.split.Investments
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import org.junit.Test
+import java.time.LocalDate
+
+/**
+ * What the Budget tab's buckets show of a month, on the sample: November 2026 seen on the 15th, a
+ * salary of 2,000, 560 of bills, 300 invested, 400 set aside, 740 to go for it and 219.20 spent.
+ */
+class BucketsFiguresTest {
+    private val month = SampleSplit
+
+    // The sample on its last day, every day spent: 30 days of 10.
+    private val lastDay = month.copy(spentByDay = List(30) { 10.0 }.toImmutableList())
+
+    @Test
+    fun `the legend counts the days left in the current month`() {
+        daysLegend(month) shouldBe DaysLegend.Left(15)
+        daysLegend(lastDay) shouldBe DaysLegend.LastDay
+        daysLegend(lastDay.copy(current = false)) shouldBe null
+    }
+
+    @Test
+    fun `the chart shows once something is free and a day has gone`() {
+        showsChart(month) shouldBe true
+        showsChart(month.copy(spentByDay = persistentListOf())) shouldBe false
+        showsChart(month.copy(setAside = 1140.0)) shouldBe false
+    }
+
+    @Test
+    fun `the line starts from all that's free, less each day's spending`() {
+        val left = leftAfterEachDay(month)
+        left.size shouldBe 16
+        left.first() shouldBe 740.0
+        left[2] shouldBe (727.5 plusOrMinus Cent)
+        left.last() shouldBe (520.80 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `the scale goes from 0 to all that's free`() {
+        chartScale(month) shouldBe ChartScale(low = 0.0, high = 740.0)
+    }
+
+    @Test
+    fun `the scale goes down to the line when it goes below 0`() {
+        val over = month.copy(spentByDay = persistentListOf(500.0, 400.0))
+        chartScale(over).low shouldBe (-160.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `a day ends across the chart as far as the month has gone`() {
+        dayEnd(month, 0) shouldBe 0f
+        dayEnd(month, 15) shouldBe 0.5f
+        dayEnd(month, 30) shouldBe 1f
+    }
+
+    @Test
+    fun `ahead of an even pace, the note says by how much`() {
+        val note = paceNote(month) as PaceNote.Ahead
+        note.amount shouldBe (150.80 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `behind an even pace, the note says by how much`() {
+        val note = paceNote(month.copy(spentByDay = persistentListOf(300.0, 200.0))) as PaceNote.Behind
+        // 240 left, 691.33 at an even pace after 2 days of 30.
+        note.amount shouldBe (450.67 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `over what's free, the note says what comes out of what's set aside`() {
+        paceNote(month.copy(spentByDay = persistentListOf(900.0))) shouldBe PaceNote.FromSetAside(160.0)
+        paceNote(month.copy(spentByDay = persistentListOf(1500.0))) shouldBe PaceNote.FromSetAside(400.0)
+    }
+
+    @Test
+    fun `over what's free with nothing set aside, the note says how far behind`() {
+        val note = paceNote(month.copy(setAside = 0.0, spentByDay = persistentListOf(1500.0)))
+        note shouldBe PaceNote.Behind(1500.0 - 1140.0 + 1140.0 * 29 / 30)
+    }
+
+    @Test
+    fun `while days are left, the tiles show what's left a day`() {
+        val tiles = tileFigures(month)!!
+        tiles.ongoing shouldBe true
+        tiles.perDay shouldBe (34.72 plusOrMinus Cent)
+        tiles.perDayDays shouldBe 15
+        tiles.spent shouldBe (219.20 plusOrMinus Cent)
+        tiles.spentShare!! shouldBe (0.2962 plusOrMinus 0.0001)
+        tiles.pace shouldBe (150.80 plusOrMinus Cent)
+        tiles.under shouldBe true
+        tiles.by shouldBe LocalDate.of(2026, 11, 15)
+        tiles.putAway shouldBe 700.0
+    }
+
+    @Test
+    fun `on the last day, the tiles show what was spent a day`() {
+        val tiles = tileFigures(lastDay)!!
+        tiles.ongoing shouldBe false
+        tiles.perDay shouldBe (10.0 plusOrMinus Cent)
+        tiles.perDayDays shouldBe 30
+        tiles.by shouldBe LocalDate.of(2026, 11, 30)
+    }
+
+    @Test
+    fun `behind an even pace, the tile says over`() {
+        val tiles = tileFigures(month.copy(spentByDay = persistentListOf(300.0, 200.0)))!!
+        tiles.under shouldBe false
+        tiles.pace shouldBe (450.67 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `nothing free, the tiles give no share of it`() {
+        tileFigures(month.copy(setAside = 1140.0))!!.spentShare shouldBe null
+    }
+
+    @Test
+    fun `a month that hasn't started has no tiles`() {
+        tileFigures(month.copy(spentByDay = persistentListOf())) shouldBe null
+    }
+
+    @Test
+    fun `each step starts where the buckets before it end`() {
+        splitSteps(month).map { Triple(it.bucket, it.start, it.width) } shouldBe listOf(
+            Triple(Bucket.Bills, 0f, 0.28f),
+            Triple(Bucket.Investments, 0.28f, 0.15f),
+            Triple(Bucket.SetAside, 0.43f, 0.2f),
+            Triple(Bucket.GoForIt, 0.63f, 0.37f),
+        )
+        splitSteps(month).map { it.amount } shouldBe listOf(560.0, 300.0, 400.0, 740.0)
+    }
+
+    @Test
+    fun `steps bigger than what's left of the salary stay on the track`() {
+        val steps = splitSteps(month.copy(setAside = 1500.0))
+        steps[2].start shouldBe 0.43f
+        steps[2].width shouldBe 0.57f
+        steps[3].start shouldBe 1f
+        steps[3].width shouldBe 0f
+        steps[3].amount shouldBe -360.0
+    }
+
+    @Test
+    fun `the bills' note says what's still due, or that all is paid`() {
+        billsNote(month) shouldBe BillsNote.StillDue(95.0)
+        billsNote(month.copy(bills = Bills(paid = 465.0, due = persistentListOf()))) shouldBe BillsNote.AllPaid
+        billsNote(month.copy(bills = Bills(paid = 0.0, due = persistentListOf()))) shouldBe BillsNote.NoPlanned
+    }
+
+    @Test
+    fun `the investments' note says what's still to move, or where it went`() {
+        investmentsNote(month) shouldBe InvestmentsNote.MovedTo("Broker")
+        investmentsNote(month.copy(investments = Investments(300.0, 100.0, persistentListOf("Broker")))) shouldBe
+            InvestmentsNote.StillToMove(100.0)
+        investmentsNote(month.copy(investments = Investments(300.0, 0.0, persistentListOf("Broker", "Fund")))) shouldBe
+            InvestmentsNote.MovedToMany(2)
+        investmentsNote(month.copy(investments = Investments(0.0, 0.0, persistentListOf()))) shouldBe
+            InvestmentsNote.NothingMoved
+    }
+
+    @Test
+    fun `with as much back out of investments as went in, nothing moved`() {
+        // The accounts it went into are still named, but nothing stayed in them.
+        investmentsNote(month.copy(investments = Investments(0.0, 0.0, persistentListOf("Broker")))) shouldBe
+            InvestmentsNote.NothingMoved
+    }
+
+    @Test
+    fun `a bucket comes out of the salary when there's something in it, and Go for it never does`() {
+        val steps = splitSteps(month.copy(investments = Investments(0.0, 0.0, persistentListOf())))
+
+        steps.map { it.bucket to it.comesOut } shouldBe listOf(
+            Bucket.Bills to true,
+            Bucket.Investments to false,
+            Bucket.SetAside to true,
+            Bucket.GoForIt to false,
+        )
+    }
+
+    @Test
+    fun `Inside Go for it is titled when something was spent or budgets follow`() {
+        val unspent = month.copy(spentByDay = persistentListOf(0.0), whereItWent = persistentListOf())
+
+        showsInsideGoForIt(month, budgets = false) shouldBe true
+        showsInsideGoForIt(unspent, budgets = true) shouldBe true
+        showsInsideGoForIt(unspent, budgets = false) shouldBe false
+    }
+
+    @Test
+    fun `where it went shows each category's share of what was spent`() {
+        whereItWent(month).map { it.name } shouldBe listOf("Groceries", "Eating out", "Leisure", "Transport")
+        whereItWent(month).first().share shouldBe (0.54 plusOrMinus 0.01)
+    }
+
+    @Test
+    fun `past the five biggest categories, the rest goes in one row`() {
+        val categories = listOf(50.0, 40.0, 30.0, 20.0, 10.0, 6.0, 4.0).mapIndexed { index, amount ->
+            CategorySpend(name = if (index == 1) null else "Category $index", amount = amount)
+        }
+        val split = month.copy(
+            spentByDay = persistentListOf(160.0),
+            whereItWent = categories.toImmutableList(),
+        )
+
+        val rows = whereItWent(split)
+
+        rows.size shouldBe 6
+        rows[1].name shouldBe null
+        rows.last() shouldBe SpendRow(name = null, amount = 10.0, share = 10.0 / 160.0, rest = true)
+    }
+}
+
+private const val Cent = 0.01

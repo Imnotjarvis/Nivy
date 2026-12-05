@@ -1,0 +1,80 @@
+package com.nivy.budgets.split
+
+import androidx.compose.runtime.Immutable
+import kotlinx.collections.immutable.ImmutableList
+import java.time.LocalDate
+
+/**
+ * A month's salary split into its buckets, amounts in the base currency. The bills come out of it
+ * first, then what's moved to investments and what's set aside; the rest is free to spend, to "go
+ * for it". Until a salary is set it's 0, and there's nothing to split.
+ */
+@Immutable
+data class MonthSplit(
+    val salary: Double,
+    val bills: Bills,
+    val investments: Investments,
+    /** What's kept locked, not to be spent. */
+    val setAside: Double,
+    /** The month's first day, and how many [days] it has. */
+    val firstDay: LocalDate,
+    val days: Int,
+    /** Whether today is one of the month's days. */
+    val current: Boolean,
+    /**
+     * What was spent by choice on each day so far, from the first: to today in the current month,
+     * every day of a past one, none of a month that hasn't started.
+     */
+    val spentByDay: ImmutableList<Double>,
+    /** What was spent by choice, by category, most first. */
+    val whereItWent: ImmutableList<CategorySpend>,
+) {
+    /** The days so far, today among them. */
+    val elapsed: Int get() = spentByDay.size
+
+    /** The days still to come, after today: as the month page's free to spend counts them. */
+    val daysLeft: Int get() = days - elapsed
+
+    /** What's free to spend in the month: the salary less the other buckets. */
+    val free: Double get() = salary - bills.total - investments.total - setAside
+
+    /** What was spent by choice so far: everything but the bills. */
+    val spent: Double get() = spentByDay.sum()
+
+    /** What's left to spend freely: below zero once more was spent than was free. */
+    val left: Double get() = free - spent
+
+    /** What's left for each day still to come; null on the month's last day and after it. */
+    val leftADay: Double? get() = if (daysLeft > 0) left / daysLeft else null
+
+    /** How far ahead of an even pace, which spends the same every day, the month is: behind it below zero. */
+    val aheadOfEvenPace: Double get() = left - free * daysLeft / days
+
+    /** What doesn't get spent: what's invested and what's set aside. */
+    val putAway: Double get() = investments.total + setAside
+}
+
+/** The month's bills: what planned payments [paid] so far, and the ones still [due] in it. */
+@Immutable
+data class Bills(val paid: Double, val due: ImmutableList<DueBill>) {
+    val stillDue: Double get() = due.sumOf { it.amount }
+    val total: Double get() = paid + stillDue
+}
+
+/** A planned payment still due in the month: its [title], or its category's name when it has none. */
+@Immutable
+data class DueBill(val day: LocalDate, val title: String?, val account: String?, val amount: Double)
+
+/**
+ * What goes to investments in the month: what was [moved] into accounts of the investment type,
+ * less what came back out of them, and the [planned] transfers into them still due. [accounts] are
+ * the ones it went or goes into, by name.
+ */
+@Immutable
+data class Investments(val moved: Double, val planned: Double, val accounts: ImmutableList<String>) {
+    val total: Double get() = moved + planned
+}
+
+/** What was spent by choice in a category; [name] is null for what has none. */
+@Immutable
+data class CategorySpend(val name: String?, val amount: Double)

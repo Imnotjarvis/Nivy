@@ -137,7 +137,24 @@ class AppPreferences @Inject constructor(
     suspend fun baseCurrency(): String? = dataStore.data.first()[BaseCurrency]
     suspend fun setBaseCurrency(code: String) = set(BaseCurrency, code)
     suspend fun setTheme(theme: Theme) = set(ThemeName, theme.name)
-    suspend fun setBufferAmount(amount: Double) = set(BufferAmount, amount)
+
+    /** The salary each month's buckets split, in the base currency: 0 until it's set. */
+    suspend fun salary(): Double = get(Salary, 0.0)
+
+    /** The share of the salary that's set aside, from 0 to 1, when it's set as a share: null as an amount. */
+    suspend fun setAsideShare(): Double? = dataStore.data.first()[SetAsideShare]
+
+    /**
+     * Saves the buckets: the [salary], and what's set aside of it, the settings' buffer amount. Set
+     * as a [share] of the salary, the share is kept too, to show it and to follow the salary.
+     */
+    suspend fun setBuckets(salary: Double, setAside: Double, share: Double?) {
+        dataStore.edit {
+            it[Salary] = salary
+            it[BufferAmount] = setAside
+            if (share != null) it[SetAsideShare] = share else it.remove(SetAsideShare)
+        }
+    }
 
     // Home screen cards the user dismissed, by card id.
     suspend fun isCardDismissed(cardId: String): Boolean = get(cardDismissedKey(cardId), false)
@@ -220,6 +237,8 @@ class AppPreferences @Inject constructor(
         internal val BaseCurrency = stringPreferencesKey("settings_base_currency")
         internal val BufferAmount = doublePreferencesKey("settings_buffer_amount")
         internal val UserName = stringPreferencesKey("settings_name")
+        private val Salary = doublePreferencesKey("buckets_salary")
+        private val SetAsideShare = doublePreferencesKey("buckets_set_aside_share")
 
         private fun cardDismissedKey(cardId: String) = booleanPreferencesKey(cardId + CardDismissedSuffix)
 
@@ -228,5 +247,7 @@ class AppPreferences @Inject constructor(
         const val BackupAppLockEnabled = "lock_app"
         const val BackupHideCurrentBalance = "hide_current_balance"
         const val BackupTransfersAsIncomeExpense = "transfers_as_inc_exp"
+        const val BackupSalary = "buckets_salary"
+        const val BackupSetAsideShare = "buckets_set_aside_share"
     }
 }

@@ -1,18 +1,9 @@
 package com.nivy.budgets
 
-import java.time.Instant
-import kotlinx.collections.immutable.persistentListOf
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.FromToTimeRange
-import com.nivy.wallet.NivyPreview
-import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.CategoryId
-import com.nivy.data.model.BudgetId
-import com.nivy.base.model.Theme
 import java.util.UUID
-import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.budgets.buckets.BucketsSections
+import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.ui.time.LocalTimeProvider
@@ -113,7 +104,8 @@ internal fun BoxWithConstraintsScope.UI(
     onEvent: (BudgetScreenEvent) -> Unit = {}
 ) {
     var deletingBudget by remember { mutableStateOf<Budget?>(null) }
-    var savingsGoalModalVisible by remember { mutableStateOf(false) }
+    // The buckets' sheet, a new one each time it opens.
+    var bucketsSheet by remember { mutableStateOf<UUID?>(null) }
 
     // What the tab shows of a month is the last state whose month was whole: while another month's
     // content is on its way, the one before stays, then fades through to it, sliding the way time
@@ -167,12 +159,13 @@ internal fun BoxWithConstraintsScope.UI(
                 state = month.shown,
                 modifier = month.modifier,
                 onEvent = onEvent,
-                onSavingsGoal = { savingsGoalModalVisible = true },
+                onBuckets = { bucketsSheet = UUID.randomUUID() },
                 onDelete = { deletingBudget = it },
             )
         }
 
-        if (state.budgets.isEmpty()) {
+        // With a salary set, the buckets fill the tab: no budgets is no more than an empty list.
+        if (state.budgets.isEmpty() && (state.split?.salary ?: 0.0) <= 0) {
             Spacer(Modifier.weight(1f))
 
             EmptyState(
@@ -221,17 +214,6 @@ internal fun BoxWithConstraintsScope.UI(
         deletingBudget = null
     }
 
-    val savingsGoalModalId = remember { UUID.randomUUID() }
-    AmountModal(
-        id = savingsGoalModalId,
-        visible = savingsGoalModalVisible,
-        currency = state.baseCurrency,
-        initialAmount = state.savings.goal.takeIf { it > 0 },
-        dismiss = { savingsGoalModalVisible = false }
-    ) {
-        onEvent(BudgetScreenEvent.OnSetSavingsGoal(it))
-    }
-
     BudgetModal(
         modal = state.budgetModalData,
         onCreate = { name, amount, categories, accounts ->
@@ -243,15 +225,24 @@ internal fun BoxWithConstraintsScope.UI(
             onEvent(BudgetScreenEvent.OnBudgetModalData(null))
         }
     )
+
+    BucketsSheet(
+        id = bucketsSheet,
+        split = month.shown.split,
+        setAsideShare = month.shown.setAsideShare,
+        currency = state.baseCurrency,
+        dismiss = { bucketsSheet = null },
+        onSave = onEvent,
+    )
 }
 
-// What belongs to the month: the savings goal and the budgets, with what was saved and spent in it.
-// A budget's tap opens its page on this month.
+// What belongs to the month: its buckets, or the way to set them up, then the budgets, with what was
+// spent in it. A budget's tap opens its page on this month.
 @Composable
 private fun MonthContent(
     state: BudgetScreenState,
     onEvent: (BudgetScreenEvent) -> Unit,
-    onSavingsGoal: () -> Unit,
+    onBuckets: () -> Unit,
     onDelete: (Budget) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -264,11 +255,17 @@ private fun MonthContent(
     ).orEmpty()
 
     Column(modifier = modifier.fillMaxWidth()) {
-        SavingsGoalItem(
-            savings = state.savings,
-            currency = state.baseCurrency,
-            onClick = onSavingsGoal,
-        )
+        val split = state.split
+        when {
+            split == null -> Unit
+            split.salary > 0 -> BucketsSections(
+                split = split,
+                currency = state.baseCurrency,
+                budgets = state.budgets.isNotEmpty(),
+                onChange = onBuckets,
+            )
+            else -> SetUpBucketsPanel(onSetUp = onBuckets)
+        }
 
         for (item in state.budgets) {
             // Each budget its own, so that its bar keeps its length when a budget above it goes or the
@@ -432,46 +429,4 @@ private fun BudgetMenuItem(
 private fun budgetPage(item: DisplayBudget, month: String, range: ClosedTimeRange) = PieChartStatisticScreen(
     type = TransactionType.EXPENSE,
     budgetPage = BudgetPage(budget = item.budget, month = month, range = range),
-)
-
-/** For screenshot testing: a month with a savings goal, budgets within their amounts and one over. */
-@Composable
-fun BudgetScreenUiTest(isDark: Boolean) {
-    NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT) {
-        UI(state = SampleBudgetState)
-    }
-}
-
-/** November 2023 with a savings goal, budgets within their amounts and one over, as the screenshots show it. */
-internal val SampleBudgetState = BudgetScreenState(
-    baseCurrency = "EUR",
-    budgets = persistentListOf(
-        sampleBudget("Groceries", amount = 400.0, spent = 318.4, categories = 1),
-        sampleBudget("Eating out", amount = 150.0, spent = 172.5, categories = 1),
-        sampleBudget("Everything", amount = 2000.0, spent = 1240.0, categories = 0),
-        sampleBudget("Transport", amount = 120.0, spent = 30.0, categories = 2),
-    ),
-    categories = persistentListOf(),
-    accounts = persistentListOf(),
-    savings = SavingsGoal(goal = 500.0, saved = 320.0),
-    timeRange = FromToTimeRange(
-        from = Instant.parse("2023-11-01T00:00:00Z"),
-        to = Instant.parse("2023-11-30T23:59:59Z"),
-    ),
-    period = TimePeriod(month = Month.fromMonthValue(11), year = 2023),
-    contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2023),
-    reorderModalVisible = false,
-    budgetModalData = null,
-)
-
-private fun sampleBudget(name: String, amount: Double, spent: Double, categories: Int) = DisplayBudget(
-    budget = Budget(
-        id = BudgetId(UUID.randomUUID()),
-        name = NotBlankTrimmedString.unsafe(name),
-        amount = PositiveDouble.unsafe(amount),
-        categories = List(categories) { CategoryId(UUID.randomUUID()) },
-        accounts = emptyList(),
-        orderNum = 0.0,
-    ),
-    spentAmount = spent,
 )

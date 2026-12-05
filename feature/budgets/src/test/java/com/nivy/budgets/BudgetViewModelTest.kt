@@ -5,6 +5,10 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.budgets.split.Bills
+import com.nivy.budgets.split.Investments
+import com.nivy.budgets.split.MonthSplit
+import com.nivy.budgets.split.MonthSplitUseCase
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -34,6 +38,7 @@ import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
+import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.shouldBe
@@ -41,11 +46,13 @@ import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 class BudgetViewModelTest : ComposeViewModelTest() {
@@ -61,9 +68,9 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     private val budgetRepository = mockk<BudgetRepository>(relaxUnitFun = true)
     private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
     private val transactionRepository = mockk<TransactionRepository>()
+    private val monthSplitUseCase = mockk<MonthSplitUseCase>()
     private var budgets = listOf<Budget>()
     private var transactions = listOf<Transaction>()
-    private var savingsGoal = 0.0
 
     private lateinit var viewModel: BudgetViewModel
 
@@ -77,7 +84,12 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
         coEvery { appPreferences.startDayOfMonth() } returns 1
         coEvery { appPreferences.settings() } answers {
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = savingsGoal, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+        }
+        coEvery { appPreferences.setAsideShare() } returns 0.2
+        // Each month's own split: its first day is the range's.
+        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
+            split(firstArg<FromToTimeRange>().from())
         }
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,
@@ -100,6 +112,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             timeProvider = FixedTime,
             timeConverter = TestTimeConverter(),
             userWrites = UserWrites(mockk(relaxed = true)),
+            monthSplitUseCase = monthSplitUseCase,
         )
     }
 
@@ -157,38 +170,63 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `the month saved its income less its expenses, transfers aside`() {
-        savingsGoal = 500.0
+    fun `the split is loaded with the month, from what the tab read`() {
         transactions = listOf(
-            income(bank, 1000.0, "2026-11-01T10:00:00Z"),
-            expense(card, 300.0, "2026-11-03T10:00:00Z"),
-            expense(dollars, 100.0, "2026-11-04T10:00:00Z"),
-            transfer(bank, card, 200.0, "2026-11-02T10:00:00Z"),
+            expense(card, 30.0, "2026-11-03T10:00:00Z"),
+            expense(bank, 40.0, "2026-10-20T10:00:00Z"),
         )
 
         openBudgets {
-            savings shouldBe SavingsGoal(goal = 500.0, saved = 650.0)
+            split shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
+            setAsideShare shouldBe 0.2
+        }
+
+        coVerify(exactly = 1) {
+            monthSplitUseCase.split(
+                range = NovemberDates,
+                paid = transactions.take(1),
+                accounts = listOf(bank, card, dollars, offBalance),
+                categories = emptyList(),
+                baseCurrency = "EUR",
+            )
         }
     }
 
     @Test
-    fun `savings leave out accounts outside the balance and unpaid transactions`() {
+    fun `a past month asks for its own split`() {
         transactions = listOf(
-            income(offBalance, 1000.0, "2026-11-01T10:00:00Z"),
-            expense(bank, 40.0, "2026-11-03T10:00:00Z"),
-            expense(bank, 60.0, "2026-11-05T10:00:00Z", settled = false),
+            expense(bank, 40.0, "2026-10-20T10:00:00Z"),
+            expense(bank, 30.0, "2026-11-03T10:00:00Z"),
         )
 
-        openBudgets {
-            savings.saved shouldBe -40.0
+        openBudgets(BudgetScreenEvent.OnPreviousMonth) {
+            split shouldBe split(Instant.parse("2026-10-01T00:00:00Z"))
+        }
+
+        coVerify(exactly = 1) {
+            monthSplitUseCase.split(
+                range = October.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime),
+                paid = transactions.take(1),
+                accounts = any(),
+                categories = any(),
+                baseCurrency = "EUR",
+            )
         }
     }
 
     @Test
-    fun `setting the savings goal stores it`() {
-        openBudgets(BudgetScreenEvent.OnSetSavingsGoal(300.0))
+    fun `saving the buckets stores them and loads again`() {
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null))
 
-        coVerify { appPreferences.setBufferAmount(300.0) }
+        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null) }
+        coVerify(exactly = 2) { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `set as a share, what's set aside is stored as its part of the salary`() {
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 123.0, share = 0.25))
+
+        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 500.0, share = 0.25) }
     }
 
     @Test
@@ -281,6 +319,35 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         picked.take(whole).forEach { it.contentPeriod shouldBe null }
         picked[whole].contentPeriod shouldBe December
         picked[whole].spentOf("All") shouldBe 40.0
+        picked[whole].split shouldBe split(Instant.parse("2026-12-01T00:00:00Z"))
+    }
+
+    @Test
+    fun `a month's budgets come with its buckets, not before them`() {
+        // The split takes its time, as its reads do.
+        budgets = listOf(budget("All"))
+        val buckets = CompletableDeferred<Unit>()
+        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } coAnswers {
+            buckets.await()
+            split(firstArg<FromToTimeRange>().from())
+        }
+        val states = mutableListOf<BudgetScreenState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(BudgetScreenEvent.OnOpen)
+                buckets.complete(Unit)
+            },
+            context = paparazzi.context,
+        ) {
+            // then
+            budgets.map { it.budget.name.value } shouldBe listOf("All")
+            split shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
+        }
+        // The tab shows what's loaded so far: budgets alone would show, then drop under the buckets.
+        states.filter { it.split == null }.forEach { it.budgets shouldBe emptyList() }
     }
 
     @Test
@@ -427,11 +494,27 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             purchaseDateTime = null,
         )
 
+        val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+
+        val NovemberDates = November.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime)
+
+        // A month's split, told apart by its first day, the start of the month's dates.
+        fun split(from: Instant) = MonthSplit(
+            salary = 2000.0,
+            bills = Bills(paid = 0.0, due = persistentListOf()),
+            investments = Investments(moved = 0.0, planned = 0.0, accounts = persistentListOf()),
+            setAside = 400.0,
+            firstDay = from.atOffset(ZoneOffset.UTC).toLocalDate(),
+            days = 30,
+            current = false,
+            spentByDay = persistentListOf(),
+            whereItWent = persistentListOf(),
+        )
 
         fun account(name: String, asset: AssetCode = Eur, includeInBalance: Boolean = true) = Account(
             id = AccountId(UUID.randomUUID()),

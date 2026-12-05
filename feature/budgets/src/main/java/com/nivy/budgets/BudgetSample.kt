@@ -1,0 +1,99 @@
+package com.nivy.budgets
+
+import androidx.compose.runtime.Composable
+import com.nivy.base.model.Theme
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.budgets.model.DisplayBudget
+import com.nivy.budgets.split.Bills
+import com.nivy.budgets.split.CategorySpend
+import com.nivy.budgets.split.DueBill
+import com.nivy.budgets.split.Investments
+import com.nivy.budgets.split.MonthSplit
+import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
+import com.nivy.data.model.CategoryId
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
+import kotlinx.collections.immutable.persistentListOf
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.UUID
+
+/** For screenshot testing: [state] on November 15, 2026, the sample's day. */
+@Composable
+fun BudgetScreenUiTest(isDark: Boolean, state: BudgetScreenState = SampleBudgetState) {
+    NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
+        UI(state = state)
+    }
+}
+
+/** November 15, 2026, noon, in UTC: the sample month's day. */
+internal val SampleToday = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+
+/**
+ * November 2026 seen on the 15th: a salary of 2,000 split into bills, investments, 20% set aside
+ * and the rest to go for it, some of it spent; budgets within their amounts and one over.
+ */
+internal val SampleSplit = MonthSplit(
+    salary = 2000.0,
+    bills = Bills(
+        paid = 465.0,
+        due = persistentListOf(
+            DueBill(day = LocalDate.of(2026, 11, 20), title = "Gym", account = "Main Bank", amount = 35.0),
+            DueBill(day = LocalDate.of(2026, 11, 22), title = "Electricity", account = "Main Bank", amount = 60.0),
+        ),
+    ),
+    investments = Investments(moved = 300.0, planned = 0.0, accounts = persistentListOf("Broker")),
+    setAside = 400.0,
+    firstDay = LocalDate.of(2026, 11, 1),
+    days = 30,
+    current = true,
+    spentByDay = persistentListOf(
+        0.0, 12.5, 0.0, 31.2, 8.9, 0.0, 45.0, 6.4, 0.0, 22.3, 0.0, 38.6, 9.8, 0.0, 44.5,
+    ),
+    whereItWent = persistentListOf(
+        CategorySpend("Groceries", 118.40),
+        CategorySpend("Eating out", 62.30),
+        CategorySpend("Leisure", 24.0),
+        CategorySpend("Transport", 14.50),
+    ),
+)
+
+/** The sample month as the screenshots show it. */
+internal val SampleBudgetState = BudgetScreenState(
+    baseCurrency = "EUR",
+    budgets = persistentListOf(
+        sampleBudget("Groceries", amount = 300.0, spent = 118.4, categories = 1),
+        sampleBudget("Eating out", amount = 50.0, spent = 62.3, categories = 1),
+        sampleBudget("Leisure", amount = 150.0, spent = 24.0, categories = 2),
+    ),
+    categories = persistentListOf(),
+    accounts = persistentListOf(),
+    split = SampleSplit,
+    setAsideShare = 0.2,
+    timeRange = FromToTimeRange(
+        from = Instant.parse("2026-11-01T00:00:00Z"),
+        to = Instant.parse("2026-11-30T23:59:59Z"),
+    ),
+    period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
+    contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
+    reorderModalVisible = false,
+    budgetModalData = null,
+)
+
+private fun sampleBudget(name: String, amount: Double, spent: Double, categories: Int) = DisplayBudget(
+    budget = Budget(
+        id = BudgetId(UUID.randomUUID()),
+        name = NotBlankTrimmedString.unsafe(name),
+        amount = PositiveDouble.unsafe(amount),
+        categories = List(categories) { CategoryId(UUID.randomUUID()) },
+        accounts = emptyList(),
+        orderNum = 0.0,
+    ),
+    spentAmount = spent,
+)

@@ -1,0 +1,288 @@
+package com.nivy.budgets.split
+
+import arrow.core.None
+import arrow.core.Some
+import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.model.Theme
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.model.Account
+import com.nivy.data.model.Category
+import com.nivy.data.model.Expense
+import com.nivy.data.model.Income
+import com.nivy.data.model.PositiveValue
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.TransactionId
+import com.nivy.data.model.TransactionMetadata
+import com.nivy.data.model.Transfer
+import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.AppSettings
+import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.wallet.data.model.FromToTimeRange
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.UUID
+
+class MonthSplitUseCaseTest {
+    private var salary = 2_000.0
+    private var setAside = 400.0
+    private val accounts = listOf(MainBank, Card, Broker, SavingsBox, Dollars, Pesos)
+    private val categories = listOf(Groceries, EatingOut, Leisure, Transport, Housing, Utilities)
+
+    // The month's paid transactions, as Budgets reads them, of every account.
+    private val paid = mutableListOf<Transaction>(
+        income(day = 1, amount = 2_000.0, title = "Salary"),
+        expense(day = 1, amount = 400.0, title = "Rent", category = Housing, recurring = true),
+        expense(day = 5, amount = 25.0, title = "Phone", category = Utilities, recurring = true),
+        // 80 dollars are 40 euros.
+        expense(day = 10, amount = 80.0, title = "Internet", category = Utilities, account = Dollars, recurring = true),
+        expense(day = 3, amount = 70.0, category = Groceries),
+        expense(day = 12, amount = 48.40, category = Groceries, account = Card),
+        expense(day = 7, amount = 62.30, category = EatingOut),
+        expense(day = 14, amount = 24.0, category = Leisure),
+        expense(day = 15, amount = 14.50, category = Transport),
+        transfer(day = 2, from = MainBank, to = Broker, amount = 300.0),
+    )
+
+    // What's still due in the month: the repository's.
+    private val due = mutableListOf<Transaction>(
+        expense(day = 22, amount = 60.0, title = "Electricity", category = Utilities, recurring = true, paid = false),
+        expense(day = 20, amount = 35.0, title = "Gym", category = Leisure, recurring = true, paid = false),
+    )
+
+    private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findAllDueToBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            due.filter { it.time in from..to }
+        }
+    }
+
+    private val appPreferences = mockk<AppPreferences> {
+        coEvery { salary() } answers { salary }
+        coEvery { settings() } answers {
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside, name = "")
+        }
+    }
+
+    private val useCase = MonthSplitUseCase(
+        transactionRepository = transactionRepository,
+        exchangeUseCase = mockk<ExchangeUseCase> {
+            // 1 USD = 0.5 EUR; pesos have no rate.
+            coEvery { convert(any<PositiveValue>(), Eur) } answers {
+                val value = firstArg<PositiveValue>()
+                when (value.asset) {
+                    Usd -> Some(PositiveValue(PositiveDouble.unsafe(value.amount.value * 0.5), Eur))
+                    Eur -> Some(value)
+                    else -> None
+                }
+            }
+        },
+        appPreferences = appPreferences,
+        timeProvider = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0)),
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
+
+    @Test
+    fun `the sample month splits from the settings, the month's transactions and what's still due`() = runTest {
+        // when
+        val split = split()
+
+        // then
+        split.salary shouldBe 2_000.0
+        split.setAside shouldBe 400.0
+        split.bills.paid shouldBe (465.0 plusOrMinus Cent)
+        split.bills.due shouldBe listOf(
+            DueBill(LocalDate.of(2026, 11, 20), "Gym", "Main Bank", 35.0),
+            DueBill(LocalDate.of(2026, 11, 22), "Electricity", "Main Bank", 60.0),
+        )
+        split.investments shouldBe Investments(moved = 300.0, planned = 0.0, accounts = persistentListOf("Broker"))
+        split.firstDay shouldBe LocalDate.of(2026, 11, 1)
+        split.days shouldBe 30
+        split.current shouldBe true
+        split.elapsed shouldBe 15
+        split.spent shouldBe (219.20 plusOrMinus Cent)
+        split.whereItWent.map { it.name } shouldBe listOf("Groceries", "Eating out", "Leisure", "Transport")
+        split.free shouldBe (740.0 plusOrMinus Cent)
+        split.left shouldBe (520.80 plusOrMinus Cent)
+        split.aheadOfEvenPace shouldBe (150.80 plusOrMinus Cent)
+        coVerify { transactionRepository.findAllDueToBetween(November.from(), November.to()) }
+    }
+
+    @Test
+    fun `before a salary and an amount set aside are set, both are 0`() = runTest {
+        // given
+        salary = 0.0
+        coEvery { appPreferences.settings() } returns null
+
+        // when
+        val split = split()
+
+        // then
+        split.salary shouldBe 0.0
+        split.setAside shouldBe 0.0
+    }
+
+    @Test
+    fun `only what's settled is paid`() = runTest {
+        // given: Budgets hands over a transaction not yet paid
+        paid.clear()
+        paid += expense(day = 3, amount = 50.0, category = Groceries, paid = false)
+
+        // when
+        val split = split()
+
+        // then
+        split.spent shouldBe 0.0
+    }
+
+    @Test
+    fun `what's paid from an account outside the balance isn't counted`() = runTest {
+        // given
+        paid.clear()
+        paid += expense(day = 3, amount = 50.0, category = Groceries, account = SavingsBox)
+        paid += expense(day = 4, amount = 10.0, category = Groceries)
+
+        // when
+        val split = split()
+
+        // then
+        split.spent shouldBe 10.0
+    }
+
+    @Test
+    fun `amounts in another currency count in the base currency, without a rate not at all`() = runTest {
+        // given
+        paid.clear()
+        paid += expense(day = 3, amount = 50.0, category = Groceries, account = Dollars)
+        paid += expense(day = 4, amount = 1_000.0, category = Groceries, account = Pesos)
+        paid += transfer(day = 5, from = Dollars, to = Broker, amount = 100.0, received = 50.0)
+        paid += transfer(day = 6, from = Pesos, to = Broker, amount = 1_000.0, received = 50.0)
+        due.clear()
+        due += expense(day = 20, amount = 30.0, title = "Gym", account = Dollars, recurring = true, paid = false)
+        due += expense(day = 21, amount = 300.0, title = "Rent", account = Pesos, recurring = true, paid = false)
+
+        // when
+        val split = split()
+
+        // then
+        split.spent shouldBe 25.0
+        split.investments.moved shouldBe 50.0
+        split.bills.due shouldBe listOf(DueBill(LocalDate.of(2026, 11, 20), "Gym", "Dollars", 15.0))
+    }
+
+    @Test
+    fun `a transfer into an investment account still due is planned, a loan's payment still due isn't a bill`() =
+        runTest {
+            // given
+            due.clear()
+            due += transfer(day = 25, from = MainBank, to = Broker, amount = 100.0, paid = false)
+            due += expense(day = 26, amount = 200.0, title = "Loan's instalment", loan = true, paid = false)
+            due += income(day = 27, amount = 50.0, title = "Refund", paid = false)
+
+            // when
+            val split = split()
+
+            // then
+            split.investments.planned shouldBe 100.0
+            split.bills.due shouldBe emptyList()
+        }
+
+    private suspend fun split() = useCase.split(
+        range = November,
+        paid = paid.toList(),
+        accounts = accounts,
+        categories = categories,
+        baseCurrency = "EUR",
+    )
+
+    private companion object {
+        val Eur = AssetCode.unsafe("EUR")
+        val Usd = AssetCode.unsafe("USD")
+
+        val November = FromToTimeRange(
+            from = Instant.parse("2026-11-01T00:00:00Z"),
+            to = Instant.parse("2026-11-30T23:59:59.999Z"),
+        )
+
+        val Metadata = TransactionMetadata(
+            recurringRuleId = null,
+            paidForDateTime = null,
+            loanRecordId = null,
+            purchaseDateTime = null,
+        )
+
+        fun at(day: Int): Instant = LocalDateTime.of(2026, 11, day, 9, 0).toInstant(ZoneOffset.UTC)
+
+        fun expense(
+            day: Int,
+            amount: Double,
+            title: String? = null,
+            category: Category? = null,
+            account: Account = MainBank,
+            recurring: Boolean = false,
+            loan: Boolean = false,
+            paid: Boolean = true,
+        ) = Expense(
+            id = TransactionId(UUID.randomUUID()),
+            title = title?.let(NotBlankTrimmedString::unsafe),
+            description = null,
+            category = category?.id,
+            time = at(day),
+            settled = paid,
+            metadata = Metadata.copy(
+                recurringRuleId = if (recurring) UUID(8L, 8L) else null,
+                loanId = if (loan) UUID(7L, 7L) else null,
+            ),
+            value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
+            account = account.id,
+        )
+
+        fun income(day: Int, amount: Double, title: String, paid: Boolean = true) = Income(
+            id = TransactionId(UUID.randomUUID()),
+            title = NotBlankTrimmedString.unsafe(title),
+            description = null,
+            category = null,
+            time = at(day),
+            settled = paid,
+            metadata = Metadata,
+            value = PositiveValue(PositiveDouble.unsafe(amount), Eur),
+            account = MainBank.id,
+        )
+
+        fun transfer(
+            day: Int,
+            from: Account,
+            to: Account,
+            amount: Double,
+            received: Double = amount,
+            paid: Boolean = true,
+        ): Transaction = Transfer(
+            id = TransactionId(UUID.randomUUID()),
+            title = null,
+            description = null,
+            category = null,
+            time = at(day),
+            settled = paid,
+            metadata = Metadata,
+            fromAccount = from.id,
+            fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),
+            toAccount = to.id,
+            toValue = PositiveValue(PositiveDouble.unsafe(received), to.asset),
+        )
+    }
+}

@@ -1,0 +1,87 @@
+package com.nivy.budgets.split
+
+import com.nivy.base.threading.DispatchersProvider
+import com.nivy.base.time.TimeConverter
+import com.nivy.base.time.TimeProvider
+import com.nivy.data.model.Account
+import com.nivy.data.model.AccountId
+import com.nivy.data.model.Category
+import com.nivy.data.model.CategoryId
+import com.nivy.data.model.Expense
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.Transfer
+import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
+import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.toFlow
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.domain.pure.spending.Flow
+import kotlinx.coroutines.withContext
+import javax.inject.Inject
+
+/**
+ * The [MonthSplit] of the month a range covers, from the salary and what's set aside in the
+ * settings, and from the month's transactions.
+ */
+class MonthSplitUseCase @Inject constructor(
+    private val transactionRepository: TransactionRepository,
+    private val exchangeUseCase: ExchangeUseCase,
+    private val appPreferences: AppPreferences,
+    private val timeProvider: TimeProvider,
+    private val timeConverter: TimeConverter,
+    private val dispatchers: DispatchersProvider,
+) {
+    /**
+     * The split of the month [range] covers. [paid] are the transactions paid in it, of every
+     * account, as Budgets already read them; the planned ones still due in it are read here.
+     */
+    suspend fun split(
+        range: FromToTimeRange,
+        paid: List<Transaction>,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): MonthSplit = withContext(dispatchers.io) {
+        val lookups = Lookups(
+            rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency)),
+            accounts = accounts.associateBy { it.id },
+            categories = categories.associateBy { it.id },
+        )
+        val settled = paid.filter { it.settled }
+        val due = transactionRepository.findAllDueToBetween(range.from(), range.to()).filter { !it.settled }
+        monthSplit(
+            salary = appPreferences.salary(),
+            setAside = appPreferences.settings()?.bufferAmount ?: 0.0,
+            days = range.days(timeConverter),
+            today = timeProvider.localDateNow(),
+            paid = lookups.flows(settled),
+            due = lookups.flows(due.filterIsInstance<Expense>()),
+            moves = lookups.moves(settled),
+            planned = lookups.moves(due),
+        )
+    }
+
+    // The non-transfer transactions as flows in the base currency, those without a rate left out.
+    private suspend fun Lookups.flows(transactions: List<Transaction>): List<Flow> =
+        transactions.mapNotNull { it.toFlow(rates, timeConverter, categories, accounts) }
+
+    // The transfers among the transactions, in the order they were made.
+    private suspend fun Lookups.moves(transactions: List<Transaction>): List<Move> =
+        transactions.filterIsInstance<Transfer>().sortedBy { it.time }.map {
+            Move(
+                from = accounts[it.fromAccount],
+                to = accounts[it.toAccount],
+                sent = rates.inBaseOrNull(it.fromValue),
+                received = rates.inBaseOrNull(it.toValue),
+            )
+        }
+
+    // What the transactions are read with: the rates to the base currency, the accounts and categories by id.
+    private class Lookups(
+        val rates: BaseCurrencyRates,
+        val accounts: Map<AccountId, Account>,
+        val categories: Map<CategoryId, Category>,
+    )
+}
