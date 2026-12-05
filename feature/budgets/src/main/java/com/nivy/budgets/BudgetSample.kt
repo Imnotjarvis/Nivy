@@ -4,11 +4,6 @@ import androidx.compose.runtime.Composable
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.budgets.model.DisplayBudget
-import com.nivy.budgets.split.Bills
-import com.nivy.budgets.split.CategorySpend
-import com.nivy.budgets.split.DueBill
-import com.nivy.budgets.split.Investments
-import com.nivy.budgets.split.MonthSplit
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.CategoryId
@@ -18,6 +13,11 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.split.Bills
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.DueBill
+import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDate

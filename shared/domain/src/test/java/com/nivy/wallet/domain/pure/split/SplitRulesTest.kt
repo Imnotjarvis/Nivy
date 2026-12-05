@@ -1,4 +1,4 @@
-package com.nivy.budgets.split
+package com.nivy.wallet.domain.pure.split
 
 import com.nivy.wallet.domain.pure.spending.Flow
 import io.kotest.matchers.collections.shouldBeEmpty

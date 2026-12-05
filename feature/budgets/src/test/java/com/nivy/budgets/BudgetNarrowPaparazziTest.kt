@@ -5,9 +5,9 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
-import com.nivy.budgets.split.Investments
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.split.Investments
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Before
 import org.junit.Rule

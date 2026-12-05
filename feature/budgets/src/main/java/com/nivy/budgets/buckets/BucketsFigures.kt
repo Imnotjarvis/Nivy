@@ -1,6 +1,6 @@
 package com.nivy.budgets.buckets
 
-import com.nivy.budgets.split.MonthSplit
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.LocalDate
 import kotlin.math.abs
 

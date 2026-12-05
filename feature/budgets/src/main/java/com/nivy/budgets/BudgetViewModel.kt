@@ -7,8 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.model.DisplayBudget
-import com.nivy.budgets.split.MonthSplit
-import com.nivy.budgets.split.MonthSplitUseCase
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -28,12 +26,14 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.data.model.pickable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -166,7 +166,7 @@ class BudgetViewModel @Inject constructor(
             }.toImmutableList()
             // The month's buckets, from what the tab has just read.
             val monthSplit = monthSplitUseCase.split(
-                range = timeRange,
+                range = range,
                 paid = transactions,
                 accounts = accounts.value,
                 categories = categories.value,

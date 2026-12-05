@@ -1,4 +1,4 @@
-package com.nivy.budgets.split
+package com.nivy.wallet.domain.pure.split
 
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList

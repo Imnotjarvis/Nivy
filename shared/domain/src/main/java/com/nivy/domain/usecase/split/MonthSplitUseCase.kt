@@ -1,4 +1,4 @@
-package com.nivy.budgets.split
+package com.nivy.domain.usecase.split
 
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
@@ -16,8 +16,12 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.spending.toFlow
-import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.days
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.split.MonthSplit
+import com.nivy.wallet.domain.pure.split.Move
+import com.nivy.wallet.domain.pure.split.monthSplit
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -38,7 +42,7 @@ class MonthSplitUseCase @Inject constructor(
      * account, as Budgets already read them; the planned ones still due in it are read here.
      */
     suspend fun split(
-        range: FromToTimeRange,
+        range: ClosedTimeRange,
         paid: List<Transaction>,
         accounts: List<Account>,
         categories: List<Category>,
@@ -50,7 +54,7 @@ class MonthSplitUseCase @Inject constructor(
             categories = categories.associateBy { it.id },
         )
         val settled = paid.filter { it.settled }
-        val due = transactionRepository.findAllDueToBetween(range.from(), range.to()).filter { !it.settled }
+        val due = transactionRepository.findAllDueToBetween(range.from, range.to).filter { !it.settled }
         monthSplit(
             salary = appPreferences.salary(),
             setAside = appPreferences.settings()?.bufferAmount ?: 0.0,

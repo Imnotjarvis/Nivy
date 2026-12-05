@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nivy.budgets.split.MonthSplit
 import com.nivy.design.system.colors.Blue
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
@@ -40,6 +39,7 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ChartPointRing

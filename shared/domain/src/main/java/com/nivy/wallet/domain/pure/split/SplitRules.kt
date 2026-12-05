@@ -1,4 +1,4 @@
-package com.nivy.budgets.split
+package com.nivy.wallet.domain.pure.split
 
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account

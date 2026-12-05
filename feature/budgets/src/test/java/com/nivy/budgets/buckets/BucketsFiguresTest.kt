@@ -1,9 +1,9 @@
 package com.nivy.budgets.buckets
 
 import com.nivy.budgets.SampleSplit
-import com.nivy.budgets.split.Bills
-import com.nivy.budgets.split.CategorySpend
-import com.nivy.budgets.split.Investments
+import com.nivy.wallet.domain.pure.split.Bills
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.Investments
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf

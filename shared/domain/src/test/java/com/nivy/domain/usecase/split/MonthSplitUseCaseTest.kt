@@ -1,4 +1,4 @@
-package com.nivy.budgets.split
+package com.nivy.domain.usecase.split
 
 import arrow.core.None
 import arrow.core.Some
@@ -22,7 +22,22 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.split.Broker
+import com.nivy.wallet.domain.pure.split.Card
+import com.nivy.wallet.domain.pure.split.Cent
+import com.nivy.wallet.domain.pure.split.Dollars
+import com.nivy.wallet.domain.pure.split.DueBill
+import com.nivy.wallet.domain.pure.split.EatingOut
+import com.nivy.wallet.domain.pure.split.Groceries
+import com.nivy.wallet.domain.pure.split.Housing
+import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.domain.pure.split.Leisure
+import com.nivy.wallet.domain.pure.split.MainBank
+import com.nivy.wallet.domain.pure.split.Pesos
+import com.nivy.wallet.domain.pure.split.SavingsBox
+import com.nivy.wallet.domain.pure.split.Transport
+import com.nivy.wallet.domain.pure.split.Utilities
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -120,7 +135,7 @@ class MonthSplitUseCaseTest {
         split.free shouldBe (740.0 plusOrMinus Cent)
         split.left shouldBe (520.80 plusOrMinus Cent)
         split.aheadOfEvenPace shouldBe (150.80 plusOrMinus Cent)
-        coVerify { transactionRepository.findAllDueToBetween(November.from(), November.to()) }
+        coVerify { transactionRepository.findAllDueToBetween(November.from, November.to) }
     }
 
     @Test
@@ -214,7 +229,7 @@ class MonthSplitUseCaseTest {
         val Eur = AssetCode.unsafe("EUR")
         val Usd = AssetCode.unsafe("USD")
 
-        val November = FromToTimeRange(
+        val November = ClosedTimeRange(
             from = Instant.parse("2026-11-01T00:00:00Z"),
             to = Instant.parse("2026-11-30T23:59:59.999Z"),
         )
