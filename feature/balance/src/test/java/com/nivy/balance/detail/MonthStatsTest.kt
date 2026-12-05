@@ -154,6 +154,16 @@ class MonthStatsTest {
     }
 
     @Test
+    fun `what's charged later in the month is taken off free to spend`() {
+        // 60 bought by card, charged on the 20th.
+        val free = split(chargedLaterByDay = List(15) { if (it == 4) 60.0 else 0.0 }).freeToSpend()!!
+
+        free.spent shouldBe (279.20 plusOrMinus Cent)
+        free.left shouldBe (460.80 plusOrMinus Cent)
+        free.perDay shouldBe (30.72 plusOrMinus Cent)
+    }
+
+    @Test
     fun `past the spending money, nothing is left to spend`() {
         val free = split(spentByDay = List(14) { 0.0 } + 800.0).freeToSpend()!!
 
@@ -201,6 +211,7 @@ class MonthStatsTest {
     private fun split(
         salary: Double = 2_000.0,
         spentByDay: List<Double> = List(14) { 0.0 } + 219.20,
+        chargedLaterByDay: List<Double> = List(30 - spentByDay.size) { 0.0 },
         current: Boolean = true,
     ) = MonthSplit(
         salary = salary,
@@ -211,6 +222,7 @@ class MonthStatsTest {
         days = 30,
         current = current,
         spentByDay = spentByDay.toImmutableList(),
+        chargedLaterByDay = chargedLaterByDay.toImmutableList(),
         whereItWent = persistentListOf(),
     )
 

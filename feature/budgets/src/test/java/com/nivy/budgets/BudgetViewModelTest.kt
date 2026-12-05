@@ -514,6 +514,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             days = 30,
             current = false,
             spentByDay = persistentListOf(),
+            chargedLaterByDay = persistentListOf(),
             whereItWent = persistentListOf(),
         )
 

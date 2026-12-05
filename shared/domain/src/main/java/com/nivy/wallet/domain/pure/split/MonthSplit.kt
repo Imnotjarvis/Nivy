@@ -26,6 +26,12 @@ data class MonthSplit(
      * every day of a past one, none of a month that hasn't started.
      */
     val spentByDay: ImmutableList<Double>,
+    /**
+     * What was spent by choice and is already paid, on each day still to come: what a card charges
+     * later in the month. After today in the current month, every day of a month that hasn't
+     * started, none of one that's over.
+     */
+    val chargedLaterByDay: ImmutableList<Double>,
     /** What was spent by choice, by category, most first. */
     val whereItWent: ImmutableList<CategorySpend>,
 ) {
@@ -38,8 +44,11 @@ data class MonthSplit(
     /** What's free to spend in the month: the salary less the other buckets. */
     val free: Double get() = salary - bills.total - investments.total - setAside
 
-    /** What was spent by choice so far: everything but the bills. */
-    val spent: Double get() = spentByDay.sum()
+    /** What was spent by choice and is charged later in the month. */
+    val chargedLater: Double get() = chargedLaterByDay.sum()
+
+    /** What was spent by choice: everything but the bills, so far and charged later in the month. */
+    val spent: Double get() = spentByDay.sum() + chargedLater
 
     /** What's left to spend freely: below zero once more was spent than was free. */
     val left: Double get() = free - spent

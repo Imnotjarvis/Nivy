@@ -130,6 +130,8 @@
     <string name="buckets_ahead">%1$s ahead of an even pace</string>
     <string name="buckets_behind">%1$s behind an even pace</string>
     <string name="buckets_even_pace">The dotted line spends the same every day</string>
+    <string name="buckets_lighter_line">The lighter line is %1$s already spent and charged later</string>
+    <string name="buckets_charged_later">%1$s already spent, charged later</string>
     <string name="buckets_nothing_left">Nothing is left after the bills, investments and what\'s set aside</string>
     <string name="buckets_left_a_day">Left a day</string>
     <plurals name="buckets_for_days">

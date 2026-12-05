@@ -31,6 +31,7 @@ class SplitRulesTest {
         split.current shouldBe true
         split.elapsed shouldBe 15
         split.spent shouldBe (219.20 plusOrMinus Cent)
+        split.chargedLaterByDay shouldBe List(15) { 0.0 }
         split.whereItWent.map { it.name } shouldBe listOf("Groceries", "Eating out", "Leisure", "Transport")
         split.whereItWent.map { it.amount }.zip(listOf(118.40, 62.30, 24.0, 14.50)).forEach { (amount, expected) ->
             amount shouldBe (expected plusOrMinus Cent)
@@ -255,12 +256,12 @@ class SplitRulesTest {
     }
 
     @Test
-    fun `in the current month, the days so far are to today, and what's paid after it doesn't count yet`() {
+    fun `in the current month, the days so far are to today, and what's paid after it is charged later`() {
         // when
         val split = split(
             paid = listOf(
                 chosen(day = 15, amount = 10.0, category = Groceries),
-                // Entered ahead as paid.
+                // Bought by card, charged on the 20th.
                 chosen(day = 20, amount = 99.0, category = Leisure),
             ),
         )
@@ -268,9 +269,40 @@ class SplitRulesTest {
         // then
         split.current shouldBe true
         split.elapsed shouldBe 15
-        split.spent shouldBe 10.0
-        split.whereItWent shouldBe listOf(CategorySpend("Groceries", 10.0))
+        split.spentByDay.sum() shouldBe 10.0
+        split.chargedLaterByDay shouldBe List(15) { if (it == 4) 99.0 else 0.0 }
+        split.chargedLater shouldBe 99.0
         split.daysLeft shouldBe 15
+    }
+
+    @Test
+    fun `the current month takes what's charged later off what's left`() {
+        // when
+        val split = split(
+            paid = listOf(
+                chosen(day = 15, amount = 10.0, category = Groceries),
+                chosen(day = 20, amount = 99.0, category = Leisure),
+            ),
+        )
+
+        // then
+        split.spent shouldBe 109.0
+        split.left shouldBe 1_891.0
+        split.leftADay.shouldNotBeNull() shouldBe (1_891.0 / 15 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `where it went counts what's charged later too`() {
+        // when
+        val split = split(
+            paid = listOf(
+                chosen(day = 15, amount = 10.0, category = Groceries),
+                chosen(day = 20, amount = 99.0, category = Leisure),
+            ),
+        )
+
+        // then
+        split.whereItWent shouldBe listOf(CategorySpend("Leisure", 99.0), CategorySpend("Groceries", 10.0))
     }
 
     @Test
@@ -287,11 +319,12 @@ class SplitRulesTest {
         split.spent shouldBe 10.0
         split.daysLeft shouldBe 0
         split.leftADay shouldBe null
+        split.chargedLaterByDay.shouldBeEmpty()
     }
 
     @Test
-    fun `a month that hasn't started has no days so far`() {
-        // when
+    fun `a month that hasn't started has no days so far, and counts what's charged in it`() {
+        // when: bought by card in October, charged on November 3rd
         val split = split(
             paid = listOf(chosen(day = 3, amount = 10.0, category = Groceries)),
             today = LocalDate.of(2026, 10, 20),
@@ -301,9 +334,11 @@ class SplitRulesTest {
         split.current shouldBe false
         split.elapsed shouldBe 0
         split.spentByDay.shouldBeEmpty()
-        split.whereItWent.shouldBeEmpty()
+        split.chargedLaterByDay shouldBe List(30) { if (it == 2) 10.0 else 0.0 }
+        split.spent shouldBe 10.0
+        split.whereItWent shouldBe listOf(CategorySpend("Groceries", 10.0))
         split.daysLeft shouldBe 30
-        split.left shouldBe split.free
+        split.left shouldBe split.free - 10.0
     }
 
     private fun split(

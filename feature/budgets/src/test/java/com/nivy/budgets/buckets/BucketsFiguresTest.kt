@@ -21,6 +21,17 @@ class BucketsFiguresTest {
     // The sample on its last day, every day spent: 30 days of 10.
     private val lastDay = month.copy(spentByDay = List(30) { 10.0 }.toImmutableList())
 
+    // The sample with 60 charged later on the 20th and 40 on the 25th.
+    private val chargedLater = month.copy(
+        chargedLaterByDay = List(15) {
+            when (it) {
+                4 -> 60.0
+                9 -> 40.0
+                else -> 0.0
+            }
+        }.toImmutableList(),
+    )
+
     @Test
     fun `the legend counts the days left in the current month`() {
         daysLegend(month) shouldBe DaysLegend.Left(15)
@@ -53,6 +64,47 @@ class BucketsFiguresTest {
     fun `the scale goes down to the line when it goes below 0`() {
         val over = month.copy(spentByDay = persistentListOf(500.0, 400.0))
         chartScale(over).low shouldBe (-160.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `what's charged later continues the line past today, to the last day with a charge`() {
+        val left = leftAsChargesCome(chargedLater)
+
+        // Today's 520.80, then the 16th to the 25th: 60 comes on the 20th and 40 on the 25th.
+        left.size shouldBe 11
+        left.first() shouldBe (520.80 plusOrMinus Cent)
+        left[4] shouldBe (520.80 plusOrMinus Cent)
+        left[5] shouldBe (460.80 plusOrMinus Cent)
+        left.last() shouldBe (420.80 plusOrMinus Cent)
+        left.last() shouldBe (chargedLater.left plusOrMinus Cent)
+    }
+
+    @Test
+    fun `with nothing charged later, the line doesn't continue`() {
+        leftAsChargesCome(month) shouldBe emptyList()
+    }
+
+    @Test
+    fun `the scale goes down to the lighter line when it goes below 0`() {
+        val charged = month.copy(chargedLaterByDay = List(15) { if (it == 0) 600.0 else 0.0 }.toImmutableList())
+        chartScale(charged).low shouldBe (-79.20 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `what's charged later is said under the headline before the month starts, under the chart after`() {
+        val notStarted = month.copy(
+            current = false,
+            spentByDay = persistentListOf(),
+            chargedLaterByDay = List(30) { if (it == 2) 100.0 else 0.0 }.toImmutableList(),
+        )
+        chargedBeforeItStarts(notStarted) shouldBe 100.0
+        chargedLaterOnChart(notStarted) shouldBe null
+        chargedBeforeItStarts(chargedLater) shouldBe null
+        chargedLaterOnChart(chargedLater) shouldBe 100.0
+        // Nothing charged later, nothing said.
+        chargedBeforeItStarts(month) shouldBe null
+        chargedLaterOnChart(month) shouldBe null
+        chargedBeforeItStarts(notStarted.copy(chargedLaterByDay = List(30) { 0.0 }.toImmutableList())) shouldBe null
     }
 
     @Test

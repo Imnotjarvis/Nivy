@@ -139,6 +139,23 @@ class MonthSplitUseCaseTest {
     }
 
     @Test
+    fun `a purchase paid by card counts in the month the card charges it`() = runTest {
+        // given bought on November 12th, charged and paid on December 3rd
+        paid += expense(day = 3, month = 12, amount = 80.0, category = Leisure, account = Card, boughtOn = 12)
+
+        // when
+        val november = split()
+        val december = split(range = December)
+
+        // then
+        november.spent shouldBe (219.20 plusOrMinus Cent)
+        december.current shouldBe false
+        december.chargedLaterByDay[2] shouldBe 80.0
+        december.spent shouldBe 80.0
+        december.left shouldBe (december.free - 80.0 plusOrMinus Cent)
+    }
+
+    @Test
     fun `before a salary and an amount set aside are set, both are 0`() = runTest {
         // given
         salary = 0.0
@@ -217,9 +234,10 @@ class MonthSplitUseCaseTest {
             split.bills.due shouldBe emptyList()
         }
 
-    private suspend fun split() = useCase.split(
-        range = November,
-        paid = paid.toList(),
+    // The paid transactions in the [range], as Budgets reads them: by the day they're dated.
+    private suspend fun split(range: ClosedTimeRange = November) = useCase.split(
+        range = range,
+        paid = paid.filter { it.time in range.from..range.to },
         accounts = accounts,
         categories = categories,
         baseCurrency = "EUR",
@@ -233,6 +251,10 @@ class MonthSplitUseCaseTest {
             from = Instant.parse("2026-11-01T00:00:00Z"),
             to = Instant.parse("2026-11-30T23:59:59.999Z"),
         )
+        val December = ClosedTimeRange(
+            from = Instant.parse("2026-12-01T00:00:00Z"),
+            to = Instant.parse("2026-12-31T23:59:59.999Z"),
+        )
 
         val Metadata = TransactionMetadata(
             recurringRuleId = null,
@@ -241,7 +263,7 @@ class MonthSplitUseCaseTest {
             purchaseDateTime = null,
         )
 
-        fun at(day: Int): Instant = LocalDateTime.of(2026, 11, day, 9, 0).toInstant(ZoneOffset.UTC)
+        fun at(day: Int, month: Int = 11): Instant = LocalDateTime.of(2026, month, day, 9, 0).toInstant(ZoneOffset.UTC)
 
         fun expense(
             day: Int,
@@ -252,16 +274,20 @@ class MonthSplitUseCaseTest {
             recurring: Boolean = false,
             loan: Boolean = false,
             paid: Boolean = true,
+            month: Int = 11,
+            // The day of November it was bought by card, when it's dated the day it's charged.
+            boughtOn: Int? = null,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = title?.let(NotBlankTrimmedString::unsafe),
             description = null,
             category = category?.id,
-            time = at(day),
+            time = at(day, month),
             settled = paid,
             metadata = Metadata.copy(
                 recurringRuleId = if (recurring) UUID(8L, 8L) else null,
                 loanId = if (loan) UUID(7L, 7L) else null,
+                purchaseDateTime = boughtOn?.let { at(it) },
             ),
             value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
             account = account.id,

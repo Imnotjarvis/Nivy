@@ -32,9 +32,10 @@ internal fun monthSplit(
 ): MonthSplit {
     val elapsed = elapsed(days, today)
     val flows = paid.filter { it.inBalance() }
-    // Spending entered ahead as paid counts once its day comes.
-    val soFar = elapsed.toSet()
-    val chosen = flows.chosen().filter { it.day in soFar }
+    // What's paid on a day still to come, as a card's purchase dated the day it's charged, is
+    // already spent: it counts in the month it's charged in.
+    val chosen = flows.chosen()
+    fun spentOn(day: LocalDate) = chosen.filter { it.day == day }.sumOf { it.amount }
     return MonthSplit(
         salary = salary,
         bills = Bills(
@@ -49,7 +50,8 @@ internal fun monthSplit(
         firstDay = days.first(),
         days = days.size,
         current = today in days,
-        spentByDay = elapsed.map { day -> chosen.filter { it.day == day }.sumOf { it.amount } }.toImmutableList(),
+        spentByDay = elapsed.map(::spentOn).toImmutableList(),
+        chargedLaterByDay = days.drop(elapsed.size).map(::spentOn).toImmutableList(),
         whereItWent = chosen.groupBy { it.category?.name?.value }
             .map { (name, inCategory) -> CategorySpend(name, inCategory.sumOf { it.amount }) }
             .sortedByDescending { it.amount }

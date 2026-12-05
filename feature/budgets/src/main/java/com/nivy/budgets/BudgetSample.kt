@@ -19,6 +19,7 @@ import com.nivy.wallet.domain.pure.split.DueBill
 import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -56,6 +57,8 @@ internal val SampleSplit = MonthSplit(
     spentByDay = persistentListOf(
         0.0, 12.5, 0.0, 31.2, 8.9, 0.0, 45.0, 6.4, 0.0, 22.3, 0.0, 38.6, 9.8, 0.0, 44.5,
     ),
+    // Nothing bought ahead by card.
+    chargedLaterByDay = List(15) { 0.0 }.toImmutableList(),
     whereItWent = persistentListOf(
         CategorySpend("Groceries", 118.40),
         CategorySpend("Eating out", 62.30),
