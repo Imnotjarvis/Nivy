@@ -28,8 +28,8 @@ import kotlin.math.abs
 
 /**
  * Another month picked, the Budget tab keeps what it shows of the old one whole while the state
- * says it isn't, until the new month's content is all there; then the savings goal and the budgets
- * change by a fade through, sliding the way time goes: a later month comes in from the end, an
+ * says it isn't, until the new month's content is all there; then the budgets change by a fade
+ * through, sliding the way time goes: a later month comes in from the end, an
  * earlier one from the start. The same month's content changes where it is, and the first month
  * shows as it loads. Measured on frames 20 ms apart, the state changing once the first frame is
  * drawn.
@@ -252,34 +252,33 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
-// January 24, 2024, noon, in UTC: none of the months shown is the current one, as in the screenshots.
+// January 24, 2024, noon, in UTC: none of the months shown is the current one.
 private val Today = FixedTimeProvider(LocalDateTime.of(2024, 1, 24, 12, 0))
 
 // [state]'s budgets, each with [more] spent.
 private fun spent(state: BudgetScreenState, more: Double) =
     state.budgets.map { it.copy(spentAmount = it.spentAmount + more) }.toImmutableList()
 
-// The sample's month, and the months either side of it, each with its own dates, spending and savings.
-private val November = SampleBudgetState
+// The sample's month, without its buckets, the budgets' bars within the screen's height, and the
+// months either side of it, each with its own dates and spending.
+private val November = SampleBudgetState.copy(split = null)
 private val Later = November.copy(
-    period = TimePeriod(month = Month.fromMonthValue(12), year = 2023),
-    contentPeriod = TimePeriod(month = Month.fromMonthValue(12), year = 2023),
+    period = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
+    contentPeriod = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
     timeRange = FromToTimeRange(
-        from = Instant.parse("2023-12-01T00:00:00Z"),
-        to = Instant.parse("2023-12-31T23:59:59Z"),
+        from = Instant.parse("2026-12-01T00:00:00Z"),
+        to = Instant.parse("2026-12-31T23:59:59Z"),
     ),
     budgets = spent(November, 41.6),
-    savings = November.savings.copy(saved = 85.0),
 )
 private val Earlier = November.copy(
-    period = TimePeriod(month = Month.fromMonthValue(10), year = 2023),
-    contentPeriod = TimePeriod(month = Month.fromMonthValue(10), year = 2023),
+    period = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
+    contentPeriod = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
     timeRange = FromToTimeRange(
-        from = Instant.parse("2023-10-01T00:00:00Z"),
-        to = Instant.parse("2023-10-31T23:59:59Z"),
+        from = Instant.parse("2026-10-01T00:00:00Z"),
+        to = Instant.parse("2026-10-31T23:59:59Z"),
     ),
     budgets = spent(November, -22.3),
-    savings = November.savings.copy(saved = 455.0),
 )
 
 // The tab before its first load has ended: no month, nothing in it.
@@ -288,7 +287,6 @@ private val Nothing = November.copy(
     contentPeriod = null,
     timeRange = null,
     budgets = persistentListOf(),
-    savings = SavingsGoal(goal = 0.0, saved = 0.0),
 )
 
 // A bar's vertical padding, in px: 16 dp.

@@ -1,0 +1,67 @@
+package com.nivy.budgets.buckets
+
+import com.nivy.budgets.BudgetScreenEvent
+import io.kotest.matchers.shouldBe
+import org.junit.Test
+
+/** The buckets' sheet: what its draft works out, and what its Save sends. */
+class BucketsDraftTest {
+    private val asAmount = BucketsDraft(salary = 2000.0, amount = 400.0, share = null)
+    private val asShare = BucketsDraft(salary = 2000.0, amount = 0.0, share = 0.2)
+
+    @Test
+    fun `set as a share, what's set aside follows the salary`() {
+        asShare.setAside shouldBe 400.0
+        asShare.copy(salary = 3000.0).setAside shouldBe 600.0
+    }
+
+    @Test
+    fun `what's left to go for it is the salary less the other buckets`() {
+        asAmount.free(bills = 560.0, investments = 300.0) shouldBe 740.0
+    }
+
+    @Test
+    fun `without a salary there are no shares`() {
+        asAmount.copy(salary = 0.0).shareOf(400.0) shouldBe null
+        asAmount.shareOf(500.0) shouldBe 0.25
+    }
+
+    @Test
+    fun `the pad takes a share in percent, kept at 100 at most`() {
+        asShare.padValue shouldBe 20.0
+        asShare.withPadValue(25.0).share shouldBe 0.25
+        asShare.withPadValue(140.0).share shouldBe 1.0
+    }
+
+    @Test
+    fun `switched, the value is carried over in the other form`() {
+        asAmount.switched() shouldBe asAmount.copy(share = 0.2)
+        asShare.switched() shouldBe asShare.copy(amount = 400.0, share = null)
+    }
+
+    @Test
+    fun `switched to a share, it's whole percent, as the pad takes it`() {
+        asAmount.copy(amount = 333.0).switched().share shouldBe 0.17
+        asAmount.copy(salary = 0.0).switched().share shouldBe 0.0
+    }
+
+    @Test
+    fun `Save sends an amount set aside`() {
+        asAmount.copy(salary = 2500.0).withPadValue(450.0).save() shouldBe
+            BudgetScreenEvent.OnSaveBuckets(salary = 2500.0, setAside = 450.0, share = null)
+    }
+
+    @Test
+    fun `Save sends a share set aside, with the amount it comes to`() {
+        asShare.withPadValue(30.0).save() shouldBe
+            BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 600.0, share = 0.3)
+    }
+
+    @Test
+    fun `Save sends the form switched to, the value carried over`() {
+        asAmount.switched().save() shouldBe
+            BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = 0.2)
+        asShare.switched().save() shouldBe
+            BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null)
+    }
+}

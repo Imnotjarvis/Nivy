@@ -27,5 +27,10 @@ sealed interface BudgetScreenEvent {
     data object OnPreviousMonth : BudgetScreenEvent
     data object OnNextMonth : BudgetScreenEvent
     data object OnThisMonth : BudgetScreenEvent
-    data class OnSetSavingsGoal(val amount: Double) : BudgetScreenEvent
+
+    /**
+     * The buckets saved: the fixed [salary], and what's [setAside] of it as an amount; set as a
+     * [share] of the salary, from 0 to 1, the amount stored is that part of the salary.
+     */
+    data class OnSaveBuckets(val salary: Double, val setAside: Double, val share: Double?) : BudgetScreenEvent
 }

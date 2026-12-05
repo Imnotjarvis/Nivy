@@ -1,0 +1,171 @@
+package com.nivy.budgets.buckets
+
+import com.nivy.budgets.split.MonthSplit
+import java.time.LocalDate
+import kotlin.math.abs
+
+// What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
+
+/** What the legend of "Left to go for it" says of the month's days: none outside the current month. */
+internal sealed interface DaysLegend {
+    data class Left(val days: Int) : DaysLegend
+    data object LastDay : DaysLegend
+}
+
+internal fun daysLegend(split: MonthSplit): DaysLegend? = when {
+    !split.current -> null
+    split.daysLeft > 0 -> DaysLegend.Left(split.daysLeft)
+    else -> DaysLegend.LastDay
+}
+
+/** Whether the chart of what's left shows: there's something to go for it, and days to draw. */
+internal fun showsChart(split: MonthSplit): Boolean = split.free > 0 && split.elapsed > 0
+
+/** What's left to go for it before the first day, all of it, then after each day so far. */
+internal fun leftAfterEachDay(split: MonthSplit): List<Double> =
+    split.spentByDay.runningFold(split.free) { left, spent -> left - spent }
+
+/**
+ * The chart's scale: from [low] at its bottom, 0 unless the line goes below it, to [high] at its
+ * top, all that's free, where the line and the even pace start.
+ */
+internal data class ChartScale(val low: Double, val high: Double)
+
+internal fun chartScale(split: MonthSplit): ChartScale =
+    ChartScale(low = minOf(0.0, leftAfterEachDay(split).min()), high = split.free)
+
+/** Where [day] ends across the chart, from 0 at the month's start to 1 at its end. */
+internal fun dayEnd(split: MonthSplit, day: Int): Float = day.toFloat() / split.days
+
+/** The note under the chart: what pace the month spends at, or what of the set aside it uses. */
+internal sealed interface PaceNote {
+    data class FromSetAside(val amount: Double) : PaceNote
+    data class Ahead(val amount: Double) : PaceNote
+    data class Behind(val amount: Double) : PaceNote
+}
+
+internal fun paceNote(split: MonthSplit): PaceNote = when {
+    split.left < 0 && split.setAside > 0 -> PaceNote.FromSetAside(minOf(-split.left, split.setAside))
+    split.aheadOfEvenPace >= 0 -> PaceNote.Ahead(split.aheadOfEvenPace)
+    else -> PaceNote.Behind(-split.aheadOfEvenPace)
+}
+
+/**
+ * The four tiles' figures. While days are left, what's left for each of the [perDayDays] to come;
+ * after, what was spent a day over the days gone. What was [spent], and its [spentShare] of what
+ * was free (null when nothing was). How far [under] or over an even pace the month is, by the [by]
+ * day. What was [putAway].
+ */
+internal data class TileFigures(
+    val ongoing: Boolean,
+    val perDay: Double,
+    val perDayDays: Int,
+    val spent: Double,
+    val spentShare: Double?,
+    val pace: Double,
+    val under: Boolean,
+    val by: LocalDate,
+    val putAway: Double,
+)
+
+/** The tiles, once the month has started. */
+internal fun tileFigures(split: MonthSplit): TileFigures? {
+    if (split.elapsed == 0) return null
+    val leftADay = split.leftADay
+    return TileFigures(
+        ongoing = leftADay != null,
+        perDay = leftADay ?: (split.spent / split.elapsed),
+        perDayDays = if (leftADay != null) split.daysLeft else split.elapsed,
+        spent = split.spent,
+        spentShare = if (split.free > 0) split.spent / split.free else null,
+        pace = abs(split.aheadOfEvenPace),
+        under = split.aheadOfEvenPace >= 0,
+        by = split.firstDay.plusDays(split.elapsed - 1L),
+        putAway = split.putAway,
+    )
+}
+
+/** The buckets, in the order they come out of the salary. */
+internal enum class Bucket { Bills, Investments, SetAside, GoForIt }
+
+/**
+ * A bucket's step of the split: its [amount] and [share] of the salary, and its part of the track,
+ * from [start] for [width], kept inside the track.
+ */
+internal data class SplitStep(
+    val bucket: Bucket,
+    val amount: Double,
+    val share: Double,
+    val start: Float,
+    val width: Float,
+)
+
+/** The four steps of a split with a salary: each starts where the buckets before it end. */
+internal fun splitSteps(split: MonthSplit): List<SplitStep> {
+    val amounts = listOf(
+        Bucket.Bills to split.bills.total,
+        Bucket.Investments to split.investments.total,
+        Bucket.SetAside to split.setAside,
+        Bucket.GoForIt to split.free,
+    )
+    var before = 0.0
+    return amounts.map { (bucket, amount) ->
+        val start = (before / split.salary).coerceIn(0.0, 1.0)
+        before += amount
+        SplitStep(
+            bucket = bucket,
+            amount = amount,
+            share = amount / split.salary,
+            start = start.toFloat(),
+            width = (amount / split.salary).coerceIn(0.0, 1.0 - start).toFloat(),
+        )
+    }
+}
+
+/** What the bills' step says of them. */
+internal sealed interface BillsNote {
+    data class StillDue(val amount: Double) : BillsNote
+    data object AllPaid : BillsNote
+    data object NoPlanned : BillsNote
+}
+
+internal fun billsNote(split: MonthSplit): BillsNote = when {
+    split.bills.stillDue > 0 -> BillsNote.StillDue(split.bills.stillDue)
+    split.bills.paid > 0 -> BillsNote.AllPaid
+    else -> BillsNote.NoPlanned
+}
+
+/** What the investments' step says of them. */
+internal sealed interface InvestmentsNote {
+    data class StillToMove(val amount: Double) : InvestmentsNote
+    data class MovedTo(val account: String) : InvestmentsNote
+    data class MovedToMany(val accounts: Int) : InvestmentsNote
+    data object NothingMoved : InvestmentsNote
+}
+
+internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
+    val investments = split.investments
+    return when {
+        investments.planned > 0 -> InvestmentsNote.StillToMove(investments.planned)
+        investments.accounts.size == 1 -> InvestmentsNote.MovedTo(investments.accounts.single())
+        investments.accounts.size > 1 -> InvestmentsNote.MovedToMany(investments.accounts.size)
+        else -> InvestmentsNote.NothingMoved
+    }
+}
+
+/** A row of "Where it went": a category's [name], null for none, or the [rest] of them. */
+internal data class SpendRow(val name: String?, val amount: Double, val share: Double, val rest: Boolean = false)
+
+/** The biggest categories of what was spent, then the rest of them in one row; shares of all that was spent. */
+internal fun whereItWent(split: MonthSplit): List<SpendRow> {
+    val spent = split.spent
+    val rows = split.whereItWent.take(BiggestCategories).map { SpendRow(it.name, it.amount, it.amount / spent) }
+    val rest = split.whereItWent.drop(BiggestCategories).sumOf { it.amount }
+    return if (split.whereItWent.size > BiggestCategories) {
+        rows + SpendRow(name = null, amount = rest, share = rest / spent, rest = true)
+    } else {
+        rows
+    }
+}
+
+private const val BiggestCategories = 5

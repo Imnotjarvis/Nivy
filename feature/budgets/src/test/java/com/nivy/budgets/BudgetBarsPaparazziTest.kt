@@ -58,11 +58,5 @@ private fun Bars() {
                 },
             )
         }
-
-        SavingsGoalItem(
-            savings = SavingsGoal(goal = 500.0, saved = 200.0),
-            currency = "EUR",
-            onClick = {},
-        )
     }
 }
