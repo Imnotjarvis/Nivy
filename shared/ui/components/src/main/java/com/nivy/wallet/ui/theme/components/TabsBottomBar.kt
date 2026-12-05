@@ -363,12 +363,13 @@ private const val PopDamping = 0.5f
 
 /**
  * What the + button ([BottomBarFab]) opens over [TabsBottomBar], [shown] from 0, closed, to 1,
- * open. A panel along the bottom edge, as tall as the menu, turns solid as it comes, and then
- * [above] fades in on it over the bar, as Home's more menu does. The [buttons]
- * ([BottomBarMenuButton]) come out from behind the +, level with it, and unfold to its left, the
- * first ahead and on top, until they share the bar's width: nothing of them shows right of the
- * +'s middle. Taps on the panel don't reach what's behind it. On the island, the island itself
- * grows into the panel ([IslandBottomBarMenu]).
+ * open. A panel along the bottom edge rises out of the bar: as tall as the bar at first, turning
+ * solid, its top edge then rises to the menu's, and [above], laid out once on its bottom edge,
+ * shows as the edge passes it, fading in. The [buttons] ([BottomBarMenuButton]) come out from
+ * behind the +, level with it, and unfold to its left, the first ahead and on top, until they
+ * share the bar's width: nothing of them shows right of the +'s middle. Taps on the panel don't
+ * reach what's behind it. On the island, the island itself grows into the panel
+ * ([IslandBottomBarMenu]).
  *
  * [modifier] is the panel's.
  */
@@ -383,9 +384,12 @@ fun BoxWithConstraintsScope.BottomBarMenu(
         IslandBottomBarMenu(shown = shown, above = above, modifier = modifier, buttons = buttons)
         return
     }
-    // [shown] is read while drawing and placing, not in composition. The panel doesn't move: coming
-    // up from the bottom edge, it carried [above] behind the buttons as they unfolded.
+    // [shown] is read while drawing and placing, not in composition. The panel is the bar's height
+    // at 0, the classic bar's hairline and the navigation bar under it included, and the menu's at
+    // 1: what it holds stays on its bottom edge as its top rises, cut by it and its corners.
     val panelColor = MaterialTheme.colorScheme.surface
+    val hairline = if (AppBottomBar.style == BottomBarStyle.CLASSIC) ClassicHairline else 0.dp
+    val navigationBar = navigationBarInset()
     Column(
         modifier = modifier
             .align(Alignment.BottomCenter)
@@ -398,7 +402,14 @@ fun BoxWithConstraintsScope.BottomBarMenu(
                     alpha = (shown() / PanelSolidAt).coerceIn(0f, 1f),
                 )
             }
+            .clip(ShapeTop)
             .consumeClicks(rememberInteractionSource())
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                val closed = (BarHeight + hairline).roundToPx() + navigationBar
+                val height = (closed + (placeable.height - closed) * shown()).roundToInt()
+                layout(placeable.width, height) { placeable.place(0, height - placeable.height) }
+            }
             .navigationBarsPadding()
             .padding(start = BlockMargin, top = BlockMargin, end = BlockMargin, bottom = FabInset)
             .graphicsLayer { alpha = aboveAlpha(shown()) }
