@@ -17,8 +17,8 @@ empty, so a backup from an older version imports, and an older version can impor
 |---|---|
 | `accounts`, `categories`, `transactions`, `budgets`, `loans`, `loanRecords`, `plannedPaymentRules`, `tags`, `tagAssociations`, `creditCards`, `accountValues`, `quickAdds`, `simulations`, `simulationItems` | The database's rows, field for field (the entities' `@SerialName`s). |
 | `exchangeRates` | The exchange rates entered by hand (`manualOverride`). Downloaded ones aren't kept: they're downloaded again. |
-| `settings` | One entry: `theme`, `currency` (the base currency), `bufferAmount` (the savings goal) and `name`. |
-| `sharedPrefs` | A few display settings as strings, under their old SharedPreferences names: notifications, hiding the balance, transfers as income and expense, and the app lock. |
+| `settings` | One entry: `theme`, `currency` (the base currency), `bufferAmount` (what's set aside of each month's salary; the savings goal, before the buckets) and `name`. |
+| `sharedPrefs` | A few settings as strings. The display ones under their old SharedPreferences names: notifications, hiding the balance, transfers as income and expense, and the app lock. The buckets' under `buckets_salary` and, when what's set aside is a share of the salary, `buckets_set_aside_share` (0 to 1). |
 
 In the rows, IDs are UUID strings and times (`Instant` and `LocalDateTime` alike) are epoch
 milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime`.
@@ -39,6 +39,8 @@ milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime
   (`TransfersOfDeletedAccounts.kt`). Older versions left those behind when an account was deleted.
 - The settings are applied once the data is in. The app lock never is: a backup made by someone
   else, or one without the key, mustn't switch it off.
+- The buckets come with their salary: a backup without one leaves the salary and the share as they
+  are, and so does one whose salary isn't an amount or whose share isn't between 0 and 1.
 
 ## Changing the format
 

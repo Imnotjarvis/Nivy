@@ -326,6 +326,9 @@ class BackupDataUseCaseTest {
         preferences.showNotifications() shouldBe false
         preferences.hideCurrentBalance() shouldBe true
         preferences.transfersAsIncomeExpense() shouldBe true
+        // The buckets: the salary, and the buffer amount set aside as a share of it.
+        preferences.salary() shouldBe 2_000.0
+        preferences.setAsideShare() shouldBe 0.075
         // The file says the lock is on: it's never taken from a file.
         preferences.isAppLockEnabled() shouldBe false
         NivyBackupBalances.forEach { (account, expected) -> balance(account) shouldBe expected }
