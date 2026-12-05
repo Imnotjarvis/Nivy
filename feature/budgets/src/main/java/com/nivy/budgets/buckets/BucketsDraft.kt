@@ -16,7 +16,7 @@ internal data class BucketsDraft(val salary: Double, val amount: Double, val sha
     /** [amount]'s share of the salary; none until there's a salary. */
     fun shareOf(amount: Double): Double? = if (salary > 0) amount / salary else null
 
-    /** What the salary leaves to go for it, less the month's [bills] and [investments]. */
+    /** The spending money the salary leaves, less the month's [bills] and [investments]. */
     fun free(bills: Double, investments: Double): Double = salary - bills - investments - setAside
 
     /** What's set aside as the amount pad takes it: the share in percent, or the amount. */

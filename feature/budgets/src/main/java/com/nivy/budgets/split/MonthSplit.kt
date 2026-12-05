@@ -6,8 +6,8 @@ import java.time.LocalDate
 
 /**
  * A month's salary split into its buckets, amounts in the base currency. The bills come out of it
- * first, then what's moved to investments and what's set aside; the rest is free to spend, to "go
- * for it". Until a salary is set it's 0, and there's nothing to split.
+ * first, then what's moved to investments and what's set aside; the rest is the spending money,
+ * free to spend. Until a salary is set it's 0, and there's nothing to split.
  */
 @Immutable
 data class MonthSplit(

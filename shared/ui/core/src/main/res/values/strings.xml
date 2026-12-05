@@ -117,8 +117,8 @@
     <string name="created_on">Created on</string>
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
     <string name="search_transactions">Search transactions…</string>
-    <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to go for it -->
-    <string name="buckets_left_to_go_for_it">Left to go for it</string>
+    <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
+    <string name="buckets_spending_money_left">Spending money left</string>
     <plurals name="buckets_days_left">
         <item quantity="one">%1$d day left</item>
         <item quantity="other">%1$d days left</item>
@@ -143,14 +143,14 @@
     </plurals>
     <string name="buckets_spent_so_far">Spent so far</string>
     <string name="buckets_spent">Spent</string>
-    <string name="buckets_of_go_for_it">%1$s of Go for it</string>
-    <string name="buckets_against_even_pace">Against an even pace</string>
-    <string name="buckets_under">%1$s under</string>
+    <string name="buckets_of_the_total">%1$s of the total</string>
+    <string name="buckets_ahead_of_pace">Ahead of the pace</string>
+    <string name="buckets_behind_pace">Behind the pace</string>
     <string name="buckets_over">%1$s over</string>
     <string name="buckets_by">by %1$s</string>
     <string name="buckets_put_away">Put away</string>
-    <string name="buckets_put_away_note">invested and set aside</string>
-    <string name="buckets_how_split">How the salary is split</string>
+    <string name="buckets_put_away_note">invested and kept</string>
+    <string name="buckets_how_split">Salary split</string>
     <string name="buckets_bills">Bills</string>
     <string name="buckets_still_due">%1$s still due</string>
     <string name="buckets_all_paid">All paid</string>
@@ -164,17 +164,17 @@
     <string name="buckets_nothing_moved">Nothing moved yet</string>
     <string name="buckets_set_aside">Set aside</string>
     <string name="buckets_kept_locked">Kept locked</string>
-    <string name="buckets_go_for_it">Go for it</string>
+    <string name="buckets_spending_money">Spending money</string>
     <string name="buckets_left">%1$s left</string>
     <string name="buckets_change">Change the buckets</string>
     <string name="buckets_bills_due">Bills still due</string>
     <string name="buckets_planned_payment">Planned payment</string>
-    <string name="buckets_inside_go_for_it">Inside Go for it</string>
+    <string name="buckets_from_spending_money">From spending money</string>
     <string name="buckets_where_it_went">Where it went</string>
     <string name="buckets_spent_amount">%1$s spent</string>
     <string name="buckets_other">Other</string>
     <string name="buckets_split_salary">Split your salary</string>
-    <string name="buckets_split_salary_text">Set your salary and what to keep locked. Bills and investments are counted for you, and the rest is yours to go for it.</string>
+    <string name="buckets_split_salary_text">Set your salary and what to keep locked. Bills and investments are counted for you, and the rest is your spending money.</string>
     <string name="buckets_set_up">Set up buckets</string>
     <string name="buckets_title">Buckets</string>
     <string name="buckets_caption">How each month\'s salary is split</string>
@@ -183,7 +183,7 @@
     <string name="buckets_bills_note">From planned payments</string>
     <string name="buckets_investments_note">Transfers to investments</string>
     <string name="buckets_set_aside_note">Kept locked, as %1$s or %%</string>
-    <string name="buckets_go_for_it_note">The rest, free to spend</string>
+    <string name="buckets_spending_money_note">The rest, free to spend</string>
     <string name="budget_no_expenses">Nothing spent in this budget in %1$s</string>
     <string name="more_options">More options</string>
     <string name="quick_access">Quick access</string>

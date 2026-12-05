@@ -49,7 +49,7 @@ import java.util.UUID
 /**
  * The sheet that sets the buckets, open while [id] isn't null, a new one each time it opens: the
  * salary and what's set aside are set on a draft that starts from what's saved, the bills and
- * investments are [split]'s, and what's left to go for it follows the draft. Nothing is saved until
+ * investments are [split]'s, and the spending money left follows the draft. Nothing is saved until
  * Save, which sends [onSave] the draft; closing otherwise drops it.
  */
 @Composable
@@ -136,11 +136,11 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         }
         Spacer(Modifier.height(16.dp))
         EditRow(
-            name = bucketName(Bucket.GoForIt),
-            counts = stringResource(R.string.buckets_go_for_it_note),
+            name = bucketName(Bucket.SpendingMoney),
+            counts = stringResource(R.string.buckets_spending_money_note),
             value = amountAndCode(free, currency),
             under = draft.shareOf(free)?.let(::percent),
-            dot = bucketColor(Bucket.GoForIt),
+            dot = bucketColor(Bucket.SpendingMoney),
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -228,7 +228,8 @@ private fun EditRow(
                 ),
             )
             Spacer(Modifier.height(2.dp))
-            Text(text = counts, maxLines = 1, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
+            // On a narrow phone what it counts takes a second line rather than losing its end.
+            Text(text = counts, maxLines = 2, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
         }
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {

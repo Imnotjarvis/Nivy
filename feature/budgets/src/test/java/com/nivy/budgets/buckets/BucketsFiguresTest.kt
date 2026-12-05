@@ -13,7 +13,7 @@ import java.time.LocalDate
 
 /**
  * What the Budget tab's buckets show of a month, on the sample: November 2026 seen on the 15th, a
- * salary of 2,000, 560 of bills, 300 invested, 400 set aside, 740 to go for it and 219.20 spent.
+ * salary of 2,000, 560 of bills, 300 invested, 400 set aside, 740 of spending money and 219.20 spent.
  */
 class BucketsFiguresTest {
     private val month = SampleSplit
@@ -96,7 +96,7 @@ class BucketsFiguresTest {
         tiles.spent shouldBe (219.20 plusOrMinus Cent)
         tiles.spentShare!! shouldBe (0.2962 plusOrMinus 0.0001)
         tiles.pace shouldBe (150.80 plusOrMinus Cent)
-        tiles.under shouldBe true
+        tiles.ahead shouldBe true
         tiles.by shouldBe LocalDate.of(2026, 11, 15)
         tiles.putAway shouldBe 700.0
     }
@@ -111,9 +111,9 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `behind an even pace, the tile says over`() {
+    fun `behind an even pace, the tile says so`() {
         val tiles = tileFigures(month.copy(spentByDay = persistentListOf(300.0, 200.0)))!!
-        tiles.under shouldBe false
+        tiles.ahead shouldBe false
         tiles.pace shouldBe (450.67 plusOrMinus Cent)
     }
 
@@ -133,7 +133,7 @@ class BucketsFiguresTest {
             Triple(Bucket.Bills, 0f, 0.28f),
             Triple(Bucket.Investments, 0.28f, 0.15f),
             Triple(Bucket.SetAside, 0.43f, 0.2f),
-            Triple(Bucket.GoForIt, 0.63f, 0.37f),
+            Triple(Bucket.SpendingMoney, 0.63f, 0.37f),
         )
         splitSteps(month).map { it.amount } shouldBe listOf(560.0, 300.0, 400.0, 740.0)
     }
@@ -174,24 +174,24 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `a bucket comes out of the salary when there's something in it, and Go for it never does`() {
+    fun `a bucket comes out of the salary when there's something in it, and the spending money never does`() {
         val steps = splitSteps(month.copy(investments = Investments(0.0, 0.0, persistentListOf())))
 
         steps.map { it.bucket to it.comesOut } shouldBe listOf(
             Bucket.Bills to true,
             Bucket.Investments to false,
             Bucket.SetAside to true,
-            Bucket.GoForIt to false,
+            Bucket.SpendingMoney to false,
         )
     }
 
     @Test
-    fun `Inside Go for it is titled when something was spent or budgets follow`() {
+    fun `From spending money is titled when something was spent or budgets follow`() {
         val unspent = month.copy(spentByDay = persistentListOf(0.0), whereItWent = persistentListOf())
 
-        showsInsideGoForIt(month, budgets = false) shouldBe true
-        showsInsideGoForIt(unspent, budgets = true) shouldBe true
-        showsInsideGoForIt(unspent, budgets = false) shouldBe false
+        showsSpendingSection(month, budgets = false) shouldBe true
+        showsSpendingSection(unspent, budgets = true) shouldBe true
+        showsSpendingSection(unspent, budgets = false) shouldBe false
     }
 
     @Test
