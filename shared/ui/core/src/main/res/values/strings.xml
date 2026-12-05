@@ -130,6 +130,8 @@
     <string name="buckets_ahead">%1$s ahead of an even pace</string>
     <string name="buckets_behind">%1$s behind an even pace</string>
     <string name="buckets_even_pace">The dotted line spends the same every day</string>
+    <string name="buckets_lighter_line">The lighter line is %1$s already spent and charged later</string>
+    <string name="buckets_charged_later">%1$s already spent, charged later</string>
     <string name="buckets_nothing_left">Nothing is left after the bills, investments and what\'s set aside</string>
     <string name="buckets_left_a_day">Left a day</string>
     <plurals name="buckets_for_days">
@@ -279,12 +281,12 @@
     <string name="month_your_money">Your money</string>
     <string name="month_free_to_spend">Free to spend</string>
     <string name="month_per_day">%1$s %2$s a day</string>
-    <plurals name="month_days_left_budget">
-        <item quantity="one">for the %1$d day left, to stay on budget</item>
-        <item quantity="other">for the %1$d days left, to stay on budget</item>
+    <plurals name="month_days_left_spending">
+        <item quantity="one">for the %1$d day left, from your spending money</item>
+        <item quantity="other">for the %1$d days left, from your spending money</item>
     </plurals>
-    <string name="month_over">over your budget</string>
-    <string name="month_set_budget">Set a total budget to see what you can spend each day</string>
+    <string name="month_over">over your spending money</string>
+    <string name="month_set_salary">Set your salary on Budgets to see what you can spend each day</string>
     <string name="month_spent_amount">%1$s %2$s spent</string>
     <string name="month_left_amount">%1$s %2$s left</string>
     <string name="month_budget_over">%1$s %2$s over</string>

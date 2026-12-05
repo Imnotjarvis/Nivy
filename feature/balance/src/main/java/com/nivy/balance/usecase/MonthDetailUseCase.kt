@@ -39,9 +39,11 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.spending.toFlow
+import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.chosen
@@ -70,6 +72,7 @@ class MonthDetailUseCase @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val accountBalanceUseCase: AccountBalanceUseCase,
+    private val monthSplitUseCase: MonthSplitUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -88,6 +91,7 @@ class MonthDetailUseCase @Inject constructor(
                 else -> emptyList()
             }
             val accounts = accountRepository.findAll()
+            val categories = categoryRepository.findAll()
             val inBalance = accounts.filter { it.includeInBalance }
             val upToNow = minOf(range.to(), now)
             val month = Month(
@@ -98,7 +102,7 @@ class MonthDetailUseCase @Inject constructor(
                 elapsed = elapsed,
                 first = transactionRepository.findFirstPaidTime()?.localDate(),
                 rates = rates,
-                names = Names(accounts.associateBy { it.id }, categoryRepository.findAll().associateBy { it.id }),
+                names = Names(accounts.associateBy { it.id }, categories.associateBy { it.id }),
                 // What the detail looks back on, read once: the months before the period, to its end.
                 paid = PaidTransactions(inBalance, lookBackFrom(period, startDayOfMonth, range), range.to()),
             )
@@ -132,22 +136,23 @@ class MonthDetailUseCase @Inject constructor(
                 .sortedBy { it.time }
             val previous = month.previous()
             val holdings = holdings(inBalance, rates)
-            // The budgets count the month's expenses as Budgets does, of every account. Free to spend
-            // spends from the total one, the first that counts every category.
+            // The budgets count the month's expenses as Budgets does, of every account.
             val budgets = budgetRepository.findAll()
             val inMonth = month.paid.ofEveryAccount(range.from(), range.to())
-            val total = budgets.firstOrNull { it.categories.isEmpty() }
-            val daysLeft = days.size - elapsed.size
-            val free = if (today != null && total != null) {
-                freeToSpend(
-                    budget = total.amount.value,
-                    spent = total.expensesIn(inMonth).sumOf { rates.inBase(it.value) },
-                    plannedExpenses = total.expensesIn(dueInPeriod).sumOf { rates.inBase(it.value) },
-                    daysLeft = daysLeft,
+            // Free to spend spends from the Budget tab's spending money: the current month's split,
+            // from its paid transactions of every account, transfers too, as Budgets reads them.
+            val split = if (today != null) {
+                monthSplitUseCase.split(
+                    range = range.toCloseTimeRange(),
+                    paid = inMonth,
+                    accounts = accounts,
+                    categories = categories,
+                    baseCurrency = baseCurrency,
                 )
             } else {
                 null
             }
+            val free = split?.freeToSpend()
             val outlook = month.outlook(balances, spends, due, free)
             val unusual = month.unusualSoFar(spends)
 
@@ -163,7 +168,7 @@ class MonthDetailUseCase @Inject constructor(
                 },
                 lowest = if (today != null) lowestAhead(days, balances, elapsed.size) else null,
                 freeToSpend = free,
-                needsBudget = today != null && total == null && daysLeft > 0,
+                needsSalary = split != null && split.salary <= 0 && split.daysLeft > 0,
                 budgets = budgets.map { budget ->
                     BudgetMonth(
                         name = budget.name.value,

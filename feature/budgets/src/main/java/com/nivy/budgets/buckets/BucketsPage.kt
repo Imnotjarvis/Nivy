@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nivy.budgets.split.MonthSplit
 import com.nivy.design.system.colors.Blue
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
@@ -40,6 +39,7 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ChartPointRing
@@ -47,6 +47,7 @@ import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ShareRow
 import com.nivy.wallet.ui.component.ShareRows
@@ -170,6 +171,13 @@ private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
             text = split.leftADay?.let { stringResource(R.string.buckets_a_day_of, amountAndCode(it, currency), free) }
                 ?: stringResource(R.string.buckets_of_this_month, free),
         )
+        chargedBeforeItStarts(split)?.let {
+            Spacer(Modifier.height(2.dp))
+            LegendText(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                text = stringResource(R.string.buckets_charged_later, amountAndCode(it, currency)),
+            )
+        }
         // A month that hasn't started has nothing to chart or say yet.
         if (showsChart(split)) {
             Spacer(Modifier.height(20.dp))
@@ -179,6 +187,13 @@ private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
             PanelNote(paceNoteText(paceNote(split), currency))
             Spacer(Modifier.height(4.dp))
             LegendText(stringResource(R.string.buckets_even_pace), Modifier.padding(horizontal = 8.dp))
+            chargedLaterOnChart(split)?.let {
+                Spacer(Modifier.height(2.dp))
+                LegendText(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    text = stringResource(R.string.buckets_lighter_line, amountAndCode(it, currency)),
+                )
+            }
         } else if (split.elapsed > 0) {
             Spacer(Modifier.height(16.dp))
             PanelNote(stringResource(R.string.buckets_nothing_left))
@@ -197,7 +212,8 @@ private fun paceNoteText(note: PaceNote, currency: String): String = when (note)
 /**
  * The spending money left after each day so far, in its bucket's color, over the even pace,
  * dotted, which spends the same every day: from all that's free to nothing by the month's end. In
- * the current month today is marked. Its notes say in words what it draws, for screen readers.
+ * the current month today is marked. What's charged later continues the line past it, lighter. Its
+ * notes say in words what it draws, for screen readers.
  */
 @Composable
 private fun LeftChart(split: MonthSplit, color: Color) {
@@ -232,6 +248,11 @@ private fun LeftChart(split: MonthSplit, color: Color) {
                 strokeWidth = 1.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
             )
+        }
+        val later = leftAsChargesCome(split)
+        if (later.isNotEmpty()) {
+            val points = later.indices.map { Offset(x(split.elapsed + it), y(later[it])) }
+            chartLine(points, color.copy(alpha = LikelyFillAlpha))
         }
         chartLine(left.indices.map { Offset(x(it), y(left[it])) }, color)
         if (split.current) pointInRing(today, color, ring)

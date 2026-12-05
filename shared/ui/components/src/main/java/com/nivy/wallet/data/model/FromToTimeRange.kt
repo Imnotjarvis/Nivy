@@ -7,6 +7,7 @@ import com.nivy.wallet.utils.nivyMinTime
 import com.nivy.wallet.utils.nivyMaxTime
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.days
 import com.nivy.wallet.domain.pure.transaction.startOfToday
 import java.time.Instant
 import java.time.LocalDate
@@ -37,10 +38,7 @@ data class FromToTimeRange(
     }
 
     /** The local days from the range's first to its last: for a range with both ends, as a month's. */
-    fun days(timeConverter: TimeConverter): List<LocalDate> = with(timeConverter) {
-        val last = to().toLocalDate()
-        generateSequence(from().toLocalDate()) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
-    }
+    fun days(timeConverter: TimeConverter): List<LocalDate> = toCloseTimeRange().days(timeConverter)
 
     /** Both ends included: a period's first and last moments belong to it. */
     fun includes(dateTime: Instant): Boolean =

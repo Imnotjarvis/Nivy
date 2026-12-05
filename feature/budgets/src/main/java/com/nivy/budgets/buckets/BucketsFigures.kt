@@ -1,6 +1,6 @@
 package com.nivy.budgets.buckets
 
-import com.nivy.budgets.split.MonthSplit
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -26,13 +26,33 @@ internal fun leftAfterEachDay(split: MonthSplit): List<Double> =
     split.spentByDay.runningFold(split.free) { left, spent -> left - spent }
 
 /**
- * The chart's scale: from [low] at its bottom, 0 unless the line goes below it, to [high] at its
+ * The line's lighter continuation past today, while something is charged later: what's left today,
+ * then once each day's charges come, to the last day with one. Empty when nothing is.
+ */
+internal fun leftAsChargesCome(split: MonthSplit): List<Double> {
+    val last = split.chargedLaterByDay.indexOfLast { it > 0 }
+    if (last < 0) return emptyList()
+    return split.chargedLaterByDay.take(last + 1).runningFold(leftAfterEachDay(split).last()) { left, charged ->
+        left - charged
+    }
+}
+
+/** What's charged in a month that hasn't started, said under its headline: null when nothing is. */
+internal fun chargedBeforeItStarts(split: MonthSplit): Double? =
+    split.chargedLater.takeIf { split.elapsed == 0 && it > 0 }
+
+/** What the chart's lighter line takes off, said under the chart: null without one. */
+internal fun chargedLaterOnChart(split: MonthSplit): Double? =
+    split.chargedLater.takeIf { showsChart(split) && it > 0 }
+
+/**
+ * The chart's scale: from [low] at its bottom, 0 unless a line goes below it, to [high] at its
  * top, all that's free, where the line and the even pace start.
  */
 internal data class ChartScale(val low: Double, val high: Double)
 
 internal fun chartScale(split: MonthSplit): ChartScale =
-    ChartScale(low = minOf(0.0, leftAfterEachDay(split).min()), high = split.free)
+    ChartScale(low = minOf(0.0, (leftAfterEachDay(split) + leftAsChargesCome(split)).min()), high = split.free)
 
 /** Where [day] ends across the chart, from 0 at the month's start to 1 at its end. */
 internal fun dayEnd(split: MonthSplit, day: Int): Float = day.toFloat() / split.days

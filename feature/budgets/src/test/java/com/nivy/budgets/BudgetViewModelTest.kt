@@ -5,10 +5,6 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.budgets.split.Bills
-import com.nivy.budgets.split.Investments
-import com.nivy.budgets.split.MonthSplit
-import com.nivy.budgets.split.MonthSplitUseCase
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -34,13 +30,18 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.split.Bills
+import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
@@ -89,7 +90,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         coEvery { appPreferences.setAsideShare() } returns 0.2
         // Each month's own split: its first day is the range's.
         coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
-            split(firstArg<FromToTimeRange>().from())
+            split(firstArg<ClosedTimeRange>().from)
         }
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,
@@ -205,7 +206,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
         coVerify(exactly = 1) {
             monthSplitUseCase.split(
-                range = October.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime),
+                range = October.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange(),
                 paid = transactions.take(1),
                 accounts = any(),
                 categories = any(),
@@ -329,7 +330,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         val buckets = CompletableDeferred<Unit>()
         coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } coAnswers {
             buckets.await()
-            split(firstArg<FromToTimeRange>().from())
+            split(firstArg<ClosedTimeRange>().from)
         }
         val states = mutableListOf<BudgetScreenState>()
 
@@ -501,7 +502,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
 
-        val NovemberDates = November.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime)
+        val NovemberDates = November.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange()
 
         // A month's split, told apart by its first day, the start of the month's dates.
         fun split(from: Instant) = MonthSplit(
@@ -513,6 +514,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             days = 30,
             current = false,
             spentByDay = persistentListOf(),
+            chargedLaterByDay = persistentListOf(),
             whereItWent = persistentListOf(),
         )
 

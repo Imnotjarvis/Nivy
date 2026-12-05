@@ -1,4 +1,4 @@
-package com.nivy.budgets.split
+package com.nivy.domain.usecase.split
 
 import arrow.core.None
 import arrow.core.Some
@@ -22,7 +22,22 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
-import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.split.Broker
+import com.nivy.wallet.domain.pure.split.Card
+import com.nivy.wallet.domain.pure.split.Cent
+import com.nivy.wallet.domain.pure.split.Dollars
+import com.nivy.wallet.domain.pure.split.DueBill
+import com.nivy.wallet.domain.pure.split.EatingOut
+import com.nivy.wallet.domain.pure.split.Groceries
+import com.nivy.wallet.domain.pure.split.Housing
+import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.domain.pure.split.Leisure
+import com.nivy.wallet.domain.pure.split.MainBank
+import com.nivy.wallet.domain.pure.split.Pesos
+import com.nivy.wallet.domain.pure.split.SavingsBox
+import com.nivy.wallet.domain.pure.split.Transport
+import com.nivy.wallet.domain.pure.split.Utilities
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -120,7 +135,24 @@ class MonthSplitUseCaseTest {
         split.free shouldBe (740.0 plusOrMinus Cent)
         split.left shouldBe (520.80 plusOrMinus Cent)
         split.aheadOfEvenPace shouldBe (150.80 plusOrMinus Cent)
-        coVerify { transactionRepository.findAllDueToBetween(November.from(), November.to()) }
+        coVerify { transactionRepository.findAllDueToBetween(November.from, November.to) }
+    }
+
+    @Test
+    fun `a purchase paid by card counts in the month the card charges it`() = runTest {
+        // given bought on November 12th, charged and paid on December 3rd
+        paid += expense(day = 3, month = 12, amount = 80.0, category = Leisure, account = Card, boughtOn = 12)
+
+        // when
+        val november = split()
+        val december = split(range = December)
+
+        // then
+        november.spent shouldBe (219.20 plusOrMinus Cent)
+        december.current shouldBe false
+        december.chargedLaterByDay[2] shouldBe 80.0
+        december.spent shouldBe 80.0
+        december.left shouldBe (december.free - 80.0 plusOrMinus Cent)
     }
 
     @Test
@@ -202,9 +234,10 @@ class MonthSplitUseCaseTest {
             split.bills.due shouldBe emptyList()
         }
 
-    private suspend fun split() = useCase.split(
-        range = November,
-        paid = paid.toList(),
+    // The paid transactions in the [range], as Budgets reads them: by the day they're dated.
+    private suspend fun split(range: ClosedTimeRange = November) = useCase.split(
+        range = range,
+        paid = paid.filter { it.time in range.from..range.to },
         accounts = accounts,
         categories = categories,
         baseCurrency = "EUR",
@@ -214,9 +247,13 @@ class MonthSplitUseCaseTest {
         val Eur = AssetCode.unsafe("EUR")
         val Usd = AssetCode.unsafe("USD")
 
-        val November = FromToTimeRange(
+        val November = ClosedTimeRange(
             from = Instant.parse("2026-11-01T00:00:00Z"),
             to = Instant.parse("2026-11-30T23:59:59.999Z"),
+        )
+        val December = ClosedTimeRange(
+            from = Instant.parse("2026-12-01T00:00:00Z"),
+            to = Instant.parse("2026-12-31T23:59:59.999Z"),
         )
 
         val Metadata = TransactionMetadata(
@@ -226,7 +263,7 @@ class MonthSplitUseCaseTest {
             purchaseDateTime = null,
         )
 
-        fun at(day: Int): Instant = LocalDateTime.of(2026, 11, day, 9, 0).toInstant(ZoneOffset.UTC)
+        fun at(day: Int, month: Int = 11): Instant = LocalDateTime.of(2026, month, day, 9, 0).toInstant(ZoneOffset.UTC)
 
         fun expense(
             day: Int,
@@ -237,16 +274,20 @@ class MonthSplitUseCaseTest {
             recurring: Boolean = false,
             loan: Boolean = false,
             paid: Boolean = true,
+            month: Int = 11,
+            // The day of November it was bought by card, when it's dated the day it's charged.
+            boughtOn: Int? = null,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = title?.let(NotBlankTrimmedString::unsafe),
             description = null,
             category = category?.id,
-            time = at(day),
+            time = at(day, month),
             settled = paid,
             metadata = Metadata.copy(
                 recurringRuleId = if (recurring) UUID(8L, 8L) else null,
                 loanId = if (loan) UUID(7L, 7L) else null,
+                purchaseDateTime = boughtOn?.let { at(it) },
             ),
             value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
             account = account.id,

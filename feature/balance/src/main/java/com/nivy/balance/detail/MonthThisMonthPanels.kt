@@ -66,7 +66,7 @@ internal fun FreeToSpendPanel(
         if (free.left >= 0) {
             BigNumber(stringResource(R.string.month_per_day, free.perDay.format(currency), currency))
             Spacer(Modifier.height(4.dp))
-            Subtext(pluralStringResource(R.plurals.month_days_left_budget, free.daysLeft, free.daysLeft))
+            Subtext(pluralStringResource(R.plurals.month_days_left_spending, free.daysLeft, free.daysLeft))
             Spacer(Modifier.height(16.dp))
             val whole = (free.spent + free.left).coerceAtLeast(Double.MIN_VALUE)
             val likely = outlook?.left?.let { free.left - it.likely }
@@ -138,25 +138,25 @@ internal fun FreeToSpendPanel(
     }
 }
 
-// Without a total budget there's nothing to spend from: a way to Budgets, to set one.
+// Without a salary there's no spending money to spend from: a way to Budgets, to set one.
 @Composable
-internal fun SetBudgetPanel() {
+internal fun SetSalaryPanel() {
     val nav = navigation()
     val mainScreenState = LocalMainScreenState.current
     ChartPanel(
-        modifier = Modifier.testTag("month_set_budget"),
+        modifier = Modifier.testTag("month_set_salary"),
         title = stringResource(R.string.month_free_to_spend),
         legend = {},
     ) {
-        Subtext(stringResource(R.string.month_set_budget))
+        Subtext(stringResource(R.string.month_set_salary))
         Spacer(Modifier.height(16.dp))
         NivyOutlinedButton(
             modifier = Modifier.padding(horizontal = 8.dp),
-            text = stringResource(R.string.add_budget),
+            text = stringResource(R.string.buckets_set_up),
             iconStart = R.drawable.ic_plus,
             solidBackground = true,
             // Budgets is a tab of the main screen, under this one: back there, on that tab, where the
-            // bar's + adds a budget.
+            // buckets are set up.
             onClick = {
                 mainScreenState.selectTab(MainTab.BUDGET)
                 if (!nav.back()) nav.navigateTo(MainScreen)

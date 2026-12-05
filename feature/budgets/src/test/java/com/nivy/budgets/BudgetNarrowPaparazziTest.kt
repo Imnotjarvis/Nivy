@@ -5,10 +5,12 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
-import com.nivy.budgets.split.Investments
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.Investments
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -29,12 +31,15 @@ class BudgetNarrowPaparazziTest {
         maxPercentDifference = 0.005,
     )
 
-    // A salary of 6,500: bills, investments and what's set aside each over a thousand, 2,340 left.
+    // A salary of 6,500: bills, investments and what's set aside each over a thousand, 2,340 of
+    // spending money, and 1,250 of it bought by card and charged on the 20th.
     private val split = SampleSplit.copy(
         salary = 6500.0,
         bills = SampleSplit.bills.copy(paid = 1465.0),
         investments = Investments(moved = 1300.0, planned = 0.0, accounts = persistentListOf("Broker")),
         setAside = 1300.0,
+        chargedLaterByDay = List(15) { if (it == 4) 1250.0 else 0.0 }.toImmutableList(),
+        whereItWent = (listOf(CategorySpend("Shopping", 1250.0)) + SampleSplit.whereItWent).toImmutableList(),
     )
     private val state = SampleBudgetState.copy(split = split)
 

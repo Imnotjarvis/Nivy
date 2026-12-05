@@ -31,8 +31,8 @@ data class MonthDetail(
     // The lowest balance planned ahead, when it's below today's.
     val lowest: DayAmount?,
     val freeToSpend: FreeToSpend?,
-    // The current month with days left, and no total budget for Free to spend to spend from.
-    val needsBudget: Boolean = false,
+    // The current month with days left, and no salary set for Free to spend to spend from.
+    val needsSalary: Boolean = false,
     // Each budget, in the budgets' order, with what was spent of it in the month.
     val budgets: ImmutableList<BudgetMonth> = persistentListOf(),
     val comingUp: ImmutableList<Upcoming>,
@@ -72,9 +72,9 @@ data class MonthDetail(
 }
 
 /**
- * What can still be spent each of the [daysLeft] days to stay within the total budget: the budget,
- * less what it counts as [spent] and what's still due to be paid. [left] is below zero once that's
- * more than the budget.
+ * What can still be spent each of the [daysLeft] days from the Budget tab's spending money: what's
+ * left of the salary once the bills, the investments and what's set aside are taken out, less what
+ * was [spent] by choice. [left] is below zero once more was spent than that.
  */
 @Immutable
 data class FreeToSpend(val perDay: Double, val daysLeft: Int, val spent: Double, val left: Double)

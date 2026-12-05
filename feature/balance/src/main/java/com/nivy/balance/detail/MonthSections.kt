@@ -49,8 +49,8 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, mo
             FreeToSpendPanel(it, currency, detail.outlook, detail.days.lastOrNull())
             Spacer(Modifier.height(16.dp))
         }
-        if (detail.needsBudget) {
-            SetBudgetPanel()
+        if (detail.needsSalary) {
+            SetSalaryPanel()
             Spacer(Modifier.height(16.dp))
         }
         DayByDayPanel(detail, currency)

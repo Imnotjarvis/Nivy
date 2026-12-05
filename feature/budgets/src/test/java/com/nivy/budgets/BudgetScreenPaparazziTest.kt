@@ -7,11 +7,25 @@ import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.split.Bills
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.DueBill
+import com.nivy.wallet.domain.pure.split.Investments
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.time.LocalDate
 import java.util.UUID
 
-/** The Budget tab on the sample month, before a salary is set, and the buckets' sheet: in light and dark. */
+/**
+ * The Budget tab on the sample month, with purchases charged later in it, the next month before it
+ * starts, before a salary is set, and the buckets' sheet: in light and dark.
+ */
 @RunWith(TestParameterInjector::class)
 class BudgetScreenPaparazziTest(
     @TestParameter
@@ -21,6 +35,68 @@ class BudgetScreenPaparazziTest(
     fun `snapshot Budget Screen`() {
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark)
+        }
+    }
+
+    // 60 bought by card and charged on the 20th, 40 on the 25th: the line continues, lighter.
+    @Test
+    fun `snapshot purchases charged later in the month`() {
+        val split = SampleSplit.copy(
+            chargedLaterByDay = List(15) {
+                when (it) {
+                    4 -> 60.0
+                    9 -> 40.0
+                    else -> 0.0
+                }
+            }.toImmutableList(),
+            whereItWent = persistentListOf(
+                CategorySpend("Groceries", 118.40),
+                CategorySpend("Shopping", 100.0),
+                CategorySpend("Eating out", 62.30),
+                CategorySpend("Leisure", 24.0),
+                CategorySpend("Transport", 14.50),
+            ),
+        )
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, SampleBudgetState.copy(split = split))
+        }
+    }
+
+    // December before it starts: 100 bought by card in November, charged on the 3rd.
+    @Test
+    fun `snapshot the next month before it starts`() {
+        val december = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
+        val split = SampleSplit.copy(
+            bills = Bills(
+                paid = 0.0,
+                due = persistentListOf(
+                    DueBill(LocalDate.of(2026, 12, 1), "Rent", "Main Bank", 400.0),
+                    DueBill(LocalDate.of(2026, 12, 5), "Phone", "Main Bank", 25.0),
+                    DueBill(LocalDate.of(2026, 12, 10), "Internet", "Main Bank", 40.0),
+                    DueBill(LocalDate.of(2026, 12, 20), "Gym", "Main Bank", 35.0),
+                    DueBill(LocalDate.of(2026, 12, 22), "Electricity", "Main Bank", 60.0),
+                ),
+            ),
+            investments = Investments(moved = 0.0, planned = 300.0, accounts = persistentListOf("Broker")),
+            firstDay = LocalDate.of(2026, 12, 1),
+            days = 31,
+            current = false,
+            spentByDay = persistentListOf(),
+            chargedLaterByDay = List(31) { if (it == 2) 100.0 else 0.0 }.toImmutableList(),
+            whereItWent = persistentListOf(CategorySpend("Shopping", 100.0)),
+        )
+        val state = SampleBudgetState.copy(
+            budgets = SampleBudgetState.budgets.map { it.copy(spentAmount = 0.0) }.toImmutableList(),
+            split = split,
+            timeRange = FromToTimeRange(
+                from = Instant.parse("2026-12-01T00:00:00Z"),
+                to = Instant.parse("2026-12-31T23:59:59Z"),
+            ),
+            period = december,
+            contentPeriod = december,
+        )
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
         }
     }
 
