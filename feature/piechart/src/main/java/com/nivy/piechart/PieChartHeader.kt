@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -21,7 +20,6 @@ import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nivy.base.model.TransactionType
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.design.system.typography.numberHeadlineLarge
 import androidx.compose.foundation.text.TextAutoSize
@@ -29,15 +27,10 @@ import com.nivy.wallet.utils.shortenAmount
 import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import com.nivy.ui.R
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.expenseRed
-import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.shown
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.BalanceRowMini
-import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
@@ -45,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 
 @Composable
 internal fun Header(
-    transactionType: TransactionType,
     period: com.nivy.wallet.data.model.TimePeriod,
     percentExpanded: Float,
 
@@ -58,7 +50,6 @@ internal fun Header(
     onSelectPeriod: (com.nivy.wallet.data.model.TimePeriod) -> Unit,
 
     onClose: () -> Unit,
-    onAdd: (TransactionType) -> Unit,
     showCloseButtonOnly: Boolean = false
 ) {
     Row(
@@ -121,33 +112,6 @@ internal fun Header(
                 clearLabel = stringResource(R.string.month_this_month),
             ) {
                 onShowMonthModal()
-            }
-
-            if (percentExpanded > 0f) {
-                // The gap shrinks with the button, as Home's does with its menu button: the month
-                // glides into their place, rather than jumping the gap's width once the button goes.
-                Spacer(Modifier.width(12.dp * percentExpanded))
-
-                // The green or the red of the amounts it adds, as on Home's card that opened the
-                // screen; the text color in minimal colors.
-                val page = MaterialTheme.colorScheme.background
-                val backgroundColor = if (transactionType == TransactionType.EXPENSE) {
-                    expenseRed(page)
-                } else {
-                    incomeGreen(page)
-                }
-                CircleButtonFilled(
-                    modifier = Modifier
-                        .alpha(percentExpanded)
-                        .size(com.nivy.design.utils.lerp(1, 40, percentExpanded).dp),
-                    clickAreaPadding = 4.dp,
-                    icon = R.drawable.ic_plus,
-                    backgroundColor = backgroundColor.shown(),
-                    // Black or white, whichever reads on it.
-                    tint = White,
-                ) {
-                    onAdd(transactionType)
-                }
             }
 
             Spacer(Modifier.width(20.dp))
