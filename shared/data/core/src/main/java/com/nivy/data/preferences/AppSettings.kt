@@ -7,7 +7,7 @@ data class AppSettings(
     val theme: Theme,
     // ISO code of the currency balances are shown in
     val baseCurrency: String,
-    // the monthly savings goal: Budgets compares it with what each month saved
+    // what's set aside of each month's salary, kept locked: Budgets takes it out before what's free to spend
     val bufferAmount: Double,
     val name: String,
 )
