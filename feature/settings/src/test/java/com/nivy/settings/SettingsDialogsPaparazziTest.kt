@@ -84,6 +84,17 @@ class SettingsDialogsPaparazziTest(
         }
     }
 
+    // The island chosen: the last of the three.
+    @Test
+    fun `snapshot the bottom bar dialog, the island chosen`() {
+        AppBottomBar.style = BottomBarStyle.ISLAND
+        try {
+            shot { ChooseBottomBarStyleModal(visible = true, dismiss = {}, onChoose = {}) }
+        } finally {
+            AppBottomBar.style = BottomBarStyle.PILL
+        }
+    }
+
     // The date format dialog shows today's date: on a stopped clock, one that stays the same.
     private fun shot(content: @Composable BoxWithConstraintsScope.() -> Unit) =
         snapshot(theme, minimal = colors == Colors.Minimal) {
