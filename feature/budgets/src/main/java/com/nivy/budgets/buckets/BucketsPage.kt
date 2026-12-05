@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -122,6 +123,7 @@ internal fun bucketColor(bucket: Bucket): Color = if (ColorMode.minimal) {
 }
 
 @Composable
+@ReadOnlyComposable
 internal fun bucketName(bucket: Bucket): String = stringResource(
     when (bucket) {
         Bucket.Bills -> R.string.buckets_bills
@@ -179,6 +181,7 @@ private fun LeftToGoForItPanel(split: MonthSplit, currency: String) {
 }
 
 @Composable
+@ReadOnlyComposable
 private fun paceNoteText(note: PaceNote, currency: String): String = when (note) {
     is PaceNote.FromSetAside -> stringResource(R.string.buckets_from_set_aside, amountAndCode(note.amount, currency))
     is PaceNote.Ahead -> stringResource(R.string.buckets_ahead, amountAndCode(note.amount, currency))
@@ -305,6 +308,7 @@ private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit
 }
 
 @Composable
+@ReadOnlyComposable
 private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): String = when (bucket) {
     Bucket.Bills -> when (val note = billsNote(split)) {
         is BillsNote.StillDue -> stringResource(R.string.buckets_still_due, amountAndCode(note.amount, currency))

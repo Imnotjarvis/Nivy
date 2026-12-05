@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -183,12 +184,16 @@ fun BoxWithConstraintsScope.AmountModal(
 
         Spacer(Modifier.height(8.dp))
 
-        AmountInput(
-            currency = currency,
-            decimalCountMax = decimalCountMax,
-            amount = amount
-        ) {
-            amount = it
+        // By id, as the amount is: on a new one, while the dialog stays open too, the first key
+        // replaces what's shown again.
+        key(id) {
+            AmountInput(
+                currency = currency,
+                decimalCountMax = decimalCountMax,
+                amount = amount
+            ) {
+                amount = it
+            }
         }
 
         Spacer(Modifier.height(24.dp))
