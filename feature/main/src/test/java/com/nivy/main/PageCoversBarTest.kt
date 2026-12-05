@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
 import com.nivy.design.system.motion.CoveredDimAlpha
+import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.home.MoreMenu
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.colorDistance
@@ -16,21 +20,39 @@ import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.runner.RunWith
 import java.awt.image.BufferedImage
 
 /**
  * What a page opens over itself is over the bottom bar too: a dialog covers the bar, and Home's
  * menu dims it with the page. Drawn as the main screen draws them, the pages and then the bar, and
- * measured where the bar is.
+ * measured where the bar is, in each of its styles: the island's tabs are drawn over the add menu's
+ * panel, still under what a page opens.
  */
-class PageCoversBarTest {
+@RunWith(TestParameterInjector::class)
+class PageCoversBarTest(
+    @TestParameter
+    private val style: BottomBarStyle,
+) {
     private val frames = mutableListOf<BufferedImage>()
 
     @get:Rule
     val paparazzi = measuringPaparazzi { frames += it }
+
+    @Before
+    fun setStyle() {
+        AppBottomBar.style = style
+    }
+
+    @After
+    fun resetStyle() {
+        AppBottomBar.style = BottomBarStyle.PILL
+    }
 
     @Test
     fun `a page's dialog covers the bar`() {
@@ -75,10 +97,12 @@ class PageCoversBarTest {
             Spacer(Modifier.height(DialogHeight.dp))
         }
 
-    // The bar's pixels: the screen's bottom, as tall as the bar, every fourth one each way.
+    // The bar's pixels: the screen's bottom, as tall as the bar and, on the island, its margin below
+    // it, every fourth one each way.
     private fun bar(): List<Pair<Int, Int>> {
         val frame = frames.first()
-        val top = frame.height - (BarHeight * PxPerDp).toInt()
+        val height = if (style == BottomBarStyle.ISLAND) BarHeight + IslandMargin else BarHeight
+        val top = frame.height - (height * PxPerDp).toInt()
         return (0 until frame.width step Step).flatMap { x -> (top until frame.height step Step).map { y -> x to y } }
     }
 
@@ -89,8 +113,10 @@ class PageCoversBarTest {
         }
 }
 
-// The bar's height, and a dialog's content tall enough to be a sheet over part of the page.
+// The bar's height, the island's margin under it, and a dialog's content tall enough to be a sheet
+// over part of the page.
 private const val BarHeight = 80
+private const val IslandMargin = 8
 private const val DialogHeight = 200
 
 // Every fourth pixel is measured; a channels' sum under which two pixels are the same, rounding

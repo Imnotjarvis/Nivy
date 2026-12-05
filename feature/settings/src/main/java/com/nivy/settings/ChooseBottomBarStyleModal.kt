@@ -32,7 +32,8 @@ import java.util.UUID
 
 /**
  * The bottom bar's styles, each with Home's bar drawn in it: pill-shaped, its tabs in a tray beside
- * the + button, or classic, from edge to edge under a line. Choosing one closes it.
+ * the + button, classic, from edge to edge under a line, or an island, one floating block holding
+ * the tabs and the +. Choosing one closes it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.ChooseBottomBarStyleModal(
@@ -62,6 +63,7 @@ internal fun BottomBarStyle.label(): String = stringResource(
     when (this) {
         BottomBarStyle.PILL -> R.string.bottom_bar_pill
         BottomBarStyle.CLASSIC -> R.string.bottom_bar_classic
+        BottomBarStyle.ISLAND -> R.string.bottom_bar_island
     }
 )
 

@@ -59,7 +59,7 @@ class TabIconsLayoutTest(
         }
 
         // then
-        val icons = frame!!.icons()
+        val icons = frame!!.icons(style)
         assertEquals("$style: icons found on the bar", MainTab.entries.size, icons.size)
         val sizes = MainTab.entries.zip(icons) { tab, icon -> tab to icon.size }
         val sorted = sizes.map { it.second }.sorted()
@@ -81,8 +81,11 @@ private class Icon(val width: Double, val height: Double, val outline: Double) {
 // The tabs' icons, start to end: in a band across the middle of the bar, clear of its top edge
 // and of the tray's corners, from the start of the tabs to before the +, the runs of columns with
 // ink, pixels far from the fill behind the tabs, joined where they're closer than an icon's gaps.
-private fun BufferedImage.icons(): List<Icon> {
-    val ys = height - px(BarHeight - BandTop) until height - px(BarHeight - BandBottom)
+// The island floats above the screen's bottom; its selected tab, Home, has its name after its
+// icon, the run after Home's.
+private fun BufferedImage.icons(style: BottomBarStyle): List<Icon> {
+    val bottom = if (style == BottomBarStyle.ISLAND) px(IslandMargin) else 0
+    val ys = height - bottom - px(BarHeight - BandTop) until height - bottom - px(BarHeight - BandBottom)
     val xs = px(TabsStart) until width - px(TabsEnd)
     val fill = getRGB(xs.first, (ys.first + ys.last) / 2)
     val columns = xs.mapNotNull { x ->
@@ -99,6 +102,7 @@ private fun BufferedImage.icons(): List<Icon> {
             runs += run
         }
     }
+    if (style == BottomBarStyle.ISLAND) runs.removeAt(1)
     return runs.map { run ->
         val inRun = run.mapNotNull { byX[it] }
         val corners = inRun.flatMap { (x, top, bottom) ->
@@ -118,6 +122,9 @@ private fun px(dp: Int) = (dp * PxPerDp).toInt()
 // the classic bar's selected mark and the tray's corners, above their bottom ones, and taller than
 // any icon.
 private const val BarHeight = 80
+
+// The island, 8 dp above the screen's bottom.
+private const val IslandMargin = 8
 private const val BandTop = 24
 private const val BandBottom = 56
 

@@ -34,4 +34,17 @@ class LoanScreenPaparazziTest(
             AppBottomBar.style = BottomBarStyle.PILL
         }
     }
+
+    // One floating block, its two tabs named, the selected one the half in its tint.
+    @Test
+    fun `snapshot loans with the island bar`() {
+        AppBottomBar.style = BottomBarStyle.ISLAND
+        try {
+            snapshot(theme) {
+                LoanScreenUiTest(theme == PaparazziTheme.Dark)
+            }
+        } finally {
+            AppBottomBar.style = BottomBarStyle.PILL
+        }
+    }
 }
