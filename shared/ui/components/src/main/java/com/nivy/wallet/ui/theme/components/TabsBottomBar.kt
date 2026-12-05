@@ -42,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -94,7 +93,7 @@ private val PageFade = 16.dp
 
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
 // one white. Its tabs start this far in, and stop this far before the + button.
-private val ClassicHairline = 1.dp
+internal val ClassicHairline = 1.dp
 private val ClassicTabsStart = 8.dp
 private val ClassicTabsGap = 8.dp
 
@@ -111,11 +110,6 @@ internal val BlockMargin = 16.dp
 // before the +.
 private val MenuButtonHeight = FabSize
 private val MenuGap = 12.dp
-
-// Above the bar, the message.
-private val BarGap = 12.dp
-
-internal val MessageElevation = 8.dp
 
 // Above the screen's content and the bar.
 private const val FabZIndex = 200f
@@ -496,75 +490,6 @@ fun BottomBarMenuButton(
         )
     }
 }
-
-/**
- * A short message over [TabsBottomBar], as wide as the screen's blocks, a little above the bar,
- * with [action] at its end, as Undo: the theme's text color, with the
- * page's on it, so it stands out from what scrolls under it. It fades in as it turns [visible] and
- * out after; while it shows, taps on it don't reach what's behind.
- */
-@Composable
-fun BoxWithConstraintsScope.BottomBarMessage(
-    visible: Boolean,
-    text: String,
-    action: String,
-    onAction: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shown by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = appearTween(),
-        label = "bottom_bar_message",
-    )
-    if (!visible && shown == 0f) return
-    val shape = MaterialTheme.shapes.medium
-    // Above the bar's top edge: the classic bar's is its hairline, the island's above its margin.
-    val barHeight = when (AppBottomBar.style) {
-        BottomBarStyle.PILL -> BarHeight
-        BottomBarStyle.CLASSIC -> BarHeight + ClassicHairline
-        BottomBarStyle.ISLAND -> IslandInset + BarHeight
-    }
-    Row(
-        modifier = modifier
-            .align(Alignment.BottomCenter)
-            .zIndex(MenuZIndex)
-            .graphicsLayer { alpha = shown }
-            .navigationBarsPadding()
-            .padding(start = BlockMargin, end = BlockMargin, bottom = barHeight + BarGap)
-            .fillMaxWidth()
-            .height(MessageHeight)
-            .shadow(MessageElevation, shape)
-            .background(MaterialTheme.colorScheme.onSurface, shape)
-            .consumeClicks(rememberInteractionSource())
-            .padding(start = BlockMargin, end = MessageInset),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            modifier = Modifier.weight(1f),
-            text = text,
-            maxLines = 2,
-            style = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.surface),
-        )
-        Spacer(Modifier.width(MessageInset))
-        // Inside the message, by its end: its corners less the inset, parallel to them.
-        Text(
-            modifier = Modifier
-                .clip(nestedShape(MessageInset))
-                .background(MaterialTheme.colorScheme.surface)
-                .clickable(onClick = onAction, role = Role.Button)
-                .padding(horizontal = BlockMargin, vertical = 12.dp),
-            text = action,
-            style = MaterialTheme.typography.labelLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
-    }
-}
-
-// The message is a little lower than the bar; its action sits this far in from its end.
-private val MessageHeight = 56.dp
-private val MessageInset = 8.dp
 
 /**
  * The + button at the end of [TabsBottomBar]'s row, with the blocks' corners, or on the island
