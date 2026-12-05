@@ -39,11 +39,12 @@ fun measuringPaparazzi(
  * Lets Compose's main dispatcher post again. Paparazzi ends each test dropping what's still queued
  * on the main thread, but the dispatcher, one for the whole test run, still counts what it posted
  * there as pending, and never posts again: after a test that left work queued (an effect started
- * on its last frame, say), the effects and animations of the tests after never run. Running its
- * callback runs what it holds and clears that. The field is Compose's own: renamed, this fails
+ * on its last frame, or a setting put back once its picture is taken), the effects and animations
+ * of the tests after never run, nor does what they draw compose again once it's measured. Running
+ * its callback runs what it holds and clears that. The field is Compose's own: renamed, this fails
  * here, rather than the tests that go frame by frame failing for no clear reason.
  */
-private fun releaseComposeMainDispatcher() {
+fun releaseComposeMainDispatcher() {
     val dispatcher = checkNotNull(AndroidUiDispatcher.Main[ContinuationInterceptor])
     val callback = dispatcher.javaClass.getDeclaredField("dispatchCallback")
         .apply { isAccessible = true }
