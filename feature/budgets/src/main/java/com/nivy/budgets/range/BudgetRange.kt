@@ -1,0 +1,58 @@
+package com.nivy.budgets.range
+
+import androidx.compose.runtime.Immutable
+import com.nivy.data.model.Budget
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import kotlinx.collections.immutable.ImmutableList
+import java.time.LocalDate
+
+/**
+ * A period that isn't a month, as the Budget tab shows it: the salary's buckets a month at a time,
+ * or a year at a time past three years of months. Amounts in the base currency.
+ */
+@Immutable
+data class BudgetRange(
+    /** How long each of the [parts] is: a month, or a year. */
+    val step: ChartStep,
+    val parts: ImmutableList<RangePart>,
+    /** What was spent by choice over the range, by category, most first. */
+    val whereItWent: ImmutableList<CategorySpend>,
+    /** Each budget, in the budgets' order, with what each of the [parts] spent of it. */
+    val budgets: ImmutableList<BudgetSpent>,
+)
+
+/**
+ * A month of the range, or a year of it: what of it lies in the range, from [first] to [last].
+ * [months] is how many months that is: 1 for a whole month, less for one the range cuts, up to 12
+ * for a year. What a month has, the salary, what's set aside and a budget's amount, the part has
+ * that many times. [elapsed] of its months are gone by today: all of them once it's over, none
+ * before it starts. [whole] parts, none of them cut by the range and all of them gone, are the ones
+ * counted and compared; the others are drawn lighter.
+ */
+@Immutable
+data class RangePart(
+    val first: LocalDate,
+    val last: LocalDate,
+    val months: Double,
+    val elapsed: Double,
+    val whole: Boolean,
+    val salary: Double,
+    /** The planned payments paid in it, and those still due. */
+    val bills: Double,
+    /** What was moved to investments in it, and what's still planned. */
+    val investments: Double,
+    val setAside: Double,
+    /** What was spent by choice. */
+    val spent: Double,
+) {
+    /** The part's spending money: the salary less the other buckets. */
+    val free: Double get() = salary - bills - investments - setAside
+
+    /** What's left of it: below zero once more was spent than was free. */
+    val left: Double get() = free - spent
+}
+
+/** What each of a range's parts spent of a [budget], whose amount is a month's. */
+@Immutable
+data class BudgetSpent(val budget: Budget, val spent: ImmutableList<Double>)

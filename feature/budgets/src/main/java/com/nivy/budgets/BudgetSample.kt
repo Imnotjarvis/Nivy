@@ -1,14 +1,18 @@
 package com.nivy.budgets
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
@@ -60,12 +64,16 @@ internal val SampleSplit = MonthSplit(
     // Nothing bought ahead by card.
     chargedLaterByDay = List(15) { 0.0 }.toImmutableList(),
     whereItWent = persistentListOf(
-        CategorySpend("Groceries", 118.40),
-        CategorySpend("Eating out", 62.30),
-        CategorySpend("Leisure", 24.0),
-        CategorySpend("Transport", 14.50),
+        sampleSpend("Groceries", 118.40, Palette.Green2),
+        sampleSpend("Eating out", 62.30, Palette.Orange),
+        sampleSpend("Leisure", 24.0, Palette.Yellow),
+        sampleSpend("Transport", 14.50, Palette.Blue),
     ),
 )
+
+/** What a sample category took, in its [color]. */
+internal fun sampleSpend(name: String, amount: Double, color: Color) =
+    CategorySpend(name, amount, ColorInt(color.toArgb()))
 
 /** The sample month as the screenshots show it. */
 internal val SampleBudgetState = BudgetScreenState(

@@ -1,0 +1,164 @@
+package com.nivy.budgets.range
+
+import com.nivy.budgets.buckets.Bucket
+import com.nivy.budgets.buckets.SpendRow
+import com.nivy.data.model.Budget
+
+// What the Budget tab shows of a range, worked out apart from how it's drawn. "A month" is an
+// average: what an amount comes to over the months it's counted in.
+
+/** What an [amount] over [months] of them comes to a month: none over no months. */
+internal fun aMonth(amount: Double, months: Double): Double? = if (months > 0) amount / months else null
+
+/**
+ * The spending money kept in the range's whole parts, or gone over, below zero: [amount] [of] what
+ * they had, and how many of the [parts] stayed [within] it.
+ */
+internal data class Kept(val amount: Double, val of: Double, val parts: Int, val within: Int)
+
+/** Null without a whole part: nothing is over yet, or the range cuts every month it touches. */
+internal fun kept(range: BudgetRange): Kept? {
+    val whole = range.parts.filter { it.whole }
+    if (whole.isEmpty()) return null
+    return Kept(
+        amount = whole.sumOf { it.left },
+        of = whole.sumOf { it.free },
+        parts = whole.size,
+        within = whole.count { it.left >= 0 },
+    )
+}
+
+/** What the range has left of its spending money, all its parts together: below zero once over. */
+internal fun leftOverall(range: BudgetRange): Double = range.parts.sumOf { it.left }
+
+/** All the range's spending money, the parts still to come too. */
+internal fun freeOverall(range: BudgetRange): Double = range.parts.sumOf { it.free }
+
+/** A whole part and what it had left: below zero when it went over. */
+internal data class PartLeft(val part: RangePart, val left: Double)
+
+/** How many of the whole parts each budget was kept in, added up: [kept] [of] them, over [budgets]. */
+internal data class BudgetsKept(val kept: Int, val of: Int, val budgets: Int)
+
+/**
+ * The tiles' figures. What was spent a month so far, and what there is to spend a month; what was
+ * put away, invested or set aside, and its share of the salary; the whole part that kept the most
+ * and the one that kept the least, with two of them or more; the bills a month, and their share of
+ * the salary; how often the budgets were kept. Null where there's nothing to say.
+ */
+internal data class RangeTiles(
+    val spentAMonth: Double?,
+    val toSpendAMonth: Double?,
+    val putAway: Double,
+    val putAwayShare: Double?,
+    val best: PartLeft?,
+    val tightest: PartLeft?,
+    val billsAMonth: Double?,
+    val billsShare: Double?,
+    val budgetsKept: BudgetsKept?,
+)
+
+internal fun rangeTiles(range: BudgetRange): RangeTiles {
+    val parts = range.parts
+    val months = parts.sumOf { it.months }
+    val salary = parts.sumOf { it.salary }
+    val putAway = parts.sumOf { it.investments + it.setAside }
+    val bills = parts.sumOf { it.bills }
+    val whole = parts.filter { it.whole }.map { PartLeft(it, it.left) }
+    val figures = budgetFigures(range)
+    return RangeTiles(
+        spentAMonth = aMonth(parts.sumOf { it.spent }, parts.sumOf { it.elapsed }),
+        toSpendAMonth = aMonth(freeOverall(range), months),
+        putAway = putAway,
+        putAwayShare = share(putAway, salary),
+        best = whole.takeIf { it.size >= 2 }?.maxBy { it.left },
+        tightest = whole.takeIf { it.size >= 2 }?.minBy { it.left },
+        billsAMonth = aMonth(bills, months),
+        billsShare = share(bills, salary),
+        budgetsKept = figures.takeIf { budgets -> budgets.any { it.whole > 0 } }?.let { budgets ->
+            BudgetsKept(kept = budgets.sumOf { it.kept }, of = budgets.sumOf { it.whole }, budgets = budgets.size)
+        },
+    )
+}
+
+/** A bucket over the range: its [amount], what it comes to [aMonth], and its [share] of the salary. */
+internal data class BucketTotal(val bucket: Bucket, val amount: Double, val aMonth: Double?, val share: Double?)
+
+/**
+ * The buckets over the range, in the order they come out of the salary. The spending money's is
+ * what was spent of it, a month so far; the others are a month over all the range, what's still
+ * due or planned in it counted as on a month's page.
+ */
+internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
+    val parts = range.parts
+    val months = parts.sumOf { it.months }
+    val salary = parts.sumOf { it.salary }
+    fun total(bucket: Bucket, amount: Double, over: Double) =
+        BucketTotal(bucket, amount, aMonth(amount, over), share(amount, salary))
+    return listOf(
+        total(Bucket.Bills, parts.sumOf { it.bills }, months),
+        total(Bucket.Investments, parts.sumOf { it.investments }, months),
+        total(Bucket.SetAside, parts.sumOf { it.setAside }, months),
+        total(Bucket.SpendingMoney, parts.sumOf { it.spent }, parts.sumOf { it.elapsed }),
+    )
+}
+
+/** Of the range's salary, what no bucket took and wasn't spent: none once it's all gone. */
+internal fun notSpent(range: BudgetRange): BucketShare? {
+    val salary = range.parts.sumOf { it.salary }
+    val left = leftOverall(range)
+    return if (left > 0) BucketShare(left, share(left, salary)) else null
+}
+
+internal data class BucketShare(val amount: Double, val share: Double?)
+
+/**
+ * The [most] categories that took the most over the range, then the rest of them in one row; each
+ * with what it comes to a month so far.
+ */
+internal fun whereItWent(range: BudgetRange, most: Int = ListedCategories): List<SpendRow> {
+    val spent = range.whereItWent.sumOf { it.amount }
+    if (spent <= 0) return emptyList()
+    val elapsed = range.parts.sumOf { it.elapsed }
+    val rows = range.whereItWent.take(most).map {
+        SpendRow(it.name, it.amount, it.amount / spent, color = it.color, aMonth = aMonth(it.amount, elapsed))
+    }
+    val rest = range.whereItWent.drop(most).sumOf { it.amount }
+    return if (range.whereItWent.size > most) {
+        rows + SpendRow(name = null, amount = rest, share = rest / spent, rest = true, aMonth = aMonth(rest, elapsed))
+    } else {
+        rows
+    }
+}
+
+/**
+ * A budget over the range: what each part [spent] of it and each part's [limits], the budget's
+ * amount as many times as the part has months; in how many of the [whole] parts it was [kept]; and
+ * what it took [aMonth] so far.
+ */
+internal data class BudgetFigure(
+    val budget: Budget,
+    val spent: List<Double>,
+    val limits: List<Double>,
+    val kept: Int,
+    val whole: Int,
+    val aMonth: Double?,
+)
+
+internal fun budgetFigures(range: BudgetRange): List<BudgetFigure> = range.budgets.map { (budget, spent) ->
+    val limits = range.parts.map { budget.amount.value * it.months }
+    val whole = range.parts.indices.filter { range.parts[it].whole }
+    BudgetFigure(
+        budget = budget,
+        spent = spent,
+        limits = limits,
+        kept = whole.count { spent[it] <= limits[it] },
+        whole = whole.size,
+        aMonth = aMonth(spent.sum(), range.parts.sumOf { it.elapsed }),
+    )
+}
+
+private fun share(amount: Double, of: Double): Double? = if (of > 0) amount / of else null
+
+// A range lists more categories than a month does: it has room for the smaller ones to matter.
+private const val ListedCategories = 8

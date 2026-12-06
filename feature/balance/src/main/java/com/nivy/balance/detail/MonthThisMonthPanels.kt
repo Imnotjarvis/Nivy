@@ -29,8 +29,10 @@ import com.nivy.wallet.data.model.MainTab
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AxisLabels
+import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
@@ -40,7 +42,9 @@ import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
@@ -167,9 +171,15 @@ internal fun SetSalaryPanel() {
 
 @Composable
 internal fun DayByDayPanel(detail: MonthDetail, currency: String) {
-    val planned = detail.actualDays < detail.days.size
+    val planned = detail.actualPoints < detail.points.size
     ChartPanel(
-        title = stringResource(R.string.month_day_by_day),
+        title = stringResource(
+            when (detail.step) {
+                ChartStep.Day -> R.string.month_day_by_day
+                ChartStep.Month -> R.string.month_month_by_month
+                ChartStep.Year -> R.string.month_year_by_year
+            }
+        ),
         legend = {
             LegendDot(color = Nivy, label = stringResource(R.string.month_balance))
             if (planned) {
@@ -183,17 +193,18 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String) {
         },
     ) {
         MonthBalanceChart(detail, currency)
-        val last = detail.days.lastIndex.coerceAtLeast(1)
-        val today = detail.today?.let { detail.days.indexOf(it) }?.takeIf { it >= 0 }?.toFloat()?.div(last)
+        val points = detail.points
+        val last = points.lastIndex.coerceAtLeast(1)
+        val today = detail.todayPoint?.toFloat()?.div(last)
+        val spansYears = points.first().year != points.last().year
         AxisLabels(
-            buildList {
-                add(0f to dayLabel(detail.days.first()))
-                // Today, unless it's so near an end that the labels would meet.
-                if (today != null && today > EdgeRoom && today < 1 - EdgeRoom) {
-                    add(today to stringResource(R.string.today))
-                }
-                add(1f to dayLabel(detail.days.last()))
-            }
+            labels = buildList {
+                add(0f to pointLabel(points.first(), detail.step, spansYears))
+                if (today != null) add(today to stringResource(R.string.today))
+                add(1f to pointLabel(points.last(), detail.step, spansYears))
+            },
+            // Today, unless it's so near an end that the labels would meet.
+            optional = if (today != null) setOf(1) else emptySet(),
         )
         val likelyLowest = detail.outlook?.lowest
         if (likelyLowest != null) {
@@ -228,8 +239,9 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String) {
     }
 }
 
+/** What's due from today; past the five listed, how many more, this month or by [lastDay] of another period. */
 @Composable
-internal fun ComingUpPanel(detail: MonthDetail, currency: String) {
+internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: LocalDate? = null) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val count = detail.comingUp.size + detail.moreComingUp
     ChartPanel(
@@ -255,7 +267,14 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String) {
         }
         if (detail.moreComingUp > 0) {
             Spacer(Modifier.height(12.dp))
-            PanelNote(stringResource(R.string.month_more_coming_up, detail.moreComingUp), color = Gray)
+            PanelNote(
+                if (lastDay != null) {
+                    stringResource(R.string.month_more_coming_up_by, detail.moreComingUp, dayLabel(lastDay))
+                } else {
+                    stringResource(R.string.month_more_coming_up, detail.moreComingUp)
+                },
+                color = Gray,
+            )
         }
     }
 }
@@ -263,7 +282,13 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String) {
 @Composable
 internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
     ChartPanel(
-        title = stringResource(R.string.month_spent_each_day),
+        title = stringResource(
+            when (detail.step) {
+                ChartStep.Day -> R.string.month_spent_each_day
+                ChartStep.Month -> R.string.month_spent_each_month
+                ChartStep.Year -> R.string.month_spent_each_year
+            }
+        ),
         legend = {
             LegendDot(
                 color = expenseRed(MaterialTheme.colorScheme.surfaceVariant),
@@ -275,11 +300,27 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
             }
         },
     ) {
-        DailyBars(detail, detail.habits?.perDay, currency)
-        // A label a week, and the last day's.
-        val last = detail.days.lastIndex
-        val marks = (0..last step DaysInWeek).filter { last - it >= DaysInWeek / 2 } + last
-        AxisLabels(marks.map { (it + 0.5f) / detail.days.size to "${detail.days[it].dayOfMonth}" })
+        // The average a day, as much a month or a year when the bars are.
+        val average = detail.habits?.perDay?.times(
+            when (detail.step) {
+                ChartStep.Day -> 1.0
+                ChartStep.Month -> DaysInYear / MonthsInYear
+                ChartStep.Year -> DaysInYear
+            }
+        )
+        DailyBars(detail, average, currency)
+        val points = detail.points
+        AxisLabels(
+            barLabels(points, detail.step).map { (index, label) ->
+                val point = points[index]
+                (index + SlotMiddle) / points.size to when (label) {
+                    BarLabel.DayNumber -> "${point.dayOfMonth}"
+                    BarLabel.Date -> dayLabel(point)
+                    BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
+                    BarLabel.Year -> "${point.year}"
+                }
+            }
+        )
     }
 }
 
@@ -370,5 +411,7 @@ private fun rangeText(band: Band, currency: String): String =
     stringResource(R.string.month_likely_range, approxAmount(band.low), approxAmount(band.high), currency)
 
 private const val EdgeRoom = 0.12f
-private const val DaysInWeek = 7
+private const val SlotMiddle = 0.5f
+private const val DaysInYear = 365.25
+private const val MonthsInYear = 12
 private const val ShortMonth = 3

@@ -37,10 +37,11 @@ import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.utils.format
+import kotlin.math.abs
 
 /**
- * The month's balance, a day a step: as it was up to today, then, dashed, as planned payments
- * will take it. Today and the month's last day are marked, with their balances. With an outlook,
+ * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
+ * will take it. Today and the period's last point are marked, with their balances. With an outlook,
  * the balance ahead is also drawn as likely, less the everyday spending to come, in a band that 8
  * runs in 10 stay within.
  */
@@ -56,7 +57,7 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
         fontWeight = FontWeight.ExtraBold,
     )
     val balances = detail.balances
-    val actual = detail.actualDays
+    val actual = detail.actualPoints
     // Only while the month runs: it has days so far and days ahead.
     val outlook = detail.outlook
     val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(it.format(currency), label) }
@@ -83,7 +84,14 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
         }
         if (outlook != null) likelyAhead(outlook.balances, actual - 1, ::x, ::y, line, ring, likelyText)
         if (actual < balances.size) {
-            plannedAhead(balances, (actual - 1).coerceAtLeast(0), ::x, ::y, planned, ring, endText)
+            // The end's balance goes under its point where over it it would meet today's.
+            val under = todayText != null && endText != null && actual > 0 && meet(
+                todayText,
+                Offset(x(actual - 1), y(balances[actual - 1])),
+                endText,
+                Offset(x(balances.lastIndex), y(balances.last())),
+            )
+            plannedAhead(balances, (actual - 1).coerceAtLeast(0), ::x, ::y, planned, ring, endText, under)
         }
         if (actual > 0) {
             val today = Offset(x(actual - 1), y(balances[actual - 1]))
@@ -104,13 +112,14 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
 }
 
 /**
- * What was spent each day of the month: today's slot stands out, the days ahead are stubs with a
- * dot where an expense is planned, and a dashed line marks the average so far.
+ * What was spent each step of the period, a bar a point: today's slot stands out, the points ahead
+ * are stubs with a dot where an expense is planned, and a dashed line marks the [average] so far.
  */
 @Composable
 internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) {
     val spent = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val highlight = MaterialTheme.colorScheme.surface
+    val panel = MaterialTheme.colorScheme.surfaceVariant
     val idle = Gray.copy(alpha = IdleAlpha)
     val planned = Orange
     val measurer = rememberTextMeasurer()
@@ -126,14 +135,14 @@ internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) 
             .height(120.dp)
             .testTag("month_daily_bars")
     ) {
-        val days = detail.days
-        if (days.isEmpty()) return@Canvas
-        val slot = size.width / days.size
-        val bar = slot * DayBarFraction
+        val points = detail.points
+        if (points.isEmpty()) return@Canvas
+        val slot = size.width / points.size
+        val bar = minOf(slot * DayBarFraction, MaxBarWidth.toPx())
         val bottom = size.height - DotSpace.toPx()
-        val max = (detail.spentByDay.maxOrNull() ?: 0.0).takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
+        val max = (detail.spentByPoint.maxOrNull() ?: 0.0).takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
         fun height(amount: Double) = (amount / max).toFloat() * (bottom - BarTop.toPx())
-        val todayIndex = detail.today?.let(days::indexOf)?.takeIf { it >= 0 }
+        val todayIndex = detail.todayPoint
         if (todayIndex != null) {
             drawRoundRect(
                 highlight,
@@ -142,10 +151,10 @@ internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) 
                 cornerRadius = CornerRadius(SlotRadius.toPx()),
             )
         }
-        days.forEachIndexed { index, day ->
+        points.forEachIndexed { index, point ->
             val left = index * slot + (slot - bar) / 2
-            val amount = detail.spentByDay[index]
-            val happened = index < detail.actualDays
+            val amount = detail.spentByPoint[index]
+            val happened = index < detail.actualPoints
             val h = if (happened) height(amount).coerceAtLeast(Stub.toPx()) else Stub.toPx()
             drawRoundRect(
                 if (happened && amount > 0) spent else idle,
@@ -153,13 +162,14 @@ internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) 
                 size = Size(bar, h),
                 cornerRadius = CornerRadius(bar / 2),
             )
-            if (day in detail.plannedDays) {
+            val closing = detail.closingDay(index)
+            if (detail.plannedDays.any { it in point..closing }) {
                 drawCircle(planned, PlannedDot.toPx(), Offset(left + bar / 2, size.height - PlannedDot.toPx()))
             }
         }
-        if (average != null && average > 0 && detail.actualDays > 0) {
+        if (average != null && average > 0 && detail.actualPoints > 0) {
             val y = bottom - height(average)
-            val end = detail.actualDays * slot
+            val end = detail.actualPoints * slot
             drawLine(
                 Gray,
                 Offset(0f, y),
@@ -168,8 +178,18 @@ internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) 
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx() * 0.8f, Dash.toPx() * 0.8f)),
             )
             averageText?.let { text ->
-                val x = (end + LabelGap.toPx()).coerceAtMost(size.width - text.size.width)
-                drawText(text, topLeft = Offset(x, y - text.size.height / 2f))
+                // After the line's end, or, where there's no room, over the line at the right.
+                val after = end + LabelGap.toPx()
+                if (after + text.size.width <= size.width) {
+                    drawText(text, topLeft = Offset(after, y - text.size.height / 2f))
+                } else {
+                    val at = Offset(size.width - text.size.width, y - text.size.height - Stub.toPx())
+                    val behind = (0 until detail.actualPoints).any { index ->
+                        val right = index * slot + (slot + bar) / 2
+                        right > at.x && bottom - height(detail.spentByPoint[index]) < at.y + text.size.height
+                    }
+                    labelOverBars(text, at, panel.takeIf { behind })
+                }
             }
         }
     }
@@ -210,7 +230,7 @@ internal fun PaceChart(pace: Pace, ahead: List<Band>? = null, days: Int = 0) {
 
 /**
  * The [balances] from the step [from] on, as planned: each holds until a planned payment's day, then
- * steps to it. The last is marked, with [label] over it.
+ * steps to it. The last is marked, with [label] over it, or [under] it.
  */
 private fun DrawScope.plannedAhead(
     balances: List<Double>,
@@ -220,6 +240,7 @@ private fun DrawScope.plannedAhead(
     color: Color,
     ring: Color,
     label: TextLayoutResult?,
+    under: Boolean = false,
 ) {
     val path = Path().apply {
         moveTo(x(from), y(balances[from]))
@@ -240,7 +261,28 @@ private fun DrawScope.plannedAhead(
     )
     val end = Offset(x(balances.lastIndex), y(balances.last()))
     point(end, color, ring)
-    label?.let { drawText(it, topLeft = Offset(size.width - it.size.width, end.y - it.size.height - LabelGap.toPx())) }
+    label?.let {
+        val top = if (under) {
+            (end.y + LabelGap.toPx()).coerceAtMost(size.height - it.size.height)
+        } else {
+            end.y - it.size.height - LabelGap.toPx()
+        }
+        drawText(it, topLeft = Offset(size.width - it.size.width, top))
+    }
+}
+
+// Whether [today]'s label, centered over its point, meets the [end]'s, over its point at the right edge.
+private fun DrawScope.meet(
+    today: TextLayoutResult,
+    todayPoint: Offset,
+    end: TextLayoutResult,
+    endPoint: Offset,
+): Boolean {
+    val todayLeft = (todayPoint.x - today.size.width / 2f)
+        .coerceIn(0f, (size.width - today.size.width).coerceAtLeast(0f))
+    val endLeft = size.width - end.size.width
+    val apart = abs((todayPoint.y - today.size.height) - (endPoint.y - end.size.height))
+    return todayLeft + today.size.width > endLeft && apart < maxOf(today.size.height, end.size.height)
 }
 
 /**
@@ -274,6 +316,20 @@ private fun DrawScope.likelyAhead(
     label?.let { drawText(it, topLeft = Offset(size.width - it.size.width, end.y + LabelGap.toPx())) }
 }
 
+// A label over the bars: on a patch of [backing], the panel's color, where bars stand behind it.
+private fun DrawScope.labelOverBars(text: TextLayoutResult, at: Offset, backing: Color?) {
+    if (backing != null) {
+        val pad = Stub.toPx()
+        drawRoundRect(
+            backing,
+            topLeft = Offset(at.x - pad, at.y),
+            size = Size(text.size.width + 2 * pad, text.size.height.toFloat()),
+            cornerRadius = CornerRadius(pad),
+        )
+    }
+    drawText(text, topLeft = at)
+}
+
 // A point on a line, in its ring; a smaller one where the line isn't the chart's own.
 private fun DrawScope.point(center: Offset, color: Color, ring: Color, small: Boolean = false) {
     if (small) pointInRing(center, color, ring, SmallPoint, SmallRing) else pointInRing(center, color, ring)
@@ -302,4 +358,5 @@ private val SlotRadius = 6.dp
 private val DotSpace = 10.dp
 private val BarTop = 8.dp
 private val Stub = 2.dp
+private val MaxBarWidth = 16.dp
 private val PlannedDot = 3.dp

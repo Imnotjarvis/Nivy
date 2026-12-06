@@ -68,6 +68,19 @@ data class FromToTimeRange(
     }
 }
 
+/**
+ * The days of the range: from its first, or, without one, the first day anything moved, [first];
+ * to its last, or today without one. None without a first day.
+ */
+fun FromToTimeRange.chartDays(
+    first: LocalDate?,
+    today: LocalDate,
+    converter: TimeConverter,
+): ClosedRange<LocalDate>? = with(converter) {
+    val start = from?.toLocalDate() ?: first ?: return null
+    start..maxOf(start, to?.toLocalDate() ?: today)
+}
+
 fun FromToTimeRange.toCloseTimeRange(): ClosedTimeRange {
     return ClosedTimeRange(
         from = from ?: nivyMinTime(),

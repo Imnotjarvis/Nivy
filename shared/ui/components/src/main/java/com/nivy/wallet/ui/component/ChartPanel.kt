@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -64,29 +65,21 @@ fun ChartPanel(
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = 8.dp)
-                .then(
-                    if (onExpandedChange != null) {
-                        Modifier.clickable(interactionSource, indication = null, role = Role.Button) {
-                            onExpandedChange(!expanded)
-                        }
-                    } else {
-                        Modifier
-                    }
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                ),
-            )
-            Spacer(Modifier.weight(1f))
-            if (onExpandedChange == null) legend() else FoldArrow(expanded)
+        if (onExpandedChange == null) {
+            TitleAndLegend(title, legend)
+        } else {
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .clickable(interactionSource, indication = null, role = Role.Button) {
+                        onExpandedChange(!expanded)
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PanelTitle(title)
+                Spacer(Modifier.weight(1f))
+                FoldArrow(expanded)
+            }
         }
         if (onExpandedChange == null) {
             if (expanded) {
@@ -120,6 +113,57 @@ fun ChartPanel(
     }
 }
 
+@Composable
+private fun PanelTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold
+        ),
+    )
+}
+
+// A panel's title with its legend at the row's end, or under the title where the two would meet:
+// a longer title, a narrower phone.
+@Composable
+private fun TitleAndLegend(title: String, legend: @Composable RowScope.() -> Unit) {
+    Layout(
+        modifier = Modifier
+            .padding(horizontal = 8.dp)
+            .fillMaxWidth(),
+        content = {
+            PanelTitle(title)
+            Row(verticalAlignment = Alignment.CenterVertically, content = legend)
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val titlePlaced = measurables[0].measure(loose)
+        val legendPlaced = measurables[1].measure(loose)
+        val width = constraints.maxWidth
+        if (legendBeside(titlePlaced.width, legendPlaced.width, TitleGap.roundToPx(), width)) {
+            val height = maxOf(titlePlaced.height, legendPlaced.height)
+            layout(width, height) {
+                titlePlaced.place(0, (height - titlePlaced.height) / 2)
+                legendPlaced.place(width - legendPlaced.width, (height - legendPlaced.height) / 2)
+            }
+        } else {
+            val under = titlePlaced.height + LegendUnder.roundToPx()
+            layout(width, under + legendPlaced.height) {
+                titlePlaced.place(0, 0)
+                legendPlaced.place(0, under)
+            }
+        }
+    }
+}
+
+/**
+ * Whether a panel's [legend] has room beside its [title] in a row [width] wide, the two [gap]
+ * apart or more: widths in pixels. Without a legend the title has the row to itself.
+ */
+internal fun legendBeside(title: Int, legend: Int, gap: Int, width: Int): Boolean =
+    legend == 0 || title + gap + legend <= width
+
 // Down while folded, up while open, as on the lists' sections.
 @Composable
 private fun FoldArrow(expanded: Boolean) {
@@ -131,6 +175,10 @@ private fun FoldArrow(expanded: Boolean) {
 }
 
 private const val OpenRotation = -180f
+
+// A title and the legend beside it come no nearer than this; under it, the legend is as far as when folded.
+private val TitleGap = 12.dp
+private val LegendUnder = 8.dp
 
 /** A series' color in a chart's legend, and its name. */
 @Composable

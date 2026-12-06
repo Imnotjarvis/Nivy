@@ -25,6 +25,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ChartPointRing
@@ -33,6 +34,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
 import kotlin.math.abs
@@ -189,20 +191,16 @@ private fun chartAxis(chart: PeriodChart): List<Pair<Float, String>> {
     )
 }
 
-// A point's day: its number in a calendar month, else its date; its month, with the year when the
-// period spans more than one; or its year.
+// A point's day: its number in a calendar month, else as the stats screens label a point.
 @Composable
 @ReadOnlyComposable
 private fun pointLabel(day: LocalDate, chart: PeriodChart): String {
     val first = chart.points.first()
     val last = chart.points.last()
-    return when (chart.step) {
-        ChartStep.Day -> if (first.dayOfMonth == 1 && first.month == last.month) "${day.dayOfMonth}" else dayLabel(day)
-        ChartStep.Month -> {
-            val name = Month.fromMonthValue(day.monthValue).displayName().take(ShortMonth)
-            if (first.year == last.year) name else stringResource(R.string.trends_month_year, name, day.year)
-        }
-        ChartStep.Year -> "${day.year}"
+    return if (chart.step == ChartStep.Day && first.dayOfMonth == 1 && first.month == last.month) {
+        "${day.dayOfMonth}"
+    } else {
+        pointLabel(day, chart.step, spansYears = first.year != last.year)
     }
 }
 

@@ -40,6 +40,8 @@ class MonthSplitUseCase @Inject constructor(
     /**
      * The split of the month [range] covers. [paid] are the transactions paid in it, of every
      * account, as Budgets already read them; the planned ones still due in it are read here.
+     * [months] is how much of a month the range is, less than 1 for one a period cuts: it has the
+     * salary and what's set aside that many times.
      */
     suspend fun split(
         range: ClosedTimeRange,
@@ -47,6 +49,7 @@ class MonthSplitUseCase @Inject constructor(
         accounts: List<Account>,
         categories: List<Category>,
         baseCurrency: String,
+        months: Double = 1.0,
     ): MonthSplit = withContext(dispatchers.io) {
         val lookups = Lookups(
             rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency)),
@@ -56,8 +59,8 @@ class MonthSplitUseCase @Inject constructor(
         val settled = paid.filter { it.settled }
         val due = transactionRepository.findAllDueToBetween(range.from, range.to).filter { !it.settled }
         monthSplit(
-            salary = appPreferences.salary(),
-            setAside = appPreferences.settings()?.bufferAmount ?: 0.0,
+            salary = appPreferences.salary() * months,
+            setAside = (appPreferences.settings()?.bufferAmount ?: 0.0) * months,
             days = range.days(timeConverter),
             today = timeProvider.localDateNow(),
             paid = lookups.flows(settled),

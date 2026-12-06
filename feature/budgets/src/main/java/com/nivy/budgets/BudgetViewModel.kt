@@ -7,14 +7,15 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.model.DisplayBudget
+import com.nivy.budgets.range.BudgetRange
+import com.nivy.budgets.range.BudgetRangeUseCase
+import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
-import com.nivy.data.model.PositiveValue
-import com.nivy.data.model.expensesIn
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -25,6 +26,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.ComposeViewModel
@@ -59,6 +61,7 @@ class BudgetViewModel @Inject constructor(
     private val timeConverter: TimeConverter,
     private val userWrites: UserWrites,
     private val monthSplitUseCase: MonthSplitUseCase,
+    private val budgetRangeUseCase: BudgetRangeUseCase,
 ) : ComposeViewModel<BudgetScreenState, BudgetScreenEvent>() {
 
     private val baseCurrency = mutableStateOf("")
@@ -69,6 +72,7 @@ class BudgetViewModel @Inject constructor(
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private val split = mutableStateOf<MonthSplit?>(null)
+    private val range = mutableStateOf<BudgetRange?>(null)
     private val setAsideShare = mutableStateOf<Double?>(null)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
@@ -84,6 +88,7 @@ class BudgetViewModel @Inject constructor(
             accounts = accounts.value,
             budgets = budgets.value,
             split = split.value,
+            range = range.value,
             setAsideShare = setAsideShare.value,
             timeRange = timeRange.value,
             period = period.value,
@@ -136,6 +141,8 @@ class BudgetViewModel @Inject constructor(
 
             is BudgetScreenEvent.OnThisMonth -> selectThisMonth()
 
+            is BudgetScreenEvent.OnSetPeriod -> show(event.period)
+
             is BudgetScreenEvent.OnSaveBuckets -> saveBuckets(event)
         }
     }
@@ -152,39 +159,83 @@ class BudgetViewModel @Inject constructor(
                 startDayOfMonth = startDateOfMonth,
                 timeProvider = timeProvider,
             )
-            val timeRange = selectedPeriod.toRange(startDateOfMonth = startDateOfMonth, timeConverter, timeProvider)
             val budgets = budgetRepository.findAll()
-
-            val range = timeRange.toCloseTimeRange()
-            val transactions = transactionRepository.findAllBetween(range.from, range.to)
-            val shown = budgets.map {
-                val expenses = it.expensesIn(transactions)
-                DisplayBudget(
-                    budget = it,
-                    spentAmount = expenses.sumOf { expense -> inBaseCurrency(expense.value, baseCurrency) },
-                )
-            }.toImmutableList()
-            // The month's buckets, from what the tab has just read.
-            val monthSplit = monthSplitUseCase.split(
-                range = range,
-                paid = transactions,
-                accounts = accounts.value,
-                categories = categories.value,
-                baseCurrency = baseCurrency.code,
-            )
+            // A month has its split; any other period, a range, the last N, all time, its months'.
+            val content = if (selectedPeriod.month != null) {
+                monthContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
+            } else {
+                rangeContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
+            }
             val share = appPreferences.setAsideShare()
             // Written together, nothing awaited in between: the tab shows what's loaded so far, and
             // budgets shown before their buckets would drop under them a moment later.
-            this@BudgetViewModel.budgets.value = shown
-            split.value = monthSplit
+            this@BudgetViewModel.budgets.value = content.budgets
+            split.value = content.split
+            range.value = content.range
             setAsideShare.value = share
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
-            this@BudgetViewModel.timeRange.value = timeRange
+            this@BudgetViewModel.timeRange.value = content.timeRange
             period.value = selectedPeriod
             // Written last: the tab shows the period's content once all of it is there.
             contentPeriod.value = selectedPeriod
         }
     }
+
+    // A month's budgets and its buckets, from what the tab reads of it.
+    private suspend fun monthContent(
+        month: TimePeriod,
+        startDayOfMonth: Int,
+        budgets: List<Budget>,
+        baseCurrency: AssetCode,
+    ): Content {
+        val timeRange = month.toRange(startDateOfMonth = startDayOfMonth, timeConverter, timeProvider)
+        val range = timeRange.toCloseTimeRange()
+        val transactions = transactionRepository.findAllBetween(range.from, range.to)
+        val rates = BaseCurrencyRates(exchangeUseCase, baseCurrency)
+        val shown = budgets.map {
+            DisplayBudget(budget = it, spentAmount = rates.spentOf(it, transactions))
+        }.toImmutableList()
+        val monthSplit = monthSplitUseCase.split(
+            range = range,
+            paid = transactions,
+            accounts = accounts.value,
+            categories = categories.value,
+            baseCurrency = baseCurrency.code,
+        )
+        return Content(budgets = shown, split = monthSplit, range = null, timeRange = timeRange)
+    }
+
+    // Another period's months, and its budgets with what they spent over all of it, as the reorder
+    // dialog lists them.
+    private suspend fun rangeContent(
+        period: TimePeriod,
+        startDayOfMonth: Int,
+        budgets: List<Budget>,
+        baseCurrency: AssetCode,
+    ): Content {
+        val budgetRange = budgetRangeUseCase.range(
+            period = period,
+            startDayOfMonth = startDayOfMonth,
+            accounts = accounts.value,
+            categories = categories.value,
+            budgets = budgets,
+            baseCurrency = baseCurrency.code,
+        )
+        return Content(
+            budgets = budgetRange.budgets.map { DisplayBudget(it.budget, it.spent.sum()) }.toImmutableList(),
+            split = null,
+            range = budgetRange,
+            timeRange = budgetRangeUseCase.bounded(period, startDayOfMonth),
+        )
+    }
+
+    // What a period loads: shown all at once.
+    private class Content(
+        val budgets: ImmutableList<DisplayBudget>,
+        val split: MonthSplit?,
+        val range: BudgetRange?,
+        val timeRange: FromToTimeRange,
+    )
 
     private fun selectMonth(increment: Long) {
         val month = period.value?.month ?: return
@@ -197,7 +248,7 @@ class BudgetViewModel @Inject constructor(
         show(TimePeriod.currentMonth(startDayOfMonth = periodState.startDayOfMonth, timeProvider = timeProvider))
     }
 
-    // The month picked: its label and dates at once, its content once it's loaded.
+    // The period picked: its label and dates at once, its content once it's loaded.
     private fun show(picked: TimePeriod) {
         // Another month's content is on its way: until all of it is, what the state holds isn't whole.
         // Written before the month, as its dates are: a state with the new month is never said whole
@@ -207,9 +258,6 @@ class BudgetViewModel @Inject constructor(
         period.value = picked
         start()
     }
-
-    private suspend fun inBaseCurrency(value: PositiveValue, baseCurrency: AssetCode): Double =
-        exchangeUseCase.convert(value, to = baseCurrency).getOrNull()?.amount?.value ?: 0.0
 
     // Set as a share, what's set aside is that part of the salary.
     private fun saveBuckets(event: BudgetScreenEvent.OnSaveBuckets) = change {

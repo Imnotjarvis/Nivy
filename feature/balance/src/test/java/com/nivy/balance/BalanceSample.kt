@@ -28,9 +28,13 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.chart.chartPoints
+import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
 import com.nivy.wallet.ui.previewCategory
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import java.time.DayOfWeek
@@ -173,9 +177,11 @@ internal object BalanceSample {
         )
         MonthDetail(
             days = Days.toImmutableList(),
+            step = ChartStep.Day,
+            points = Days.toImmutableList(),
             today = Today,
             balances = balances.toImmutableList(),
-            actualDays = elapsed.size,
+            actualPoints = elapsed.size,
             sinceStart = balances[8] - StartBalance,
             lowest = lowestAhead(Days, balances, elapsed.size),
             freeToSpend = free,
@@ -187,7 +193,7 @@ internal object BalanceSample {
             ).toImmutableList(),
             comingUp = ComingUp.take(5).toImmutableList(),
             moreComingUp = ComingUp.size - 5,
-            spentByDay = spentByDay.toImmutableList(),
+            spentByPoint = spentByDay.toImmutableList(),
             plannedDays = ComingUp.filter { it.type == TransactionType.EXPENSE }.map { it.day }.toImmutableSet(),
             pace = Pace(
                 current = spentByDay.take(9).runningReduce(Double::plus).toImmutableList(),
@@ -245,6 +251,60 @@ internal object BalanceSample {
         balanceAfterPlannedPayments = Detail.balances.last(),
         detail = Detail,
     )
+
+    /**
+     * The detail of the days from [first] to [last], a range with November 9th in it, a step at a
+     * time as the screen steps it: the balance back from today's, by the purchases and the salaries
+     * since, and on by what's coming up. Nothing to spend and no budgets, as for any range.
+     */
+    fun range(first: LocalDate, last: LocalDate): MonthDetail {
+        val days = generateSequence(first) { it.plusDays(1) }.takeWhile { it <= last }.toList()
+        val step = chartStep(first..last)
+        val points = chartPoints(first..last, step)
+        val closing = points.indices.map { points.getOrNull(it + 1)?.minusDays(1) ?: last }
+        val actual = points.count { it <= Today }
+        val spends = (Past + Purchases).filter { it.day in first..Today }
+        val balances = closing.map { day ->
+            if (day < Today) {
+                val since = (day.plusDays(1)..Today)
+                val salaries = generateSequence(day.plusDays(1)) { it.plusDays(1) }
+                    .takeWhile { it <= Today }
+                    .count { it.dayOfMonth == 2 }
+                Detail.balances[8] + spends.filter { it.day in since }.sumOf { it.amount } - Income * salaries
+            } else {
+                Detail.balances[8] + ComingUp.filter { it.day in Today.plusDays(1)..day }.sumOf { it.amount }
+            }
+        }
+        val elapsed = days.filter { it <= Today }
+        return Detail.copy(
+            days = days.toImmutableList(),
+            step = step,
+            points = points.toImmutableList(),
+            balances = balances.toImmutableList(),
+            actualPoints = actual,
+            sinceStart = null,
+            lowest = lowestAhead(closing, balances, actual),
+            freeToSpend = null,
+            budgets = persistentListOf(),
+            spentByPoint = points.indices.map { index ->
+                val inPoint = spends.filter { it.day in points[index]..closing[index] }
+                if (index < actual) inPoint.sumOf { it.amount } else 0.0
+            }.toImmutableList(),
+            pace = null,
+            habits = habits(
+                spends = spends,
+                elapsed = elapsed,
+                trackedSince = null,
+                income = Income * elapsed.count { it.dayOfMonth == 2 },
+                outgoing = spends.sumOf { it.amount },
+                plannedFixed = emptyList(),
+                previous = emptyMap(),
+                edges = SizeEdgesInEuros,
+            ),
+            outlook = null,
+            unusual = null,
+        )
+    }
 
     private fun spend(
         day: Int,

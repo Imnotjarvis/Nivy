@@ -5,6 +5,10 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.budgets.range.BudgetRange
+import com.nivy.budgets.range.BudgetRangeUseCase
+import com.nivy.budgets.range.BudgetSpent
+import com.nivy.budgets.range.RangePart
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
@@ -35,9 +39,11 @@ import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
+import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.split.Bills
 import com.nivy.wallet.domain.pure.split.Investments
@@ -48,10 +54,12 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
@@ -70,6 +78,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
     private val transactionRepository = mockk<TransactionRepository>()
     private val monthSplitUseCase = mockk<MonthSplitUseCase>()
+    private val budgetRangeUseCase = mockk<BudgetRangeUseCase>()
     private var budgets = listOf<Budget>()
     private var transactions = listOf<Transaction>()
 
@@ -91,6 +100,11 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         // Each month's own split: its first day is the range's.
         coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
             split(firstArg<ClosedTimeRange>().from)
+        }
+        // All time, from the first paid transaction's day, is September and October.
+        coEvery { budgetRangeUseCase.bounded(AllTime, 1) } returns SeptemberToOctober
+        coEvery { budgetRangeUseCase.range(any(), any(), any(), any(), any(), any()) } answers {
+            sampleRange(budgets = arg(4))
         }
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,
@@ -114,6 +128,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             timeConverter = TestTimeConverter(),
             userWrites = UserWrites(mockk(relaxed = true)),
             monthSplitUseCase = monthSplitUseCase,
+            budgetRangeUseCase = budgetRangeUseCase,
         )
     }
 
@@ -402,6 +417,55 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         states.drop(states.indexOfFirst { it.period != null }).forEach { it.period shouldNotBe null }
     }
 
+    @Test
+    fun `a period that isn't a month loads its range, over its bounded dates, and no split`() {
+        budgets = listOf(budget("All"), budget("Card", accounts = listOf(card.id)))
+
+        openBudgets(BudgetScreenEvent.OnSetPeriod(AllTime)) {
+            range shouldBe sampleRange(this@BudgetViewModelTest.budgets)
+            split shouldBe null
+            timeRange shouldBe SeptemberToOctober
+            period shouldBe AllTime
+            contentPeriod shouldBe AllTime
+            // The reorder dialog lists the budgets: with what they spent over the range.
+            budgets.map { it.budget.name.value to it.spentAmount } shouldBe listOf("All" to 30.0, "Card" to 30.0)
+        }
+
+        coVerify(exactly = 1) {
+            budgetRangeUseCase.range(
+                period = AllTime,
+                startDayOfMonth = 1,
+                accounts = listOf(bank, card, dollars, offBalance),
+                categories = emptyList(),
+                budgets = budgets,
+                baseCurrency = "EUR",
+            )
+        }
+        // Only the month the tab opened on was split.
+        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a month picked again after a range loads its split, and no range`() {
+        openBudgets(BudgetScreenEvent.OnSetPeriod(AllTime), BudgetScreenEvent.OnSetPeriod(October)) {
+            range shouldBe null
+            split shouldBe split(Instant.parse("2026-10-01T00:00:00Z"))
+            period shouldBe October
+        }
+    }
+
+    @Test
+    fun `off a month, the arrows do nothing`() {
+        openBudgets(
+            BudgetScreenEvent.OnSetPeriod(AllTime),
+            BudgetScreenEvent.OnPreviousMonth,
+            BudgetScreenEvent.OnNextMonth,
+        ) {
+            period shouldBe AllTime
+            range shouldBe sampleRange(emptyList())
+        }
+    }
+
     // The transactions of the month that begins [from] come only once the returned deferred
     // completes; the other months' come at once.
     private fun holdTransactions(from: String): CompletableDeferred<Unit> {
@@ -501,6 +565,36 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+
+        val AllTime = TimePeriod(fromToRange = FromToTimeRange(from = null, to = null))
+        val SeptemberToOctober = FromToTimeRange(
+            from = Instant.parse("2026-09-01T00:00:00Z"),
+            to = Instant.parse("2026-10-31T23:59:59.999Z"),
+        )
+
+        // A range of September and October, each budget with 10 and 20 spent of it.
+        fun sampleRange(budgets: List<Budget>) = BudgetRange(
+            step = ChartStep.Month,
+            parts = persistentListOf(
+                rangePart(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 30)),
+                rangePart(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31)),
+            ),
+            whereItWent = persistentListOf(),
+            budgets = budgets.map { BudgetSpent(it, persistentListOf(10.0, 20.0)) }.toImmutableList(),
+        )
+
+        fun rangePart(first: LocalDate, last: LocalDate) = RangePart(
+            first = first,
+            last = last,
+            months = 1.0,
+            elapsed = 1.0,
+            whole = true,
+            salary = 2000.0,
+            bills = 0.0,
+            investments = 0.0,
+            setAside = 400.0,
+            spent = 300.0,
+        )
 
         val NovemberDates = November.toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange()
 

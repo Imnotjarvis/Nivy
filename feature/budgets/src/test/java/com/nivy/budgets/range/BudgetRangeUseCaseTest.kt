@@ -1,0 +1,447 @@
+package com.nivy.budgets.range
+
+import arrow.core.Some
+import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.model.AccountType
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.model.Account
+import com.nivy.data.model.AccountId
+import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
+import com.nivy.data.model.Expense
+import com.nivy.data.model.PositiveValue
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.TransactionId
+import com.nivy.data.model.TransactionMetadata
+import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.model.primitive.ColorInt
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.split.Bills
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.domain.pure.split.MonthSplit
+import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.util.UUID
+
+class BudgetRangeUseCaseTest {
+    private var transactions = listOf<Transaction>()
+    private var firstPaid: Instant? = null
+
+    private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findAllBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            transactions.filter { it.time in from..to }
+        }
+        coEvery { findFirstPaidTime() } answers { firstPaid }
+    }
+
+    // A month's split, as the settings give it: 2,000 of salary, 500 of bills, 100 invested and 400
+    // set aside a month, that many times as the month is in the range; what's spent is what was paid.
+    private val monthSplitUseCase = mockk<MonthSplitUseCase> {
+        coEvery { split(any(), any(), any(), any(), any(), any()) } answers {
+            val range = firstArg<ClosedTimeRange>()
+            val paid = secondArg<List<Transaction>>().filterIsInstance<Expense>()
+            val months = arg<Double>(5)
+            MonthSplit(
+                salary = 2_000.0 * months,
+                bills = Bills(paid = 500.0 * months, due = persistentListOf()),
+                investments = Investments(moved = 100.0 * months, planned = 0.0, accounts = persistentListOf()),
+                setAside = 400.0 * months,
+                firstDay = range.from.atOffset(ZoneOffset.UTC).toLocalDate(),
+                days = 30,
+                current = false,
+                spentByDay = persistentListOf(paid.sumOf { it.value.amount.value }),
+                chargedLaterByDay = persistentListOf(),
+                whereItWent = paid.groupBy { it.title?.value }
+                    .map { (name, spends) ->
+                        CategorySpend(name, spends.sumOf { it.value.amount.value }, colors[name])
+                    }
+                    .sortedByDescending { it.amount }
+                    .toImmutableList(),
+            )
+        }
+    }
+
+    private val useCase = BudgetRangeUseCase(
+        transactionRepository = transactionRepository,
+        monthSplitUseCase = monthSplitUseCase,
+        exchangeUseCase = mockk<ExchangeUseCase> {
+            // 1 USD = 0.5 EUR
+            coEvery { convert(any<PositiveValue>(), Eur) } answers {
+                val value = firstArg<PositiveValue>()
+                val rate = if (value.asset == Usd) 0.5 else 1.0
+                Some(PositiveValue(PositiveDouble.unsafe(value.amount.value * rate), Eur))
+            }
+        },
+        timeProvider = FixedTime,
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
+
+    @Test
+    fun `a range of whole months is a part a month, each whole, from its own transactions`() = runTest {
+        // given
+        transactions = listOf(
+            expense(30.0, "2026-09-03"),
+            expense(40.0, "2026-10-20"),
+            expense(25.0, "2026-10-21"),
+        )
+
+        // when
+        val range = range(from = "2026-09-01", to = "2026-10-31")
+
+        // then
+        range.step shouldBe ChartStep.Month
+        range.parts shouldBe listOf(
+            part("2026-09-01", "2026-09-30", months = 1.0, elapsed = 1.0, whole = true, spent = 30.0),
+            part("2026-10-01", "2026-10-31", months = 1.0, elapsed = 1.0, whole = true, spent = 65.0),
+        )
+        coVerify(exactly = 1) {
+            monthSplitUseCase.split(
+                range = closed("2026-10-01", "2026-10-31"),
+                paid = transactions.drop(1),
+                accounts = Accounts,
+                categories = emptyList(),
+                baseCurrency = "EUR",
+                months = 1.0,
+            )
+        }
+        coVerify(exactly = 1) { transactionRepository.findAllBetween(any(), any()) }
+    }
+
+    @Test
+    fun `a range cutting its first and last months has their share by days, and neither is whole`() = runTest {
+        // when: 15 of September's 30 days, and 10 of October's 31
+        val range = range(from = "2026-09-16", to = "2026-10-10")
+
+        // then
+        range.parts.map { it.first to it.last } shouldBe listOf(
+            day("2026-09-16") to day("2026-09-30"),
+            day("2026-10-01") to day("2026-10-10"),
+        )
+        range.parts.map { it.whole } shouldBe listOf(false, false)
+        range.parts[0].months shouldBe 0.5
+        range.parts[0].elapsed shouldBe 0.5
+        range.parts[0].salary shouldBe 1_000.0
+        range.parts[1].months shouldBe (10.0 / 31 plusOrMinus Tiny)
+        range.parts[1].setAside shouldBe (400.0 * 10 / 31 plusOrMinus Tiny)
+        coVerify {
+            monthSplitUseCase.split(closed("2026-09-16", "2026-09-30"), any(), any(), any(), any(), 0.5)
+        }
+    }
+
+    @Test
+    fun `the month with today in it is elapsed to today, a month to come not at all, neither whole`() = runTest {
+        // when: today is November 15th
+        val range = range(from = "2026-10-01", to = "2026-12-31")
+
+        // then
+        range.parts.map { Triple(it.months, it.elapsed, it.whole) } shouldBe listOf(
+            Triple(1.0, 1.0, true),
+            Triple(1.0, 0.5, false),
+            Triple(1.0, 0.0, false),
+        )
+    }
+
+    @Test
+    fun `the months follow the day they start on`() = runTest {
+        // when: months from the 10th, October's to November 9th
+        val range = useCase.range(
+            period = TimePeriod(fromToRange = FromToTimeRange(start("2026-10-10"), end("2026-11-09"))),
+            startDayOfMonth = 10,
+            accounts = Accounts,
+            categories = emptyList(),
+            budgets = emptyList(),
+            baseCurrency = "EUR",
+        )
+
+        // then
+        range.parts shouldBe listOf(
+            part("2026-10-10", "2026-11-09", months = 1.0, elapsed = 1.0, whole = true, spent = 0.0),
+        )
+    }
+
+    @Test(timeout = 10_000)
+    fun `all time runs from the first paid transaction's day to today's end`() = runTest {
+        // given
+        firstPaid = Instant.parse("2026-09-10T08:00:00Z")
+
+        // when
+        val range = useCase.range(TimePeriod(fromToRange = FromToTimeRange(null, null)))
+
+        // then: 21 of September's 30 days, October, and November to today, the 15th
+        range.parts.map { it.first to it.last } shouldBe listOf(
+            day("2026-09-10") to day("2026-09-30"),
+            day("2026-10-01") to day("2026-10-31"),
+            day("2026-11-01") to day("2026-11-15"),
+        )
+        range.parts[0].months shouldBe (21.0 / 30 plusOrMinus Tiny)
+        range.parts.drop(1).map { it.months } shouldBe listOf(1.0, 0.5)
+        range.parts.map { it.whole } shouldBe listOf(false, true, false)
+        useCase.bounded(TimePeriod(fromToRange = FromToTimeRange(null, null)), startDayOfMonth = 1) shouldBe
+            FromToTimeRange(start("2026-09-10"), end("2026-11-15"))
+    }
+
+    @Test(timeout = 10_000)
+    fun `all time without a transaction is today`() = runTest {
+        // when
+        val range = useCase.range(TimePeriod(fromToRange = FromToTimeRange(null, null)))
+
+        // then
+        range.parts.map { it.first to it.last } shouldBe listOf(day("2026-11-15") to day("2026-11-15"))
+    }
+
+    @Test(timeout = 10_000)
+    fun `a range with only a first day runs to today's end`() = runTest {
+        // when
+        val range = useCase.range(TimePeriod(fromToRange = FromToTimeRange(start("2026-10-01"), null)))
+
+        // then
+        range.parts.map { it.first to it.last } shouldBe listOf(
+            day("2026-10-01") to day("2026-10-31"),
+            day("2026-11-01") to day("2026-11-15"),
+        )
+    }
+
+    @Test
+    fun `more than 36 months are a part a year, each the sum of its months`() = runTest {
+        // given
+        transactions = listOf(expense(30.0, "2022-03-03"), expense(20.0, "2022-11-03"), expense(10.0, "2026-02-03"))
+
+        // when: 58 months, the last year's ten
+        val range = range(from = "2022-01-01", to = "2026-10-31")
+
+        // then
+        range.step shouldBe ChartStep.Year
+        range.parts.map { it.first to it.last } shouldBe (2022..2026).map {
+            LocalDate.of(it, 1, 1) to if (it == 2026) day("2026-10-31") else LocalDate.of(it, 12, 31)
+        }
+        range.parts[0] shouldBe part(
+            "2022-01-01", "2022-12-31", months = 12.0, elapsed = 12.0, whole = true, spent = 50.0,
+        )
+        range.parts[4].months shouldBe 10.0
+        range.parts[4].whole shouldBe false
+        range.parts[4].salary shouldBe 20_000.0
+        range.parts[4].spent shouldBe 10.0
+    }
+
+    @Test
+    fun `36 months stay a part a month`() = runTest {
+        // when
+        val range = range(from = "2023-11-01", to = "2026-10-31")
+
+        // then
+        range.step shouldBe ChartStep.Month
+        range.parts.size shouldBe 36
+    }
+
+    @Test
+    fun `a year is whole only with all twelve of its months, each whole`() {
+        // given: 2023 cut in March, 2024 whole, 2025 with a month still running
+        val months = monthsOf("2023-03-15", "2025-12-31").map { (first, last) ->
+            RangeMonth(
+                firstDay = first.withDayOfMonth(1),
+                part = RangePart(
+                    first = first,
+                    last = last,
+                    months = 1.0,
+                    elapsed = if (first.year == 2025 && first.monthValue == 12) 0.5 else 1.0,
+                    whole = !(first.year == 2023 && first.monthValue == 3) &&
+                        !(first.year == 2025 && first.monthValue == 12),
+                    salary = 2_000.0,
+                    bills = 500.0,
+                    investments = 100.0,
+                    setAside = 400.0,
+                    spent = 800.0,
+                ),
+                budgets = listOf(10.0, 1.0),
+            )
+        }
+
+        // when
+        val years = byYear(months)
+
+        // then
+        years.map { it.part.whole } shouldBe listOf(false, true, false)
+        years.map { it.part.months } shouldBe listOf(10.0, 12.0, 12.0)
+        years.map { it.part.elapsed } shouldBe listOf(10.0, 12.0, 11.5)
+        years.map { it.part.first to it.part.last } shouldBe listOf(
+            day("2023-03-15") to day("2023-12-31"),
+            day("2024-01-01") to day("2024-12-31"),
+            day("2025-01-01") to day("2025-12-31"),
+        )
+        years[1].part.salary shouldBe 24_000.0
+        years[1].part.spent shouldBe 9_600.0
+        years[1].budgets shouldBe listOf(120.0, 12.0)
+    }
+
+    @Test
+    fun `where it went is added up by name across the parts, most first, colors kept`() = runTest {
+        // given
+        transactions = listOf(
+            expense(30.0, "2026-09-03", title = "Groceries"),
+            expense(50.0, "2026-09-04", title = "Leisure"),
+            expense(40.0, "2026-10-20", title = "Groceries"),
+            expense(5.0, "2026-10-21", title = null),
+        )
+
+        // when
+        val range = range(from = "2026-09-01", to = "2026-10-31")
+
+        // then
+        range.whereItWent shouldBe listOf(
+            CategorySpend("Groceries", 70.0, colors["Groceries"]),
+            CategorySpend("Leisure", 50.0, colors["Leisure"]),
+            CategorySpend(null, 5.0, null),
+        )
+    }
+
+    @Test
+    fun `each budget has what each part spent of it, in the base currency, in the budgets' order`() = runTest {
+        // given
+        val all = budget("All")
+        val dollars = budget("Dollars", accounts = listOf(DollarsAccount.id))
+        transactions = listOf(
+            expense(30.0, "2026-09-03"),
+            expense(10.0, "2026-09-04", account = DollarsAccount),
+            expense(40.0, "2026-10-20"),
+        )
+
+        // when
+        val range = useCase.range(
+            period = TimePeriod(fromToRange = FromToTimeRange(start("2026-09-01"), end("2026-10-31"))),
+            startDayOfMonth = 1,
+            accounts = Accounts,
+            categories = emptyList(),
+            budgets = listOf(all, dollars),
+            baseCurrency = "EUR",
+        )
+
+        // then
+        range.budgets shouldBe listOf(
+            BudgetSpent(all, persistentListOf(35.0, 40.0)),
+            BudgetSpent(dollars, persistentListOf(5.0, 0.0)),
+        )
+    }
+
+    private suspend fun range(from: String, to: String) =
+        useCase.range(TimePeriod(fromToRange = FromToTimeRange(start(from), end(to))))
+
+    private suspend fun BudgetRangeUseCase.range(period: TimePeriod) = range(
+        period = period,
+        startDayOfMonth = 1,
+        accounts = Accounts,
+        categories = emptyList(),
+        budgets = emptyList(),
+        baseCurrency = "EUR",
+    )
+
+    private companion object {
+        const val Tiny = 1e-9
+
+        val Eur = AssetCode.unsafe("EUR")
+        val Usd = AssetCode.unsafe("USD")
+
+        /** November 15, 2026, noon, in UTC. */
+        val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+
+        val Bank = account("Bank", Eur)
+        val DollarsAccount = account("Dollars", Usd)
+        val Accounts = listOf(Bank, DollarsAccount)
+
+        val colors = mapOf("Groceries" to ColorInt(1), "Leisure" to ColorInt(2))
+
+        val Metadata = TransactionMetadata(
+            recurringRuleId = null,
+            paidForDateTime = null,
+            loanRecordId = null,
+            purchaseDateTime = null,
+        )
+
+        fun day(date: String): LocalDate = LocalDate.parse(date)
+
+        fun start(date: String): Instant = day(date).atStartOfDay().toInstant(ZoneOffset.UTC)
+
+        fun end(date: String): Instant = day(date).atTime(LocalTime.MAX).toInstant(ZoneOffset.UTC)
+
+        fun closed(from: String, to: String) = ClosedTimeRange(start(from), end(to))
+
+        // Each month's first and last day from [from] to [to], the first and last cut by them.
+        fun monthsOf(from: String, to: String): List<Pair<LocalDate, LocalDate>> =
+            generateSequence(day(from).withDayOfMonth(1)) { it.plusMonths(1) }
+                .takeWhile { it <= day(to) }
+                .map { maxOf(it, day(from)) to minOf(it.withDayOfMonth(it.lengthOfMonth()), day(to)) }
+                .toList()
+
+        // A part of the sample split: its amounts are the settings' a month, that many times.
+        fun part(first: String, last: String, months: Double, elapsed: Double, whole: Boolean, spent: Double) =
+            RangePart(
+                first = day(first),
+                last = day(last),
+                months = months,
+                elapsed = elapsed,
+                whole = whole,
+                salary = 2_000.0 * months,
+                bills = 500.0 * months,
+                investments = 100.0 * months,
+                setAside = 400.0 * months,
+                spent = spent,
+            )
+
+        fun expense(amount: Double, date: String, title: String? = null, account: Account = Bank) = Expense(
+            id = TransactionId(UUID.randomUUID()),
+            title = title?.let(NotBlankTrimmedString::unsafe),
+            description = null,
+            category = null,
+            time = start(date).plusSeconds(9 * 3600L),
+            settled = true,
+            metadata = Metadata,
+            value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
+            account = account.id,
+        )
+
+        fun budget(name: String, accounts: List<AccountId> = emptyList()) = Budget(
+            id = BudgetId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe(name),
+            amount = PositiveDouble.unsafe(300.0),
+            categories = emptyList(),
+            accounts = accounts,
+            orderNum = 0.0,
+        )
+
+        fun account(name: String, asset: AssetCode) = Account(
+            id = AccountId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe(name),
+            asset = asset,
+            color = ColorInt(0),
+            icon = null,
+            includeInBalance = true,
+            type = AccountType.BANK,
+            archived = false,
+            orderNum = 0.0,
+        )
+    }
+}

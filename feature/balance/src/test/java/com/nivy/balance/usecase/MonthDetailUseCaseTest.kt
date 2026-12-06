@@ -39,13 +39,16 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -157,7 +160,7 @@ class MonthDetailUseCaseTest {
         // then
         detail.days.size shouldBe 30
         detail.today shouldBe LocalDate.of(2026, 11, 9)
-        detail.actualDays shouldBe 9
+        detail.actualPoints shouldBe 9
         detail.balances[1] shouldBe (9_750.0 plusOrMinus Cent)
         detail.balances[8] shouldBe (10_949.70 plusOrMinus Cent)
         // The fine overdue and the gym on the 10th, the refund on the 20th, the card's bill on the 25th.
@@ -317,7 +320,7 @@ class MonthDetailUseCaseTest {
         val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
 
         // then
-        detail.spentByDay[8] shouldBe (20.0 plusOrMinus Cent)
+        detail.spentByPoint[8] shouldBe (20.0 plusOrMinus Cent)
         detail.habits!!.byWeekday[DayOfWeek.SATURDAY.ordinal] shouldBe (20.0 plusOrMinus Cent)
         detail.habits.timeOfDay!![Evening] shouldBe (20.0 / 150.30 plusOrMinus Cent)
     }
@@ -403,7 +406,7 @@ class MonthDetailUseCaseTest {
         // then
         detail.days.size shouldBe 31
         detail.today.shouldBeNull()
-        detail.actualDays shouldBe 31
+        detail.actualPoints shouldBe 31
         detail.balances.last() shouldBe (9_750.0 plusOrMinus Cent)
         detail.sinceStart.shouldBeNull()
         detail.lowest.shouldBeNull()
@@ -423,7 +426,7 @@ class MonthDetailUseCaseTest {
         val detail = useCase.detail(December, startDayOfMonth = 1, baseCurrency = "EUR")
 
         // then
-        detail.actualDays shouldBe 0
+        detail.actualPoints shouldBe 0
         detail.today.shouldBeNull()
         // All that's due from November's start has gone by then.
         detail.balances.first() shouldBe (10_449.70 plusOrMinus Cent)
@@ -525,6 +528,89 @@ class MonthDetailUseCaseTest {
         coVerify(exactly = 1) { transactionRepository.findAllBetween(any(), any()) }
     }
 
+    @Test
+    fun `a range of four months steps by month, each point's balance and spending as of its last day`() = runTest {
+        // when: September to December
+        val detail = useCase.detail(range(from = start(9, 1), to = end(12, 31)), 1, "EUR")
+
+        // then
+        detail.days.size shouldBe 122
+        detail.step shouldBe ChartStep.Month
+        detail.points shouldBe (9..12).map { LocalDate.of(2026, it, 1) }
+        detail.today shouldBe LocalDate.of(2026, 11, 9)
+        detail.actualPoints shouldBe 3
+        // Nothing paid in September; the sofa and the groceries in October; November's to today, then
+        // all that's due by December's end.
+        detail.balances[0] shouldBe (10_000.0 plusOrMinus Cent)
+        detail.balances[1] shouldBe (9_750.0 plusOrMinus Cent)
+        detail.balances[2] shouldBe (10_949.70 plusOrMinus Cent)
+        detail.balances[3] shouldBe (10_449.70 plusOrMinus Cent)
+        detail.spentByPoint.size shouldBe 4
+        detail.spentByPoint[0] shouldBe (0.0 plusOrMinus Cent)
+        detail.spentByPoint[1] shouldBe (250.0 plusOrMinus Cent)
+        detail.spentByPoint[2] shouldBe (150.30 plusOrMinus Cent)
+        detail.spentByPoint[3] shouldBe (0.0 plusOrMinus Cent)
+        detail.sinceStart!! shouldBe (949.70 plusOrMinus Cent)
+        detail.lowest!!.day shouldBe LocalDate.of(2026, 12, 31)
+        // A balance a point, and the one before the range for how it moved since.
+        coVerify(atMost = 5) { walletBalanceUseCase.balance(any(), any()) }
+    }
+
+    @Test(timeout = 20_000)
+    fun `all time starts on the first paid transaction's day, and a range without an end ends today`() = runTest {
+        // when: all time, as the period picker sets it; from October 15th on; up to November's end
+        val allTime = useCase.detail(range(from = null, to = FixedTime.utcNow().plusSeconds(Day)), 1, "EUR")
+        val fromOnly = useCase.detail(range(from = start(10, 15), to = null), 1, "EUR")
+        val toOnly = useCase.detail(range(from = null, to = end(11, 30)), 1, "EUR")
+
+        // then
+        allTime.days.first() shouldBe LocalDate.of(2026, 10, 2)
+        allTime.days.last() shouldBe LocalDate.of(2026, 11, 10)
+        fromOnly.days.first() shouldBe LocalDate.of(2026, 10, 15)
+        fromOnly.days.last() shouldBe LocalDate.of(2026, 11, 9)
+        toOnly.days.first() shouldBe LocalDate.of(2026, 10, 2)
+        toOnly.days.last() shouldBe LocalDate.of(2026, 11, 30)
+        toOnly.step shouldBe ChartStep.Day
+    }
+
+    @Test
+    fun `a range with today in it has nothing to spend, asks for no salary and lists no budgets`() = runTest {
+        // given a salary, and the total budget
+        salary = 2_000.0
+        val range = range(from = start(11, 1), to = end(12, 31))
+
+        // when
+        val detail = useCase.detail(range, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then
+        detail.today shouldBe LocalDate.of(2026, 11, 9)
+        detail.freeToSpend.shouldBeNull()
+        detail.needsSalary shouldBe false
+        detail.budgets shouldBe emptyList()
+
+        // and without a salary either
+        salary = 0.0
+        useCase.detail(range, startDayOfMonth = 1, baseCurrency = "EUR").needsSalary shouldBe false
+    }
+
+    @Test
+    fun `a range up to three months goes day by day with its outlook, a longer one has none`() = runTest {
+        // when: October to December, and October to January
+        val threeMonths = useCase.detail(range(from = start(10, 1), to = end(12, 31)), 1, "EUR")
+        val january = LocalDate.of(2027, 2, 1).atStartOfDay().toInstant(ZoneOffset.UTC).minusNanos(1)
+        val fourMonths = useCase.detail(range(from = start(10, 1), to = january), 1, "EUR")
+
+        // then
+        threeMonths.step shouldBe ChartStep.Day
+        threeMonths.points shouldBe threeMonths.days
+        threeMonths.balances.size shouldBe 92
+        threeMonths.actualPoints shouldBe 40
+        threeMonths.outlook.shouldNotBeNull()
+        fourMonths.step shouldBe ChartStep.Month
+        fourMonths.points.size shouldBe 4
+        fourMonths.outlook.shouldBeNull()
+    }
+
     private companion object {
         const val Cent = 0.01
         const val Evening = 2
@@ -535,6 +621,14 @@ class MonthDetailUseCaseTest {
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
+        const val Day = 24 * 60 * 60L
+
+        fun range(from: Instant?, to: Instant?) = TimePeriod(fromToRange = FromToTimeRange(from, to))
+
+        fun start(month: Int, day: Int): Instant =
+            LocalDate.of(2026, month, day).atStartOfDay().toInstant(ZoneOffset.UTC)
+
+        fun end(month: Int, day: Int): Instant = start(month, day).plusSeconds(Day).minusNanos(1)
 
         val Bank = account("Main Bank", n = 1)
         val Card = account("Credit card", n = 2, type = AccountType.CREDIT_CARD)

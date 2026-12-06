@@ -62,8 +62,8 @@ class SplitRulesTest {
         split.bills.paid shouldBe 400.0
         split.whereItWent shouldBe listOf(
             CategorySpend(null, 20.0),
-            CategorySpend("Groceries", 10.0),
-            CategorySpend("Leisure", 5.0),
+            CategorySpend("Groceries", 10.0, Groceries.color),
+            CategorySpend("Leisure", 5.0, Leisure.color),
         )
     }
 
@@ -302,7 +302,24 @@ class SplitRulesTest {
         )
 
         // then
-        split.whereItWent shouldBe listOf(CategorySpend("Leisure", 99.0), CategorySpend("Groceries", 10.0))
+        split.whereItWent shouldBe listOf(
+            CategorySpend("Leisure", 99.0, Leisure.color),
+            CategorySpend("Groceries", 10.0, Groceries.color),
+        )
+    }
+
+    @Test
+    fun `where it went keeps each category's color, and none for what has no category`() {
+        // when
+        val split = split(
+            paid = listOf(
+                chosen(day = 2, amount = 10.0, category = Groceries),
+                chosen(day = 4, amount = 20.0, category = null),
+            ),
+        )
+
+        // then
+        split.whereItWent.map { it.color } shouldBe listOf(null, Groceries.color)
     }
 
     @Test
@@ -336,7 +353,7 @@ class SplitRulesTest {
         split.spentByDay.shouldBeEmpty()
         split.chargedLaterByDay shouldBe List(30) { if (it == 2) 10.0 else 0.0 }
         split.spent shouldBe 10.0
-        split.whereItWent shouldBe listOf(CategorySpend("Groceries", 10.0))
+        split.whereItWent shouldBe listOf(CategorySpend("Groceries", 10.0, Groceries.color))
         split.daysLeft shouldBe 30
         split.left shouldBe split.free - 10.0
     }

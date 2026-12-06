@@ -3,6 +3,7 @@ package com.nivy.budgets.buckets
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,7 +37,7 @@ import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
-import com.nivy.design.system.colors.minimalTone
+import com.nivy.design.system.colors.toComposeColor
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.split.MonthSplit
@@ -49,8 +50,7 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.ui.component.ShareRow
-import com.nivy.wallet.ui.component.ShareRows
+import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.chartLine
@@ -115,11 +115,11 @@ internal fun SetUpBucketsPanel(onSetUp: () -> Unit) {
 }
 
 /**
- * A bucket's color, the same wherever it's drawn; in minimal colors a grey by its place, as the
- * parts of the month's split bars are.
+ * A bucket's color, the same wherever it's drawn; in minimal colors a grey of its own, four of
+ * them, as a range's bars stack all four: the spending money the theme's text color, as a hue is.
  */
 internal fun bucketColor(bucket: Bucket): Color = if (ColorMode.minimal) {
-    minimalTone(bucket.ordinal)
+    (if (ColorMode.dark) BucketTonesDark else BucketTonesLight)[bucket.ordinal]
 } else {
     when (bucket) {
         Bucket.Bills -> Blue
@@ -359,54 +359,17 @@ private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): Strin
 
 // A step of the split: the bucket's name beside its amount, its note beside its share of the
 // salary, and under them its part of the salary on a track, starting where the buckets before it
-// end. Each pair has a line of its own: on a narrow phone a long name and an amount in the
-// thousands both keep their room.
+// end.
 @Composable
 private fun Step(step: SplitStep, note: String, currency: String) {
     val color = bucketColor(step.bucket)
-    Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(StepDot)
-                .background(color, MaterialTheme.shapes.extraSmall)
-        )
-        Spacer(Modifier.width(StepDotGap))
-        Text(
-            modifier = Modifier.weight(1f),
-            text = bucketName(step.bucket),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
-            maxLines = 1,
-            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-        )
-    }
-    // Under the name, past the dot.
-    Row(modifier = Modifier.padding(start = 8.dp + StepDot + StepDotGap, end = 8.dp)) {
-        Text(
-            modifier = Modifier
-                .weight(1f)
-                .alignByBaseline(),
-            text = note,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelSmall.copy(color = Gray),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            modifier = Modifier.alignByBaseline(),
-            text = percent(step.share),
-            maxLines = 1,
-            style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Bold),
-        )
-    }
+    PairRow(
+        dot = color,
+        title = bucketName(step.bucket),
+        value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
+        note = note,
+        trailing = percent(step.share),
+    )
     Spacer(Modifier.height(8.dp))
     val track = MaterialTheme.colorScheme.surface
     Canvas(
@@ -453,24 +416,112 @@ private fun WhereItWentPanel(split: MonthSplit, currency: String) {
         title = stringResource(R.string.buckets_where_it_went),
         legend = { LegendText(stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency))) },
     ) {
-        ShareRows(
-            rows = whereItWent(split).map { row ->
-                ShareRow(
-                    label = when {
-                        row.rest -> stringResource(R.string.buckets_other)
-                        else -> row.name ?: stringResource(R.string.unspecified)
-                    },
-                    note = amountAndCode(row.amount, currency),
-                    share = row.share,
-                )
-            },
-            color = bucketColor(Bucket.SpendingMoney),
-        )
+        WhereItWentRows(whereItWent(split), currency)
     }
 }
 
+/**
+ * Where what was spent went: one bar split by category, then a row a category, its dot in the
+ * category's color, grey for the rest of them and for what has none. Over a range, each with what
+ * it comes to a month.
+ */
+@Composable
+internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
+    SplitBar(rows.map { it.amount to spendColor(it) })
+    Spacer(Modifier.height(16.dp))
+    InfoRows(rows) { row ->
+        val title = when {
+            row.rest -> stringResource(R.string.buckets_other)
+            else -> row.name ?: stringResource(R.string.unspecified)
+        }
+        val aMonth = row.aMonth
+        if (aMonth != null) {
+            PairRow(
+                dot = spendColor(row),
+                title = title,
+                value = amountAndCode(row.amount, currency),
+                note = stringResource(R.string.buckets_a_month, amountAndCode(aMonth, currency)),
+                trailing = percent(row.share),
+            )
+        } else {
+            InfoRow(
+                dot = spendColor(row),
+                title = title,
+                value = amountAndCode(row.amount, currency),
+                trailing = percent(row.share),
+            )
+        }
+    }
+}
+
+/**
+ * A row in a panel as a step of the split is, without its track: a [dot], the [title] beside its
+ * [value], and under them the [note] beside the [trailing] share. Each pair has a line of its own,
+ * so that on a narrow phone a long name, a note and an amount in the thousands all keep their room.
+ */
+@Composable
+internal fun PairRow(dot: Color, title: String, value: String, note: String? = null, trailing: String? = null) {
+    Column {
+        Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(StepDot)
+                    .background(dot, MaterialTheme.shapes.extraSmall)
+            )
+            Spacer(Modifier.width(StepDotGap))
+            Text(
+                modifier = Modifier.weight(1f),
+                text = title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                ),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = value,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+            )
+        }
+        if (note != null || trailing != null) {
+            // Under the name, past the dot.
+            Row(modifier = Modifier.padding(start = 8.dp + StepDot + StepDotGap, end = 8.dp)) {
+                Text(
+                    modifier = Modifier
+                        .weight(1f)
+                        .alignByBaseline(),
+                    text = note.orEmpty(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall.copy(color = Gray),
+                )
+                if (trailing != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        modifier = Modifier.alignByBaseline(),
+                        text = trailing,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        }
+    }
+}
+
+// A category's color as the app shows it, its grey in minimal colors.
+private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor() ?: Gray
+
 private const val EdgeRoom = 0.12f
 private val Dash = 4.dp
+
+// The buckets' greys in minimal colors, each at 3:1 or more against the panels' grey, as the
+// minimal tones are, but four of them.
+private val BucketTonesLight = listOf(Color(0xFF3F3F44), Color(0xFF636368), Color(0xFF86868B), Color(0xFF000000))
+private val BucketTonesDark = listOf(Color(0xFFC6C6C6), Color(0xFF9E9E9E), Color(0xFF7A7A7A), Color(0xFFFFFFFF))
 
 // A step's dot and its distance from the name, as a row's in a panel.
 private val StepDot = 10.dp

@@ -11,6 +11,8 @@ import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.utils.format
 import java.text.DecimalFormat
@@ -28,6 +30,21 @@ import kotlin.math.roundToInt
 @ReadOnlyComposable
 fun dayLabel(day: LocalDate): String = with(LocalTimeFormatter.current) {
     day.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+}
+
+/**
+ * A chart's point by its [step]: a day's date; a month's short name, with its year when the chart
+ * [spansYears]; a year.
+ */
+@Composable
+@ReadOnlyComposable
+fun pointLabel(point: LocalDate, step: ChartStep, spansYears: Boolean): String = when (step) {
+    ChartStep.Day -> dayLabel(point)
+    ChartStep.Month -> {
+        val name = Month.fromMonthValue(point.monthValue).displayName().take(ShortMonth)
+        if (spansYears) stringResource(R.string.trends_month_year, name, point.year) else name
+    }
+    ChartStep.Year -> "${point.year}"
 }
 
 /** A weekday's name in the app's language, read from the composition so a change of language redraws it. */
@@ -62,3 +79,4 @@ fun pressureName(pressure: Pressure): String = stringResource(
 
 private const val ApproxFrom = 100.0
 private const val ApproxStep = 10.0
+private const val ShortMonth = 3

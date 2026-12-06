@@ -5,6 +5,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import kotlinx.collections.immutable.ImmutableList
@@ -15,17 +16,23 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 
 /**
- * The net worth screen's month in detail, amounts in the base currency: its balance day by day,
- * what's still to come, where the money went and how, and what's owned and owed now.
+ * The net worth screen's period in detail, amounts in the base currency: its balance a [step] at a
+ * time, what's still to come, where the money went and how, and what's owned and owed now.
  */
 @Immutable
 data class MonthDetail(
     val days: ImmutableList<LocalDate>,
+    // A day, a month or a year, as long as the period is, as the account page's chart steps.
+    val step: ChartStep,
+    // Each point's first day: with day steps, the [days]. A point closes the day before the next
+    // one, or on the period's last day.
+    val points: ImmutableList<LocalDate>,
     // Today, when it's one of [days].
     val today: LocalDate?,
-    // Each day's closing balance: as it was for the first [actualDays], as planned after.
+    // Each point's closing balance: as it was for the first [actualPoints], as planned after.
     val balances: ImmutableList<Double>,
-    val actualDays: Int,
+    // The points begun by today, or all of them once the period is over.
+    val actualPoints: Int,
     // How the balance moved since the month began, while it's the current month.
     val sinceStart: Double?,
     // The lowest balance planned ahead, when it's below today's.
@@ -37,8 +44,8 @@ data class MonthDetail(
     val budgets: ImmutableList<BudgetMonth> = persistentListOf(),
     val comingUp: ImmutableList<Upcoming>,
     val moreComingUp: Int,
-    // What was spent each of [days], none on the days still to come.
-    val spentByDay: ImmutableList<Double>,
+    // What was spent in each of the [points], none in those still to come.
+    val spentByPoint: ImmutableList<Double>,
     // The days ahead with an expense planned.
     val plannedDays: ImmutableSet<LocalDate>,
     val pace: Pace?,
@@ -50,18 +57,26 @@ data class MonthDetail(
     // What stands out in the month so far.
     val unusual: Unusual? = null,
 ) {
+    /** The point today is in, when it's one of [days]. */
+    val todayPoint: Int? get() = today?.let { day -> points.indexOfLast { it <= day } }?.takeIf { it >= 0 }
+
+    /** The last day of the point at [index]: the day before the next one, or the period's last. */
+    fun closingDay(index: Int): LocalDate = points.getOrNull(index + 1)?.minusDays(1) ?: days.last()
+
     companion object {
         val Empty = MonthDetail(
             days = persistentListOf(),
+            step = ChartStep.Day,
+            points = persistentListOf(),
             today = null,
             balances = persistentListOf(),
-            actualDays = 0,
+            actualPoints = 0,
             sinceStart = null,
             lowest = null,
             freeToSpend = null,
             comingUp = persistentListOf(),
             moreComingUp = 0,
-            spentByDay = persistentListOf(),
+            spentByPoint = persistentListOf(),
             plannedDays = persistentSetOf(),
             pace = null,
             habits = null,

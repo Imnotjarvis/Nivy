@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import java.time.LocalDate
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 // The small pieces the stats screens draw their panels with: axis labels, bars, shares, rows and
@@ -59,12 +62,17 @@ fun LegendText(text: String, modifier: Modifier = Modifier) {
     Text(modifier = modifier, text = text, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
 }
 
-/** Labels under a chart, each centered on its place across it, from 0 to 1, and kept inside it. */
+/**
+ * Labels under a chart, each centered on its place across it, from 0 to 1, and kept inside it. The
+ * [optional] ones, by index, are left out where they'd meet a label that stays: as a "Today"
+ * between a chart's ends.
+ */
 @Composable
 fun AxisLabels(
     labels: List<Pair<Float, String>>,
     modifier: Modifier = Modifier,
     selectedIndex: Int? = null,
+    optional: Set<Int> = emptySet(),
 ) {
     Layout(
         modifier = modifier
@@ -85,18 +93,65 @@ fun AxisLabels(
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(Constraints()) }
         val width = constraints.maxWidth
+        val lefts = placeables.mapIndexed { index, placeable ->
+            (labels[index].first * width - placeable.width / 2f).roundToInt()
+                .coerceIn(0, (width - placeable.width).coerceAtLeast(0))
+        }
+        val spans = placeables.mapIndexed { index, placeable -> lefts[index]..lefts[index] + placeable.width }
+        val gap = LabelsGap.roundToPx()
         layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
             placeables.forEachIndexed { index, placeable ->
-                val x = (labels[index].first * width - placeable.width / 2f).roundToInt()
-                placeable.place(x.coerceIn(0, (width - placeable.width).coerceAtLeast(0)), 0)
+                if (!leftOut(index, spans, optional, gap)) placeable.place(lefts[index], 0)
             }
         }
     }
 }
 
+/**
+ * Whether the label at [index], one of the [optional], is left out: it would come nearer than [gap]
+ * to a label that stays. [spans] are the labels' edges across the chart, left to right.
+ */
+internal fun leftOut(index: Int, spans: List<IntRange>, optional: Set<Int>, gap: Int): Boolean =
+    index in optional && spans.indices.any { other ->
+        other !in optional &&
+            spans[index].first < spans[other].last + gap &&
+            spans[other].first < spans[index].last + gap
+    }
+
 /** [labels] centered on equal slots across a chart, as its bars are. */
 fun evenly(labels: List<String>): List<Pair<Float, String>> =
     labels.mapIndexed { index, label -> (index + SlotMiddle) / labels.size to label }
+
+/** What a label under the bars shows of its point: the day's number, its date, the month's name, the year. */
+enum class BarLabel { DayNumber, Date, MonthName, Year }
+
+/**
+ * The labels under a bar for each of the [points], each its point's index and what it shows, so
+ * that they never meet: a calendar month's days a week apart and its last; other days, the first
+ * and the last, and each 1st of a month clear of both; up to a year of months, at most six names;
+ * more, the year at each January; years, at most six.
+ */
+fun barLabels(points: List<LocalDate>, step: ChartStep): List<Pair<Int, BarLabel>> {
+    if (points.isEmpty()) return emptyList()
+    val last = points.lastIndex
+    fun every(label: BarLabel) = (0..last step ceil(points.size / MaxLabels.toDouble()).toInt()).map { it to label }
+    return when {
+        step == ChartStep.Day && points.first().dayOfMonth == 1 && points.first().month == points.last().month ->
+            ((0..last step DaysInWeek).filter { last - it >= DaysInWeek / 2 } + last).map { it to BarLabel.DayNumber }
+
+        step == ChartStep.Day -> {
+            val firsts = (1 until last).filter { index ->
+                val at = (index + SlotMiddle) / points.size
+                points[index].dayOfMonth == 1 && at > DateEdgeRoom && at < 1 - DateEdgeRoom
+            }
+            (listOf(0) + firsts + last).distinct().map { it to BarLabel.Date }
+        }
+
+        step == ChartStep.Month && points.size <= MonthsInYear -> every(BarLabel.MonthName)
+        step == ChartStep.Month -> points.indices.filter { points[it].monthValue == 1 }.map { it to BarLabel.Year }
+        else -> every(BarLabel.Year)
+    }
+}
 
 /**
  * A bar for each of [values] over its label; [notes], when given, under the labels. The
@@ -427,7 +482,16 @@ fun percent(share: Double): String = "${(share * Hundred).roundToInt()}%"
 
 private const val SlotMiddle = 0.5f
 private const val Hundred = 100
+private const val MaxLabels = 6
+private const val MonthsInYear = 12
+private const val DaysInWeek = 7
+
+// A date between the first and the last, kept inside the chart, meets neither nearer than this.
+private const val DateEdgeRoom = 0.25f
 private const val BarFraction = 0.5f
+
+// Two labels under a chart come no nearer than this.
+private val LabelsGap = 4.dp
 private const val EmptyAlpha = 0.25f
 private val SlotRadius = 8.dp
 private val BarRadius = 6.dp

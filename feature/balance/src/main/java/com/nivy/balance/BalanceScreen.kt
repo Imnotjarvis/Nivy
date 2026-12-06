@@ -234,7 +234,7 @@ private fun MonthContent(
         )
 
         state.detail?.let { detail ->
-            MonthSections(detail = detail, currency = state.baseCurrencyCode, month = state.period.month)
+            MonthSections(detail = detail, currency = state.baseCurrencyCode, period = state.period)
         }
     }
 }
