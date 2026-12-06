@@ -83,6 +83,19 @@ interface TransactionDao {
         endDate: Instant
     ): List<TransactionEntity>
 
+    // The transfers made in a period: one paid with a card by when it was made, its date being when the
+    // card charges it. A planned one has neither until it's paid.
+    @Query(
+        "SELECT * FROM transactions " +
+            "WHERE type = 'TRANSFER' " +
+            "AND COALESCE(purchaseDateTime, dateTime) BETWEEN :startDate AND :endDate " +
+            "ORDER BY dateTime DESC"
+    )
+    suspend fun findAllTransfersMadeBetween(
+        startDate: Instant,
+        endDate: Instant
+    ): List<TransactionEntity>
+
     /**
      * What [accountId]'s transactions dated from [startDate] to [endDate] add up to, summed here rather
      * than read one by one: its incomes in, its expenses and its transfers to other accounts out, the

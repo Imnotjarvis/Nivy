@@ -97,6 +97,13 @@ class MonthDetailUseCaseTest {
             transactions.filter { !it.settled && it.time in from..to }
         }
         coEvery { findFirstPaidTime() } answers { transactions.filter { it.settled }.minOfOrNull { it.time } }
+        // The paid transfers by the day they were made: one paid by card is dated when it's charged.
+        coEvery { findAllTransfersMadeBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            transactions.filter {
+                it is Transfer && it.settled && (it.metadata.purchaseDateTime ?: it.time) in from..to
+            }
+        }
     }
 
     // The wallet's balance is 10,000 euros before any of these, plus what was paid by then in

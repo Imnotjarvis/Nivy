@@ -84,6 +84,11 @@ class MonthSplitUseCaseTest {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             due.filter { it.time in from..to }
         }
+        // The paid transfers by the day they were made: one paid by card is dated when it's charged.
+        coEvery { findAllTransfersMadeBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            paid.filter { it is Transfer && it.settled && (it.metadata.purchaseDateTime ?: it.time) in from..to }
+        }
     }
 
     private val appPreferences = mockk<AppPreferences> {
@@ -154,6 +159,23 @@ class MonthSplitUseCaseTest {
         december.spent shouldBe 80.0
         december.left shouldBe (december.free - 80.0 plusOrMinus Cent)
     }
+
+    @Test
+    fun `a transfer into investments paid by card counts in the month it was made, not the one it's charged in`() =
+        runTest {
+            // given made by card on November 28th and charged on December 15th, and one made on
+            // October 30th and charged on November 10th
+            paid += transfer(day = 15, month = 12, from = MainBank, to = Broker, amount = 200.0, made = at(28))
+            paid += transfer(day = 10, from = MainBank, to = Broker, amount = 150.0, made = at(30, month = 10))
+
+            // when
+            val november = split()
+            val december = split(range = December)
+
+            // then: November's 300 and the 200 made in it
+            november.investments.moved shouldBe 500.0
+            december.investments.moved shouldBe 0.0
+        }
 
     @Test
     fun `before a salary and an amount set aside are set, both are 0`() = runTest {
@@ -330,14 +352,17 @@ class MonthSplitUseCaseTest {
             amount: Double,
             received: Double = amount,
             paid: Boolean = true,
+            month: Int = 11,
+            // When it was made by card, when it's dated the day the card charges it.
+            made: Instant? = null,
         ): Transaction = Transfer(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
             category = null,
-            time = at(day),
+            time = at(day, month),
             settled = paid,
-            metadata = Metadata,
+            metadata = Metadata.copy(purchaseDateTime = made),
             fromAccount = from.id,
             fromValue = PositiveValue(PositiveDouble.unsafe(amount), from.asset),
             toAccount = to.id,
