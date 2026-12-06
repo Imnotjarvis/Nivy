@@ -291,6 +291,8 @@
     <string name="month_left_amount">%1$s %2$s left</string>
     <string name="month_budget_over">%1$s %2$s over</string>
     <string name="month_day_by_day">Day by day</string>
+    <string name="month_month_by_month">Month by month</string>
+    <string name="month_year_by_year">Year by year</string>
     <string name="month_balance">Balance</string>
     <string name="month_planned">Planned</string>
     <string name="month_lowest_point">Lowest point: %1$s %2$s on %3$s</string>
@@ -300,7 +302,10 @@
         <item quantity="other">%d payments</item>
     </plurals>
     <string name="month_more_coming_up">and %d more this month</string>
+    <string name="month_more_coming_up_by">and %1$d more by %2$s</string>
     <string name="month_spent_each_day">Spent each day</string>
+    <string name="month_spent_each_month">Spent each month</string>
+    <string name="month_spent_each_year">Spent each year</string>
     <string name="month_spent">Spent</string>
     <string name="month_average_short">avg %1$s</string>
     <string name="month_compared_with">Compared with %1$s</string>
@@ -318,6 +323,7 @@
     </plurals>
     <string name="month_saved">Saved</string>
     <string name="month_of_income">of this month\'s income</string>
+    <string name="month_of_what_came_in">of what came in</string>
     <string name="month_biggest_expense">Biggest expense</string>
     <string name="month_purchases">Purchases</string>
     <string name="month_a_day">%1$s a day</string>

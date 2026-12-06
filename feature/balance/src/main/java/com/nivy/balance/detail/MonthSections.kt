@@ -23,7 +23,11 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.Month
+import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.LocalPeriodState
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
@@ -36,14 +40,24 @@ import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.floor
 
 /**
- * The month in detail, under the net worth screen's balances: its days, then the habits its
+ * The [period] in detail, under the net worth screen's balances: its days, then the habits its
  * purchases show, then the money as it is now. A section shows when it has something to tell.
  */
 @Composable
-internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, month: Month?) {
+internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, period: TimePeriod) {
+    val month = period.month
     if (detail.days.isNotEmpty()) {
         GroupTitle(
-            if (detail.today != null) stringResource(R.string.month_this_month) else month?.displayName().orEmpty()
+            when {
+                month == null -> period.toDisplayShort(
+                    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+                    timeConverter = LocalTimeConverter.current,
+                    timeProvider = LocalTimeProvider.current,
+                    timeFormatter = LocalTimeFormatter.current,
+                )
+                detail.today != null -> stringResource(R.string.month_this_month)
+                else -> month.displayName()
+            }
         )
         detail.freeToSpend?.let {
             FreeToSpendPanel(it, currency, detail.outlook, detail.days.lastOrNull())
@@ -56,9 +70,9 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, mo
         DayByDayPanel(detail, currency)
         if (detail.comingUp.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            ComingUpPanel(detail, currency)
+            ComingUpPanel(detail, currency, lastDay = detail.days.last().takeIf { month == null })
         }
-        if (detail.actualDays > 0) {
+        if (detail.actualPoints > 0) {
             Spacer(Modifier.height(16.dp))
             SpentEachDayPanel(detail, currency)
         }
@@ -74,7 +88,7 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, mo
             UnusualPanel(it, currency)
             Spacer(Modifier.height(16.dp))
         }
-        HabitTiles(habits, currency, detail.days.lastOrNull(), detail.outlook)
+        HabitTiles(habits, currency, detail.days.lastOrNull(), detail.outlook, month = month != null)
         Spacer(Modifier.height(16.dp))
         WhenYouSpendPanel(habits)
         Spacer(Modifier.height(16.dp))

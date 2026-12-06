@@ -117,7 +117,14 @@ private fun sinceName(since: YearMonth, day: LocalDate): String {
 }
 
 @Composable
-internal fun HabitTiles(habits: Habits, currency: String, lastDay: LocalDate?, outlook: MonthOutlook? = null) {
+internal fun HabitTiles(
+    habits: Habits,
+    currency: String,
+    lastDay: LocalDate?,
+    outlook: MonthOutlook? = null,
+    // Whether the period is a month: its wording says so.
+    month: Boolean = true,
+) {
     StatTiles(
         modifier = Modifier.testTag("month_habit_tiles"),
         stats = buildList {
@@ -139,7 +146,8 @@ internal fun HabitTiles(habits: Habits, currency: String, lastDay: LocalDate?, o
                 )
             }
             habits.savedShare?.let {
-                add(Stat(stringResource(R.string.month_saved), percent(it), stringResource(R.string.month_of_income)))
+                val of = if (month) R.string.month_of_income else R.string.month_of_what_came_in
+                add(Stat(stringResource(R.string.month_saved), percent(it), stringResource(of)))
             }
             habits.biggest?.let {
                 val what = it.title ?: it.category?.name?.value ?: stringResource(R.string.unspecified)

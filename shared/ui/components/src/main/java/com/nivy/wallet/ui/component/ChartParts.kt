@@ -59,12 +59,17 @@ fun LegendText(text: String, modifier: Modifier = Modifier) {
     Text(modifier = modifier, text = text, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
 }
 
-/** Labels under a chart, each centered on its place across it, from 0 to 1, and kept inside it. */
+/**
+ * Labels under a chart, each centered on its place across it, from 0 to 1, and kept inside it. The
+ * [optional] ones, by index, are left out where they'd meet a label that stays: as a "Today"
+ * between a chart's ends.
+ */
 @Composable
 fun AxisLabels(
     labels: List<Pair<Float, String>>,
     modifier: Modifier = Modifier,
     selectedIndex: Int? = null,
+    optional: Set<Int> = emptySet(),
 ) {
     Layout(
         modifier = modifier
@@ -85,14 +90,30 @@ fun AxisLabels(
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(Constraints()) }
         val width = constraints.maxWidth
+        val lefts = placeables.mapIndexed { index, placeable ->
+            (labels[index].first * width - placeable.width / 2f).roundToInt()
+                .coerceIn(0, (width - placeable.width).coerceAtLeast(0))
+        }
+        val spans = placeables.mapIndexed { index, placeable -> lefts[index]..lefts[index] + placeable.width }
+        val gap = LabelsGap.roundToPx()
         layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
             placeables.forEachIndexed { index, placeable ->
-                val x = (labels[index].first * width - placeable.width / 2f).roundToInt()
-                placeable.place(x.coerceIn(0, (width - placeable.width).coerceAtLeast(0)), 0)
+                if (!leftOut(index, spans, optional, gap)) placeable.place(lefts[index], 0)
             }
         }
     }
 }
+
+/**
+ * Whether the label at [index], one of the [optional], is left out: it would come nearer than [gap]
+ * to a label that stays. [spans] are the labels' edges across the chart, left to right.
+ */
+internal fun leftOut(index: Int, spans: List<IntRange>, optional: Set<Int>, gap: Int): Boolean =
+    index in optional && spans.indices.any { other ->
+        other !in optional &&
+            spans[index].first < spans[other].last + gap &&
+            spans[other].first < spans[index].last + gap
+    }
 
 /** [labels] centered on equal slots across a chart, as its bars are. */
 fun evenly(labels: List<String>): List<Pair<Float, String>> =
@@ -428,6 +449,9 @@ fun percent(share: Double): String = "${(share * Hundred).roundToInt()}%"
 private const val SlotMiddle = 0.5f
 private const val Hundred = 100
 private const val BarFraction = 0.5f
+
+// Two labels under a chart come no nearer than this.
+private val LabelsGap = 4.dp
 private const val EmptyAlpha = 0.25f
 private val SlotRadius = 8.dp
 private val BarRadius = 6.dp

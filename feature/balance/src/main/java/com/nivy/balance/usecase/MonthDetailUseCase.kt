@@ -44,10 +44,14 @@ import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.chart.chartPoints
+import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.sizeEdges
 import kotlinx.collections.immutable.toImmutableList
@@ -62,8 +66,8 @@ import kotlin.random.Random
 
 /**
  * The net worth screen's [MonthDetail] of a period, from the accounts in the balance, amounts in
- * the base currency. Its balance day by day is the wallet's, as the screen's current balance is,
- * and ahead it adds what's due as the balance after planned payments does.
+ * the base currency. Its balance a step at a time is the wallet's, as the screen's current balance
+ * is, and ahead it adds what's due as the balance after planned payments does.
  */
 class MonthDetailUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -81,8 +85,9 @@ class MonthDetailUseCase @Inject constructor(
     suspend fun detail(period: TimePeriod, startDayOfMonth: Int, baseCurrency: String): MonthDetail =
         withContext(dispatchers.io) {
             val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
-            val range = period.toRange(startDayOfMonth, timeConverter, timeProvider)
             val now = timeProvider.utcNow()
+            val first = transactionRepository.findFirstPaidTime()?.localDate()
+            val range = bounded(period.toRange(startDayOfMonth, timeConverter, timeProvider), first)
             val days = range.days(timeConverter)
             val today = timeProvider.localDateNow().takeIf { it in days }
             val elapsed = when {
@@ -90,6 +95,8 @@ class MonthDetailUseCase @Inject constructor(
                 range.to().isBefore(now) -> days
                 else -> emptyList()
             }
+            val points = Points(days, elapsed)
+            val actualPoints = points.actual
             val accounts = accountRepository.findAll()
             val categories = categoryRepository.findAll()
             val inBalance = accounts.filter { it.includeInBalance }
@@ -100,7 +107,7 @@ class MonthDetailUseCase @Inject constructor(
                 days = days,
                 today = today,
                 elapsed = elapsed,
-                first = transactionRepository.findFirstPaidTime()?.localDate(),
+                first = first,
                 rates = rates,
                 names = Names(accounts.associateBy { it.id }, categories.associateBy { it.id }),
                 // What the detail looks back on, read once: the months before the period, to its end.
@@ -121,14 +128,7 @@ class MonthDetailUseCase @Inject constructor(
                 emptyList()
             }
             val signedDue = due.map { it.time to rates.signed(it) }
-            val balances = days.mapIndexed { index, day ->
-                val end = endOf(day)
-                if (index < elapsed.size) {
-                    wallet(baseCurrency, minOf(end, now))
-                } else {
-                    wallet(baseCurrency, end) + signedDue.filter { !it.first.isAfter(end) }.sumOf { it.second }
-                }
-            }
+            val balances = balances(points, baseCurrency, now, signedDue)
 
             val startOfToday = today?.let { with(timeConverter) { it.atStartOfDay().toUTC() } }
             val dueInPeriod = due.filter { range.includes(it.time) }
@@ -136,37 +136,28 @@ class MonthDetailUseCase @Inject constructor(
                 .sortedBy { it.time }
             val previous = month.previous()
             val holdings = holdings(inBalance, rates)
-            // The budgets count the month's expenses as Budgets does, of every account.
-            val budgets = budgetRepository.findAll()
+            // The budgets count the month's expenses as Budgets does, of every account. Their limits are
+            // a month's, as is the salary Free to spend spends from: neither is set against other periods.
+            val budgets = budgetRepository.findAll().takeIf { period.month != null }.orEmpty()
             val inMonth = month.paid.ofEveryAccount(range.from(), range.to())
-            // Free to spend spends from the Budget tab's spending money: the current month's split,
-            // from its paid transactions of every account, transfers too, as Budgets reads them.
-            val split = if (today != null) {
-                monthSplitUseCase.split(
-                    range = range.toCloseTimeRange(),
-                    paid = inMonth,
-                    accounts = accounts,
-                    categories = categories,
-                    baseCurrency = baseCurrency,
-                )
-            } else {
-                null
-            }
+            val split = month.split(range, inMonth, accounts, categories, baseCurrency)
             val free = split?.freeToSpend()
-            val outlook = month.outlook(balances, spends, due, free)
+            val outlook = month.outlook(points.step, balances, spends, due, free)
             val unusual = month.unusualSoFar(spends)
 
             MonthDetail(
                 days = days.toImmutableList(),
+                step = points.step,
+                points = points.starts.toImmutableList(),
                 today = today,
                 balances = balances.toImmutableList(),
-                actualDays = elapsed.size,
-                sinceStart = if (today != null && elapsed.isNotEmpty()) {
-                    balances[elapsed.size - 1] - wallet(baseCurrency, range.from().minusMillis(1))
+                actualPoints = actualPoints,
+                sinceStart = if (today != null && actualPoints > 0) {
+                    balances[actualPoints - 1] - wallet(baseCurrency, range.from().minusMillis(1))
                 } else {
                     null
                 },
-                lowest = if (today != null) lowestAhead(days, balances, elapsed.size) else null,
+                lowest = if (today != null) lowestAhead(points.closing, balances, actualPoints) else null,
                 freeToSpend = free,
                 needsSalary = split != null && split.salary <= 0 && split.daysLeft > 0,
                 budgets = budgets.map { budget ->
@@ -178,7 +169,7 @@ class MonthDetailUseCase @Inject constructor(
                 }.toImmutableList(),
                 comingUp = ahead.take(ComingUpListed).map { month.upcoming(it) }.toImmutableList(),
                 moreComingUp = (ahead.size - ComingUpListed).coerceAtLeast(0),
-                spentByDay = spentOn(days, spends).toImmutableList(),
+                spentByPoint = points.spent(spends).toImmutableList(),
                 plannedDays = due.filterIsInstance<Expense>()
                     .map { it.time.localDate() }
                     .filter { day -> today != null && day.isAfter(today) && day in days }
@@ -212,6 +203,56 @@ class MonthDetailUseCase @Inject constructor(
                 unusual = unusual,
             )
         }
+
+    /**
+     * The [range] with both ends: without a first, from the [first] paid transaction's day, or today
+     * with none; without a last, to today's end. Never ending before it starts.
+     */
+    private fun bounded(range: FromToTimeRange, first: LocalDate?): FromToTimeRange {
+        val today = timeProvider.localDateNow()
+        val from = range.from ?: startOf(first ?: today)
+        return FromToTimeRange(from = from, to = maxOf(range.to ?: endOf(today), from))
+    }
+
+    /**
+     * Each of the [points]' balance at its closing day's end: the wallet's for those begun by today,
+     * to now at most; for those ahead, with what's due by then, [signedDue], added.
+     */
+    private suspend fun balances(
+        points: Points,
+        baseCurrency: String,
+        now: Instant,
+        signedDue: List<Pair<Instant, Double>>,
+    ): List<Double> = points.closing.mapIndexed { index, day ->
+        val end = endOf(day)
+        if (index < points.actual) {
+            wallet(baseCurrency, minOf(end, now))
+        } else {
+            wallet(baseCurrency, end) + signedDue.filter { !it.first.isAfter(end) }.sumOf { it.second }
+        }
+    }
+
+    /**
+     * Free to spend spends from the Budget tab's spending money: the current month's split, from its
+     * [paid] transactions of every account, transfers too, as Budgets reads them. Only for a month,
+     * the salary being a month's, while it runs.
+     */
+    private suspend fun Month.split(
+        range: FromToTimeRange,
+        paid: List<Transaction>,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): MonthSplit? {
+        if (today == null || period.month == null) return null
+        return monthSplitUseCase.split(
+            range = range.toCloseTimeRange(),
+            paid = paid,
+            accounts = accounts,
+            categories = categories,
+            baseCurrency = baseCurrency,
+        )
+    }
 
     private suspend fun wallet(baseCurrency: String, at: Instant): Double =
         walletBalanceUseCase.balance(baseCurrency, range = ClosedTimeRange.to(at)).toDouble()
@@ -265,12 +306,14 @@ class MonthDetailUseCase @Inject constructor(
      * since the first paid transaction's day, the [spends] so far and the purchases [due].
      */
     private suspend fun Month.outlook(
+        step: ChartStep,
         balances: List<Double>,
         spends: List<Flow>,
         due: List<Transaction>,
         free: FreeToSpend?,
     ): MonthOutlook? {
-        if (today == null || first == null) return null
+        // It goes a day at a time.
+        if (today == null || first == null || step != ChartStep.Day) return null
         val planned = purchases(due)
         return monthOutlook(
             days = days,
@@ -383,6 +426,24 @@ class MonthDetailUseCase @Inject constructor(
     private suspend fun Month.purchases(transactions: List<Transaction>): List<Flow> =
         transactions.mapNotNull { it.toFlow(rates, timeConverter, names.categories, names.accounts) }
             .filter { it.purchase }
+
+    /**
+     * The period's [days] a [step] apart: each point's first day, [starts], and its [closing] day, the
+     * day before the next one's or the period's last; the [actual] ones begun by the last [elapsed] day.
+     */
+    private class Points(days: List<LocalDate>, elapsed: List<LocalDate>) {
+        val step: ChartStep = chartStep(days.first()..days.last())
+        val starts: List<LocalDate> = chartPoints(days.first()..days.last(), step)
+        val closing: List<LocalDate> = starts.indices.map { index ->
+            starts.getOrNull(index + 1)?.minusDays(1) ?: days.last()
+        }
+        val actual: Int = elapsed.lastOrNull()?.let { last -> starts.count { it <= last } } ?: 0
+
+        // What the [spends] came to in each point.
+        fun spent(spends: List<Flow>): List<Double> = starts.indices.map { index ->
+            spends.filter { it.day in starts[index]..closing[index] }.sumOf { it.amount }
+        }
+    }
 
     private class Names(val accounts: Map<AccountId, Account>, val categories: Map<CategoryId, Category>)
 

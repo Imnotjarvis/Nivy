@@ -3,13 +3,13 @@ package com.nivy.transactions
 import androidx.compose.runtime.Immutable
 import com.nivy.base.time.TimeConverter
 import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.chart.chartPoints
+import com.nivy.wallet.domain.pure.chart.chartStep
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-
-/** How far apart a period chart's points are: a day, a month or a year, as long as the period is. */
-enum class ChartStep { Day, Month, Year }
 
 /** What came in and went out on a [day], in the page's currency. */
 internal data class Flow(val day: LocalDate, val income: Double = 0.0, val expense: Double = 0.0) {
@@ -41,23 +41,6 @@ data class PeriodBefore(
     val sameDay: LocalDate,
     val bySameDay: Double,
 )
-
-/** The step for a period of [days]: a day up to 3 months long, a month up to 3 years, then a year. */
-internal fun chartStep(days: ClosedRange<LocalDate>): ChartStep = when {
-    days.endInclusive <= days.start.plusMonths(DayStepsUpToMonths) -> ChartStep.Day
-    days.endInclusive <= days.start.plusYears(MonthStepsUpToYears) -> ChartStep.Month
-    else -> ChartStep.Year
-}
-
-/** Each step's first day in [days]: the first day, then each day, month or year that starts in them. */
-internal fun chartPoints(days: ClosedRange<LocalDate>, step: ChartStep): List<LocalDate> =
-    generateSequence(days.start) { point ->
-        when (step) {
-            ChartStep.Day -> point.plusDays(1)
-            ChartStep.Month -> point.withDayOfMonth(1).plusMonths(1)
-            ChartStep.Year -> point.withDayOfYear(1).plusYears(1)
-        }
-    }.takeWhile { it <= days.endInclusive }.toList()
 
 /**
  * The period right before [days], as long: as many months when they're whole months, so that a
@@ -139,19 +122,6 @@ internal fun categoryChart(
     )
 }
 
-/**
- * The days of the range: from its first, or, without one, the first day anything moved, [first];
- * to its last, or today without one. None without a first day.
- */
-internal fun FromToTimeRange.chartDays(
-    first: LocalDate?,
-    today: LocalDate,
-    converter: TimeConverter,
-): ClosedRange<LocalDate>? = with(converter) {
-    val start = from?.toLocalDate() ?: first ?: return null
-    start..maxOf(start, to?.toLocalDate() ?: today)
-}
-
 /** The days as a range of time, from the first's start to the last's end. */
 internal fun ClosedRange<LocalDate>.toTimeRange(converter: TimeConverter): FromToTimeRange = with(converter) {
     FromToTimeRange(
@@ -166,6 +136,3 @@ private fun addedUp(points: List<LocalDate>, last: Int, flows: List<Flow>, value
         val next = points.getOrNull(index + 1)
         flows.filter { next == null || it.day < next }.sumOf(value)
     }
-
-private const val DayStepsUpToMonths = 3L
-private const val MonthStepsUpToYears = 3L

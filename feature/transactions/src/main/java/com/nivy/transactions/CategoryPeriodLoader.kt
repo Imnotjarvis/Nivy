@@ -25,6 +25,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.chartDays
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.utils.computationThread
 import com.nivy.wallet.utils.ioThread
