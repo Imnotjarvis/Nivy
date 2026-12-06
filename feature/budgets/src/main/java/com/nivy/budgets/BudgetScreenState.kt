@@ -1,6 +1,7 @@
 package com.nivy.budgets
 
 import com.nivy.budgets.model.DisplayBudget
+import com.nivy.budgets.range.BudgetRange
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -17,6 +18,8 @@ data class BudgetScreenState(
     val accounts: ImmutableList<Account>,
     // How the month's salary splits into buckets: null until it's loaded.
     val split: MonthSplit?,
+    // A period that isn't a month, a month at a time: null on a month, and until it's loaded.
+    val range: BudgetRange? = null,
     // What's set aside as a share of the salary, from 0 to 1, when it's set as one: null as an amount.
     val setAsideShare: Double?,
     val timeRange: FromToTimeRange?,

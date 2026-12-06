@@ -1,4 +1,4 @@
-package com.nivy.balance.detail
+package com.nivy.wallet.ui.component
 
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints

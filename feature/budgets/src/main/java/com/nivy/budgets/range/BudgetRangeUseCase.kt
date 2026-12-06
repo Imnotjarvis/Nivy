@@ -1,0 +1,196 @@
+package com.nivy.budgets.range
+
+import com.nivy.base.threading.DispatchersProvider
+import com.nivy.base.time.TimeConverter
+import com.nivy.base.time.TimeProvider
+import com.nivy.data.model.Account
+import com.nivy.data.model.Budget
+import com.nivy.data.model.Category
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.expensesIn
+import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
+import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.split.CategorySpend
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.temporal.ChronoUnit
+import javax.inject.Inject
+
+/**
+ * The [BudgetRange] of a period that isn't a month: each month it touches split into its buckets,
+ * as the Budget tab splits a month, for the share of it in the period; a year at a time past
+ * [MonthsUpTo] months.
+ */
+class BudgetRangeUseCase @Inject constructor(
+    private val transactionRepository: TransactionRepository,
+    private val monthSplitUseCase: MonthSplitUseCase,
+    private val exchangeUseCase: ExchangeUseCase,
+    private val timeProvider: TimeProvider,
+    private val timeConverter: TimeConverter,
+    private val dispatchers: DispatchersProvider,
+) {
+    /**
+     * The [period]'s dates with both ends, as the net worth page bounds them: without a first, from
+     * the first paid transaction's day, or today with none; without a last, to today's end.
+     */
+    suspend fun bounded(period: TimePeriod, startDayOfMonth: Int): FromToTimeRange = withContext(dispatchers.io) {
+        val range = period.toRange(startDayOfMonth, timeConverter, timeProvider)
+        val today = timeProvider.localDateNow()
+        val from = range.from ?: startOf(transactionRepository.findFirstPaidTime()?.localDate() ?: today)
+        FromToTimeRange(from = from, to = maxOf(range.to ?: endOf(today), from))
+    }
+
+    suspend fun range(
+        period: TimePeriod,
+        startDayOfMonth: Int,
+        accounts: List<Account>,
+        categories: List<Category>,
+        budgets: List<Budget>,
+        baseCurrency: String,
+    ): BudgetRange = withContext(dispatchers.io) {
+        val range = bounded(period, startDayOfMonth)
+        val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
+        // Read once, then shared out among the months.
+        val transactions = transactionRepository.findAllBetween(range.from(), range.to())
+        val whereItWent = mutableListOf<List<CategorySpend>>()
+        val months = monthsOf(range, startDayOfMonth).map { month ->
+            val from = maxOf(month.from(), range.from())
+            val to = minOf(month.to(), range.to())
+            val paid = transactions.filter { it.time in from..to }
+            val part = part(month, first = from.localDate(), last = to.localDate())
+            val split = monthSplitUseCase.split(
+                range = ClosedTimeRange(from, to),
+                paid = paid,
+                accounts = accounts,
+                categories = categories,
+                baseCurrency = baseCurrency,
+                months = part.months,
+            )
+            whereItWent += split.whereItWent
+            RangeMonth(
+                firstDay = month.from().localDate(),
+                part = part.copy(
+                    salary = split.salary,
+                    bills = split.bills.total,
+                    investments = split.investments.total,
+                    setAside = split.setAside,
+                    spent = split.spent,
+                ),
+                budgets = budgets.map { rates.spentOf(it, paid) },
+            )
+        }
+        val step = if (months.size > MonthsUpTo) ChartStep.Year else ChartStep.Month
+        val parts = if (step == ChartStep.Year) byYear(months) else months
+        BudgetRange(
+            step = step,
+            parts = parts.map { it.part }.toImmutableList(),
+            whereItWent = addedUp(whereItWent).toImmutableList(),
+            budgets = budgets.mapIndexed { index, budget ->
+                BudgetSpent(budget, parts.map { it.budgets[index] }.toImmutableList())
+            }.toImmutableList(),
+        )
+    }
+
+    // The months [range] touches, by the day they start on: from the one its first day is in, as
+    // TimePeriod.currentMonth picks a day's month, to the last that starts in it.
+    private fun monthsOf(range: FromToTimeRange, startDayOfMonth: Int): List<FromToTimeRange> {
+        val first = range.from().localDate()
+        val started = first.dayOfMonth >= minOf(startDayOfMonth, first.lengthOfMonth())
+        val firstMonth = (if (started) first else first.minusMonths(1)).withDayOfMonth(1)
+        return generateSequence(firstMonth) { it.plusMonths(1) }
+            .map { TimePeriod(Month.fromMonthValue(it.monthValue), it.year) }
+            .map { it.toRange(startDayOfMonth, timeConverter, timeProvider) }
+            .takeWhile { !it.from().isAfter(range.to()) }
+            .toList()
+    }
+
+    // The part of [month] from [first] to [last], before its amounts: how many months it is, how
+    // many of them are gone by today, and whether it's whole.
+    private fun part(month: FromToTimeRange, first: LocalDate, last: LocalDate): RangePart {
+        val monthFirst = month.from().localDate()
+        val monthLast = month.to().localDate()
+        val days = daysFrom(monthFirst, monthLast).toDouble()
+        val today = timeProvider.localDateNow()
+        val elapsed = when {
+            today.isBefore(first) -> 0L
+            today.isAfter(last) -> daysFrom(first, last)
+            else -> daysFrom(first, today)
+        }
+        return RangePart(
+            first = first,
+            last = last,
+            months = daysFrom(first, last) / days,
+            elapsed = elapsed / days,
+            whole = first == monthFirst && last == monthLast && monthLast.isBefore(today),
+            salary = 0.0,
+            bills = 0.0,
+            investments = 0.0,
+            setAside = 0.0,
+            spent = 0.0,
+        )
+    }
+
+    // The days from [first] to [last], both counted.
+    private fun daysFrom(first: LocalDate, last: LocalDate): Long = ChronoUnit.DAYS.between(first, last) + 1
+
+    private fun endOf(day: LocalDate): Instant = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() }
+
+    private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
+
+    private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
+}
+
+/** What [budget] counts as spent among [transactions], in the base currency: as Budgets shows it. */
+internal suspend fun BaseCurrencyRates.spentOf(budget: Budget, transactions: List<Transaction>): Double =
+    budget.expensesIn(transactions).sumOf { inBase(it.value) }
+
+/** A month of a range, starting [firstDay], and what it spent of each of the [budgets], in order. */
+internal data class RangeMonth(val firstDay: LocalDate, val part: RangePart, val budgets: List<Double>)
+
+/**
+ * The [months] a calendar year at a time, by the year each starts in: each year the sum of its
+ * months, whole only with all twelve of them there and whole.
+ */
+internal fun byYear(months: List<RangeMonth>): List<RangeMonth> =
+    months.groupBy { it.firstDay.year }.values.map { year ->
+        val parts = year.map { it.part }
+        RangeMonth(
+            firstDay = year.first().firstDay,
+            part = RangePart(
+                first = parts.first().first,
+                last = parts.last().last,
+                months = parts.sumOf { it.months },
+                elapsed = parts.sumOf { it.elapsed },
+                whole = parts.size == MonthsAYear && parts.all { it.whole },
+                salary = parts.sumOf { it.salary },
+                bills = parts.sumOf { it.bills },
+                investments = parts.sumOf { it.investments },
+                setAside = parts.sumOf { it.setAside },
+                spent = parts.sumOf { it.spent },
+            ),
+            budgets = year.map { it.budgets }.reduce { sum, month -> sum.zip(month, Double::plus) },
+        )
+    }
+
+/** What was spent by category in each of the [parts], added up by name, most first, with a color kept. */
+internal fun addedUp(parts: List<List<CategorySpend>>): List<CategorySpend> =
+    parts.flatten().groupBy { it.name }
+        .map { (name, spends) ->
+            CategorySpend(name, spends.sumOf { it.amount }, spends.firstNotNullOfOrNull { it.color })
+        }
+        .sortedByDescending { it.amount }
+
+// Up to three years, a range is shown a month at a time; past them, a year at a time.
+private const val MonthsUpTo = 36
+private const val MonthsAYear = 12

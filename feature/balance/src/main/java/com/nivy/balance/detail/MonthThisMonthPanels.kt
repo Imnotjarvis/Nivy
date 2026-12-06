@@ -32,6 +32,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AxisLabels
+import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
@@ -41,6 +42,7 @@ import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label

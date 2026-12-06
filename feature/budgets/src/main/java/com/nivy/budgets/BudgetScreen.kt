@@ -4,6 +4,9 @@ import java.util.UUID
 import com.nivy.budgets.buckets.BucketsSections
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SetUpBucketsPanel
+import com.nivy.budgets.range.RangeSections
+import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
+import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.ui.time.LocalTimeProvider
@@ -52,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.pickable
+import kotlinx.collections.immutable.persistentListOf
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
@@ -104,6 +108,7 @@ internal fun BoxWithConstraintsScope.UI(
     onEvent: (BudgetScreenEvent) -> Unit = {}
 ) {
     var deletingBudget by remember { mutableStateOf<Budget?>(null) }
+    var choosePeriodModal by remember { mutableStateOf<ChoosePeriodModalData?>(null) }
     // The buckets' sheet, a new one each time it opens.
     var bucketsSheet by remember { mutableStateOf<UUID?>(null) }
 
@@ -140,12 +145,11 @@ internal fun BoxWithConstraintsScope.UI(
         if (state.period != null) {
             Spacer(Modifier.height(16.dp))
 
-            // Budgets are monthly, so there's no other period to choose.
             PeriodSelector(
                 period = state.period,
                 onPreviousMonth = { onEvent(BudgetScreenEvent.OnPreviousMonth) },
                 onNextMonth = { onEvent(BudgetScreenEvent.OnNextMonth) },
-                onShowChoosePeriodModal = null,
+                onShowChoosePeriodModal = { choosePeriodModal = ChoosePeriodModalData(period = state.period) },
                 onThisMonth = backToThisMonth(state.period) { onEvent(BudgetScreenEvent.OnThisMonth) },
             )
         }
@@ -165,7 +169,8 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         // With a salary set, the buckets fill the tab: no budgets is no more than an empty list.
-        if (state.budgets.isEmpty() && (state.split?.salary ?: 0.0) <= 0) {
+        val salary = state.split?.salary ?: state.range?.parts?.maxOfOrNull { it.salary } ?: 0.0
+        if (state.budgets.isEmpty() && salary <= 0) {
             Spacer(Modifier.weight(1f))
 
             EmptyState(
@@ -226,6 +231,13 @@ internal fun BoxWithConstraintsScope.UI(
         }
     )
 
+    ChoosePeriodModal(
+        modal = choosePeriodModal,
+        dismiss = { choosePeriodModal = null },
+    ) {
+        onEvent(BudgetScreenEvent.OnSetPeriod(it))
+    }
+
     BucketsSheet(
         id = bucketsSheet,
         split = month.shown.split,
@@ -237,7 +249,8 @@ internal fun BoxWithConstraintsScope.UI(
 }
 
 // What belongs to the month: its buckets, or the way to set them up, then the budgets, with what was
-// spent in it. A budget's tap opens its page on this month.
+// spent in it. A budget's tap opens its page on this month. Another period has its range's sections,
+// without the budgets' cards.
 @Composable
 private fun MonthContent(
     state: BudgetScreenState,
@@ -256,7 +269,15 @@ private fun MonthContent(
 
     Column(modifier = modifier.fillMaxWidth()) {
         val split = state.split
+        val range = state.range
+        val timeRange = state.timeRange?.toCloseTimeRange()
         when {
+            range != null -> RangeSections(
+                range = range,
+                currency = state.baseCurrency,
+                onSetUp = onBuckets,
+                onBudget = { budget -> timeRange?.let { nav.navigateTo(budgetPage(budget, month, it)) } },
+            )
             split == null -> Unit
             split.salary > 0 -> BucketsSections(
                 split = split,
@@ -267,7 +288,9 @@ private fun MonthContent(
             else -> SetUpBucketsPanel(onSetUp = onBuckets)
         }
 
-        for (item in state.budgets) {
+        // A month's budgets only: over a range they're in its sections.
+        val budgets = if (state.period != null && state.period.month == null) persistentListOf() else state.budgets
+        for (item in budgets) {
             // Each budget its own, so that its bar keeps its length when a budget above it goes or the
             // order changes, and doesn't glide from another's.
             key(item.budget.id) {
@@ -291,7 +314,7 @@ private fun MonthContent(
                     },
                     onDelete = { onDelete(item.budget) },
                 ) {
-                    state.timeRange?.let { nav.navigateTo(budgetPage(item, month, it.toCloseTimeRange())) }
+                    timeRange?.let { nav.navigateTo(budgetPage(item.budget, month, it)) }
                 }
             }
         }
@@ -426,7 +449,7 @@ private fun BudgetMenuItem(
 }
 
 /** The budget's page: the pie chart of its expenses in [month], which [range] covers, listed under it. */
-private fun budgetPage(item: DisplayBudget, month: String, range: ClosedTimeRange) = PieChartStatisticScreen(
+private fun budgetPage(budget: Budget, month: String, range: ClosedTimeRange) = PieChartStatisticScreen(
     type = TransactionType.EXPENSE,
-    budgetPage = BudgetPage(budget = item.budget, month = month, range = range),
+    budgetPage = BudgetPage(budget = budget, month = month, range = range),
 )

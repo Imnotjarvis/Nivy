@@ -28,7 +28,6 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
-import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
@@ -38,9 +37,7 @@ import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.utils.format
-import java.time.LocalDate
 import kotlin.math.abs
-import kotlin.math.ceil
 
 /**
  * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
@@ -344,14 +341,6 @@ private fun DrawScope.labelAbove(text: TextLayoutResult, point: Offset) {
     drawText(text, topLeft = Offset(x, point.y - text.size.height - LabelGap.toPx()))
 }
 
-private const val MaxLabels = 6
-private const val MonthsInYear = 12
-private const val DaysInWeek = 7
-private const val SlotMiddle = 0.5f
-
-// A date between the first and the last, kept inside the chart, meets neither nearer than this.
-private const val DateEdgeRoom = 0.25f
-
 private const val ChartMargin = 0.15
 private const val GuideAlpha = 0.5f
 private const val IdleAlpha = 0.25f
@@ -371,34 +360,3 @@ private val BarTop = 8.dp
 private val Stub = 2.dp
 private val MaxBarWidth = 16.dp
 private val PlannedDot = 3.dp
-
-/** What a label under the bars shows of its point: the day's number, its date, the month's name, the year. */
-internal enum class BarLabel { DayNumber, Date, MonthName, Year }
-
-/**
- * The labels under a bar for each of the [points], each its point's index and what it shows, so
- * that they never meet: a calendar month's days a week apart and its last; other days, the first
- * and the last, and each 1st of a month clear of both; up to a year of months, at most six names;
- * more, the year at each January; years, at most six.
- */
-internal fun barLabels(points: List<LocalDate>, step: ChartStep): List<Pair<Int, BarLabel>> {
-    if (points.isEmpty()) return emptyList()
-    val last = points.lastIndex
-    fun every(label: BarLabel) = (0..last step ceil(points.size / MaxLabels.toDouble()).toInt()).map { it to label }
-    return when {
-        step == ChartStep.Day && points.first().dayOfMonth == 1 && points.first().month == points.last().month ->
-            ((0..last step DaysInWeek).filter { last - it >= DaysInWeek / 2 } + last).map { it to BarLabel.DayNumber }
-
-        step == ChartStep.Day -> {
-            val firsts = (1 until last).filter { index ->
-                val at = (index + SlotMiddle) / points.size
-                points[index].dayOfMonth == 1 && at > DateEdgeRoom && at < 1 - DateEdgeRoom
-            }
-            (listOf(0) + firsts + last).distinct().map { it to BarLabel.Date }
-        }
-
-        step == ChartStep.Month && points.size <= MonthsInYear -> every(BarLabel.MonthName)
-        step == ChartStep.Month -> points.indices.filter { points[it].monthValue == 1 }.map { it to BarLabel.Year }
-        else -> every(BarLabel.Year)
-    }
-}

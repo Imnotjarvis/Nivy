@@ -1,0 +1,102 @@
+package com.nivy.budgets
+
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.resources.Density
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.design.system.NivyMaterial3Theme
+import com.nivy.design.system.colors.ColorMode
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.util.Locale
+
+/**
+ * The Budget tab over a period that isn't a month, seen on November 15th, 2026: June to November
+ * whole, on a phone as wide as a Pixel 6 Pro, in each look; and on a phone 360 dp wide, a range
+ * cutting its first and last months, one without a month that's over and one of ten years. Drawn
+ * at twice the size of a dp and as tall as the page, as the month's whole page is.
+ */
+@RunWith(TestParameterInjector::class)
+class BudgetRangePaparazziTest {
+    @get:Rule
+    val paparazzi = Paparazzi(
+        deviceConfig = phone(width = Wide),
+        showSystemUi = false,
+        useDeviceResolution = true,
+        maxPercentDifference = 0.005,
+    )
+
+    enum class Look { Light, Dark, Minimal }
+
+    @Before
+    fun setup() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        ColorMode.minimal = false
+    }
+
+    @Test
+    fun `snapshot the range page`(@TestParameter look: Look) {
+        ColorMode.minimal = look == Look.Minimal
+        snapshot(SampleRangeState, dark = look == Look.Dark)
+    }
+
+    @Test
+    fun `snapshot the range page on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = phone(width = Narrow))
+        snapshot(SampleRangeState)
+    }
+
+    @Test
+    fun `snapshot a range cutting its first and last months`() {
+        // From June 16th to October 10th: June's second half and October's first third.
+        val from = LocalDate.of(2026, 6, 16)
+        val to = LocalDate.of(2026, 10, 10)
+        snapshot(sampleRangeState(sampleRange(from, to), from, to))
+    }
+
+    @Test
+    fun `snapshot a range without a month that's over`() {
+        // November running, December to come: nothing to count yet, only what's left.
+        val from = LocalDate.of(2026, 11, 1)
+        val to = LocalDate.of(2026, 12, 31)
+        snapshot(sampleRangeState(sampleRange(from, to), from, to))
+    }
+
+    @Test
+    fun `snapshot a range of years`() {
+        // Ten years, the last of them running: a bar a year.
+        val from = LocalDate.of(2017, 1, 1)
+        val to = LocalDate.of(2026, 12, 31)
+        snapshot(sampleRangeState(sampleRange(from, to), from, to))
+    }
+
+    private fun snapshot(state: BudgetScreenState, dark: Boolean = false) {
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = dark, isTrueBlack = false) {
+                BudgetScreenUiTest(isDark = dark, state = state)
+            }
+        }
+    }
+
+    private companion object {
+        const val Wide = 822
+        const val Narrow = 720
+
+        fun phone(width: Int) = DeviceConfig.PIXEL_6_PRO.copy(
+            screenWidth = width,
+            screenHeight = 5200,
+            xdpi = 320,
+            ydpi = 320,
+            density = Density.XHIGH,
+        )
+    }
+}

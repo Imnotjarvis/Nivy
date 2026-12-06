@@ -6,6 +6,7 @@ import com.nivy.data.model.Budget
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.wallet.data.model.TimePeriod
 
 sealed interface BudgetScreenEvent {
     /** The Budget tab shows: it loads again, on the month it showed. */
@@ -27,6 +28,9 @@ sealed interface BudgetScreenEvent {
     data object OnPreviousMonth : BudgetScreenEvent
     data object OnNextMonth : BudgetScreenEvent
     data object OnThisMonth : BudgetScreenEvent
+
+    /** A period picked in the period's dialog: a month, or any other, a range, the last N, all time. */
+    data class OnSetPeriod(val period: TimePeriod) : BudgetScreenEvent
 
     /**
      * The buckets saved: the fixed [salary], and what's [setAside] of it as an amount; set as a

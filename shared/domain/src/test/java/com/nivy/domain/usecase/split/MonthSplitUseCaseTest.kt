@@ -170,6 +170,24 @@ class MonthSplitUseCaseTest {
     }
 
     @Test
+    fun `over part of a month, the salary and what's set aside are that part of the settings'`() = runTest {
+        // when: half of November, as a period that cuts it counts it
+        val split = useCase.split(
+            range = November,
+            paid = paid,
+            accounts = accounts,
+            categories = categories,
+            baseCurrency = "EUR",
+            months = 0.5,
+        )
+
+        // then
+        split.salary shouldBe 1_000.0
+        split.setAside shouldBe 200.0
+        split.spent shouldBe (219.20 plusOrMinus Cent)
+    }
+
+    @Test
     fun `only what's settled is paid`() = runTest {
         // given: Budgets hands over a transaction not yet paid
         paid.clear()

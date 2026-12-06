@@ -184,13 +184,17 @@ internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
 /** Whether "From spending money" has anything to title: what was spent, or the [budgets] that follow. */
 internal fun showsSpendingSection(split: MonthSplit, budgets: Boolean): Boolean = split.spent > 0 || budgets
 
-/** A row of "Where it went": a category's [name], null for none, and its [color]; or the [rest] of them. */
+/**
+ * A row of "Where it went": a category's [name], null for none, and its [color]; or the [rest] of
+ * them. Over a range, what it comes to [aMonth] too.
+ */
 internal data class SpendRow(
     val name: String?,
     val amount: Double,
     val share: Double,
     val rest: Boolean = false,
     val color: ColorInt? = null,
+    val aMonth: Double? = null,
 )
 
 /** The biggest categories of what was spent, then the rest of them in one row; shares of all that was spent. */
