@@ -4,6 +4,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
@@ -11,7 +12,6 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.Bills
-import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.domain.pure.split.DueBill
 import com.nivy.wallet.domain.pure.split.Investments
 import kotlinx.collections.immutable.persistentListOf
@@ -50,11 +50,11 @@ class BudgetScreenPaparazziTest(
                 }
             }.toImmutableList(),
             whereItWent = persistentListOf(
-                CategorySpend("Groceries", 118.40),
-                CategorySpend("Shopping", 100.0),
-                CategorySpend("Eating out", 62.30),
-                CategorySpend("Leisure", 24.0),
-                CategorySpend("Transport", 14.50),
+                sampleSpend("Groceries", 118.40, Palette.Green2),
+                sampleSpend("Shopping", 100.0, Palette.Purple1),
+                sampleSpend("Eating out", 62.30, Palette.Orange),
+                sampleSpend("Leisure", 24.0, Palette.Yellow),
+                sampleSpend("Transport", 14.50, Palette.Blue),
             ),
         )
         snapshot(theme) {
@@ -83,7 +83,7 @@ class BudgetScreenPaparazziTest(
             current = false,
             spentByDay = persistentListOf(),
             chargedLaterByDay = List(31) { if (it == 2) 100.0 else 0.0 }.toImmutableList(),
-            whereItWent = persistentListOf(CategorySpend("Shopping", 100.0)),
+            whereItWent = persistentListOf(sampleSpend("Shopping", 100.0, Palette.Purple1)),
         )
         val state = SampleBudgetState.copy(
             budgets = SampleBudgetState.budgets.map { it.copy(spentAmount = 0.0) }.toImmutableList(),

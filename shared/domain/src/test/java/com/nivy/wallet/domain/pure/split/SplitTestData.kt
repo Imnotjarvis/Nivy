@@ -56,7 +56,7 @@ fun account(
 fun category(name: String, n: Long) = Category(
     id = CategoryId(UUID(2L, n)),
     name = NotBlankTrimmedString.unsafe(name),
-    color = ColorInt(0),
+    color = ColorInt(n.toInt()),
     icon = null,
     orderNum = n.toDouble(),
 )

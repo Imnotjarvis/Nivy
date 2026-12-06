@@ -1,5 +1,6 @@
 package com.nivy.budgets.buckets
 
+import com.nivy.data.model.primitive.ColorInt
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.LocalDate
 import kotlin.math.abs
@@ -183,13 +184,21 @@ internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
 /** Whether "From spending money" has anything to title: what was spent, or the [budgets] that follow. */
 internal fun showsSpendingSection(split: MonthSplit, budgets: Boolean): Boolean = split.spent > 0 || budgets
 
-/** A row of "Where it went": a category's [name], null for none, or the [rest] of them. */
-internal data class SpendRow(val name: String?, val amount: Double, val share: Double, val rest: Boolean = false)
+/** A row of "Where it went": a category's [name], null for none, and its [color]; or the [rest] of them. */
+internal data class SpendRow(
+    val name: String?,
+    val amount: Double,
+    val share: Double,
+    val rest: Boolean = false,
+    val color: ColorInt? = null,
+)
 
 /** The biggest categories of what was spent, then the rest of them in one row; shares of all that was spent. */
 internal fun whereItWent(split: MonthSplit): List<SpendRow> {
     val spent = split.spent
-    val rows = split.whereItWent.take(BiggestCategories).map { SpendRow(it.name, it.amount, it.amount / spent) }
+    val rows = split.whereItWent.take(BiggestCategories).map {
+        SpendRow(it.name, it.amount, it.amount / spent, color = it.color)
+    }
     val rest = split.whereItWent.drop(BiggestCategories).sumOf { it.amount }
     return if (split.whereItWent.size > BiggestCategories) {
         rows + SpendRow(name = null, amount = rest, share = rest / spent, rest = true)

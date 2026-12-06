@@ -6,8 +6,8 @@ import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.design.system.NivyMaterial3Theme
+import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.domain.pure.split.Investments
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -39,7 +39,8 @@ class BudgetNarrowPaparazziTest {
         investments = Investments(moved = 1300.0, planned = 0.0, accounts = persistentListOf("Broker")),
         setAside = 1300.0,
         chargedLaterByDay = List(15) { if (it == 4) 1250.0 else 0.0 }.toImmutableList(),
-        whereItWent = (listOf(CategorySpend("Shopping", 1250.0)) + SampleSplit.whereItWent).toImmutableList(),
+        whereItWent = (listOf(sampleSpend("Shopping", 1250.0, Palette.Purple1)) + SampleSplit.whereItWent)
+            .toImmutableList(),
     )
     private val state = SampleBudgetState.copy(split = split)
 

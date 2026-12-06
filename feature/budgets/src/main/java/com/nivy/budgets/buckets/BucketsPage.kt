@@ -37,6 +37,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
+import com.nivy.design.system.colors.toComposeColor
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.split.MonthSplit
@@ -49,8 +50,7 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.ui.component.ShareRow
-import com.nivy.wallet.ui.component.ShareRows
+import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.chartLine
@@ -453,21 +453,33 @@ private fun WhereItWentPanel(split: MonthSplit, currency: String) {
         title = stringResource(R.string.buckets_where_it_went),
         legend = { LegendText(stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency))) },
     ) {
-        ShareRows(
-            rows = whereItWent(split).map { row ->
-                ShareRow(
-                    label = when {
-                        row.rest -> stringResource(R.string.buckets_other)
-                        else -> row.name ?: stringResource(R.string.unspecified)
-                    },
-                    note = amountAndCode(row.amount, currency),
-                    share = row.share,
-                )
+        WhereItWentRows(whereItWent(split), currency)
+    }
+}
+
+/**
+ * Where what was spent went: one bar split by category, then a row a category, its dot in the
+ * category's color, grey for the rest of them and for what has none.
+ */
+@Composable
+internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
+    SplitBar(rows.map { it.amount to spendColor(it) })
+    Spacer(Modifier.height(16.dp))
+    InfoRows(rows) { row ->
+        InfoRow(
+            dot = spendColor(row),
+            title = when {
+                row.rest -> stringResource(R.string.buckets_other)
+                else -> row.name ?: stringResource(R.string.unspecified)
             },
-            color = bucketColor(Bucket.SpendingMoney),
+            value = amountAndCode(row.amount, currency),
+            trailing = percent(row.share),
         )
     }
 }
+
+// A category's color as the app shows it, its grey in minimal colors.
+private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor() ?: Gray
 
 private const val EdgeRoom = 0.12f
 private val Dash = 4.dp

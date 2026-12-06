@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.split
 
+import com.nivy.data.model.primitive.ColorInt
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
@@ -84,6 +85,6 @@ data class Investments(val moved: Double, val planned: Double, val accounts: Imm
     val total: Double get() = moved + planned
 }
 
-/** What was spent by choice in a category; [name] is null for what has none. */
+/** What was spent by choice in a category, with its [color]; [name] is null for what has none. */
 @Immutable
-data class CategorySpend(val name: String?, val amount: Double)
+data class CategorySpend(val name: String?, val amount: Double, val color: ColorInt? = null)

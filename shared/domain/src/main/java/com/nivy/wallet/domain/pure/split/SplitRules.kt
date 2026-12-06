@@ -53,7 +53,9 @@ internal fun monthSplit(
         spentByDay = elapsed.map(::spentOn).toImmutableList(),
         chargedLaterByDay = days.drop(elapsed.size).map(::spentOn).toImmutableList(),
         whereItWent = chosen.groupBy { it.category?.name?.value }
-            .map { (name, inCategory) -> CategorySpend(name, inCategory.sumOf { it.amount }) }
+            .map { (name, inCategory) ->
+                CategorySpend(name, inCategory.sumOf { it.amount }, inCategory.first().category?.color)
+            }
             .sortedByDescending { it.amount }
             .toImmutableList(),
     )
