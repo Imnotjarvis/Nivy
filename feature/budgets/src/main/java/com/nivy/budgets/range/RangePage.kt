@@ -44,12 +44,14 @@ import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountAndCode
+import kotlin.math.abs
 
 /**
  * The Budget tab over a period that isn't a month, a bar a month or a year of it: the spending money
- * each kept, the figures, where the salary went, then where what was spent went and the budgets.
- * Without a salary set, fixed or [salaryFromIncome], the way to set it up instead of the first three.
- * A budget's tap opens its page over the period ([onBudget]); [onSetUp] opens the buckets' sheet.
+ * each didn't spend, the figures, the buckets built up so far, where the salary went, then where
+ * what was spent went and the budgets. Without a salary set, fixed or [salaryFromIncome], the way to
+ * set it up instead of the first four. A budget's tap opens its page over the period ([onBudget]);
+ * [onSetUp] opens the buckets' sheet.
  */
 @Composable
 internal fun ColumnScope.RangeSections(
@@ -66,6 +68,10 @@ internal fun ColumnScope.RangeSections(
         Spacer(Modifier.height(16.dp))
         RangeStatTiles(range, currency)
         Spacer(Modifier.height(16.dp))
+        soFar(range)?.let {
+            SoFarPanel(it, range, currency, labels)
+            Spacer(Modifier.height(16.dp))
+        }
         SalaryWentPanel(range, currency, labels)
         if (spent.isNotEmpty() || range.budgets.isNotEmpty()) {
             GroupTitle(stringResource(R.string.buckets_from_spending_money))
@@ -116,7 +122,7 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
             modifier = Modifier.padding(horizontal = 8.dp),
             text = when {
                 amount < 0 -> stringResource(R.string.buckets_over, amountAndCode(-amount, currency))
-                kept != null -> stringResource(R.string.buckets_kept, amountAndCode(amount, currency))
+                kept != null -> stringResource(R.string.buckets_not_spent_amount, amountAndCode(amount, currency))
                 else -> stringResource(R.string.buckets_left, amountAndCode(amount, currency))
             },
             style = MaterialTheme.typography.headlineSmall.copy(
@@ -255,11 +261,15 @@ private fun partName(part: RangePart, step: ChartStep, spansYears: Boolean): Str
 /**
  * Where the salary went: a bar a part, its salary as the track, with the buckets stacked on it in
  * the order they come out of it, the salary's line dashed across; then a row a bucket, and what no
- * bucket took and wasn't spent.
+ * bucket took and wasn't spent, with what of it the parts not over yet have; or, in red, how far the
+ * spending went over the salary.
  */
 @Composable
 private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLabels) {
     val parts = range.parts
+    val notSpent = notSpent(range)
+    val over = notSpent.amount < 0
+    val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     ChartPanel(
         title = stringResource(R.string.buckets_salary_went),
         legend = { LegendText(amountAndCode(parts.sumOf { it.salary }, currency)) },
@@ -276,17 +286,33 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
                 trailing = total.share?.let { percent(it) },
             )
         }
-        notSpent(range)?.let {
-            Spacer(Modifier.height(12.dp))
-            PairRow(
-                dot = MaterialTheme.colorScheme.surface,
-                title = stringResource(R.string.buckets_not_spent),
-                value = amountAndCode(it.amount, currency),
-                trailing = it.share?.let { share -> percent(share) },
-            )
-        }
+        Spacer(Modifier.height(12.dp))
+        PairRow(
+            dot = if (over) red else MaterialTheme.colorScheme.surface,
+            title = stringResource(if (over) R.string.buckets_over_legend else R.string.buckets_not_spent),
+            // How far it went over, as "X over" says it.
+            value = amountAndCode(abs(notSpent.amount), currency),
+            note = notSpent.notOver?.let { notOverText(it, range.step == ChartStep.Year, currency) },
+            trailing = notSpent.share?.let { percent(it) },
+            valueColor = if (over) red else MaterialTheme.colorScheme.onSurface,
+            // The longer note, with an amount in the thousands, takes two lines rather than being cut.
+            noteLines = 2,
+        )
     }
 }
+
+// What of the not spent the parts not over yet have: the running one's, or with parts still to come.
+@Composable
+@ReadOnlyComposable
+private fun notOverText(notOver: NotOver, years: Boolean, currency: String): String = stringResource(
+    when {
+        notOver.toCome && years -> R.string.buckets_of_it_years_not_over
+        notOver.toCome -> R.string.buckets_of_it_months_not_over
+        years -> R.string.buckets_of_it_this_year
+        else -> R.string.buckets_of_it_this_month
+    },
+    amountAndCode(notOver.amount, currency),
+)
 
 /**
  * Each budget over the range: what it allows a month, a bar a part against what the part allows,

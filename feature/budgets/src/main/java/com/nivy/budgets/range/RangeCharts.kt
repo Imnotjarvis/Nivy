@@ -167,6 +167,95 @@ internal fun TrackBars(parts: List<RangePart>, tracks: List<Double>, fills: List
     }
 }
 
+/**
+ * A bar a part of what the buckets hold at its end, from the range's first part on: what's invested,
+ * what's set aside and what isn't spent, stacked from a baseline in that order, each in its bucket's
+ * color; what isn't spent below zero hangs under the baseline in red. A part still to come keeps its
+ * place, empty. Parts that aren't whole are lighter.
+ */
+@Composable
+internal fun SoFarBars(parts: List<RangePart>, bars: List<SoFarBar?>) {
+    val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+    val colors = listOf(Bucket.Investments, Bucket.SetAside, Bucket.SpendingMoney).map { bucketColor(it) }
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
+            .height(168.dp)
+    ) {
+        val gap = StackGap.toPx()
+        val least = gap + MinPart.toPx()
+        val scale = soFarScale(bars, size.height, least)
+        if (scale.baseline < size.height) {
+            // Zero, in the gap between the bars and what hangs under them.
+            val y = scale.baseline + gap / 2
+            drawLine(Gray, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+        }
+        eachBar(parts.size) { index, left, bar ->
+            val totals = bars[index] ?: return@eachBar
+            val alpha = if (parts[index].whole) 1f else LighterAlpha
+            val radius = CornerRadius(minOf(bar / 2, SmallRadius.toPx()))
+            val stacked = listOf(totals.invested, totals.setAside, totals.notSpent.coerceAtLeast(0.0))
+            var bottom = scale.baseline
+            stackHeights(stacked, scale.perAmount, least, room = scale.baseline).forEachIndexed { bucket, height ->
+                if (height > 0) {
+                    drawRoundRect(
+                        colors[bucket].copy(alpha = alpha),
+                        Offset(left, bottom - height + gap),
+                        Size(bar, height - gap),
+                        radius,
+                    )
+                }
+                bottom -= height
+            }
+            val under = stackHeights(listOf(-totals.notSpent), scale.perAmount, least, size.height - scale.baseline)
+                .single()
+            if (under > 0) {
+                drawRoundRect(
+                    red.copy(alpha = alpha),
+                    Offset(left, scale.baseline + gap),
+                    Size(bar, under - gap),
+                    radius,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * How the buckets so far stand on a chart: the [baseline], from the chart's top, and the pixels an
+ * amount takes, [perAmount].
+ */
+internal data class SoFarScale(val baseline: Float, val perAmount: Float)
+
+/**
+ * The buckets so far on a chart [height] pixels tall: the baseline at the bottom while no bar went
+ * below zero; otherwise as high as the deepest needs under it, and [least] high at least, the room a
+ * part with something in it takes. The tallest bar reaches a little under the top.
+ */
+internal fun soFarScale(bars: List<SoFarBar?>, height: Float, least: Float): SoFarScale {
+    val shown = bars.filterNotNull()
+    val above = barsTop(shown.map { it.invested + it.setAside + it.notSpent.coerceAtLeast(0.0) })
+    val below = shown.maxOfOrNull { -it.notSpent }?.takeIf { it > 0 }?.times(BarsHeadroom)
+    val baseline = if (below == null) height else minOf((above / (above + below)).toFloat() * height, height - least)
+    return SoFarScale(baseline, baseline / above.toFloat())
+}
+
+/**
+ * The heights of a bar's stacked [amounts], at [perAmount] pixels an amount: [least] at least for one
+ * with something in it, none for one without. What that lifts past the [room] there is comes off the
+ * tallest.
+ */
+internal fun stackHeights(amounts: List<Double>, perAmount: Float, least: Float, room: Float): List<Float> {
+    val heights = amounts.map { if (it > 0) maxOf(it.toFloat() * perAmount, least) else 0f }.toMutableList()
+    val past = heights.sum() - room
+    if (past > 0) {
+        val tallest = heights.indices.maxBy { heights[it] }
+        heights[tallest] = (heights[tallest] - past).coerceAtLeast(0f)
+    }
+    return heights
+}
+
 // Each of [count] bars, centered on its slot: half of it, and no wider than a bar reads well.
 private inline fun DrawScope.eachBar(count: Int, draw: (index: Int, left: Float, width: Float) -> Unit) {
     val slot = size.width / count
@@ -184,5 +273,8 @@ private val MaxBar = 28.dp
 private val BarRadius = 6.dp
 private val SmallRadius = 4.dp
 private val StackGap = 2.dp
+
+// A stacked part with something in it is a sliver at least.
+private val MinPart = 2.dp
 private val OverMark = 2.dp
 private val Dash = 4.dp

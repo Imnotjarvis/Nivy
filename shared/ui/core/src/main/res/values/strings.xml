@@ -193,7 +193,7 @@
     <string name="buckets_set_aside_note">Kept locked, as %1$s or %%</string>
     <string name="buckets_spending_money_note">The rest, free to spend</string>
     <!-- The Budget tab over a period that isn't a month, a month or a year at a time -->
-    <string name="buckets_kept">%1$s kept</string>
+    <string name="buckets_not_spent_amount">%1$s not\u00A0spent</string>
     <plurals name="buckets_of_months_over">
         <item quantity="one">of %1$s in the %2$d month that is over</item>
         <item quantity="other">of %1$s in the %2$d months that are over</item>
@@ -233,6 +233,18 @@
     </plurals>
     <string name="buckets_salary_went">Where the salary went</string>
     <string name="buckets_not_spent">Not spent</string>
+    <string name="buckets_of_it_this_month">%1$s of it is this month\'s</string>
+    <string name="buckets_of_it_this_year">%1$s of it is this year\'s</string>
+    <string name="buckets_of_it_months_not_over">%1$s of it is in months not\u00A0over\u00A0yet</string>
+    <string name="buckets_of_it_years_not_over">%1$s of it is in years not\u00A0over\u00A0yet</string>
+    <string name="buckets_so_far">Buckets so far</string>
+    <string name="buckets_not_spent_carried">Not spent, carried</string>
+    <string name="buckets_over_from_set_aside">Over, taken from what\'s set aside</string>
+    <string name="buckets_left_this_month">%1$s left this month</string>
+    <string name="buckets_over_this_month">%1$s over this month</string>
+    <string name="buckets_left_this_year">%1$s left this year</string>
+    <string name="buckets_over_this_year">%1$s over this year</string>
+    <string name="buckets_carries_over">What a month doesn\'t spend carries over; a month over takes from it</string>
     <plurals name="buckets_budgets_kept_months">
         <item quantity="one">kept in %1$d of %2$d month</item>
         <item quantity="other">kept in %1$d of %2$d months</item>

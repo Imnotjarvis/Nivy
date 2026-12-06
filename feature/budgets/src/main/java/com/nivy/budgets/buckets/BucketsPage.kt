@@ -462,11 +462,20 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
 
 /**
  * A row in a panel as a step of the split is, without its track: a [dot], the [title] beside its
- * [value], and under them the [note] beside the [trailing] share. Each pair has a line of its own,
- * so that on a narrow phone a long name, a note and an amount in the thousands all keep their room.
+ * [value], in [valueColor], and under them the [note], of up to [noteLines] lines, beside the
+ * [trailing] share. Each pair has a line of its own, so that on a narrow phone a long name, a note
+ * and an amount in the thousands all keep their room.
  */
 @Composable
-internal fun PairRow(dot: Color, title: String, value: String, note: String? = null, trailing: String? = null) {
+internal fun PairRow(
+    dot: Color,
+    title: String,
+    value: String,
+    note: String? = null,
+    trailing: String? = null,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    noteLines: Int = 1,
+) {
     Column {
         Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -489,7 +498,7 @@ internal fun PairRow(dot: Color, title: String, value: String, note: String? = n
             Text(
                 text = value,
                 maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                style = MaterialTheme.typography.bodyMedium.copy(color = valueColor),
             )
         }
         if (note != null || trailing != null) {
@@ -500,7 +509,7 @@ internal fun PairRow(dot: Color, title: String, value: String, note: String? = n
                         .weight(1f)
                         .alignByBaseline(),
                     text = note.orEmpty(),
-                    maxLines = 1,
+                    maxLines = noteLines,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall.copy(color = Gray),
                 )

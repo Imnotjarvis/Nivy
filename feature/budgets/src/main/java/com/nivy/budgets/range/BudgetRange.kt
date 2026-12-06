@@ -51,6 +51,12 @@ data class RangePart(
 
     /** What's left of it: below zero once more was spent than was free. */
     val left: Double get() = free - spent
+
+    /** Whether all of its months are gone. */
+    val over: Boolean get() = elapsed >= months
+
+    /** Whether some of it is gone: a part still to come has none. */
+    val started: Boolean get() = elapsed > 0
 }
 
 /** What each of a range's parts spent of a [budget], whose amount is a month's. */

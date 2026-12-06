@@ -76,6 +76,21 @@ internal val SampleRange = BudgetRange(
     }.toPersistentList(),
 )
 
+// What a summer away spent on top of the sample's months, June to November: July and August.
+private val HolidaySpent = listOf(0.0, 400.0, 600.0, 0.0, 0.0, 0.0)
+
+/**
+ * [SampleRange] with a summer away, 400 more spent in July and 600 more in August, as holidays: what
+ * isn't spent goes below zero from July on, and November's half doesn't make up for it yet.
+ */
+internal val SummerAwayRange = SampleRange.copy(
+    parts = SampleRange.parts.mapIndexed { index, part -> part.copy(spent = part.spent + HolidaySpent[index]) }
+        .toPersistentList(),
+    whereItWent = (
+        listOf(SampleWent.first(), sampleSpend("Holidays", HolidaySpent.sum(), Palette.Blue2)) + SampleWent.drop(1)
+        ).toPersistentList(),
+)
+
 /** The sample's state over a [range] from [from] to [to], as the tab shows a period that isn't a month. */
 internal fun sampleRangeState(range: BudgetRange, from: LocalDate, to: LocalDate): BudgetScreenState {
     val period = TimePeriod(
