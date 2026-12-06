@@ -100,6 +100,17 @@ class FakeTransactionDao(
         }.sortedByDescending { it.dateTime }
     }
 
+    // As the query does; TransfersMadeCases holds the cases both must pass.
+    override suspend fun findAllTransfersMadeBetween(
+        startDate: Instant,
+        endDate: Instant
+    ): List<TransactionEntity> {
+        return items.filter {
+            val made = it.purchaseDateTime ?: it.dateTime ?: return@filter false
+            it.type == TransactionType.TRANSFER && isBetween(made, startDate, endDate)
+        }.sortedByDescending { it.dateTime }
+    }
+
     // As the query does; BalanceCases holds the cases both must pass.
     override suspend fun balance(
         accountId: UUID,

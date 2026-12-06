@@ -63,6 +63,14 @@ class TransactionRepository @Inject constructor(
         }
     )
 
+    /** The transfers made from [startDate] to [endDate]: one paid with a card by when it was made, not charged. */
+    suspend fun findAllTransfersMadeBetween(
+        startDate: Instant,
+        endDate: Instant
+    ): List<Transaction> = retrieveTrns(
+        dbCall = { transactionDao.findAllTransfersMadeBetween(startDate = startDate, endDate = endDate) }
+    )
+
     /**
      * What [accountId]'s transactions dated from [startDate] to [endDate] add up to, as if read with
      * [findAllByAccountAndBetween] and [findAllToAccountAndBetween] and added up, but summed by the

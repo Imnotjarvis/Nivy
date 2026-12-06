@@ -39,7 +39,8 @@ class MonthSplitUseCase @Inject constructor(
 ) {
     /**
      * The split of the month [range] covers. [paid] are the transactions paid in it, of every
-     * account, as Budgets already read them; the planned ones still due in it are read here.
+     * account, as Budgets already read them; the planned ones still due in it are read here, and so
+     * are the transfers made in it, which the investments count.
      * [months] is how much of a month the range is, less than 1 for one a period cuts: it has the
      * salary and what's set aside that many times.
      */
@@ -58,6 +59,9 @@ class MonthSplitUseCase @Inject constructor(
         )
         val settled = paid.filter { it.settled }
         val due = transactionRepository.findAllDueToBetween(range.from, range.to).filter { !it.settled }
+        // What's moved to investments counts in the month it was made: one paid with a card is dated
+        // when the card charges it, a month later or more, as the statement falls.
+        val made = transactionRepository.findAllTransfersMadeBetween(range.from, range.to).filter { it.settled }
         monthSplit(
             salary = appPreferences.salary() * months,
             setAside = (appPreferences.settings()?.bufferAmount ?: 0.0) * months,
@@ -65,7 +69,7 @@ class MonthSplitUseCase @Inject constructor(
             today = timeProvider.localDateNow(),
             paid = lookups.flows(settled),
             due = lookups.flows(due.filterIsInstance<Expense>()),
-            moves = lookups.moves(settled),
+            moves = lookups.moves(made),
             planned = lookups.moves(due),
         )
     }
