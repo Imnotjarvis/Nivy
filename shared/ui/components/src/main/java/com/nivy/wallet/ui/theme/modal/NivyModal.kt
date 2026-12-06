@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -51,9 +52,6 @@ import com.nivy.navigation.swipeBack
 import com.nivy.wallet.ui.theme.components.ActionsRow
 import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.design.system.colors.gradientCutBackgroundTop
-import com.nivy.design.system.glass.AppGlass
-import com.nivy.design.system.glass.glassOverlay
-import com.nivy.design.system.glass.glassPane
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
@@ -100,18 +98,9 @@ fun BoxScope.NivyModal(
         },
     )
 
-    // Under glass, the dim and the dialog are the screen's overlays: the sheet blurs the screen as
-    // it is under the dim, and follows the dialog as it rises or is swiped down.
-    val moving = {
-        progress.value
-        swipe.offsetPx
-        Unit
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .glassOverlay(ModalZIndex)
             .drawBehind { drawRect(Color.Black, alpha = CoveredDimAlpha * progress.value) }
             .testTag("modal_outside_blur")
             // No ripple: on the dim it would wash over the whole screen as the dialog closes.
@@ -124,19 +113,18 @@ fun BoxScope.NivyModal(
                 },
                 enabled = visible
             )
-            .zIndex(ModalZIndex)
+            .zIndex(1000f)
     )
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .glassOverlay(ModalZIndex)
             .swipeBack(swipe, dragAnywhere = false)
             .graphicsLayer {
                 translationY = (1f - progress.value) * AppearRiseFraction * size.height
                 alpha = progress.value
             }
-            .zIndex(ModalZIndex)
+            .zIndex(1000f)
     ) {
         var actionsRowHeight by remember { mutableIntStateOf(0) }
 
@@ -146,12 +134,12 @@ fun BoxScope.NivyModal(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(top = 24.dp)
-                .glassPane(MaterialTheme.colorScheme.surface, ShapeTop, moving = moving)
+                .background(MaterialTheme.colorScheme.surface, ShapeTop)
                 .consumeClicks(rememberInteractionSource())
                 .thenIf(scrollState != null) {
                     verticalScroll(scrollState!!)
                 }
-                .zIndex(ModalZIndex)
+                .zIndex(1000f)
         ) {
             ModalBackHandling(
                 modalId = id,
@@ -181,7 +169,6 @@ fun BoxScope.NivyModal(
                 hideKeyboard(rootView)
                 dismiss()
             },
-            moving = moving,
             secondaryActions = secondaryActions,
             primaryAction = primaryAction
         )
@@ -239,19 +226,10 @@ private fun ModalActionsRow(
     onHeightChanged: (Int) -> Unit,
 
     onClose: () -> Unit,
-    moving: () -> Unit,
     secondaryActions: (@Composable () -> Unit)? = null,
     primaryAction: @Composable () -> Unit
 ) {
     val screenSize = LocalScreenSize.current
-    // What scrolls under the row fades into the sheet over the row's first 16 dp: the sheet's
-    // color, or under glass a pane of the same glass.
-    val surface = MaterialTheme.colorScheme.surface
-    val cover = if (AppGlass.on) {
-        Modifier.padding(top = ActionsFade).glassPane(surface, fadeAbove = ActionsFade, rim = false, moving = moving)
-    } else {
-        Modifier.gradientCutBackgroundTop(pure = surface, density = LocalDensity.current, endY = ActionsFade)
-    }
     ActionsRow(
         modifier = Modifier
             .onSizeChanged {
@@ -270,7 +248,11 @@ private fun ModalActionsRow(
                     )
                 }
             }
-            .then(cover)
+            .gradientCutBackgroundTop(
+                pure = MaterialTheme.colorScheme.surface,
+                density = LocalDensity.current,
+                endY = 16.dp
+            )
             .padding(top = 8.dp, bottom = 12.dp)
             .padding(bottom = navBarPadding)
             .zIndex(1100f)
@@ -323,8 +305,3 @@ private fun ModalPreviewActionRowSpacer() {
 }
 
 internal val ModalPreviewActionRowHeight = 80.dp
-
-private val ActionsFade = 16.dp
-
-// Over everything else its screen holds.
-private const val ModalZIndex = 1000f

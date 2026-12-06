@@ -101,7 +101,7 @@ private const val ScreenHeight = 7_500
 
 // The rows, the lock's delay among them: the currency, export, backup and import, and from the
 // theme to deleting the data.
-private const val Rows = 21
+private const val Rows = 20
 
 // The rows' margin from the screen's sides; how tall a row is at least, under which a block is
 // something else; the gap that ends an icon, narrower than the one before its text.

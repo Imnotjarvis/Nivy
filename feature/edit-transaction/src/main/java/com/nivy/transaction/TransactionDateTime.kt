@@ -1,5 +1,6 @@
 package com.nivy.transaction
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +27,6 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import java.time.Instant
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.glass.glass
 
 @Composable
 fun TransactionDateTime(
@@ -44,7 +44,7 @@ fun TransactionDateTime(
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
-                .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
                 .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

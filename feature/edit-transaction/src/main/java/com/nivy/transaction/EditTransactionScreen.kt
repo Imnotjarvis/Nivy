@@ -37,7 +37,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
-import com.nivy.design.system.glass.glassPage
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.utils.hideKeyboard
@@ -106,14 +105,13 @@ internal fun BoxWithConstraintsScope.UI(
     var customExchangeRatePosition by remember { mutableFloatStateOf(0F) }
     val rateCardGap = with(LocalDensity.current) { RateCardGap.toPx() }
     LaunchedEffect(key1 = state.customExchangeRateState.showCard) {
-        val scrollInt = if (state.customExchangeRateState.showCard) customExchangeRatePosition.roundToInt() else 0
+        val scrollInt =
+            if (state.customExchangeRateState.showCard) customExchangeRatePosition.roundToInt() else 0
         scrollState.animateScrollTo(scrollInt)
     }
 
-    // What scrolls here is what the sheet at the bottom shows through its glass.
     Column(
         modifier = Modifier
-            .glassPage()
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()

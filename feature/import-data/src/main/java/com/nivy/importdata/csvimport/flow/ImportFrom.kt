@@ -1,6 +1,7 @@
 package com.nivy.importdata.csvimport.flow
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -35,7 +36,6 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import androidx.compose.material3.MaterialTheme
 import com.nivy.navigation.rememberOnBack
 import com.nivy.design.system.shapes.PillShape
-import com.nivy.design.system.glass.glass
 
 @ExperimentalFoundationApi
 @Composable
@@ -146,7 +146,7 @@ private fun ImportOption(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.large)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
             .clickable(onClick = onClick)
             .padding(vertical = 24.dp),
         verticalAlignment = Alignment.CenterVertically

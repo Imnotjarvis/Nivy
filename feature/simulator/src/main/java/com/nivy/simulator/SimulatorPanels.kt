@@ -3,6 +3,7 @@ package com.nivy.simulator
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,6 @@ import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
@@ -285,7 +285,7 @@ internal fun ItemsPanel(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
         if (items.isEmpty()) {
@@ -333,7 +333,7 @@ private fun ItemRow(plan: PlanItem, currency: String, onSwitch: (Boolean) -> Uni
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .glass(MaterialTheme.colorScheme.surface, PillShape),
+                .background(MaterialTheme.colorScheme.surface, PillShape),
             contentAlignment = Alignment.Center,
         ) {
             NivyIcon(icon = kindIcon(item.kind), tint = ink)

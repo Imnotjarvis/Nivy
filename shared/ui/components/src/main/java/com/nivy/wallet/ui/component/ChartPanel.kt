@@ -37,7 +37,6 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.springBounce
-import com.nivy.design.system.glass.glass
 
 /**
  * A chart's panel: its [title], a [legend] beside it, and the chart below. With [onExpandedChange],
@@ -62,7 +61,7 @@ fun ChartPanel(
         modifier = modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
         Row(

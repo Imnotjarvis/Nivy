@@ -64,7 +64,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import kotlin.math.sign
 import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.glass.glassPage
 
 @Composable
 fun BoxWithConstraintsScope.LoansScreen() {
@@ -87,7 +86,6 @@ internal fun BoxWithConstraintsScope.UI(
     val tab = rememberFadeThrough(target = state.selectedTab, slide = { from, to -> to.compareTo(from).sign })
     Column(
         modifier = Modifier
-            .glassPage()
             .fillMaxSize()
             .systemBarsPadding()
             .horizontalSwipeListener(

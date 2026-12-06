@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -62,11 +63,6 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.tinted
-import com.nivy.design.system.glass.AppGlass
-import com.nivy.design.system.glass.glass
-import com.nivy.design.system.glass.glassPane
-import com.nivy.design.system.glass.glassShown
-import com.nivy.design.system.glass.glassTint
 import com.nivy.design.system.motion.PanelSolidAt
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppBottomBar
@@ -76,6 +72,7 @@ import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.navigationBarInset
 import com.nivy.design.utils.rememberInteractionSource
+import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.MainTab
 import kotlin.math.roundToInt
@@ -149,29 +146,28 @@ fun BoxWithConstraintsScope.TabsBottomBar(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .dockedBar(background, fadeAbove = if (style == BottomBarStyle.PILL) PageFade else 0.dp, AppGlass.on)
+            // Drawn above the bar's top edge, outside it: taps on what fades there still reach it.
+            .thenIf(style == BottomBarStyle.PILL) {
+                drawBehind {
+                    val fade = PageFade.toPx()
+                    drawRect(
+                        Brush.verticalGradient(
+                            listOf(background.copy(alpha = 0f), background),
+                            startY = -fade,
+                            endY = 0f,
+                        ),
+                        topLeft = Offset(0f, -fade),
+                        size = Size(size.width, fade),
+                    )
+                }
+            }
+            .background(background)
             .consumeClicks(rememberInteractionSource())
             .navigationBarsPadding(),
         style = style,
         contentAlpha = contentAlpha,
         tabs = tabs,
     )
-}
-
-// The docked bar's surface: [color], and on the pill bar its fade into the page above its top edge,
-// drawn outside it, so taps on what fades there still reach it. Under [glass] the same as a pane:
-// what scrolls under the bar shows through it, blurred.
-private fun Modifier.dockedBar(color: Color, fadeAbove: Dp, glass: Boolean): Modifier {
-    if (glass) return glassPane(color, fadeAbove = fadeAbove, rim = false)
-    if (fadeAbove == 0.dp) return background(color)
-    return drawBehind {
-        val fade = fadeAbove.toPx()
-        drawRect(
-            Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), startY = -fade, endY = 0f),
-            topLeft = Offset(0f, -fade),
-            size = Size(size.width, fade),
-        )
-    }.background(color)
 }
 
 // The bar's line (Classic) and its row of tabs, in their tray (Pill) or inside the island: docked by
@@ -189,7 +185,7 @@ internal fun TabsBottomBarLayout(
             Modifier
                 .padding(start = BlockMargin, top = FabInset, end = FabEndMargin + FabSize + MenuGap, bottom = FabInset)
                 .clip(MaterialTheme.shapes.medium)
-                .glass(fill, rim = MaterialTheme.shapes.medium)
+                .background(fill)
 
         BottomBarStyle.CLASSIC -> Modifier.padding(
             start = ClassicTabsStart,
@@ -399,7 +395,13 @@ fun BoxWithConstraintsScope.BottomBarMenu(
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .zIndex(MenuZIndex)
-            .glassPane(panelColor, ShapeTop, alpha = { (shown() / PanelSolidAt).coerceIn(0f, 1f) })
+            .drawBehind {
+                drawOutline(
+                    outline = ShapeTop.createOutline(size, layoutDirection, this),
+                    color = panelColor,
+                    alpha = (shown() / PanelSolidAt).coerceIn(0f, 1f),
+                )
+            }
             .clip(ShapeTop)
             .consumeClicks(rememberInteractionSource())
             .layout { measurable, constraints ->
@@ -478,11 +480,11 @@ fun BottomBarMenuButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val content = readableTint(glassShown(color), White)
+    val content = readableTint(color, White)
     Column(
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
-            .glassTint(color, rim = MaterialTheme.shapes.medium)
+            .background(color)
             .clickable(onClick = onClick, role = Role.Button),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -505,8 +507,7 @@ fun BottomBarMenuButton(
  * nested 8 dp inside it, which TalkBack reads as [contentDescription]. It stays as it is while
  * [BottomBarMenu] opens, its buttons coming out from behind it, level with it. [iconRotation]
  * turns the + alone, into an x say; it's read as the button is drawn, so animating it doesn't
- * recompose it. The + is [contentColor], by default what's readable on [backgroundColor] as the
- * button shows it ([glassShown]): fading
+ * recompose it. The + is [contentColor], by default what's readable on [backgroundColor]: fading
  * the button between colors, fade it to what's readable on where it's going, or it would flip from
  * light to dark partway.
  */
@@ -515,7 +516,7 @@ fun BottomBarFab(
     backgroundColor: Color,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    contentColor: Color = readableTint(glassShown(backgroundColor), White),
+    contentColor: Color = readableTint(backgroundColor, White),
     iconRotation: () -> Float = { 0f },
     onClick: () -> Unit,
 ) {
@@ -553,7 +554,7 @@ private fun BottomBarAddIcon(
     backgroundColor: Color,
     shape: Shape,
     modifier: Modifier = Modifier,
-    contentColor: Color = readableTint(glassShown(backgroundColor), White),
+    contentColor: Color = readableTint(backgroundColor, White),
     contentDescription: String? = null,
     iconRotation: () -> Float = { 0f },
     onClick: (() -> Unit)? = null,
@@ -562,7 +563,7 @@ private fun BottomBarAddIcon(
     NivyIcon(
         modifier = modifier
             .clip(shape)
-            .glassTint(backgroundColor, rim = shape)
+            .background(backgroundColor)
             .then(interaction)
             .padding(FabIconPadding)
             .graphicsLayer { rotationZ = iconRotation() },

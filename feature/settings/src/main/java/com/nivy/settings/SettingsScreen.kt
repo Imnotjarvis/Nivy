@@ -35,7 +35,6 @@ import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.deleteRed
-import com.nivy.design.system.glass.AppGlass
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.AppBottomBar
@@ -132,9 +131,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetBottomBarStyle = {
             viewModel.onEvent(SettingsEvent.SetBottomBarStyle(it))
         },
-        onSetGlass = {
-            viewModel.onEvent(SettingsEvent.SetGlass(it))
-        },
     )
 }
 
@@ -172,13 +168,15 @@ internal fun BoxWithConstraintsScope.UI(
     onSetColorPalette: (ColorPalette) -> Unit = {},
     onSetColorStrength: (ColorStrength) -> Unit = {},
     onSetBottomBarStyle: (BottomBarStyle) -> Unit = {},
-    onSetGlass: (Int) -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
     var chooseDateFormatVisible by remember { mutableStateOf(false) }
     var chooseLockDelayVisible by remember { mutableStateOf(false) }
-    val lookDialogs = remember { LookDialogs() }
+    var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
+    var chooseColorsVisible by remember { mutableStateOf(false) }
+    var chooseColorStrengthVisible by remember { mutableStateOf(false) }
+    var chooseBottomBarStyleVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val nav = navigation()
@@ -406,7 +404,7 @@ internal fun BoxWithConstraintsScope.UI(
                 value = stringResource(R.string.corner_radius_value, AppCornerRadius.value.value.roundToInt()),
                 iconSize = 26.dp
             ) {
-                lookDialogs.cornerRadius = true
+                chooseCornerRadiusVisible = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -418,7 +416,7 @@ internal fun BoxWithConstraintsScope.UI(
                 // Drawn on a 48 dp grid, with its margins.
                 iconSize = 42.dp,
             ) {
-                lookDialogs.colors = true
+                chooseColorsVisible = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -429,7 +427,7 @@ internal fun BoxWithConstraintsScope.UI(
                 value = ColorMode.strength.label(),
                 iconSize = 30.dp,
             ) {
-                lookDialogs.colorStrength = true
+                chooseColorStrengthVisible = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -439,17 +437,7 @@ internal fun BoxWithConstraintsScope.UI(
                 label = stringResource(R.string.bottom_bar),
                 value = AppBottomBar.style.label(),
             ) {
-                lookDialogs.bottomBar = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_vue_main_glass,
-                label = stringResource(R.string.glass),
-                value = glassValue(glassPercent(AppGlass.level)),
-            ) {
-                lookDialogs.glass = true
+                chooseBottomBarStyleVisible = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -517,14 +505,29 @@ internal fun BoxWithConstraintsScope.UI(
         onSelect = onSetLockDelay,
     )
 
-    LookSettingsDialogs(
-        open = lookDialogs,
-        onSetCornerRadius = onSetCornerRadius,
-        onSetMinimalColors = onSetMinimalColors,
-        onSetColorPalette = onSetColorPalette,
-        onSetColorStrength = onSetColorStrength,
-        onSetBottomBarStyle = onSetBottomBarStyle,
-        onSetGlass = onSetGlass,
+    ChooseCornerRadiusModal(
+        visible = chooseCornerRadiusVisible,
+        dismiss = { chooseCornerRadiusVisible = false },
+        onSet = onSetCornerRadius,
+    )
+
+    ChooseColorsModal(
+        visible = chooseColorsVisible,
+        dismiss = { chooseColorsVisible = false },
+        onChoosePalette = onSetColorPalette,
+        onChooseMinimal = { onSetMinimalColors(true) },
+    )
+
+    ChooseColorStrengthModal(
+        visible = chooseColorStrengthVisible,
+        dismiss = { chooseColorStrengthVisible = false },
+        onSet = onSetColorStrength,
+    )
+
+    ChooseBottomBarStyleModal(
+        visible = chooseBottomBarStyleVisible,
+        dismiss = { chooseBottomBarStyleVisible = false },
+        onChoose = onSetBottomBarStyle,
     )
 
     DeleteModal(

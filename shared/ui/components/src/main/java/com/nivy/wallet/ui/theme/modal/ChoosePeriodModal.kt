@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -62,7 +63,6 @@ import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
 import androidx.compose.runtime.LaunchedEffect
-import com.nivy.design.system.glass.glass
 
 data class ChoosePeriodModalData(
     val id: UUID = UUID.randomUUID(),
@@ -272,7 +272,7 @@ private fun MonthButton(
     Text(
         modifier = modifier
             .clip(PillShape)
-            .glass(
+            .background(
                 color = background,
                 shape = PillShape
             )

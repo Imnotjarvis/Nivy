@@ -66,11 +66,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import com.nivy.design.system.glass.glassOverlay
-import com.nivy.design.system.glass.glassPane
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.PanelSolidAt
+import androidx.compose.ui.graphics.drawOutline
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.utils.consumeClicks
@@ -126,42 +125,39 @@ fun BoxWithConstraintsScope.MoreMenu(
 
     if (shown) {
         // The dim and the panel read the animated value while drawing, not in composition.
-        // Under glass the dim, the panel and the arrow are the screen's overlays, stacked as they are
-        // here: the panel blurs Home as it is under the dim.
         Spacer(
             modifier = Modifier
                 .fillMaxSize()
-                .glassOverlay(DimZIndex)
                 .drawBehind { drawRect(Color.Black, alpha = CoveredDimAlpha * progress.value) }
                 // No ripple: on the dim it would wash over the whole screen as the menu closes.
                 .clickable(interactionSource = null, indication = null, enabled = expanded) {
                     setExpanded(false)
                 }
-                .zIndex(DimZIndex)
+                .zIndex(500f)
         )
 
         val panelColor = MaterialTheme.colorScheme.surfaceVariant
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .glassOverlay(PanelZIndex)
                 // Drops a little as it comes in, as dialogs rise. The panel turns solid in its first
                 // frames and only then does its content fade in on it: fading in together, Home's
                 // colors showed through both, as a flash.
                 .graphicsLayer {
                     translationY = -(1f - progress.value) * AppearRiseFraction * screenSize.height
                 }
-                .glassPane(
-                    color = panelColor,
-                    shape = ShapeBottom,
-                    alpha = { (progress.value / PanelSolidAt).coerceIn(0f, 1f) },
-                    moving = { progress.value },
-                )
+                .drawBehind {
+                    drawOutline(
+                        outline = ShapeBottom.createOutline(size, layoutDirection, this),
+                        color = panelColor,
+                        alpha = (progress.value / PanelSolidAt).coerceIn(0f, 1f),
+                    )
+                }
                 .consumeClicks(rememberInteractionSource())
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .graphicsLayer { alpha = ((progress.value - PanelSolidAt) / (1f - PanelSolidAt)).coerceIn(0f, 1f) }
-                .zIndex(PanelZIndex)
+                .zIndex(510f)
         ) {
             val modalId = remember {
                 UUID.randomUUID()
@@ -185,7 +181,7 @@ fun BoxWithConstraintsScope.MoreMenu(
                 .fillMaxSize()
                 // Over the panel also while it leaves.
                 .thenIf(shown) {
-                    zIndex(ArrowZIndex).glassOverlay(ArrowZIndex)
+                    zIndex(520f)
                 }
         ) {
             CircleButtonFilled(
@@ -228,11 +224,6 @@ fun BoxWithConstraintsScope.MoreMenu(
         }
     }
 }
-
-// The menu over Home, and over the main screen's bar: its dim, its panel on it, the arrow over both.
-private const val DimZIndex = 500f
-private const val PanelZIndex = 510f
-private const val ArrowZIndex = 520f
 
 /** A panel from the top rounds only its bottom corners, on the app's radius. */
 private val ShapeBottom: Shape

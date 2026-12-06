@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -109,7 +108,7 @@ private fun ShareCard(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .glass(backgroundColor, MaterialTheme.shapes.large)
+            .background(backgroundColor, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             }

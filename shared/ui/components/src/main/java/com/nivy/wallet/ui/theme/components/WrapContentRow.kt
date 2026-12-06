@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.wallet.NivyPreview
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.glass.glass
 
 @Composable
 fun <T> WrapContentRow(
@@ -104,7 +103,7 @@ private fun PreviewWrapContentRow() {
             Text(
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.medium)
-                    .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
                     .clickable(onClick = { })
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 text = it,

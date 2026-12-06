@@ -1,5 +1,6 @@
 package com.nivy.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.glass.glass
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
@@ -60,7 +60,7 @@ internal fun <T> BoxWithConstraintsScope.ChooseOptionModal(
                     .padding(horizontal = 24.dp, vertical = 4.dp)
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.medium)
-                    .glass(if (isSelected) Nivy else Color.Transparent, rim = MaterialTheme.shapes.medium)
+                    .background(if (isSelected) Nivy else Color.Transparent)
                     .clickable {
                         onSelect(option)
                         dismiss()

@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -61,7 +62,6 @@ import com.nivy.wallet.ui.theme.components.ListItem
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
-import com.nivy.design.system.glass.glass
 
 /**
  * @property creditCards the account's credit cards, edited with it; null where the dialog doesn't
@@ -488,7 +488,7 @@ fun AccountSettingRow(
         modifier = modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(vertical = 16.dp)
@@ -528,7 +528,7 @@ private fun AccountCurrency(
     Row(
         modifier = Modifier
             .padding(horizontal = 16.dp)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clip(MaterialTheme.shapes.medium)
             .clickable {
                 onClick()

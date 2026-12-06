@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -43,7 +44,6 @@ import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.GreenDark
 import com.nivy.design.system.colors.GreenLight
 import com.nivy.design.system.colors.NivyDark
-import com.nivy.design.system.glass.glassPane
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeTop
 import com.nivy.design.utils.consumeClicks
@@ -151,8 +151,7 @@ fun BoxWithConstraintsScope.EditBottomSheet(
             }
             .clip(ShapeTop)
             .topOutline(MaterialTheme.colorScheme.surfaceVariant)
-            // Its own outline is its edge: under glass it shows the screen's page under it, blurred.
-            .glassPane(MaterialTheme.colorScheme.surface, ShapeTop, rim = false)
+            .background(MaterialTheme.colorScheme.surface, ShapeTop)
             .verticalSwipeListener(
                 sensitivity = SWIPE_UP_EXPANDED_THRESHOLD,
                 state = rememberSwipeListenerState(),
