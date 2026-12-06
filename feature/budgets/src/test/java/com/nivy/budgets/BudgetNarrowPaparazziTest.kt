@@ -69,6 +69,8 @@ class BudgetNarrowPaparazziTest {
                         id = UUID(0, 1),
                         split = split,
                         setAsideShare = 0.2,
+                        salary = split.salary,
+                        fromIncome = false,
                         currency = "EUR",
                         dismiss = {},
                         onSave = {},

@@ -18,7 +18,9 @@ internal data class Move(val from: Account?, val to: Account?, val sent: Double?
  * The split of the month of [days], seen [today], amounts in the base currency. [paid] are the
  * month's paid flows of every account, and [moves] its paid transfers; [due] are the flows still
  * due in it, and [planned] the transfers. Only what's paid, or due, out of the accounts in the
- * balance counts: a bill counts the same before and after it's paid.
+ * balance counts: a bill counts the same before and after it's paid. The [salary] is a fixed amount,
+ * or, [fromIncome], the month's [incomes] into those accounts, paid or still planned, a loan's money
+ * left out by the caller. What's set aside is [setAside], or the [setAsideShare] of the salary.
  */
 internal fun monthSplit(
     salary: Double,
@@ -29,15 +31,20 @@ internal fun monthSplit(
     due: List<Flow>,
     moves: List<Move>,
     planned: List<Move>,
+    setAsideShare: Double? = null,
+    fromIncome: Boolean = false,
+    incomes: List<Flow> = emptyList(),
 ): MonthSplit {
     val elapsed = elapsed(days, today)
+    val income = incomes.filter { it.income && it.inBalance() }.sumOf { it.amount }
+    val monthSalary = if (fromIncome) income else salary
     val flows = paid.filter { it.inBalance() }
     // What's paid on a day still to come, as a card's purchase dated the day it's charged, is
     // already spent: it counts in the month it's charged in.
     val chosen = flows.chosen()
     fun spentOn(day: LocalDate) = chosen.filter { it.day == day }.sumOf { it.amount }
     return MonthSplit(
-        salary = salary,
+        salary = monthSalary,
         bills = Bills(
             paid = flows.fixed().sumOf { it.amount },
             due = due.filter { it.purchase && it.inBalance() }
@@ -46,7 +53,7 @@ internal fun monthSplit(
                 .toImmutableList(),
         ),
         investments = investments(moves, planned),
-        setAside = setAside,
+        setAside = setAsideShare?.let { it * monthSalary } ?: setAside,
         firstDay = days.first(),
         days = days.size,
         current = today in days,
@@ -58,6 +65,8 @@ internal fun monthSplit(
             }
             .sortedByDescending { it.amount }
             .toImmutableList(),
+        income = income,
+        fromIncome = fromIncome,
     )
 }
 

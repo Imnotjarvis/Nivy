@@ -156,6 +156,12 @@ private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
             }
         },
     ) {
+        if (awaitsIncome(split)) {
+            PanelNote(stringResource(R.string.buckets_no_income_yet))
+            Spacer(Modifier.height(4.dp))
+            LegendText(stringResource(R.string.buckets_no_income_note), Modifier.padding(horizontal = 8.dp))
+            return@ChartPanel
+        }
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = amountAndCode(split.left, currency),
@@ -368,7 +374,7 @@ private fun Step(step: SplitStep, note: String, currency: String) {
         title = bucketName(step.bucket),
         value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
         note = note,
-        trailing = percent(step.share),
+        trailing = step.share?.let(::percent),
     )
     Spacer(Modifier.height(8.dp))
     val track = MaterialTheme.colorScheme.surface

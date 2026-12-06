@@ -111,6 +111,18 @@ class BudgetScreenPaparazziTest(
         }
     }
 
+    // The salary taken from each month's income, none come in yet: 20% of nothing is set aside.
+    @Test
+    fun `snapshot a month before its income comes in`() {
+        val state = SampleBudgetState.copy(
+            split = SampleSplit.copy(salary = 0.0, setAside = 0.0, fromIncome = true),
+            salaryFromIncome = true,
+        )
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
+        }
+    }
+
     // What's set aside as 20%, with the amount it comes to under it.
     @Test
     fun `snapshot the buckets' sheet`() {
@@ -121,6 +133,28 @@ class BudgetScreenPaparazziTest(
                     id = UUID(0, 1),
                     split = SampleSplit,
                     setAsideShare = 0.2,
+                    salary = SampleSplit.salary,
+                    fromIncome = false,
+                    currency = "EUR",
+                    dismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+    }
+
+    // The salary taken from the month's income, 2,150 so far: its 20% set aside follows it.
+    @Test
+    fun `snapshot the buckets' sheet with the salary from each month's income`() {
+        snapshot(theme) {
+            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
+                UI(state = SampleBudgetState)
+                BucketsSheet(
+                    id = UUID(0, 1),
+                    split = SampleSplit.copy(income = 2_150.0),
+                    setAsideShare = 0.2,
+                    salary = SampleSplit.salary,
+                    fromIncome = true,
                     currency = "EUR",
                     dismiss = {},
                     onSave = {},

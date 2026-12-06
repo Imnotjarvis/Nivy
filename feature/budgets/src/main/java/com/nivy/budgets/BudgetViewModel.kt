@@ -2,6 +2,7 @@ package com.nivy.budgets
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.time.TimeConverter
@@ -74,6 +75,8 @@ class BudgetViewModel @Inject constructor(
     private val split = mutableStateOf<MonthSplit?>(null)
     private val range = mutableStateOf<BudgetRange?>(null)
     private val setAsideShare = mutableStateOf<Double?>(null)
+    private val fixedSalary = mutableDoubleStateOf(0.0)
+    private val salaryFromIncome = mutableStateOf(false)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
 
@@ -90,6 +93,8 @@ class BudgetViewModel @Inject constructor(
             split = split.value,
             range = range.value,
             setAsideShare = setAsideShare.value,
+            fixedSalary = fixedSalary.doubleValue,
+            salaryFromIncome = salaryFromIncome.value,
             timeRange = timeRange.value,
             period = period.value,
             contentPeriod = contentPeriod.value,
@@ -167,12 +172,16 @@ class BudgetViewModel @Inject constructor(
                 rangeContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
             }
             val share = appPreferences.setAsideShare()
+            val salary = appPreferences.salary()
+            val fromIncome = appPreferences.salaryFromIncome()
             // Written together, nothing awaited in between: the tab shows what's loaded so far, and
             // budgets shown before their buckets would drop under them a moment later.
             this@BudgetViewModel.budgets.value = content.budgets
             split.value = content.split
             range.value = content.range
             setAsideShare.value = share
+            fixedSalary.doubleValue = salary
+            salaryFromIncome.value = fromIncome
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             this@BudgetViewModel.timeRange.value = content.timeRange
             period.value = selectedPeriod
@@ -262,7 +271,12 @@ class BudgetViewModel @Inject constructor(
     // Set as a share, what's set aside is that part of the salary.
     private fun saveBuckets(event: BudgetScreenEvent.OnSaveBuckets) = change {
         val setAside = event.share?.let { it * event.salary } ?: event.setAside
-        appPreferences.setBuckets(salary = event.salary, setAside = setAside, share = event.share)
+        appPreferences.setBuckets(
+            salary = event.salary,
+            setAside = setAside,
+            share = event.share,
+            fromIncome = event.fromIncome,
+        )
     }
 
     private fun createBudget(

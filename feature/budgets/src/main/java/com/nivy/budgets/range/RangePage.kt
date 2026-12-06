@@ -48,19 +48,20 @@ import com.nivy.wallet.utils.amountAndCode
 /**
  * The Budget tab over a period that isn't a month, a bar a month or a year of it: the spending money
  * each kept, the figures, where the salary went, then where what was spent went and the budgets.
- * Without a salary set, the way to set it up instead of the first three. A budget's tap opens its
- * page over the period ([onBudget]); [onSetUp] opens the buckets' sheet.
+ * Without a salary set, fixed or [salaryFromIncome], the way to set it up instead of the first three.
+ * A budget's tap opens its page over the period ([onBudget]); [onSetUp] opens the buckets' sheet.
  */
 @Composable
 internal fun ColumnScope.RangeSections(
     range: BudgetRange,
     currency: String,
+    salaryFromIncome: Boolean,
     onSetUp: () -> Unit,
     onBudget: (Budget) -> Unit,
 ) {
     val labels = partLabels(range)
     val spent = whereItWent(range)
-    if (range.parts.any { it.salary > 0 }) {
+    if (salaryFromIncome || range.parts.any { it.salary > 0 }) {
         SpendingMoneyPanel(range, currency, labels)
         Spacer(Modifier.height(16.dp))
         RangeStatTiles(range, currency)

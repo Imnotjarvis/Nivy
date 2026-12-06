@@ -22,6 +22,9 @@ data class BudgetScreenState(
     val range: BudgetRange? = null,
     // What's set aside as a share of the salary, from 0 to 1, when it's set as one: null as an amount.
     val setAsideShare: Double?,
+    // The salary as a fixed amount, and whether each month's is what comes in that month instead.
+    val fixedSalary: Double = 0.0,
+    val salaryFromIncome: Boolean = false,
     val timeRange: FromToTimeRange?,
     val period: TimePeriod?,
     // The period whose content the state holds in full, or null while another month's content is on

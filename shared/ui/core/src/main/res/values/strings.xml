@@ -183,6 +183,11 @@
     <string name="buckets_caption">How each month\'s salary is split</string>
     <string name="buckets_salary">Salary</string>
     <string name="buckets_salary_note">A fixed amount each month</string>
+    <string name="buckets_salary_income_note">What comes in each month, planned income included</string>
+    <string name="buckets_salary_from_income">Income</string>
+    <string name="buckets_salary_fixed">Fixed</string>
+    <string name="buckets_no_income_yet">Nothing has come in this month yet</string>
+    <string name="buckets_no_income_note">Its salary is what comes in. A salary planned as a payment counts from the month\'s start.</string>
     <string name="buckets_bills_note">From planned payments</string>
     <string name="buckets_investments_note">Transfers to investments</string>
     <string name="buckets_set_aside_note">Kept locked, as %1$s or %%</string>

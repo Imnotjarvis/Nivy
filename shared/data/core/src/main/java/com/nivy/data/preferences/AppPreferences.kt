@@ -144,15 +144,21 @@ class AppPreferences @Inject constructor(
     /** The share of the salary that's set aside, from 0 to 1, when it's set as a share: null as an amount. */
     suspend fun setAsideShare(): Double? = dataStore.data.first()[SetAsideShare]
 
+    /** Whether each month's salary is what comes in that month, rather than the fixed [salary]. */
+    suspend fun salaryFromIncome(): Boolean = get(SalaryFromIncome, false)
+
     /**
      * Saves the buckets: the [salary], and what's set aside of it, the settings' buffer amount. Set
-     * as a [share] of the salary, the share is kept too, to show it and to follow the salary.
+     * as a [share] of the salary, the share is kept too, to show it and to follow the salary. With
+     * [fromIncome], each month's salary is what comes in that month; the fixed one stays for when
+     * it's set again.
      */
-    suspend fun setBuckets(salary: Double, setAside: Double, share: Double?) {
+    suspend fun setBuckets(salary: Double, setAside: Double, share: Double?, fromIncome: Boolean = false) {
         dataStore.edit {
             it[Salary] = salary
             it[BufferAmount] = setAside
             if (share != null) it[SetAsideShare] = share else it.remove(SetAsideShare)
+            it[SalaryFromIncome] = fromIncome
         }
     }
 
@@ -239,6 +245,7 @@ class AppPreferences @Inject constructor(
         internal val UserName = stringPreferencesKey("settings_name")
         private val Salary = doublePreferencesKey("buckets_salary")
         private val SetAsideShare = doublePreferencesKey("buckets_set_aside_share")
+        private val SalaryFromIncome = booleanPreferencesKey("buckets_salary_from_income")
 
         private fun cardDismissedKey(cardId: String) = booleanPreferencesKey(cardId + CardDismissedSuffix)
 
@@ -249,5 +256,6 @@ class AppPreferences @Inject constructor(
         const val BackupTransfersAsIncomeExpense = "transfers_as_inc_exp"
         const val BackupSalary = "buckets_salary"
         const val BackupSetAsideShare = "buckets_set_aside_share"
+        const val BackupSalaryFromIncome = "buckets_salary_from_income"
     }
 }

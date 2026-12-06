@@ -376,6 +376,23 @@ class BackupDataUseCaseTest {
     }
 
     @Test
+    fun `a backup carries a salary taken from each month's income, and brings it back`() = runTest {
+        // given
+        val made = AppPreferences(InMemoryPreferencesDataStore())
+        made.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2, fromIncome = true)
+
+        // when
+        val backupJson = newBackupDataUseCase(appPreferences = made).generateJsonBackup()
+        val restored = AppPreferences(InMemoryPreferencesDataStore())
+        newBackupDataUseCase(appPreferences = restored).importJson(backupJson)
+
+        // then
+        val sharedPrefs = json.decodeFromString<NivyCompleteData>(backupJson).sharedPrefs
+        sharedPrefs[AppPreferences.BackupSalaryFromIncome] shouldBe "true"
+        restored.salaryFromIncome() shouldBe true
+    }
+
+    @Test
     fun `a backup with an amount set aside, not a share, brings back no share`() = runTest {
         // given: a share set aside here; the backup's 300 set aside is an amount
         val appPreferences = AppPreferences(InMemoryPreferencesDataStore())

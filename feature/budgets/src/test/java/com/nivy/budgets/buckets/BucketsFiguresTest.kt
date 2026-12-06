@@ -191,6 +191,25 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `a month whose salary is its income waits for it while none has come in, without figures to tell`() {
+        val waiting = month.copy(salary = 0.0, fromIncome = true)
+
+        awaitsIncome(waiting) shouldBe true
+        tileFigures(waiting) shouldBe null
+        awaitsIncome(month.copy(fromIncome = true)) shouldBe false
+        awaitsIncome(month) shouldBe false
+    }
+
+    @Test
+    fun `with no salary come in yet, the steps keep their amounts but have no share, and fill none of the track`() {
+        val steps = splitSteps(month.copy(salary = 0.0, fromIncome = true))
+
+        steps.map { it.share } shouldBe listOf(null, null, null, null)
+        steps.map { it.start to it.width } shouldBe List(4) { 0f to 0f }
+        steps.map { it.amount } shouldBe listOf(560.0, 300.0, 400.0, -1260.0)
+    }
+
+    @Test
     fun `steps bigger than what's left of the salary stay on the track`() {
         val steps = splitSteps(month.copy(setAside = 1500.0))
         steps[2].start shouldBe 0.43f
