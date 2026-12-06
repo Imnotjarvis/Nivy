@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -18,6 +17,8 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Red
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.glass.glassShown
+import com.nivy.design.system.glass.glassTint
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 
@@ -32,15 +33,14 @@ fun NivyCircleButton(
     contentDescription: String? = null,
     onClick: () -> Unit
 ) {
-    // The fill drawn: the icon is readable on it, also on a disabled button's grey.
-    val fill = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurfaceVariant
+    // The fill drawn, a tinted glass when glass is on: the icon is readable on what it shows, also
+    // on a disabled button's grey.
+    val drawn = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurfaceVariant
+    val fill = glassShown(drawn)
     NivyIcon(
         modifier = modifier
             .clip(PillShape)
-            .background(
-                color = fill,
-                shape = PillShape
-            )
+            .glassTint(drawn, PillShape)
             .clickable(onClick = onClick, enabled = enabled, role = Role.Button)
             .padding(all = backgroundPadding),
         icon = icon,

@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.components
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -46,6 +45,7 @@ import com.nivy.design.system.shapes.nestedShape
 import com.nivy.ui.R
 import kotlin.math.ceil
 import kotlin.math.floor
+import com.nivy.design.system.glass.glass
 
 // The controls that pick one of a few options, in one place so their selected state looks, and
 // reads, the same everywhere.
@@ -71,7 +71,7 @@ fun SegmentedTrack(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
             .selectableGroup()
             // Read as it's drawn: the slide doesn't recompose the track.
             .drawBehind {
@@ -153,7 +153,7 @@ fun SelectableOptionRow(
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(
+            .glass(
                 color = if (selected) selectedFill else MaterialTheme.colorScheme.surfaceVariant,
                 shape = MaterialTheme.shapes.medium
             )

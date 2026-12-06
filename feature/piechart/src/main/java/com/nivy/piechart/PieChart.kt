@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -105,7 +106,7 @@ fun <T : Any> PieChart(
             modifier = Modifier
                 .size((PIE_CHART_RADIUS_DP * 2).dp)
                 .clip(PillShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+                .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
                 .padding(all = 16.dp),
             factory = {
                 PieChartView(it)

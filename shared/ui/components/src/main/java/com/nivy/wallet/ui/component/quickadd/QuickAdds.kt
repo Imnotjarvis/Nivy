@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.component.quickadd
 
 import com.nivy.design.system.colors.tinted
+import com.nivy.design.system.glass.glass
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,7 +64,7 @@ fun QuickAddTile(
     Column(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
+            .glass(MaterialTheme.colorScheme.surface)
             .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, shape)
             .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .padding(12.dp),

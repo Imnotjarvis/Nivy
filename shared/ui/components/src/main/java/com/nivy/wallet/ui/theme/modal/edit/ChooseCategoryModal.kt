@@ -57,6 +57,7 @@ import com.nivy.wallet.ui.theme.modal.ModalSkip
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
+import com.nivy.design.system.glass.glass
 
 /**
  * The categories to choose from, one to a row: the ones [mostUsed] first, then all from A to Z.
@@ -231,7 +232,7 @@ private fun CategoryRow(
                 background(tinted.fill)
             }
             .thenIf(takenByEnter && !selected) {
-                background(shade)
+                glass(shade, rim = PillShape)
             }
             .combinedClickable(
                 onClick = onClick,

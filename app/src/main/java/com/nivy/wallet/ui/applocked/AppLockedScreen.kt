@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.applocked
 
 import android.content.Context
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +35,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.glass.glass
 
 @Composable
 internal fun BoxWithConstraintsScope.AppLockedScreen(
@@ -52,7 +52,7 @@ internal fun BoxWithConstraintsScope.AppLockedScreen(
 
         Text(
             modifier = Modifier
-                .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+                .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
                 .padding(vertical = 12.dp)
                 .padding(horizontal = 32.dp),
             text = stringResource(R.string.app_locked),

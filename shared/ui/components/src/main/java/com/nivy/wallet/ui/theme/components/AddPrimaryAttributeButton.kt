@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.glass.glass
 
 @Composable
 fun AddPrimaryAttributeButton(
@@ -32,7 +32,7 @@ fun AddPrimaryAttributeButton(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically

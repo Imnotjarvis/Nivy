@@ -25,6 +25,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.DeviceTimeProvider
 import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.design.system.NivyMaterial3Theme
+import com.nivy.design.system.glass.glassScreen
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.domain.RootScreen
@@ -55,7 +56,8 @@ fun isDarkTheme(theme: Theme, systemDark: Boolean): Boolean = when (theme) {
 
 /**
  * The app's screens in the Nivy Material3 theme the user picked, with the status bar icons to
- * match. Also gives the screens the app's shared state, its time services and the screen size.
+ * match. Also gives the screens the app's shared state, its time services and the screen size, and
+ * is the screen that their dialogs' glass blurs.
  */
 @Composable
 fun NivyTheme(
@@ -83,7 +85,7 @@ fun NivyTheme(
         ) {
             StatusBarDarkText(darkText = !dark)
             WrapWithSurface(includeSurface = includeSurface) {
-                BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+                BoxWithConstraints(modifier = modifier.fillMaxSize().glassScreen()) {
                     val screenSize = IntSize(constraints.maxWidth, constraints.maxHeight)
                     CompositionLocalProvider(LocalScreenSize provides screenSize) {
                         content()

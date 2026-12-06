@@ -34,6 +34,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.colors
+import com.nivy.design.system.glass.glass
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
@@ -147,13 +148,14 @@ private fun Option(
     tag: String,
     onClick: () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.medium
     Row(
         modifier = Modifier
             .padding(horizontal = 24.dp, vertical = 2.dp)
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .border(SelectedOutline, if (selected) Nivy else Color.Transparent, MaterialTheme.shapes.medium)
+            .clip(shape)
+            .glass(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, rim = shape)
+            .border(SelectedOutline, if (selected) Nivy else Color.Transparent, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag(tag),

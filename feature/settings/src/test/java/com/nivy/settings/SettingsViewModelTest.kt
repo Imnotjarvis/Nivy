@@ -205,6 +205,13 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `setting the glass saves its percent`() {
+        viewModel.onEvent(SettingsEvent.SetGlass(60))
+
+        coVerify { appPreferences.setGlass(60) }
+    }
+
+    @Test
     fun `budgets without a rate to the new currency keep their amounts`() {
         coEvery { budgetRepository.findAll() } returns listOf(budget(100.0))
         coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } returns None

@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Orange
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
+import com.nivy.design.system.glass.glass
 
 @Composable
 fun CustomExchangeRateCard(
@@ -42,7 +42,7 @@ fun CustomExchangeRateCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically,

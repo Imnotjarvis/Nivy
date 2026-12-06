@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import kotlin.math.roundToInt
+import com.nivy.design.system.glass.glass
 
 // The small pieces the stats screens draw their panels with: axis labels, bars, shares, rows and
 // tiles. Inside a [ChartPanel], rows sit 8 dp in, under its title.
@@ -377,7 +378,7 @@ private fun RowScope.StatTile(stat: Stat) {
     Column(
         modifier = Modifier
             .weight(1f)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(text = stat.label, maxLines = 1, style = MaterialTheme.typography.labelMedium.copy(color = Gray))

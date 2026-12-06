@@ -1,12 +1,12 @@
 package com.nivy.home
 
+import com.nivy.design.system.glass.glass
 import com.nivy.wallet.ui.theme.components.TabHeaderTop
 import com.nivy.wallet.ui.theme.components.TabHeaderHeight
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -356,7 +356,7 @@ private fun RowScope.HeaderCard(
             .weight(1f)
             .clip(MaterialTheme.shapes.medium)
             // Like the transaction cards: a plain card, the amount in green or red.
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, rim = MaterialTheme.shapes.medium)
             .testTag(testTag)
             .clickable(
                 onClick = onClick,

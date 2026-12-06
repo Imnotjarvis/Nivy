@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +19,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
+import com.nivy.design.system.glass.glassShown
+import com.nivy.design.system.glass.glassTint
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.White
@@ -38,16 +39,13 @@ fun OnboardingButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    // Readable on the fill drawn, also on a disabled button's grey.
+    // Readable on the fill drawn, a tinted glass when glass is on, also on a disabled button's grey.
     val fill = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurfaceVariant
-    val content = readableTint(fill, textColor)
+    val content = readableTint(glassShown(fill), textColor)
     Box(
         modifier = modifier
             .clip(PillShape)
-            .background(
-                color = fill,
-                shape = PillShape
-            )
+            .glassTint(fill, PillShape)
             .clickable(onClick = onClick, enabled = enabled),
         contentAlignment = Alignment.Center
     ) {

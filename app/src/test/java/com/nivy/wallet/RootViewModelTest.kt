@@ -10,6 +10,7 @@ import com.nivy.base.model.ColorStrength
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.glass.AppGlass
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
 import com.nivy.navigation.MainScreen
@@ -50,6 +51,7 @@ class RootViewModelTest {
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
+    private val glassSetting = MutableStateFlow(0)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { appLockEnabled } returns appLockSetting
         every { appLockDelay } returns lockDelaySetting
@@ -59,6 +61,7 @@ class RootViewModelTest {
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
+        every { glass } returns glassSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
@@ -83,6 +86,7 @@ class RootViewModelTest {
         ColorMode.palette = ColorPalette.NIVY
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
+        AppGlass.level = 0f
     }
 
     private fun viewModel() = RootViewModel(
@@ -145,6 +149,24 @@ class RootViewModelTest {
 
         // then
         AppBottomBar.style shouldBe BottomBarStyle.CLASSIC
+    }
+
+    @Test
+    fun `the glass is as clear as chosen in the settings, and off at 0`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+
+        // when
+        glassSetting.value = 60
+
+        // then
+        AppGlass.level shouldBe 0.6f
+
+        // when
+        glassSetting.value = 0
+
+        // then
+        AppGlass.level shouldBe 0f
     }
 
     @Test

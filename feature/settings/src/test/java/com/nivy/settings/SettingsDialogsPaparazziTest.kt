@@ -11,6 +11,7 @@ import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.glass.AppGlass
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -45,6 +46,29 @@ class SettingsDialogsPaparazziTest(
     @Test
     fun `snapshot the corner radius dialog, matching the phone`() = shot {
         ChooseCornerRadiusModal(visible = true, dismiss = {}, onSet = {})
+    }
+
+    // Off, the setting the app starts with: the slider at its start, the app drawn solid.
+    @Test
+    fun `snapshot the glass dialog, off`() {
+        AppGlass.level = 0f
+        try {
+            shot { ChooseGlassModal(visible = true, dismiss = {}, onSet = {}) }
+        } finally {
+            AppGlass.level = 0f
+        }
+    }
+
+    // Two thirds of the way to clear: the dialog itself in glass, its sheet, its buttons and the
+    // slider's value.
+    @Test
+    fun `snapshot the glass dialog, in glass`() {
+        AppGlass.level = GlassLevel
+        try {
+            shot { ChooseGlassModal(visible = true, dismiss = {}, onSet = {}) }
+        } finally {
+            AppGlass.level = 0f
+        }
     }
 
     // Nivy's palette chosen, or minimal colors.
@@ -110,3 +134,6 @@ class SettingsDialogsPaparazziTest(
 
 /** November 7, 2026, noon, in UTC. */
 private val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 7, 12, 0))
+
+// The glass dialog pictured in glass: two thirds of the way to clear.
+private const val GlassLevel = 0.66f

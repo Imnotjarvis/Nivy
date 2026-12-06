@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +26,7 @@ import com.nivy.design.utils.thenIf
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Green
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 
@@ -55,7 +55,7 @@ fun NivyOutlinedButton(
             .defaultMinSize(minWidth, minHeight)
             .border(2.dp, borderColor, shape)
             .thenIf(solidBackground) {
-                background(pure, shape)
+                glass(pure, shape)
             }
             .clickable(
                 onClick = onClick,
@@ -133,7 +133,7 @@ fun NivyOutlinedButtonFillMaxWidth(
             .clip(PillShape)
             .border(2.dp, borderColor, PillShape)
             .thenIf(solidBackground) {
-                background(pure, rFull)
+                glass(pure, rFull)
             }
             .clickable(
                 onClick = onClick,

@@ -188,6 +188,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetBottomBarStyle -> viewModelScope.launch {
                 appPreferences.setBottomBarStyle(event.style)
             }
+            // Saved; the root view model updates the glass the app is drawn in.
+            is SettingsEvent.SetGlass -> viewModelScope.launch { appPreferences.setGlass(event.percent) }
 
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
         }
