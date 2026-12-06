@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.zIndex
 import com.nivy.base.model.BottomBarStyle
+import com.nivy.design.system.glass.AppGlass
+import com.nivy.design.system.glass.glassPane
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.nestedRadius
 import com.nivy.design.system.shapes.nestedShape
@@ -85,14 +87,17 @@ val BottomBarMenuLineInset: Dp
     get() = if (AppBottomBar.style == BottomBarStyle.ISLAND) IslandInset else 0.dp
 
 // The island's block: the theme's surface, its edge, the message's shadow and the blocks' corners.
-private fun Modifier.island(fill: Color, edge: Color, shape: Shape) =
-    shadow(MessageElevation, shape)
-        .background(fill, shape)
-        .border(IslandEdge, edge, shape)
+// Under [glass] a pane of it: the page shows through it, blurred, and its edge turns into a rim.
+private fun Modifier.island(fill: Color, edge: Color, shape: Shape, glass: Boolean): Modifier {
+    val raised = shadow(MessageElevation, shape)
+    if (glass) return raised.glassPane(fill, shape, edge = edge)
+    return raised.background(fill, shape).border(IslandEdge, edge, shape)
+}
 
 @Composable
 internal fun Island(modifier: Modifier = Modifier) {
-    Spacer(modifier.island(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, IslandShape))
+    val colors = MaterialTheme.colorScheme
+    Spacer(modifier.island(colors.surface, colors.surfaceVariant, IslandShape, AppGlass.on))
 }
 
 private val IslandShape: Shape
@@ -291,6 +296,7 @@ internal fun BoxWithConstraintsScope.IslandBottomBarMenu(
     buttons: @Composable () -> Unit,
 ) {
     val nested = NestedShapes
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .align(Alignment.BottomCenter)
@@ -298,7 +304,7 @@ internal fun BoxWithConstraintsScope.IslandBottomBarMenu(
             .navigationBarsPadding()
             .padding(start = BlockMargin, end = BlockMargin, bottom = IslandInset)
             .fillMaxWidth()
-            .island(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceVariant, IslandShape)
+            .island(colors.surface, colors.surfaceVariant, IslandShape, AppGlass.on)
             .consumeClicks(rememberInteractionSource())
             // [shown] is read as it's placed: the island's height at 0, what it holds at 1, which
             // stays on its bottom edge as its top rises, cut by its corners.

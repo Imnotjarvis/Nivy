@@ -1,6 +1,5 @@
 package com.nivy.transactions
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.glass.glass
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
@@ -46,7 +46,7 @@ internal fun ValueEntryRow(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, rim = MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp)
             .testTag("account_value_entry"),

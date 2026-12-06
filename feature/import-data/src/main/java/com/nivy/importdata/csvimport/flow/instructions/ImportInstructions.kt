@@ -1,7 +1,6 @@
 package com.nivy.importdata.csvimport.flow.instructions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +39,7 @@ import com.nivy.wallet.ui.theme.components.OnboardingButton
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.navigation.rememberOnBack
+import com.nivy.design.system.glass.glass
 
 @ExperimentalFoundationApi
 @Composable
@@ -171,7 +171,7 @@ internal fun StepTitle(
         Text(
             modifier = Modifier
                 .size(24.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, PillShape),
+                .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape),
             text = number.toString(),
             style = MaterialTheme.typography.numberBodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,

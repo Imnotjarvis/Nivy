@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -35,6 +34,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.White
 import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.glass.glass
 
 private const val RepeatIntervalCharLimit = 5
 
@@ -61,7 +61,7 @@ fun IntervalPickerRow(
 
         NivyNumberTextField(
             modifier = Modifier
-                .background(
+                .glass(
                     color = if (validInput) Nivy else MaterialTheme.colorScheme.surfaceVariant,
                     shape = PillShape
                 )

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.glass.glassShown
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivySwitch
 
@@ -109,8 +110,8 @@ internal fun SettingsPrimaryButton(
     description: String? = null,
     onClick: () -> Unit
 ) {
-    // Readable on the button, also where minimal colors turn it into the text color.
-    val content = readableTint(backgroundColor, textColor)
+    // Readable on the button as it shows, also where minimal colors turn it into the text color.
+    val content = readableTint(glassShown(backgroundColor), textColor)
     SettingsButtonRow(
         backgroundColor = backgroundColor,
         onClick = onClick

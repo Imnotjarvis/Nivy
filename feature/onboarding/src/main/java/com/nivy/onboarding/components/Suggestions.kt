@@ -27,6 +27,7 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.WrapContentRow
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.glass.glass
 
 @Composable
 internal fun Suggestions(
@@ -75,7 +76,7 @@ private fun Suggestion(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
             .clickable {
                 onClick()
             },

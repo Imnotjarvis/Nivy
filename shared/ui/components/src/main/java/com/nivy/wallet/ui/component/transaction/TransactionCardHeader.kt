@@ -50,6 +50,7 @@ import com.nivy.design.system.colors.tintOver
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
+import com.nivy.design.system.glass.glass
 
 /**
  * How far into a transaction card, from its nearest edges, its chips and buttons sit: the header
@@ -216,7 +217,7 @@ private fun TransactionBadge(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .background(fill, PillShape)
+            .glass(fill, PillShape)
             .clickable {
                 onClick()
             },
@@ -298,7 +299,7 @@ fun TransferAccounts(
                             shape = PillShape
                         )
                 } else {
-                    Modifier.background(MaterialTheme.colorScheme.surface, PillShape)
+                    Modifier.glass(MaterialTheme.colorScheme.surface, PillShape)
                 }
             ),
         verticalAlignment = Alignment.CenterVertically

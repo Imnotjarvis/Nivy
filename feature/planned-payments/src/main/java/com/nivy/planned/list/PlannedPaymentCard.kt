@@ -61,6 +61,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberLabelMedium
+import com.nivy.design.system.glass.glass
 
 @Composable
 internal fun LazyItemScope.PlannedPaymentCard(
@@ -77,7 +78,7 @@ internal fun LazyItemScope.PlannedPaymentCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable {
                 if (accounts.find { it.id == plannedPayment.account } != null) {
                     onClick(plannedPayment)

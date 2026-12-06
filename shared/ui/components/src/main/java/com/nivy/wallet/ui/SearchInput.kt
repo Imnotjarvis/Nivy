@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalView
 import com.nivy.design.utils.hideKeyboard
+import com.nivy.design.system.glass.glass
 
 @Composable
 fun SearchInput(
@@ -44,7 +44,7 @@ fun SearchInput(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.surface)
+            .glass(MaterialTheme.colorScheme.surface, rim = PillShape)
             .border(1.dp, Gray, PillShape),
         verticalAlignment = Alignment.CenterVertically
     ) {

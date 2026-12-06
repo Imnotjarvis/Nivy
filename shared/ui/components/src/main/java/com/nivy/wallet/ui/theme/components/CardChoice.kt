@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -41,6 +40,7 @@ import com.nivy.data.model.CreditCard
 import com.nivy.design.system.motion.appearTween
 import com.nivy.ui.R
 import kotlinx.collections.immutable.ImmutableList
+import com.nivy.design.system.glass.glass
 
 /**
  * The card an expense is paid with: "Debit", from its account, or one of the account's credit
@@ -66,7 +66,7 @@ fun CardChoice(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .animateContentSize(appearTween())
             .testTag("card_choice")
     ) {

@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.glass.glassPage
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
@@ -70,8 +71,10 @@ internal fun BoxWithConstraintsScope.UI(
     // How high the amount panel covers the screen: the card list stays clear of it.
     var bottomSheetHeight by remember { mutableStateOf(0.dp) }
 
+    // What scrolls here is what the sheet at the bottom shows through its glass.
     Column(
         modifier = Modifier
+            .glassPage()
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()

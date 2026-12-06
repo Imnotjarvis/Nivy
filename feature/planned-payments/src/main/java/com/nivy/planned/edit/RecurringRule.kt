@@ -1,6 +1,5 @@
 package com.nivy.planned.edit
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import com.nivy.wallet.forDisplay
 import com.nivy.wallet.ui.theme.components.AddPrimaryAttributeButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import java.time.LocalDateTime
+import com.nivy.design.system.glass.glass
 
 @Composable
 fun RecurringRule(
@@ -92,7 +92,7 @@ private fun RecurringRuleCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically

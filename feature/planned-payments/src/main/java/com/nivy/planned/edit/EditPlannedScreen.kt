@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
 import com.nivy.base.model.IntervalType
+import com.nivy.design.system.glass.glassPage
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.navigation.EditPlannedScreen
@@ -93,8 +94,10 @@ internal fun BoxWithConstraintsScope.UI(
     // How high the amount panel covers the screen: the card list stays clear of it.
     var bottomSheetHeight by remember { mutableStateOf(0.dp) }
 
+    // What scrolls here is what the sheet at the bottom shows through its glass.
     Column(
         modifier = Modifier
+            .glassPage()
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()

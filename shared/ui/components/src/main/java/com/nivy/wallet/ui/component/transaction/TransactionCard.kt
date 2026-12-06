@@ -54,6 +54,7 @@ import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDateTime
+import com.nivy.design.system.glass.glass
 
 @Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
@@ -78,7 +79,7 @@ fun TransactionCard(
             .padding(horizontal = 16.dp)
             .padding(top = 12.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable {
                 if (baseData.accounts.find { it.id == transaction.getFromAccount() } != null) {
                     onClick(transaction)
