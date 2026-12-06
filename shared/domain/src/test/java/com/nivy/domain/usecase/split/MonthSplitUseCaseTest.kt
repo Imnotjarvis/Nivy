@@ -55,6 +55,8 @@ import java.util.UUID
 class MonthSplitUseCaseTest {
     private var salary = 2_000.0
     private var setAside = 400.0
+    private var share: Double? = null
+    private var fromIncome = false
     private val accounts = listOf(MainBank, Card, Broker, SavingsBox, Dollars, Pesos)
     private val categories = listOf(Groceries, EatingOut, Leisure, Transport, Housing, Utilities)
 
@@ -93,6 +95,8 @@ class MonthSplitUseCaseTest {
 
     private val appPreferences = mockk<AppPreferences> {
         coEvery { salary() } answers { salary }
+        coEvery { setAsideShare() } answers { share }
+        coEvery { salaryFromIncome() } answers { fromIncome }
         coEvery { settings() } answers {
             AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside, name = "")
         }
@@ -175,6 +179,24 @@ class MonthSplitUseCaseTest {
             // then: November's 300 and the 200 made in it
             november.investments.moved shouldBe 500.0
             december.investments.moved shouldBe 0.0
+        }
+
+    @Test
+    fun `taken from each month's income, the salary is the month's incomes, paid and planned, but a loan's`() =
+        runTest {
+            // given: the 2,000 salary paid, a refund of 150 planned on the 25th, and 500 borrowed on the 8th
+            fromIncome = true
+            share = 0.2
+            due += income(day = 25, amount = 150.0, title = "Refund", paid = false)
+            paid += income(day = 8, amount = 500.0, title = "Borrowed", loan = true)
+
+            // when
+            val split = split()
+
+            // then
+            split.fromIncome shouldBe true
+            split.salary shouldBe 2_150.0
+            split.setAside shouldBe (430.0 plusOrMinus Cent)
         }
 
     @Test
@@ -333,14 +355,14 @@ class MonthSplitUseCaseTest {
             account = account.id,
         )
 
-        fun income(day: Int, amount: Double, title: String, paid: Boolean = true) = Income(
+        fun income(day: Int, amount: Double, title: String, paid: Boolean = true, loan: Boolean = false) = Income(
             id = TransactionId(UUID.randomUUID()),
             title = NotBlankTrimmedString.unsafe(title),
             description = null,
             category = null,
             time = at(day),
             settled = paid,
-            metadata = Metadata,
+            metadata = Metadata.copy(loanId = if (loan) UUID(7L, 7L) else null),
             value = PositiveValue(PositiveDouble.unsafe(amount), Eur),
             account = MainBank.id,
         )

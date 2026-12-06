@@ -48,15 +48,18 @@ import java.util.UUID
 
 /**
  * The sheet that sets the buckets, open while [id] isn't null, a new one each time it opens: the
- * salary and what's set aside are set on a draft that starts from what's saved, the bills and
- * investments are [split]'s, and the spending money left follows the draft. Nothing is saved until
- * Save, which sends [onSave] the draft; closing otherwise drops it.
+ * salary and what's set aside are set on a draft that starts from what's saved, the fixed [salary]
+ * or, [fromIncome], each month's income, [split]'s; the bills and investments are [split]'s, and the
+ * spending money left follows the draft. Nothing is saved until Save, which sends [onSave] the
+ * draft; closing otherwise drops it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.BucketsSheet(
     id: UUID?,
     split: MonthSplit?,
     setAsideShare: Double?,
+    salary: Double,
+    fromIncome: Boolean,
     currency: String,
     dismiss: () -> Unit,
     onSave: (BudgetScreenEvent.OnSaveBuckets) -> Unit,
@@ -65,7 +68,13 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     val shown = dialogData(id)
     var draft by remember(shown) {
         mutableStateOf(
-            BucketsDraft(salary = split?.salary ?: 0.0, amount = split?.setAside ?: 0.0, share = setAsideShare)
+            BucketsDraft(
+                salary = salary,
+                amount = split?.setAside ?: 0.0,
+                share = setAsideShare,
+                fromIncome = fromIncome,
+                income = split?.income ?: 0.0,
+            )
         )
     }
     var pad by remember(shown) { mutableStateOf<PadField?>(null) }
@@ -92,16 +101,35 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         LegendText(stringResource(R.string.buckets_caption), Modifier.padding(horizontal = 24.dp))
 
         Spacer(Modifier.height(24.dp))
+        // The month's income is what it is: only a fixed salary is typed.
         EditRow(
             name = stringResource(R.string.buckets_salary),
-            counts = stringResource(R.string.buckets_salary_note),
-            value = amountAndCode(draft.salary, currency),
+            counts = stringResource(
+                if (draft.fromIncome) R.string.buckets_salary_income_note else R.string.buckets_salary_note
+            ),
+            value = amountAndCode(draft.monthSalary, currency),
             under = null,
             dot = null,
-        ) {
-            pad = PadField.Salary
-            padId = UUID.randomUUID()
-        }
+            onClick = if (draft.fromIncome) {
+                null
+            } else {
+                {
+                    pad = PadField.Salary
+                    padId = UUID.randomUUID()
+                }
+            },
+        )
+        Spacer(Modifier.height(12.dp))
+        SegmentedTrack(
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .testTag("buckets_salary_kind"),
+            labels = listOf(
+                stringResource(R.string.buckets_salary_from_income),
+                stringResource(R.string.buckets_salary_fixed),
+            ),
+            selected = if (draft.fromIncome) 0 else 1,
+        ) { draft = draft.copy(fromIncome = it == 0) }
         Spacer(Modifier.height(24.dp))
         EditRow(
             name = bucketName(Bucket.Bills),

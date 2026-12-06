@@ -35,6 +35,10 @@ data class MonthSplit(
     val chargedLaterByDay: ImmutableList<Double>,
     /** What was spent by choice, by category, most first. */
     val whereItWent: ImmutableList<CategorySpend>,
+    /** What comes in in the month: paid, or still planned in it, into the accounts in the balance. */
+    val income: Double = 0.0,
+    /** Whether the [salary] is the month's [income], rather than a fixed amount. */
+    val fromIncome: Boolean = false,
 ) {
     /** The days so far, today among them. */
     val elapsed: Int get() = spentByDay.size

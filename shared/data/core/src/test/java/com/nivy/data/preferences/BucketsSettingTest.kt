@@ -12,6 +12,19 @@ class BucketsSettingTest {
     fun `until the buckets are set, there's no salary and nothing set aside as a share`() = runTest {
         preferences.salary() shouldBe 0.0
         preferences.setAsideShare() shouldBe null
+        preferences.salaryFromIncome() shouldBe false
+    }
+
+    @Test
+    fun `the buckets keep whether the salary is each month's income, and the fixed salary for after`() = runTest {
+        preferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2, fromIncome = true)
+
+        preferences.salaryFromIncome() shouldBe true
+        preferences.salary() shouldBe 2_000.0
+
+        preferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2, fromIncome = false)
+
+        preferences.salaryFromIncome() shouldBe false
     }
 
     @Test

@@ -323,6 +323,87 @@ class SplitRulesTest {
     }
 
     @Test
+    fun `taken from the month's income, the salary is what came in and what's still planned into the balance`() {
+        // when: 1,800 paid and 200 planned into the main bank, 50 into a box outside the balance
+        val split = monthSplit(
+            salary = 2_000.0,
+            setAside = 0.0,
+            days = November,
+            today = Today,
+            paid = emptyList(),
+            due = emptyList(),
+            moves = emptyList(),
+            planned = emptyList(),
+            fromIncome = true,
+            incomes = listOf(
+                flow(day = 1, amount = 1_800.0, title = "Salary", income = true),
+                flow(day = 25, amount = 200.0, title = "Bonus", income = true),
+                flow(day = 3, amount = 50.0, title = "Gift", account = SavingsBox, income = true),
+            ),
+        )
+
+        // then
+        split.fromIncome shouldBe true
+        split.income shouldBe 2_000.0
+        split.salary shouldBe 2_000.0
+    }
+
+    @Test
+    fun `set as a share, what's set aside is that share of the month's salary, fixed or its income`() {
+        // when
+        val fixed = monthSplit(
+            salary = 2_000.0,
+            setAside = 400.0,
+            days = November,
+            today = Today,
+            paid = emptyList(),
+            due = emptyList(),
+            moves = emptyList(),
+            planned = emptyList(),
+            setAsideShare = 0.2,
+        )
+        val fromIncome = monthSplit(
+            salary = 2_000.0,
+            setAside = 400.0,
+            days = November,
+            today = Today,
+            paid = emptyList(),
+            due = emptyList(),
+            moves = emptyList(),
+            planned = emptyList(),
+            setAsideShare = 0.2,
+            fromIncome = true,
+            incomes = listOf(flow(day = 1, amount = 1_500.0, title = "Salary", income = true)),
+        )
+
+        // then
+        fixed.setAside shouldBe (400.0 plusOrMinus Cent)
+        fromIncome.salary shouldBe 1_500.0
+        fromIncome.setAside shouldBe (300.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `taken from the month's income, nothing come in yet is no salary, and an amount set aside stays`() {
+        // when
+        val split = monthSplit(
+            salary = 2_000.0,
+            setAside = 400.0,
+            days = November,
+            today = Today,
+            paid = emptyList(),
+            due = emptyList(),
+            moves = emptyList(),
+            planned = emptyList(),
+            fromIncome = true,
+        )
+
+        // then
+        split.salary shouldBe 0.0
+        split.setAside shouldBe 400.0
+        split.fromIncome shouldBe true
+    }
+
+    @Test
     fun `a month that's over counts every one of its days`() {
         // when
         val split = split(

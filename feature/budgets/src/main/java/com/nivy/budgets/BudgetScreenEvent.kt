@@ -34,7 +34,13 @@ sealed interface BudgetScreenEvent {
 
     /**
      * The buckets saved: the fixed [salary], and what's [setAside] of it as an amount; set as a
-     * [share] of the salary, from 0 to 1, the amount stored is that part of the salary.
+     * [share] of the salary, from 0 to 1, the amount stored is that part of the salary. [fromIncome]:
+     * each month's salary is what comes in that month, the fixed one kept for when it's set again.
      */
-    data class OnSaveBuckets(val salary: Double, val setAside: Double, val share: Double?) : BudgetScreenEvent
+    data class OnSaveBuckets(
+        val salary: Double,
+        val setAside: Double,
+        val share: Double?,
+        val fromIncome: Boolean = false,
+    ) : BudgetScreenEvent
 }

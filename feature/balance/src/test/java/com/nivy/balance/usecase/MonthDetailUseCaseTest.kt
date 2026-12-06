@@ -85,6 +85,7 @@ class MonthDetailUseCaseTest {
     )
     private val budgets = mutableListOf(budget("Total", 1_500.0))
     private var salary = 0.0
+    private var fromIncome = false
     private var setAside = 0.0
 
     private val transactionRepository = mockk<TransactionRepository> {
@@ -130,6 +131,8 @@ class MonthDetailUseCaseTest {
 
     private val appPreferences = mockk<AppPreferences> {
         coEvery { salary() } answers { salary }
+        coEvery { setAsideShare() } returns null
+        coEvery { salaryFromIncome() } answers { fromIncome }
         coEvery { settings() } answers {
             AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside, name = "")
         }
@@ -242,6 +245,21 @@ class MonthDetailUseCaseTest {
         detail.freeToSpend.shouldBeNull()
         detail.needsSalary shouldBe true
     }
+
+    @Test
+    fun `with the salary taken from each month's income, the month asks for none, even before any comes in`() =
+        runTest {
+            // given nothing come in in November, nor planned
+            fromIncome = true
+            transactions.removeAll { it is Income }
+
+            // when
+            val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+            // then
+            detail.needsSalary shouldBe false
+            detail.freeToSpend.shouldBeNull()
+        }
 
     @Test
     fun `a total budget alone gives nothing to spend from`() = runTest {

@@ -19,6 +19,12 @@ internal fun daysLegend(split: MonthSplit): DaysLegend? = when {
     else -> DaysLegend.LastDay
 }
 
+/**
+ * Whether the month waits for its income: its salary is what comes in, and nothing has yet, nor is
+ * planned. Until it comes, there's no spending money to tell of.
+ */
+internal fun awaitsIncome(split: MonthSplit): Boolean = split.fromIncome && split.salary <= 0
+
 /** Whether the chart of what's left shows: there's spending money, and days to draw. */
 internal fun showsChart(split: MonthSplit): Boolean = split.free > 0 && split.elapsed > 0
 
@@ -89,9 +95,9 @@ internal data class TileFigures(
     val putAway: Double,
 )
 
-/** The tiles, once the month has started. */
+/** The tiles, once the month has started, and has its salary. */
 internal fun tileFigures(split: MonthSplit): TileFigures? {
-    if (split.elapsed == 0) return null
+    if (split.elapsed == 0 || awaitsIncome(split)) return null
     val leftADay = split.leftADay
     return TileFigures(
         ongoing = leftADay != null,
@@ -111,12 +117,13 @@ internal enum class Bucket { Bills, Investments, SetAside, SpendingMoney }
 
 /**
  * A bucket's step of the split: its [amount] and [share] of the salary, and its part of the track,
- * from [start] for [width], kept inside the track.
+ * from [start] for [width], kept inside the track. Without a salary, as one taken from the month's
+ * income before any comes in, there's no share, and the track stays empty.
  */
 internal data class SplitStep(
     val bucket: Bucket,
     val amount: Double,
-    val share: Double,
+    val share: Double?,
     val start: Float,
     val width: Float,
 ) {
@@ -127,7 +134,7 @@ internal data class SplitStep(
     val comesOut: Boolean get() = bucket != Bucket.SpendingMoney && amount > 0
 }
 
-/** The four steps of a split with a salary: each starts where the buckets before it end. */
+/** The four steps of a split: each starts where the buckets before it end. */
 internal fun splitSteps(split: MonthSplit): List<SplitStep> {
     val amounts = listOf(
         Bucket.Bills to split.bills.total,
@@ -135,16 +142,17 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
         Bucket.SetAside to split.setAside,
         Bucket.SpendingMoney to split.free,
     )
+    val salary = split.salary.takeIf { it > 0 }
     var before = 0.0
     return amounts.map { (bucket, amount) ->
-        val start = (before / split.salary).coerceIn(0.0, 1.0)
+        val start = salary?.let { (before / it).coerceIn(0.0, 1.0) } ?: 0.0
         before += amount
         SplitStep(
             bucket = bucket,
             amount = amount,
-            share = amount / split.salary,
+            share = salary?.let { amount / it },
             start = start.toFloat(),
-            width = (amount / split.salary).coerceIn(0.0, 1.0 - start).toFloat(),
+            width = (salary?.let { (amount / it).coerceIn(0.0, 1.0 - start) } ?: 0.0).toFloat(),
         )
     }
 }

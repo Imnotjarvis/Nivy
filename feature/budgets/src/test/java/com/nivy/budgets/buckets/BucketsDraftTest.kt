@@ -16,6 +16,24 @@ class BucketsDraftTest {
     }
 
     @Test
+    fun `taken from each month's income, the salary is the month's income, and a share set aside follows it`() {
+        // given a fixed salary of 2,000 kept, and 1,500 come in this month
+        val fromIncome = asShare.copy(fromIncome = true, income = 1500.0)
+
+        // then
+        fromIncome.monthSalary shouldBe 1500.0
+        fromIncome.setAside shouldBe 300.0
+        fromIncome.shareOf(300.0) shouldBe 0.2
+        fromIncome.free(bills = 560.0, investments = 300.0) shouldBe 340.0
+        fromIncome.save() shouldBe BudgetScreenEvent.OnSaveBuckets(
+            salary = 2000.0,
+            setAside = 300.0,
+            share = 0.2,
+            fromIncome = true,
+        )
+    }
+
+    @Test
     fun `the spending money is the salary less the other buckets`() {
         asAmount.free(bills = 560.0, investments = 300.0) shouldBe 740.0
     }

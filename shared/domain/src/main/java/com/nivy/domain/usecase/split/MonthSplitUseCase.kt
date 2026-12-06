@@ -8,6 +8,7 @@ import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
+import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
@@ -42,7 +43,8 @@ class MonthSplitUseCase @Inject constructor(
      * account, as Budgets already read them; the planned ones still due in it are read here, and so
      * are the transfers made in it, which the investments count.
      * [months] is how much of a month the range is, less than 1 for one a period cuts: it has the
-     * salary and what's set aside that many times.
+     * salary and what's set aside that many times. With the salary taken from each month's income,
+     * it's what comes in in the range, paid or still planned.
      */
     suspend fun split(
         range: ClosedTimeRange,
@@ -62,6 +64,9 @@ class MonthSplitUseCase @Inject constructor(
         // What's moved to investments counts in the month it was made: one paid with a card is dated
         // when the card charges it, a month later or more, as the statement falls.
         val made = transactionRepository.findAllTransfersMadeBetween(range.from, range.to).filter { it.settled }
+        // What comes in, but a loan's money: it's borrowed, not earned.
+        val incomes = (settled + due).filterIsInstance<Income>()
+            .filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
         monthSplit(
             salary = appPreferences.salary() * months,
             setAside = (appPreferences.settings()?.bufferAmount ?: 0.0) * months,
@@ -71,6 +76,9 @@ class MonthSplitUseCase @Inject constructor(
             due = lookups.flows(due.filterIsInstance<Expense>()),
             moves = lookups.moves(made),
             planned = lookups.moves(due),
+            setAsideShare = appPreferences.setAsideShare(),
+            fromIncome = appPreferences.salaryFromIncome(),
+            incomes = lookups.flows(incomes),
         )
     }
 

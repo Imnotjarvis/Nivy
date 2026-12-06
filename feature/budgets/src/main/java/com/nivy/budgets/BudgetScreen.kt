@@ -168,9 +168,10 @@ internal fun BoxWithConstraintsScope.UI(
             )
         }
 
-        // With a salary set, the buckets fill the tab: no budgets is no more than an empty list.
+        // With a salary set, the buckets fill the tab: no budgets is no more than an empty list. One
+        // taken from each month's income is set before any comes in.
         val salary = state.split?.salary ?: state.range?.parts?.maxOfOrNull { it.salary } ?: 0.0
-        if (state.budgets.isEmpty() && salary <= 0) {
+        if (state.budgets.isEmpty() && salary <= 0 && !state.salaryFromIncome) {
             Spacer(Modifier.weight(1f))
 
             EmptyState(
@@ -242,6 +243,8 @@ internal fun BoxWithConstraintsScope.UI(
         id = bucketsSheet,
         split = month.shown.split,
         setAsideShare = month.shown.setAsideShare,
+        salary = month.shown.fixedSalary,
+        fromIncome = month.shown.salaryFromIncome,
         currency = state.baseCurrency,
         dismiss = { bucketsSheet = null },
         onSave = onEvent,
@@ -275,11 +278,12 @@ private fun MonthContent(
             range != null -> RangeSections(
                 range = range,
                 currency = state.baseCurrency,
+                salaryFromIncome = state.salaryFromIncome,
                 onSetUp = onBuckets,
                 onBudget = { budget -> timeRange?.let { nav.navigateTo(budgetPage(budget, month, it)) } },
             )
             split == null -> Unit
-            split.salary > 0 -> BucketsSections(
+            split.salary > 0 || split.fromIncome -> BucketsSections(
                 split = split,
                 currency = state.baseCurrency,
                 budgets = state.budgets.isNotEmpty(),

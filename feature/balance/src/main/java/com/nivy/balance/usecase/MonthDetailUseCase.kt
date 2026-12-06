@@ -159,7 +159,7 @@ class MonthDetailUseCase @Inject constructor(
                 },
                 lowest = if (today != null) lowestAhead(points.closing, balances, actualPoints) else null,
                 freeToSpend = free,
-                needsSalary = split != null && split.salary <= 0 && split.daysLeft > 0,
+                needsSalary = split != null && split.salary <= 0 && !split.fromIncome && split.daysLeft > 0,
                 budgets = budgets.map { budget ->
                     BudgetMonth(
                         name = budget.name.value,

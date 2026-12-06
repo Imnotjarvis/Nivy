@@ -97,6 +97,8 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
         }
         coEvery { appPreferences.setAsideShare() } returns 0.2
+        coEvery { appPreferences.salary() } returns 2500.0
+        coEvery { appPreferences.salaryFromIncome() } returns true
         // Each month's own split: its first day is the range's.
         coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
             split(firstArg<ClosedTimeRange>().from)
@@ -195,6 +197,8 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         openBudgets {
             split shouldBe split(Instant.parse("2026-11-01T00:00:00Z"))
             setAsideShare shouldBe 0.2
+            fixedSalary shouldBe 2500.0
+            salaryFromIncome shouldBe true
         }
 
         coVerify(exactly = 1) {
@@ -236,6 +240,13 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
         coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null) }
         coVerify(exactly = 2) { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `saving the buckets with the salary taken from each month's income stores that too`() {
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, fromIncome = true))
+
+        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null, fromIncome = true) }
     }
 
     @Test
