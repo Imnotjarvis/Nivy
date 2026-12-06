@@ -507,11 +507,6 @@
     <string name="corner_radius">Corner radius</string>
     <string name="corner_radius_value">%1$d dp</string>
     <string name="match_my_phone">Match my phone</string>
-    <string name="glass">Glass</string>
-    <string name="glass_description">Blocks turn to frosted glass, and the page shows through the bottom bar, menus and dialogs. The higher, the clearer.</string>
-    <string name="glass_off">Off</string>
-    <string name="glass_clear">Clear</string>
-    <string name="glass_value">%1$d%%</string>
     <string name="export_to_csv">Export to CSV</string>
     <string name="left_to_spend">Left to spend</string>
     <string name="budget_exceeded_by">Budget exceeded by</string>

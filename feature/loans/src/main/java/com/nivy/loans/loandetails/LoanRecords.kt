@@ -1,6 +1,7 @@
 package com.nivy.loans.loandetails
 
 import com.nivy.design.system.colors.tinted
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,7 +43,6 @@ import com.nivy.design.system.colors.toComposeColor
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberLabelMedium
-import com.nivy.design.system.glass.glass
 
 fun LazyListScope.loanRecords(
     loan: Loan,
@@ -79,7 +79,7 @@ private fun LoanRecordItem(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable {
                 onClick()
             }
@@ -223,7 +223,7 @@ internal fun InitialRecordItem(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .testTag("loan_record_item")
     ) {
         NivyButton(

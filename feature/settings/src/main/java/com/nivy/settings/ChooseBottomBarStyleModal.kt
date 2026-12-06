@@ -1,5 +1,6 @@
 package com.nivy.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BottomBarStylePreview
@@ -77,7 +77,7 @@ private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () ->
             .padding(horizontal = 24.dp, vertical = 6.dp)
             .fillMaxWidth()
             .clip(shape)
-            .glass(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, rim = shape)
+            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
             .border(SelectedOutline, if (selected) Nivy else Color.Transparent, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag("bottom_bar_${style.name}"),

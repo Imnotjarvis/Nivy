@@ -1,5 +1,6 @@
 package com.nivy.simulator.plan
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +23,6 @@ import com.nivy.base.model.IntervalType
 import com.nivy.data.model.Account
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.glass.glass
 import com.nivy.simulator.SimulatorEvent
 import com.nivy.simulator.monthYear
 import com.nivy.ui.R
@@ -114,7 +114,7 @@ private fun Rules(rules: List<PlannedPaymentRule>, currency: String) {
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
             .padding(vertical = 16.dp, horizontal = 8.dp),
     ) {
         rules.forEachIndexed { index, rule ->

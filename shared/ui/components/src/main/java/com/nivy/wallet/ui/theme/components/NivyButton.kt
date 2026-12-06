@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,8 +30,6 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.glass.glassShown
-import com.nivy.design.system.glass.glassTint
 
 @Composable
 fun NivyButton(
@@ -54,14 +53,15 @@ fun NivyButton(
     shape: Shape = PillShape,
     onClick: () -> Unit
 ) {
-    // The fill drawn, a tinted glass when glass is on: content is readable on what it shows, also
-    // on a disabled button's grey.
-    val drawn = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurfaceVariant
-    val fill = glassShown(drawn)
+    // The fill drawn: content is readable on it, also on a disabled button's grey.
+    val fill = if (enabled) backgroundColor else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = modifier
             .clip(shape)
-            .glassTint(drawn, shape)
+            .background(
+                color = fill,
+                shape = shape
+            )
             .clickable(onClick = onClick, enabled = enabled),
         verticalAlignment = Alignment.CenterVertically
     ) {

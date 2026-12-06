@@ -1,6 +1,7 @@
 package com.nivy.settings
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -22,13 +23,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.glass.glassTint
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.thenIf
 
 /**
  * A row of Settings: in 16 dp from the screen's sides, in the theme's light grey. Tapping it does
- * [onClick]. Under glass the grey is a block's glass, and another color a tinted glass.
+ * [onClick].
  */
 @Composable
 internal fun SettingsButtonRow(
@@ -41,7 +41,7 @@ internal fun SettingsButtonRow(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .glassTint(backgroundColor, MaterialTheme.shapes.medium)
+            .background(backgroundColor, MaterialTheme.shapes.medium)
             .thenIf(onClick != null) { clickable { onClick?.invoke() } },
         verticalAlignment = Alignment.CenterVertically,
         content = content,

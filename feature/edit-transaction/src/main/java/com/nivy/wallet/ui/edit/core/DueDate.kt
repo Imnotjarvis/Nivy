@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.edit.core
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +26,6 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.glass.glass
 
 @Composable
 fun DueDate(
@@ -50,7 +50,7 @@ private fun DueDateCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(vertical = 20.dp),
         verticalAlignment = Alignment.CenterVertically

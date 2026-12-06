@@ -62,7 +62,6 @@ import com.nivy.design.system.colors.categoryColor
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import com.nivy.navigation.rememberOnBack
-import com.nivy.design.system.glass.glass
 
 @ExperimentalFoundationApi
 @Composable
@@ -233,7 +232,7 @@ private fun CategoryCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.large)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
             .clickable {
                 onClick()
             },

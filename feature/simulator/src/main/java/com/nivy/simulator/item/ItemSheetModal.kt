@@ -1,5 +1,6 @@
 package com.nivy.simulator.item
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.glass.glass
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.SimulatorEvent
@@ -441,7 +441,7 @@ private fun Fields(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         content = content,
     )

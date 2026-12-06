@@ -16,7 +16,6 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.colors.ColorMode
-import com.nivy.design.system.glass.AppGlass
 import com.nivy.domain.features.Features
 import com.nivy.wallet.utils.readOnly
 import com.nivy.navigation.EditTransactionScreen
@@ -150,11 +149,6 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            // The app is drawn in glass, as clear as chosen in the settings, or solid at 0.
-            appPreferences.glass.collect { AppGlass.level = it / PercentPerWhole }
-        }
-
-        viewModelScope.launch {
             withContext(dispatchers.io) {
                 // initial app locked state
                 _appLocked.value = appPreferences.isAppLockEnabled()
@@ -281,6 +275,3 @@ class RootViewModel @Inject constructor(
         if (lockOn.value && clock.millis() - left >= appLockDelay.millis) lockApp()
     }
 }
-
-// The glass setting is kept in percent; the look takes it as a fraction of the clearest.
-private const val PercentPerWhole = 100f

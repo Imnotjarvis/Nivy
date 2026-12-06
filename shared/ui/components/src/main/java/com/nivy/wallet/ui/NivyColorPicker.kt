@@ -2,6 +2,7 @@ package com.nivy.wallet.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -73,7 +74,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import kotlin.math.cos
 import kotlin.math.sin
-import com.nivy.design.system.glass.glass
 
 /**
  * The color an account, a category or a loan takes: a ring of hues round its [icon], drawn in the
@@ -294,7 +294,7 @@ private fun CodeField(color: Color, onColor: (Color) -> Unit) {
         BasicTextField(
             modifier = Modifier
                 .clip(PillShape)
-                .glass(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .width(CodeWidth)
                 .testTag("color_code"),

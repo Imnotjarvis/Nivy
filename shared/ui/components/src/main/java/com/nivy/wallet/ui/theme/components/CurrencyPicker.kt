@@ -55,7 +55,6 @@ import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
-import com.nivy.design.system.glass.glass
 
 @Suppress("ParameterNaming")
 @Composable
@@ -350,7 +349,7 @@ private fun CurrencyItemCard(
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .glass(
+            .background(
                 color = if (selected) Nivy else MaterialTheme.colorScheme.surfaceVariant,
                 shape = MaterialTheme.shapes.medium
             )

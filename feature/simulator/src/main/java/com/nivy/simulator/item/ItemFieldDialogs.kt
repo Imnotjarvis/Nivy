@@ -1,5 +1,6 @@
 package com.nivy.simulator.item
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -32,7 +33,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.glass.glass
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
@@ -298,7 +298,7 @@ private fun RowScope.Pill(label: String, selected: Boolean, enabled: Boolean = t
         modifier = Modifier
             .weight(1f)
             .clip(PillShape)
-            .glass(fill, PillShape)
+            .background(fill, PillShape)
             .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 12.dp),
         text = label,

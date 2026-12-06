@@ -46,7 +46,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.glass.glass
 
 @Composable
 internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
@@ -278,7 +277,7 @@ private fun StartButton(
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .glass(backgroundColor, MaterialTheme.shapes.medium)
+            .background(backgroundColor, MaterialTheme.shapes.medium)
             .clickable {
                 onClick()
             },

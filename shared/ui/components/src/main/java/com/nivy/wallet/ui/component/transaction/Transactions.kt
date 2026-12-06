@@ -26,7 +26,6 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.design.system.colors.Black
 import com.nivy.design.system.colors.upcomingOrange
-import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -201,7 +200,7 @@ private fun LazyListScope.overdueSection(
         if (overdue.expanded) {
             item(key = "overdue_skip_all") {
                 Animated(animated, modifier) {
-                    val isLightTheme = !ColorMode.dark
+                    val isLightTheme = MaterialTheme.colorScheme.surface == White
                     NivyButton(
                         modifier = Modifier.padding(horizontal = 24.dp),
                         text = stringResource(R.string.skip_all),

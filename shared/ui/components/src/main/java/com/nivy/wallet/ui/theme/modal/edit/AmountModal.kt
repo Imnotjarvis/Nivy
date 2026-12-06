@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,6 @@ import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineMedium
 import androidx.compose.runtime.LaunchedEffect
-import com.nivy.design.system.glass.glass
 
 @Suppress("ParameterNaming")
 @Composable
@@ -504,7 +504,7 @@ private fun circleButtonModifier(
             role = Role.Button,
             onClick = onClick
         )
-        .glass(MaterialTheme.colorScheme.surface, PillShape)
+        .background(MaterialTheme.colorScheme.surface, PillShape)
         .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
         .wrapContentHeight()
 }

@@ -1,5 +1,6 @@
 package com.nivy.planned.edit
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivySwitch
-import com.nivy.design.system.glass.glass
 
 /**
  * Whether the plan adds itself on its due date, when the app opens, rather than wait for a Pay or
@@ -36,7 +36,7 @@ internal fun AutomaticRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(MaterialTheme.shapes.medium)
-            .glass(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .toggleable(value = automatic, role = Role.Switch, onValueChange = onAutomaticChange)
             .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
