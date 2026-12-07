@@ -241,6 +241,35 @@ class BudgetScreenPaparazziTest(
         }
     }
 
+    // The month picker open over the sheet carrying over from June: this year's months to November,
+    // December still to come and not to pick, Off outlined.
+    @Test
+    fun `snapshot the carry-over picker with a month picked`() {
+        pickerShot(since = June)
+    }
+
+    // Stepped back to last year, the first one offered: its back arrow greyed, June picked on the year after.
+    @Test
+    fun `snapshot the carry-over picker on an earlier year`() {
+        pickerShot(since = June, year = 2025)
+    }
+
+    // Carrying over off: Off filled, the picker on the running year.
+    @Test
+    fun `snapshot the carry-over picker with Off picked`() {
+        pickerShot(since = null)
+    }
+
+    // The sheet with the picker over it, the first transaction paid in January of last year.
+    private fun pickerShot(since: YearMonth?, year: Int? = null) {
+        snapshot(theme) {
+            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
+                UI(state = SampleBudgetState)
+                CarryOverPickerOverSheet(since = since, year = year)
+            }
+        }
+    }
+
     private companion object {
         val June: YearMonth = YearMonth.of(2026, 6)
     }

@@ -3,20 +3,15 @@ package com.nivy.budgets.buckets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,6 +33,7 @@ import com.nivy.budgets.BudgetScreenEvent
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
+import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
@@ -48,7 +44,6 @@ import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
-import com.nivy.wallet.ui.theme.modal.MonthButton
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
@@ -92,13 +87,11 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
             )
         )
     }
-    // The months to carry over from as they are when the sheet opens, the row showing the one
-    // picked, or Off, the latest months beside it, while it's off.
+    // The months to carry over from as they are when the sheet opens; the picker opens over it, a
+    // new one each time.
     val running = runningMonth(LocalPeriodState.current.startDayOfMonth, LocalTimeProvider.current)
-    val months = remember(shown) { carryMonths(running, carrySince, firstMonth) }
-    val carryRow = remember(shown) {
-        LazyListState(firstVisibleItemIndex = carrySince?.let { months.indexOf(it) + 1 } ?: 0)
-    }
+    val choices = remember(shown) { carryChoices(running, carrySince, firstMonth) }
+    var picker by remember(shown) { mutableStateOf<UUID?>(null) }
     var pad by remember(shown) { mutableStateOf<PadField?>(null) }
     // The pad keeps what's typed in it by its id: a new one each time it opens, or the form changes.
     var padId by remember(shown) { mutableStateOf(UUID.randomUUID()) }
@@ -193,11 +186,28 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
             dot = bucketColor(Bucket.SpendingMoney),
         )
         Spacer(Modifier.height(24.dp))
-        CarryOverRow(months, draft.carrySince, carryRow) { draft = draft.copy(carrySince = it) }
+        val thisYear = LocalTimeProvider.current.localDateNow().year
+        EditRow(
+            name = stringResource(R.string.buckets_carry_over),
+            counts = stringResource(R.string.buckets_carry_over_note),
+            value = draft.carrySince?.let { monthButtonText(Month.fromMonthValue(it.monthValue), it.year, thisYear) }
+                ?: stringResource(R.string.buckets_carry_off),
+            under = null,
+            dot = null,
+            tag = "buckets_carry_over",
+        ) { picker = UUID.randomUUID() }
         Spacer(Modifier.height(24.dp))
     }
 
-    // Over the sheet, and closed by Back before it: it comes after it, with a new id each time it opens.
+    // Over the sheet, and closed by Back before it: they come after it, with a new id each time they open.
+    CarryOverPicker(
+        id = dialogData(picker),
+        visible = picker != null,
+        choices = choices,
+        picked = draft.carrySince,
+        dismiss = { picker = null },
+        onPick = { draft = draft.copy(carrySince = it) },
+    )
     val field = dialogData(pad)
     val asShare = field == PadField.SetAside && draft.share != null
     AmountModal(
@@ -249,43 +259,9 @@ private fun PadHeader(field: PadField?, currency: String, asShare: Boolean, onSh
     }
 }
 
-// What a month doesn't spend carrying over to the next, from the month picked: its name over what it
-// does, then a row of pills to pick it with, the period dialog's, Off and then the [months].
-@Composable
-private fun CarryOverRow(
-    months: List<YearMonth>,
-    picked: YearMonth?,
-    state: LazyListState,
-    onPick: (YearMonth?) -> Unit,
-) {
-    NameOverNote(
-        name = stringResource(R.string.buckets_carry_over),
-        note = stringResource(R.string.buckets_carry_over_note),
-        modifier = Modifier.padding(horizontal = 24.dp),
-    )
-    Spacer(Modifier.height(16.dp))
-    val thisYear = LocalTimeProvider.current.localDateNow().year
-    LazyRow(
-        state = state,
-        contentPadding = PaddingValues(horizontal = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        item(key = CarryOff) {
-            MonthButton(selected = picked == null, text = stringResource(R.string.buckets_carry_off)) { onPick(null) }
-        }
-        items(months, key = { it.toString() }) { month ->
-            MonthButton(
-                selected = month == picked,
-                text = monthButtonText(Month.fromMonthValue(month.monthValue), month.year, thisYear),
-            ) { onPick(month) }
-        }
-    }
-}
-
 // A line of the sheet: a bucket's color and name over what it counts, and its amount over its other
 // form, its share or the amount a share comes to. With [onClick] the amount is a field to tap and
-// change; without, it's worked out.
+// change, found by [tag]; without, it's worked out.
 @Composable
 private fun EditRow(
     name: String,
@@ -293,6 +269,7 @@ private fun EditRow(
     value: String,
     under: String?,
     dot: Color?,
+    tag: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Row(modifier = Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -309,6 +286,7 @@ private fun EditRow(
         Column(horizontalAlignment = Alignment.End) {
             val field = if (onClick != null) {
                 Modifier
+                    .thenIf(tag != null) { testTag(tag.orEmpty()) }
                     .clip(PillShape)
                     .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
                     .clickable(role = Role.Button, onClick = onClick)
@@ -356,6 +334,3 @@ private fun NameOverNote(name: String, note: String, modifier: Modifier = Modifi
 }
 
 private const val Percent = "%"
-
-// The key of the pill that turns carrying over off, beside the months' "2026-06".
-private const val CarryOff = "off"
