@@ -111,6 +111,17 @@ class FakeTransactionDao(
         }.sortedByDescending { it.dateTime }
     }
 
+    // As the query does; IncomesPaidForCases holds the cases both must pass.
+    override suspend fun findAllIncomesPaidForBetween(
+        startDate: Instant,
+        endDate: Instant
+    ): List<TransactionEntity> {
+        return items.filter {
+            val paidFor = it.paidForDateTime ?: it.dateTime ?: return@filter false
+            it.type == TransactionType.INCOME && isBetween(paidFor, startDate, endDate)
+        }.sortedByDescending { it.dateTime }
+    }
+
     // As the query does; BalanceCases holds the cases both must pass.
     override suspend fun balance(
         accountId: UUID,

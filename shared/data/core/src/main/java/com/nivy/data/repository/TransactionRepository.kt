@@ -72,6 +72,17 @@ class TransactionRepository @Inject constructor(
     )
 
     /**
+     * The incomes for [startDate] to [endDate]: one planned and then received by when it was due, not
+     * when it came in; one never planned by when it came in.
+     */
+    suspend fun findAllIncomesPaidForBetween(
+        startDate: Instant,
+        endDate: Instant
+    ): List<Transaction> = retrieveTrns(
+        dbCall = { transactionDao.findAllIncomesPaidForBetween(startDate = startDate, endDate = endDate) }
+    )
+
+    /**
      * What [accountId]'s transactions dated from [startDate] to [endDate] add up to, as if read with
      * [findAllByAccountAndBetween] and [findAllToAccountAndBetween] and added up, but summed by the
      * database: an account's history can run to thousands of transactions.

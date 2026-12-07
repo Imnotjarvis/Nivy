@@ -41,10 +41,10 @@ class MonthSplitUseCase @Inject constructor(
     /**
      * The split of the month [range] covers. [paid] are the transactions paid in it, of every
      * account, as Budgets already read them; the planned ones still due in it are read here, and so
-     * are the transfers made in it, which the investments count.
+     * are the transfers made in it, which the investments count, and the incomes received for it.
      * [months] is how much of a month the range is, less than 1 for one a period cuts: it has the
      * salary and what's set aside that many times. With the salary taken from each month's income,
-     * it's what comes in in the range, paid or still planned.
+     * it's what comes in for the range, received or still planned: one planned by when it was due.
      */
     suspend fun split(
         range: ClosedTimeRange,
@@ -64,8 +64,10 @@ class MonthSplitUseCase @Inject constructor(
         // What's moved to investments counts in the month it was made: one paid with a card is dated
         // when the card charges it, a month later or more, as the statement falls.
         val made = transactionRepository.findAllTransfersMadeBetween(range.from, range.to).filter { it.settled }
-        // What comes in, but a loan's money: it's borrowed, not earned.
-        val incomes = (settled + due).filterIsInstance<Income>()
+        // What comes in, but a loan's money: it's borrowed, not earned. One planned counts in the month
+        // it was due, received or not: marked received, it's dated the day it was.
+        val received = transactionRepository.findAllIncomesPaidForBetween(range.from, range.to).filter { it.settled }
+        val incomes = (received + due).filterIsInstance<Income>()
             .filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
         monthSplit(
             salary = appPreferences.salary() * months,

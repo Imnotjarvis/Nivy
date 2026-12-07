@@ -55,14 +55,14 @@ import java.time.Instant
 import java.time.YearMonth
 import java.util.UUID
 
-class BackupDataUseCaseTest {
-    internal val json = KotlinxSerializationModule.provideJson()
+class BackupDataUseCaseTest : BackupTestSetup {
+    override val json = KotlinxSerializationModule.provideJson()
 
     @get:Rule
     val cache = TemporaryFolder()
 
     // The app's cache directory is the temporary folder.
-    internal val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
+    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     private suspend fun backupTestCase(backupVersion: String) {
         // given

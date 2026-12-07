@@ -105,6 +105,13 @@ class MonthDetailUseCaseTest {
                 it is Transfer && it.settled && (it.metadata.purchaseDateTime ?: it.time) in from..to
             }
         }
+        // The received incomes by the day they were due, or, never planned, the day they came in.
+        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            transactions.filter {
+                it is Income && it.settled && (it.metadata.paidForDateTime ?: it.time) in from..to
+            }
+        }
     }
 
     // The wallet's balance is 10,000 euros before any of these, plus what was paid by then in

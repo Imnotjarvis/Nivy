@@ -20,10 +20,17 @@ object TransfersMadeCases {
     // Made by card on November 28th, dated when the card charges it, December 15th.
     private val MadeByCard = transfer("2026-12-15T09:00:00Z", made = "2026-11-28T09:00:00Z")
     private val MadeAndPaid = transfer("2026-11-02T09:00:00Z")
+    private val AtTheFirstInstant = transfer("2026-11-01T00:00:00Z")
+    private val AtTheLastInstant = transfer("2026-11-30T23:59:59.999Z")
 
     val transactions = listOf(
         MadeByCard,
         MadeAndPaid,
+        AtTheFirstInstant,
+        AtTheLastInstant,
+        // One second before the period and one after it.
+        transfer("2026-10-31T23:59:59Z"),
+        transfer("2026-12-01T00:00:01Z"),
         // Made by card in October, charged in November: made before the period.
         transfer("2026-11-10T09:00:00Z", made = "2026-10-30T09:00:00Z"),
         // Made after it.
@@ -34,8 +41,8 @@ object TransfersMadeCases {
         transfer("2026-11-03T09:00:00Z").copy(type = TransactionType.EXPENSE, toAccountId = null, toAmount = null),
     )
 
-    /** The transfers made from [From] to [To], the one charged last first. */
-    val Made: List<UUID> = listOf(MadeByCard.id, MadeAndPaid.id)
+    /** The transfers made from [From] to [To], both ends counting, the one charged last first. */
+    val Made: List<UUID> = listOf(MadeByCard.id, AtTheLastInstant.id, MadeAndPaid.id, AtTheFirstInstant.id)
 
     private fun transfer(dateTime: String?, made: String? = null) = TransactionEntity(
         accountId = UUID.nameUUIDFromBytes("Bank".toByteArray()),

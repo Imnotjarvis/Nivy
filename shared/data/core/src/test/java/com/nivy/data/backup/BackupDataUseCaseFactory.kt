@@ -24,10 +24,10 @@ import io.mockk.mockk
 import kotlinx.serialization.json.Json
 
 /**
- * [BackupDataUseCaseTest]'s use case, on fakes unless a test hands it its own, in the test's cache
- * folder: kept apart from the tests, which it would make too long a class.
+ * A backup test's use case, on fakes unless a test hands it its own, in the test's cache folder:
+ * kept apart from the tests, which it would make too long a class.
  */
-internal fun BackupDataUseCaseTest.newBackupDataUseCase(
+internal fun BackupTestSetup.newBackupDataUseCase(
     accountDao: FakeAccountDao = FakeAccountDao(),
     categoryDao: FakeCategoryDao = FakeCategoryDao(),
     transactionDao: FakeTransactionDao = FakeTransactionDao(),
