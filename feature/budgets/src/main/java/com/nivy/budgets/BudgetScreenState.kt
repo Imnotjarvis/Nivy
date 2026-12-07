@@ -2,6 +2,7 @@ package com.nivy.budgets
 
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
+import com.nivy.budgets.range.Carried
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -27,9 +28,12 @@ data class BudgetScreenState(
     val fixedSalary: Double = 0.0,
     val salaryFromIncome: Boolean = false,
     // The month the spending money carries over from: null while it's off. And on the running month,
-    // when it carries over from a month before it, what the months from that one didn't spend.
+    // when it carries over from a month before it, what the months from that one didn't spend, from
+    // the first recorded month at the earliest.
     val carrySince: YearMonth? = null,
-    val carried: Double? = null,
+    val carried: Carried? = null,
+    // The month of the first paid transaction, the earliest to carry over from: null without one.
+    val firstMonth: YearMonth? = null,
     val timeRange: FromToTimeRange?,
     val period: TimePeriod?,
     // The period whose content the state holds in full, or null while another month's content is on

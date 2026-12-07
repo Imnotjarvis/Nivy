@@ -201,6 +201,19 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `a month over with no income came in doesn't wait for it, and has no figures to tell either`() {
+        val over = lastDay.copy(salary = 0.0, fromIncome = true, current = false)
+
+        noIncome(over) shouldBe true
+        awaitsIncome(over) shouldBe false
+        tileFigures(over) shouldBe null
+        // Running, on its last day, or still to come, it waits.
+        awaitsIncome(over.copy(current = true)) shouldBe true
+        awaitsIncome(over.copy(spentByDay = persistentListOf())) shouldBe true
+        noIncome(month.copy(fromIncome = true)) shouldBe false
+    }
+
+    @Test
     fun `with no salary come in yet, the steps keep their amounts but have no share, and fill none of the track`() {
         val steps = splitSteps(month.copy(salary = 0.0, fromIncome = true))
 

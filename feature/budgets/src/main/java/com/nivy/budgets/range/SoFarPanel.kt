@@ -23,8 +23,8 @@ import com.nivy.wallet.utils.amountAndCode
 /**
  * The buckets built up over the range, part after part up to the running one: a bar a part of what
  * was invested, set aside and not spent from the range's start, stacked, and what went over in red
- * under them; then each bucket's total, what isn't spent as what the parts over carried and what the
- * running one has left.
+ * under them; then each bucket's total, what isn't spent as what the months over carried and what
+ * the running month has left.
  */
 @Composable
 internal fun SoFarPanel(soFar: SoFar, range: BudgetRange, currency: String, labels: PartLabels) {
@@ -50,7 +50,7 @@ internal fun SoFarPanel(soFar: SoFar, range: BudgetRange, currency: String, labe
             note = stringResource(R.string.buckets_kept_locked),
         )
         Spacer(Modifier.height(12.dp))
-        NotSpentRow(soFar, years, currency)
+        NotSpentRow(soFar, currency)
         Spacer(Modifier.height(16.dp))
         PanelNote(stringResource(R.string.buckets_carries_over))
         if (range.parts.any { !it.whole }) {
@@ -63,23 +63,18 @@ internal fun SoFarPanel(soFar: SoFar, range: BudgetRange, currency: String, labe
     }
 }
 
-// The spending money not spent: what the parts over carried, in red below zero, where it comes out of
-// what's set aside; and on a line of its own what the running part has left, or how far it's over.
+// The spending money not spent: what the months over carried, in red below zero, where it comes out
+// of what's set aside; and on a line of its own what the running month has left, or how far it's
+// over, in a range of years too.
 @Composable
-private fun NotSpentRow(soFar: SoFar, years: Boolean, currency: String) {
+private fun NotSpentRow(soFar: SoFar, currency: String) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val over = soFar.carried < 0
     val now = soFar.leftNow?.let { left ->
         if (left >= 0) {
-            stringResource(
-                if (years) R.string.buckets_left_this_year else R.string.buckets_left_this_month,
-                "+${amountAndCode(left, currency)}",
-            )
+            stringResource(R.string.buckets_left_this_month, "+${amountAndCode(left, currency)}")
         } else {
-            stringResource(
-                if (years) R.string.buckets_over_this_year else R.string.buckets_over_this_month,
-                amountAndCode(-left, currency),
-            )
+            stringResource(R.string.buckets_over_this_month, amountAndCode(-left, currency))
         }
     }
     val carried = stringResource(if (over) R.string.buckets_over_from_set_aside else R.string.buckets_not_spent_carried)

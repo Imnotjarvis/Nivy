@@ -4,17 +4,19 @@ package com.nivy.budgets.range
 // "Buckets so far" shows, worked out apart from how it's drawn.
 
 /**
- * What the buckets hold at a started part's end, from the range's first part on: what was [invested]
- * and [setAside], and of the spending money what's [notSpent], each part's left added up: below zero
- * once the parts went over by more than the others kept.
+ * What the buckets hold at a started month's end, from the range's first month on: what was
+ * [invested] and [setAside], and of the spending money what's [notSpent], the left of each month the
+ * range doesn't cut added up: below zero once the months went over by more than the others kept.
  */
 internal data class SoFarBar(val invested: Double, val setAside: Double, val notSpent: Double)
 
 /**
- * The buckets so far: a bar a part, none for a part still to come; what was [invested], and what
- * that comes to [investedAMonth] over the started parts' months, and [setAside], up to the last
- * started part. What isn't spent is what the parts over [carried] and what the running one has
- * [leftNow], when one is running.
+ * The buckets so far, worked out a month at a time whatever the range's parts: a bar a part, the
+ * buckets at the end of its last started month, none for a part still to come; what was [invested],
+ * and what that comes to [investedAMonth] over the started months, and [setAside], up to the last
+ * started month, the months the range cuts too. What isn't spent counts whole months only: what the
+ * months over [carried], and what the running month has [leftNow], when one is running and the range
+ * doesn't cut it.
  */
 internal data class SoFar(
     val bars: List<SoFarBar?>,
@@ -28,21 +30,25 @@ internal data class SoFar(
     val total: Double get() = invested + setAside + carried + (leftNow ?: 0.0)
 }
 
-/** Null until the range's first part starts. */
+/** Null until the range's first month starts. */
 internal fun soFar(range: BudgetRange): SoFar? {
-    val started = range.parts.filter { it.started }
+    val started = range.months.filter { it.started }
     if (started.isEmpty()) return null
-    val bars = started.runningFold(SoFarBar(0.0, 0.0, 0.0)) { sum, part ->
-        SoFarBar(sum.invested + part.investments, sum.setAside + part.setAside, sum.notSpent + part.left)
+    // A slice of a month says nothing of what it didn't spend: what it invested and set aside counts.
+    val totals = started.runningFold(SoFarBar(0.0, 0.0, 0.0)) { sum, month ->
+        val notSpent = if (month.cut) 0.0 else month.left
+        SoFarBar(sum.invested + month.investments, sum.setAside + month.setAside, sum.notSpent + notSpent)
     }.drop(1)
-    val last = bars.last()
+    val last = totals.last()
     return SoFar(
         // The parts still to come, after those started, keep their places.
-        bars = bars + List(range.parts.size - bars.size) { null },
+        bars = range.parts.map { part ->
+            totals.getOrNull(started.indexOfLast { it.first in part.first..part.last })
+        },
         invested = last.invested,
         investedAMonth = aMonth(last.invested, started.sumOf { it.months }),
         setAside = last.setAside,
-        carried = started.filter { it.over }.sumOf { it.left },
-        leftNow = started.firstOrNull { !it.over }?.left,
+        carried = started.filter { it.whole }.sumOf { it.left },
+        leftNow = started.firstOrNull { it.running && !it.cut }?.left,
     )
 }

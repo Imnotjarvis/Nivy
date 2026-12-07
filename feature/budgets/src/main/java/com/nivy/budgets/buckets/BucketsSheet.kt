@@ -73,6 +73,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     salary: Double,
     fromIncome: Boolean,
     carrySince: YearMonth?,
+    firstMonth: YearMonth?,
     currency: String,
     dismiss: () -> Unit,
     onSave: (BudgetScreenEvent.OnSaveBuckets) -> Unit,
@@ -94,7 +95,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     // The months to carry over from as they are when the sheet opens, the row showing the one
     // picked, or Off, the latest months beside it, while it's off.
     val running = runningMonth(LocalPeriodState.current.startDayOfMonth, LocalTimeProvider.current)
-    val months = remember(shown) { carryMonths(running, carrySince) }
+    val months = remember(shown) { carryMonths(running, carrySince, firstMonth) }
     val carryRow = remember(shown) {
         LazyListState(firstVisibleItemIndex = carrySince?.let { months.indexOf(it) + 1 } ?: 0)
     }

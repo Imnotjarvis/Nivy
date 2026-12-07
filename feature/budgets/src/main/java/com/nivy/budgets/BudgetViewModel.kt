@@ -12,6 +12,7 @@ import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
+import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -81,7 +82,8 @@ class BudgetViewModel @Inject constructor(
     private val fixedSalary = mutableDoubleStateOf(0.0)
     private val salaryFromIncome = mutableStateOf(false)
     private val carrySince = mutableStateOf<YearMonth?>(null)
-    private val carried = mutableStateOf<Double?>(null)
+    private val carried = mutableStateOf<Carried?>(null)
+    private val firstMonth = mutableStateOf<YearMonth?>(null)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
 
@@ -102,6 +104,7 @@ class BudgetViewModel @Inject constructor(
             salaryFromIncome = salaryFromIncome.value,
             carrySince = carrySince.value,
             carried = carried.value,
+            firstMonth = firstMonth.value,
             timeRange = timeRange.value,
             period = period.value,
             contentPeriod = contentPeriod.value,
@@ -179,6 +182,7 @@ class BudgetViewModel @Inject constructor(
             } else {
                 rangeContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
             }
+            val first = budgetRangeUseCase.firstMonth(startDateOfMonth)
             val share = appPreferences.setAsideShare()
             val salary = appPreferences.salary()
             val fromIncome = appPreferences.salaryFromIncome()
@@ -192,6 +196,7 @@ class BudgetViewModel @Inject constructor(
             salaryFromIncome.value = fromIncome
             carrySince.value = since
             carried.value = content.carried
+            firstMonth.value = first
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             this@BudgetViewModel.timeRange.value = content.timeRange
             period.value = selectedPeriod
@@ -239,7 +244,7 @@ class BudgetViewModel @Inject constructor(
         startDayOfMonth: Int,
         baseCurrency: AssetCode,
         since: YearMonth?,
-    ): Double? {
+    ): Carried? {
         val running = month.yearMonth()?.takeIf { it == runningMonth(startDayOfMonth, timeProvider) }
         if (running == null || since == null || since >= running) return null
         return budgetRangeUseCase.carried(
@@ -282,7 +287,7 @@ class BudgetViewModel @Inject constructor(
         val split: MonthSplit?,
         val range: BudgetRange?,
         val timeRange: FromToTimeRange,
-        val carried: Double? = null,
+        val carried: Carried? = null,
     )
 
     private fun selectMonth(increment: Long) {

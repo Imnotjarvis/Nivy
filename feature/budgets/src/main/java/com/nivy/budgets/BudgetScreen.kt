@@ -247,6 +247,7 @@ internal fun BoxWithConstraintsScope.UI(
         salary = month.shown.fixedSalary,
         fromIncome = month.shown.salaryFromIncome,
         carrySince = month.shown.carrySince,
+        firstMonth = month.shown.firstMonth,
         currency = state.baseCurrency,
         dismiss = { bucketsSheet = null },
         onSave = onEvent,

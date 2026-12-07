@@ -164,6 +164,11 @@ private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: C
             LegendText(stringResource(R.string.buckets_no_income_note), Modifier.padding(horizontal = 8.dp))
             return@ChartPanel
         }
+        // A month over that had no income doesn't wait for it any more.
+        if (noIncome(split)) {
+            PanelNote(stringResource(R.string.buckets_no_income))
+            return@ChartPanel
+        }
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = amountAndCode(split.left, currency),

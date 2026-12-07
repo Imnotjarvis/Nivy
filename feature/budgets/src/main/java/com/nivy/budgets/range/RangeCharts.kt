@@ -41,7 +41,7 @@ internal class PartLabels(val labels: List<Pair<Float, String>>, val running: In
 internal fun partLabels(range: BudgetRange): PartLabels {
     val startDay = LocalPeriodState.current.startDayOfMonth
     val points = range.parts.map { partPoint(it, range.step, startDay) }
-    val running = range.parts.indexOfFirst { it.elapsed > 0 && it.elapsed < it.months }
+    val running = range.parts.indexOfFirst { it.running }
     val shown = barLabels(points, range.step)
     return PartLabels(
         labels = shown.map { (index, label) ->

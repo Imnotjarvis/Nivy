@@ -83,9 +83,13 @@ private val HolidaySpent = listOf(0.0, 400.0, 600.0, 0.0, 0.0, 0.0)
  * [SampleRange] with a summer away, 400 more spent in July and 600 more in August, as holidays: what
  * isn't spent goes below zero from July on, and November's half doesn't make up for it yet.
  */
+private val SummerAwayMonths = SampleRange.parts
+    .mapIndexed { index, part -> part.copy(spent = part.spent + HolidaySpent[index]) }
+    .toPersistentList()
+
 internal val SummerAwayRange = SampleRange.copy(
-    parts = SampleRange.parts.mapIndexed { index, part -> part.copy(spent = part.spent + HolidaySpent[index]) }
-        .toPersistentList(),
+    parts = SummerAwayMonths,
+    months = SummerAwayMonths,
     whereItWent = (
         listOf(SampleWent.first(), sampleSpend("Holidays", HolidaySpent.sum(), Palette.Blue2)) + SampleWent.drop(1)
         ).toPersistentList(),
@@ -133,6 +137,8 @@ internal fun sampleRange(from: LocalDate, to: LocalDate): BudgetRange {
                     first = first,
                     last = last,
                     whole = first == month.atDay(1) && last == month.atEndOfMonth() && last < today,
+                    running = today in first..last,
+                    cut = first != month.atDay(1) || last != month.atEndOfMonth(),
                 ),
                 budgets = SampleBudgetSpent.map { it[index % Cycle] * elapsed },
             )
@@ -143,6 +149,7 @@ internal fun sampleRange(from: LocalDate, to: LocalDate): BudgetRange {
     return BudgetRange(
         step = if (years) ChartStep.Year else ChartStep.Month,
         parts = shown.map { it.part }.toPersistentList(),
+        months = months.map { it.part }.toPersistentList(),
         // In the sample's proportions, adding up to what the parts spent.
         whereItWent = SampleWent.map { it.copy(amount = it.amount * spent / SampleWent.sumOf(CategorySpend::amount)) }
             .toPersistentList(),
@@ -159,6 +166,7 @@ private fun sampleMonth(month: YearMonth, months: Double, elapsed: Double, cycle
     months = months,
     elapsed = elapsed,
     whole = months == 1.0 && elapsed == 1.0,
+    running = elapsed > 0 && elapsed < months,
     salary = SampleSalary * months,
     bills = SampleBills[cycle] * months,
     investments = SampleInvested[cycle] * months,

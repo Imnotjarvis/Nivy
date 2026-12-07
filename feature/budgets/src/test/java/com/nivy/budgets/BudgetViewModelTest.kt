@@ -8,6 +8,7 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.range.BudgetSpent
+import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.RangePart
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -101,6 +102,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         coEvery { appPreferences.salary() } returns 2500.0
         coEvery { appPreferences.salaryFromIncome() } returns true
         coEvery { appPreferences.carrySince() } returns null
+        coEvery { budgetRangeUseCase.firstMonth(any()) } returns FirstMonth
         // Each month's own split: its first day is the range's.
         coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
             split(firstArg<ClosedTimeRange>().from)
@@ -261,11 +263,11 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     @Test
     fun `the running month gets what the months from the one picked didn't spend`() {
         coEvery { appPreferences.carrySince() } returns June
-        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns 430.0
+        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets {
             carrySince shouldBe June
-            carried shouldBe 430.0
+            carried shouldBe Carried(430.0, June)
         }
 
         // From June up to November, the month running on the 15th.
@@ -284,7 +286,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     @Test
     fun `another month doesn't ask what the months before it didn't spend`() {
         coEvery { appPreferences.carrySince() } returns June
-        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns 430.0
+        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets(BudgetScreenEvent.OnPreviousMonth) {
             period shouldBe October
@@ -294,6 +296,39 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
         // Only November, the month the tab opened on, asked.
         coVerify(exactly = 1) { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `the first recorded month comes with the content, for the sheet to offer the months from it`() {
+        openBudgets {
+            firstMonth shouldBe FirstMonth
+        }
+
+        coVerify { budgetRangeUseCase.firstMonth(1) }
+    }
+
+    @Test
+    fun `saved with another month to carry over from, the page loads again with it and what it carried`() {
+        // given: carrying over from June, then August saved
+        var since: YearMonth? = June
+        coEvery { appPreferences.carrySince() } answers { since }
+        coEvery {
+            appPreferences.setBuckets(any(), any(), any(), any(), any())
+        } answers { since = arg(4) }
+        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } answers {
+            val from = firstArg<YearMonth>()
+            Carried(if (from == June) 430.0 else 120.0, from)
+        }
+
+        val save = BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = August)
+        openBudgets(save) {
+            carrySince shouldBe August
+            carried shouldBe Carried(120.0, August)
+        }
+
+        coVerify(exactly = 1) {
+            budgetRangeUseCase.carried(August, YearMonth.of(2026, 11), any(), any(), any(), any())
+        }
     }
 
     @Test
@@ -631,6 +666,8 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
         val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val June: YearMonth = YearMonth.of(2026, 6)
+        val August: YearMonth = YearMonth.of(2026, 8)
+        val FirstMonth: YearMonth = YearMonth.of(2026, 3)
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 

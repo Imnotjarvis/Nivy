@@ -20,10 +20,13 @@ internal fun daysLegend(split: MonthSplit): DaysLegend? = when {
 }
 
 /**
- * Whether the month waits for its income: its salary is what comes in, and nothing has yet, nor is
- * planned. Until it comes, there's no spending money to tell of.
+ * Whether the month has no income: its salary is what comes in, and nothing has, nor is planned.
+ * Without it, there's no spending money to tell of.
  */
-internal fun awaitsIncome(split: MonthSplit): Boolean = split.fromIncome && split.salary <= 0
+internal fun noIncome(split: MonthSplit): Boolean = split.fromIncome && split.salary <= 0
+
+/** Whether the month waits for its income: none has come in, and it's running or still to come. */
+internal fun awaitsIncome(split: MonthSplit): Boolean = noIncome(split) && (split.current || split.elapsed == 0)
 
 /** Whether the chart of what's left shows: there's spending money, and days to draw. */
 internal fun showsChart(split: MonthSplit): Boolean = split.free > 0 && split.elapsed > 0
@@ -97,7 +100,7 @@ internal data class TileFigures(
 
 /** The tiles, once the month has started, and has its salary. */
 internal fun tileFigures(split: MonthSplit): TileFigures? {
-    if (split.elapsed == 0 || awaitsIncome(split)) return null
+    if (split.elapsed == 0 || noIncome(split)) return null
     val leftADay = split.leftADay
     return TileFigures(
         ongoing = leftADay != null,

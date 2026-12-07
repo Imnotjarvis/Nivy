@@ -90,48 +90,97 @@ class SoFarTest {
     }
 
     @Test
-    fun `a first month the range cuts carries what it didn't spend, and counts as much of a month`() {
+    fun `a month the range cuts adds what it invested and set aside, not what it didn't spend`() {
         // given June's second half, over though not whole, July, and August running
-        val june = month(2026, 6, 2_100.0, 320.0).copy(
-            first = LocalDate.of(2026, 6, 16),
-            months = 0.5,
-            elapsed = 0.5,
-            whole = false,
-            salary = 1_050.0,
-            bills = 280.0,
-            investments = 150.0,
-            setAside = 210.0,
+        val range = range(
+            listOf(HalfJune, month(2026, 7, 2_050.0, 860.0), month(2026, 8, 2_300.0, 350.0, elapsed = 0.5))
         )
-        val range = range(listOf(june, month(2026, 7, 2_050.0, 860.0), month(2026, 8, 2_300.0, 350.0, elapsed = 0.5)))
 
         // when
         val soFar = soFar(range)!!
 
-        // then: June's half kept 90, July went 80 over, August has 630 left
+        // then: June's half kept 90, but only July, 80 over, carries; August has 630 left
         soFar.bars.map { it!!.invested } shouldBe listOf(150.0, 450.0, 750.0)
-        soFar.carried shouldBe (10.0 plusOrMinus Cent)
+        soFar.bars.map { it!!.setAside } shouldBe listOf(210.0, 620.0, 1_080.0)
+        soFar.bars.map { it!!.notSpent }.zip(listOf(0.0, -80.0, 550.0)).forEach { (amount, expected) ->
+            amount shouldBe (expected plusOrMinus Cent)
+        }
+        soFar.carried shouldBe (-80.0 plusOrMinus Cent)
         soFar.leftNow!! shouldBe (630.0 plusOrMinus Cent)
         // 750 invested over two months and a half
         soFar.investedAMonth!! shouldBe (300.0 plusOrMinus Cent)
     }
 
     @Test
-    fun `a year at a time, the running year has what's left of it`() {
-        // given 2024 and 2025, over, and 2026 ten months and a half gone
-        val range = range(
-            listOf(year(2024, 9_000.0), year(2025, 10_000.0), year(2026, 8_000.0, elapsed = 10.5)),
-            step = ChartStep.Year,
-        )
+    fun `a running month the range cuts has nothing left to tell`() {
+        // given July, and August running, the range ending on its 20th
+        val august = month(2026, 8, 2_300.0, 350.0, elapsed = 0.5)
+            .copy(last = LocalDate.of(2026, 8, 20), cut = true)
+        val range = range(listOf(month(2026, 7, 2_050.0, 860.0), august))
 
         // when
         val soFar = soFar(range)!!
 
-        // then: 2024 kept 600 and 2025 went 400 over; 2026 has 1,600 left
-        soFar.bars.map { it!!.invested } shouldBe listOf(3_600.0, 7_200.0, 10_800.0)
-        soFar.carried shouldBe (200.0 plusOrMinus Cent)
-        soFar.leftNow!! shouldBe (1_600.0 plusOrMinus Cent)
-        soFar.total shouldBe (27_000.0 plusOrMinus Cent)
-        // 10,800 over the three years' 36 months
+        // then
+        soFar.carried shouldBe (-80.0 plusOrMinus Cent)
+        soFar.leftNow.shouldBeNull()
+        soFar.bars.map { it!!.notSpent }.zip(listOf(-80.0, -80.0)).forEach { (amount, expected) ->
+            amount shouldBe (expected plusOrMinus Cent)
+        }
+    }
+
+    @Test
+    fun `what the months over carried is what the spending money's headline says they kept`() {
+        // given ranges with cut months and without: June's half and October's first third
+        val octoberThird = month(2026, 10, 2_000.0, 300.0).copy(
+            last = LocalDate.of(2026, 10, 10),
+            months = 10.0 / 31,
+            elapsed = 10.0 / 31,
+            whole = false,
+            cut = true,
+        )
+        val ranges = listOf(
+            SixMonths,
+            range(listOf(HalfJune) + SixMonths.parts.drop(1)),
+            range(listOf(HalfJune) + SixMonths.parts.subList(1, 4) + octoberThird),
+            range(SixMonths.parts.drop(4) + ToCome),
+        )
+
+        // then
+        ranges.forEach { range -> soFar(range)!!.carried shouldBe (kept(range)!!.amount plusOrMinus Cent) }
+    }
+
+    @Test
+    fun `a year at a time, nothing still to come is counted, and what's left now is the running month's`() {
+        // given 2024 to 2027 a month at a time, 1,200 of spending money each: the months over kept
+        // 100, November 2026 is half gone with 700 left, and the months after it are to come
+        val months = (2024..2027).flatMap { year -> (1..12).map { YearMonth.of(year, it) } }.map { calendar ->
+            val elapsed = when {
+                calendar < YearMonth.of(2026, 11) -> 1.0
+                calendar == YearMonth.of(2026, 11) -> 0.5
+                else -> 0.0
+            }
+            val spent = if (elapsed == 1.0) 1_100.0 else 1_000.0 * elapsed
+            month(calendar.year, calendar.monthValue, 2_460.0, spent, elapsed).copy(setAside = 400.0)
+        }
+        val years = byYear(months.map { RangeMonth(it.first, it, emptyList()) }).map { it.part }
+        val range = range(years, step = ChartStep.Year).copy(months = months.toImmutableList())
+
+        // when
+        val soFar = soFar(range)!!
+
+        // then: 2026's bar is the buckets at November's end; 2027, all to come, has none
+        soFar.bars.map { it?.invested } shouldBe listOf(3_600.0, 7_200.0, 10_500.0, null)
+        soFar.bars.map { it?.setAside } shouldBe listOf(4_800.0, 9_600.0, 14_000.0, null)
+        soFar.bars.map { it?.notSpent }.zip(listOf(1_200.0, 2_400.0, 4_100.0)).forEach { (amount, expected) ->
+            amount!! shouldBe (expected plusOrMinus Cent)
+        }
+        soFar.invested shouldBe (10_500.0 plusOrMinus Cent)
+        soFar.setAside shouldBe (14_000.0 plusOrMinus Cent)
+        // The 34 months over, then November's 700 left
+        soFar.carried shouldBe (3_400.0 plusOrMinus Cent)
+        soFar.leftNow!! shouldBe (700.0 plusOrMinus Cent)
+        // Over the 35 months started.
         soFar.investedAMonth!! shouldBe (300.0 plusOrMinus Cent)
     }
 
@@ -160,6 +209,7 @@ class SoFarTest {
                 months = 1.0,
                 elapsed = elapsed,
                 whole = elapsed == 1.0,
+                running = elapsed > 0 && elapsed < 1,
                 salary = salary,
                 bills = Bills,
                 investments = Invested,
@@ -167,20 +217,6 @@ class SoFarTest {
                 spent = spent,
             )
         }
-
-        // A year of months of 2,000 each, 500 of bills, 300 invested and 400 set aside a month.
-        fun year(number: Int, spent: Double, elapsed: Double = 12.0) = RangePart(
-            first = LocalDate.of(number, 1, 1),
-            last = LocalDate.of(number, 12, 31),
-            months = 12.0,
-            elapsed = elapsed,
-            whole = elapsed == 12.0,
-            salary = 24_000.0,
-            bills = 6_000.0,
-            investments = 3_600.0,
-            setAside = 4_800.0,
-            spent = spent,
-        )
 
         fun range(parts: List<RangePart>, step: ChartStep = ChartStep.Month) = BudgetRange(
             step = step,
@@ -199,6 +235,19 @@ class SoFarTest {
                 month(2026, 10, 2_000.0, 650.0),
                 month(2026, 11, 2_150.0, 219.20, elapsed = 0.5),
             )
+        )
+
+        // June's second half, over though the range cuts it.
+        val HalfJune = month(2026, 6, 2_100.0, 320.0).copy(
+            first = LocalDate.of(2026, 6, 16),
+            months = 0.5,
+            elapsed = 0.5,
+            whole = false,
+            cut = true,
+            salary = 1_050.0,
+            bills = 280.0,
+            investments = 150.0,
+            setAside = 210.0,
         )
 
         // December and January, nothing of them gone yet.

@@ -5,6 +5,7 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.budgets.range.Carried
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.NivyPreview
@@ -73,6 +74,7 @@ class BudgetNarrowPaparazziTest {
                         salary = split.salary,
                         fromIncome = false,
                         carrySince = null,
+                        firstMonth = SampleBudgetState.firstMonth,
                         currency = "EUR",
                         dismiss = {},
                         onSave = {},
@@ -91,7 +93,10 @@ class BudgetNarrowPaparazziTest {
             NivyMaterial3Theme(dark = false, isTrueBlack = false) {
                 BudgetScreenUiTest(
                     isDark = false,
-                    state = state.copy(carrySince = YearMonth.of(2025, 11), carried = 1_430.0),
+                    state = state.copy(
+                        carrySince = YearMonth.of(2025, 11),
+                        carried = Carried(1_430.0, YearMonth.of(2025, 11)),
+                    ),
                 )
             }
         }
@@ -112,6 +117,7 @@ class BudgetNarrowPaparazziTest {
                         salary = split.salary,
                         fromIncome = false,
                         carrySince = YearMonth.of(2025, 11),
+                        firstMonth = SampleBudgetState.firstMonth,
                         currency = "EUR",
                         dismiss = {},
                         onSave = {},
