@@ -77,7 +77,6 @@
     <string name="finish">Finish</string>
     <string name="add_description">Add description</string>
     <string name="description">Description</string>
-    <string name="planned_for">Planned for</string>
     <string name="add_money_to">Add money to</string>
     <string name="pay_with">Pay with</string>
     <string name="from">From</string>
@@ -97,7 +96,25 @@
     <string name="any_amount">Any amount</string>
     <string name="quick_add_added">Added %1$s, %2$s</string>
     <string name="planned_automatic">Add automatically</string>
-    <string name="planned_automatic_description">On its due date, as the app opens</string>
+    <string name="planned_added_automatically">Added automatically</string>
+    <!-- The planned payment editor's schedule chip: how often, from its first date -->
+    <string name="schedule_from">%1$s from %2$s</string>
+    <plurals name="every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+    <plurals name="every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %1$d weeks</item>
+    </plurals>
+    <plurals name="every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %1$d months</item>
+    </plurals>
+    <plurals name="every_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %1$d years</item>
+    </plurals>
     <string name="automatic_payment_added">Added automatically: %1$s, %2$s</string>
     <plurals name="automatic_payments_added">
         <item quantity="one">Added automatically: %d planned payment</item>
@@ -336,7 +353,6 @@
     <string name="start_fresh">Start fresh</string>
     <string name="planned_payment_confirm_deletion_description">Deleting this planned payment will remove all related unpaid transactions, whether upcoming or overdue.</string>
     <string name="set_payment_type">Choose payment type</string>
-    <string name="planned_start_at">Planned start at</string>
     <string name="repeats_every">Repeats every %1$d %2$s</string>
     <string name="deleted">deleted</string>
     <string name="planned_for_uppercase">"Planned for "</string>
@@ -737,7 +753,6 @@
     <string name="edit_credit_card">Edit credit card</string>
     <string name="credit_card_name">Card name</string>
     <string name="charged_on_day">Charged on day %1$s</string>
-    <string name="card_choice">Card</string>
     <string name="card_choice_debit">Debit</string>
     <string name="archive_account">Archive (hide from lists)</string>
     <string name="archived">Archived</string>

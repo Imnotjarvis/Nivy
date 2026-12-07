@@ -32,14 +32,12 @@ import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.wallet.ui.edit.core.Category
-import com.nivy.wallet.ui.component.edit.core.Description
+import com.nivy.wallet.ui.edit.core.DescriptionLine
 import com.nivy.wallet.ui.edit.core.EditBottomSheet
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.design.system.colors.Orange
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
-import com.nivy.wallet.ui.theme.components.CardChoice
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalSet
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModal
@@ -90,8 +88,6 @@ internal fun BoxWithConstraintsScope.UI(
     }
     val titleFocus = remember { FocusRequester() }
     val open = remember { OpenModals() }
-    // How high the amount panel covers the screen: the card list stays clear of it.
-    var bottomSheetHeight by remember { mutableStateOf(0.dp) }
 
     Column(
         modifier = Modifier
@@ -123,48 +119,15 @@ internal fun BoxWithConstraintsScope.UI(
             onTitleChanged = { onEvent(EditPlannedScreenEvent.OnTitleChanged(it)) },
         )
 
-        Spacer(Modifier.height(32.dp))
+        DescriptionLine(description = state.description, onClick = { open.description = true })
 
-        Category(
-            category = state.category,
-            onChooseCategory = { open.chooseCategory = true }
-        )
+        Spacer(Modifier.height(16.dp))
 
-        Spacer(Modifier.height(32.dp))
-
-        RecurringRule(
-            startDate = state.startDate,
-            intervalN = state.intervalN,
-            intervalType = state.intervalType,
-            oneTime = state.oneTime,
-            endDate = state.endDate,
-            onShowRecurringRuleModal = { open.schedule = state.scheduleModalData() }
-        )
-
-        if (state.creditCards.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-
-            CardChoice(
-                cards = state.creditCards,
-                selected = state.creditCard,
-                onSelect = { onEvent(EditPlannedScreenEvent.OnCreditCardChanged(it)) },
-                coveredBottom = { bottomSheetHeight },
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        AutomaticRow(
-            automatic = state.automatic,
-            onAutomaticChange = { onEvent(EditPlannedScreenEvent.OnAutomaticChanged(it)) },
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Description(
-            description = state.description,
-            onAddDescription = { open.description = true },
-            onEditDescription = { open.description = true }
+        PlanChips(
+            state = state,
+            onEvent = onEvent,
+            onSchedule = { open.schedule = state.scheduleModalData() },
+            onChooseCategory = { open.chooseCategory = true },
         )
 
         Spacer(Modifier.height(600.dp)) // scroll hack
@@ -191,7 +154,6 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     EditBottomSheet(
-        onHeightChanged = { bottomSheetHeight = it },
         initialTransactionId = screen.plannedPaymentRuleId,
         type = state.transactionType,
         accounts = state.accounts,
