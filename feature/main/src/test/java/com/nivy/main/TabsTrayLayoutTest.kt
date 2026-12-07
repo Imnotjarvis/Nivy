@@ -22,8 +22,8 @@ import kotlin.math.sqrt
 /**
  * The bar's tabs sit in a tray: the blocks' margin from the screen's start, level with the + at
  * the bar's end and as tall, as far before it as the add menu's buttons are apart, its corners the
- * settings' radius. Measured on the bar as it's drawn: the tray is its fill's pixels, the + those
- * far from the page and the tray.
+ * settings' radius. Measured on the bar as it's drawn: the tray is its 1 dp edge's pixels, the
+ * cards' grey around its fill, the + those far from the page and the tray.
  */
 class TabsTrayLayoutTest {
     private var frame: BufferedImage? = null
@@ -80,7 +80,7 @@ class TabsTrayLayoutTest {
         return frame!!
     }
 
-    // The tray: the bounds of its fill's pixels along the bar, left of the + and its gap.
+    // The tray: the bounds of its edge's pixels along the bar, left of the + and its gap.
     private fun BufferedImage.trayBounds(): Bounds = bounds(0 until width - px(PlusAndGap).toInt()) { it == tray }
 
     // The +: the bounds of what's far from the page and the tray at the bar's end.

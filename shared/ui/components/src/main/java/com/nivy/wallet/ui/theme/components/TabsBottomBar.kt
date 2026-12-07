@@ -42,9 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
@@ -88,9 +85,6 @@ internal val FabSize = 64.dp
 internal val FabInset = (BarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
 
-// What scrolls under the bar fades into the page over this much above it.
-private val PageFade = 16.dp
-
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
 // one white. Its tabs start this far in, and stop this far before the + button.
 internal val ClassicHairline = 1.dp
@@ -118,14 +112,15 @@ private const val FabZIndex = 200f
 internal const val MenuZIndex = 150f
 
 /**
- * The bar along the bottom edge, docked, on down under the phone's navigation bar, in the style
- * chosen in the settings ([AppBottomBar]). Pill: the page's color, what scrolls under it fading
- * into the page above it, its [tabs] in a tray with the blocks' corners and color, the blocks'
- * margin from the screen's start, level with the + button ([BottomBarFab]) at the bar's end and as
- * tall, as far before it as the add menu's buttons are apart. Classic: as wide as the screen, under
- * a hairline, its tabs sharing its row but for the room the + takes. Island: one floating block,
- * the blocks' margin from the screen's sides and 8 dp above the navigation bar, the page around it;
- * its tabs and the + 8 dp inside it. Taps on the bar don't reach what's behind it.
+ * The bar along the bottom edge, above the phone's navigation bar, in the style chosen in the
+ * settings ([AppBottomBar]). Pill: over the page, which shows around it as it scrolls, its [tabs]
+ * in a tray drawn as the island is, the blocks' margin from the screen's start, level with the +
+ * button ([BottomBarFab]) at the bar's end and as tall, as far before it as the add menu's buttons
+ * are apart. Classic: docked, as wide as the screen and on down under the navigation bar, under a
+ * hairline, its tabs sharing its row but for the room the + takes. Island: one floating block, the
+ * blocks' margin from the screen's sides and 8 dp above the navigation bar, the page around it; its
+ * tabs and the + 8 dp inside it. Taps on the tray, the classic bar or the island don't reach what's
+ * behind them; beside them, they do.
  *
  * [contentAlpha] fades the tabs, not the tray or the bar. It's read as they're drawn, so animating
  * it doesn't recompose the bar.
@@ -142,50 +137,40 @@ fun BoxWithConstraintsScope.TabsBottomBar(
         return
     }
     val background = style.barBackground()
+    // What swallows taps: the classic bar, edge to edge; on the pill, its tray alone.
+    val taps = Modifier.consumeClicks(rememberInteractionSource())
     TabsBottomBarLayout(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            // Drawn above the bar's top edge, outside it: taps on what fades there still reach it.
-            .thenIf(style == BottomBarStyle.PILL) {
-                drawBehind {
-                    val fade = PageFade.toPx()
-                    drawRect(
-                        Brush.verticalGradient(
-                            listOf(background.copy(alpha = 0f), background),
-                            startY = -fade,
-                            endY = 0f,
-                        ),
-                        topLeft = Offset(0f, -fade),
-                        size = Size(size.width, fade),
-                    )
-                }
-            }
-            .background(background)
-            .consumeClicks(rememberInteractionSource())
+            .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
             .navigationBarsPadding(),
         style = style,
         contentAlpha = contentAlpha,
+        trayModifier = taps,
         tabs = tabs,
     )
 }
 
-// The bar's line (Classic) and its row of tabs, in their tray (Pill) or inside the island: docked by
-// [TabsBottomBar], or drawn as a sample by [BottomBarStylePreview].
+// The bar's line (Classic) and its row of tabs, in their tray (Pill), [trayModifier] the tray's, or
+// inside the island: along the bottom edge by [TabsBottomBar], or as a sample by [BottomBarStylePreview].
 @Composable
 internal fun TabsBottomBarLayout(
     style: BottomBarStyle,
     modifier: Modifier = Modifier,
+    trayModifier: Modifier = Modifier,
     contentAlpha: () -> Float = { 1f },
     tabs: @Composable RowScope.() -> Unit,
 ) {
     val fill = MaterialTheme.colorScheme.surfaceVariant
     val tabModifier = when (style) {
+        // On its own over the page, as the island is: a card of the tray's grey passing behind it
+        // would take it in.
         BottomBarStyle.PILL ->
             Modifier
                 .padding(start = BlockMargin, top = FabInset, end = FabEndMargin + FabSize + MenuGap, bottom = FabInset)
-                .clip(MaterialTheme.shapes.medium)
-                .background(fill)
+                .island(MaterialTheme.colorScheme.surface, fill, MaterialTheme.shapes.medium)
+                .then(trayModifier)
 
         BottomBarStyle.CLASSIC -> Modifier.padding(
             start = ClassicTabsStart,
@@ -225,7 +210,8 @@ private fun BottomBarStyle.barBackground(): Color = when (this) {
 
 /**
  * Home's bar in [style], as the settings show it to choose: its tabs and its + as the bar draws
- * them, there to look at, not to tap. The island floats on the page with its margins around it.
+ * them, there to look at, not to tap, on the page's color: the island floats on it with its margins
+ * around it, the pill's tray stands on it as it does over the page.
  */
 @Composable
 fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) {

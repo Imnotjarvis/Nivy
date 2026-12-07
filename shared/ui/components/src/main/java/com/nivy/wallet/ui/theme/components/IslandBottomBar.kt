@@ -84,8 +84,9 @@ private val TabContentRoom = 12.dp
 val BottomBarMenuLineInset: Dp
     get() = if (AppBottomBar.style == BottomBarStyle.ISLAND) IslandInset else 0.dp
 
-// The island's block: the theme's surface, its edge, the message's shadow and the blocks' corners.
-private fun Modifier.island(fill: Color, edge: Color, shape: Shape) =
+// The island's block, and the pill bar's tray: the theme's surface, its edge, the message's shadow
+// and the blocks' corners.
+internal fun Modifier.island(fill: Color, edge: Color, shape: Shape) =
     shadow(MessageElevation, shape)
         .background(fill, shape)
         .border(IslandEdge, edge, shape)
