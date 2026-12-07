@@ -25,11 +25,13 @@ import androidx.compose.ui.unit.dp
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.ui.edit.core.Category
+import com.nivy.wallet.ui.edit.core.CardChip
+import com.nivy.wallet.ui.edit.core.CategoryChip
+import com.nivy.wallet.ui.edit.core.ChipSlot
 import com.nivy.wallet.ui.edit.core.EditBottomSheet
+import com.nivy.wallet.ui.edit.core.EditorChipRow
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
-import com.nivy.wallet.ui.theme.components.CardChoice
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalSet
@@ -67,8 +69,6 @@ internal fun BoxWithConstraintsScope.UI(
     }
     val titleFocus = remember { FocusRequester() }
     val open = remember { OpenModals() }
-    // How high the amount panel covers the screen: the card list stays clear of it.
-    var bottomSheetHeight by remember { mutableStateOf(0.dp) }
 
     Column(
         modifier = Modifier
@@ -99,20 +99,19 @@ internal fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(32.dp))
 
-        Category(
-            category = state.category,
-            onChooseCategory = { open.chooseCategory = true },
-        )
+        // Its category, and the card it's paid with while the account has cards.
+        EditorChipRow {
+            ChipSlot { CategoryChip(category = state.category, onClick = { open.chooseCategory = true }) }
 
-        if (state.creditCards.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-
-            CardChoice(
-                cards = state.creditCards,
-                selected = state.creditCard,
-                onSelect = { onEvent(EditQuickAddEvent.OnCreditCardChanged(it)) },
-                coveredBottom = { bottomSheetHeight },
-            )
+            if (state.creditCards.isNotEmpty()) {
+                ChipSlot {
+                    CardChip(
+                        cards = state.creditCards,
+                        selected = state.creditCard,
+                        onSelect = { onEvent(EditQuickAddEvent.OnCreditCardChanged(it)) },
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(600.dp)) // scroll hack
@@ -124,7 +123,6 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     EditBottomSheet(
-        onHeightChanged = { bottomSheetHeight = it },
         initialTransactionId = screen.quickAddId,
         type = state.type,
         accounts = state.accounts,

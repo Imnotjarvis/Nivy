@@ -1,8 +1,9 @@
-package com.nivy.transaction
+package com.nivy.wallet.ui.edit.core
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -30,11 +33,11 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
- * One of the editor's chips, 40 dp tall: filled with [fill], something set, or outlined, an offer.
+ * One of the editors' chips, 40 dp tall: filled with [fill], something set, or outlined, an offer.
  * Its [content] is one part, or two with [ChipLine] between them, each a tap of its own.
  */
 @Composable
-internal fun ChipFrame(
+fun ChipFrame(
     filled: Boolean,
     modifier: Modifier = Modifier,
     fill: Color = MaterialTheme.colorScheme.surfaceVariant,
@@ -55,7 +58,7 @@ internal fun ChipFrame(
  * it. The text gives way first, ending in an ellipsis, when the chip would be wider than the row.
  */
 @Composable
-internal fun RowScope.ChipPart(
+fun RowScope.ChipPart(
     text: String,
     @DrawableRes icon: Int?,
     style: ChipStyle,
@@ -86,11 +89,11 @@ internal fun RowScope.ChipPart(
 
 /**
  * A chip's icon, in a 24 dp box: one drawn larger than the others sits [inset] in it, as big to the
- * eye. It's drawn in a layer of its own, so its tinted edges come out the same wherever the chip
- * lies, as it slides with a chip coming or going above it.
+ * eye ([ChipIconInset]). It's drawn in a layer of its own, so its tinted edges come out the same
+ * wherever the chip lies, as it slides with a chip coming or going above it.
  */
 @Composable
-internal fun ChipIcon(
+fun ChipIcon(
     @DrawableRes icon: Int,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSurface,
@@ -111,20 +114,72 @@ internal fun ChipIcon(
 
 /** The thin line between a chip's two parts. */
 @Composable
-internal fun ChipLine() {
+fun ChipLine(modifier: Modifier = Modifier) {
     Box(
-        Modifier
+        modifier
             .width(1.dp)
             .height(20.dp)
             .background(Gray)
     )
 }
 
+/** A chip of one part, a tap of its own: filled once [set], outlined while it's an offer. */
+@Composable
+fun EditorChip(
+    text: String,
+    @DrawableRes icon: Int,
+    set: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconInset: Dp = 0.dp,
+) {
+    ChipFrame(filled = set, modifier = modifier) {
+        ChipPart(
+            modifier = Modifier.clickable(onClick = onClick),
+            text = text,
+            icon = icon,
+            style = if (set) ChipStyle.Set else ChipStyle.Offer,
+            iconInset = iconInset,
+        )
+    }
+}
+
+/**
+ * A switch as a chip: off, outlined, [offText] offers it; on, filled, [onText] says it's so. The
+ * whole chip toggles it; [switchModifier] goes with the switch, as a test tag does.
+ */
+@Composable
+fun SwitchChip(
+    on: Boolean,
+    offText: String,
+    onText: String,
+    @DrawableRes icon: Int,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    switchModifier: Modifier = Modifier,
+    iconInset: Dp = 0.dp,
+) {
+    ChipFrame(filled = on, modifier = modifier) {
+        ChipPart(
+            modifier = Modifier
+                .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+                .then(switchModifier),
+            text = if (on) onText else offText,
+            icon = icon,
+            style = if (on) ChipStyle.Set else ChipStyle.Offer,
+            iconInset = iconInset,
+        )
+    }
+}
+
 /** How a chip's text is set: an offer's lighter than what's set, dates and amounts in the numbers' weight. */
-internal enum class ChipStyle(val weight: FontWeight) {
+enum class ChipStyle(val weight: FontWeight) {
     Offer(FontWeight.Medium),
     Set(FontWeight.Bold),
     Numbers(FontWeight.SemiBold),
 }
 
-internal val ChipHeight = 40.dp
+/** How far in its box an icon drawn larger than the others sits, as the card's and the statistics' are. */
+val ChipIconInset = 3.dp
+
+private val ChipHeight = 40.dp

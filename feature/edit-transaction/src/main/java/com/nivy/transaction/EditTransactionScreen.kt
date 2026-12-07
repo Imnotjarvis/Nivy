@@ -1,15 +1,11 @@
 package com.nivy.transaction
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,20 +19,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.EditQuickAddScreen
@@ -46,6 +37,7 @@ import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.edit.core.DescriptionLine
 import com.nivy.wallet.ui.edit.core.EditBottomSheet
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
@@ -53,7 +45,6 @@ import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalCheck
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
-import com.nivy.wallet.utils.isNotNullOrBlank
 import java.util.UUID
 
 @ExperimentalFoundationApi
@@ -130,7 +121,7 @@ internal fun BoxWithConstraintsScope.UI(
 
         state.displayLoanHelper.loanCaption?.let { LoanCaption(it) }
 
-        DescriptionLine(description = state.description) { open.description = true }
+        DescriptionLine(description = state.description, onClick = { open.description = true })
 
         Spacer(Modifier.height(16.dp))
 
@@ -202,33 +193,6 @@ private fun LoanCaption(caption: String) {
             fontWeight = FontWeight.Normal
         )
     )
-}
-
-/** Under the title, in line with its text: the description, or an offer to add one; a tap edits it. */
-@Composable
-private fun DescriptionLine(description: String?, onClick: () -> Unit) {
-    val set = description.isNotNullOrBlank()
-    Row(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            modifier = if (set) Modifier.testTag("trn_description") else Modifier,
-            text = if (set) description.orEmpty() else stringResource(R.string.add_description),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = if (set) MaterialTheme.colorScheme.onSurface else Gray,
-                fontWeight = FontWeight.Medium,
-            ),
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
 }
 
 /** The toolbar's menu of what takes the transaction out of the editor; none while it has nothing. */
