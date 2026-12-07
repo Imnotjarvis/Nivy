@@ -250,19 +250,21 @@ private data class MonthYear(
     @ReadOnlyComposable
     fun forDisplay(
         currentYear: Int
-    ): String {
-        return if (year != currentYear) {
-            // not current year
-            "${month.displayName()}, $year"
-        } else {
-            // current year
-            month.displayName()
-        }
-    }
+    ): String = monthButtonText(month = month, year = year, currentYear = currentYear)
 }
 
+/** A month as its pill names it: its name, with its [year] when that isn't [currentYear]. */
 @Composable
-private fun MonthButton(
+@ReadOnlyComposable
+fun monthButtonText(month: com.nivy.wallet.data.model.Month, year: Int, currentYear: Int): String =
+    if (year != currentYear) "${month.displayName()}, $year" else month.displayName()
+
+/**
+ * A month's pill, as the dialog lists the months to pick from: filled in the app's color when it's
+ * [selected]. Other lists of months to pick from have it too.
+ */
+@Composable
+fun MonthButton(
     selected: Boolean,
     text: String,
     modifier: Modifier = Modifier,

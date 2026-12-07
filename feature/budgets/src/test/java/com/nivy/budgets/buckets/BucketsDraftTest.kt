@@ -3,6 +3,7 @@ package com.nivy.budgets.buckets
 import com.nivy.budgets.BudgetScreenEvent
 import io.kotest.matchers.shouldBe
 import org.junit.Test
+import java.time.YearMonth
 
 /** The buckets' sheet: what its draft works out, and what its Save sends. */
 class BucketsDraftTest {
@@ -73,6 +74,17 @@ class BucketsDraftTest {
     fun `Save sends a share set aside, with the amount it comes to`() {
         asShare.withPadValue(30.0).save() shouldBe
             BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 600.0, share = 0.3)
+    }
+
+    @Test
+    fun `Save sends the month the spending money carries over from, or none with it off`() {
+        asShare.copy(carrySince = YearMonth.of(2026, 6)).save() shouldBe BudgetScreenEvent.OnSaveBuckets(
+            salary = 2000.0,
+            setAside = 400.0,
+            share = 0.2,
+            carrySince = YearMonth.of(2026, 6),
+        )
+        asShare.save().carrySince shouldBe null
     }
 
     @Test

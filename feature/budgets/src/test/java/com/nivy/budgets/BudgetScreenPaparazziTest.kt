@@ -4,6 +4,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.budgets.range.Carried
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -20,11 +21,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.util.UUID
 
 /**
  * The Budget tab on the sample month, with purchases charged later in it, the next month before it
- * starts, before a salary is set, and the buckets' sheet: in light and dark.
+ * starts, before a salary is set, a finished month with no income, carrying over what the months
+ * before didn't spend, and the buckets' sheet: in light and dark.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetScreenPaparazziTest(
@@ -100,6 +103,24 @@ class BudgetScreenPaparazziTest(
         }
     }
 
+    // June to October didn't spend 430 of their spending money: with November's 520.80, 950.80.
+    @Test
+    fun `snapshot the running month carrying over what the months before didn't spend`() {
+        val state = SampleBudgetState.copy(carrySince = June, carried = Carried(430.0, June))
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
+        }
+    }
+
+    // June to October went 600 over in all: more than November has left.
+    @Test
+    fun `snapshot the running month carrying over what the months before went over`() {
+        val state = SampleBudgetState.copy(carrySince = June, carried = Carried(-600.0, June))
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
+        }
+    }
+
     @Test
     fun `snapshot before a salary is set`() {
         val state = SampleBudgetState.copy(
@@ -123,6 +144,37 @@ class BudgetScreenPaparazziTest(
         }
     }
 
+    // October over, the salary taken from each month's income and none came in: nothing waits for it.
+    @Test
+    fun `snapshot a finished month with no income`() {
+        val october = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
+        val split = SampleSplit.copy(
+            salary = 0.0,
+            setAside = 0.0,
+            fromIncome = true,
+            bills = Bills(paid = 560.0, due = persistentListOf()),
+            firstDay = LocalDate.of(2026, 10, 1),
+            days = 31,
+            current = false,
+            // The sample's 219.20, spent in the first half.
+            spentByDay = (SampleSplit.spentByDay + List(16) { 0.0 }).toImmutableList(),
+            chargedLaterByDay = persistentListOf(),
+        )
+        val state = SampleBudgetState.copy(
+            split = split,
+            salaryFromIncome = true,
+            timeRange = FromToTimeRange(
+                from = Instant.parse("2026-10-01T00:00:00Z"),
+                to = Instant.parse("2026-10-31T23:59:59Z"),
+            ),
+            period = october,
+            contentPeriod = october,
+        )
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
+        }
+    }
+
     // What's set aside as 20%, with the amount it comes to under it.
     @Test
     fun `snapshot the buckets' sheet`() {
@@ -135,6 +187,8 @@ class BudgetScreenPaparazziTest(
                     setAsideShare = 0.2,
                     salary = SampleSplit.salary,
                     fromIncome = false,
+                    carrySince = null,
+                    firstMonth = SampleBudgetState.firstMonth,
                     currency = "EUR",
                     dismiss = {},
                     onSave = {},
@@ -155,11 +209,39 @@ class BudgetScreenPaparazziTest(
                     setAsideShare = 0.2,
                     salary = SampleSplit.salary,
                     fromIncome = true,
+                    carrySince = null,
+                    firstMonth = SampleBudgetState.firstMonth,
                     currency = "EUR",
                     dismiss = {},
                     onSave = {},
                 )
             }
         }
+    }
+
+    // Carrying over from June: its pill picked, the row showing it.
+    @Test
+    fun `snapshot the buckets' sheet carrying over from a month picked`() {
+        snapshot(theme) {
+            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
+                UI(state = SampleBudgetState)
+                BucketsSheet(
+                    id = UUID(0, 1),
+                    split = SampleSplit,
+                    setAsideShare = 0.2,
+                    salary = SampleSplit.salary,
+                    fromIncome = false,
+                    carrySince = YearMonth.of(2026, 6),
+                    firstMonth = SampleBudgetState.firstMonth,
+                    currency = "EUR",
+                    dismiss = {},
+                    onSave = {},
+                )
+            }
+        }
+    }
+
+    private companion object {
+        val June: YearMonth = YearMonth.of(2026, 6)
     }
 }

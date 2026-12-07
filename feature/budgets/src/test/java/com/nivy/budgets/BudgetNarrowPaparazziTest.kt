@@ -5,6 +5,7 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.budgets.range.Carried
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.NivyPreview
@@ -14,6 +15,7 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.YearMonth
 import java.util.Locale
 import java.util.UUID
 
@@ -71,6 +73,51 @@ class BudgetNarrowPaparazziTest {
                         setAsideShare = 0.2,
                         salary = split.salary,
                         fromIncome = false,
+                        carrySince = null,
+                        firstMonth = SampleBudgetState.firstMonth,
+                        currency = "EUR",
+                        dismiss = {},
+                        onSave = {},
+                    )
+                }
+            }
+        }
+    }
+
+    // Carrying over from November of last year: 1,430 not spent from then to October, the longest
+    // the months and amounts are written.
+    @Test
+    fun `snapshot the running month carrying over on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                BudgetScreenUiTest(
+                    isDark = false,
+                    state = state.copy(
+                        carrySince = YearMonth.of(2025, 11),
+                        carried = Carried(1_430.0, YearMonth.of(2025, 11)),
+                    ),
+                )
+            }
+        }
+    }
+
+    // The month picked a year before, its pill with the year.
+    @Test
+    fun `snapshot the buckets' sheet carrying over on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
+                    UI(state = state)
+                    BucketsSheet(
+                        id = UUID(0, 1),
+                        split = split,
+                        setAsideShare = 0.2,
+                        salary = split.salary,
+                        fromIncome = false,
+                        carrySince = YearMonth.of(2025, 11),
+                        firstMonth = SampleBudgetState.firstMonth,
                         currency = "EUR",
                         dismiss = {},
                         onSave = {},

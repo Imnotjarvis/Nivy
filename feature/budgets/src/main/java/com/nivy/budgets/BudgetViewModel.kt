@@ -7,9 +7,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.budgets.buckets.runningMonth
+import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
+import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -44,6 +47,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 import java.util.UUID
 import javax.inject.Inject
 
@@ -77,6 +81,9 @@ class BudgetViewModel @Inject constructor(
     private val setAsideShare = mutableStateOf<Double?>(null)
     private val fixedSalary = mutableDoubleStateOf(0.0)
     private val salaryFromIncome = mutableStateOf(false)
+    private val carrySince = mutableStateOf<YearMonth?>(null)
+    private val carried = mutableStateOf<Carried?>(null)
+    private val firstMonth = mutableStateOf<YearMonth?>(null)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
 
@@ -95,6 +102,9 @@ class BudgetViewModel @Inject constructor(
             setAsideShare = setAsideShare.value,
             fixedSalary = fixedSalary.doubleValue,
             salaryFromIncome = salaryFromIncome.value,
+            carrySince = carrySince.value,
+            carried = carried.value,
+            firstMonth = firstMonth.value,
             timeRange = timeRange.value,
             period = period.value,
             contentPeriod = contentPeriod.value,
@@ -165,12 +175,14 @@ class BudgetViewModel @Inject constructor(
                 timeProvider = timeProvider,
             )
             val budgets = budgetRepository.findAll()
+            val since = appPreferences.carrySince()
             // A month has its split; any other period, a range, the last N, all time, its months'.
             val content = if (selectedPeriod.month != null) {
-                monthContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
+                monthContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency, since)
             } else {
                 rangeContent(selectedPeriod, startDateOfMonth, budgets, baseCurrency)
             }
+            val first = budgetRangeUseCase.firstMonth(startDateOfMonth)
             val share = appPreferences.setAsideShare()
             val salary = appPreferences.salary()
             val fromIncome = appPreferences.salaryFromIncome()
@@ -182,6 +194,9 @@ class BudgetViewModel @Inject constructor(
             setAsideShare.value = share
             fixedSalary.doubleValue = salary
             salaryFromIncome.value = fromIncome
+            carrySince.value = since
+            carried.value = content.carried
+            firstMonth.value = first
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             this@BudgetViewModel.timeRange.value = content.timeRange
             period.value = selectedPeriod
@@ -190,12 +205,14 @@ class BudgetViewModel @Inject constructor(
         }
     }
 
-    // A month's budgets and its buckets, from what the tab reads of it.
+    // A month's budgets and its buckets, from what the tab reads of it, and on the running month what
+    // the months from [since] didn't spend.
     private suspend fun monthContent(
         month: TimePeriod,
         startDayOfMonth: Int,
         budgets: List<Budget>,
         baseCurrency: AssetCode,
+        since: YearMonth?,
     ): Content {
         val timeRange = month.toRange(startDateOfMonth = startDayOfMonth, timeConverter, timeProvider)
         val range = timeRange.toCloseTimeRange()
@@ -211,7 +228,33 @@ class BudgetViewModel @Inject constructor(
             categories = categories.value,
             baseCurrency = baseCurrency.code,
         )
-        return Content(budgets = shown, split = monthSplit, range = null, timeRange = timeRange)
+        return Content(
+            budgets = shown,
+            split = monthSplit,
+            range = null,
+            timeRange = timeRange,
+            carried = carriedInto(month, startDayOfMonth, baseCurrency, since),
+        )
+    }
+
+    // What the months from [since] up to [month] didn't spend, when [month] is the running one and
+    // carries over from a month before it: null otherwise, as nothing of it shows then.
+    private suspend fun carriedInto(
+        month: TimePeriod,
+        startDayOfMonth: Int,
+        baseCurrency: AssetCode,
+        since: YearMonth?,
+    ): Carried? {
+        val running = month.yearMonth()?.takeIf { it == runningMonth(startDayOfMonth, timeProvider) }
+        if (running == null || since == null || since >= running) return null
+        return budgetRangeUseCase.carried(
+            since = since,
+            until = running,
+            startDayOfMonth = startDayOfMonth,
+            accounts = accounts.value,
+            categories = categories.value,
+            baseCurrency = baseCurrency.code,
+        )
     }
 
     // Another period's months, and its budgets with what they spent over all of it, as the reorder
@@ -244,6 +287,7 @@ class BudgetViewModel @Inject constructor(
         val split: MonthSplit?,
         val range: BudgetRange?,
         val timeRange: FromToTimeRange,
+        val carried: Carried? = null,
     )
 
     private fun selectMonth(increment: Long) {
@@ -276,6 +320,7 @@ class BudgetViewModel @Inject constructor(
             setAside = setAside,
             share = event.share,
             fromIncome = event.fromIncome,
+            carrySince = event.carrySince,
         )
     }
 

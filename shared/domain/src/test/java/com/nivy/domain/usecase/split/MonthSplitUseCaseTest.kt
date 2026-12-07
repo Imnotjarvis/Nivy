@@ -91,6 +91,11 @@ class MonthSplitUseCaseTest {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             paid.filter { it is Transfer && it.settled && (it.metadata.purchaseDateTime ?: it.time) in from..to }
         }
+        // The received incomes by the day they were due, or, never planned, the day they came in.
+        coEvery { findAllIncomesPaidForBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            paid.filter { it is Income && it.settled && (it.metadata.paidForDateTime ?: it.time) in from..to }
+        }
     }
 
     private val appPreferences = mockk<AppPreferences> {
@@ -200,6 +205,78 @@ class MonthSplitUseCaseTest {
         }
 
     @Test
+    fun `taken from each month's income, one received after the month it was due counts in that month`() =
+        runTest {
+            // given: a bonus due on November 30th, marked received on December 1st
+            fromIncome = true
+            paid += income(day = 1, month = 12, amount = 1_000.0, title = "Bonus", paidFor = at(30))
+
+            // when
+            val november = split()
+            val december = split(range = December)
+
+            // then
+            november.salary shouldBe 3_000.0
+            december.salary shouldBe 0.0
+        }
+
+    @Test
+    fun `taken from each month's income, one received early for a later month counts in that month`() = runTest {
+        // given: December's bonus, due on December 1st, received on November 28th
+        fromIncome = true
+        paid += income(day = 28, amount = 1_000.0, title = "Bonus", paidFor = at(1, month = 12))
+
+        // when
+        val november = split()
+        val december = split(range = December)
+
+        // then
+        november.salary shouldBe 2_000.0
+        december.salary shouldBe 1_000.0
+    }
+
+    @Test
+    fun `taken from each month's income, one never planned counts in the month it came in`() = runTest {
+        // given: a gift on November 30th, never planned
+        fromIncome = true
+        paid += income(day = 30, amount = 1_000.0, title = "Gift")
+
+        // when
+        val november = split()
+        val december = split(range = December)
+
+        // then
+        november.salary shouldBe 3_000.0
+        december.salary shouldBe 0.0
+    }
+
+    @Test
+    fun `taken from each month's income, a planned one counts once before and once after it's marked received`() =
+        runTest {
+            // given: a bonus due on November 30th
+            fromIncome = true
+            val planned = income(day = 30, amount = 1_000.0, title = "Bonus", paid = false)
+            due += planned
+
+            // when: planned, received on the 29th, received on December 1st instead
+            val whilePlanned = split()
+            due -= planned
+            val early = income(day = 29, amount = 1_000.0, title = "Bonus", paidFor = at(30))
+            paid += early
+            val receivedInIt = split()
+            paid -= early
+            paid += income(day = 1, month = 12, amount = 1_000.0, title = "Bonus", paidFor = at(30))
+            val receivedAfter = split()
+            val december = split(range = December)
+
+            // then
+            whilePlanned.salary shouldBe 3_000.0
+            receivedInIt.salary shouldBe 3_000.0
+            receivedAfter.salary shouldBe 3_000.0
+            december.salary shouldBe 0.0
+        }
+
+    @Test
     fun `before a salary and an amount set aside are set, both are 0`() = runTest {
         // given
         salary = 0.0
@@ -296,6 +373,66 @@ class MonthSplitUseCaseTest {
             split.bills.due shouldBe emptyList()
         }
 
+    @Test
+    fun `a planned transfer into investments, once paid by card, counts once, by the day it was made`() = runTest {
+        // given: 100 planned to the broker on the 25th
+        val planned = transfer(day = 25, from = MainBank, to = Broker, amount = 100.0, paid = false)
+        due += planned
+        val whilePlanned = split()
+
+        // when: paid by card on the 25th, charged on December 15th
+        due -= planned
+        paid += transfer(day = 15, month = 12, from = MainBank, to = Broker, amount = 100.0, made = at(25))
+        val november = split()
+        val december = split(range = December)
+
+        // then
+        whilePlanned.investments.moved shouldBe 300.0
+        whilePlanned.investments.planned shouldBe 100.0
+        november.investments.moved shouldBe 400.0
+        november.investments.planned shouldBe 0.0
+        december.investments.moved shouldBe 0.0
+        december.investments.planned shouldBe 0.0
+    }
+
+    @Test
+    fun `a planned bill, once paid, counts once in the bills`() = runTest {
+        // given: the electricity, due on the 22nd
+        val electricity = due.first { it.title?.value == "Electricity" }
+
+        // when: paid on the 23rd
+        due -= electricity
+        paid += expense(day = 23, amount = 60.0, title = "Electricity", category = Utilities, recurring = true)
+        val split = split()
+
+        // then: the 465 paid before and the 60
+        split.bills.paid shouldBe (525.0 plusOrMinus Cent)
+        split.bills.due shouldBe listOf(DueBill(LocalDate.of(2026, 11, 20), "Gym", "Main Bank", 35.0))
+    }
+
+    @Test
+    fun `a transfer is never spending, nor income`() = runTest {
+        // given: only transfers, paid and planned, into and out of the accounts in the balance
+        fromIncome = true
+        paid.clear()
+        paid += transfer(day = 3, from = SavingsBox, to = MainBank, amount = 500.0)
+        paid += transfer(day = 4, from = MainBank, to = SavingsBox, amount = 200.0)
+        paid += transfer(day = 5, from = MainBank, to = Card, amount = 50.0)
+        due.clear()
+        due += transfer(day = 20, from = SavingsBox, to = MainBank, amount = 300.0, paid = false)
+        due += transfer(day = 21, from = MainBank, to = Card, amount = 40.0, paid = false)
+
+        // when
+        val split = split()
+
+        // then
+        split.salary shouldBe 0.0
+        split.spent shouldBe 0.0
+        split.whereItWent shouldBe emptyList()
+        split.bills.paid shouldBe 0.0
+        split.bills.due shouldBe emptyList()
+    }
+
     // The paid transactions in the [range], as Budgets reads them: by the day they're dated.
     private suspend fun split(range: ClosedTimeRange = November) = useCase.split(
         range = range,
@@ -355,14 +492,23 @@ class MonthSplitUseCaseTest {
             account = account.id,
         )
 
-        fun income(day: Int, amount: Double, title: String, paid: Boolean = true, loan: Boolean = false) = Income(
+        fun income(
+            day: Int,
+            amount: Double,
+            title: String,
+            paid: Boolean = true,
+            loan: Boolean = false,
+            month: Int = 11,
+            // When it was due, when it was planned and then marked received.
+            paidFor: Instant? = null,
+        ) = Income(
             id = TransactionId(UUID.randomUUID()),
             title = NotBlankTrimmedString.unsafe(title),
             description = null,
             category = null,
-            time = at(day),
+            time = at(day, month),
             settled = paid,
-            metadata = Metadata.copy(loanId = if (loan) UUID(7L, 7L) else null),
+            metadata = Metadata.copy(loanId = if (loan) UUID(7L, 7L) else null, paidForDateTime = paidFor),
             value = PositiveValue(PositiveDouble.unsafe(amount), Eur),
             account = MainBank.id,
         )

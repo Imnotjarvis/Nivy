@@ -20,6 +20,8 @@ data class BudgetRange(
     val whereItWent: ImmutableList<CategorySpend>,
     /** Each budget, in the budgets' order, with what each of the [parts] spent of it. */
     val budgets: ImmutableList<BudgetSpent>,
+    /** The range a month at a time, whatever the [step]: with a month's step, the [parts] themselves. */
+    val months: ImmutableList<RangePart> = parts,
 )
 
 /**
@@ -28,7 +30,9 @@ data class BudgetRange(
  * for a year. What a month has, the salary, what's set aside and a budget's amount, the part has
  * that many times. [elapsed] of its months are gone by today: all of them once it's over, none
  * before it starts. [whole] parts, none of them cut by the range and all of them gone, are the ones
- * counted and compared; the others are drawn lighter.
+ * counted and compared; the others are drawn lighter. A part is [running] while today is in it, its
+ * last day too (a year, while one of its months is), and [cut] when the range starts after its
+ * first day or ends before its last (a year, when one of its months is).
  */
 @Immutable
 data class RangePart(
@@ -45,12 +49,20 @@ data class RangePart(
     val setAside: Double,
     /** What was spent by choice. */
     val spent: Double,
+    val running: Boolean = false,
+    val cut: Boolean = false,
 ) {
     /** The part's spending money: the salary less the other buckets. */
     val free: Double get() = salary - bills - investments - setAside
 
     /** What's left of it: below zero once more was spent than was free. */
     val left: Double get() = free - spent
+
+    /** Whether all of its months are gone, and today isn't one of its days. */
+    val over: Boolean get() = elapsed >= months && !running
+
+    /** Whether some of it is gone: a part still to come has none. */
+    val started: Boolean get() = elapsed > 0
 }
 
 /** What each of a range's parts spent of a [budget], whose amount is a month's. */

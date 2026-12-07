@@ -17,9 +17,10 @@ import java.util.Locale
 
 /**
  * The Budget tab over a period that isn't a month, seen on November 15th, 2026: June to November
- * whole, on a phone as wide as a Pixel 6 Pro, in each look; and on a phone 360 dp wide, a range
- * cutting its first and last months, one without a month that's over and one of ten years. Drawn
- * at twice the size of a dp and as tall as the page, as the month's whole page is.
+ * whole, on a phone as wide as a Pixel 6 Pro, in each look, and with a summer that spent past its
+ * spending money; and on a phone 360 dp wide, a range cutting its first and last months, one without
+ * a month that's over, one with months still to come and one of ten years. Drawn at twice the size
+ * of a dp and as tall as the page, as the month's whole page is.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetRangePaparazziTest {
@@ -72,6 +73,22 @@ class BudgetRangePaparazziTest {
     }
 
     @Test
+    fun `snapshot a range with months still to come`() {
+        // August to January: three months over, November running, December and January to come.
+        val from = LocalDate.of(2026, 8, 1)
+        val to = LocalDate.of(2027, 1, 31)
+        snapshot(sampleRangeState(sampleRange(from, to), from, to))
+    }
+
+    @Test
+    fun `snapshot a range whose spending money went below zero`(@TestParameter look: Look) {
+        // A summer away: from July on, the months spent more than the others didn't spend, in red.
+        ColorMode.minimal = look == Look.Minimal
+        val state = sampleRangeState(SummerAwayRange, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 11, 30))
+        snapshot(state, dark = look == Look.Dark)
+    }
+
+    @Test
     fun `snapshot a range of years`() {
         // Ten years, the last of them running: a bar a year.
         val from = LocalDate.of(2017, 1, 1)
@@ -93,7 +110,7 @@ class BudgetRangePaparazziTest {
 
         fun phone(width: Int) = DeviceConfig.PIXEL_6_PRO.copy(
             screenWidth = width,
-            screenHeight = 5200,
+            screenHeight = 6400,
             xdpi = 320,
             ydpi = 320,
             density = Density.XHIGH,

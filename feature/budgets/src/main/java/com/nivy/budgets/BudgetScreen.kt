@@ -4,6 +4,7 @@ import java.util.UUID
 import com.nivy.budgets.buckets.BucketsSections
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SetUpBucketsPanel
+import com.nivy.budgets.buckets.carryLines
 import com.nivy.budgets.range.RangeSections
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
@@ -245,6 +246,8 @@ internal fun BoxWithConstraintsScope.UI(
         setAsideShare = month.shown.setAsideShare,
         salary = month.shown.fixedSalary,
         fromIncome = month.shown.salaryFromIncome,
+        carrySince = month.shown.carrySince,
+        firstMonth = month.shown.firstMonth,
         currency = state.baseCurrency,
         dismiss = { bucketsSheet = null },
         onSave = onEvent,
@@ -287,6 +290,7 @@ private fun MonthContent(
                 split = split,
                 currency = state.baseCurrency,
                 budgets = state.budgets.isNotEmpty(),
+                carry = carryLines(split, state.carrySince, state.carried),
                 onChange = onBuckets,
             )
             else -> SetUpBucketsPanel(onSetUp = onBuckets)

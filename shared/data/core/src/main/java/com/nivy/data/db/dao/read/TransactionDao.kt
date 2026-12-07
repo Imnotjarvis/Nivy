@@ -96,6 +96,19 @@ interface TransactionDao {
         endDate: Instant
     ): List<TransactionEntity>
 
+    // The incomes for a period: one planned and then received by when it was due, its date being
+    // when it came in; one never planned by when it came in. A planned one has neither until it's received.
+    @Query(
+        "SELECT * FROM transactions " +
+            "WHERE type = 'INCOME' " +
+            "AND COALESCE(paidForDateTime, dateTime) BETWEEN :startDate AND :endDate " +
+            "ORDER BY dateTime DESC"
+    )
+    suspend fun findAllIncomesPaidForBetween(
+        startDate: Instant,
+        endDate: Instant
+    ): List<TransactionEntity>
+
     /**
      * What [accountId]'s transactions dated from [startDate] to [endDate] add up to, summed here rather
      * than read one by one: its incomes in, its expenses and its transfers to other accounts out, the

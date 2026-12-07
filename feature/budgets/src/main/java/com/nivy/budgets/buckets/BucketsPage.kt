@@ -64,16 +64,18 @@ import com.nivy.wallet.utils.amountAndCode
 /**
  * The month's buckets, over its budgets: the spending money left, its figures, how the salary is
  * split, the bills still due, and where what was spent went. [budgets] says whether budgets follow.
- * [onChange] opens the buckets' sheet.
+ * [carry]: what the months before didn't spend, carried over, on the running month. [onChange]
+ * opens the buckets' sheet.
  */
 @Composable
 internal fun ColumnScope.BucketsSections(
     split: MonthSplit,
     currency: String,
     budgets: Boolean,
+    carry: CarryLines?,
     onChange: () -> Unit,
 ) {
-    SpendingMoneyLeftPanel(split, currency)
+    SpendingMoneyLeftPanel(split, currency, carry)
     tileFigures(split)?.let {
         Spacer(Modifier.height(16.dp))
         BucketTiles(it, currency)
@@ -141,7 +143,7 @@ internal fun bucketName(bucket: Bucket): String = stringResource(
 )
 
 @Composable
-private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
+private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: CarryLines?) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
         modifier = Modifier.testTag("buckets_left"),
@@ -160,6 +162,11 @@ private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
             PanelNote(stringResource(R.string.buckets_no_income_yet))
             Spacer(Modifier.height(4.dp))
             LegendText(stringResource(R.string.buckets_no_income_note), Modifier.padding(horizontal = 8.dp))
+            return@ChartPanel
+        }
+        // A month over that had no income doesn't wait for it any more.
+        if (noIncome(split)) {
+            PanelNote(stringResource(R.string.buckets_no_income))
             return@ChartPanel
         }
         Text(
@@ -184,6 +191,7 @@ private fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String) {
                 text = stringResource(R.string.buckets_charged_later, amountAndCode(it, currency)),
             )
         }
+        carry?.let { CarryOverLines(it, currency) }
         // A month that hasn't started has nothing to chart or say yet.
         if (showsChart(split)) {
             Spacer(Modifier.height(20.dp))
@@ -462,11 +470,20 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
 
 /**
  * A row in a panel as a step of the split is, without its track: a [dot], the [title] beside its
- * [value], and under them the [note] beside the [trailing] share. Each pair has a line of its own,
- * so that on a narrow phone a long name, a note and an amount in the thousands all keep their room.
+ * [value], in [valueColor], and under them the [note], of up to [noteLines] lines, beside the
+ * [trailing] share. Each pair has a line of its own, so that on a narrow phone a long name, a note
+ * and an amount in the thousands all keep their room.
  */
 @Composable
-internal fun PairRow(dot: Color, title: String, value: String, note: String? = null, trailing: String? = null) {
+internal fun PairRow(
+    dot: Color,
+    title: String,
+    value: String,
+    note: String? = null,
+    trailing: String? = null,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    noteLines: Int = 1,
+) {
     Column {
         Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -489,7 +506,7 @@ internal fun PairRow(dot: Color, title: String, value: String, note: String? = n
             Text(
                 text = value,
                 maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                style = MaterialTheme.typography.bodyMedium.copy(color = valueColor),
             )
         }
         if (note != null || trailing != null) {
@@ -500,7 +517,7 @@ internal fun PairRow(dot: Color, title: String, value: String, note: String? = n
                         .weight(1f)
                         .alignByBaseline(),
                     text = note.orEmpty(),
-                    maxLines = 1,
+                    maxLines = noteLines,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall.copy(color = Gray),
                 )

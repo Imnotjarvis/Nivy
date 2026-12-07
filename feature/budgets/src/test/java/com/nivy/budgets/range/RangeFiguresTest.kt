@@ -131,17 +131,82 @@ class RangeFiguresTest {
             average shouldBe (expected plusOrMinus Cent)
         }
         totals.last().share!! shouldBe (0.323 plusOrMinus 0.001)
-        // What's left of the 12,000: November's 520.80 and what the months over kept
-        notSpent(SixMonths)!!.amount shouldBe (816.60 plusOrMinus Cent)
     }
 
     @Test
-    fun `nothing is left unspent once the range is over its salary`() {
-        // given a month 96 over
-        val september = range(listOf(SixMonths.parts[3]))
+    fun `what's not spent of the salary tells what of it is the running month's`() {
+        // when
+        val notSpent = notSpent(SixMonths)
+
+        // then: what's left of the 12,000, what the months over kept and November's 520.80
+        notSpent.amount shouldBe (816.60 plusOrMinus Cent)
+        notSpent.share!! shouldBe (0.068 plusOrMinus 0.001)
+        notSpent.notOver!!.amount shouldBe (520.80 plusOrMinus Cent)
+        notSpent.notOver.toCome shouldBe false
+    }
+
+    @Test
+    fun `what's not spent tells what of it is in months not over yet, those still to come among them`() {
+        // given October, over, November running, and December still to come with all of its 740
+        val december = month(12, bills = 560.0, invested = 300.0, spent = 0.0, elapsed = 0.0)
+
+        // when
+        val notSpent = notSpent(range(listOf(SixMonths.parts[4], November, december)))
+
+        // then: October kept 186.50, November has 520.80 left
+        notSpent.amount shouldBe (1_447.30 plusOrMinus Cent)
+        notSpent.notOver!!.amount shouldBe (1_260.80 plusOrMinus Cent)
+        notSpent.notOver.toCome shouldBe true
+    }
+
+    @Test
+    fun `with every month over, what's not spent has no note`() {
+        // when
+        val notSpent = notSpent(range(SixMonths.parts.take(5)))
 
         // then
-        notSpent(september).shouldBeNull()
+        notSpent.amount shouldBe (295.80 plusOrMinus Cent)
+        notSpent.notOver.shouldBeNull()
+    }
+
+    @Test
+    fun `what's not spent says nothing of a running month already over`() {
+        // given August, which kept 211.80, and September half gone and already 60 over
+        val september = month(9, bills = 560.0, invested = 300.0, spent = 800.0, elapsed = 0.5)
+
+        // when
+        val notSpent = notSpent(range(listOf(SixMonths.parts[2], september)))
+
+        // then
+        notSpent.amount shouldBe (151.80 plusOrMinus Cent)
+        notSpent.notOver.shouldBeNull()
+    }
+
+    @Test
+    fun `below zero, what's not spent is how far the salary was gone over, with no note`() {
+        // given September, 96 over, and October half gone with 50 left so far
+        val october = month(10, bills = 512.0, invested = 200.0, spent = 838.0, elapsed = 0.5)
+
+        // when
+        val notSpent = notSpent(range(listOf(SixMonths.parts[3], october)))
+
+        // then: 46 over, of the 4,000
+        notSpent.amount shouldBe (-46.0 plusOrMinus Cent)
+        notSpent.share!! shouldBe (0.0115 plusOrMinus 0.0001)
+        notSpent.notOver.shouldBeNull()
+    }
+
+    @Test
+    fun `what's not spent has no note when the running month has more left than all of it`() {
+        // given September, 96 over, and October half gone with 200 left so far
+        val october = month(10, bills = 512.0, invested = 200.0, spent = 688.0, elapsed = 0.5)
+
+        // when
+        val notSpent = notSpent(range(listOf(SixMonths.parts[3], october)))
+
+        // then: 104 not spent, which October's 200 can't be a part of
+        notSpent.amount shouldBe (104.0 plusOrMinus Cent)
+        notSpent.notOver.shouldBeNull()
     }
 
     @Test

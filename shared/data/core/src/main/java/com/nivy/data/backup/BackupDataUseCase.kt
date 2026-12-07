@@ -42,6 +42,7 @@ import com.nivy.data.db.keepTransfersOfDeletedAccounts
 import com.nivy.data.file.FileSystem
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
+import com.nivy.data.preferences.yearMonthOrNull
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.async
@@ -186,8 +187,9 @@ class BackupDataUseCase @Inject constructor(
     }
 
     // Backups carry a few settings, as strings, under their old SharedPreferences names, and the
-    // buckets' salary and share set aside (none when it's set aside as an amount) under new ones:
-    // SettingsBackup stays as older versions read it.
+    // buckets' salary, share set aside (none when it's set aside as an amount) and month the spending
+    // money carries over from (none when it's off) under new ones: SettingsBackup stays as older
+    // versions read it.
     private suspend fun getSharedPrefsData(): HashMap<String, String> = hashMapOf(
         AppPreferences.BackupShowNotifications to appPreferences.showNotifications().toString(),
         AppPreferences.BackupAppLockEnabled to appPreferences.isAppLockEnabled().toString(),
@@ -198,6 +200,7 @@ class BackupDataUseCase @Inject constructor(
         AppPreferences.BackupSalaryFromIncome to appPreferences.salaryFromIncome().toString(),
     ).apply {
         appPreferences.setAsideShare()?.let { put(AppPreferences.BackupSetAsideShare, it.toString()) }
+        appPreferences.carrySince()?.let { put(AppPreferences.BackupCarrySince, it.toString()) }
     }
 
     // Whatever fails is the result's error, shown to the user.
@@ -390,7 +393,8 @@ class BackupDataUseCase @Inject constructor(
         // The buckets come with their salary; the amount set aside is the backup's buffer amount,
         // and without a share it was set as that amount. A salary that isn't an amount, or a share
         // that isn't one, as only a file made by hand carries, brings no buckets. A backup made
-        // before the salary could be each month's income has a fixed one.
+        // before the salary could be each month's income has a fixed one; one without a month to
+        // carry over from, or with one that isn't a month, carries nothing over.
         val salary = backupPrefs[AppPreferences.BackupSalary]?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
         val share = backupPrefs[AppPreferences.BackupSetAsideShare]?.let { it.toDoubleOrNull() ?: Double.NaN }
         if (salary != null && (share == null || share in 0.0..1.0)) {
@@ -401,6 +405,7 @@ class BackupDataUseCase @Inject constructor(
                     ?: 0.0,
                 share = share,
                 fromIncome = backupPrefs.flag(AppPreferences.BackupSalaryFromIncome) ?: false,
+                carrySince = backupPrefs[AppPreferences.BackupCarrySince]?.let(::yearMonthOrNull),
             )
         }
     }

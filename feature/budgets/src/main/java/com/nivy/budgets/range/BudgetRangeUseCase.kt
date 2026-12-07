@@ -23,7 +23,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -41,14 +41,16 @@ class BudgetRangeUseCase @Inject constructor(
     private val dispatchers: DispatchersProvider,
 ) {
     /**
-     * The [period]'s dates with both ends, as the net worth page bounds them: without a first, from
-     * the first paid transaction's day, or today with none; without a last, to today's end.
+     * The [period]'s dates with both ends: without a first, from the first paid transaction's day, or
+     * today with none; without a last of its own, as all time and the last N have, to the running
+     * month's end, so that month is whole in it, and still running.
      */
     suspend fun bounded(period: TimePeriod, startDayOfMonth: Int): FromToTimeRange = withContext(dispatchers.io) {
         val range = period.toRange(startDayOfMonth, timeConverter, timeProvider)
         val today = timeProvider.localDateNow()
         val from = range.from ?: startOf(transactionRepository.findFirstPaidTime()?.localDate() ?: today)
-        FromToTimeRange(from = from, to = maxOf(range.to ?: endOf(today), from))
+        val to = range.to.takeIf { period.lastNRange == null } ?: runningMonthEnd(startDayOfMonth)
+        FromToTimeRange(from = from, to = maxOf(to, from))
     }
 
     suspend fun range(
@@ -95,6 +97,7 @@ class BudgetRangeUseCase @Inject constructor(
         BudgetRange(
             step = step,
             parts = parts.map { it.part }.toImmutableList(),
+            months = months.map { it.part }.toImmutableList(),
             whereItWent = addedUp(whereItWent).toImmutableList(),
             budgets = budgets.mapIndexed { index, budget ->
                 BudgetSpent(budget, parts.map { it.budgets[index] }.toImmutableList())
@@ -102,12 +105,52 @@ class BudgetRangeUseCase @Inject constructor(
         )
     }
 
-    // The months [range] touches, by the day they start on: from the one its first day is in, as
-    // TimePeriod.currentMonth picks a day's month, to the last that starts in it.
+    /**
+     * What the months from [since] up to [until], [until] left out, didn't spend of their spending
+     * money, each split as [range] splits a month: their left added up, below zero once they went
+     * over by more than the others kept. Never from before the first recorded month: with what was
+     * carried, the month it was really counted from. Null without a transaction, or without a month
+     * before [until] to count.
+     */
+    suspend fun carried(
+        since: YearMonth,
+        until: YearMonth,
+        startDayOfMonth: Int,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): Carried? {
+        val from = firstMonth(startDayOfMonth)?.let { maxOf(since, it) }?.takeIf { it < until } ?: return null
+        val first = monthPeriod(from).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val last = monthPeriod(until.minusMonths(1)).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val months = TimePeriod(fromToRange = FromToTimeRange(from = first.from, to = last.to))
+        val range = range(months, startDayOfMonth, accounts, categories, budgets = emptyList(), baseCurrency)
+        return Carried(amount = range.months.sumOf { it.left }, first = from)
+    }
+
+    /** The first recorded month: the one the first paid transaction's day is in; none without one. */
+    suspend fun firstMonth(startDayOfMonth: Int): YearMonth? = withContext(dispatchers.io) {
+        transactionRepository.findFirstPaidTime()?.localDate()?.let { monthOf(it, startDayOfMonth) }
+    }
+
+    // The end of the month running today, as the Budget tab counts its months.
+    private fun runningMonthEnd(startDayOfMonth: Int): Instant = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
+        .toRange(startDayOfMonth, timeConverter, timeProvider)
+        .to()
+
+    // [month] as the Budget tab has its months, from the day they start on.
+    private fun monthPeriod(month: YearMonth) = TimePeriod(Month.fromMonthValue(month.monthValue), month.year)
+
+    // The month [day] is in, by the day months start on, as TimePeriod.currentMonth picks a day's month.
+    private fun monthOf(day: LocalDate, startDayOfMonth: Int): YearMonth {
+        val started = day.dayOfMonth >= minOf(startDayOfMonth, day.lengthOfMonth())
+        return YearMonth.from(if (started) day else day.minusMonths(1))
+    }
+
+    // The months [range] touches, by the day they start on: from the one its first day is in to the
+    // last that starts in it.
     private fun monthsOf(range: FromToTimeRange, startDayOfMonth: Int): List<FromToTimeRange> {
-        val first = range.from().localDate()
-        val started = first.dayOfMonth >= minOf(startDayOfMonth, first.lengthOfMonth())
-        val firstMonth = (if (started) first else first.minusMonths(1)).withDayOfMonth(1)
+        val firstMonth = monthOf(range.from().localDate(), startDayOfMonth).atDay(1)
         return generateSequence(firstMonth) { it.plusMonths(1) }
             .map { TimePeriod(Month.fromMonthValue(it.monthValue), it.year) }
             .map { it.toRange(startDayOfMonth, timeConverter, timeProvider) }
@@ -116,7 +159,8 @@ class BudgetRangeUseCase @Inject constructor(
     }
 
     // The part of [month] from [first] to [last], before its amounts: how many months it is, how
-    // many of them are gone by today, and whether it's whole.
+    // many of them are gone by today, whether today is in it, whether the range cuts it, and whether
+    // it's whole.
     private fun part(month: FromToTimeRange, first: LocalDate, last: LocalDate): RangePart {
         val monthFirst = month.from().localDate()
         val monthLast = month.to().localDate()
@@ -138,18 +182,21 @@ class BudgetRangeUseCase @Inject constructor(
             investments = 0.0,
             setAside = 0.0,
             spent = 0.0,
+            running = !today.isBefore(first) && !today.isAfter(last),
+            cut = first != monthFirst || last != monthLast,
         )
     }
 
     // The days from [first] to [last], both counted.
     private fun daysFrom(first: LocalDate, last: LocalDate): Long = ChronoUnit.DAYS.between(first, last) + 1
 
-    private fun endOf(day: LocalDate): Instant = with(timeConverter) { day.atTime(LocalTime.MAX).toUTC() }
-
     private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }
 
     private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 }
+
+/** What the months carried over didn't spend, [amount], counted from the month [first]. */
+data class Carried(val amount: Double, val first: YearMonth)
 
 /** What [budget] counts as spent among [transactions], in the base currency: as Budgets shows it. */
 internal suspend fun BaseCurrencyRates.spentOf(budget: Budget, transactions: List<Transaction>): Double =
@@ -160,7 +207,8 @@ internal data class RangeMonth(val firstDay: LocalDate, val part: RangePart, val
 
 /**
  * The [months] a calendar year at a time, by the year each starts in: each year the sum of its
- * months, whole only with all twelve of them there and whole.
+ * months, whole only with all twelve of them there and whole, running while one of them is, cut
+ * when the range cuts one of them.
  */
 internal fun byYear(months: List<RangeMonth>): List<RangeMonth> =
     months.groupBy { it.firstDay.year }.values.map { year ->
@@ -178,6 +226,8 @@ internal fun byYear(months: List<RangeMonth>): List<RangeMonth> =
                 investments = parts.sumOf { it.investments },
                 setAside = parts.sumOf { it.setAside },
                 spent = parts.sumOf { it.spent },
+                running = parts.any { it.running },
+                cut = parts.any { it.cut },
             ),
             budgets = year.map { it.budgets }.reduce { sum, month -> sum.zip(month, Double::plus) },
         )

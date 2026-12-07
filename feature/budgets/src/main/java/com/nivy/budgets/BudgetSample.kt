@@ -27,6 +27,7 @@ import kotlinx.collections.immutable.toImmutableList
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.UUID
 
 /** For screenshot testing: [state] on November 15, 2026, the sample's day. */
@@ -93,6 +94,8 @@ internal val SampleBudgetState = BudgetScreenState(
     ),
     period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
+    // Long before the months the sheet offers: all of them are there to pick.
+    firstMonth = YearMonth.of(2024, 1),
     reorderModalVisible = false,
     budgetModalData = null,
 )

@@ -11,12 +11,18 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.floats.plusOrMinus
+import io.kotest.matchers.floats.shouldBeGreaterThan
+import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Test
 import java.time.LocalDate
 
-/** How a range's bars are placed and named: the month or year a part is, how high the bars go, their greys. */
+/**
+ * How a range's bars are placed and named: the month or year a part is, how high the bars go, their
+ * greys, and how the buckets so far stand on their baseline.
+ */
 class RangeChartsTest {
     @After
     fun tearDown() {
@@ -67,8 +73,57 @@ class RangeChartsTest {
         }
     }
 
+    @Test
+    fun `the buckets so far stand on the bottom while none went below zero`() {
+        // given June and July of the mock-ups' sample, and a month still to come
+        val scale = soFarScale(listOf(SoFarBar(300.0, 420.0, 180.0), SoFarBar(600.0, 830.0, 100.0), null), Tall, Sliver)
+
+        // then: the tallest, 1,530, reaches a little under the top
+        scale.baseline shouldBe Tall
+        (1_530 * scale.perAmount) shouldBeLessThan Tall
+        (1_530 * scale.perAmount) shouldBeGreaterThan Tall * 0.9f
+    }
+
+    @Test
+    fun `below zero, the baseline rises for the deepest to hang under it`() {
+        // given July 500 below zero
+        val scale = soFarScale(listOf(SoFarBar(300.0, 420.0, 180.0), SoFarBar(600.0, 830.0, -500.0)), Tall, Sliver)
+
+        // then: what's above zero fits over the baseline, the 500 under it
+        scale.baseline shouldBeLessThan Tall
+        (1_430 * scale.perAmount) shouldBeLessThan scale.baseline
+        (500 * scale.perAmount) shouldBeLessThan Tall - scale.baseline
+    }
+
+    @Test
+    fun `however little went below zero, a sliver of it has room under the baseline`() {
+        // when
+        val scale = soFarScale(listOf(SoFarBar(3_000.0, 4_000.0, -1.0)), Tall, Sliver)
+
+        // then
+        (Tall - scale.baseline) shouldBe (Sliver plusOrMinus 0.01f)
+        (7_000 * scale.perAmount) shouldBeLessThan scale.baseline
+    }
+
+    @Test
+    fun `a stacked part with something in it is a sliver at least, one with nothing has none`() {
+        stackHeights(listOf(100.0, 0.0, 0.5), perAmount = 0.5f, least = Sliver, room = Tall) shouldBe
+            listOf(50f, 0f, Sliver)
+    }
+
+    @Test
+    fun `slivers that would lift a bar past the top come off its tallest part`() {
+        // 150 and two slivers, in 155
+        stackHeights(listOf(300.0, 1.0, 1.0), perAmount = 0.5f, least = Sliver, room = 155f) shouldBe
+            listOf(147f, Sliver, Sliver)
+    }
+
     private companion object {
         const val GraphicsContrast = 3.0
+
+        // A chart's height and the least a part with something in it takes, a gap above it included.
+        const val Tall = 168f
+        const val Sliver = 4f
 
         fun part(first: LocalDate) = RangePart(
             first = first,

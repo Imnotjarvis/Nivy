@@ -3,12 +3,9 @@ package com.nivy.data.backup
 import android.content.Context
 import arrow.core.left
 import arrow.core.right
-import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
-import com.nivy.data.DataObserver
-import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeAccountValueDao
 import com.nivy.data.db.dao.fake.FakeBudgetDao
@@ -48,7 +45,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -56,80 +52,17 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.time.Instant
+import java.time.YearMonth
 import java.util.UUID
 
-class BackupDataUseCaseTest {
-    private val json = KotlinxSerializationModule.provideJson()
+class BackupDataUseCaseTest : BackupTestSetup {
+    override val json = KotlinxSerializationModule.provideJson()
 
     @get:Rule
     val cache = TemporaryFolder()
 
     // The app's cache directory is the temporary folder.
-    private val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
-
-    /** The fakes have no transactions; the block simply runs. */
-    private class FakeDatabaseTransaction : DatabaseTransaction(mockk(), mockk()) {
-        override suspend fun <R> run(block: suspend () -> R): R = block()
-    }
-
-    private fun newBackupDataUseCase(
-        accountDao: FakeAccountDao = FakeAccountDao(),
-        categoryDao: FakeCategoryDao = FakeCategoryDao(),
-        transactionDao: FakeTransactionDao = FakeTransactionDao(),
-        plannedPaymentDao: FakePlannedPaymentDao = FakePlannedPaymentDao(),
-        budgetDao: FakeBudgetDao = FakeBudgetDao(),
-        appPreferences: AppPreferences = AppPreferences(InMemoryPreferencesDataStore()),
-        loanDao: FakeLoanDao = FakeLoanDao(),
-        loanRecordDao: FakeLoanRecordDao = FakeLoanRecordDao(),
-        tagDao: FakeTagDao = FakeTagDao(),
-        tagAssociationDao: FakeTagAssociationDao = FakeTagAssociationDao(),
-        creditCardDao: FakeCreditCardDao = FakeCreditCardDao(),
-        accountValueDao: FakeAccountValueDao = FakeAccountValueDao(),
-        exchangeRatesDao: FakeExchangeRatesDao = FakeExchangeRatesDao(),
-        quickAddDao: FakeQuickAddDao = FakeQuickAddDao(),
-        simulationDao: FakeSimulationDao = FakeSimulationDao(),
-        fileSystem: FileSystem = mockk(relaxed = true),
-        json: Json = this.json,
-    ): BackupDataUseCase {
-        return BackupDataUseCase(
-            accountDao = accountDao,
-            accountWriter = accountDao,
-            budgetDao = budgetDao,
-            categoryDao = categoryDao,
-            loanRecordDao = loanRecordDao,
-            loanDao = loanDao,
-            plannedPaymentRuleDao = plannedPaymentDao,
-            transactionDao = transactionDao,
-            transactionWriter = transactionDao,
-            categoryWriter = categoryDao,
-            budgetWriter = budgetDao,
-            loanWriter = loanDao,
-            loanRecordWriter = loanRecordDao,
-            plannedPaymentRuleWriter = plannedPaymentDao,
-
-            context = context,
-            appPreferences = appPreferences,
-            json = json,
-            dispatchersProvider = TestDispatchersProvider,
-            fileSystem = fileSystem,
-            dataObserver = DataObserver(),
-            tagsReader = tagDao,
-            tagsWriter = tagDao,
-            tagAssociationReader = tagAssociationDao,
-            tagAssociationWriter = tagAssociationDao,
-            creditCardDao = creditCardDao,
-            creditCardWriter = creditCardDao,
-            accountValueDao = accountValueDao,
-            accountValueWriter = accountValueDao,
-            exchangeRatesDao = exchangeRatesDao,
-            exchangeRatesWriter = exchangeRatesDao,
-            quickAddDao = quickAddDao,
-            quickAddWriter = quickAddDao,
-            simulationDao = simulationDao,
-            simulationWriter = simulationDao,
-            transaction = FakeDatabaseTransaction(),
-        )
-    }
+    override val context = mockk<Context>(relaxed = true) { every { cacheDir } answers { cache.root } }
 
     private suspend fun backupTestCase(backupVersion: String) {
         // given
@@ -391,6 +324,44 @@ class BackupDataUseCaseTest {
         sharedPrefs[AppPreferences.BackupSalaryFromIncome] shouldBe "true"
         restored.salaryFromIncome() shouldBe true
     }
+
+    @Test
+    fun `a backup carries the month the spending money carries over from, and brings it back`() = runTest {
+        // given
+        val made = AppPreferences(InMemoryPreferencesDataStore())
+        made.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2, carrySince = YearMonth.of(2026, 6))
+
+        // when
+        val backupJson = newBackupDataUseCase(appPreferences = made).generateJsonBackup()
+        val restored = AppPreferences(InMemoryPreferencesDataStore())
+        newBackupDataUseCase(appPreferences = restored).importJson(backupJson)
+
+        // then
+        val sharedPrefs = json.decodeFromString<NivyCompleteData>(backupJson).sharedPrefs
+        sharedPrefs[AppPreferences.BackupCarrySince] shouldBe "2026-06"
+        restored.carrySince() shouldBe YearMonth.of(2026, 6)
+    }
+
+    @Test
+    fun `a backup whose month to carry over from isn't one brings the buckets back with the carry-over off`() =
+        runTest {
+            // given: carrying over here, and a backup with its buckets and a month no dialog writes
+            val appPreferences = AppPreferences(InMemoryPreferencesDataStore())
+            appPreferences.setBuckets(
+                salary = 2_000.0,
+                setAside = 400.0,
+                share = 0.2,
+                carrySince = YearMonth.of(2026, 6),
+            )
+            val backupJson = """{"sharedPrefs": {"buckets_salary": "2500.0", "buckets_carry_since": "June"}}"""
+
+            // when
+            newBackupDataUseCase(appPreferences = appPreferences).importJson(backupJson)
+
+            // then
+            appPreferences.salary() shouldBe 2_500.0
+            appPreferences.carrySince() shouldBe null
+        }
 
     @Test
     fun `a backup with an amount set aside, not a share, brings back no share`() = runTest {

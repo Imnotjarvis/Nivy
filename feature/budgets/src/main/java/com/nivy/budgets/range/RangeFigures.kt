@@ -3,6 +3,7 @@ package com.nivy.budgets.range
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.SpendRow
 import com.nivy.data.model.Budget
+import kotlin.math.abs
 
 // What the Budget tab shows of a range, worked out apart from how it's drawn. "A month" is an
 // average: what an amount comes to over the months it's counted in.
@@ -103,14 +104,28 @@ internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
     )
 }
 
-/** Of the range's salary, what no bucket took and wasn't spent: none once it's all gone. */
-internal fun notSpent(range: BudgetRange): BucketShare? {
-    val salary = range.parts.sumOf { it.salary }
-    val left = leftOverall(range)
-    return if (left > 0) BucketShare(left, share(left, salary)) else null
-}
+/**
+ * Of the range's salary, what no bucket took and wasn't spent: its [amount], below zero once more was
+ * spent than there was, and its [share] of the salary, as far as it went either way. Above zero, what
+ * the parts not over yet have left of it, [notOver], when that's above zero too and part of it: after
+ * parts that went over, the running one can have more left than there is in all.
+ */
+internal data class NotSpent(val amount: Double, val share: Double?, val notOver: NotOver?)
 
-internal data class BucketShare(val amount: Double, val share: Double?)
+/** What the parts not over yet have left: the running one's alone, or with parts still [toCome]. */
+internal data class NotOver(val amount: Double, val toCome: Boolean)
+
+internal fun notSpent(range: BudgetRange): NotSpent {
+    val left = leftOverall(range)
+    val notOver = range.parts.filter { !it.over }
+    val notOverLeft = notOver.sumOf { it.left }
+    return NotSpent(
+        amount = left,
+        share = share(abs(left), range.parts.sumOf { it.salary }),
+        notOver = NotOver(notOverLeft, toCome = notOver.any { !it.started })
+            .takeIf { notOverLeft > 0 && notOverLeft <= left },
+    )
+}
 
 /**
  * The [most] categories that took the most over the range, then the rest of them in one row; each
