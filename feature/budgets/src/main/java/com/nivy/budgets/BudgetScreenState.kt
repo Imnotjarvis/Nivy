@@ -8,6 +8,7 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.ImmutableList
+import java.time.YearMonth
 import javax.annotation.concurrent.Immutable
 
 @Immutable
@@ -25,6 +26,10 @@ data class BudgetScreenState(
     // The salary as a fixed amount, and whether each month's is what comes in that month instead.
     val fixedSalary: Double = 0.0,
     val salaryFromIncome: Boolean = false,
+    // The month the spending money carries over from: null while it's off. And on the running month,
+    // when it carries over from a month before it, what the months from that one didn't spend.
+    val carrySince: YearMonth? = null,
+    val carried: Double? = null,
     val timeRange: FromToTimeRange?,
     val period: TimePeriod?,
     // The period whose content the state holds in full, or null while another month's content is on

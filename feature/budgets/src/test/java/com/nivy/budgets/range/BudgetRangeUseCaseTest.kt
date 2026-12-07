@@ -43,6 +43,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -346,6 +347,62 @@ class BudgetRangeUseCaseTest {
             BudgetSpent(dollars, persistentListOf(5.0, 0.0)),
         )
     }
+
+    @Test
+    fun `what the months carried over didn't spend is each one's left added up, one over taking from it`() =
+        runTest {
+            // given: 1,000 of spending money a month, 1,200 of it spent in July, and November running
+            transactions = listOf(
+                expense(640.0, "2026-06-03"),
+                expense(1_200.0, "2026-07-10"),
+                expense(700.0, "2026-08-12"),
+                expense(900.0, "2026-09-20"),
+                expense(650.0, "2026-10-05"),
+                expense(219.2, "2026-11-04"),
+            )
+
+            // when: from June up to November
+            val carried = carried(since = YearMonth.of(2026, 6), until = YearMonth.of(2026, 11))
+
+            // then: 360, -200, 300, 100 and 350; November isn't counted
+            carried shouldBe (910.0 plusOrMinus Tiny)
+            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any(), any(), any(), any(), 1.0) }
+            coVerify(exactly = 1) {
+                monthSplitUseCase.split(closed("2026-10-01", "2026-10-31"), any(), any(), any(), any(), 1.0)
+            }
+        }
+
+    @Test
+    fun `the months carried over follow the day they start on`() = runTest {
+        // given: months from the 10th, October's to November 9th, November's running on the 15th
+        transactions = listOf(expense(100.0, "2026-10-12"), expense(50.0, "2026-11-05"), expense(400.0, "2026-11-12"))
+
+        // when
+        val carried = carried(since = YearMonth.of(2026, 10), until = YearMonth.of(2026, 11), startDayOfMonth = 10)
+
+        // then: October's 1,000 less the 150 spent in it
+        carried shouldBe (850.0 plusOrMinus Tiny)
+    }
+
+    @Test
+    fun `from the month carrying stops at or a later one, nothing is carried, and nothing read`() = runTest {
+        // given
+        transactions = listOf(expense(219.2, "2026-11-04"))
+
+        // then
+        carried(since = YearMonth.of(2026, 11), until = YearMonth.of(2026, 11)) shouldBe 0.0
+        carried(since = YearMonth.of(2026, 12), until = YearMonth.of(2026, 11)) shouldBe 0.0
+        coVerify(exactly = 0) { transactionRepository.findAllBetween(any(), any()) }
+    }
+
+    private suspend fun carried(since: YearMonth, until: YearMonth, startDayOfMonth: Int = 1) = useCase.carried(
+        since = since,
+        until = until,
+        startDayOfMonth = startDayOfMonth,
+        accounts = Accounts,
+        categories = emptyList(),
+        baseCurrency = "EUR",
+    )
 
     private suspend fun range(from: String, to: String) =
         useCase.range(TimePeriod(fromToRange = FromToTimeRange(start(from), end(to))))

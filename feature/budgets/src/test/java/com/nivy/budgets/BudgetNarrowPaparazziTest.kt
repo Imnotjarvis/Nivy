@@ -14,6 +14,7 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.YearMonth
 import java.util.Locale
 import java.util.UUID
 
@@ -71,6 +72,46 @@ class BudgetNarrowPaparazziTest {
                         setAsideShare = 0.2,
                         salary = split.salary,
                         fromIncome = false,
+                        carrySince = null,
+                        currency = "EUR",
+                        dismiss = {},
+                        onSave = {},
+                    )
+                }
+            }
+        }
+    }
+
+    // Carrying over from November of last year: 1,430 not spent from then to October, the longest
+    // the months and amounts are written.
+    @Test
+    fun `snapshot the running month carrying over on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                BudgetScreenUiTest(
+                    isDark = false,
+                    state = state.copy(carrySince = YearMonth.of(2025, 11), carried = 1_430.0),
+                )
+            }
+        }
+    }
+
+    // The month picked a year before, its pill with the year.
+    @Test
+    fun `snapshot the buckets' sheet carrying over on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
+                    UI(state = state)
+                    BucketsSheet(
+                        id = UUID(0, 1),
+                        split = split,
+                        setAsideShare = 0.2,
+                        salary = split.salary,
+                        fromIncome = false,
+                        carrySince = YearMonth.of(2025, 11),
                         currency = "EUR",
                         dismiss = {},
                         onSave = {},

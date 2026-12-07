@@ -2,12 +2,14 @@ package com.nivy.budgets.buckets
 
 import androidx.compose.runtime.Immutable
 import com.nivy.budgets.BudgetScreenEvent
+import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /**
  * The buckets as the sheet sets them, before they're saved: the fixed [salary], or, [fromIncome],
  * the month's [income] as its salary; and what's set aside of it, as an [amount], or as a [share]
- * of the salary, from 0 to 1, when it's set as one.
+ * of the salary, from 0 to 1, when it's set as one. From [carrySince], what a month doesn't spend
+ * of its spending money carries over to the next; none, it's off.
  */
 @Immutable
 internal data class BucketsDraft(
@@ -16,6 +18,7 @@ internal data class BucketsDraft(
     val share: Double?,
     val fromIncome: Boolean = false,
     val income: Double = 0.0,
+    val carrySince: YearMonth? = null,
 ) {
     /** The month's salary: what comes in in it, or the fixed one. */
     val monthSalary: Double get() = if (fromIncome) income else salary
@@ -48,8 +51,13 @@ internal data class BucketsDraft(
     }
 
     /** What Save sends: the amount set aside, and its share when it's set as one. */
-    fun save(): BudgetScreenEvent.OnSaveBuckets =
-        BudgetScreenEvent.OnSaveBuckets(salary = salary, setAside = setAside, share = share, fromIncome = fromIncome)
+    fun save(): BudgetScreenEvent.OnSaveBuckets = BudgetScreenEvent.OnSaveBuckets(
+        salary = salary,
+        setAside = setAside,
+        share = share,
+        fromIncome = fromIncome,
+        carrySince = carrySince,
+    )
 }
 
 private const val Hundred = 100.0

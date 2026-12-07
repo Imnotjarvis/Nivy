@@ -7,6 +7,7 @@ import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.wallet.data.model.TimePeriod
+import java.time.YearMonth
 
 sealed interface BudgetScreenEvent {
     /** The Budget tab shows: it loads again, on the month it showed. */
@@ -36,11 +37,13 @@ sealed interface BudgetScreenEvent {
      * The buckets saved: the fixed [salary], and what's [setAside] of it as an amount; set as a
      * [share] of the salary, from 0 to 1, the amount stored is that part of the salary. [fromIncome]:
      * each month's salary is what comes in that month, the fixed one kept for when it's set again.
+     * [carrySince]: the month from which what a month doesn't spend carries over; none, it's off.
      */
     data class OnSaveBuckets(
         val salary: Double,
         val setAside: Double,
         val share: Double?,
         val fromIncome: Boolean = false,
+        val carrySince: YearMonth? = null,
     ) : BudgetScreenEvent
 }

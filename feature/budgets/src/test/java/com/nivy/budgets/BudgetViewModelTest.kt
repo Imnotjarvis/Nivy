@@ -61,6 +61,7 @@ import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.UUID
 
@@ -99,6 +100,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         coEvery { appPreferences.setAsideShare() } returns 0.2
         coEvery { appPreferences.salary() } returns 2500.0
         coEvery { appPreferences.salaryFromIncome() } returns true
+        coEvery { appPreferences.carrySince() } returns null
         // Each month's own split: its first day is the range's.
         coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
             split(firstArg<ClosedTimeRange>().from)
@@ -247,6 +249,63 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, fromIncome = true))
 
         coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null, fromIncome = true) }
+    }
+
+    @Test
+    fun `saving the buckets stores the month the spending money carries over from`() {
+        openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = June))
+
+        coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = June) }
+    }
+
+    @Test
+    fun `the running month gets what the months from the one picked didn't spend`() {
+        coEvery { appPreferences.carrySince() } returns June
+        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns 430.0
+
+        openBudgets {
+            carrySince shouldBe June
+            carried shouldBe 430.0
+        }
+
+        // From June up to November, the month running on the 15th.
+        coVerify(exactly = 1) {
+            budgetRangeUseCase.carried(
+                since = June,
+                until = YearMonth.of(2026, 11),
+                startDayOfMonth = 1,
+                accounts = listOf(bank, card, dollars, offBalance),
+                categories = emptyList(),
+                baseCurrency = "EUR",
+            )
+        }
+    }
+
+    @Test
+    fun `another month doesn't ask what the months before it didn't spend`() {
+        coEvery { appPreferences.carrySince() } returns June
+        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns 430.0
+
+        openBudgets(BudgetScreenEvent.OnPreviousMonth) {
+            period shouldBe October
+            carrySince shouldBe June
+            carried shouldBe null
+        }
+
+        // Only November, the month the tab opened on, asked.
+        coVerify(exactly = 1) { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `carrying over from the running month, there's nothing before it to ask for`() {
+        coEvery { appPreferences.carrySince() } returns YearMonth.of(2026, 11)
+
+        openBudgets {
+            carrySince shouldBe YearMonth.of(2026, 11)
+            carried shouldBe null
+        }
+
+        coVerify(exactly = 0) { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -571,6 +630,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         )
 
         val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
+        val June: YearMonth = YearMonth.of(2026, 6)
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 

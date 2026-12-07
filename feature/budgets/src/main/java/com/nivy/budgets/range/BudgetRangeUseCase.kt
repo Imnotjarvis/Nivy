@@ -24,6 +24,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -101,6 +102,30 @@ class BudgetRangeUseCase @Inject constructor(
             }.toImmutableList(),
         )
     }
+
+    /**
+     * What the months from [since] up to [until], [until] left out, didn't spend of their spending
+     * money, each split as [range] splits a month: their left added up, below zero once they went
+     * over by more than the others kept. Nothing when [since] isn't before [until].
+     */
+    suspend fun carried(
+        since: YearMonth,
+        until: YearMonth,
+        startDayOfMonth: Int,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): Double {
+        if (since >= until) return 0.0
+        val first = monthPeriod(since).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val last = monthPeriod(until.minusMonths(1)).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val months = TimePeriod(fromToRange = FromToTimeRange(from = first.from, to = last.to))
+        return range(months, startDayOfMonth, accounts, categories, budgets = emptyList(), baseCurrency)
+            .parts.sumOf { it.left }
+    }
+
+    // [month] as the Budget tab has its months, from the day they start on.
+    private fun monthPeriod(month: YearMonth) = TimePeriod(Month.fromMonthValue(month.monthValue), month.year)
 
     // The months [range] touches, by the day they start on: from the one its first day is in, as
     // TimePeriod.currentMonth picks a day's month, to the last that starts in it.

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.YearMonth
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -148,17 +149,30 @@ class AppPreferences @Inject constructor(
     suspend fun salaryFromIncome(): Boolean = get(SalaryFromIncome, false)
 
     /**
+     * The month the spending money carries over from, kept as "2026-06": what each month from it
+     * doesn't spend goes to the next. Null while it's off, and for a month that can't be read.
+     */
+    suspend fun carrySince(): YearMonth? = dataStore.data.first()[CarrySince]?.let(::yearMonthOrNull)
+
+    /**
      * Saves the buckets: the [salary], and what's set aside of it, the settings' buffer amount. Set
      * as a [share] of the salary, the share is kept too, to show it and to follow the salary. With
      * [fromIncome], each month's salary is what comes in that month; the fixed one stays for when
-     * it's set again.
+     * it's set again. From [carrySince], what a month doesn't spend carries over; none, it's off.
      */
-    suspend fun setBuckets(salary: Double, setAside: Double, share: Double?, fromIncome: Boolean = false) {
+    suspend fun setBuckets(
+        salary: Double,
+        setAside: Double,
+        share: Double?,
+        fromIncome: Boolean = false,
+        carrySince: YearMonth? = null,
+    ) {
         dataStore.edit {
             it[Salary] = salary
             it[BufferAmount] = setAside
             if (share != null) it[SetAsideShare] = share else it.remove(SetAsideShare)
             it[SalaryFromIncome] = fromIncome
+            if (carrySince != null) it[CarrySince] = carrySince.toString() else it.remove(CarrySince)
         }
     }
 
@@ -246,6 +260,7 @@ class AppPreferences @Inject constructor(
         private val Salary = doublePreferencesKey("buckets_salary")
         private val SetAsideShare = doublePreferencesKey("buckets_set_aside_share")
         private val SalaryFromIncome = booleanPreferencesKey("buckets_salary_from_income")
+        private val CarrySince = stringPreferencesKey("buckets_carry_since")
 
         private fun cardDismissedKey(cardId: String) = booleanPreferencesKey(cardId + CardDismissedSuffix)
 
@@ -257,5 +272,13 @@ class AppPreferences @Inject constructor(
         const val BackupSalary = "buckets_salary"
         const val BackupSetAsideShare = "buckets_set_aside_share"
         const val BackupSalaryFromIncome = "buckets_salary_from_income"
+        const val BackupCarrySince = "buckets_carry_since"
     }
+}
+
+/** A month as the buckets keep it, "2026-06"; null when it isn't one. */
+internal fun yearMonthOrNull(text: String): YearMonth? = try {
+    YearMonth.parse(text)
+} catch (_: DateTimeParseException) {
+    null
 }

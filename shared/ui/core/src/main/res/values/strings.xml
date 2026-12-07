@@ -245,6 +245,14 @@
     <string name="buckets_left_this_year">%1$s left this year</string>
     <string name="buckets_over_this_year">%1$s over this year</string>
     <string name="buckets_carries_over">What a month doesn\'t spend carries over; a month over takes from it</string>
+    <string name="buckets_carry_over">Carry over</string>
+    <string name="buckets_carry_over_note">What a month doesn\'t spend goes to the next, from the month picked</string>
+    <string name="buckets_carry_off">Off</string>
+    <string name="buckets_not_spent_in">%1$s not spent in\u00A0%2$s</string>
+    <string name="buckets_over_in">%1$s over in\u00A0%2$s</string>
+    <string name="buckets_to_spend_in_all">%1$s to spend in all</string>
+    <string name="buckets_over_in_all">%1$s over in all</string>
+    <string name="buckets_months_span">%1$s\u00A0-\u00A0%2$s</string>
     <plurals name="buckets_budgets_kept_months">
         <item quantity="one">kept in %1$d of %2$d month</item>
         <item quantity="other">kept in %1$d of %2$d months</item>
