@@ -107,8 +107,6 @@ internal fun BoxWithConstraintsScope.UI(
             initialTransactionId = screen.plannedPaymentRuleId,
             onDeleteTrnModal = { open.delete = true },
             onChangeTransactionTypeModal = { open.changeType = true },
-            showDuplicateButton = false,
-            onDuplicate = {}
         )
 
         Spacer(Modifier.height(32.dp))
