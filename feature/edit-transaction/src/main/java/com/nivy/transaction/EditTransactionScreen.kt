@@ -1,13 +1,15 @@
 package com.nivy.transaction
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -18,53 +20,41 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
-import com.nivy.design.system.motion.closeInPlace
-import com.nivy.design.system.motion.openInPlace
+import com.nivy.design.system.colors.Gray
 import com.nivy.design.utils.hideKeyboard
-import com.nivy.domain.RootScreen
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.EditTransactionScreen
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.wallet.ui.component.edit.core.Description
-import com.nivy.wallet.ui.component.tags.AddTagButton
-import com.nivy.wallet.ui.edit.core.Category
-import com.nivy.wallet.ui.edit.core.DueDate
 import com.nivy.wallet.ui.edit.core.EditBottomSheet
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
-import com.nivy.wallet.ui.theme.components.AddPrimaryAttributeButton
-import com.nivy.wallet.ui.theme.components.CardChoice
-import com.nivy.wallet.ui.theme.components.CustomExchangeRateCard
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalCheck
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
-import java.time.Instant
-import java.time.LocalDateTime
-import kotlin.math.roundToInt
+import com.nivy.wallet.utils.isNotNullOrBlank
+import java.util.UUID
 
 @ExperimentalFoundationApi
 @Composable
@@ -92,7 +82,7 @@ internal fun BoxWithConstraintsScope.UI(
     onEvent: (EditTransactionViewEvent) -> Unit,
 ) {
     val open = remember { OpenModals() }
-    // How high the amount panel covers the screen: the card list stays clear of it.
+    // How high the amount panel covers the screen: the rate, as it comes, stays clear of it.
     var bottomSheetHeight by remember { mutableStateOf(0.dp) }
 
     var titleTextFieldValue by remember(state.initialTitle) {
@@ -101,13 +91,9 @@ internal fun BoxWithConstraintsScope.UI(
     val titleFocus = remember { FocusRequester() }
     val scrollState = rememberScrollState()
 
-    // This is to scroll the column to the customExchangeCard composable when it is shown
-    var customExchangeRatePosition by remember { mutableFloatStateOf(0F) }
-    val rateCardGap = with(LocalDensity.current) { RateCardGap.toPx() }
-    LaunchedEffect(key1 = state.customExchangeRateState.showCard) {
-        val scrollInt =
-            if (state.customExchangeRateState.showCard) customExchangeRatePosition.roundToInt() else 0
-        scrollState.animateScrollTo(scrollInt)
+    // Once the rate goes, back to the top; as it comes, it moves into view itself.
+    LaunchedEffect(state.showsRateCard) {
+        if (!state.showsRateCard) scrollState.animateScrollTo(0)
     }
 
     Column(
@@ -126,8 +112,7 @@ internal fun BoxWithConstraintsScope.UI(
             initialTransactionId = screen.initialTransactionId,
             onDeleteTrnModal = { open.delete = true },
             onChangeTransactionTypeModal = { open.changeType = true },
-            showDuplicateButton = true,
-            onDuplicate = { onEvent(EditTransactionViewEvent.Duplicate) }
+            menu = toolbarMenu(screen, state, title = { titleTextFieldValue.text }, onEvent),
         )
 
         Spacer(Modifier.height(32.dp))
@@ -145,79 +130,11 @@ internal fun BoxWithConstraintsScope.UI(
 
         state.displayLoanHelper.loanCaption?.let { LoanCaption(it) }
 
-        Spacer(Modifier.height(32.dp))
-
-        Category(category = state.category, onChooseCategory = { open.chooseCategory = true })
+        DescriptionLine(description = state.description) { open.description = true }
 
         Spacer(Modifier.height(16.dp))
 
-        AddTagButton(transactionAssociatedTags = state.transactionAssociatedTags, onClick = { open.tags = true })
-
-        Spacer(Modifier.height(32.dp))
-
-        Fold(value = state.dueDate, loaded = state.loaded) { dueDate ->
-            PlannedDueDate(dueDate = dueDate) { onEvent(EditTransactionViewEvent.OnDueDateChanged(it)) }
-
-            Spacer(Modifier.height(12.dp))
-        }
-
-        Description(
-            description = state.description,
-            onAddDescription = { open.description = true },
-            onEditDescription = { open.description = true }
-        )
-
-        DateAndLeftOut(state = state, onEvent = onEvent)
-
-        Fold(value = state.creditCards.ifEmpty { null }, loaded = state.loaded) { cards ->
-            Spacer(Modifier.height(12.dp))
-
-            CardChoice(
-                cards = cards,
-                selected = state.creditCard,
-                onSelect = { onEvent(EditTransactionViewEvent.OnCreditCardChanged(it)) },
-                coveredBottom = { bottomSheetHeight },
-            )
-        }
-
-        Fold(value = state.chargeDate, loaded = state.loaded) { chargeDate ->
-            Spacer(Modifier.height(8.dp))
-
-            ChargeDate(
-                chargeDate = chargeDate,
-                canMoveEarlier = state.canMoveChargeEarlier,
-                onMove = { onEvent(EditTransactionViewEvent.OnMoveCharge(it)) },
-            )
-        }
-
-        Fold(
-            visible = state.showsRateCard,
-            loaded = state.loaded,
-            // How far down the card is, under the gap above it.
-            modifier = Modifier.onGloballyPositioned { coordinates ->
-                customExchangeRatePosition = (coordinates.positionInParent().y + rateCardGap) * 0.3f
-            },
-        ) {
-            Spacer(Modifier.height(RateCardGap))
-
-            TransferRateCard(state = state, onEvent = onEvent, onEditRate = { open.exchangeRate = true })
-        }
-
-        Fold(visible = state.canBecomePlanned, loaded = state.loaded) {
-            Spacer(Modifier.height(12.dp))
-
-            PlanItButton(state = state, title = { titleTextFieldValue.text })
-        }
-
-        Fold(visible = state.repeatable, loaded = state.loaded) {
-            Spacer(Modifier.height(12.dp))
-
-            RepeatButton(screen = screen, state = state, title = { titleTextFieldValue.text })
-
-            Spacer(Modifier.height(12.dp))
-
-            QuickAddButton(state = state, title = { titleTextFieldValue.text })
-        }
+        EditorChips(state = state, open = open, onEvent = onEvent, coveredBottom = { bottomSheetHeight })
 
         Spacer(Modifier.height(600.dp)) // scroll hack
     }
@@ -287,121 +204,87 @@ private fun LoanCaption(caption: String) {
     )
 }
 
-// When it was made, unless it's a payment to come, and whether it's left out of the statistics.
+/** Under the title, in line with its text: the description, or an offer to add one; a tap edits it. */
 @Composable
-private fun DateAndLeftOut(state: EditTransactionViewState, onEvent: (EditTransactionViewEvent) -> Unit) {
-    TransactionDateTime(
-        dateTime = state.dateTime,
-        dueDateTime = state.dueDate,
-        onEditDate = { onEvent(EditTransactionViewEvent.OnChangeDate) },
-        onEditTime = { onEvent(EditTransactionViewEvent.OnChangeTime) },
-    )
-    LeftOutRow(state.leftOut, onLeftOutChange = { onEvent(EditTransactionViewEvent.OnLeftOutChanged(it)) })
-}
-
-/** A planned payment's due date; a tap picks another day, at noon. */
-@Composable
-private fun PlannedDueDate(dueDate: Instant, onChange: (LocalDateTime) -> Unit) {
-    // looked up on tap, so previews without the activity still draw
-    val context = LocalContext.current
-    val timeConverter = LocalTimeConverter.current
-    DueDate(dueDate = dueDate) {
-        (context as RootScreen).pickDate(
-            initialDate = with(timeConverter) {
-                dueDate.toLocalDate()
-            }
-        ) {
-            onChange(it.atTime(12, 0))
-        }
+private fun DescriptionLine(description: String?, onClick: () -> Unit) {
+    val set = description.isNotNullOrBlank()
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            modifier = if (set) Modifier.testTag("trn_description") else Modifier,
+            text = if (set) description.orEmpty() else stringResource(R.string.add_description),
+            style = MaterialTheme.typography.bodyLarge.copy(
+                color = if (set) MaterialTheme.colorScheme.onSurface else Gray,
+                fontWeight = FontWeight.Medium,
+            ),
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** A transfer's rate between its accounts' currencies. */
+/** The toolbar's menu of what takes the transaction out of the editor; none while it has nothing. */
 @Composable
-private fun TransferRateCard(
+private fun toolbarMenu(
+    screen: EditTransactionScreen,
     state: EditTransactionViewState,
+    title: () -> String,
     onEvent: (EditTransactionViewEvent) -> Unit,
-    onEditRate: () -> Unit,
-) {
-    CustomExchangeRateCard(
-        fromCurrencyCode = state.currency,
-        toCurrencyCode = state.customExchangeRateState.toCurrencyCode ?: state.currency,
-        exchangeRate = state.customExchangeRateState.exchangeRate,
-        onRefresh = {
-            // Set exchangeRate to null to reset
-            onEvent(EditTransactionViewEvent.UpdateExchangeRate(null))
-        },
-        onClick = onEditRate,
+): (@Composable () -> Unit)? {
+    val actions = editorActions(
+        saved = screen.initialTransactionId != null,
+        repeatable = state.repeatable,
+        canBecomePlanned = state.canBecomePlanned,
     )
-}
-
-// The space above a transfer's rate card.
-private val RateCardGap = 12.dp
-
-// A block that comes and goes with what the transaction is, with the space that goes with it: once
-// the editor is [loaded] it opens and closes in place, what's under it following; before, as the
-// transaction is read, it's drawn at once, a new block each time it comes or goes.
-@Composable
-private fun Fold(
-    visible: Boolean,
-    loaded: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    key(if (loaded) null else visible) {
-        AnimatedVisibility(visible = visible, modifier = modifier, enter = openInPlace(), exit = closeInPlace()) {
-            Column(content = content)
-        }
-    }
-}
-
-// A block for a [value] that can be absent: while it closes, it's drawn with the last value it had.
-@Composable
-private fun <T : Any> Fold(value: T?, loaded: Boolean, content: @Composable ColumnScope.(T) -> Unit) {
-    val last = remember { mutableStateOf(value) }
-    if (value != null) last.value = value
-    Fold(visible = value != null, loaded = loaded) {
-        last.value?.let { content(it) }
-    }
-}
-
-/** Turns the new transaction into a planned payment, with what's entered so far. */
-@Composable
-private fun PlanItButton(state: EditTransactionViewState, title: () -> String) {
+    if (actions.isEmpty()) return null
     val nav = navigation()
-    AddPrimaryAttributeButton(
-        icon = R.drawable.ic_planned_payments,
-        text = stringResource(R.string.add_planned_date_payment),
-        onClick = {
-            nav.back()
-            nav.navigateTo(state.planned(title()))
+    return {
+        EditorMenu(actions = actions) { action ->
+            when (action) {
+                EditorAction.Duplicate -> onEvent(EditTransactionViewEvent.Duplicate)
+                EditorAction.Repeat -> leave(nav, state.repeated(title(), transactionId = screen.initialTransactionId))
+                EditorAction.QuickAdd -> leave(nav, state.quickAdd(title()))
+                EditorAction.PlanIt -> leave(nav, state.planned(title()))
+            }
         }
-    )
+    }
+}
+
+// Closes the editor for [screen], the transaction's own in another editor.
+private fun leave(nav: Navigation, screen: Screen) {
+    nav.back()
+    nav.navigateTo(screen)
 }
 
 /**
- * Plans the saved transaction to repeat: the planned payment editor opens filled with it, from its
- * date, and once saved counts it as the plan's first payment.
+ * A planned payment that repeats the saved transaction from its date: its editor opens filled with
+ * it, and once saved counts it as the plan's first payment.
  */
-@Composable
-private fun RepeatButton(screen: EditTransactionScreen, state: EditTransactionViewState, title: () -> String) {
-    val nav = navigation()
-    AddPrimaryAttributeButton(
-        modifier = Modifier.testTag("repeat_as_planned_payment"),
-        icon = R.drawable.ic_planned_payments,
-        text = stringResource(R.string.repeat_as_planned_payment),
-        onClick = {
-            nav.back()
-            nav.navigateTo(
-                state.planned(title()).copy(
-                    creditCardId = state.creditCard?.id?.value,
-                    startDate = state.dateTime,
-                    repeatedTransactionId = screen.initialTransactionId,
-                )
-            )
-        }
-    )
-}
+private fun EditTransactionViewState.repeated(title: String, transactionId: UUID?) = planned(title).copy(
+    creditCardId = creditCard?.id?.value,
+    startDate = dateTime,
+    repeatedTransactionId = transactionId,
+)
+
+/** A new quick add filled in with the transaction, to add it again from the add menu in one tap. */
+private fun EditTransactionViewState.quickAdd(title: String) = EditQuickAddScreen(
+    quickAddId = null,
+    type = transactionType,
+    amount = amount,
+    accountId = account?.id?.value,
+    toAccountId = toAccount?.id?.value,
+    categoryId = category?.id?.value,
+    title = title,
+    creditCardId = creditCard?.id?.value,
+)
 
 // A new planned payment, in its editor, with the transaction's type, amount, accounts, category
 // and text.
@@ -415,32 +298,6 @@ private fun EditTransactionViewState.planned(title: String) = EditPlannedScreen(
     description = description,
     toAccountId = toAccount?.id?.value,
 )
-
-/** Opens a new quick add filled in with the transaction, to add it again from the add menu in one tap. */
-@Composable
-private fun QuickAddButton(state: EditTransactionViewState, title: () -> String) {
-    val nav = navigation()
-    AddPrimaryAttributeButton(
-        modifier = Modifier.testTag("save_as_quick_add"),
-        icon = R.drawable.ic_plus,
-        text = stringResource(R.string.save_as_quick_add),
-        onClick = {
-            nav.back()
-            nav.navigateTo(
-                EditQuickAddScreen(
-                    quickAddId = null,
-                    type = state.transactionType,
-                    amount = state.amount,
-                    accountId = state.account?.id?.value,
-                    toAccountId = state.toAccount?.id?.value,
-                    categoryId = state.category?.id?.value,
-                    title = title(),
-                    creditCardId = state.creditCard?.id?.value,
-                )
-            )
-        }
-    )
-}
 
 /** Add for a new transaction; Save for an edited one, or Pay (Get) for a planned one without changes. */
 @Composable
@@ -476,14 +333,6 @@ private fun ActionButton(
         }
     }
 }
-
-/** A transfer between two currencies shows the rate it's made at. */
-private val EditTransactionViewState.showsRateCard: Boolean
-    get() = transactionType == TransactionType.TRANSFER && customExchangeRateState.showCard
-
-/** A transaction without a date yet, and not planned, can be planned instead. */
-private val EditTransactionViewState.canBecomePlanned: Boolean
-    get() = dueDate == null && dateTime == null
 
 /** Once the title is done: the category its suggestion brings, unless one is chosen; with none, the list. */
 private fun titleDone(

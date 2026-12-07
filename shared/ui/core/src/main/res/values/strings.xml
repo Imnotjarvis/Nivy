@@ -114,11 +114,10 @@
     <string name="confirm_account_change">Confirm account change</string>
     <string name="confirm_account_change_description">Note: You are attempting to change the account associated with the loan to an account in a different currency.\nAll loan records will be recalculated based on today’s exchange rates.</string>
     <string name="confirm">Confirm</string>
-    <string name="created_on">Created on</string>
     <!-- A transaction left out of the statistics: still in the balance, marked in the lists, and
          what's left out said under the statistics it would be in -->
     <string name="leave_out_of_statistics">Leave out of statistics</string>
-    <string name="leave_out_of_statistics_description">Still counts in the balance</string>
+    <string name="left_out_of_statistics">Left out of statistics</string>
     <string name="left_out">Left out</string>
     <string name="left_out_amount">%1$s left out</string>
     <string name="left_out_income_amount">%1$s of income left out</string>
@@ -617,7 +616,6 @@
     <string name="search_currency">Search (USD, EUR, GBP, BTC, etc.)</string>
     <string name="pre_selected">Pre-selected</string>
     <string name="crypto">Crypto</string>
-    <string name="exchange_rate">Exchange rate</string>
     <string name="choose_color">Select a color</string>
     <string name="color_hue">Hue</string>
     <string name="color_tone">Tone</string>
@@ -748,7 +746,16 @@
     <string name="all_account_types">All</string>
     <string name="credit_card_used">%1$s used</string>
     <string name="credit_used_of_limit">%1$s of %2$s %3$s</string>
-    <string name="charged_on">Charged on</string>
+    <!-- The transaction editor's chips: a planned payment's due date, the card it's paid with and
+         when that charges it, how many tags it has, and the transfer's rate put back to the
+         market's -->
+    <string name="planned_for_date">Planned for %1$s</string>
+    <string name="card_charged_on">%1$s, charged %2$s</string>
+    <plurals name="tags_count">
+        <item quantity="one">%1$d tag</item>
+        <item quantity="other">%1$d tags</item>
+    </plurals>
+    <string name="rate_reset">Back to the market rate</string>
     <string name="charge_earlier">Charge a month earlier</string>
     <string name="charge_later">Charge a month later</string>
     <string name="purchased_on">Purchased on %1$s</string>

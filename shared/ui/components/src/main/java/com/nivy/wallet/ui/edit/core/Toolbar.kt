@@ -1,34 +1,25 @@
 package com.nivy.wallet.ui.edit.core
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import com.nivy.design.system.shapes.PillShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.sharp.CopyAll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import androidx.compose.ui.graphics.SolidColor
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import java.util.UUID
-import androidx.compose.material3.MaterialTheme
 
+/**
+ * An editor's top row: close; the type, for an expense or an income; [menu], a button of the
+ * editor's own, when it has one; delete, once the item is saved.
+ */
 @Composable
 fun Toolbar(
     type: TransactionType,
@@ -37,9 +28,8 @@ fun Toolbar(
     onDeleteTrnModal: () -> Unit,
     onChangeTransactionTypeModal: () -> Unit,
 
-    showDuplicateButton: Boolean,
     modifier: Modifier = Modifier,
-    onDuplicate: () -> Unit,
+    menu: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier,
@@ -82,31 +72,14 @@ fun Toolbar(
             }
         }
 
+        if (menu != null) {
+            menu()
+
+            // Before delete, or at the screen's edge when it's the last button.
+            Spacer(Modifier.width(if (initialTransactionId != null) 12.dp else 24.dp))
+        }
+
         if (initialTransactionId != null) {
-            if (showDuplicateButton) {
-                OutlinedIconButton(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(Color.Transparent, PillShape)
-                        .testTag("duplicate_button"),
-                    shape = PillShape,
-                    colors = IconButtonDefaults.outlinedIconButtonColors()
-                        .copy(contentColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = IconButtonDefaults.outlinedIconButtonBorder(enabled = true)
-                        .copy(width = 2.dp, brush = SolidColor(MaterialTheme.colorScheme.surfaceVariant)),
-                    onClick = onDuplicate
-                ) {
-                    Icon(
-                        modifier = Modifier.padding(6.dp),
-                        imageVector = Icons.Sharp.CopyAll,
-                        contentDescription = stringResource(R.string.duplicate),
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
-                Spacer(Modifier.width(12.dp))
-            }
-
             DeleteButton {
                 onDeleteTrnModal()
             }
