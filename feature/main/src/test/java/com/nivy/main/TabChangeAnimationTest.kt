@@ -151,7 +151,7 @@ class TabChangeAnimationTest {
         // when
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT) {
-                tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+                tray = MaterialTheme.colorScheme.surface.toArgb()
                 grey = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     SampleBottomBar(tab = changingTab())
