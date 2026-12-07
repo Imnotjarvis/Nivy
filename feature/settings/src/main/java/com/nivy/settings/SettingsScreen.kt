@@ -55,6 +55,7 @@ import com.nivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
 import com.nivy.wallet.ui.theme.modal.CurrencyModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ProgressModal
+import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
 import kotlin.math.roundToInt
 
 @ExperimentalFoundationApi
@@ -486,6 +487,7 @@ internal fun BoxWithConstraintsScope.UI(
     ChooseStartDateOfMonthModal(
         visible = chooseStartDateOfMonthVisible,
         selectedStartDateOfMonth = startDateOfMonth,
+        line = { startDayOfMonthLine(it) },
         dismiss = { chooseStartDateOfMonthVisible = false }
     ) {
         onSetStartDateOfMonth(it)

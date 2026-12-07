@@ -111,6 +111,18 @@ class TransactionDraftTest {
     }
 
     @Test
+    fun `a transaction left out of the statistics stays left out, saved again or copied`() = runTest {
+        val leftOut = expense(bank, 10_000.0, time = Instant.parse("2026-11-15T12:00:00Z"))
+            .copy(metadata = Metadata.copy(leftOut = true))
+
+        val draft = leftOut.toDraft()
+
+        draft.leftOut shouldBe true
+        draft.toDomain(mapper) shouldBe leftOut
+        draft.copy(id = UUID.randomUUID()).toDomain(mapper)?.metadata?.leftOut shouldBe true
+    }
+
+    @Test
     fun `a draft that isn't a valid transaction yet isn't saved`() = runTest {
         val now = Instant.parse("2026-11-15T12:00:00Z")
         val noAmount = TransactionDraft(bank.id.value, TransactionType.EXPENSE, amount = 0.0, dateTime = now)

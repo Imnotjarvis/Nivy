@@ -127,6 +127,31 @@ class BudgetNarrowPaparazziTest {
         }
     }
 
+    // The month picker over the sheet, the month picked a year before: the longest month names in
+    // three columns still on one line.
+    @Test
+    fun `snapshot the carry-over picker with a month picked on a narrow phone`() = pickerShot(YearMonth.of(2025, 11))
+
+    // Stepped back to last year, the first one offered, June picked on this year.
+    @Test
+    fun `snapshot the carry-over picker on an earlier year on a narrow phone`() =
+        pickerShot(YearMonth.of(2026, 6), year = 2025)
+
+    @Test
+    fun `snapshot the carry-over picker with Off picked on a narrow phone`() = pickerShot(null)
+
+    private fun pickerShot(since: YearMonth?, year: Int? = null) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+        paparazzi.snapshot {
+            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+                NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
+                    UI(state = state)
+                    CarryOverPickerOverSheet(since = since, year = year, split = split)
+                }
+            }
+        }
+    }
+
     private fun narrowPhone(height: Int) = DeviceConfig.PIXEL_6_PRO.copy(
         screenWidth = 720,
         screenHeight = height,

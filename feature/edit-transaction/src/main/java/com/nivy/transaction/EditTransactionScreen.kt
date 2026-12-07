@@ -167,12 +167,7 @@ internal fun BoxWithConstraintsScope.UI(
             onEditDescription = { open.description = true }
         )
 
-        TransactionDateTime(
-            dateTime = state.dateTime,
-            dueDateTime = state.dueDate,
-            onEditDate = { onEvent(EditTransactionViewEvent.OnChangeDate) },
-            onEditTime = { onEvent(EditTransactionViewEvent.OnChangeTime) },
-        )
+        DateAndLeftOut(state = state, onEvent = onEvent)
 
         Fold(value = state.creditCards.ifEmpty { null }, loaded = state.loaded) { cards ->
             Spacer(Modifier.height(12.dp))
@@ -290,6 +285,18 @@ private fun LoanCaption(caption: String) {
             fontWeight = FontWeight.Normal
         )
     )
+}
+
+// When it was made, unless it's a payment to come, and whether it's left out of the statistics.
+@Composable
+private fun DateAndLeftOut(state: EditTransactionViewState, onEvent: (EditTransactionViewEvent) -> Unit) {
+    TransactionDateTime(
+        dateTime = state.dateTime,
+        dueDateTime = state.dueDate,
+        onEditDate = { onEvent(EditTransactionViewEvent.OnChangeDate) },
+        onEditTime = { onEvent(EditTransactionViewEvent.OnChangeTime) },
+    )
+    LeftOutRow(state.leftOut, onLeftOutChange = { onEvent(EditTransactionViewEvent.OnLeftOutChanged(it)) })
 }
 
 /** A planned payment's due date; a tap picks another day, at noon. */

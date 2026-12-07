@@ -70,7 +70,16 @@ data class TransactionMetadata(
     val chargeShift: Int = 0,
     // The credit card an expense is paid with; null when it's paid from the account.
     val creditCard: CreditCardId? = null,
+    // Left out of the statistics: it still counts in its accounts' balances and shows in lists, but
+    // no total or chart of income, spending or moves counts it, as a large one-off would skew them.
+    val leftOut: Boolean = false,
 )
+
+/** The transactions the statistics count: all but those left out of them ([TransactionMetadata.leftOut]). */
+fun <T : Transaction> Iterable<T>.countedInStats(): List<T> = filterNot { it.metadata.leftOut }
+
+/** The transactions left out of the statistics ([TransactionMetadata.leftOut]), which still count in balances. */
+fun <T : Transaction> Iterable<T>.leftOutOfStats(): List<T> = filter { it.metadata.leftOut }
 
 fun Transaction.getFromValue(): PositiveValue = when (this) {
     is Expense -> value

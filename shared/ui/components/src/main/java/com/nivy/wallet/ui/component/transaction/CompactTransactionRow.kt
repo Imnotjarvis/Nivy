@@ -45,7 +45,7 @@ import com.nivy.wallet.utils.amountAndCode
 /**
  * A transaction in one row, like the compact account and category cards: its category's icon,
  * its title over its account, and the signed amount in income's green or expenses' red. Its tags
- * and description stay on the full card.
+ * and description stay on the full card. One left out of the statistics says so after its account.
  */
 @Composable
 fun CompactTransactionRow(
@@ -109,17 +109,24 @@ fun CompactTransactionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val accountName = account?.name?.value ?: stringResource(R.string.deleted)
-            Text(
-                text = if (transaction is Transfer) {
-                    "$accountName → ${toAccount?.name?.value ?: stringResource(R.string.deleted)}"
-                } else {
-                    accountName
-                },
-                style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val accountName = account?.name?.value ?: stringResource(R.string.deleted)
+                Text(
+                    modifier = Modifier.weight(1f, fill = false),
+                    text = if (transaction is Transfer) {
+                        "$accountName → ${toAccount?.name?.value ?: stringResource(R.string.deleted)}"
+                    } else {
+                        accountName
+                    },
+                    style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (transaction.metadata.leftOut) {
+                    Spacer(Modifier.width(8.dp))
+                    LeftOutPill()
+                }
+            }
         }
 
         Spacer(Modifier.width(8.dp))

@@ -66,6 +66,7 @@ class PieChartStatisticViewModel @Inject constructor(
     private var contentScreen: PieChartStatisticScreen? = null
     private var baseCurrency by mutableStateOf("")
     private var totalAmount by mutableDoubleStateOf(0.0)
+    private var leftOut by mutableDoubleStateOf(0.0)
     private var categoryAmounts by mutableStateOf<ImmutableList<CategoryAmount>>(persistentListOf())
     private var selectedCategory by mutableStateOf<SelectedCategory?>(null)
     private var accountIdFilterList by mutableStateOf<ImmutableList<UUID>>(persistentListOf())
@@ -111,6 +112,7 @@ class PieChartStatisticViewModel @Inject constructor(
             // is enough: the screen's is new each time it appears, and a month picked on it writes the
             // content period here once its chart is loaded.
             contentPeriod = contentPeriod?.takeIf { it == periodState.selected },
+            leftOut = leftOut,
         )
     }
 
@@ -222,6 +224,7 @@ class PieChartStatisticViewModel @Inject constructor(
 
         period = periodValue
         totalAmount = totalAmountValue
+        leftOut = pieChartData.leftOut
         categoryAmounts = categoryAmountsValue
         selectedCategory = null
         accountAmounts = pieChartData.accountAmounts

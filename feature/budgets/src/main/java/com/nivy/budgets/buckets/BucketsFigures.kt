@@ -1,9 +1,13 @@
 package com.nivy.budgets.buckets
 
 import com.nivy.data.model.primitive.ColorInt
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.MonthSplit
+import com.nivy.wallet.ui.component.LeftOutLine
+import com.nivy.wallet.ui.component.lines
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlinx.collections.immutable.ImmutableList
 
 // What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
 
@@ -192,8 +196,22 @@ internal fun investmentsNote(split: MonthSplit): InvestmentsNote {
     }
 }
 
-/** Whether "From spending money" has anything to title: what was spent, or the [budgets] that follow. */
-internal fun showsSpendingSection(split: MonthSplit, budgets: Boolean): Boolean = split.spent > 0 || budgets
+/** Whether "From spending money" has anything to title: "Where it went", or the [budgets] that follow. */
+internal fun showsSpendingSection(split: MonthSplit, budgets: Boolean): Boolean = showsWhereItWent(split) || budgets
+
+/** Whether "Where it went" shows: something was spent by choice, or left out of the statistics to say so. */
+internal fun showsWhereItWent(split: MonthSplit): Boolean =
+    split.spent > 0 || whereItWentLeftOut(split.leftOut).isNotEmpty()
+
+/** What "Where it went" says it leaves out: the spending by choice left out of the statistics. */
+internal fun whereItWentLeftOut(leftOut: LeftOut): ImmutableList<LeftOutLine> = leftOut.lines(spending = true)
+
+/**
+ * What the salary's split says it leaves out: the income left out of the statistics, while the
+ * salary is taken [fromIncome], the bills, and what was moved to investments and taken out of them.
+ */
+internal fun salaryLeftOut(leftOut: LeftOut, fromIncome: Boolean): ImmutableList<LeftOutLine> =
+    leftOut.lines(income = fromIncome, bills = true, invested = true, withdrawn = true)
 
 /**
  * A row of "Where it went": a category's [name], null for none, and its [color]; or the [rest] of

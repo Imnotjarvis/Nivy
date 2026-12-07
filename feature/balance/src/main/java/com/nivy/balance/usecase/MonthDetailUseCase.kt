@@ -28,8 +28,10 @@ import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
 import com.nivy.data.model.expensesIn
 import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.leftOutOfStats
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
@@ -38,6 +40,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -48,6 +51,7 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
@@ -113,10 +117,19 @@ class MonthDetailUseCase @Inject constructor(
                 // What the detail looks back on, read once: the months before the period, to its end.
                 paid = PaidTransactions(inBalance, lookBackFrom(period, startDayOfMonth, range), range.to()),
             )
-            val paid = month.paid.between(range.from(), upToNow)
+            // Those left out of the statistics count in the balances only: the detail says what they were.
+            val paidAll = month.paid.between(range.from(), upToNow)
+            val paid = paidAll.countedInStats()
             val spends = month.purchases(paid)
             val income = paid.filterIsInstance<Income>().sumOf { rates.inBase(it.value) }
             val outgoing = paid.filterIsInstance<Expense>().sumOf { rates.inBase(it.value) }
+            // As the spending and the income count them: a loan's money is no purchase, but it came in.
+            val leftOut = paidAll.leftOutOfStats().let { left ->
+                LeftOut(
+                    spending = month.leftOutPurchases(left).sumOf { it.amount },
+                    income = left.filterIsInstance<Income>().sumOf { rates.inBase(it.value) },
+                )
+            }
 
             // What's due from the current month's start, overdue too, as the balance after planned
             // payments counts it.
@@ -164,7 +177,7 @@ class MonthDetailUseCase @Inject constructor(
                     BudgetMonth(
                         name = budget.name.value,
                         limit = budget.amount.value,
-                        spent = budget.expensesIn(inMonth).sumOf { rates.inBase(it.value) },
+                        spent = budget.expensesIn(inMonth).countedInStats().sumOf { rates.inBase(it.value) },
                     )
                 }.toImmutableList(),
                 comingUp = ahead.take(ComingUpListed).map { month.upcoming(it) }.toImmutableList(),
@@ -201,6 +214,7 @@ class MonthDetailUseCase @Inject constructor(
                 runway = runway(holdings.netWorth, month.monthlySpending()),
                 outlook = outlook,
                 unusual = unusual,
+                leftOut = leftOut,
             )
         }
 
@@ -385,7 +399,8 @@ class MonthDetailUseCase @Inject constructor(
                 -back.toLong(),
                 year
             ).toRange(startDayOfMonth, timeConverter, timeProvider)
-            paid.between(range.from(), range.to()).filterIsInstance<Expense>().sumOf { rates.inBase(it.value) }
+            paid.between(range.from(), range.to()).countedInStats().filterIsInstance<Expense>()
+                .sumOf { rates.inBase(it.value) }
         }
     }
 
@@ -425,6 +440,11 @@ class MonthDetailUseCase @Inject constructor(
     // The purchases among the [transactions], as flows in the base currency.
     private suspend fun Month.purchases(transactions: List<Transaction>): List<Flow> =
         transactions.mapNotNull { it.toFlow(rates, timeConverter, names.categories, names.accounts) }
+            .filter { it.purchase }
+
+    // The purchases the [transactions] left out of the statistics would have been, as [purchases] counts them.
+    private suspend fun Month.leftOutPurchases(transactions: List<Transaction>): List<Flow> =
+        transactions.mapNotNull { it.leftOutFlow(rates, timeConverter, names.categories, names.accounts) }
             .filter { it.purchase }
 
     /**

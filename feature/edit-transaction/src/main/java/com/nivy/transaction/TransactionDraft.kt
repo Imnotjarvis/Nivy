@@ -33,6 +33,8 @@ internal data class TransactionDraft(
     val loanRecordId: UUID? = null,
     val chargeShift: Int = 0,
     val creditCardId: UUID? = null,
+    // Left out of the statistics: kept as it was, so that saving the transaction again keeps it so.
+    val leftOut: Boolean = false,
     val id: UUID = UUID.randomUUID(),
 )
 
@@ -54,6 +56,7 @@ internal fun Transaction.toDraft(): TransactionDraft = TransactionDraft(
     loanRecordId = metadata.loanRecordId,
     chargeShift = metadata.chargeShift,
     creditCardId = metadata.creditCard?.value,
+    leftOut = metadata.leftOut,
     id = id.value,
 )
 
@@ -76,6 +79,7 @@ internal suspend fun TransactionDraft.toDomain(mapper: TransactionMapper): Trans
         loanRecordId = loanRecordId,
         chargeShift = chargeShift,
         creditCardId = creditCardId,
+        leftOut = leftOut,
         id = id,
     )
     return with(mapper) { entity.toDomain() }.getOrNull()

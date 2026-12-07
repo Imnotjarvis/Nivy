@@ -181,6 +181,37 @@ class LoanTransactionsUseCaseTest {
     }
 
     @Test
+    fun `editing a loan keeps its transaction left out of the statistics`() = runTest {
+        // given
+        coEvery { transactionRepository.findLoanTransaction(BorrowedLoan.id.value) } returns Income(
+            id = TransactionId(UUID.randomUUID()),
+            title = BorrowedLoan.name,
+            description = null,
+            category = LoansCategory.id,
+            time = Now,
+            settled = true,
+            metadata = TransactionMetadata(
+                recurringRuleId = null,
+                paidForDateTime = null,
+                loanId = BorrowedLoan.id.value,
+                loanRecordId = null,
+                purchaseDateTime = null,
+                leftOut = true,
+            ),
+            value = PositiveValue(BorrowedLoan.amount, Bgn),
+            account = BgnAccount.id,
+        )
+
+        // when: it's renamed
+        useCase.syncLoanTransaction(BorrowedLoan.copy(name = NotBlankTrimmedString.unsafe("Car, half")), create = true)
+
+        // then
+        val saved = slot<Transaction>()
+        coVerify { transactionRepository.save(capture(saved)) }
+        saved.captured.metadata.leftOut shouldBe true
+    }
+
+    @Test
     fun `not creating deletes the existing loan transaction`() = runTest {
         // given
         val existing = mockk<Transaction>(relaxed = true)

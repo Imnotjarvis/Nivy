@@ -39,6 +39,9 @@ import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.ui.component.LeftOutNote
+import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import androidx.compose.material3.MaterialTheme
@@ -163,6 +166,15 @@ internal fun BoxWithConstraintsScope.UI(
                     .alpha(percentExpanded),
                 currency = state.baseCurrency,
                 balance = month.shown.totalAmount,
+            )
+
+            // What the total leaves out of the statistics, with the month it's of.
+            LeftOutNote(
+                lines = LeftOut(spending = month.shown.leftOut).lines(spending = true),
+                currency = state.baseCurrency,
+                modifier = month.modifier
+                    .padding(start = 24.dp, end = 8.dp)
+                    .alpha(percentExpanded),
             )
         }
 

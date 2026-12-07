@@ -52,6 +52,10 @@ object BalanceCases {
         // Not in the range asked: planned, and dated after its end.
         expense(Bank.id, 500.0, day = 9).copy(dateTime = null, dueDate = day(9)),
         expense(Bank.id, 60.0, day = 40),
+        // Left out of the statistics, still in the balances.
+        expense(Bank.id, 10_000.0, day = 50).copy(leftOut = true),
+        income(Bank.id, 9_000.0, day = 51).copy(leftOut = true),
+        transfer(Bank.id, 400.0, to = Cash.id, day = 52).copy(leftOut = true),
     )
 
     /** When the first of [transactions] with a date was made: the planned one has none. */
@@ -72,6 +76,8 @@ object BalanceCases {
         Case("Card: 180 + 5", Card.id, day(0), day(31), 185.0),
         Case("Bank on the 3rd and the 4th: its two transfers out", Bank.id, day(3), day(4), -500.0),
         Case("Bank when its card charges the transfer to Cash", Bank.id, day(32), day(36), -120.0),
+        Case("Bank, left out of the statistics: - 10,000 + 9,000 - 400", Bank.id, day(50), day(52), -1_400.0),
+        Case("Cash, a transfer left out of the statistics: + 400", Cash.id, day(50), day(52), 400.0),
         Case("an account without transactions", UUID.randomUUID(), day(0), day(31), 0.0),
     )
 

@@ -8,6 +8,7 @@ import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
 import com.nivy.data.repository.TransactionRepository
@@ -17,14 +18,32 @@ import java.time.Instant
 
 /**
  * This transaction as a flow, in the base currency; null for a transfer, which stays within the
- * wallet, and for an amount without a rate to the base currency, which is left out rather than
- * counted as one of nothing.
+ * wallet, for one left out of the statistics, which no figure counts, and for an amount without a
+ * rate to the base currency, which is left out rather than counted as one of nothing.
  */
 suspend fun Transaction.toFlow(
     rates: BaseCurrencyRates,
     timeConverter: TimeConverter,
     categories: Map<CategoryId, Category>,
     accounts: Map<AccountId, Account> = emptyMap(),
+): Flow? = if (metadata.leftOut) null else asFlow(rates, timeConverter, categories, accounts)
+
+/**
+ * The flow this transaction left out of the statistics would have been, as [toFlow] would count it
+ * otherwise: what a figure says it left out. Null for any other transaction, and as [toFlow] has it.
+ */
+suspend fun Transaction.leftOutFlow(
+    rates: BaseCurrencyRates,
+    timeConverter: TimeConverter,
+    categories: Map<CategoryId, Category>,
+    accounts: Map<AccountId, Account> = emptyMap(),
+): Flow? = if (metadata.leftOut) asFlow(rates, timeConverter, categories, accounts) else null
+
+private suspend fun Transaction.asFlow(
+    rates: BaseCurrencyRates,
+    timeConverter: TimeConverter,
+    categories: Map<CategoryId, Category>,
+    accounts: Map<AccountId, Account>,
 ): Flow? {
     if (this is Transfer) return null
     val income = this is Income
@@ -46,7 +65,7 @@ suspend fun Transaction.toFlow(
 
 /**
  * The transactions the stats screens count, from [from] to [to]: the paid ones, out of or into one
- * of the [accounts], which are those in the balance.
+ * of the [accounts], which are those in the balance; none left out of the statistics.
  */
 suspend fun TransactionRepository.paidBetween(from: Instant, to: Instant, accounts: Set<AccountId>): List<Transaction> =
-    findAllBetween(from, to).filter { it.settled && it.getFromAccount() in accounts }
+    findAllBetween(from, to).filter { it.settled && it.getFromAccount() in accounts }.countedInStats()

@@ -53,6 +53,8 @@ data class EditTransactionViewState(
     val customExchangeRateState: CustomExchangeRateState,
     val tags: ImmutableList<Tag>,
     val transactionAssociatedTags: ImmutableList<TagId>,
+    // Left out of the statistics: still counted in the balance.
+    val leftOut: Boolean,
     // This opening's transaction is read and shown whole: before, the editor shows what's left of the
     // last one, filling in as this one is read.
     val loaded: Boolean,
@@ -81,6 +83,7 @@ sealed interface EditTransactionViewEvent {
     data class CreateAccount(val data: CreateAccountData) : EditTransactionViewEvent
     data class Save(val closeScreen: Boolean) : EditTransactionViewEvent
     data class UpdateExchangeRate(val exRate: Double?) : EditTransactionViewEvent
+    data class OnLeftOutChanged(val leftOut: Boolean) : EditTransactionViewEvent
 
     sealed interface TagEvent : EditTransactionViewEvent {
         data class SaveTag(val name: String) : TagEvent

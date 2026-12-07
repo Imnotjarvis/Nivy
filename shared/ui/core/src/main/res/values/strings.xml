@@ -115,6 +115,16 @@
     <string name="confirm_account_change_description">Note: You are attempting to change the account associated with the loan to an account in a different currency.\nAll loan records will be recalculated based on today’s exchange rates.</string>
     <string name="confirm">Confirm</string>
     <string name="created_on">Created on</string>
+    <!-- A transaction left out of the statistics: still in the balance, marked in the lists, and
+         what's left out said under the statistics it would be in -->
+    <string name="leave_out_of_statistics">Leave out of statistics</string>
+    <string name="leave_out_of_statistics_description">Still counts in the balance</string>
+    <string name="left_out">Left out</string>
+    <string name="left_out_amount">%1$s left out</string>
+    <string name="left_out_income_amount">%1$s of income left out</string>
+    <string name="left_out_bills_amount">%1$s of bills left out</string>
+    <string name="left_out_invested_amount">%1$s moved to investments left out</string>
+    <string name="left_out_withdrawn_amount">%1$s taken out of investments left out</string>
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
     <string name="search_transactions">Search transactions…</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
@@ -247,6 +257,9 @@
     <string name="buckets_carry_over">Carry over</string>
     <string name="buckets_carry_over_note">What a month doesn\'t spend goes to the next, from the month picked</string>
     <string name="buckets_carry_off">Off</string>
+    <string name="buckets_carry_over_from">Carry over from</string>
+    <string name="buckets_carry_year_earlier">A year earlier</string>
+    <string name="buckets_carry_year_later">A year later</string>
     <string name="buckets_not_spent_in">%1$s not spent in\u00A0%2$s</string>
     <string name="buckets_over_in">%1$s over in\u00A0%2$s</string>
     <string name="buckets_to_spend_in_all">%1$s to spend in all</string>
@@ -627,7 +640,10 @@
     <string name="or_all_time">or all time</string>
     <string name="unselect_all_time">Unselect all time</string>
     <string name="select_all_time">Select all time</string>
-    <string name="choose_start_date_of_month">Select start date of month</string>
+    <string name="start_day_of_month">Start day of the month</string>
+    <string name="start_day_calendar_months">Months are calendar months</string>
+    <string name="start_day_from_to">Months run from the %1$s to the %2$s</string>
+    <string name="start_day_from_or_last">Months start on the %1$s, or on a shorter month\'s last day</string>
     <string name="supports_crypto">supports crypto</string>
     <string name="delete">Delete</string>
     <string name="save">Save</string>

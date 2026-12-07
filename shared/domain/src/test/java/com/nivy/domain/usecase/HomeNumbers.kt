@@ -136,13 +136,31 @@ internal class HomeNumbers {
         ratesDao.save(ExchangeRateEntity(baseCurrency = Euros, currency = currency, rate = perEuro))
     }
 
-    suspend fun income(account: Account, amount: Double, on: Instant = Nov3, category: UUID? = null) =
-        save(account, TransactionType.INCOME, amount, on, category)
+    // [leftOut]: left out of the statistics, still in the balances.
+    suspend fun income(
+        account: Account,
+        amount: Double,
+        on: Instant = Nov3,
+        category: UUID? = null,
+        leftOut: Boolean = false,
+    ) = save(account, TransactionType.INCOME, amount, on, category, leftOut)
 
-    suspend fun expense(account: Account, amount: Double, on: Instant = Nov3, category: UUID? = null) =
-        save(account, TransactionType.EXPENSE, amount, on, category)
+    suspend fun expense(
+        account: Account,
+        amount: Double,
+        on: Instant = Nov3,
+        category: UUID? = null,
+        leftOut: Boolean = false,
+    ) = save(account, TransactionType.EXPENSE, amount, on, category, leftOut)
 
-    suspend fun transfer(from: Account, to: Account, amount: Double, toAmount: Double = amount, on: Instant = Nov3) {
+    suspend fun transfer(
+        from: Account,
+        to: Account,
+        amount: Double,
+        toAmount: Double = amount,
+        on: Instant = Nov3,
+        leftOut: Boolean = false,
+    ) {
         transactionDao.save(
             TransactionEntity(
                 accountId = from.id.value,
@@ -151,14 +169,27 @@ internal class HomeNumbers {
                 toAccountId = to.id.value,
                 toAmount = toAmount,
                 dateTime = on,
+                leftOut = leftOut,
             )
         )
     }
 
     /** A planned income or expense, due on [due] and not paid. */
-    suspend fun planned(account: Account, type: TransactionType, amount: Double, due: Instant) {
+    suspend fun planned(
+        account: Account,
+        type: TransactionType,
+        amount: Double,
+        due: Instant,
+        leftOut: Boolean = false,
+    ) {
         transactionDao.save(
-            TransactionEntity(accountId = account.id.value, type = type, amount = amount, dueDate = due)
+            TransactionEntity(
+                accountId = account.id.value,
+                type = type,
+                amount = amount,
+                dueDate = due,
+                leftOut = leftOut,
+            )
         )
     }
 
@@ -169,6 +200,7 @@ internal class HomeNumbers {
         amount: Double,
         on: Instant,
         category: UUID?,
+        leftOut: Boolean,
     ): UUID {
         val entity = TransactionEntity(
             accountId = account.id.value,
@@ -176,6 +208,7 @@ internal class HomeNumbers {
             amount = amount,
             dateTime = on,
             categoryId = category,
+            leftOut = leftOut,
         )
         transactionDao.save(entity)
         return entity.id

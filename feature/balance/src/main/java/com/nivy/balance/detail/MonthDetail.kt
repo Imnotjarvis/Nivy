@@ -6,6 +6,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import kotlinx.collections.immutable.ImmutableList
@@ -56,6 +57,10 @@ data class MonthDetail(
     val outlook: MonthOutlook? = null,
     // What stands out in the month so far.
     val unusual: Unusual? = null,
+    // What the period's paid transactions left out of the statistics would have counted as its income
+    // and its spending, out of and into the accounts in the balance: no figure here counts them, but
+    // the balances do.
+    val leftOut: LeftOut = LeftOut(),
 ) {
     /** The point today is in, when it's one of [days]. */
     val todayPoint: Int? get() = today?.let { day -> points.indexOfLast { it <= day } }?.takeIf { it >= 0 }

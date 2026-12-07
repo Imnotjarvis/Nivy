@@ -16,6 +16,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -204,6 +205,22 @@ class TrendsUseCaseTest {
     }
 
     @Test
+    fun `transactions left out of the statistics are neither income nor expenses, and the net worth is the same`() =
+        runTest {
+            // given
+            val without = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
+            transactions += expense(bank, 10_000.0, "2026-10-21T10:00:00Z").leftOut()
+            transactions += income(bank, 10_000.0, "2026-11-07T10:00:00Z").leftOut()
+            transactions += transfer(bank, savings, 3_000.0, "2026-11-08T10:00:00Z").leftOut()
+
+            // when
+            val trends = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
+
+            // then
+            trends shouldBe without
+        }
+
+    @Test
     fun `transfers aren't income or expenses, and planned payments don't count until paid`() = runTest {
         // when
         val months = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur).months
@@ -290,6 +307,8 @@ class TrendsUseCaseTest {
         toAccount = to.id,
         toValue = eur(amount),
     )
+
+    private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
     private fun eur(amount: Double) = PositiveValue(PositiveDouble.unsafe(amount), Eur)
 

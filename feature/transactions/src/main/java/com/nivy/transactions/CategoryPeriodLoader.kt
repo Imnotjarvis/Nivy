@@ -283,13 +283,13 @@ class CategoryPeriodLoader @Inject constructor(
      */
     private suspend fun CategoryLoadState.loadDue(category: Category, range: FromToTimeRange, accounts: Set<UUID>) {
         val upcomingList = ioThread { categoryLogic.upcomingByCategory(category, range, accounts) }
-        upcomingIncome.doubleValue = categoryLogic.calculateCategoryIncome(upcomingList.filterIsInstance<Income>())
-        upcomingExpenses.doubleValue = categoryLogic.calculateCategoryExpenses(upcomingList.filterIsInstance<Expense>())
+        upcomingIncome.doubleValue = categoryLogic.dueTotal(upcomingList.filterIsInstance<Income>())
+        upcomingExpenses.doubleValue = categoryLogic.dueTotal(upcomingList.filterIsInstance<Expense>())
         upcoming.value = upcomingList.toImmutableList()
 
         val overdueList = ioThread { categoryLogic.overdueByCategory(category, range, accounts) }
-        overdueIncome.doubleValue = categoryLogic.calculateCategoryIncome(overdueList.filterIsInstance<Income>())
-        overdueExpenses.doubleValue = categoryLogic.calculateCategoryExpenses(overdueList.filterIsInstance<Expense>())
+        overdueIncome.doubleValue = categoryLogic.dueTotal(overdueList.filterIsInstance<Income>())
+        overdueExpenses.doubleValue = categoryLogic.dueTotal(overdueList.filterIsInstance<Expense>())
         overdue.value = overdueList.toImmutableList()
     }
 }

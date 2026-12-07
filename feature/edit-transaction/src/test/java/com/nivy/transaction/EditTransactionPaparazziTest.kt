@@ -33,7 +33,10 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** The transaction editor as it opens an existing transaction, and with its category and tag dialogs. */
+/**
+ * The transaction editor as it opens an existing transaction, one of them left out of the statistics,
+ * and with its category and tag dialogs.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class EditTransactionPaparazziTest(
@@ -53,6 +56,18 @@ class EditTransactionPaparazziTest(
             category = Groceries,
             description = "Weekly shop",
             associatedTags = persistentListOf(Holiday.id),
+        )
+    }
+
+    @Test
+    fun `snapshot an expense left out of the statistics`() = shot {
+        Editor(
+            type = TransactionType.EXPENSE,
+            title = "Flat deposit",
+            amount = 10_000.0,
+            category = Rent,
+            description = "Paid back when we move out",
+            leftOut = true,
         )
     }
 
@@ -158,6 +173,7 @@ private fun BoxWithConstraintsScope.Editor(
     associatedTags: ImmutableList<TagId> = persistentListOf(),
     toAccount: Account? = null,
     exchangeRate: CustomExchangeRateState = CustomExchangeRateState(),
+    leftOut: Boolean = false,
 ) {
     UI(
         // An existing transaction: a new one opens the amount panel at once.
@@ -190,6 +206,7 @@ private fun BoxWithConstraintsScope.Editor(
             customExchangeRateState = exchangeRate,
             tags = Tags,
             transactionAssociatedTags = associatedTags,
+            leftOut = leftOut,
             loaded = true,
         ),
         onEvent = {},

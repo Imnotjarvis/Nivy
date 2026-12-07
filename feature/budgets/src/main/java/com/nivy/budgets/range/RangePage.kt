@@ -19,10 +19,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.PairRow
+import com.nivy.budgets.buckets.PanelLeftOut
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.WhereItWentRows
 import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.bucketName
+import com.nivy.budgets.buckets.salaryLeftOut
+import com.nivy.budgets.buckets.whereItWentLeftOut
 import com.nivy.data.model.Budget
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
@@ -63,6 +66,9 @@ internal fun ColumnScope.RangeSections(
 ) {
     val labels = partLabels(range)
     val spent = whereItWent(range)
+    val spentLeftOut = whereItWentLeftOut(range.leftOut)
+    // Everything spent may have been left out of the statistics: the panel then only says so.
+    val showsSpent = spent.isNotEmpty() || spentLeftOut.isNotEmpty()
     if (salaryFromIncome || range.parts.any { it.salary > 0 }) {
         SpendingMoneyPanel(range, currency, labels)
         Spacer(Modifier.height(16.dp))
@@ -72,15 +78,15 @@ internal fun ColumnScope.RangeSections(
             SoFarPanel(it, range, currency, labels)
             Spacer(Modifier.height(16.dp))
         }
-        SalaryWentPanel(range, currency, labels)
-        if (spent.isNotEmpty() || range.budgets.isNotEmpty()) {
+        SalaryWentPanel(range, currency, labels, salaryFromIncome)
+        if (showsSpent || range.budgets.isNotEmpty()) {
             GroupTitle(stringResource(R.string.buckets_from_spending_money))
         }
     } else {
         SetUpBucketsPanel(onSetUp = onSetUp)
         Spacer(Modifier.height(16.dp))
     }
-    if (spent.isNotEmpty()) {
+    if (showsSpent) {
         ChartPanel(
             title = stringResource(R.string.buckets_where_it_went),
             legend = {
@@ -89,11 +95,12 @@ internal fun ColumnScope.RangeSections(
                 )
             },
         ) {
-            WhereItWentRows(spent, currency)
+            if (spent.isNotEmpty()) WhereItWentRows(spent, currency)
+            PanelLeftOut(spentLeftOut, currency, top = if (spent.isNotEmpty()) 16.dp else 0.dp)
         }
     }
     if (range.budgets.isNotEmpty()) {
-        if (spent.isNotEmpty()) Spacer(Modifier.height(16.dp))
+        if (showsSpent) Spacer(Modifier.height(16.dp))
         BudgetsPanel(range, currency, labels, onBudget)
     }
 }
@@ -262,10 +269,11 @@ private fun partName(part: RangePart, step: ChartStep, spansYears: Boolean): Str
  * Where the salary went: a bar a part, its salary as the track, with the buckets stacked on it in
  * the order they come out of it, the salary's line dashed across; then a row a bucket, and what no
  * bucket took and wasn't spent, with what of it the parts not over yet have; or, in red, how far the
- * spending went over the salary.
+ * spending went over the salary. Under them what was left out of the statistics: the income while
+ * the salary is taken from it ([salaryFromIncome]), and what was moved to investments.
  */
 @Composable
-private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLabels) {
+private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLabels, salaryFromIncome: Boolean) {
     val parts = range.parts
     val notSpent = notSpent(range)
     val over = notSpent.amount < 0
@@ -298,6 +306,7 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
             // The longer note, with an amount in the thousands, takes two lines rather than being cut.
             noteLines = 2,
         )
+        PanelLeftOut(salaryLeftOut(range.leftOut, salaryFromIncome), currency)
     }
 }
 

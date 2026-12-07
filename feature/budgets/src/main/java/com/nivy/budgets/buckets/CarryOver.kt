@@ -11,16 +11,35 @@ import java.time.YearMonth
 // it, worked out apart from how they're drawn.
 
 /**
- * The months the sheet offers to carry over from, the latest first, beside Off: from the [running]
- * one back to the first recorded month, [firstMonth], two years back at most, the running one alone
- * without one; and the month picked, [since], when it's outside them, so that it's there to see.
+ * The months the buckets' sheet's picker offers to carry over from, [first] to [last], and the month
+ * [picked], when one is, pickable wherever it is so that it's there to see and keep.
  */
-internal fun carryMonths(running: YearMonth, since: YearMonth?, firstMonth: YearMonth?): List<YearMonth> {
-    val earliest = maxOf(running.minusMonths(MonthsBack), minOf(firstMonth ?: running, running))
-    val first = minOf(earliest, since ?: running)
-    val last = maxOf(running, since ?: running)
-    return generateSequence(last) { it.minusMonths(1) }.takeWhile { it >= first }.toList()
+internal data class CarryChoices(val first: YearMonth, val last: YearMonth, val picked: YearMonth?) {
+    /** The years the picker steps through: those of the months offered, and the picked one's. */
+    val years: IntRange
+        get() = minOf(first, picked ?: first).year..maxOf(last, picked ?: last).year
+
+    /**
+     * The year the picker opens on: that of the month picked [now], on the sheet before it's saved,
+     * or the running one's while it's off.
+     */
+    fun openYear(now: YearMonth?): Int = (now ?: last).year
+
+    /** Whether [month] can be picked: one of those offered, or the one picked. */
+    fun canPick(month: YearMonth): Boolean = month in first..last || month == picked
 }
+
+/**
+ * The months to carry over from: from the first recorded month, [firstMonth], two years back at most,
+ * to the [running] one, the running one alone without a first month, or one after it; and [since],
+ * the month picked, wherever it is.
+ */
+internal fun carryChoices(running: YearMonth, since: YearMonth?, firstMonth: YearMonth?): CarryChoices =
+    CarryChoices(
+        first = maxOf(running.minusMonths(MonthsBack), minOf(firstMonth ?: running, running)),
+        last = running,
+        picked = since,
+    )
 
 /** The month a period is, as the Budget tab names its months; none for a period that isn't one. */
 internal fun TimePeriod.yearMonth(): YearMonth? =

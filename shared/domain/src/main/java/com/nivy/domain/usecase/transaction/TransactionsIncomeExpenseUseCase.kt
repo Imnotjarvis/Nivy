@@ -6,6 +6,8 @@ import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
+import com.nivy.data.model.leftOutOfStats
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -19,9 +21,28 @@ class TransactionsIncomeExpenseUseCase @Inject constructor(
 ) {
     /**
      * The [transactions]' income and expenses in the [baseCurrency], and what their transfers
-     * brought into the [accounts] and took out of them.
+     * brought into the [accounts] and took out of them: those left out of the statistics left out,
+     * unless [countLeftOut], as what's due counts them, every one of them reaching the balance.
      */
     suspend fun incomeExpense(
+        transactions: List<Transaction>,
+        baseCurrency: String,
+        accounts: List<Account>,
+        countLeftOut: Boolean = false,
+    ): IncomeExpenseTransferPair =
+        sums(if (countLeftOut) transactions else transactions.countedInStats(), baseCurrency, accounts)
+
+    /**
+     * What [incomeExpense] leaves out of the [transactions]: those left out of the statistics, as it
+     * would count them otherwise.
+     */
+    suspend fun leftOut(
+        transactions: List<Transaction>,
+        baseCurrency: String,
+        accounts: List<Account>,
+    ): IncomeExpenseTransferPair = sums(transactions.leftOutOfStats(), baseCurrency, accounts)
+
+    private suspend fun sums(
         transactions: List<Transaction>,
         baseCurrency: String,
         accounts: List<Account>,

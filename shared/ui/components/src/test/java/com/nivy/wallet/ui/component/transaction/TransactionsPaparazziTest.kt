@@ -27,6 +27,7 @@ import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewCategory
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -137,6 +138,64 @@ class TransactionsPaparazziTest(
         }
     }
 
+    @Test
+    fun `snapshot a paid expense and a transfer left out of the statistics`() {
+        val dark = theme == PaparazziTheme.Dark
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
+                LazyColumn {
+                    transactions(
+                        baseData = AppBaseData("EUR", persistentListOf(Bank, Savings), persistentListOf(Housing)),
+                        upcoming = null,
+                        overdue = null,
+                        history = persistentListOf(
+                            // The day's totals leave them out.
+                            TransactionHistoryDateDivider(
+                                date = LocalDate.of(2026, 11, 3),
+                                income = 0.0,
+                                expenses = 0.0,
+                            ),
+                            TransactionHistoryEntry(transaction = deposit, tags = persistentListOf()),
+                            TransactionHistoryEntry(transaction = toSavings, tags = persistentListOf()),
+                        ),
+                        emptyStateTitle = "",
+                        emptyStateText = "",
+                        shouldShowAccountSpecificColorInTransactions = false,
+                        onPayOrGet = {},
+                        setUpcomingExpanded = {},
+                        setOverdueExpanded = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private val deposit = Expense(
+        id = TransactionId(UUID(0, 5)),
+        title = NotBlankTrimmedString.unsafe("Deposit for the flat"),
+        description = null,
+        category = Housing.id,
+        time = Instant.parse("2026-11-03T17:30:00Z"),
+        settled = true,
+        metadata = NoMetadata.copy(leftOut = true),
+        value = eur(10_000.0),
+        account = Bank.id,
+    )
+
+    private val toSavings = Transfer(
+        id = TransactionId(UUID(0, 6)),
+        title = NotBlankTrimmedString.unsafe("Savings"),
+        description = null,
+        category = null,
+        time = Instant.parse("2026-11-03T09:00:00Z"),
+        settled = true,
+        metadata = NoMetadata.copy(leftOut = true),
+        fromAccount = Bank.id,
+        fromValue = eur(500.0),
+        toAccount = Savings.id,
+        toValue = eur(500.0),
+    )
+
     // To a dollar account deleted since, so the list has no account by its id.
     private val toDeletedAccount = Transfer(
         id = TransactionId(UUID(0, 4)),
@@ -209,6 +268,8 @@ class TransactionsPaparazziTest(
         val Bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(0, 10))
         val Savings =
             previewAccount("Savings", color = Palette.Green, icon = "safe", currency = "EUR", id = UUID(0, 12))
+
+        val Housing = previewCategory("Housing", Palette.Orange, "house", id = UUID(0, 30))
 
         val Holiday = Tag(
             id = TagId(UUID(0, 20)),

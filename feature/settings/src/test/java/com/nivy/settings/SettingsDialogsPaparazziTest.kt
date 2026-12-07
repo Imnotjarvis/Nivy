@@ -15,12 +15,15 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
+import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
 
 /**
  * The settings' option dialogs, each with an option chosen: in light and dark, in both color modes.
+ * The start day of the month's wheel on the 25th, and at its two ends.
  * Without the system bars, which would be drawn over a dialog's row of buttons.
  */
 @RunWith(TestParameterInjector::class)
@@ -96,6 +99,28 @@ class SettingsDialogsPaparazziTest(
         } finally {
             AppBottomBar.style = BottomBarStyle.PILL
         }
+    }
+
+    // Months from the 25th: the wheel with two days each side of it.
+    @Test
+    fun `snapshot the start day of the month dialog`() = startDayShot(25)
+
+    // The 1st, the wheel's top end: nothing above it, calendar months.
+    @Test
+    fun `snapshot the start day of the month dialog on the 1st`() = startDayShot(1)
+
+    // The 31st, the wheel's bottom end: nothing under it, a shorter month starting on its last day.
+    @Test
+    fun `snapshot the start day of the month dialog on the 31st`() = startDayShot(31)
+
+    private fun startDayShot(day: Int) = shot {
+        ChooseStartDateOfMonthModal(
+            visible = true,
+            selectedStartDateOfMonth = day,
+            line = { startDayOfMonthLine(it) },
+            dismiss = {},
+            onStartDateOfMonthSelected = {},
+        )
     }
 
     // The date format dialog shows today's date: on a stopped clock, one that stays the same.

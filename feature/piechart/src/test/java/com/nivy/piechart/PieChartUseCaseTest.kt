@@ -6,10 +6,12 @@ import com.nivy.base.resource.ResourceProvider
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.copy
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
+import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.piechart.usecase.PieChartUseCase
@@ -39,6 +41,7 @@ class PieChartUseCaseTest {
         transactionsInRangeUseCase = trnsInRange,
         transactionsIncomeExpenseUseCase = mockk<TransactionsIncomeExpenseUseCase> {
             coEvery { incomeExpense(any(), any(), any()) } returns IncomeExpenseTransferPair.zero()
+            coEvery { leftOut(any(), any(), any()) } returns IncomeExpenseTransferPair.zero()
         },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
         categoryIncomeExpenseUseCase = mockk<CategoryIncomeExpenseUseCase> {
@@ -80,6 +83,50 @@ class PieChartUseCaseTest {
         output.accountAmounts.map { it.account to it.amount } shouldBe listOf(Bank to 500.0)
     }
 
+    @Test
+    fun `left out of the statistics, a transaction is in no slice and no total, and the chart says how much`() =
+        runBlocking<Unit> {
+            // given: with transfers as income and expenses, one of each kind counted and one left out
+            val incomeExpense = TransactionsIncomeExpenseUseCase(mockk<ExchangeUseCase>(), TestDispatchersProvider)
+            val useCase = PieChartUseCase(
+                accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank, Card) },
+                transactionsInRangeUseCase = trnsInRange,
+                transactionsIncomeExpenseUseCase = incomeExpense,
+                categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
+                categoryIncomeExpenseUseCase = CategoryIncomeExpenseUseCase(incomeExpense, TestDispatchersProvider),
+                resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Account transfers" },
+                dispatchers = TestDispatchersProvider,
+            )
+            val transactions = listOf(
+                previewTransaction(TransactionType.EXPENSE, Bank, 30.0),
+                previewTransaction(TransactionType.EXPENSE, Bank, 10_000.0).leftOut(),
+                previewTransaction(TransactionType.INCOME, Bank, 500.0),
+                previewTransaction(TransactionType.INCOME, Bank, 9_000.0).leftOut(),
+                previewTransaction(TransactionType.TRANSFER, Bank, 100.0, toAccount = Card),
+                previewTransaction(TransactionType.TRANSFER, Bank, 700.0, toAccount = Card).leftOut(),
+            )
+            suspend fun chart(type: TransactionType) = useCase.pieChart(
+                baseCurrency = "EUR",
+                range = FromToTimeRange(from = Instant.EPOCH, to = Instant.EPOCH),
+                type = type,
+                accountIdFilterList = listOf(Bank.id.value, Card.id.value),
+                treatTransferAsIncExp = true,
+                existingTransactions = transactions,
+            )
+
+            // when
+            val expenses = chart(TransactionType.EXPENSE)
+            val income = chart(TransactionType.INCOME)
+
+            // then
+            expenses.totalAmount shouldBe 130.0
+            expenses.categoryAmounts.map { it.amount } shouldBe listOf(100.0, 30.0)
+            expenses.accountAmounts.map { it.account to it.amount } shouldBe listOf(Bank to 30.0)
+            expenses.leftOut shouldBe 10_700.0
+            income.totalAmount shouldBe 600.0
+            income.leftOut shouldBe 9_700.0
+        }
+
     // The month: two expenses from the bank, one from the card, a transfer between them, a salary
     // into the bank, and nothing in cash.
     private suspend fun byAccount(type: TransactionType) = PieChartUseCase(
@@ -96,6 +143,7 @@ class PieChartUseCaseTest {
                     transferExpense = BigDecimal.ZERO,
                 )
             }
+            coEvery { leftOut(any(), any(), any()) } returns IncomeExpenseTransferPair.zero()
         },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
         categoryIncomeExpenseUseCase = mockk<CategoryIncomeExpenseUseCase> {
@@ -126,6 +174,8 @@ class PieChartUseCaseTest {
         existingTransactions = emptyList(),
         onlyExisting = onlyExisting,
     )
+
+    private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
     private companion object {
         val Bank = previewAccount("Bank", color = Palette.Blue, currency = "EUR", id = UUID(1L, 1L))

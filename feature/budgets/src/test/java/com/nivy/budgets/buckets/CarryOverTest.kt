@@ -11,48 +11,89 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * What carrying the spending money over adds: the months the buckets' sheet offers to carry over
- * from, and the lines the running month's "Spending money left" gets, on the sample November.
+ * What carrying the spending money over adds: the months the buckets' sheet's picker offers to carry
+ * over from, and the lines the running month's "Spending money left" gets, on the sample November.
  */
 class CarryOverTest {
     @Test
-    fun `the months to carry over from run from the running one back two years, the latest first`() {
-        val months = carryMonths(running = November, since = null, firstMonth = Early)
+    fun `the picker offers the years from two years back to the running one, and opens on the running one`() {
+        val choices = carryChoices(running = November, since = null, firstMonth = Early)
 
-        months.size shouldBe 25
-        months.first() shouldBe November
-        months.last() shouldBe YearMonth.of(2024, 11)
-        months.zipWithNext().forEach { (month, next) -> next shouldBe month.minusMonths(1) }
+        choices.years shouldBe 2024..2026
+        choices.openYear(now = null) shouldBe 2026
+        choices.canPick(YearMonth.of(2024, 11)) shouldBe true
+        choices.canPick(November) shouldBe true
     }
 
     @Test
-    fun `a month picked before them, or after the running one, is among them, to be seen`() {
-        carryMonths(running = November, since = June, firstMonth = Early) shouldBe
-            carryMonths(running = November, since = null, firstMonth = Early)
-        carryMonths(running = November, since = YearMonth.of(2024, 3), firstMonth = Early).first() shouldBe November
-        carryMonths(running = November, since = YearMonth.of(2024, 3), firstMonth = Early).last() shouldBe
-            YearMonth.of(2024, 3)
-        carryMonths(running = November, since = YearMonth.of(2027, 1), firstMonth = Early).first() shouldBe
-            YearMonth.of(2027, 1)
+    fun `a month before the two years, or after the running one, can't be picked`() {
+        val choices = carryChoices(running = November, since = null, firstMonth = Early)
+
+        choices.canPick(YearMonth.of(2024, 10)) shouldBe false
+        choices.canPick(YearMonth.of(2026, 12)) shouldBe false
     }
 
     @Test
     fun `the months to carry over from start with the first recorded one`() {
         // given the first transaction paid in March
-        val march = YearMonth.of(2026, 3)
+        val choices = carryChoices(running = November, since = null, firstMonth = YearMonth.of(2026, 3))
 
-        // then: November back to March; a month picked before it still there to see
-        carryMonths(running = November, since = null, firstMonth = march) shouldBe
-            (11 downTo 3).map { YearMonth.of(2026, it) }
-        carryMonths(running = November, since = YearMonth.of(2026, 1), firstMonth = march).last() shouldBe
-            YearMonth.of(2026, 1)
+        // then: March to November, this year only
+        choices.years shouldBe 2026..2026
+        choices.canPick(YearMonth.of(2026, 2)) shouldBe false
+        choices.canPick(YearMonth.of(2026, 3)) shouldBe true
     }
 
     @Test
-    fun `without a transaction, only the running month is offered, and a month picked to see`() {
-        carryMonths(running = November, since = null, firstMonth = null) shouldBe listOf(November)
-        carryMonths(running = November, since = YearMonth.of(2026, 9), firstMonth = null) shouldBe
-            listOf(November, YearMonth.of(2026, 10), YearMonth.of(2026, 9))
+    fun `a month saved outside them stays pickable, its year offered, and the picker opens on it`() {
+        // given: March 2024 saved, before the two years; and January 2027, after the running month
+        val before = carryChoices(running = November, since = YearMonth.of(2024, 3), firstMonth = Early)
+        val after = carryChoices(running = November, since = YearMonth.of(2027, 1), firstMonth = Early)
+
+        // then: picked, its year there, the months around it still out of reach
+        before.canPick(YearMonth.of(2024, 3)) shouldBe true
+        before.canPick(YearMonth.of(2024, 4)) shouldBe false
+        before.years shouldBe 2024..2026
+        before.openYear(now = before.picked) shouldBe 2024
+        after.canPick(YearMonth.of(2027, 1)) shouldBe true
+        after.canPick(YearMonth.of(2026, 12)) shouldBe false
+        after.years shouldBe 2024..2027
+        after.openYear(now = after.picked) shouldBe 2027
+    }
+
+    @Test
+    fun `reopened before the sheet is saved, the picker opens on the month picked now`() {
+        // given: the sheet opened with the carry-over off, then March 2025 picked
+        val choices = carryChoices(running = November, since = null, firstMonth = Early)
+
+        // then: it reopens on 2025, and on the running year once it's off again
+        choices.openYear(now = YearMonth.of(2025, 3)) shouldBe 2025
+        choices.openYear(now = null) shouldBe 2026
+    }
+
+    @Test
+    fun `turned off before the sheet is saved, the picker opens on the running year, not the month saved`() {
+        val choices = carryChoices(running = November, since = YearMonth.of(2024, 3), firstMonth = Early)
+
+        choices.openYear(now = null) shouldBe 2026
+        choices.openYear(now = YearMonth.of(2025, 6)) shouldBe 2025
+    }
+
+    @Test
+    fun `without a transaction, only the running month can be picked`() {
+        val choices = carryChoices(running = November, since = null, firstMonth = null)
+
+        choices.years shouldBe 2026..2026
+        (1..12).map { YearMonth.of(2026, it) }.filter(choices::canPick) shouldBe listOf(November)
+    }
+
+    @Test
+    fun `a first recorded month after the running one still leaves the running one`() {
+        val choices = carryChoices(running = November, since = null, firstMonth = YearMonth.of(2027, 2))
+
+        choices.years shouldBe 2026..2026
+        choices.canPick(November) shouldBe true
+        choices.canPick(YearMonth.of(2027, 2)) shouldBe false
     }
 
     @Test
