@@ -15,6 +15,8 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
+import com.nivy.data.model.countedInStats
+import com.nivy.data.model.leftOutOfStats
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -28,6 +30,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Bills
 import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.domain.pure.split.Investments
@@ -62,11 +65,13 @@ class BudgetRangeUseCaseTest {
     }
 
     // A month's split, as the settings give it: 2,000 of salary, 500 of bills, 100 invested and 400
-    // set aside a month, that many times as the month is in the range; what's spent is what was paid.
+    // set aside a month, that many times as the month is in the range; what's spent is what was paid,
+    // and what was left out of the statistics, what the split says it left out.
     private val monthSplitUseCase = mockk<MonthSplitUseCase> {
         coEvery { split(any(), any(), any(), any(), any(), any()) } answers {
             val range = firstArg<ClosedTimeRange>()
-            val paid = secondArg<List<Transaction>>().filterIsInstance<Expense>()
+            val paid = secondArg<List<Transaction>>().filterIsInstance<Expense>().countedInStats()
+            val leftOut = secondArg<List<Transaction>>().filterIsInstance<Expense>().leftOutOfStats()
             val months = arg<Double>(5)
             MonthSplit(
                 salary = 2_000.0 * months,
@@ -84,6 +89,7 @@ class BudgetRangeUseCaseTest {
                     }
                     .sortedByDescending { it.amount }
                     .toImmutableList(),
+                leftOut = LeftOut(spending = leftOut.sumOf { it.value.amount.value }),
             )
         }
     }
@@ -412,6 +418,32 @@ class BudgetRangeUseCaseTest {
     }
 
     @Test
+    fun `what the months left out of the statistics is added up, and no budget counts it`() = runTest {
+        // given
+        val all = budget("All")
+        transactions = listOf(
+            expense(30.0, "2026-09-03"),
+            expense(10_000.0, "2026-09-04").leftOut(),
+            expense(40.0, "2026-10-20"),
+            expense(2_000.0, "2026-10-21").leftOut(),
+        )
+
+        // when
+        val range = useCase.range(
+            period = TimePeriod(fromToRange = FromToTimeRange(start("2026-09-01"), end("2026-10-31"))),
+            startDayOfMonth = 1,
+            accounts = Accounts,
+            categories = emptyList(),
+            budgets = listOf(all),
+            baseCurrency = "EUR",
+        )
+
+        // then
+        range.budgets shouldBe listOf(BudgetSpent(all, persistentListOf(30.0, 40.0)))
+        range.leftOut shouldBe LeftOut(spending = 12_000.0)
+    }
+
+    @Test
     fun `what the months carried over didn't spend is each one's left added up, one over taking from it`() =
         runTest {
             // given: 1,000 of spending money a month, 1,200 of it spent in July, and November running
@@ -630,6 +662,8 @@ class BudgetRangeUseCaseTest {
             value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
             account = account.id,
         )
+
+        fun Expense.leftOut(): Expense = copy(metadata = metadata.copy(leftOut = true))
 
         fun budget(name: String, accounts: List<AccountId> = emptyList()) = Budget(
             id = BudgetId(UUID.randomUUID()),

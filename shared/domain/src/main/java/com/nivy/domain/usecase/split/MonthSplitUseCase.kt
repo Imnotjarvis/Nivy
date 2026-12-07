@@ -11,11 +11,14 @@ import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.countedInStats
+import com.nivy.data.model.leftOutOfStats
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.days
@@ -23,6 +26,7 @@ import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.split.Move
 import com.nivy.wallet.domain.pure.split.monthSplit
+import com.nivy.wallet.domain.pure.split.splitLeftOut
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -45,6 +49,8 @@ class MonthSplitUseCase @Inject constructor(
      * [months] is how much of a month the range is, less than 1 for one a period cuts: it has the
      * salary and what's set aside that many times. With the salary taken from each month's income,
      * it's what comes in for the range, received or still planned: one planned by when it was due.
+     * A transaction left out of the statistics counts in none of it: the split says what those
+     * would have counted, [MonthSplit.leftOut].
      */
     suspend fun split(
         range: ClosedTimeRange,
@@ -76,17 +82,30 @@ class MonthSplitUseCase @Inject constructor(
             today = timeProvider.localDateNow(),
             paid = lookups.flows(settled),
             due = lookups.flows(due.filterIsInstance<Expense>()),
-            moves = lookups.moves(made),
-            planned = lookups.moves(due),
+            moves = lookups.moves(made.countedInStats()),
+            planned = lookups.moves(due.countedInStats()),
             setAsideShare = appPreferences.setAsideShare(),
             fromIncome = appPreferences.salaryFromIncome(),
             incomes = lookups.flows(incomes),
+            // What those left out of the statistics would have counted, for the tab to say.
+            leftOut = splitLeftOut(
+                paid = lookups.leftOutFlows(settled),
+                due = lookups.leftOutFlows(due.filterIsInstance<Expense>()),
+                incomes = lookups.leftOutFlows(incomes),
+                moves = lookups.moves(made.leftOutOfStats()),
+                planned = lookups.moves(due.leftOutOfStats()),
+            ),
         )
     }
 
-    // The non-transfer transactions as flows in the base currency, those without a rate left out.
+    // The non-transfer transactions as flows in the base currency, those without a rate left out, and
+    // those left out of the statistics.
     private suspend fun Lookups.flows(transactions: List<Transaction>): List<Flow> =
         transactions.mapNotNull { it.toFlow(rates, timeConverter, categories, accounts) }
+
+    // The flows the non-transfer transactions left out of the statistics would have been.
+    private suspend fun Lookups.leftOutFlows(transactions: List<Transaction>): List<Flow> =
+        transactions.mapNotNull { it.leftOutFlow(rates, timeConverter, categories, accounts) }
 
     // The transfers among the transactions, in the order they were made.
     private suspend fun Lookups.moves(transactions: List<Transaction>): List<Move> =

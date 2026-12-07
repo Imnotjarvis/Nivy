@@ -6,6 +6,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.countedInStats
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
@@ -35,19 +36,22 @@ class CategoryTransactionsLogic @Inject constructor(
         transactions: List<Transaction> = emptyList()
     ): Double = balanceOf(byCategory(category, range, accountFilterSet, transactions))
 
-    /** Income minus expenses of [transactions], in the base currency. */
+    /** Income minus expenses of [transactions], in the base currency, those left out of the statistics left out. */
     suspend fun balanceOf(transactions: List<Transaction>): Double =
-        transactionAmountsUseCase.balance(transactions, currencyRepository.getBaseCurrency())
+        transactionAmountsUseCase.balance(transactions.countedInStats(), currencyRepository.getBaseCurrency())
 
     suspend fun calculateCategoryIncome(
         incomeTransaction: List<Transaction>,
         accountFilterSet: Set<UUID> = emptySet()
-    ): Double = total(incomeTransaction.inAccounts(accountFilterSet))
+    ): Double = total(incomeTransaction.inAccounts(accountFilterSet).countedInStats())
 
     suspend fun calculateCategoryExpenses(
         expenseTransactions: List<Transaction>,
         accountFilterSet: Set<UUID> = emptySet()
-    ): Double = total(expenseTransactions.inAccounts(accountFilterSet))
+    ): Double = total(expenseTransactions.inAccounts(accountFilterSet).countedInStats())
+
+    /** What due [transactions] add up to, those left out of the statistics too: they reach the balance all the same. */
+    suspend fun dueTotal(transactions: List<Transaction>): Double = total(transactions)
 
     suspend fun calculateUnspecifiedBalance(range: FromToTimeRange): Double =
         calculateUnspecifiedIncome(range) - calculateUnspecifiedExpenses(range)
@@ -57,7 +61,7 @@ class CategoryTransactionsLogic @Inject constructor(
             type = TransactionType.INCOME,
             startDate = range.from(),
             endDate = range.to()
-        )
+        ).countedInStats()
     )
 
     suspend fun calculateUnspecifiedExpenses(range: FromToTimeRange): Double = total(
@@ -65,7 +69,7 @@ class CategoryTransactionsLogic @Inject constructor(
             type = TransactionType.EXPENSE,
             startDate = range.from(),
             endDate = range.to()
-        )
+        ).countedInStats()
     )
 
     suspend fun historyByCategoryAccountWithDateDividers(
@@ -84,9 +88,12 @@ class CategoryTransactionsLogic @Inject constructor(
             endDate = range.to()
         ).inAccounts(accountFilterSet)
 
-    /** What [transactions]' income and expenses brought in and took out, each on its [day], in the base currency. */
+    /**
+     * What [transactions]' income and expenses brought in and took out, each on its [day], in the base
+     * currency: those left out of the statistics left out.
+     */
     internal suspend fun flows(transactions: List<Transaction>, day: (Instant) -> LocalDate): List<Flow> {
-        val counted = transactions.filter { it is Income || it is Expense }
+        val counted = transactions.countedInStats().filter { it is Income || it is Expense }
         val amounts = transactionAmountsUseCase.amounts(counted, currencyRepository.getBaseCurrency())
         return counted.zip(amounts) { transaction, amount ->
             if (transaction is Income) {

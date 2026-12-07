@@ -115,6 +115,16 @@
     <string name="confirm_account_change_description">Note: You are attempting to change the account associated with the loan to an account in a different currency.\nAll loan records will be recalculated based on today’s exchange rates.</string>
     <string name="confirm">Confirm</string>
     <string name="created_on">Created on</string>
+    <!-- A transaction left out of the statistics: still in the balance, marked in the lists, and
+         what's left out said under the statistics it would be in -->
+    <string name="leave_out_of_statistics">Leave out of statistics</string>
+    <string name="leave_out_of_statistics_description">Still counts in the balance</string>
+    <string name="left_out">Left out</string>
+    <string name="left_out_amount">%1$s left out</string>
+    <string name="left_out_income_amount">%1$s of income left out</string>
+    <string name="left_out_bills_amount">%1$s of bills left out</string>
+    <string name="left_out_invested_amount">%1$s moved to investments left out</string>
+    <string name="left_out_withdrawn_amount">%1$s taken out of investments left out</string>
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
     <string name="search_transactions">Search transactions…</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->

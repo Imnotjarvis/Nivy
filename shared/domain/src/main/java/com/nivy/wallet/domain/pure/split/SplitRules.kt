@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.pure.split
 
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
@@ -34,6 +35,7 @@ internal fun monthSplit(
     setAsideShare: Double? = null,
     fromIncome: Boolean = false,
     incomes: List<Flow> = emptyList(),
+    leftOut: LeftOut = LeftOut(),
 ): MonthSplit {
     val elapsed = elapsed(days, today)
     val income = incomes.filter { it.income && it.inBalance() }.sumOf { it.amount }
@@ -67,6 +69,31 @@ internal fun monthSplit(
             .toImmutableList(),
         income = income,
         fromIncome = fromIncome,
+        leftOut = leftOut,
+    )
+}
+
+/**
+ * What the transactions left out of the statistics would have counted in a [monthSplit], by its
+ * rules, out of and into the accounts in the balance: the [paid] purchases by choice as spending; the
+ * paid ones of planned payments and every purchase still [due] as bills; the [incomes] as income; and
+ * the transfers into investments, made, [moves], or still [planned], as invested, and those made back
+ * out of them as withdrawn, each by what it would have moved.
+ */
+internal fun splitLeftOut(
+    paid: List<Flow>,
+    due: List<Flow>,
+    incomes: List<Flow>,
+    moves: List<Move>,
+    planned: List<Move>,
+): LeftOut {
+    val flows = paid.filter { it.inBalance() }
+    return LeftOut(
+        spending = flows.chosen().sumOf { it.amount },
+        bills = flows.fixed().sumOf { it.amount } + due.filter { it.purchase && it.inBalance() }.sumOf { it.amount },
+        income = incomes.filter { it.income && it.inBalance() }.sumOf { it.amount },
+        invested = (moves + planned).filter { it.isIn() }.sumOf { it.sent ?: 0.0 },
+        withdrawn = moves.filter { it.isBackOut() }.sumOf { it.received ?: 0.0 },
     )
 }
 

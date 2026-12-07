@@ -37,6 +37,7 @@ class TransactionMapper @Inject constructor(
             purchaseDateTime = purchaseDateTime,
             chargeShift = chargeShift,
             creditCard = creditCardId?.let(::CreditCardId),
+            leftOut = leftOut,
         )
 
         val settled = dateTime != null
@@ -159,6 +160,7 @@ class TransactionMapper @Inject constructor(
             purchaseDateTime = metadata.purchaseDateTime,
             chargeShift = metadata.chargeShift,
             creditCardId = metadata.creditCard?.value,
+            leftOut = metadata.leftOut,
             isDeleted = false,
             id = id.value
         )

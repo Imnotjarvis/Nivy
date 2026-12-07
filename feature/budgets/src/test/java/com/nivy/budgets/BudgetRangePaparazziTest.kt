@@ -7,6 +7,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.wallet.domain.pure.data.LeftOut
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -17,10 +18,11 @@ import java.util.Locale
 
 /**
  * The Budget tab over a period that isn't a month, seen on November 15th, 2026: June to November
- * whole, on a phone as wide as a Pixel 6 Pro, in each look, and with a summer that spent past its
- * spending money; and on a phone 360 dp wide, a range cutting its first and last months, one without
- * a month that's over, one with months still to come and one of ten years. Drawn at twice the size
- * of a dp and as tall as the page, as the month's whole page is.
+ * whole, on a phone as wide as a Pixel 6 Pro, in each look, with a summer that spent past its
+ * spending money, and with transactions left out of the statistics; and on a phone 360 dp wide, a
+ * range cutting its first and last months, one without a month that's over, one with months still
+ * to come and one of ten years. Drawn at twice the size of a dp and as tall as the page, as the
+ * month's whole page is.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetRangePaparazziTest {
@@ -86,6 +88,16 @@ class BudgetRangePaparazziTest {
         ColorMode.minimal = look == Look.Minimal
         val state = sampleRangeState(SummerAwayRange, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 11, 30))
         snapshot(state, dark = look == Look.Dark)
+    }
+
+    @Test
+    fun `snapshot the range page with transactions left out of the statistics`(@TestParameter look: Look) {
+        ColorMode.minimal = look == Look.Minimal
+        // The salary taken from each month's income: a deposit paid and one paid back, and a move to
+        // the broker, left out.
+        val range = SampleRange.copy(leftOut = LeftOut(spending = 10_000.0, income = 10_000.0, invested = 500.0))
+        val state = sampleRangeState(range, LocalDate.of(2026, 6, 1), LocalDate.of(2026, 11, 30))
+        snapshot(state.copy(salaryFromIncome = true), dark = look == Look.Dark)
     }
 
     @Test

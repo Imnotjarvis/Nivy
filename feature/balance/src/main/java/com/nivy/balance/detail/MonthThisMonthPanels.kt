@@ -36,6 +36,7 @@ import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
+import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.LikelyFillAlpha
@@ -44,6 +45,7 @@ import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
@@ -321,6 +323,12 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
                 }
             }
         )
+        // What the period's spending and income leave out of the statistics, under its first total.
+        val leftOut = detail.leftOut.lines(spending = true, income = true)
+        if (leftOut.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            LeftOutNote(leftOut, currency)
+        }
     }
 }
 

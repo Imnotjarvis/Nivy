@@ -19,6 +19,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -66,7 +67,7 @@ class SimulatorUseCaseTest {
         expense(bank, 500.0, "${day}T10:00:00Z", settled = day == "2026-11-10", rule = rent.id.value)
     }
 
-    private val paid = mutableListOf(
+    private var paid = listOf(
         // August to October: pay on the 1st, the rent paid, and everyday spending.
         income(bank, 2_000.0, "2026-08-01T09:00:00Z"),
         income(bank, 2_000.0, "2026-09-01T09:00:00Z"),
@@ -187,6 +188,23 @@ class SimulatorUseCaseTest {
     }
 
     @Test
+    fun `the past months leave out what's left out of the statistics, as does the month so far`() = runTest {
+        // given
+        val without = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR)
+        paid = paid + listOf(
+            expense(bank, 10_000.0, "2026-09-21T10:00:00Z").leftOut(),
+            income(bank, 10_000.0, "2026-10-03T09:00:00Z").leftOut(),
+            expense(bank, 3_000.0, "2026-11-06T10:00:00Z").leftOut(),
+        )
+
+        // when
+        val ahead = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR)
+
+        // then
+        ahead shouldBe without
+    }
+
+    @Test
     fun `a rule falls on the days the generator plans, after a day and up to its end day`() {
         val zone = ZoneOffset.UTC
         val endOfMonth = rent.copy(
@@ -255,6 +273,8 @@ class SimulatorUseCaseTest {
         loanRecordId = null,
         purchaseDateTime = null,
     )
+
+    private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
     private fun eur(amount: Double) = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.EUR)
 

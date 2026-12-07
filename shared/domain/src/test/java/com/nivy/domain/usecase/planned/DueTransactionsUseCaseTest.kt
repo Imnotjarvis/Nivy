@@ -104,6 +104,21 @@ class DueTransactionsUseCaseTest {
     }
 
     @Test
+    fun `a planned payment left out of the statistics is paid left out, as the same one settled`() = runTest {
+        // given
+        val due = expense(rule = MonthlyRule.id, settled = false).let {
+            it.copy(metadata = it.metadata.copy(leftOut = true))
+        }
+
+        // when
+        val paid = useCase.pay(due)
+
+        // then
+        paid?.settled shouldBe true
+        paid?.metadata?.leftOut shouldBe true
+    }
+
+    @Test
     fun `paid at a time, it's settled then, paid for its due time`() = runTest {
         // given: an automatic payment added a day late
         val due = expense(rule = MonthlyRule.id, settled = false)

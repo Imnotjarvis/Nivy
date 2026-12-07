@@ -3,7 +3,9 @@ package com.nivy.budgets.range
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Budget
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.CategorySpend
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
 
@@ -22,6 +24,8 @@ data class BudgetRange(
     val budgets: ImmutableList<BudgetSpent>,
     /** The range a month at a time, whatever the [step]: with a month's step, the [parts] themselves. */
     val months: ImmutableList<RangePart> = parts,
+    /** What its months left out of the statistics, added up: each month's [MonthSplit.leftOut]. */
+    val leftOut: LeftOut = LeftOut(),
 )
 
 /**

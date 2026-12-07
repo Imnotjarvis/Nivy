@@ -301,5 +301,6 @@ private val Expense = EditTransactionViewState(
     customExchangeRateState = CustomExchangeRateState(),
     tags = persistentListOf(Holiday),
     transactionAssociatedTags = persistentListOf(Holiday.id),
+    leftOut = false,
     loaded = true,
 )

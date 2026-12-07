@@ -3,10 +3,12 @@ package com.nivy.transactions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -38,17 +40,20 @@ class CompactTransactionsPaparazziTest(
     }
 }
 
-// An expense, an income, a transfer and an expense with neither title nor category.
+// An expense, an income, a transfer and an expense with neither title nor category; then an expense
+// with a long title and a transfer, both left out of the statistics, as wide as the phone and on the
+// narrowest one the tests draw (360 dp).
 @Composable
 private fun CompactRows(theme: Theme) {
     val food = category("Groceries", Palette.Orange, "groceries", 1)
     val salary = category("Salary", Palette.Green, "work", 2)
+    val housing = category("Housing", Palette.Orange, "house", 3)
     val cash = previewAccount("Cash", color = Palette.GreenDark, icon = "cash", currency = "EUR", id = UUID(1L, 1L))
     val bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(1L, 2L))
     val baseData = AppBaseData(
         baseCurrency = "EUR",
         accounts = persistentListOf(cash, bank),
-        categories = persistentListOf(food, salary),
+        categories = persistentListOf(food, salary, housing),
     )
     val transactions = listOf(
         previewTransaction(TransactionType.EXPENSE, cash, 25.0, title = "Weekly shopping", category = food.id),
@@ -56,9 +61,25 @@ private fun CompactRows(theme: Theme) {
         previewTransaction(TransactionType.TRANSFER, bank, 300.0, title = "Savings", toAccount = cash),
         previewTransaction(TransactionType.EXPENSE, cash, 4.5),
     )
+    val leftOut = listOf(
+        previewTransaction(
+            TransactionType.EXPENSE,
+            bank,
+            10_000.0,
+            title = "Deposit for the flat",
+            category = housing.id,
+            leftOut = true,
+        ),
+        previewTransaction(TransactionType.TRANSFER, bank, 300.0, title = "Savings", toAccount = cash, leftOut = true),
+    )
     NivyPreview(theme) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            transactions.forEach { CompactTransactionRow(baseData = baseData, transaction = it, onClick = {}) }
+            (transactions + leftOut).forEach {
+                CompactTransactionRow(baseData = baseData, transaction = it, onClick = {})
+            }
+            Column(Modifier.width(360.dp)) {
+                leftOut.forEach { CompactTransactionRow(baseData = baseData, transaction = it, onClick = {}) }
+            }
         }
     }
 }

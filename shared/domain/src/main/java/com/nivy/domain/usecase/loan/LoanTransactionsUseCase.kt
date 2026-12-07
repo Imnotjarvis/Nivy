@@ -285,9 +285,14 @@ class LoanTransactionsUseCase @Inject constructor(
         val id = existing?.id ?: TransactionId(UUID.randomUUID())
         val category = existing?.category ?: loanCategory()
         val value = PositiveValue(amount = amount, asset = asset)
-        // An expense paid with a card stays so, charged on the card's day: [time] is its purchase.
+        // An expense paid with a card stays so, charged on the card's day: [time] is its purchase. One
+        // left out of the statistics stays so too.
         val card = existing?.metadata?.takeIf { !income && it.creditCard != null }
-        val withCard = metadata.copy(creditCard = card?.creditCard, chargeShift = card?.chargeShift ?: 0)
+        val withCard = metadata.copy(
+            creditCard = card?.creditCard,
+            chargeShift = card?.chargeShift ?: 0,
+            leftOut = existing?.metadata?.leftOut == true,
+        )
         val transaction = if (income) {
             Income(
                 id = id,

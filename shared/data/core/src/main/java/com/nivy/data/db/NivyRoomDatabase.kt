@@ -113,8 +113,10 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 141, to = 142),
         // 143: planned payments added on their own when they come due.
         AutoMigration(from = 142, to = 143),
+        // 144: transactions left out of the statistics.
+        AutoMigration(from = 143, to = 144),
     ],
-    version = 143,
+    version = 144,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)

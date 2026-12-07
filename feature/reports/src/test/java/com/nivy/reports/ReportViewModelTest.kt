@@ -25,6 +25,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.ColorInt
@@ -355,6 +356,32 @@ class ReportViewModelTest {
     }
 
     @Test
+    fun `left out of the statistics, a payment is listed but not added up, and what's due still counts it`() {
+        // given: 10,000 spent and paid back, 500 moved, and 500 due, all left out
+        val spent = expense(bank, 10_000.0, "2026-11-04T10:00:00Z", food).leftOut()
+        val paidBack = income(bank, 10_000.0, "2026-11-08T10:00:00Z").leftOut()
+        val moved = transfer(bank, dollars, 500.0, "2026-11-09T10:00:00Z").leftOut()
+        val due = expense(bank, 500.0, "2026-11-28T10:00:00Z", food, settled = false).leftOut()
+        transactions = transactions + listOf(spent, paidBack, moved, due)
+
+        // when
+        report(ReportScreenEvent.OnFilter(filter(types = TransactionType.entries, accounts = listOf(bank)))) {
+            // then
+            this.transactions shouldContainExactlyInAnyOrder
+                listOf(groceries, flatRent, salary, toDollars, spent, paidBack, moved)
+            income shouldBe 1_000.0
+            expenses shouldBe 120.0
+            balance shouldBe 830.0
+            upcomingTransactions shouldBe listOf(upcoming, due)
+            upcomingExpenses shouldBe 540.0
+        }
+        report(ReportScreenEvent.OnTreatTransfersAsIncomeExpense(true)) {
+            expenses shouldBe 170.0
+            balance shouldBe 830.0
+        }
+    }
+
+    @Test
     fun `clearing the filter empties the report`() {
         // given
         report(ReportScreenEvent.OnFilter(filter())) {}
@@ -424,6 +451,8 @@ class ReportViewModelTest {
         toAccount = to.id,
         toValue = PositiveValue(PositiveDouble.unsafe(amount * 2), to.asset),
     )
+
+    private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")

@@ -18,6 +18,7 @@ import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -303,6 +304,58 @@ class PlannedPaymentsGeneratorTest {
 
         stored.map { it.metadata.creditCard }.toSet() shouldBe setOf(card)
     }
+
+    @Test
+    fun `a one-time rule's occurrence left out of the statistics stays left out, re-dated`() = runTest {
+        // given: its occurrence left out in the editor
+        val rule = monthlyFrom(date(2026, 1, 10)).copy(interval = null)
+        generator.generate(rule, previous = null)
+        leaveOut(date(2026, 1, 10))
+
+        // when: moved to another day
+        generator.generate(rule.copy(startDate = date(2026, 2, 3)), previous = rule)
+
+        // then
+        stored.map { it.time to it.metadata.leftOut } shouldBe listOf(date(2026, 2, 3) to true)
+    }
+
+    @Test
+    fun `a recurring rule renamed keeps the occurrences left out on their due dates, and only those`() = runTest {
+        // given: February and April left out
+        val rule = monthlyFrom(date(2026, 1, 1))
+        generator.generate(rule, previous = null)
+        leaveOut(date(2026, 2, 1))
+        leaveOut(date(2026, 4, 1))
+        val dates = unpaidDates()
+
+        // when
+        generator.generate(rule.copy(title = NotBlankTrimmedString.unsafe("Gym")), previous = rule)
+
+        // then: the same dates, those two left out
+        unpaidDates() shouldBe dates
+        leftOutDates() shouldBe listOf(date(2026, 2, 1), date(2026, 4, 1))
+    }
+
+    @Test
+    fun `an occurrence not left out stays counted when its rule is saved`() = runTest {
+        // given
+        val rule = monthlyFrom(date(2026, 1, 1))
+        generator.generate(rule, previous = null)
+
+        // when
+        generator.generate(rule.copy(amount = PositiveDouble.unsafe(12.0)), previous = rule)
+
+        // then
+        leftOutDates() shouldBe emptyList()
+    }
+
+    // Leaves the unpaid occurrence due on [due] out of the statistics, as the editor does.
+    private fun leaveOut(due: Instant) {
+        val index = stored.indexOfFirst { it.time == due && !it.settled }
+        stored[index] = stored[index].copy(metadata = stored[index].metadata.copy(leftOut = true))
+    }
+
+    private fun leftOutDates() = stored.filter { !it.settled && it.metadata.leftOut }.map { it.time }.sorted()
 
     private fun pay(due: Instant) {
         val index = stored.indexOfFirst { it.time == due && !it.settled }

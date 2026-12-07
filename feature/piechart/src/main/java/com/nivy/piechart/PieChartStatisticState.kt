@@ -37,4 +37,6 @@ data class PieChartStatisticState(
     // The period whose chart the state holds; null while what it holds is another month's or another
     // page's, left from the last time the screen showed, until this one's is loaded.
     val contentPeriod: TimePeriod? = period,
+    // What the [totalAmount] leaves out: the shown type's transactions left out of the statistics.
+    val leftOut: Double = 0.0,
 )

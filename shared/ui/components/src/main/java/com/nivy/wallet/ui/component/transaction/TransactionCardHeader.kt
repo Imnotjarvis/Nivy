@@ -113,11 +113,17 @@ internal fun TransactionHeaderRow(
                 CategoryBadgeDisplay(category, nav)
                 Spacer(modifier = Modifier.height(8.dp))
             }
-            TransferHeader(
-                accounts = accounts,
-                transaction = transaction,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
-            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TransferHeader(
+                    accounts = accounts,
+                    transaction = transaction,
+                    shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
+                )
+                if (transaction.metadata.leftOut) LeftOutChip()
+            }
         }
     } else {
         FlowRow(
@@ -150,6 +156,8 @@ internal fun TransactionHeaderRow(
                     )
                 }
             }
+
+            if (transaction.metadata.leftOut) LeftOutChip()
         }
     }
 }

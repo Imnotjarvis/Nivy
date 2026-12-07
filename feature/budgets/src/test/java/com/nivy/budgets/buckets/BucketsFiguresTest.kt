@@ -1,9 +1,12 @@
 package com.nivy.budgets.buckets
 
 import com.nivy.budgets.SampleSplit
+import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Bills
 import com.nivy.wallet.domain.pure.split.CategorySpend
 import com.nivy.wallet.domain.pure.split.Investments
+import com.nivy.wallet.ui.component.LeftOutLine
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
@@ -276,6 +279,57 @@ class BucketsFiguresTest {
         showsSpendingSection(month, budgets = false) shouldBe true
         showsSpendingSection(unspent, budgets = true) shouldBe true
         showsSpendingSection(unspent, budgets = false) shouldBe false
+    }
+
+    @Test
+    fun `where it went shows, titled, when all that was spent was left out of the statistics`() {
+        val allLeftOut = month.copy(
+            spentByDay = persistentListOf(0.0),
+            whereItWent = persistentListOf(),
+            leftOut = LeftOut(spending = 10_000.0),
+        )
+
+        showsWhereItWent(allLeftOut) shouldBe true
+        showsSpendingSection(allLeftOut, budgets = false) shouldBe true
+        showsWhereItWent(allLeftOut.copy(leftOut = LeftOut(income = 10_000.0))) shouldBe false
+    }
+
+    @Test
+    fun `where it went says the spending by choice left out, and nothing else`() {
+        val leftOut = LeftOut(spending = 10_000.0, bills = 300.0, income = 2_000.0, invested = 500.0, withdrawn = 80.0)
+
+        whereItWentLeftOut(leftOut) shouldBe listOf(LeftOutLine(R.string.left_out_amount, 10_000.0))
+        whereItWentLeftOut(LeftOut(income = 2_000.0)) shouldBe emptyList()
+        whereItWentLeftOut(LeftOut(bills = 300.0)) shouldBe emptyList()
+    }
+
+    @Test
+    fun `where it went doesn't show for bills left out alone`() {
+        val billsLeftOut = month.copy(
+            spentByDay = persistentListOf(0.0),
+            whereItWent = persistentListOf(),
+            leftOut = LeftOut(bills = 300.0),
+        )
+
+        showsWhereItWent(billsLeftOut) shouldBe false
+    }
+
+    @Test
+    fun `the salary's split says the income left out only while the salary is the month's income`() {
+        val leftOut = LeftOut(spending = 10_000.0, bills = 300.0, income = 2_000.0, invested = 500.0, withdrawn = 80.0)
+
+        salaryLeftOut(leftOut, fromIncome = true) shouldBe listOf(
+            LeftOutLine(R.string.left_out_income_amount, 2_000.0),
+            LeftOutLine(R.string.left_out_bills_amount, 300.0),
+            LeftOutLine(R.string.left_out_invested_amount, 500.0),
+            LeftOutLine(R.string.left_out_withdrawn_amount, 80.0),
+        )
+        salaryLeftOut(leftOut, fromIncome = false) shouldBe listOf(
+            LeftOutLine(R.string.left_out_bills_amount, 300.0),
+            LeftOutLine(R.string.left_out_invested_amount, 500.0),
+            LeftOutLine(R.string.left_out_withdrawn_amount, 80.0),
+        )
+        salaryLeftOut(LeftOut(spending = 10_000.0), fromIncome = true) shouldBe emptyList()
     }
 
     @Test

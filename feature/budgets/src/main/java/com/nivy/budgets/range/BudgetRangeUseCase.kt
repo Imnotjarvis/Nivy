@@ -7,6 +7,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Budget
 import com.nivy.data.model.Category
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.countedInStats
 import com.nivy.data.model.expensesIn
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.TransactionRepository
@@ -18,6 +19,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.CategorySpend
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
@@ -66,6 +68,7 @@ class BudgetRangeUseCase @Inject constructor(
         // Read once, then shared out among the months.
         val transactions = transactionRepository.findAllBetween(range.from(), range.to())
         val whereItWent = mutableListOf<List<CategorySpend>>()
+        var leftOut = LeftOut()
         val months = monthsOf(range, startDayOfMonth).map { month ->
             val from = maxOf(month.from(), range.from())
             val to = minOf(month.to(), range.to())
@@ -80,6 +83,7 @@ class BudgetRangeUseCase @Inject constructor(
                 months = part.months,
             )
             whereItWent += split.whereItWent
+            leftOut += split.leftOut
             RangeMonth(
                 firstDay = month.from().localDate(),
                 part = part.copy(
@@ -102,6 +106,7 @@ class BudgetRangeUseCase @Inject constructor(
             budgets = budgets.mapIndexed { index, budget ->
                 BudgetSpent(budget, parts.map { it.budgets[index] }.toImmutableList())
             }.toImmutableList(),
+            leftOut = leftOut,
         )
     }
 
@@ -198,9 +203,12 @@ class BudgetRangeUseCase @Inject constructor(
 /** What the months carried over didn't spend, [amount], counted from the month [first]. */
 data class Carried(val amount: Double, val first: YearMonth)
 
-/** What [budget] counts as spent among [transactions], in the base currency: as Budgets shows it. */
+/**
+ * What [budget] counts as spent among [transactions], in the base currency: as Budgets shows it, its
+ * expenses left out of the statistics not counted.
+ */
 internal suspend fun BaseCurrencyRates.spentOf(budget: Budget, transactions: List<Transaction>): Double =
-    budget.expensesIn(transactions).sumOf { inBase(it.value) }
+    budget.expensesIn(transactions).countedInStats().sumOf { inBase(it.value) }
 
 /** A month of a range, starting [firstDay], and what it spent of each of the [budgets], in order. */
 internal data class RangeMonth(val firstDay: LocalDate, val part: RangePart, val budgets: List<Double>)

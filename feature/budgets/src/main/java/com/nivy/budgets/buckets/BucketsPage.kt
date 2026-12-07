@@ -29,6 +29,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Blue
 import com.nivy.design.system.colors.ColorMode
@@ -47,6 +48,8 @@ import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
+import com.nivy.wallet.ui.component.LeftOutLine
+import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
@@ -60,6 +63,7 @@ import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
+import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The month's buckets, over its budgets: the spending money left, its figures, how the salary is
@@ -87,7 +91,7 @@ internal fun ColumnScope.BucketsSections(
         BillsDuePanel(split, currency)
     }
     if (showsSpendingSection(split, budgets)) GroupTitle(stringResource(R.string.buckets_from_spending_money))
-    if (split.spent > 0) {
+    if (showsWhereItWent(split)) {
         WhereItWentPanel(split, currency)
         // 32 dp to the first budget, which keeps 24 above it.
         Spacer(Modifier.height(8.dp))
@@ -334,6 +338,7 @@ private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit
             if (index > 0) Spacer(Modifier.height(16.dp))
             Step(step, stepNote(step.bucket, split, currency), currency)
         }
+        PanelLeftOut(salaryLeftOut(split.leftOut, split.fromIncome), currency)
         Spacer(Modifier.height(20.dp))
         NivyOutlinedButton(
             modifier = Modifier
@@ -430,8 +435,18 @@ private fun WhereItWentPanel(split: MonthSplit, currency: String) {
         title = stringResource(R.string.buckets_where_it_went),
         legend = { LegendText(stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency))) },
     ) {
-        WhereItWentRows(whereItWent(split), currency)
+        // Everything spent may have been left out: then only that is said.
+        if (split.spent > 0) WhereItWentRows(whereItWent(split), currency)
+        PanelLeftOut(whereItWentLeftOut(split.leftOut), currency, top = if (split.spent > 0) 16.dp else 0.dp)
     }
+}
+
+/** What a panel's figures leave out, under them, [top] below them: nothing when nothing was left out. */
+@Composable
+internal fun PanelLeftOut(lines: ImmutableList<LeftOutLine>, currency: String, top: Dp = 16.dp) {
+    if (lines.isEmpty()) return
+    Spacer(Modifier.height(top))
+    LeftOutNote(lines, currency)
 }
 
 /**

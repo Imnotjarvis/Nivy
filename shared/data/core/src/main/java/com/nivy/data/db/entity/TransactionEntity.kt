@@ -85,6 +85,10 @@ data class TransactionEntity(
     @SerialName("creditCardId")
     @Serializable(with = KSerializerUUID::class)
     val creditCardId: UUID? = null,
+    // Left out of the statistics, still counted in the balances; a backup without it counts it.
+    @SerialName("leftOut")
+    @ColumnInfo(defaultValue = "0")
+    val leftOut: Boolean = false,
     @Deprecated("Obsolete field used for cloud sync. Can't be deleted because of backwards compatibility")
     @SerialName("isSynced")
     val isSynced: Boolean = false,

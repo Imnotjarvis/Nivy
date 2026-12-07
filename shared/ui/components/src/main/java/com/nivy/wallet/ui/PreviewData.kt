@@ -167,7 +167,7 @@ fun previewPlannedPaymentRule(
 
 /**
  * A transaction for previews and screenshot tests: a transfer needs a [toAccount].
- * It's due at [time] unless [settled].
+ * It's due at [time] unless [settled], and counted in the statistics unless [leftOut].
  */
 fun previewTransaction(
     type: TransactionType,
@@ -180,6 +180,7 @@ fun previewTransaction(
     toAccount: Account? = null,
     toAmount: Double = amount,
     id: UUID = UUID.randomUUID(),
+    leftOut: Boolean = false,
 ): Transaction {
     val value = PositiveValue(PositiveDouble.unsafe(amount), account.asset)
     val metadata = TransactionMetadata(
@@ -188,6 +189,7 @@ fun previewTransaction(
         loanId = null,
         loanRecordId = null,
         purchaseDateTime = null,
+        leftOut = leftOut,
     )
     val transactionId = TransactionId(id)
     val notBlankTitle = title?.let(NotBlankTrimmedString::unsafe)

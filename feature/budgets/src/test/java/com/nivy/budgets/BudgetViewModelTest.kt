@@ -181,6 +181,20 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
+    fun `an expense left out of the statistics counts in no budget`() {
+        budgets = listOf(budget("All"))
+        val refunded = expense(bank, 10_000.0, "2026-11-02T10:00:00Z")
+        transactions = listOf(
+            expense(bank, 30.0, "2026-11-03T10:00:00Z"),
+            refunded.copy(metadata = refunded.metadata.copy(leftOut = true)),
+        )
+
+        openBudgets {
+            spentOf("All") shouldBe 30.0
+        }
+    }
+
+    @Test
     fun `spending in another currency counts in the base currency`() {
         budgets = listOf(budget("Dollars", accounts = listOf(dollars.id)))
         transactions = listOf(expense(dollars, 10.0, "2026-11-03T10:00:00Z"))

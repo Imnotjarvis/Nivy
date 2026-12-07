@@ -181,6 +181,17 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
+    fun `the chart says how much of its type was left out of the statistics`() {
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
+            PieChartData(totalAmount = 30.0, categoryAmounts = persistentListOf(), leftOut = 10_000.0)
+
+        viewModel.runTest(events = listOf(start)) {
+            totalAmount shouldBe 30.0
+            leftOut shouldBe 10_000.0
+        }
+    }
+
+    @Test
     fun `the chart opens split as last chosen`() {
         coEvery { appPreferences.pieChartByAccount() } returns true
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byAccount

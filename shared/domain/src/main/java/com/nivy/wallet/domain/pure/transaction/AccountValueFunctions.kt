@@ -9,6 +9,10 @@ import com.nivy.data.temp.migration.getValue
 import java.math.BigDecimal
 import java.util.UUID
 
+/**
+ * What a transaction does to an account: its [balance], and the income, expenses and transfers in and
+ * out the statistics count, for which a transaction left out of them counts for nothing.
+ */
 object AccountValueFunctions {
     fun balance(
         transaction: Transaction,
@@ -32,7 +36,7 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (this.getAccountId() == accountId && this is Income) {
+        if (!metadata.leftOut && this.getAccountId() == accountId && this is Income) {
             getValue()
         } else {
             BigDecimal.ZERO
@@ -43,7 +47,7 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (this is Transfer && this.toAccount.value == accountId) {
+        if (!metadata.leftOut && this is Transfer && this.toAccount.value == accountId) {
             this.toValue.amount.value.toBigDecimal()
         } else {
             BigDecimal.ZERO
@@ -54,7 +58,7 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (this.getAccountId() == accountId && this is Expense) {
+        if (!metadata.leftOut && this.getAccountId() == accountId && this is Expense) {
             getValue()
         } else {
             BigDecimal.ZERO
@@ -65,7 +69,7 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (this.getAccountId() == accountId && this is Transfer) {
+        if (!metadata.leftOut && this.getAccountId() == accountId && this is Transfer) {
             getValue()
         } else {
             BigDecimal.ZERO

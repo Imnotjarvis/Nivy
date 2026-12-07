@@ -189,6 +189,43 @@ class CategoryPeriodLoaderTest {
         chart.before!!.bySameDay shouldBe 8.0
     }
 
+    @Test
+    fun `a category's totals and chart leave out what's left out of the statistics, and its due payments count it`() =
+        runTest {
+            // given: it's November 15
+            val leftOutDue = expense(bank, 300.0, "2026-11-20T10:00:00Z").leftOut()
+            coEvery { transactionRepository.findAllDueToBetweenByCategory(any(), any(), any()) } returns
+                listOf(bankUpcoming, leftOutDue)
+            coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
+                listOf(spent(20.0, "2026-11-02T10:00:00Z"), spent(10_000.0, "2026-11-03T10:00:00Z").leftOut())
+            val state = newState()
+
+            // when
+            loader.initForCategory(state, food, accountFilterList = emptyList())
+
+            // then
+            state.expenses.doubleValue shouldBe 20.0
+            state.chart.value!!.expenses!!.last() shouldBe 20.0
+            state.upcoming.value shouldBe listOf(bankUpcoming, leftOutDue)
+            state.upcomingExpenses.doubleValue shouldBe 340.0
+        }
+
+    @Test
+    fun `a pie chart's slice leaves out what's left out of the statistics`() = runTest {
+        // given
+        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"), spent(10_000.0, "2026-11-06T10:00:00Z").leftOut())
+        val state = newState()
+
+        // when
+        loader.initForCategoryWithTransactions(state, food, accountFilterList = emptyList(), transactions = given)
+
+        // then
+        state.expenses.doubleValue shouldBe 12.0
+        state.chart.value!!.expenses!!.last() shouldBe 12.0
+    }
+
+    private fun Expense.leftOut(): Expense = copy(metadata = metadata.copy(leftOut = true))
+
     private fun spent(amount: Double, time: String) = expense(bank, amount, time).copy(settled = true)
 
     private fun newState() = CategoryLoadState(

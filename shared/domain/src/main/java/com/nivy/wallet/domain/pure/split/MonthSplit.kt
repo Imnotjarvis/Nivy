@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.pure.split
 
 import com.nivy.data.model.primitive.ColorInt
 import androidx.compose.runtime.Immutable
+import com.nivy.wallet.domain.pure.data.LeftOut
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
 
@@ -39,6 +40,13 @@ data class MonthSplit(
     val income: Double = 0.0,
     /** Whether the [salary] is the month's [income], rather than a fixed amount. */
     val fromIncome: Boolean = false,
+    /**
+     * What the month's transactions left out of the statistics would have counted: as [spent]
+     * ([LeftOut.spending]), as [bills], paid or still due ([LeftOut.bills]), as [income] into the
+     * accounts in the balance, paid or planned ([LeftOut.income]), and as investments, moved into them,
+     * made or planned ([LeftOut.invested]), or taken back out of them ([LeftOut.withdrawn]).
+     */
+    val leftOut: LeftOut = LeftOut(),
 ) {
     /** The days so far, today among them. */
     val elapsed: Int get() = spentByDay.size

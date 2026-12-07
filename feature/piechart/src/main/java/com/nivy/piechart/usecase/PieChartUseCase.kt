@@ -102,6 +102,16 @@ class PieChartUseCase @Inject constructor(
             treatTransferAsIncExp = treatTransferAsIncExp,
             incomeExpenseTransfer = incomeExpenseTransfer
         )
+        // What the total leaves out: the transactions of its type left out of the statistics.
+        val leftOut = totalAmount(
+            type = type,
+            treatTransferAsIncExp = treatTransferAsIncExp,
+            incomeExpenseTransfer = transactionsIncomeExpenseUseCase.leftOut(
+                transactions = transactions,
+                accounts = accountsUsed,
+                baseCurrency = baseCurrency,
+            ),
+        )
 
         PieChartData(
             totalAmount = totalAmount.toDouble(),
@@ -113,6 +123,7 @@ class PieChartUseCase @Inject constructor(
                 accountsUsed = accountsUsed,
             ).toImmutableList(),
             accountsCovered = accountsUsed.size,
+            leftOut = leftOut.toDouble(),
         )
     }
 
@@ -260,4 +271,7 @@ data class PieChartData(
     val accountAmounts: ImmutableList<AccountAmount> = persistentListOf(),
     // How many accounts the chart covers: it splits by account only where there's more than one.
     val accountsCovered: Int = 0,
+    // What the total leaves out: its type's transactions left out of the statistics, transfers too
+    // when they count as income and expenses, in the base currency.
+    val leftOut: Double = 0.0,
 )

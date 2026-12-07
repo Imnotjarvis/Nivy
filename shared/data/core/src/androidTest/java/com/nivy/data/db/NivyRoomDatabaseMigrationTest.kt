@@ -53,6 +53,30 @@ class NivyRoomDatabaseMigrationTest {
     }
 
     @Test
+    fun migrate143to144_LeftOutOfTheStatistics() {
+        val transaction = UUID.randomUUID().toString()
+        helper.createDatabase(TestDb, 143).apply {
+            execSQL(
+                """
+                INSERT INTO transactions (accountId, type, amount, dateTime, chargeShift, isSynced, isDeleted, id)
+                VALUES (?, 'EXPENSE', 10000.0, 1763632800000, 0, 0, 0, ?)
+                """.trimIndent(),
+                arrayOf<Any>(UUID.randomUUID().toString(), transaction)
+            )
+            close()
+        }
+
+        // A new column: a transaction from before counts in the statistics.
+        val newDb = helper.runMigrationsAndValidate(TestDb, 144, true)
+
+        newDb.query("SELECT leftOut FROM transactions WHERE id = ?", arrayOf(transaction)).use {
+            it.moveToFirst()
+            it.getInt(0) shouldBe 0
+        }
+        newDb.close()
+    }
+
+    @Test
     fun migrate141to142_Simulations() {
         helper.createDatabase(TestDb, 141).close()
 

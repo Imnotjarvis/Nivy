@@ -101,6 +101,7 @@ class EditTransactionViewModel @Inject constructor(
     private var hasChanges by mutableStateOf(false)
     private var displayLoanHelper by mutableStateOf(EditTransactionDisplayLoan())
     private var repeatable by mutableStateOf(false)
+    private var leftOut by mutableStateOf(false)
 
     // How many times a transaction was read and shown whole.
     private var shown by mutableIntStateOf(0)
@@ -194,6 +195,7 @@ class EditTransactionViewModel @Inject constructor(
             customExchangeRateState = rateCard.state,
             tags = tags.all,
             transactionAssociatedTags = tags.associated,
+            leftOut = leftOut,
             loaded = shown != shownBefore,
         )
     }
@@ -229,6 +231,7 @@ class EditTransactionViewModel @Inject constructor(
             is EditTransactionViewEvent.Save -> onSave(event.closeScreen)
             is EditTransactionViewEvent.UpdateExchangeRate -> updateExchangeRate(event.exRate)
             is EditTransactionViewEvent.TagEvent -> tags.onEvent(event)
+            is EditTransactionViewEvent.OnLeftOutChanged -> onLeftOutChanged(event.leftOut)
         }
     }
 
@@ -253,6 +256,7 @@ class EditTransactionViewModel @Inject constructor(
             categoryRepository.findById(CategoryId(it))
         }
         amount = transaction.amount
+        leftOut = transaction.leftOut
 
         updateCurrency(account = selectedAccount)
 
@@ -292,6 +296,13 @@ class EditTransactionViewModel @Inject constructor(
             description = newDescription
         )
         description = newDescription
+
+        saveIfEditMode()
+    }
+
+    private fun onLeftOutChanged(newLeftOut: Boolean) {
+        loadedTransaction = loadedTransaction().copy(leftOut = newLeftOut)
+        leftOut = newLeftOut
 
         saveIfEditMode()
     }

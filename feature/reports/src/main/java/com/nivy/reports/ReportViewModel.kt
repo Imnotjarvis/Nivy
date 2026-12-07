@@ -277,10 +277,12 @@ class ReportViewModel @Inject constructor(
                 .sortedBy { it.time }
                 .toImmutableList()
 
+            // What's due reaches the balance, left out of the statistics or not: it all counts.
             val upcomingIncomeExpense = transactionsIncomeExpenseUseCase.incomeExpense(
                 transactions = upcomingTransactionsList,
                 accounts = tempAccounts,
-                baseCurrency = baseCurrency
+                baseCurrency = baseCurrency,
+                countLeftOut = true,
             )
             // Overdue
             val overdue = transactionsList.filterOverdue(timeProvider)
@@ -289,7 +291,8 @@ class ReportViewModel @Inject constructor(
             val overdueIncomeExpense = transactionsIncomeExpenseUseCase.incomeExpense(
                 transactions = overdue,
                 accounts = tempAccounts,
-                baseCurrency = baseCurrency
+                baseCurrency = baseCurrency,
+                countLeftOut = true,
             )
 
             setReportValues(

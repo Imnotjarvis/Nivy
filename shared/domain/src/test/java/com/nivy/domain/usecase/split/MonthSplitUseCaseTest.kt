@@ -15,6 +15,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
@@ -23,6 +24,7 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Broker
 import com.nivy.wallet.domain.pure.split.Card
 import com.nivy.wallet.domain.pure.split.Cent
@@ -33,6 +35,7 @@ import com.nivy.wallet.domain.pure.split.Groceries
 import com.nivy.wallet.domain.pure.split.Housing
 import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.Leisure
+import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.split.MainBank
 import com.nivy.wallet.domain.pure.split.Pesos
 import com.nivy.wallet.domain.pure.split.SavingsBox
@@ -433,6 +436,111 @@ class MonthSplitUseCaseTest {
         split.bills.due shouldBe emptyList()
     }
 
+    @Test
+    fun `left out of the statistics, spending, bills, incomes and moves to and from investments count for nothing`() =
+        runTest {
+            // given: the salary taken from the month's income, and the split without them
+            fromIncome = true
+            val without = split()
+            paid += expense(day = 9, amount = 10_000.0, category = Leisure).leftOut()
+            paid += expense(day = 9, amount = 100.0, title = "Insurance", category = Utilities, recurring = true)
+                .leftOut()
+            due += expense(day = 25, amount = 50.0, title = "Water", recurring = true, paid = false).leftOut()
+            paid += income(day = 4, amount = 10_000.0, title = "Refund").leftOut()
+            due += income(day = 26, amount = 300.0, title = "Bonus", paid = false).leftOut()
+            paid += transfer(day = 6, from = MainBank, to = Broker, amount = 1_000.0).leftOut()
+            paid += transfer(day = 8, from = Broker, to = MainBank, amount = 100.0).leftOut()
+            due += transfer(day = 27, from = MainBank, to = Broker, amount = 200.0, paid = false).leftOut()
+
+            // when
+            val split = split()
+
+            // then: the same split, the salary too, and what was left out of it
+            split.copy(leftOut = LeftOut()) shouldBe without
+            split.salary shouldBe without.salary
+            split.leftOut shouldBe
+                LeftOut(spending = 10_000.0, bills = 150.0, income = 10_300.0, invested = 1_200.0, withdrawn = 100.0)
+        }
+
+    @Test
+    fun `what's spent by choice and the bills left out are what each would gain counted again`() = runTest {
+        // given: a purchase by choice, one charged later, a bill paid and one due, a purchase still
+        // due, a loan's money, and one out of an account outside the balance, all left out
+        val (counted, split) = countedAndLeftOut(
+            expense(day = 9, amount = 10_000.0, category = Leisure),
+            expense(day = 28, amount = 40.0, category = Groceries, account = Card, boughtOn = 13),
+            expense(day = 9, amount = 100.0, title = "Insurance", category = Utilities, recurring = true),
+            expense(day = 25, amount = 50.0, title = "Water", recurring = true, paid = false),
+            expense(day = 26, amount = 30.0, title = "Shoes", paid = false),
+            expense(day = 10, amount = 700.0, title = "Loan paid back", loan = true),
+            expense(day = 11, amount = 90.0, category = Leisure, account = SavingsBox),
+        )
+
+        // then
+        split.leftOut.spending shouldBe (counted.spent - split.spent plusOrMinus Cent)
+        split.leftOut.spending shouldBe (10_040.0 plusOrMinus Cent)
+        split.leftOut.bills shouldBe (counted.bills.total - split.bills.total plusOrMinus Cent)
+        split.leftOut.bills shouldBe (180.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `the income left out is what the month's income would gain counted again`() = runTest {
+        // given: the salary taken from the month's income; received, planned and a loan's, left out
+        fromIncome = true
+        val (counted, split) = countedAndLeftOut(
+            income(day = 4, amount = 10_000.0, title = "Refund"),
+            income(day = 26, amount = 300.0, title = "Bonus", paid = false),
+            income(day = 6, amount = 900.0, title = "Loan", loan = true),
+        )
+
+        // then
+        split.leftOut.income shouldBe (counted.income - split.income plusOrMinus Cent)
+        split.leftOut.income shouldBe (counted.salary - split.salary plusOrMinus Cent)
+        split.leftOut.income shouldBe (10_300.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `what was moved to investments and left out is what they'd gain counted again`() = runTest {
+        // given: moved to the broker and planned to it, and moved between accounts, left out
+        val (counted, split) = countedAndLeftOut(
+            transfer(day = 6, from = MainBank, to = Broker, amount = 1_000.0),
+            transfer(day = 27, from = MainBank, to = Broker, amount = 200.0, paid = false),
+            transfer(day = 7, from = MainBank, to = Card, amount = 50.0),
+        )
+
+        // then
+        split.leftOut.invested shouldBe (counted.investments.total - split.investments.total plusOrMinus Cent)
+        split.leftOut.invested shouldBe (1_200.0 plusOrMinus Cent)
+        split.leftOut.withdrawn shouldBe 0.0
+    }
+
+    @Test
+    fun `what was taken out of investments and left out is what they'd lose counted again`() = runTest {
+        // given: of the 300 moved to the broker, 100 taken back out, left out
+        val (counted, split) = countedAndLeftOut(transfer(day = 8, from = Broker, to = MainBank, amount = 100.0))
+
+        // then: nothing moved to them is said, and what they'd lose is
+        split.leftOut.invested shouldBe 0.0
+        split.leftOut.withdrawn shouldBe (split.investments.total - counted.investments.total plusOrMinus Cent)
+        split.leftOut.withdrawn shouldBe (100.0 plusOrMinus Cent)
+    }
+
+    // The month's split with [transactions] among its own, counted, and with them left out of the
+    // statistics: the paid ones among the paid, the others among those due.
+    private suspend fun countedAndLeftOut(vararg transactions: Transaction): Pair<MonthSplit, MonthSplit> {
+        val (ownPaid, ownDue) = paid.toList() to due.toList()
+        fun with(added: List<Transaction>) {
+            paid.clear()
+            paid += ownPaid + added.filter { it.settled }
+            due.clear()
+            due += ownDue + added.filterNot { it.settled }
+        }
+        with(transactions.toList())
+        val counted = split()
+        with(transactions.map { it.leftOut() })
+        return counted to split()
+    }
+
     // The paid transactions in the [range], as Budgets reads them: by the day they're dated.
     private suspend fun split(range: ClosedTimeRange = November) = useCase.split(
         range = range,
@@ -461,6 +569,8 @@ class MonthSplitUseCaseTest {
             loanRecordId = null,
             purchaseDateTime = null,
         )
+
+        fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
         fun at(day: Int, month: Int = 11): Instant = LocalDateTime.of(2026, month, day, 9, 0).toInstant(ZoneOffset.UTC)
 
