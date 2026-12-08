@@ -205,11 +205,15 @@ fun LabeledBars(
 @Immutable
 data class ShareRow(val label: String, val note: String, val share: Double)
 
-/** Each row's label, a bar of its share, the largest full, and the share in percent. */
+/**
+ * Each row's label, a bar of its share, the largest full, and the share in percent: the rows'
+ * shares rounded together ([tenthsOfWhole]), so those of a whole come to 100.0%.
+ */
 @Composable
 fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier, highlight: Int? = null) {
     val track = MaterialTheme.colorScheme.surface
     val max = rows.maxOfOrNull { it.share }?.takeIf { it > 0 } ?: 1.0
+    val tenths = tenthsOfWhole(rows.map { it.share })
     Column(modifier) {
         rows.forEachIndexed { index, row ->
             if (index > 0) Spacer(Modifier.height(10.dp))
@@ -238,8 +242,9 @@ fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier,
                     )
                 }
                 Text(
-                    modifier = Modifier.width(52.dp),
-                    text = percent(row.share),
+                    modifier = Modifier.width(60.dp),
+                    text = percentTenths(tenths[index]),
+                    maxLines = 1,
                     textAlign = TextAlign.End,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,

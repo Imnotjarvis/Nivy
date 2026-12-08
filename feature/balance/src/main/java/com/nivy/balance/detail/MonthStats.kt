@@ -13,6 +13,7 @@ import com.nivy.wallet.domain.pure.spending.noSpendDays
 import com.nivy.wallet.domain.pure.spending.trackedSince
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.SmallPurchaseEdgeIndex
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
@@ -111,6 +112,19 @@ private fun sizeBands(spends: List<Flow>, spent: Double, edges: List<Double>): L
         SizeBand(from = from, to = to, count = inBand.size, share = share)
     }
 }
+
+/**
+ * The [sizes]' shares of the spending as their bars write them: tenths of a percent, rounded
+ * together so they come to 100.0%.
+ */
+internal fun sizeTenths(sizes: List<SizeBand>): List<Int> = tenthsOfWhole(sizes.map { it.share })
+
+/**
+ * What the purchases under [under] make of the spending as it's written: their bars' tenths
+ * together, so the line under the bars says what those above it add up to.
+ */
+internal fun smallTenths(sizes: List<SizeBand>, under: Double): Int =
+    sizeTenths(sizes).filterIndexed { index, _ -> sizes[index].to?.let { it <= under } == true }.sum()
 
 // The month's categories, the largest first, each with its change from the month before.
 private fun categoryChanges(spends: List<Flow>, previous: Map<Category?, Double>): List<CategoryChange> =

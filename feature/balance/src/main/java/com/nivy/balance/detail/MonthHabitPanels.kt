@@ -37,6 +37,8 @@ import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents
 import com.nivy.wallet.utils.amountAndCode
@@ -304,7 +306,7 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
                 }
             },
             color = Nivy,
-            notes = habits.sizes.map { percent(it.share) },
+            notes = sizeTenths(habits.sizes).map(::percentTenths),
             height = 88.dp,
         )
         Spacer(Modifier.height(12.dp))
@@ -316,7 +318,7 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
                 habits.purchases,
                 wholeOrCents(habits.small.under),
                 currency,
-                percent(habits.small.share),
+                percentTenths(smallTenths(habits.sizes, habits.small.under)),
             )
         )
     }
@@ -325,6 +327,10 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
 @Composable
 internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
     val total = (habits.fixed.amount + habits.flexible.amount).takeIf { it > 0 } ?: 1.0
+    // Rounded together, so the two shares come to 100.0%.
+    val (fixedTenths, flexibleTenths) = tenthsOfWhole(
+        listOf(habits.fixed.amount / total, habits.flexible.amount / total)
+    )
     ChartPanel(title = stringResource(R.string.month_fixed_and_flexible), legend = {}) {
         val fixedColor = partColor(0, Nivy)
         val flexibleColor = partColor(1, Blue)
@@ -335,7 +341,7 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
             title = stringResource(R.string.month_fixed),
             note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
             value = amountAndCode(habits.fixed.amount, currency),
-            trailing = percent(habits.fixed.amount / total),
+            trailing = percentTenths(fixedTenths),
         )
         Spacer(Modifier.height(12.dp))
         InfoRow(
@@ -343,7 +349,7 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
             title = stringResource(R.string.month_flexible),
             note = pluralStringResource(R.plurals.month_other_purchases, habits.flexible.count, habits.flexible.count),
             value = amountAndCode(habits.flexible.amount, currency),
-            trailing = percent(habits.flexible.amount / total),
+            trailing = percentTenths(flexibleTenths),
         )
     }
 }
