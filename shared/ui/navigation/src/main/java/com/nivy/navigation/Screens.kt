@@ -48,7 +48,9 @@ data class TransactionsScreen(
     val categoryId: UUID? = null,
     val unspecifiedCategory: Boolean = false,
     val accountIdFilterList: List<UUID> = persistentListOf(),
-    val transactions: List<Transaction> = persistentListOf()
+    val transactions: List<Transaction> = persistentListOf(),
+    // Opened from a budget's page: what it shows is the budget's, over its range.
+    val budgetPage: BudgetPage? = null,
 ) : Screen {
     override val isLegacy: Boolean
         get() = true

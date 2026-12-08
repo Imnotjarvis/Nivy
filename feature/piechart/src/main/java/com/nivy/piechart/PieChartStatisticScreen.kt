@@ -289,7 +289,7 @@ private fun LazyListScope.accountCards(
                 tenths = tenths[index],
                 selected = state.selectedAccount == item.account,
             ) {
-                nav.navigateTo(TransactionsScreen(accountId = item.account.id.value))
+                nav.navigateTo(TransactionsScreen(accountId = item.account.id.value, budgetPage = state.budgetPage))
             }
         }
     }
@@ -323,7 +323,8 @@ private fun LazyListScope.categoryCards(
                             categoryId = item.category?.id?.value,
                             unspecifiedCategory = item.isCategoryUnspecified,
                             accountIdFilterList = state.accountIdFilterList,
-                            transactions = item.associatedTransactions
+                            transactions = item.associatedTransactions,
+                            budgetPage = state.budgetPage,
                         )
                     )
                 }

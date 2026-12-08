@@ -7,6 +7,8 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
@@ -33,6 +35,7 @@ import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.testing.runComposeTest
@@ -114,19 +117,20 @@ class TransactionsViewModelTest {
         coEvery { periodChartExpanded() } answers { chartExpanded }
     }
     private val nav = mockk<Navigation>(relaxed = true)
+    private val accountLogic = mockk<AccountTransactionsLogic> {
+        coEvery { calculateUpcomingIncome(any(), any()) } returns 0.0
+        coEvery { calculateUpcomingExpenses(any(), any()) } returns 0.0
+        coEvery { calculateOverdueIncome(any(), any()) } returns 0.0
+        coEvery { calculateOverdueExpenses(any(), any()) } returns 0.0
+        coEvery { upcoming(any(), any()) } returns emptyList()
+        coEvery { overdue(any(), any()) } returns emptyList()
+    }
 
     private val viewModel = TransactionsViewModel(
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         periodState = periodState,
-        accountLogic = mockk<AccountTransactionsLogic> {
-            coEvery { calculateUpcomingIncome(any(), any()) } returns 0.0
-            coEvery { calculateUpcomingExpenses(any(), any()) } returns 0.0
-            coEvery { calculateOverdueIncome(any(), any()) } returns 0.0
-            coEvery { calculateOverdueExpenses(any(), any()) } returns 0.0
-            coEvery { upcoming(any(), any()) } returns emptyList()
-            coEvery { overdue(any(), any()) } returns emptyList()
-        },
+        accountLogic = accountLogic,
         categoryPeriodLoader = categoryPeriodLoader,
         accountInvestmentData = mockk(relaxed = true),
         accountCategoryDeletion = accountCategoryDeletion,
@@ -581,6 +585,113 @@ class TransactionsViewModelTest {
         coVerify { appPreferences.setPeriodChartExpanded(true) }
     }
 
+    @Test
+    fun `an account opened from a budget's page lists only the budget's expenses from it, in the budget's range`() {
+        // given: food's budget over November 10 to 20; the bank paid for food and fuel, got income
+        // and a transfer in then, and paid for food before
+        val food = CategoryId(UUID.randomUUID())
+        val groceries = expense(bank, settled = true, amount = 25.0, time = "2026-11-12T10:00:00Z", category = food)
+        coEvery { accountTransactionsUseCase.transactions(bank.id.value, BudgetRange) } returns listOf(
+            groceries,
+            expense(bank, settled = true, amount = 40.0, time = "2026-11-13T10:00:00Z"),
+            income(bank, 100.0, "2026-11-14T10:00:00Z"),
+            transferIn(bank, 30.0, "2026-11-15T10:00:00Z"),
+        )
+        accountTransactions = listOf(expense(bank, settled = true, amount = 8.0, category = food))
+        // and has a bill due, which isn't something the budget spent
+        val bill = expense(bank, settled = false, amount = 50.0, time = "2026-11-18T10:00:00Z", category = food)
+        coEvery { accountLogic.upcoming(bank, any()) } returns listOf(bill)
+        coEvery { accountLogic.calculateUpcomingExpenses(bank, any()) } returns 50.0
+        val page = TransactionsScreen(accountId = bank.id.value, budgetPage = budgetPage(food))
+
+        // when
+        viewModel.start(page)
+
+        // then
+        shownInHistory.captured shouldBe listOf(groceries)
+        viewModel.runTest {
+            income shouldBe 0.0
+            expenses shouldBe 25.0
+            upcoming shouldBe emptyList()
+            upcomingExpenses shouldBe 0.0
+        }
+    }
+
+    @Test
+    fun `a category opened from a budget's page loads it over the budget's range`() {
+        // given
+        val food = Category(
+            id = CategoryId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe("Food"),
+            color = ColorInt(0),
+            icon = null,
+            orderNum = 0.0,
+        )
+        coEvery { categoryRepository.findById(food.id) } returns food
+        val given = listOf<Transaction>(
+            expense(bank, settled = true, time = "2026-11-12T10:00:00Z", category = food.id),
+        )
+        val periods = mutableListOf<TimePeriod>()
+        coEvery { categoryPeriodLoader.initForCategoryWithTransactions(any(), food, any(), given) } answers {
+            periods += firstArg<CategoryLoadState>().period.value
+        }
+        coEvery { categoryPeriodLoader.initForUnspecifiedWithTransactions(any(), any(), given) } answers {
+            periods += firstArg<CategoryLoadState>().period.value
+        }
+
+        // when
+        viewModel.start(TransactionsScreen(categoryId = food.id.value, transactions = given, budgetPage = budgetPage()))
+        viewModel.start(TransactionsScreen(unspecifiedCategory = true, transactions = given, budgetPage = budgetPage()))
+
+        // then
+        periods shouldBe listOf(BudgetPeriod, BudgetPeriod)
+    }
+
+    @Test
+    fun `a page opened from a budget's page shows the budget's period and leaves the app's as it was`() {
+        // given
+        val food = CategoryId(UUID.randomUUID())
+        val pages = listOf(
+            TransactionsScreen(accountId = bank.id.value, budgetPage = budgetPage(food)),
+            TransactionsScreen(
+                unspecifiedCategory = true,
+                transactions = listOf(expense(bank, settled = true)),
+                budgetPage = budgetPage(),
+            ),
+        )
+
+        pages.forEach { page ->
+            runComposeTest(
+                present = { viewModel.uiState() },
+                // when: opened, and its arrows tapped
+                actions = {
+                    viewModel.start(page)
+                    viewModel.onEvent(TransactionsEvent.NextMonth(page))
+                    viewModel.onEvent(TransactionsEvent.PreviousMonth(page))
+                },
+            ) {
+                // then
+                period shouldBe BudgetPeriod
+                contentPeriod shouldBe BudgetPeriod
+                initWithTransactions shouldBe true
+            }
+            periodState.selected shouldBe TimePeriod(month = November, year = 2026)
+        }
+    }
+
+    private fun budgetPage(category: CategoryId? = null) = BudgetPage(
+        budget = Budget(
+            id = BudgetId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe("Food"),
+            amount = PositiveDouble.unsafe(300.0),
+            categories = listOfNotNull(category),
+            accounts = emptyList(),
+            orderNum = 0.0,
+        ),
+        month = "November 10 - 20",
+        range = BudgetRange,
+    )
+
     private fun income(account: Account, amount: Double, time: String) = Income(
         id = TransactionId(UUID.randomUUID()),
         title = null,
@@ -612,11 +723,12 @@ class TransactionsViewModelTest {
         settled: Boolean,
         amount: Double = 10.0,
         time: String = "2026-11-10T10:00:00Z",
+        category: CategoryId? = null,
     ) = Expense(
         id = TransactionId(UUID.randomUUID()),
         title = null,
         description = null,
-        category = null,
+        category = category,
         time = Instant.parse(time),
         settled = settled,
         metadata = Metadata,
@@ -640,6 +752,13 @@ class TransactionsViewModelTest {
 
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
+
+        /** A budget's page over November 10 to 20, and the period it shows. */
+        val BudgetRange = ClosedTimeRange(
+            from = Instant.parse("2026-11-10T00:00:00Z"),
+            to = Instant.parse("2026-11-20T23:59:59Z"),
+        )
+        val BudgetPeriod = TimePeriod(fromToRange = FromToTimeRange(BudgetRange.from, BudgetRange.to))
 
         fun account(name: String, asset: AssetCode) = Account(
             id = AccountId(UUID.randomUUID()),

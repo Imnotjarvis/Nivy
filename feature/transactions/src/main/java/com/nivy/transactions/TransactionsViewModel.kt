@@ -12,10 +12,12 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
+import com.nivy.data.model.Budget
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.expensesIn
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
@@ -52,7 +54,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.UUID
 import javax.inject.Inject
@@ -159,8 +160,10 @@ class TransactionsViewModel @Inject constructor(
             // What the view model holds is left from the last time a page showed: since the month
             // changed elsewhere, it's another month's until this one loads. Read once per composition
             // is enough: the page's is new each time it appears, and a month picked on it also clears
-            // the content period here.
-            contentPeriod = contentPeriod.value?.takeIf { it == periodState.selected },
+            // the content period here. A budget's page keeps to the budget's period.
+            contentPeriod = contentPeriod.value?.takeIf {
+                it == periodState.selected || contentScreen?.budgetPage != null
+            },
             baseCurrency = baseCurrency.value,
             currency = currency.value,
             categories = categories.value,
@@ -237,7 +240,7 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
-    private suspend fun initForAccount(initialAccount: Account) {
+    private suspend fun initForAccount(initialAccount: Account, budget: Budget?) {
         account.value = initialAccount
         creditCards.value = creditCardRepository.findByAccount(initialAccount.id).toImmutableList()
         val range = period.value.toRange(periodState.startDayOfMonth, timeConverter, timeProvider)
@@ -271,7 +274,7 @@ class TransactionsViewModel @Inject constructor(
         val accountTransactions = accountTransactionsUseCase.transactions(
             accountId = initialAccount.id.value,
             range = range.toCloseTimeRange()
-        )
+        ).let { budget?.expensesIn(it) ?: it } // On a budget's page, only what the budget spent from it.
         val incomeExpensePair = accountIncomeExpenseUseCase.incomeExpenseOf(
             account = initialAccount,
             transactions = accountTransactions,
@@ -286,31 +289,7 @@ class TransactionsViewModel @Inject constructor(
         ).toImmutableList()
         periodChart.value = accountChartOf(initialAccount, range, accountTransactions, includeTransfersInCalc)
 
-        // Upcoming
-        upcomingIncome.doubleValue = withContext(dispatchers.io) {
-            accountLogic.calculateUpcomingIncome(initialAccount, range)
-        }
-
-        upcomingExpenses.doubleValue = withContext(dispatchers.io) {
-            accountLogic.calculateUpcomingExpenses(initialAccount, range)
-        }
-
-        upcoming.value = withContext(dispatchers.io) {
-            accountLogic.upcoming(initialAccount, range).toImmutableList()
-        }
-
-        // Overdue
-        overdueIncome.doubleValue = withContext(dispatchers.io) {
-            accountLogic.calculateOverdueIncome(initialAccount, range)
-        }
-
-        overdueExpenses.doubleValue = withContext(dispatchers.io) {
-            accountLogic.calculateOverdueExpenses(initialAccount, range)
-        }
-
-        overdue.value = withContext(dispatchers.io) {
-            accountLogic.overdue(initialAccount, range).toImmutableList()
-        }
+        accountLogic.loadDue(categoryLoadState, initialAccount, range, budget != null, dispatchers.io)
     }
 
     /**
@@ -521,11 +500,13 @@ class TransactionsViewModel @Inject constructor(
         // A newer load replaces one still running, which would otherwise put back what it read:
         // a month chosen after another would show the other one's figures.
         loadJob?.cancel()
+        // A budget's page keeps to the budget's period, whichever the app's is.
+        val pagePeriod = screen.budgetPage?.period() ?: timePeriod
         loadJob = viewModelScope.launch {
-            period.value = timePeriod
+            period.value = pagePeriod
             // Another period's or another page's content is on its way: until all of it is, what the
             // state holds isn't whole.
-            if (!holdsContent(screen, timePeriod)) contentPeriod.value = null
+            if (!holdsContent(screen, pagePeriod)) contentPeriod.value = null
 
             val baseCurrencyValue = currencyRepository.getBaseCurrency().code
             baseCurrency.value = baseCurrencyValue
@@ -533,7 +514,8 @@ class TransactionsViewModel @Inject constructor(
 
             categories.value = categoryRepository.findAll().toImmutableList()
             accounts.value = accountRepository.findAll().toImmutableList()
-            initWithTransactions.value = false
+            // A budget's page's period controls do nothing, as on a page given its transactions.
+            initWithTransactions.value = screen.budgetPage != null
             treatTransfersAsIncomeExpense.value = appPreferences.transfersAsIncomeExpense()
             periodChartExpanded.value = appPreferences.periodChartExpanded()
 
@@ -541,7 +523,7 @@ class TransactionsViewModel @Inject constructor(
                 screen.accountId != null -> {
                     val pageAccount = accountRepository.findById(AccountId(screen.accountId!!))
                         ?: return@launch backFromGonePage()
-                    initForAccount(pageAccount)
+                    initForAccount(pageAccount, screen.budgetPage?.budget)
                 }
 
                 screen.categoryId != null && screen.transactions.isEmpty() -> {
@@ -590,8 +572,8 @@ class TransactionsViewModel @Inject constructor(
                 else -> error("no id provided")
             }
             // Written last: the page shows the period's content once all of it is there.
-            contentPeriod.value = timePeriod
             contentScreen = screen
+            contentPeriod.value = pagePeriod
         }
     }
 }
