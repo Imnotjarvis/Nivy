@@ -2,7 +2,9 @@ package com.nivy.budgets.range
 
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.SpendRow
+import com.nivy.budgets.buckets.withTenths
 import com.nivy.data.model.Budget
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import kotlin.math.abs
 
 // What the Budget tab shows of a range, worked out apart from how it's drawn. "A month" is an
@@ -82,8 +84,17 @@ internal fun rangeTiles(range: BudgetRange): RangeTiles {
     )
 }
 
-/** A bucket over the range: its [amount], what it comes to [aMonth], and its [share] of the salary. */
-internal data class BucketTotal(val bucket: Bucket, val amount: Double, val aMonth: Double?, val share: Double?)
+/**
+ * A bucket over the range: its [amount], what it comes to [aMonth], and its [share] of the salary;
+ * [tenths] is the share as it's written, in tenths of a percent ([salaryTenths]).
+ */
+internal data class BucketTotal(
+    val bucket: Bucket,
+    val amount: Double,
+    val aMonth: Double?,
+    val share: Double?,
+    val tenths: Int? = null,
+)
 
 /**
  * The buckets over the range, in the order they come out of the salary. The spending money's is
@@ -94,8 +105,9 @@ internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
     val parts = range.parts
     val months = parts.sumOf { it.months }
     val salary = parts.sumOf { it.salary }
+    val tenths = salaryTenths(range)
     fun total(bucket: Bucket, amount: Double, over: Double) =
-        BucketTotal(bucket, amount, aMonth(amount, over), share(amount, salary))
+        BucketTotal(bucket, amount, aMonth(amount, over), share(amount, salary), tenths?.get(bucket.ordinal))
     return listOf(
         total(Bucket.Bills, parts.sumOf { it.bills }, months),
         total(Bucket.Investments, parts.sumOf { it.investments }, months),
@@ -108,9 +120,10 @@ internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
  * Of the range's salary, what no bucket took and wasn't spent: its [amount], below zero once more was
  * spent than there was, and its [share] of the salary, as far as it went either way. Above zero, what
  * the parts not over yet have left of it, [notOver], when that's above zero too and part of it: after
- * parts that went over, the running one can have more left than there is in all.
+ * parts that went over, the running one can have more left than there is in all. [tenths] is the
+ * share as it's written, in tenths of a percent ([salaryTenths]).
  */
-internal data class NotSpent(val amount: Double, val share: Double?, val notOver: NotOver?)
+internal data class NotSpent(val amount: Double, val share: Double?, val notOver: NotOver?, val tenths: Int? = null)
 
 /** What the parts not over yet have left: the running one's alone, or with parts still [toCome]. */
 internal data class NotOver(val amount: Double, val toCome: Boolean)
@@ -124,7 +137,28 @@ internal fun notSpent(range: BudgetRange): NotSpent {
         share = share(abs(left), range.parts.sumOf { it.salary }),
         notOver = NotOver(notOverLeft, toCome = notOver.any { !it.started })
             .takeIf { notOverLeft > 0 && notOverLeft <= left },
+        tenths = salaryTenths(range)?.last()?.let(::abs),
     )
+}
+
+/**
+ * The range's salary as its rows write it, in tenths of a percent: the four buckets in their order,
+ * the spending money's what was spent of it, then what's left, below zero once more was spent than
+ * there was. The five are all of the salary, so they add up to a thousand: with something left, the
+ * rows come to 100.0%; once over, the buckets come to 100.0% and what went over, as they should.
+ * None without a salary.
+ */
+internal fun salaryTenths(range: BudgetRange): List<Int>? {
+    val parts = range.parts
+    val salary = parts.sumOf { it.salary }.takeIf { it > 0 } ?: return null
+    val amounts = listOf(
+        parts.sumOf { it.bills },
+        parts.sumOf { it.investments },
+        parts.sumOf { it.setAside },
+        parts.sumOf { it.spent },
+        leftOverall(range),
+    )
+    return tenthsOfWhole(amounts.map { it / salary })
 }
 
 /**
@@ -139,11 +173,12 @@ internal fun whereItWent(range: BudgetRange, most: Int = ListedCategories): List
         SpendRow(it.name, it.amount, it.amount / spent, color = it.color, aMonth = aMonth(it.amount, elapsed))
     }
     val rest = range.whereItWent.drop(most).sumOf { it.amount }
-    return if (range.whereItWent.size > most) {
+    val all = if (range.whereItWent.size > most) {
         rows + SpendRow(name = null, amount = rest, share = rest / spent, rest = true, aMonth = aMonth(rest, elapsed))
     } else {
         rows
     }
+    return all.withTenths()
 }
 
 /**

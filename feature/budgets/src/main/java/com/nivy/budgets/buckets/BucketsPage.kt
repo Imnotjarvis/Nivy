@@ -388,7 +388,7 @@ private fun Step(step: SplitStep, note: String, currency: String) {
         title = bucketName(step.bucket),
         value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
         note = note,
-        trailing = step.share?.let(::percentTenths),
+        trailing = step.tenths?.let(::percentTenths),
     )
     Spacer(Modifier.height(8.dp))
     val track = MaterialTheme.colorScheme.surface
@@ -471,14 +471,14 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
                 title = title,
                 value = amountAndCode(row.amount, currency),
                 note = stringResource(R.string.buckets_a_month, amountAndCode(aMonth, currency)),
-                trailing = percentTenths(row.share),
+                trailing = percentTenths(row.tenths),
             )
         } else {
             InfoRow(
                 dot = spendColor(row),
                 title = title,
                 value = amountAndCode(row.amount, currency),
-                trailing = percentTenths(row.share),
+                trailing = percentTenths(row.tenths),
             )
         }
     }

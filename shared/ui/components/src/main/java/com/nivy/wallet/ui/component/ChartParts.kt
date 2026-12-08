@@ -39,6 +39,7 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // The small pieces the stats screens draw their panels with: axis labels, bars, shares, rows and
@@ -482,10 +483,22 @@ private fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = M
 fun percent(share: Double): String = "${(share * Hundred).roundToInt()}%"
 
 /**
- * A share, from 0 to 1, in percent to a tenth, for the parts of a whole listed together: written in
- * whole percent, each rounded on its own, they'd often come to 99 or 101.
+ * [shares] of a whole, each from 0 to 1, in tenths of a percent that add up to what the shares add
+ * up to, a thousand for a whole: each rounded down, then a tenth more to those that lost the most
+ * by it, the first of two that lost as much. So each is within a tenth of its share, and a list of
+ * them, written with [percentTenths], comes to 100.0%, which shares each rounded on its own often
+ * miss. A share below zero, as what went over, is counted as it is.
  */
-fun percentTenths(share: Double): String = "${((share * Thousand).roundToInt() / Ten).formatDecimals(1)}%"
+fun tenthsOfWhole(shares: List<Double>): List<Int> {
+    val exact = shares.map { it * Thousand }
+    val tenths = exact.map { floor(it).toInt() }.toMutableList()
+    val left = exact.sum().roundToInt() - tenths.sum()
+    exact.indices.sortedByDescending { exact[it] - floor(exact[it]) }.take(left).forEach { tenths[it]++ }
+    return tenths
+}
+
+/** Tenths of a percent as a percentage, to its tenth: 333 is 33.3%, 200 is 20.0%. */
+fun percentTenths(tenths: Int): String = "${(tenths / Ten).formatDecimals(1)}%"
 
 private const val SlotMiddle = 0.5f
 private const val Hundred = 100

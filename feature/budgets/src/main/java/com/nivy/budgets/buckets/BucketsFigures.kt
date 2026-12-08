@@ -4,6 +4,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.LeftOutLine
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.component.lines
 import java.time.LocalDate
 import kotlin.math.abs
@@ -125,7 +126,8 @@ internal enum class Bucket { Bills, Investments, SetAside, SpendingMoney }
 /**
  * A bucket's step of the split: its [amount] and [share] of the salary, and its part of the track,
  * from [start] for [width], kept inside the track. Without a salary, as one taken from the month's
- * income before any comes in, there's no share, and the track stays empty.
+ * income before any comes in, there's no share, and the track stays empty. [tenths] is the share
+ * as it's written, in tenths of a percent: the four steps' add up to a thousand, 100.0%.
  */
 internal data class SplitStep(
     val bucket: Bucket,
@@ -133,6 +135,7 @@ internal data class SplitStep(
     val share: Double?,
     val start: Float,
     val width: Float,
+    val tenths: Int? = null,
 ) {
     /**
      * Whether it's written as coming out of the salary: a bucket with something in it; the spending
@@ -150,8 +153,10 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
         Bucket.SpendingMoney to split.free,
     )
     val salary = split.salary.takeIf { it > 0 }
+    // The four are all of the salary: spending money below zero, when the others take more, too.
+    val tenths = salary?.let { tenthsOfWhole(amounts.map { (_, amount) -> amount / it }) }
     var before = 0.0
-    return amounts.map { (bucket, amount) ->
+    return amounts.mapIndexed { index, (bucket, amount) ->
         val start = salary?.let { (before / it).coerceIn(0.0, 1.0) } ?: 0.0
         before += amount
         SplitStep(
@@ -160,6 +165,7 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
             share = salary?.let { amount / it },
             start = start.toFloat(),
             width = (salary?.let { (amount / it).coerceIn(0.0, 1.0 - start) } ?: 0.0).toFloat(),
+            tenths = tenths?.get(index),
         )
     }
 }
@@ -215,7 +221,8 @@ internal fun salaryLeftOut(leftOut: LeftOut, fromIncome: Boolean): ImmutableList
 
 /**
  * A row of "Where it went": a category's [name], null for none, and its [color]; or the [rest] of
- * them. Over a range, what it comes to [aMonth] too.
+ * them. Over a range, what it comes to [aMonth] too. [tenths] is its [share] of what was spent as
+ * it's written, in tenths of a percent: the rows' add up to a thousand, 100.0%.
  */
 internal data class SpendRow(
     val name: String?,
@@ -224,7 +231,14 @@ internal data class SpendRow(
     val rest: Boolean = false,
     val color: ColorInt? = null,
     val aMonth: Double? = null,
+    val tenths: Int = 0,
 )
+
+/** The rows with their shares as they're written: all of what was spent between them. */
+internal fun List<SpendRow>.withTenths(): List<SpendRow> {
+    val tenths = tenthsOfWhole(map { it.share })
+    return mapIndexed { index, row -> row.copy(tenths = tenths[index]) }
+}
 
 /** The biggest categories of what was spent, then the rest of them in one row; shares of all that was spent. */
 internal fun whereItWent(split: MonthSplit): List<SpendRow> {
@@ -233,11 +247,12 @@ internal fun whereItWent(split: MonthSplit): List<SpendRow> {
         SpendRow(it.name, it.amount, it.amount / spent, color = it.color)
     }
     val rest = split.whereItWent.drop(BiggestCategories).sumOf { it.amount }
-    return if (split.whereItWent.size > BiggestCategories) {
+    val all = if (split.whereItWent.size > BiggestCategories) {
         rows + SpendRow(name = null, amount = rest, share = rest / spent, rest = true)
     } else {
         rows
     }
+    return all.withTenths()
 }
 
 private const val BiggestCategories = 5
