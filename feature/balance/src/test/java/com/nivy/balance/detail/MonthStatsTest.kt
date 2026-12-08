@@ -79,6 +79,33 @@ class MonthStatsTest {
     }
 
     @Test
+    fun `the sizes' shares, as their bars write them, come to 100,0 percent`() {
+        val habits = november()!!
+
+        // 3.75%, 12.49%, 26.20% and 57.55%: each rounded on its own, they'd come to 100.1%.
+        sizeTenths(habits.sizes) shouldBe listOf(37, 125, 262, 576, 0)
+        sizeTenths(habits.sizes).sum() shouldBe 1_000
+    }
+
+    @Test
+    fun `what the small purchases make is written as their bars together`() {
+        val november = november()!!
+        november.small.under shouldBe 15.0
+        smallTenths(november.sizes, november.small.under) shouldBe 37 + 125
+
+        // 4.44% and 12.44% are written 4.4% and 12.4%, and the two as 16.8%: on their own, the
+        // 16.88% they make would be written 16.9%, a tenth more than the bars above it add up to.
+        val sizes = bands(0.0444, 0.1244, 0.2606, 0.5706, 0.0)
+        sizeTenths(sizes) shouldBe listOf(44, 124, 261, 571, 0)
+        smallTenths(sizes, under = 15.0) shouldBe 44 + 124
+    }
+
+    @Test
+    fun `with no band under the small purchases' edge, they make nothing`() {
+        smallTenths(bands(0.5, 0.5), under = 2.0) shouldBe 0
+    }
+
+    @Test
     fun `fixed is the bills and subscriptions paid, and those still due`() {
         val habits = november()!!
 
@@ -205,6 +232,12 @@ class MonthStatsTest {
     }
 
     private fun november(): Habits? = habits(Purchases)
+
+    // Bands from the euro edges, each with its share of the spending.
+    private fun bands(vararg shares: Double): List<SizeBand> = shares.mapIndexed { index, share ->
+        val bounds = listOf(0.0) + SizeEdgesInEuros
+        SizeBand(from = bounds[index], to = SizeEdgesInEuros.getOrNull(index), count = 1, share = share)
+    }
 
     // The Budget tab's sample month: 560 of bills, 300 invested and 400 set aside from a salary of
     // 2,000 leave 740 of spending money.

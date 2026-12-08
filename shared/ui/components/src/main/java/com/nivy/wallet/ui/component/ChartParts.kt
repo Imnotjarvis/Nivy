@@ -36,8 +36,10 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 // The small pieces the stats screens draw their panels with: axis labels, bars, shares, rows and
@@ -203,11 +205,15 @@ fun LabeledBars(
 @Immutable
 data class ShareRow(val label: String, val note: String, val share: Double)
 
-/** Each row's label, a bar of its share, the largest full, and the share in percent. */
+/**
+ * Each row's label, a bar of its share, the largest full, and the share in percent: the rows'
+ * shares rounded together ([tenthsOfWhole]), so those of a whole come to 100.0%.
+ */
 @Composable
 fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier, highlight: Int? = null) {
     val track = MaterialTheme.colorScheme.surface
     val max = rows.maxOfOrNull { it.share }?.takeIf { it > 0 } ?: 1.0
+    val tenths = tenthsOfWhole(rows.map { it.share })
     Column(modifier) {
         rows.forEachIndexed { index, row ->
             if (index > 0) Spacer(Modifier.height(10.dp))
@@ -236,8 +242,9 @@ fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier,
                     )
                 }
                 Text(
-                    modifier = Modifier.width(52.dp),
-                    text = percent(row.share),
+                    modifier = Modifier.width(60.dp),
+                    text = percentTenths(tenths[index]),
+                    maxLines = 1,
                     textAlign = TextAlign.End,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         color = MaterialTheme.colorScheme.onSurface,
@@ -480,8 +487,28 @@ private fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = M
 /** A share, from 0 to 1, in whole percent. */
 fun percent(share: Double): String = "${(share * Hundred).roundToInt()}%"
 
+/**
+ * [shares] of a whole, each from 0 to 1, in tenths of a percent that add up to what the shares add
+ * up to, a thousand for a whole: each rounded down, then a tenth more to those that lost the most
+ * by it, the first of two that lost as much. So each is within a tenth of its share, and a list of
+ * them, written with [percentTenths], comes to 100.0%, which shares each rounded on its own often
+ * miss. A share below zero, as what went over, is counted as it is.
+ */
+fun tenthsOfWhole(shares: List<Double>): List<Int> {
+    val exact = shares.map { it * Thousand }
+    val tenths = exact.map { floor(it).toInt() }.toMutableList()
+    val left = exact.sum().roundToInt() - tenths.sum()
+    exact.indices.sortedByDescending { exact[it] - floor(exact[it]) }.take(left).forEach { tenths[it]++ }
+    return tenths
+}
+
+/** Tenths of a percent as a percentage, to its tenth: 333 is 33.3%, 200 is 20.0%. */
+fun percentTenths(tenths: Int): String = "${(tenths / Ten).formatDecimals(1)}%"
+
 private const val SlotMiddle = 0.5f
 private const val Hundred = 100
+private const val Thousand = 1000
+private const val Ten = 10.0
 private const val MaxLabels = 6
 private const val MonthsInYear = 12
 private const val DaysInWeek = 7

@@ -33,7 +33,8 @@ import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.SplitBar
-import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatDecimals
@@ -153,14 +154,17 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
         if (holdings.assets.isNotEmpty()) {
             val owned = holdings.assets.sumOf { it.amount }
             val colors = holdings.assets.map { accountColor(it.account) }
+            // Rounded together, so the accounts' shares come to 100.0%.
+            val tenths = tenthsOfWhole(holdings.assets.map { it.amount / owned })
             SplitBar(holdings.assets.zip(colors) { holding, color -> holding.amount to color })
             Spacer(Modifier.height(16.dp))
-            InfoRows(holdings.assets.zip(colors)) { (holding, color) ->
+            InfoRows(holdings.assets.indices.toList()) { index ->
+                val holding = holdings.assets[index]
                 InfoRow(
-                    dot = color,
+                    dot = colors[index],
                     title = holding.account.name.value,
                     value = amountAndCode(holding.amount, currency),
-                    trailing = percent(holding.amount / owned),
+                    trailing = percentTenths(tenths[index]),
                 )
             }
         }

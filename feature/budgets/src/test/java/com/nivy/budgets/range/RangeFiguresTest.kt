@@ -134,6 +134,41 @@ class RangeFiguresTest {
     }
 
     @Test
+    fun `the salary's rows, as written, come to 100_0 percent with what's not spent`() {
+        // when
+        val buckets = bucketTotals(SixMonths).map { it.tenths!! }
+        val left = notSpent(SixMonths).tenths!!
+
+        // then: 25.89, 15.0, 20.0, 32.30 and 6.81 percent of the 12,000
+        buckets shouldBe listOf(259, 150, 200, 323)
+        left shouldBe 68
+        (buckets.sum() + left) shouldBe 1000
+    }
+
+    @Test
+    fun `once over, the salary's rows come to 100_0 percent and what went over`() {
+        // given September, 96 over, and October half gone with 50 left so far: 46 over, of 4,000
+        val october = month(10, bills = 512.0, invested = 200.0, spent = 838.0, elapsed = 0.5)
+        val over = range(listOf(SixMonths.parts[3], october))
+
+        // when
+        val buckets = bucketTotals(over).map { it.tenths!! }
+        val gone = notSpent(over).tenths!!
+
+        // then: what went over is written as it is, 1.15 percent, and the buckets are that far over
+        gone shouldBe 12
+        buckets.sum() shouldBe 1000 + gone
+    }
+
+    @Test
+    fun `without a salary, the rows have nothing written for a share`() {
+        val none = range(SixMonths.parts.map { it.copy(salary = 0.0) })
+
+        bucketTotals(none).map { it.tenths } shouldBe listOf(null, null, null, null)
+        notSpent(none).tenths.shouldBeNull()
+    }
+
+    @Test
     fun `what's not spent of the salary tells what of it is the running month's`() {
         // when
         val notSpent = notSpent(SixMonths)
@@ -222,6 +257,7 @@ class RangeFiguresTest {
         rows.last().rest shouldBe true
         rows.last().amount shouldBe (254.10 plusOrMinus Cent)
         rows.sumOf { it.share } shouldBe (1.0 plusOrMinus 0.001)
+        rows.sumOf { it.tenths } shouldBe 1000
     }
 
     @Test

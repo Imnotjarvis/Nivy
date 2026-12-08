@@ -42,6 +42,7 @@ import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.lines
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import androidx.compose.material3.MaterialTheme
@@ -257,6 +258,13 @@ private fun LazyListScope.breakdownChart(
     }
 }
 
+/**
+ * The [amounts]' shares of [total] as their cards write them: tenths of a percent, rounded together
+ * so they come to 100.0% where the amounts make the total. Nothing in total, nothing to share.
+ */
+internal fun shareTenths(amounts: List<Double>, total: Double): List<Int> =
+    if (total != 0.0) tenthsOfWhole(amounts.map { it / total }) else amounts.map { 0 }
+
 // Each account's card, with its share of what the accounts paid, or took in, together, drawn with
 // [modifier]. A tap opens the account.
 private fun LazyListScope.accountCards(
@@ -264,7 +272,8 @@ private fun LazyListScope.accountCards(
     modifier: Modifier,
     nav: Navigation,
 ) {
-    val total = state.accountAmounts.sumOf { it.amount }
+    val amounts = state.accountAmounts.map { it.amount }
+    val tenths = shareTenths(amounts, total = amounts.sum())
     itemsIndexed(
         items = state.accountAmounts,
         key = { _, item -> "account ${item.account.id.value}" },
@@ -277,7 +286,7 @@ private fun LazyListScope.accountCards(
             AccountAmountCard(
                 accountAmount = item,
                 currency = state.baseCurrency,
-                totalAmount = total,
+                tenths = tenths[index],
                 selected = state.selectedAccount == item.account,
             ) {
                 nav.navigateTo(TransactionsScreen(accountId = item.account.id.value))
@@ -292,6 +301,7 @@ private fun LazyListScope.categoryCards(
     modifier: Modifier,
     nav: Navigation,
 ) {
+    val tenths = shareTenths(state.categoryAmounts.map { it.amount }, total = state.totalAmount)
     itemsIndexed(
         items = state.categoryAmounts,
         key = { _, item -> item.category?.id?.value ?: "unspecified" },
@@ -305,7 +315,7 @@ private fun LazyListScope.categoryCards(
                 CategoryAmountCard(
                     categoryAmount = item,
                     currency = state.baseCurrency,
-                    totalAmount = state.totalAmount,
+                    tenths = tenths[index],
                     selectedCategory = state.selectedCategory
                 ) {
                     nav.navigateTo(

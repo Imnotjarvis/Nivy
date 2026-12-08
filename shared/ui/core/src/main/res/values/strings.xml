@@ -326,7 +326,6 @@
     <string name="add_income">Add income</string>
     <string name="add_expense">Add expense</string>
     <string name="unspecified">Unspecified</string>
-    <string name="percent">%1$s\%%</string>
     <string name="account_transfers">Account transfers</string>
     <string name="no_transactions_for_period">You don\'t have any transactions for %1$s.\nTo add one, scroll down and tap the "Add income" or "Add expense" button at the top.</string>
     <string name="account_confirm_deletion_description">Note: Deleting this account will permanently remove all related transactions.</string>

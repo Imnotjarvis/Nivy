@@ -23,9 +23,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.utils.formatDecimals
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
+import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.theme.components.ItemIconM
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.design.system.colors.readableOn
@@ -38,7 +38,7 @@ import com.nivy.design.system.typography.numberBodyLarge
 internal fun CategoryAmountCard(
     categoryAmount: CategoryAmount,
     currency: String,
-    totalAmount: Double,
+    tenths: Int,
 
     selectedCategory: SelectedCategory?,
 
@@ -52,7 +52,7 @@ internal fun CategoryAmountCard(
         // Unspecified category = Gray
         color = category?.color?.value?.toComposeColor() ?: Gray,
         amount = categoryAmount.amount,
-        totalAmount = totalAmount,
+        tenths = tenths,
         currency = currency,
         selected = selectedCategory != null && category == selectedCategory.category,
         onClick = onClick,
@@ -63,7 +63,7 @@ internal fun CategoryAmountCard(
 internal fun AccountAmountCard(
     accountAmount: AccountAmount,
     currency: String,
-    totalAmount: Double,
+    tenths: Int,
     selected: Boolean,
     onClick: () -> Unit
 ) {
@@ -74,7 +74,7 @@ internal fun AccountAmountCard(
         defaultIcon = R.drawable.ic_custom_account_m,
         color = account.color.value.toComposeColor(),
         amount = accountAmount.amount,
-        totalAmount = totalAmount,
+        tenths = tenths,
         currency = currency,
         selected = selected,
         onClick = onClick,
@@ -82,6 +82,7 @@ internal fun AccountAmountCard(
 }
 
 // A slice's card under the chart: its icon in its color, its name, its share and its amount.
+// The share comes in [tenths] of a percent, the list's rounded together ([shareTenths]).
 // A light tint of its color behind its icon, and over the whole row while its slice is selected,
 // the text and icon on it in a deeper shade of the color.
 @Composable
@@ -91,7 +92,7 @@ private fun ShareCard(
     @DrawableRes defaultIcon: Int,
     color: Color,
     amount: Double,
-    totalAmount: Double,
+    tenths: Int,
     currency: String,
     selected: Boolean,
     onClick: () -> Unit
@@ -154,8 +155,7 @@ private fun ShareCard(
                 )
 
                 PercentText(
-                    amount = amount,
-                    totalAmount = totalAmount,
+                    tenths = tenths,
                     selectedState = selected,
                     contrastColor = textColor
                 )
@@ -177,17 +177,12 @@ private fun ShareCard(
 
 @Composable
 private fun PercentText(
-    amount: Double,
-    totalAmount: Double,
+    tenths: Int,
     selectedState: Boolean,
     contrastColor: Color
 ) {
     Text(
-        text = if (totalAmount != 0.0) {
-            stringResource(R.string.percent, ((amount / totalAmount) * 100).formatDecimals(2))
-        } else {
-            stringResource(R.string.percent, "0")
-        },
+        text = percentTenths(tenths),
         style = MaterialTheme.typography.numberBodyLarge.copy(
             color = if (selectedState) contrastColor else MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Normal

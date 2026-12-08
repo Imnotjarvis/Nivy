@@ -226,6 +226,38 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `the steps' shares, as written, come to 100_0 percent`() {
+        // The sample: 28, 15, 20 and 37 percent, whole tenths already.
+        splitSteps(month).map { it.tenths } shouldBe listOf(280, 150, 200, 370)
+
+        // Three thirds of the salary and nothing free: each rounds to 33.3, the first is written 33.4.
+        val thirds = month.copy(
+            salary = 3_000.0,
+            bills = Bills(paid = 1_000.0, due = persistentListOf()),
+            investments = month.investments.copy(moved = 1_000.0, planned = 0.0),
+            setAside = 1_000.0,
+        )
+        splitSteps(thirds).map { it.amount } shouldBe listOf(1_000.0, 1_000.0, 1_000.0, 0.0)
+        splitSteps(thirds).map { it.tenths } shouldBe listOf(334, 333, 333, 0)
+    }
+
+    @Test
+    fun `with more taken than the salary, the steps still come to 100_0 with the spending money below zero`() {
+        // 560 of bills, 300 invested and 1,500 set aside of 2,000: 360 less than nothing to spend.
+        val steps = splitSteps(month.copy(setAside = 1_500.0))
+
+        steps.map { it.tenths } shouldBe listOf(280, 150, 750, -180)
+        steps.sumOf { it.tenths!! } shouldBe 1000
+    }
+
+    @Test
+    fun `with no salary come in yet, the steps have nothing written for a share`() {
+        val steps = splitSteps(month.copy(salary = 0.0, fromIncome = true))
+
+        steps.map { it.tenths } shouldBe listOf(null, null, null, null)
+    }
+
+    @Test
     fun `steps bigger than what's left of the salary stay on the track`() {
         val steps = splitSteps(month.copy(setAside = 1500.0))
         steps[2].start shouldBe 0.43f
@@ -352,7 +384,22 @@ class BucketsFiguresTest {
 
         rows.size shouldBe 6
         rows[1].name shouldBe null
-        rows.last() shouldBe SpendRow(name = null, amount = 10.0, share = 10.0 / 160.0, rest = true)
+        // 6.25 percent, written 6.2: the two tenths left over go to the first rows that lost as much.
+        rows.last() shouldBe SpendRow(name = null, amount = 10.0, share = 10.0 / 160.0, rest = true, tenths = 62)
+        rows.map { it.tenths } shouldBe listOf(313, 250, 188, 125, 62, 62)
+    }
+
+    @Test
+    fun `where it went's shares, as written, come to 100_0 percent`() {
+        // The sample: 54.01, 28.42, 10.95 and 6.62 percent.
+        whereItWent(month).map { it.tenths } shouldBe listOf(540, 284, 110, 66)
+
+        // Three categories that took as much as each other.
+        val thirds = month.copy(
+            spentByDay = persistentListOf(90.0),
+            whereItWent = List(3) { CategorySpend(name = "Category $it", amount = 30.0) }.toImmutableList(),
+        )
+        whereItWent(thirds).map { it.tenths } shouldBe listOf(334, 333, 333)
     }
 }
 
