@@ -124,7 +124,7 @@ class IslandMenuTest {
         assertEquals("the first one's start (dp)", (BlockMargin + Inset).toDouble(), start, Tolerance)
         val beforeX = (x.left - buttons.last().last - 1) / PxPerDp
         assertEquals("from the last one to the x (dp)", Inset.toDouble(), beforeX, Tolerance)
-        buttons.zipWithNext { a, b ->
+        buttons.zipWithNext().forEach { (a, b) ->
             assertEquals("between two buttons (dp)", Inset.toDouble(), (b.first - a.last - 1) / PxPerDp, Tolerance)
             assertEquals("their widths (px)", a.width.toDouble(), b.width.toDouble(), Edge)
         }

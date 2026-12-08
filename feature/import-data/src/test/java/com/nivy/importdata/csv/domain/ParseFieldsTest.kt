@@ -13,7 +13,7 @@ class ParseFieldsTest {
 
     @Test
     fun `the amount's multiplier steps by tens, through none`() {
-        multipliers.zipWithNext { lower, higher ->
+        multipliers.zipWithNext().forEach { (lower, higher) ->
             multipliedByTen(lower) shouldBe higher
             dividedByTen(higher) shouldBe lower
         }
