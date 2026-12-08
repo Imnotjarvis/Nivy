@@ -19,6 +19,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.RedLight
+import com.nivy.navigation.BudgetPage
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.ui.R
@@ -294,7 +295,7 @@ class CategoryPeriodLoader @Inject constructor(
     }
 }
 
-/** The view model's own state that loading a category fills in, for the loader to write. */
+/** The view model's own state that loading a category, or an account's due transactions, fills in. */
 internal class CategoryLoadState(
     val period: State<TimePeriod>,
     val baseCurrency: State<String>,
@@ -313,3 +314,6 @@ internal class CategoryLoadState(
     val overdueExpenses: MutableDoubleState,
     val chart: MutableState<PeriodChart?>,
 )
+
+/** The period a budget's page covers, which pages opened from it keep to: its range. */
+internal fun BudgetPage.period() = TimePeriod(fromToRange = FromToTimeRange(range.from, range.to))
