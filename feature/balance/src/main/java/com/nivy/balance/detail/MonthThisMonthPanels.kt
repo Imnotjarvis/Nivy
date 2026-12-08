@@ -10,6 +10,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -172,8 +176,12 @@ internal fun SetSalaryPanel() {
 }
 
 @Composable
-internal fun DayByDayPanel(detail: MonthDetail, currency: String) {
+internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = null) {
     val planned = detail.actualPoints < detail.points.size
+    // What a finger holds, forgotten with the period.
+    var touched by remember(detail.points) { mutableStateOf<Int?>(null) }
+    val shown = held ?: touched
+    val spansYears = detail.points.isNotEmpty() && detail.points.first().year != detail.points.last().year
     ChartPanel(
         title = stringResource(
             when (detail.step) {
@@ -183,22 +191,25 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String) {
             }
         ),
         legend = {
-            LegendDot(color = Nivy, label = stringResource(R.string.month_balance))
-            if (planned) {
-                Spacer(Modifier.width(12.dp))
-                LegendDot(color = Orange, label = stringResource(R.string.month_planned))
-            }
-            if (detail.outlook != null) {
-                Spacer(Modifier.width(12.dp))
-                LegendDot(color = Nivy.copy(alpha = LikelyFillAlpha), label = stringResource(R.string.month_likely))
+            if (shown != null) {
+                HeldReading(detail.reading(shown), detail.step, spansYears, currency)
+            } else {
+                LegendDot(color = Nivy, label = stringResource(R.string.month_balance))
+                if (planned) {
+                    Spacer(Modifier.width(12.dp))
+                    LegendDot(color = Orange, label = stringResource(R.string.month_planned))
+                }
+                if (detail.outlook != null) {
+                    Spacer(Modifier.width(12.dp))
+                    LegendDot(color = Nivy.copy(alpha = LikelyFillAlpha), label = stringResource(R.string.month_likely))
+                }
             }
         },
     ) {
-        MonthBalanceChart(detail, currency)
+        MonthBalanceChart(detail, currency, shown) { touched = it }
         val points = detail.points
         val last = points.lastIndex.coerceAtLeast(1)
         val today = detail.todayPoint?.toFloat()?.div(last)
-        val spansYears = points.first().year != points.last().year
         AxisLabels(
             labels = buildList {
                 add(0f to pointLabel(points.first(), detail.step, spansYears))
@@ -239,6 +250,23 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String) {
             )
         }
     }
+}
+
+// A held point's date and balance, in the legend's place: the legend's type in the text's color.
+@Composable
+private fun HeldReading(reading: DayReading, step: ChartStep, spansYears: Boolean, currency: String) {
+    Text(
+        text = stringResource(
+            if (reading.planned) R.string.chart_reading_planned else R.string.chart_reading,
+            pointLabel(reading.point, step, spansYears),
+            amountAndCode(reading.balance, currency),
+        ),
+        maxLines = 1,
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold,
+        ),
+    )
 }
 
 /** What's due from today; past the five listed, how many more, this month or by [lastDay] of another period. */

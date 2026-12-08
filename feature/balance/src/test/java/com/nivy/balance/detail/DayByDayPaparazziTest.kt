@@ -23,7 +23,8 @@ import java.time.LocalDate
 /**
  * The month day by day without an outlook, before there's history enough for one: the balance,
  * what's planned, and the lowest point the planned payments take it to; and near its end, today's
- * balance level with the end's, the likely end's by it. In light and dark, in both color modes.
+ * balance level with the end's, the likely end's by it; and a day held. In light and dark, in both
+ * color modes.
  */
 @RunWith(TestParameterInjector::class)
 class DayByDayPaparazziTest(
@@ -59,12 +60,16 @@ class DayByDayPaparazziTest(
         )
     }
 
-    private fun panel(detail: MonthDetail) {
+    // A finger on November 18th, after today: the planned balance, read in the legend's place.
+    @Test
+    fun `snapshot a day held after today`() = panel(checkNotNull(BalanceSample.State.detail), held = 17)
+
+    private fun panel(detail: MonthDetail, held: Int? = null) {
         val dark = theme == PaparazziTheme.Dark
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = BalanceSample.November9) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
-                    DayByDayPanel(detail, currency = "EUR")
+                    DayByDayPanel(detail, currency = "EUR", held = held)
                 }
             }
         }
