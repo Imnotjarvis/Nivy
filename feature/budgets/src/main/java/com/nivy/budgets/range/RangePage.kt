@@ -45,6 +45,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountAndCode
 import kotlin.math.abs
@@ -291,7 +292,7 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
                 title = bucketName(total.bucket),
                 value = amountAndCode(total.amount, currency),
                 note = total.aMonth?.let { stringResource(R.string.buckets_a_month, amountAndCode(it, currency)) },
-                trailing = total.share?.let { percent(it) },
+                trailing = total.share?.let { percentTenths(it) },
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -301,7 +302,7 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
             // How far it went over, as "X over" says it.
             value = amountAndCode(abs(notSpent.amount), currency),
             note = notSpent.notOver?.let { notOverText(it, range.step == ChartStep.Year, currency) },
-            trailing = notSpent.share?.let { percent(it) },
+            trailing = notSpent.share?.let { percentTenths(it) },
             valueColor = if (over) red else MaterialTheme.colorScheme.onSurface,
             // The longer note, with an amount in the thousands, takes two lines rather than being cut.
             noteLines = 2,

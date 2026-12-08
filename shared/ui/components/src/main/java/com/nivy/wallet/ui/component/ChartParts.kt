@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -480,8 +481,16 @@ private fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = M
 /** A share, from 0 to 1, in whole percent. */
 fun percent(share: Double): String = "${(share * Hundred).roundToInt()}%"
 
+/**
+ * A share, from 0 to 1, in percent to a tenth, for the parts of a whole listed together: written in
+ * whole percent, each rounded on its own, they'd often come to 99 or 101.
+ */
+fun percentTenths(share: Double): String = "${((share * Thousand).roundToInt() / Ten).formatDecimals(1)}%"
+
 private const val SlotMiddle = 0.5f
 private const val Hundred = 100
+private const val Thousand = 1000
+private const val Ten = 10.0
 private const val MaxLabels = 6
 private const val MonthsInYear = 12
 private const val DaysInWeek = 7
