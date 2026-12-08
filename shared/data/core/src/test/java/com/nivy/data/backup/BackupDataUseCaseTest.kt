@@ -689,8 +689,8 @@ class BackupDataUseCaseTest : BackupTestSetup {
         // when
         newBackupDataUseCase(json = counted).importJson(json.encodeToString(backup))
 
-        // then: the call is only matched here, so what it would return has no use
-        verify(exactly = 1) { val _ = counted.decodeFromString(any<DeserializationStrategy<Any>>(), any()) }
+        // then: the call is only matched here, so what it would return goes nowhere
+        verify(exactly = 1) { counted.decodeFromString(any<DeserializationStrategy<Any>>(), any()).let { } }
     }
 
     @Test
