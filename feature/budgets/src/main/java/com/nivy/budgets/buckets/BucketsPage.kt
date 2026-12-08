@@ -60,6 +60,7 @@ import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
@@ -387,7 +388,7 @@ private fun Step(step: SplitStep, note: String, currency: String) {
         title = bucketName(step.bucket),
         value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
         note = note,
-        trailing = step.share?.let(::percent),
+        trailing = step.share?.let(::percentTenths),
     )
     Spacer(Modifier.height(8.dp))
     val track = MaterialTheme.colorScheme.surface
@@ -470,14 +471,14 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
                 title = title,
                 value = amountAndCode(row.amount, currency),
                 note = stringResource(R.string.buckets_a_month, amountAndCode(aMonth, currency)),
-                trailing = percent(row.share),
+                trailing = percentTenths(row.share),
             )
         } else {
             InfoRow(
                 dot = spendColor(row),
                 title = title,
                 value = amountAndCode(row.amount, currency),
-                trailing = percent(row.share),
+                trailing = percentTenths(row.share),
             )
         }
     }
