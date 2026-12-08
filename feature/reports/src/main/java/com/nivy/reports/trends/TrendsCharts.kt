@@ -39,12 +39,16 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.wallet.domain.pure.forecast.Band
+import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.drawLabel
+import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pointInRing
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -365,20 +369,23 @@ internal fun RateLine(rates: List<Double?>, average: Double?, selected: Int, onS
         fun y(rate: Double) = top + ((max - rate) / (max - min)).toFloat() * (bottom - top)
 
         slot(selected, rates.size, highlight)
-        drawLine(Gray.copy(alpha = GuideAlpha), Offset(0f, y(0.0)), Offset(size.width, y(0.0)), GuideWidth.toPx())
-        average?.let { dashed(Offset(0f, y(it)), Offset(size.width, y(it))) }
+        val across = listOf(listOf(Offset(0f, y(0.0)), Offset(size.width, y(0.0)))) +
+            listOfNotNull(average?.let { listOf(Offset(0f, y(it)), Offset(size.width, y(it))) })
+        drawLine(Gray.copy(alpha = GuideAlpha), across[0][0], across[0][1], GuideWidth.toPx())
+        across.getOrNull(1)?.let { dashed(it[0], it[1]) }
         // The line runs through the months with income, broken where a month has none.
         val stroke = Stroke(RateWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        var path: Path? = null
-        rates.forEachIndexed { index, rate ->
-            if (rate == null) {
-                path?.let { drawPath(it, line, style = stroke) }
-                path = null
-            } else {
-                path = (path ?: Path().apply { moveTo(x(index), y(rate)) }).apply { lineTo(x(index), y(rate)) }
-            }
+        val runs = rateRuns(rates).map { run -> run.map { Offset(x(it), y(checkNotNull(rates[it]))) } }
+        runs.forEach { run ->
+            drawPath(
+                Path().apply {
+                    moveTo(run[0].x, run[0].y)
+                    run.forEach { lineTo(it.x, it.y) }
+                },
+                line,
+                style = stroke,
+            )
         }
-        path?.let { drawPath(it, line, style = stroke) }
         rates.forEachIndexed { index, rate ->
             if (rate == null) return@forEachIndexed
             val color = if (rate < 0) below else line
@@ -391,14 +398,28 @@ internal fun RateLine(rates: List<Double?>, average: Double?, selected: Int, onS
         }
         val rate = rates.getOrNull(selected)
         if (chosen != null && rate != null) {
-            val left = (x(selected) - chosen.size.width / 2f).coerceIn(
-                0f,
-                (size.width - chosen.size.width).coerceAtLeast(0f)
+            // Over its point, off the line and the zero and average across: on the chosen month's slot.
+            val label = ChartLabel(
+                Offset(x(selected), y(rate)),
+                chosen.size.width.toFloat(),
+                chosen.size.height.toFloat(),
+                gapAbove = LabelGap.toPx(),
+                gapBelow = LabelGap.toPx(),
             )
-            drawText(chosen, topLeft = Offset(left, y(rate) - chosen.size.height - LabelGap.toPx()))
+            drawLabel(chosen, placeLabels(listOf(label), runs + across, labelRoom()).single(), highlight)
         }
     }
 }
+
+// The runs of months with a rate, by index: the rate's line breaks where a month has none.
+private fun rateRuns(rates: List<Double?>): List<List<Int>> =
+    rates.indices.fold(listOf(emptyList<Int>())) { runs, index ->
+        when {
+            rates[index] != null -> runs.dropLast(1) + listOf(runs.last() + index)
+            runs.last().isEmpty() -> runs
+            else -> runs + listOf(emptyList())
+        }
+    }.filter { it.isNotEmpty() }
 
 /** Each month's bar of [series] stacked from the bottom, in [colors], parted by thin gaps. */
 @Composable

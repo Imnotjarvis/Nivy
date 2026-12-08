@@ -16,12 +16,16 @@ import com.nivy.simulator.item.MonthModal
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.YearMonth
 import java.util.UUID
 
-/** The first car a year ahead, part by part; five years ahead; the add sheet; and the empty pages. */
+/**
+ * The first car a year ahead, part by part; five years ahead; the add sheet; the empty pages; and
+ * two years month by month, months past the cap side by side.
+ */
 @RunWith(TestParameterInjector::class)
 class SimulatorPaparazziTest(
     @TestParameter
@@ -128,6 +132,21 @@ class SimulatorPaparazziTest(
         val ahead = SimulatorSample.Ahead.copy(months = null, past = SimulatorSample.Ahead.past.take(1))
         val state = SimulatorSample.state(ahead = ahead)
         page(0) { SimulatorUi(state = state, onEvent = {}, scrollState = it) }
+    }
+
+    @Test
+    fun `snapshot two years month by month, months past the cap side by side`() {
+        // A car bought in the first spring, another the spring after: runs of months past the cap.
+        val months = checkNotNull(SimulatorSample.Ahead.months).take(24).mapIndexed { index, month ->
+            val spent = when (index) {
+                0 -> 1_400.0
+                3, 4, 5 -> 3_400.0 + index * 150
+                in 14..17 -> 3_300.0
+                else -> 150.0
+            }
+            SimulatedMonth(month, spent = spent, received = 0.0)
+        }
+        page(0) { PressurePanel(months, selected = 4, items = emptyList(), currency = "EUR", onSelect = {}) }
     }
 
     private fun page(scrolled: Int, content: @Composable BoxWithConstraintsScope.(ScrollState) -> Unit) {

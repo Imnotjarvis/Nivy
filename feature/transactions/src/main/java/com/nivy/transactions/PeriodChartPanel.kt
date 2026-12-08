@@ -11,11 +11,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -27,13 +24,17 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.AxisLabels
+import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.drawLabel
+import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
@@ -165,12 +166,23 @@ private fun AddedUpLines(chart: PeriodChart, lines: List<Pair<List<Double>, Colo
         before?.addedUp?.getOrNull(reached)?.let {
             pointInRing(Offset(x(reached), y(it)), Gray, ring, SmallPoint, SmallRing)
         }
+        fun end(values: List<Double>) = Offset(x(values.lastIndex), y(values.last()))
+        lines.forEach { (values, color) -> pointInRing(end(values), color, ring) }
+        if (ends == null) return@Canvas
+        // Each end's amount, the highest over it, the others under theirs, apart and off the lines.
         val highestLine = lines.indices.maxBy { lines[it].first.last() }
-        lines.forEachIndexed { index, (values, color) ->
-            val end = Offset(x(values.lastIndex), y(values.last()))
-            pointInRing(end, color, ring)
-            ends?.get(index)?.let { if (index == highestLine) labelAbove(it, end) else labelBelow(it, end) }
+        val labels = lines.mapIndexed { index, (values, _) ->
+            ChartLabel(
+                end(values),
+                ends[index].size.width.toFloat(),
+                ends[index].size.height.toFloat(),
+                above = index == highestLine,
+                gapAbove = LabelGap.toPx(),
+                gapBelow = LabelBelowGap.toPx(),
+            )
         }
+        val drawn = listOfNotNull(before?.let { points(it.addedUp) }) + lines.map { points(it.first) }
+        placeLabels(labels, drawn, labelRoom()).forEachIndexed { index, placed -> drawLabel(ends[index], placed, ring) }
     }
 }
 
@@ -233,19 +245,6 @@ private fun periodNames(period: TimePeriod, chart: PeriodChart): PeriodNames {
         )
     }
 }
-
-// A label centered over a point, kept inside the chart.
-private fun DrawScope.labelAbove(text: TextLayoutResult, point: Offset) {
-    drawText(text, topLeft = Offset(centered(text, point), point.y - text.size.height - LabelGap.toPx()))
-}
-
-// A label centered under a point, kept inside the chart.
-private fun DrawScope.labelBelow(text: TextLayoutResult, point: Offset) {
-    drawText(text, topLeft = Offset(centered(text, point), point.y + LabelBelowGap.toPx()))
-}
-
-private fun DrawScope.centered(text: TextLayoutResult, point: Offset): Float =
-    (point.x - text.size.width / 2f).coerceIn(0f, (size.width - text.size.width).coerceAtLeast(0f))
 
 private const val Headroom = 1.1
 private const val EdgeRoom = 0.12f

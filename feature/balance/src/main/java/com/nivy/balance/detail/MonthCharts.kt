@@ -29,15 +29,18 @@ import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Band
+import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.drawLabel
+import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
+import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.utils.format
-import kotlin.math.abs
 
 /**
  * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
@@ -79,24 +82,20 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
         fun x(index: Int) = index / (balances.size - 1f) * size.width
         fun y(value: Double) = top + ((max - value) / (max - min)).toFloat() * (bottom - top)
 
+        val drawn = mutableListOf<List<Offset>>()
         if (actual > 0) {
-            lineOverArea((0 until actual).map { Offset(x(it), y(balances[it])) }, line, top, bottom)
+            drawn += (0 until actual).map { Offset(x(it), y(balances[it])) }
+            lineOverArea(drawn.last(), line, top, bottom)
         }
-        if (outlook != null) likelyAhead(outlook.balances, actual - 1, ::x, ::y, line, ring, likelyText)
+        if (outlook != null) drawn += likelyAhead(outlook.balances, actual - 1, ::x, ::y, line, ring)
         if (actual < balances.size) {
-            // The end's balance goes under its point where over it it would meet today's.
-            val under = todayText != null && endText != null && actual > 0 && meet(
-                todayText,
-                Offset(x(actual - 1), y(balances[actual - 1])),
-                endText,
-                Offset(x(balances.lastIndex), y(balances.last())),
-            )
-            plannedAhead(balances, (actual - 1).coerceAtLeast(0), ::x, ::y, planned, ring, endText, under)
+            drawn += plannedAhead(balances, (actual - 1).coerceAtLeast(0), ::x, ::y, planned, ring)
         }
-        if (actual > 0) {
-            val today = Offset(x(actual - 1), y(balances[actual - 1]))
+        val today = if (actual > 0) Offset(x(actual - 1), y(balances[actual - 1])) else null
+        if (today != null) {
             if (actual < balances.size) {
                 // From the "Today" under the chart up to today's point, clear of the balance over it.
+                drawn += listOf(today, Offset(today.x, bottom))
                 drawLine(
                     guide.copy(alpha = GuideAlpha),
                     today,
@@ -106,8 +105,33 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
                 )
             }
             point(today, line, ring)
-            todayText?.let { text -> labelAbove(text, today) }
         }
+        val end = Offset(x(balances.lastIndex), y(balances.last()))
+        val likelyEnd = outlook?.balances?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
+        balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
+    }
+}
+
+// Today's balance and the end's over their points, the likely end's under its own: [labels] in
+// that order, those with no text or point left out, apart and off the [lines].
+private fun DrawScope.balanceLabels(
+    labels: List<Pair<TextLayoutResult?, Offset?>>,
+    lines: List<List<Offset>>,
+    ring: Color,
+) {
+    val written = labels.mapIndexedNotNull { index, (text, point) ->
+        if (text == null || point == null) return@mapIndexedNotNull null
+        text to ChartLabel(
+            point,
+            text.size.width.toFloat(),
+            text.size.height.toFloat(),
+            above = index < labels.lastIndex,
+            gapAbove = LabelGap.toPx(),
+            gapBelow = LabelGap.toPx(),
+        )
+    }
+    placeLabels(written.map { it.second }, lines, labelRoom()).forEachIndexed { index, placed ->
+        drawLabel(written[index].first, placed, ring)
     }
 }
 
@@ -221,7 +245,7 @@ internal fun PaceChart(pace: Pace, ahead: List<Band>? = null, days: Int = 0) {
         fun points(values: List<Double>) = values.indices.map { Offset(x(it), y(values[it])) }
         if (pace.previous.size > 1) chartLine(points(pace.previous), before, PlannedWidth)
         val day = pace.current.lastIndex
-        if (ahead != null && ahead.size > 1) likelyAhead(ahead, day, ::x, ::y, now, ring, label = null, small = true)
+        if (ahead != null && ahead.size > 1) likelyAhead(ahead, day, ::x, ::y, now, ring, small = true)
         if (pace.current.size > 1) chartLine(points(pace.current), now)
         pace.previous.getOrNull(day)?.let { point(Offset(x(day), y(it)), before, ring, small = true) }
         point(Offset(x(day), y(pace.current.last())), now, ring)
@@ -230,7 +254,7 @@ internal fun PaceChart(pace: Pace, ahead: List<Band>? = null, days: Int = 0) {
 
 /**
  * The [balances] from the step [from] on, as planned: each holds until a planned payment's day, then
- * steps to it. The last is marked, with [label] over it, or [under] it.
+ * steps to it. The last is marked. Gives the points the steps go through.
  */
 private fun DrawScope.plannedAhead(
     balances: List<Double>,
@@ -239,15 +263,13 @@ private fun DrawScope.plannedAhead(
     y: (Double) -> Float,
     color: Color,
     ring: Color,
-    label: TextLayoutResult?,
-    under: Boolean = false,
-) {
+): List<Offset> {
+    val steps = listOf(Offset(x(from), y(balances[from]))) + (from + 1 until balances.size).flatMap { index ->
+        listOf(Offset(x(index), y(balances[index - 1])), Offset(x(index), y(balances[index])))
+    }
     val path = Path().apply {
-        moveTo(x(from), y(balances[from]))
-        for (index in from + 1 until balances.size) {
-            lineTo(x(index), y(balances[index - 1]))
-            lineTo(x(index), y(balances[index]))
-        }
+        moveTo(steps.first().x, steps.first().y)
+        steps.drop(1).forEach { lineTo(it.x, it.y) }
     }
     drawPath(
         path,
@@ -259,35 +281,13 @@ private fun DrawScope.plannedAhead(
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
         ),
     )
-    val end = Offset(x(balances.lastIndex), y(balances.last()))
-    point(end, color, ring)
-    label?.let {
-        val top = if (under) {
-            (end.y + LabelGap.toPx()).coerceAtMost(size.height - it.size.height)
-        } else {
-            end.y - it.size.height - LabelGap.toPx()
-        }
-        drawText(it, topLeft = Offset(size.width - it.size.width, top))
-    }
-}
-
-// Whether [today]'s label, centered over its point, meets the [end]'s, over its point at the right edge.
-private fun DrawScope.meet(
-    today: TextLayoutResult,
-    todayPoint: Offset,
-    end: TextLayoutResult,
-    endPoint: Offset,
-): Boolean {
-    val todayLeft = (todayPoint.x - today.size.width / 2f)
-        .coerceIn(0f, (size.width - today.size.width).coerceAtLeast(0f))
-    val endLeft = size.width - end.size.width
-    val apart = abs((todayPoint.y - today.size.height) - (endPoint.y - end.size.height))
-    return todayLeft + today.size.width > endLeft && apart < maxOf(today.size.height, end.size.height)
+    point(steps.last(), color, ring)
+    return steps
 }
 
 /**
  * From the step [from] on, [bands] a step: the band 8 runs in 10 stay within, the likely line
- * through it, dotted, and its end, marked, with [label] under it.
+ * through it, dotted, and its end, marked. Gives the likely line's points.
  */
 private fun DrawScope.likelyAhead(
     bands: List<Band>,
@@ -296,9 +296,8 @@ private fun DrawScope.likelyAhead(
     y: (Double) -> Float,
     color: Color,
     ring: Color,
-    label: TextLayoutResult?,
     small: Boolean = false,
-) {
+): List<Offset> {
     val band = Path().apply {
         moveTo(x(from), y(bands[0].high))
         for (step in 1..bands.lastIndex) lineTo(x(from + step), y(bands[step].high))
@@ -306,14 +305,14 @@ private fun DrawScope.likelyAhead(
         close()
     }
     drawPath(band, color.copy(alpha = LikelyBandAlpha))
+    val points = bands.indices.map { step -> Offset(x(from + step), y(bands[step].likely)) }
     val likely = Path().apply {
-        moveTo(x(from), y(bands[0].likely))
-        for (step in 1..bands.lastIndex) lineTo(x(from + step), y(bands[step].likely))
+        moveTo(points.first().x, points.first().y)
+        points.drop(1).forEach { lineTo(it.x, it.y) }
     }
     drawPath(likely, color, style = likelyStroke())
-    val end = Offset(x(from + bands.lastIndex), y(bands.last().likely))
-    point(end, color, ring, small)
-    label?.let { drawText(it, topLeft = Offset(size.width - it.size.width, end.y + LabelGap.toPx())) }
+    point(points.last(), color, ring, small)
+    return points
 }
 
 // A label over the bars: on a patch of [backing], the panel's color, where bars stand behind it.
@@ -333,12 +332,6 @@ private fun DrawScope.labelOverBars(text: TextLayoutResult, at: Offset, backing:
 // A point on a line, in its ring; a smaller one where the line isn't the chart's own.
 private fun DrawScope.point(center: Offset, color: Color, ring: Color, small: Boolean = false) {
     if (small) pointInRing(center, color, ring, SmallPoint, SmallRing) else pointInRing(center, color, ring)
-}
-
-// A label centered over a point, kept inside the chart.
-private fun DrawScope.labelAbove(text: TextLayoutResult, point: Offset) {
-    val x = (point.x - text.size.width / 2f).coerceIn(0f, (size.width - text.size.width).coerceAtLeast(0f))
-    drawText(text, topLeft = Offset(x, point.y - text.size.height - LabelGap.toPx()))
 }
 
 private const val ChartMargin = 0.15
