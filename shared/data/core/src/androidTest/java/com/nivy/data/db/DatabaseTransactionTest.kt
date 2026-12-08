@@ -19,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,7 +46,7 @@ class DatabaseTransactionTest {
         val cash = AccountEntity(name = "Cash", currency = "EUR", color = 0)
         val bank = AccountEntity(name = "Bank", currency = "EUR", color = 0)
 
-        runCatching {
+        val cut = runCatching {
             DatabaseTransaction(db, DataObserver()).run {
                 db.writeAccountDao.save(cash)
                 // As a repository writes: on the IO dispatcher, still in the transaction.
@@ -54,6 +55,7 @@ class DatabaseTransactionTest {
             }
         }
 
+        assertTrue(cut.isFailure)
         assertEquals(emptyList<AccountEntity>(), db.accountDao.findAll())
     }
 
@@ -77,7 +79,7 @@ class DatabaseTransactionTest {
             orderNum = 0.0,
         )
 
-        runCatching {
+        val cut = runCatching {
             DatabaseTransaction(db, observer).run {
                 memo.save(cash) {
                     db.writeAccountDao.save(AccountEntity(name = "Cash", currency = "EUR", color = 0, id = it.id.value))
@@ -86,6 +88,7 @@ class DatabaseTransactionTest {
             }
         }
 
+        assertTrue(cut.isFailure)
         assertEquals(emptyList<AccountEntity>(), db.accountDao.findAll())
         assertEquals(emptyMap<AccountId, Account>(), memo.items)
     }

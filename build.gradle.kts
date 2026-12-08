@@ -16,6 +16,18 @@ subprojects {
     }
 }
 
+// Hilt reads the Kotlin metadata of the classes it puts together with the reader its compiler was
+// built with, and a reader knows the Kotlin versions up to the one after its own. Hilt 2.61's is
+// 2.3.21: it stops at Kotlin 2.4, and failed the app's build on classes compiled by Kotlin 2.5.
+// So where Hilt's processors run, the reader is at least the one of the Kotlin version in use.
+subprojects {
+    configurations.matching { it.name.startsWith("hiltAnnotationProcessor") }.configureEach {
+        project.dependencies.constraints.add(name, libs.kotlin.metadata.jvm) {
+            because("Hilt's own reader can't read classes compiled by a newer Kotlin")
+        }
+    }
+}
+
 // Vulnerable libraries the build tools pull in are raised to patched versions.
 apply(from = "gradle/minimum-versions.gradle.kts")
 

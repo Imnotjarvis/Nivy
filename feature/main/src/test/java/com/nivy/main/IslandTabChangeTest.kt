@@ -65,7 +65,7 @@ class IslandTabChangeTest {
             // a dp for rounding and the pop. A jump would be the whole way at once.
             val travel = abs(icons.last()[tab] - icons.first()[tab])
             val bound = travel * SteepestStep + 1.0
-            icons.zipWithNext { a, b ->
+            icons.zipWithNext().forEach { (a, b) ->
                 val step = abs(b[tab] - a[tab])
                 assertTrue("${MainTab.entries[tab]}'s icon moves $step dp in a frame, $bound at most", step <= bound)
             }
@@ -84,7 +84,7 @@ class IslandTabChangeTest {
         val icons = frames.map { it.icons() }
         icons.forEachIndexed { index, found -> assertEquals("frame $index: icons", MainTab.entries.size, found.size) }
         MainTab.entries.indices.forEach { tab ->
-            icons.zipWithNext { a, b ->
+            icons.zipWithNext().forEach { (a, b) ->
                 val step = abs(b[tab] - a[tab])
                 assertTrue("${MainTab.entries[tab]}'s icon moves $step dp in a frame", step <= MaxStep)
             }
