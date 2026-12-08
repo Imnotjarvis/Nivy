@@ -1,9 +1,17 @@
 package com.nivy.budgets
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
+import com.nivy.budgets.buckets.SpendingMoneyLeftPanel
 import com.nivy.budgets.range.Carried
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -27,7 +35,7 @@ import java.util.UUID
 /**
  * The Budget tab on the sample month, with purchases charged later in it, the next month before it
  * starts, before a salary is set, a finished month with no income, carrying over what the months
- * before didn't spend, and the buckets' sheet: in light and dark.
+ * before didn't spend, spending money left with a day held, and the buckets' sheet: in light and dark.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetScreenPaparazziTest(
@@ -172,6 +180,18 @@ class BudgetScreenPaparazziTest(
         )
         snapshot(theme) {
             BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
+        }
+    }
+
+    // A finger on November 9th: what was left after it, over the line, the panel as tall.
+    @Test
+    fun `snapshot spending money left with a day held`() {
+        snapshot(theme) {
+            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
+                    SpendingMoneyLeftPanel(SampleSplit, currency = "EUR", carry = null, held = 9)
+                }
+            }
         }
     }
 

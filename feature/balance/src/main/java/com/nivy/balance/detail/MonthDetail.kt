@@ -68,6 +68,9 @@ data class MonthDetail(
     /** The last day of the point at [index]: the day before the next one, or the period's last. */
     fun closingDay(index: Int): LocalDate = points.getOrNull(index + 1)?.minusDays(1) ?: days.last()
 
+    /** What Day by day reads at the point [index] while a finger holds it. */
+    fun reading(index: Int): DayReading = DayReading(points[index], balances[index], planned = index >= actualPoints)
+
     companion object {
         val Empty = MonthDetail(
             days = persistentListOf(),
@@ -90,6 +93,10 @@ data class MonthDetail(
         )
     }
 }
+
+/** A point's [balance] as Day by day reads it: [planned] after today, where the planned line has it. */
+@Immutable
+data class DayReading(val point: LocalDate, val balance: Double, val planned: Boolean)
 
 /**
  * What can still be spent each of the [daysLeft] days from the Budget tab's spending money: what's

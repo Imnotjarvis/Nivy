@@ -36,6 +36,17 @@ class BucketsFiguresTest {
     )
 
     @Test
+    fun `a day held reads the spending money left after it`() {
+        // 740 less the 104 spent by the 9th.
+        leftReading(month, 9).left shouldBe (636.0 plusOrMinus 0.001)
+        leftReading(month, 9).day shouldBe LocalDate.of(2026, 11, 9)
+        leftReading(month, 1) shouldBe LeftReading(LocalDate.of(2026, 11, 1), 740.0)
+        // Today, the 15th: 219.20 spent.
+        leftReading(month, 15).left shouldBe (520.8 plusOrMinus 0.001)
+        leftReading(month, 15).day shouldBe LocalDate.of(2026, 11, 15)
+    }
+
+    @Test
     fun `the legend counts the days left in the current month`() {
         daysLegend(month) shouldBe DaysLegend.Left(15)
         daysLegend(lastDay) shouldBe DaysLegend.LastDay

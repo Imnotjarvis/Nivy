@@ -194,6 +194,7 @@
     <string name="buckets_kept_locked">Kept locked</string>
     <string name="buckets_spending_money">Spending money</string>
     <string name="buckets_left">%1$s left</string>
+    <string name="buckets_left_on">left on %1$s</string>
     <string name="buckets_change">Change the buckets</string>
     <string name="buckets_bills_due">Bills still due</string>
     <string name="buckets_planned_payment">Planned payment</string>
@@ -776,6 +777,8 @@
     <string name="invested">Invested</string>
     <string name="gain">Gain</string>
     <string name="gain_percent">Gain · %1$s</string>
+    <string name="chart_reading">%1$s · %2$s</string>
+    <string name="chart_reading_planned">%1$s · %2$s planned</string>
     <string name="investment_return">return</string>
     <string name="transfers_in">transfers in</string>
     <string name="add_transfer">Add transfer</string>

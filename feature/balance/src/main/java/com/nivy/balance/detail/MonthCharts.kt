@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +37,8 @@ import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.drawLabel
+import com.nivy.wallet.ui.component.heldMarker
+import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
@@ -46,10 +50,15 @@ import com.nivy.wallet.utils.format
  * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
  * will take it. Today and the period's last point are marked, with their balances. With an outlook,
  * the balance ahead is also drawn as likely, less the everyday spending to come, in a band that 8
- * runs in 10 stay within.
+ * runs in 10 stay within. The [held] point is marked; a finger on the chart tells [onHold] which it holds.
  */
 @Composable
-internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
+internal fun MonthBalanceChart(
+    detail: MonthDetail,
+    currency: String,
+    held: Int? = null,
+    onHold: (Int?) -> Unit = {},
+) {
     val line = Nivy
     val planned = Orange
     val guide = Gray
@@ -66,11 +75,13 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
     val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(it.format(currency), label) }
     val endText = if (actual < balances.size) measurer.measure(balances.last().format(currency), label) else null
     val likelyText = outlook?.balances?.lastOrNull()?.let { measurer.measure(approxAmount(it.likely), label) }
+    val hold by rememberUpdatedState(onHold)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (outlook != null) 184.dp else 160.dp)
             .testTag("month_balance_chart")
+            .holdPoints(balances.size, balances.indices) { hold(it) }
     ) {
         if (balances.size < 2) return@Canvas
         val values = balances + outlook?.balances?.flatMap { listOf(it.low, it.high) }.orEmpty()
@@ -109,6 +120,10 @@ internal fun MonthBalanceChart(detail: MonthDetail, currency: String) {
         val end = Offset(x(balances.lastIndex), y(balances.last()))
         val likelyEnd = outlook?.balances?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
         balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
+        // After today, on the planned line.
+        held?.takeIf { it in balances.indices }?.let { index ->
+            heldMarker(Offset(x(index), y(balances[index])), if (index < actual) line else planned, ring, guide)
+        }
     }
 }
 

@@ -52,6 +52,12 @@ internal fun leftAsChargesCome(split: MonthSplit): List<Double> {
     }
 }
 
+/** What Spending money left reads on its [day], held: the spending money left after it. */
+internal data class LeftReading(val day: LocalDate, val left: Double)
+
+internal fun leftReading(split: MonthSplit, day: Int): LeftReading =
+    LeftReading(split.firstDay.plusDays(day - 1L), leftAfterEachDay(split)[day])
+
 /** What's charged in a month that hasn't started, said under its headline: null when nothing is. */
 internal fun chargedBeforeItStarts(split: MonthSplit): Double? =
     split.chargedLater.takeIf { split.elapsed == 0 && it > 0 }
