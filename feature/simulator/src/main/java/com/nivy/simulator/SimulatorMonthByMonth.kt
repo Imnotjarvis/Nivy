@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -39,10 +40,15 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.ui.component.AxisLabels
+import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.drawLabel
+import com.nivy.wallet.ui.component.labelRoom
+import com.nivy.wallet.ui.component.optionalInRuns
+import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
@@ -116,6 +122,7 @@ private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: 
             1.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
         )
+        val over = mutableListOf<Pair<Int, TextLayoutResult>>()
         months.forEachIndexed { index, month ->
             val left = index * slot + (slot - bar) / 2
             val moneyIn = month.usual.moneyIn + month.received
@@ -123,11 +130,21 @@ private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: 
             val usualTop = y(usualShare)
             roundBar(Gray, left, bar, usualTop, size.height)
             if (month.spent > 0) roundBar(Orange, left, bar, y(month.share), usualTop - gap)
-            if (month.share > Cap) {
-                val text = measurer.measure(sharePercent(month.share), overStyle)
-                val textLeft = (left + bar / 2 - text.size.width / 2f).coerceIn(0f, size.width - text.size.width)
-                drawText(text, topLeft = Offset(textLeft, 0f))
-            }
+            if (month.share > Cap) over += index to measurer.measure(sharePercent(month.share), overStyle)
+        }
+        // Over the bars past the cap, their share; where they'd meet, the chosen month's and the highest.
+        val room = labelRoom(bottom = headroom)
+        val labels = over.map { (index, text) ->
+            ChartLabel(
+                Offset(index * slot + (slot - bar) / 2 + bar / 2, text.size.height.toFloat()),
+                text.size.width.toFloat(),
+                text.size.height.toFloat(),
+            )
+        }
+        val chosen = over.indexOfFirst { it.first == selected }.takeIf { it >= 0 }
+        val kept = optionalInRuns(labels, over.map { months[it.first].share }, chosen, room)
+        placeLabels(kept, emptyList(), room).forEachIndexed { index, placed ->
+            drawLabel(over[index].second, placed, slotColor)
         }
         val all = measurer.measure("100%", guideStyle)
         drawText(all, topLeft = Offset(0f, y(1.0) - all.size.height))

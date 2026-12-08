@@ -14,13 +14,16 @@ import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.forecast.Band
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 /**
  * The month day by day without an outlook, before there's history enough for one: the balance,
- * what's planned, and the lowest point the planned payments take it to. In light and dark, in both
- * color modes.
+ * what's planned, and the lowest point the planned payments take it to; and near its end, today's
+ * balance level with the end's, the likely end's by it. In light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class DayByDayPaparazziTest(
@@ -32,9 +35,32 @@ class DayByDayPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot the lowest point without an outlook`() {
+    fun `snapshot the lowest point without an outlook`() =
+        panel(checkNotNull(BalanceSample.State.detail).copy(outlook = null))
+
+    @Test
+    fun `snapshot today's balance, the end's and the likely end's side by side`() {
+        val detail = checkNotNull(BalanceSample.State.detail)
+        val likely = listOf(
+            Band(3_000.0, 3_000.0, 3_000.0),
+            Band(2_945.0, 2_975.0, 3_000.0),
+            Band(2_870.0, 2_925.0, 2_960.0),
+            Band(2_830.0, 2_900.0, 2_950.0),
+        )
+        panel(
+            detail.copy(
+                today = LocalDate.of(2026, 11, 27),
+                actualPoints = 27,
+                balances = ((1..27).map { 5_200.0 - (it - 1) * (2_200.0 / 26) } + listOf(3_000.0, 2_960.0, 2_960.0))
+                    .toImmutableList(),
+                lowest = null,
+                outlook = detail.outlook?.copy(balances = likely.toImmutableList(), lowest = null),
+            )
+        )
+    }
+
+    private fun panel(detail: MonthDetail) {
         val dark = theme == PaparazziTheme.Dark
-        val detail = checkNotNull(BalanceSample.State.detail).copy(outlook = null)
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = BalanceSample.November9) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {

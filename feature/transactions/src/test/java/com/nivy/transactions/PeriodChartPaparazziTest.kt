@@ -18,13 +18,15 @@ import com.nivy.transactions.PageSample.nov
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 
 /**
- * An account's and a category's chart of the period, and a page with it folded under the period's
- * switcher: in light and dark, in both color modes.
+ * An account's and a category's chart of the period, one with nothing in yet, and a page with it
+ * folded under the period's switcher: in light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class PeriodChartPaparazziTest(
@@ -40,6 +42,9 @@ class PeriodChartPaparazziTest(
 
     @Test
     fun `snapshot a category's spending added up over the month before's`() = panel(CategoryChart)
+
+    @Test
+    fun `snapshot an account's expenses added up, nothing in yet`() = panel(NothingInChart)
 
     @Test
     fun `snapshot a page with its chart folded under the period's switcher`() {
@@ -88,6 +93,19 @@ class PeriodChartPaparazziTest(
                 listOf(25.0 to 3, 41.5 to 8, 18.2 to 11, 55.0 to 17, 12.0 to 20, 38.4 to 24, 22.0 to 26, 41.8 to 31)
                     .map { (amount, day) -> Flow(oct(day), expense = amount) },
         )!!
+
+        // Nothing in by the 24th: income's end on the chart's bottom, its amount over the dates.
+        val NothingInChart = PeriodChart(
+            step = ChartStep.Day,
+            points = (1..30).map { nov(it) }.toImmutableList(),
+            income = List(24) { 0.0 }.toImmutableList(),
+            expenses = (1..24).map { day ->
+                listOf(2 to 120.0, 5 to 80.0, 9 to 210.0, 13 to 95.0, 17 to 140.0, 20 to 60.0, 23 to 145.0)
+                    .filter { it.first <= day }
+                    .sumOf { it.second }
+            }.toImmutableList(),
+            through = nov(24),
+        )
 
         fun oct(day: Int): LocalDate = LocalDate.of(2026, 10, day)
     }
