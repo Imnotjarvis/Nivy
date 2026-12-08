@@ -114,6 +114,9 @@ hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "androidx-hilt" 
 hilt-work-compiler = { module = "androidx.hilt:hilt-compiler", version.ref = "androidx-hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
 hilt-gradle-plugin = { module = "com.google.dagger:hilt-android-gradle-plugin", version.ref = "hilt" }
+# The reader of Kotlin's metadata, at the Kotlin version in use, for Hilt's processors: see the
+# root build.gradle.kts.
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlin" }
 
 # AndroidX
 androidx-biometrics = { module = "androidx.biometric:biometric", version = "1.4.0" }
