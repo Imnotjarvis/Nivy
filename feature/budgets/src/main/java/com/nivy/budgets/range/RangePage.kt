@@ -44,7 +44,6 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
-import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountAndCode
@@ -202,7 +201,7 @@ private fun RangeStatTiles(range: BudgetRange, currency: String) {
             Stat(
                 label = stringResource(R.string.buckets_put_away),
                 value = amountAndCode(tiles.putAway, currency),
-                note = tiles.putAwayShare?.let { salaryShare(it) }.orEmpty(),
+                note = tiles.putAwayTenths?.let { salaryShare(it) }.orEmpty(),
             ),
             tiles.best?.let {
                 Stat(
@@ -224,7 +223,7 @@ private fun RangeStatTiles(range: BudgetRange, currency: String) {
                 Stat(
                     label = stringResource(R.string.buckets_bills_a_month),
                     value = amountAndCode(it, currency),
-                    note = tiles.billsShare?.let { share -> salaryShare(share) }.orEmpty(),
+                    note = tiles.billsTenths?.let { tenths -> salaryShare(tenths) }.orEmpty(),
                 )
             },
             tiles.budgetsKept?.let {
@@ -244,7 +243,8 @@ private fun RangeStatTiles(range: BudgetRange, currency: String) {
 
 @Composable
 @ReadOnlyComposable
-private fun salaryShare(share: Double): String = stringResource(R.string.buckets_of_your_salary, percent(share))
+private fun salaryShare(tenths: Int): String =
+    stringResource(R.string.buckets_of_salary, percentTenths(tenths))
 
 @Composable
 @ReadOnlyComposable

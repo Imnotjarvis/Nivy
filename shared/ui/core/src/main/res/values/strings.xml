@@ -242,7 +242,7 @@
     <string name="buckets_lighter_months">Lighter: a month cut by the period, still running or still to come</string>
     <string name="buckets_lighter_years">Lighter: a year cut by the period, still running or still to come</string>
     <string name="buckets_spent_a_month">Spent a month</string>
-    <string name="buckets_of_your_salary">%1$s of your salary</string>
+    <string name="buckets_of_salary">%1$s of salary</string>
     <string name="buckets_best_month">Best month</string>
     <string name="buckets_best_year">Best year</string>
     <string name="buckets_tightest_month">Tightest month</string>

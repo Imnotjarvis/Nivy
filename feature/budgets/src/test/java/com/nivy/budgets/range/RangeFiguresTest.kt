@@ -58,9 +58,36 @@ class RangeFiguresTest {
         tiles.toSpendAMonth!! shouldBe (782.17 plusOrMinus Cent)
         // 1,800 invested and 2,400 set aside, of 12,000
         tiles.putAway shouldBe (4_200.0 plusOrMinus Cent)
-        tiles.putAwayShare!! shouldBe (0.35 plusOrMinus 0.001)
+        tiles.putAwayTenths shouldBe 350
         tiles.billsAMonth!! shouldBe (517.83 plusOrMinus Cent)
-        tiles.billsShare!! shouldBe (0.259 plusOrMinus 0.001)
+        tiles.billsTenths shouldBe 259
+    }
+
+    @Test
+    fun `the tiles' shares of the salary are their rows', as written`() {
+        // given a month whose investments, 15.26 percent, are written 15.2: the tenths left over go
+        // to the bills, the spending and what's not spent, which lost more by rounding down
+        val june = range(listOf(month(6, bills = 517.80, invested = 305.20, spent = 601.60)))
+
+        // when
+        val rows = bucketTotals(june).associate { it.bucket to it.tenths!! }
+        val tiles = rangeTiles(june)
+
+        // then: what was put away is the investments' row and the set aside one together, 35.2
+        // percent, where the 35.26 it is would be written 35.3 on its own
+        rows[Bucket.Investments] shouldBe 152
+        rows[Bucket.SetAside] shouldBe 200
+        tiles.putAwayTenths shouldBe 152 + 200
+        // and the bills' tile says what the bills' row says
+        tiles.billsTenths shouldBe rows[Bucket.Bills]
+    }
+
+    @Test
+    fun `without a salary, the tiles have no share of it to tell`() {
+        val tiles = rangeTiles(range(SixMonths.parts.map { it.copy(salary = 0.0) }))
+
+        tiles.putAwayTenths.shouldBeNull()
+        tiles.billsTenths.shouldBeNull()
     }
 
     @Test

@@ -47,24 +47,26 @@ internal data class BudgetsKept(val kept: Int, val of: Int, val budgets: Int)
  * The tiles' figures. What was spent a month so far, and what there is to spend a month; what was
  * put away, invested or set aside, and its share of the salary; the whole part that kept the most
  * and the one that kept the least, with two of them or more; the bills a month, and their share of
- * the salary; how often the budgets were kept. Null where there's nothing to say.
+ * the salary; how often the budgets were kept. Null where there's nothing to say. The two shares
+ * are as the salary's rows write them, in tenths of a percent ([salaryTenths]): what was put away
+ * is the investments' row and the set aside one together, so a tile and its rows always agree.
  */
 internal data class RangeTiles(
     val spentAMonth: Double?,
     val toSpendAMonth: Double?,
     val putAway: Double,
-    val putAwayShare: Double?,
+    val putAwayTenths: Int?,
     val best: PartLeft?,
     val tightest: PartLeft?,
     val billsAMonth: Double?,
-    val billsShare: Double?,
+    val billsTenths: Int?,
     val budgetsKept: BudgetsKept?,
 )
 
 internal fun rangeTiles(range: BudgetRange): RangeTiles {
     val parts = range.parts
     val months = parts.sumOf { it.months }
-    val salary = parts.sumOf { it.salary }
+    val tenths = salaryTenths(range)
     val putAway = parts.sumOf { it.investments + it.setAside }
     val bills = parts.sumOf { it.bills }
     val whole = parts.filter { it.whole }.map { PartLeft(it, it.left) }
@@ -73,11 +75,11 @@ internal fun rangeTiles(range: BudgetRange): RangeTiles {
         spentAMonth = aMonth(parts.sumOf { it.spent }, parts.sumOf { it.elapsed }),
         toSpendAMonth = aMonth(freeOverall(range), months),
         putAway = putAway,
-        putAwayShare = share(putAway, salary),
+        putAwayTenths = tenths?.let { it[Bucket.Investments.ordinal] + it[Bucket.SetAside.ordinal] },
         best = whole.takeIf { it.size >= 2 }?.maxBy { it.left },
         tightest = whole.takeIf { it.size >= 2 }?.minBy { it.left },
         billsAMonth = aMonth(bills, months),
-        billsShare = share(bills, salary),
+        billsTenths = tenths?.get(Bucket.Bills.ordinal),
         budgetsKept = figures.takeIf { budgets -> budgets.any { it.whole > 0 } }?.let { budgets ->
             BudgetsKept(kept = budgets.sumOf { it.kept }, of = budgets.sumOf { it.whole }, budgets = budgets.size)
         },
