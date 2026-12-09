@@ -151,6 +151,8 @@
     </plurals>
     <string name="buckets_last_day">Last day</string>
     <string name="buckets_a_day_of">%1$s a day, of %2$s this month</string>
+    <string name="buckets_a_day">%1$s a day</string>
+    <string name="buckets_a_day_was">%1$s a day, was %2$s</string>
     <string name="buckets_of_this_month">of %1$s this month</string>
     <string name="buckets_from_set_aside">%1$s comes out of what\'s set aside</string>
     <string name="buckets_ahead">%1$s ahead of an even pace</string>
