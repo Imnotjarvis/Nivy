@@ -56,8 +56,9 @@ fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
 /**
  * The close button, the simulation shown in a pill that opens the others, the title and the range
  * to look ahead over; then the money pressure, a usual month, the simulation's items, the months
- * one by one, the savings, and each financing's numbers. Another range picked, what's under its
- * selector changes once that range's months are worked out. Its dialogs open over it.
+ * one by one, the savings, how much a one-off expense can cost, and each financing's numbers.
+ * Another range picked, what's under its selector changes once that range's months are worked out.
+ * Its dialogs open over it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.SimulatorUi(
@@ -121,11 +122,13 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
         onEvent = onEvent,
     )
     SimulationDialogs(state, onEvent)
+    FloorPad(state, onEvent)
     PlanSheetModal(plan = state.plan, currency = state.simulation?.currency?.code ?: state.currency, onEvent = onEvent)
 }
 
 // What lies under the range's selector, as one block: the money pressure, a usual month, the
-// simulation's items, the months one by one, the savings, each financing's numbers and the buttons.
+// simulation's items, the months one by one, the savings and how much a one-off expense can cost,
+// each financing's numbers and the buttons.
 @Composable
 private fun SimulatorContent(
     state: SimulatorState,
@@ -199,6 +202,7 @@ private fun SimulatorContent(
                 guide = paidOffGuide(state, projection),
                 currency = currency,
             )
+            OneOffRoom(state, projection, onEvent, Modifier.padding(top = 16.dp))
         }
 
         state.items.filter { it.item.on }.forEach { plan ->
