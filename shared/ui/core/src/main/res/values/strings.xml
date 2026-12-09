@@ -835,6 +835,16 @@
     <string name="trends_likely_between">Between %1$s and %2$s</string>
     <string name="trends_likely_or_later">%1$s or later</string>
     <string name="trends_likely_end">Heading for %2$s %3$s by %1$s</string>
+    <string name="trends_ahead_title">Three months ahead</string>
+    <string name="trends_ahead_runs">%1$s runs</string>
+    <string name="trends_ahead_amount">%1$s %2$s</string>
+    <string name="trends_ahead_likely_end">%1$s likely ends near %2$s %3$s</string>
+    <string name="trends_ahead_spreads">Each month further on spreads wider. Tap one to see it whole</string>
+    <string name="trends_ahead_below">%1$d of 100 outcomes end below %2$s %3$s</string>
+    <string name="trends_ahead_between">8 in 10 end between %1$s and %2$s %3$s. Drag to move the target, tap to go back</string>
+    <string name="trends_ahead_low">Low</string>
+    <string name="trends_ahead_middle">Middle</string>
+    <string name="trends_ahead_high">High</string>
     <string name="trends_habit_shifts">Habit shifts</string>
     <string name="trends_full_months">full months</string>
     <string name="trends_up_since">Up since %1$s, from %2$s to %3$s %4$s a month</string>

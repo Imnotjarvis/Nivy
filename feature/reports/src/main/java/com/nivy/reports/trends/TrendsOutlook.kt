@@ -4,16 +4,22 @@ import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Band
+import com.nivy.wallet.domain.pure.forecast.Curve
 import com.nivy.wallet.domain.pure.forecast.Shift
+import com.nivy.wallet.domain.pure.forecast.amountLine
 import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.forecast.capped
+import com.nivy.wallet.domain.pure.forecast.curve
+import com.nivy.wallet.domain.pure.forecast.endsAt
 import com.nivy.wallet.domain.pure.forecast.reach
 import com.nivy.wallet.domain.pure.forecast.shift
 import com.nivy.wallet.domain.pure.forecast.simulateMonths
 import com.nivy.wallet.domain.pure.spending.Flow
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.YearMonth
+import java.util.Objects
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.log10
@@ -21,11 +27,29 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 /**
- * The net worth ahead, simulated from how it moved in the range's months: each month's band, and
- * when the next round amount is likely reached.
+ * The net worth ahead, simulated from how it moved in the range's months: each month's band, when
+ * the next round amount is likely reached, and how the runs spread each month. The [spread] is empty
+ * when the runs all end alike.
  */
 @Immutable
-data class NetWorthOutlook(val months: ImmutableList<Band>, val milestone: LikelyMilestone?)
+data class NetWorthOutlook(
+    val months: ImmutableList<Band>,
+    val milestone: LikelyMilestone?,
+    val spread: ImmutableList<MonthSpread> = persistentListOf(),
+)
+
+/**
+ * How a month ahead's runs end: their [ends], lowest first, and how thickly they fall along the line
+ * all the months share ([together]) and along this month's own ([alone]). Equal to another of the
+ * same ends and curves.
+ */
+@Immutable
+class MonthSpread(val ends: DoubleArray, val together: Curve, val alone: Curve) {
+    override fun equals(other: Any?): Boolean =
+        other is MonthSpread && ends.contentEquals(other.ends) && together == other.together && alone == other.alone
+
+    override fun hashCode(): Int = Objects.hash(ends.contentHashCode(), together, alone)
+}
 
 /**
  * A round net worth ahead: the month it's [likely] reached by, and the [early] and [late] months
@@ -53,7 +77,9 @@ internal fun netWorthOutlook(start: Double, changes: List<Double>, now: YearMont
     if (changes.size < MinOutlookMonths) return null
     // A one-off month, a car sold or a big purchase, doesn't steer the months ahead.
     val usual = capped(changes)
-    val bands = bandsByStep(simulateMonths(start, usual, ForecastMonths, random))
+    // One set of runs for the bands and the spread, drawn before the milestone's, as ever.
+    val runs = simulateMonths(start, usual, ForecastMonths, random)
+    val bands = bandsByStep(runs)
     val milestone = nextRound(start)?.let { amount ->
         reach(simulateMonths(start, usual, MilestoneHorizon, random), amount)?.let { reached ->
             LikelyMilestone(
@@ -64,7 +90,20 @@ internal fun netWorthOutlook(start: Double, changes: List<Double>, now: YearMont
             )
         }
     }
-    return NetWorthOutlook(bands.toImmutableList(), milestone)
+    return NetWorthOutlook(bands.toImmutableList(), milestone, spread(runs).toImmutableList())
+}
+
+// Each month's spread of [runs], or none when they all end alike.
+private fun spread(runs: List<DoubleArray>): List<MonthSpread> {
+    val steps = runs.firstOrNull()?.size ?: 0
+    val ends = (0 until steps).map { endsAt(runs, it) }
+    val shared = amountLine(ends) ?: return emptyList()
+    val months = ends.mapNotNull { month ->
+        val together = curve(month, shared)
+        val alone = amountLine(listOf(month))?.let { curve(month, it) }
+        if (together != null && alone != null) MonthSpread(month, together, alone) else null
+    }
+    return months.takeIf { it.size == ends.size }.orEmpty()
 }
 
 /**
