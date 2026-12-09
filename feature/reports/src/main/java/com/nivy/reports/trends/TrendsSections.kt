@@ -63,9 +63,9 @@ internal fun ColumnScope.TrendsSections(
         Spacer(Modifier.height(16.dp))
         WhatIfPanel(simulations, currency, onOpenSimulator)
     }
-    if (detail.accounts.isNotEmpty() && months.size > 1) {
+    if ((detail.accounts.isNotEmpty() || detail.owed.isNotEmpty()) && months.size > 1) {
         Spacer(Modifier.height(16.dp))
-        AccountsPanel(detail.accounts, axis, selected, onSelect)
+        AccountsPanel(detail.accounts, detail.owed, axis, selected, currency, onSelect)
     }
 
     GroupTitle(stringResource(R.string.trends_money_in_and_out))

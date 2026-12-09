@@ -123,6 +123,7 @@ class TrendsViewModelTest {
             )
         }.toImmutableList(),
         accounts = persistentListOf(),
+        owed = persistentListOf(),
         categories = persistentListOf(),
         changes = persistentListOf(),
         habits = RangeHabits(null, null, null, null, 0.0, 15.0),

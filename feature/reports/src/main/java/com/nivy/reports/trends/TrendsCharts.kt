@@ -58,7 +58,7 @@ import kotlin.math.sqrt
  * gestures keep the first [onSelect] for as long as [count] holds, so it should read the latest
  * callback, as one from rememberUpdatedState does: a new one would end a drag.
  */
-private fun Modifier.monthSlots(count: Int, onSelect: (Int) -> Unit): Modifier {
+internal fun Modifier.monthSlots(count: Int, onSelect: (Int) -> Unit): Modifier {
     fun slot(x: Float, width: Int) = (x / width * count).toInt().coerceIn(0, count - 1)
     return this
         .pointerInput(count) { detectTapGestures { onSelect(slot(it.x, size.width)) } }
@@ -70,7 +70,7 @@ private fun Modifier.monthSlots(count: Int, onSelect: (Int) -> Unit): Modifier {
 }
 
 // The chosen month's slot, in the panel's lighter or darker shade.
-private fun DrawScope.slot(index: Int, count: Int, color: Color) {
+internal fun DrawScope.slot(index: Int, count: Int, color: Color) {
     val width = size.width / count
     drawRoundRect(
         color,
@@ -202,42 +202,6 @@ private fun DrawScope.bubble(texts: List<TextLayoutResult>, x: Float, color: Col
     texts.forEach { text ->
         drawText(text, topLeft = Offset(left + paddingX, top))
         top += text.size.height
-    }
-}
-
-/** Each of [series]' bands at each month's end, stacked from the bottom, in [colors]. */
-@Composable
-internal fun StackedArea(series: List<List<Double>>, colors: List<Color>, selected: Int, onSelect: (Int) -> Unit) {
-    val highlight = MaterialTheme.colorScheme.surface
-    val count = series.firstOrNull()?.size ?: 0
-    val select by rememberUpdatedState(onSelect)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(AreaHeight)
-            .testTag("trends_accounts_chart")
-            .monthSlots(count) { select(it) }
-    ) {
-        if (count < 2) return@Canvas
-        val totals = (0 until count).map { month -> series.sumOf { it[month] } }
-        val max = (totals.maxOrNull() ?: 0.0).takeIf { it > 0 }?.times(Headroom) ?: 1.0
-        val width = size.width / count
-        fun x(index: Int) = index * width + width / 2
-        fun y(value: Double) = size.height - (value / max).toFloat() * size.height
-
-        slot(selected, count, highlight)
-        var below = List(count) { 0.0 }
-        series.forEachIndexed { index, values ->
-            val above = below.zip(values) { under, value -> under + value }
-            val band = Path().apply {
-                moveTo(x(0), y(above[0]))
-                for (month in 1 until count) lineTo(x(month), y(above[month]))
-                for (month in count - 1 downTo 0) lineTo(x(month), y(below[month]))
-                close()
-            }
-            drawPath(band, colors[index].copy(alpha = BandAlpha))
-            below = above
-        }
     }
 }
 
@@ -546,15 +510,15 @@ internal fun CalendarGrid(calendar: SpendingCalendar, shades: List<Color>) {
 }
 
 private const val ChartMargin = 0.1
-private const val Headroom = 1.08
+internal const val Headroom = 1.08
 private const val GuideAlpha = 0.5f
-private const val BandAlpha = 0.9f
+internal const val BandAlpha = 0.9f
 private const val BarFraction = 0.55f
 private const val PairedBarFraction = 0.28f
 private const val RateMargin = 0.05
 private const val MinDotAlpha = 0.3f
 private val NetWorthHeight = 210.dp
-private val AreaHeight = 140.dp
+internal val AreaHeight = 140.dp
 private val RateHeight = 130.dp
 private val PunchHeight = 200.dp
 private val MaxCell = 20.dp

@@ -112,6 +112,65 @@ class TrendsStatsTest {
     }
 
     @Test
+    fun `what accounts owe is told as amounts, the largest debt now first, the rest together`() {
+        val series = owedSeries(
+            listOf(
+                account("Bank") to listOf(2_000.0, 2_500.0),
+                account("Card") to listOf(-300.0, -200.0),
+                account("Loan") to listOf(-5_000.0, -4_800.0),
+                account("Overdraft") to listOf(-50.0, -400.0),
+                account("Store card") to listOf(-20.0, -10.0),
+                account("Friend") to listOf(-30.0, 0.0),
+            )
+        )
+
+        series.map { it.account?.name?.value } shouldBe listOf("Loan", "Overdraft", "Card", null)
+        series.first().values shouldBe listOf(5_000.0, 4_800.0)
+        series.last().values shouldBe listOf(50.0, 10.0)
+        owedSeries(listOf(account("Bank") to listOf(2_000.0, 0.0))) shouldBe emptyList()
+    }
+
+    @Test
+    fun `an account that crosses zero is on each side in its own months`() {
+        val balances = listOf(account("Card") to listOf(200.0, -150.0, 80.0))
+
+        accountSeries(balances).single().values shouldBe listOf(200.0, 0.0, 80.0)
+        owedSeries(balances).single().values shouldBe listOf(0.0, 150.0, 0.0)
+    }
+
+    @Test
+    fun `what's owned less what's owed is every account's balance together, each month`() {
+        val balances = listOf(
+            account("Bank") to listOf(2_000.0, 2_500.0, 1_800.0),
+            account("Savings") to listOf(1_000.0, 1_100.0, 1_200.0),
+            account("Cash") to listOf(100.0, -20.0, 120.0),
+            account("Wallet") to listOf(10.0, 15.0, -5.0),
+            account("Revolut") to listOf(50.0, -40.0, 60.5),
+            account("Card") to listOf(-300.0, -200.0, 75.0),
+            account("Loan") to listOf(-5_000.0, -4_800.0, -4_600.0),
+            account("Overdraft") to listOf(-50.0, -400.0, 0.0),
+            account("Store card") to listOf(-20.25, -10.0, -12.0),
+        )
+
+        val owned = accountSeries(balances)
+        val owed = owedSeries(balances)
+
+        owned.size shouldBe 4
+        owed.size shouldBe 4
+        balances.first().second.indices.forEach { month ->
+            val net = owned.sumOf { it.values[month] } - owed.sumOf { it.values[month] }
+            net shouldBe (balances.sumOf { it.second[month] } plusOrMinus Cent)
+        }
+    }
+
+    @Test
+    fun `the sides' reading is in whole amounts that add up, where each rounded alone wouldn't`() {
+        // Rounded alone: 12,365 less 490 is 11,875, not the net worth's 11,874.
+        sidesReading(owned = 12_364.5, owed = 490.4) shouldBe SidesReading(owned = 12_364, owed = 490, net = 11_874)
+        sidesReading(owned = 1_234_567.0, owed = 0.0) shouldBe SidesReading(1_234_567, 0, 1_234_567)
+    }
+
+    @Test
     fun `categories are stacked largest first, the others together`() {
         val months = listOf(October, November)
         val flows = listOf(

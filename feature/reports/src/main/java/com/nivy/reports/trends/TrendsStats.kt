@@ -23,6 +23,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /** A month of the trends: its period, its days, and whether it's over. */
 internal data class MonthSpan(val period: TimePeriod, val days: List<LocalDate>, val complete: Boolean)
@@ -83,6 +84,7 @@ internal fun trends(
         range = range,
         months = trend.toImmutableList(),
         accounts = accountSeries(balances).toImmutableList(),
+        owed = owedSeries(balances).toImmutableList(),
         categories = categorySeries(months, inRange).toImmutableList(),
         changes = categoryShifts(changeMonths.filter { !it.days.first().isBefore(trackedSince) }, flows)
             .toImmutableList(),
@@ -142,8 +144,20 @@ internal fun trendChange(values: List<Double>): Double? {
 }
 
 /** Each account's balance at each month's end, debts as nothing: the largest now, then the rest. */
-internal fun accountSeries(balances: List<Pair<Account, List<Double>>>): List<AccountSeries> {
-    val held = balances.map { (account, values) -> account to values.map { it.coerceAtLeast(0.0) } }
+internal fun accountSeries(balances: List<Pair<Account, List<Double>>>): List<AccountSeries> =
+    listedAccounts(balances) { it.coerceAtLeast(0.0) }
+
+/** What each account owed at each month's end, as an amount: the largest debt now, then the rest. */
+internal fun owedSeries(balances: List<Pair<Account, List<Double>>>): List<AccountSeries> =
+    listedAccounts(balances) { -it.coerceAtMost(0.0) }
+
+// Each account's [side] of its balances, those never above nothing left out: the largest now first,
+// then the rest together.
+private fun listedAccounts(
+    balances: List<Pair<Account, List<Double>>>,
+    side: (Double) -> Double,
+): List<AccountSeries> {
+    val held = balances.map { (account, values) -> account to values.map(side) }
         .filter { (_, values) -> values.any { it > 0 } }
         .sortedByDescending { (_, values) -> values.last() }
     val listed = held.take(ListedAccounts).map { (account, values) -> AccountSeries(account, values.toImmutableList()) }
@@ -151,6 +165,19 @@ internal fun accountSeries(balances: List<Pair<Account, List<Double>>>): List<Ac
     if (others.isEmpty()) return listed
     val months = others.first().second.indices
     return listed + AccountSeries(null, months.map { month -> others.sumOf { it.second[month] } }.toImmutableList())
+}
+
+/** The chosen month's sides as whole amounts: the owned less the owed is the net. */
+internal data class SidesReading(val owned: Long, val owed: Long, val net: Long)
+
+/**
+ * What's [owned] and [owed] as whole amounts that add up: the net and the owed rounded, the owned
+ * their sum. Each rounded alone, the three could be one apart.
+ */
+internal fun sidesReading(owned: Double, owed: Double): SidesReading {
+    val net = (owned - owed).roundToLong()
+    val debt = owed.roundToLong()
+    return SidesReading(owned = net + debt, owed = debt, net = net)
 }
 
 /** What each category took each month: the largest over the range first, then the others together. */
