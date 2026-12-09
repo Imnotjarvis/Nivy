@@ -59,6 +59,13 @@ internal fun ColumnScope.TrendsSections(
 
     GroupTitle(stringResource(R.string.net_worth))
     NetWorthPanel(detail, selected, currency, onSelect)
+    detail.outlook?.takeIf { it.spread.isNotEmpty() }?.let { outlook ->
+        val ahead = ahead(months.last().period, outlook.spread.size)
+        if (ahead.size == outlook.spread.size) {
+            Spacer(Modifier.height(16.dp))
+            AheadPanel(outlook, ahead, currency)
+        }
+    }
     if (simulations != null) {
         Spacer(Modifier.height(16.dp))
         WhatIfPanel(simulations, currency, onOpenSimulator)
