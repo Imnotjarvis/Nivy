@@ -178,7 +178,7 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
         if (awaitsIncome(split)) {
             PanelNote(stringResource(R.string.buckets_no_income_yet))
             Spacer(Modifier.height(4.dp))
-            LegendText(stringResource(R.string.buckets_no_income_note), Modifier.padding(horizontal = 8.dp))
+            ContextNote(stringResource(R.string.buckets_no_income_note))
             return@ChartPanel
         }
         // A month over that had no income doesn't wait for it any more.
@@ -353,7 +353,13 @@ private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit
     ) {
         splitSteps(split).forEachIndexed { index, step ->
             if (index > 0) Spacer(Modifier.height(16.dp))
-            Step(step, stepNote(step.bucket, split, currency), currency)
+            // What's left of the spending money in the text's color, what's over it in red.
+            val noteColor = when {
+                step.bucket != Bucket.SpendingMoney -> Gray
+                split.left >= 0 -> MaterialTheme.colorScheme.onSurface
+                else -> expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+            }
+            Step(step, stepNote(step.bucket, split, currency), noteColor, currency)
         }
         PanelLeftOut(salaryLeftOut(split.leftOut, split.fromIncome), currency)
         Spacer(Modifier.height(20.dp))
@@ -393,11 +399,11 @@ private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): Strin
     }
 }
 
-// A step of the split: the bucket's name beside its amount, its note beside its share of the
-// salary, and under them its part of the salary on a track, starting where the buckets before it
-// end.
+// A step of the split: the bucket's name beside its amount, its note, in [noteColor], beside its
+// share of the salary, and under them its part of the salary on a track, starting where the
+// buckets before it end.
 @Composable
-private fun Step(step: SplitStep, note: String, currency: String) {
+private fun Step(step: SplitStep, note: String, noteColor: Color, currency: String) {
     val color = bucketColor(step.bucket)
     PairRow(
         dot = color,
@@ -405,6 +411,7 @@ private fun Step(step: SplitStep, note: String, currency: String) {
         value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
         note = note,
         trailing = step.tenths?.let(::percentTenths),
+        noteColor = noteColor,
     )
     Spacer(Modifier.height(8.dp))
     val track = MaterialTheme.colorScheme.surface
@@ -502,9 +509,9 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
 
 /**
  * A row in a panel as a step of the split is, without its track: a [dot], the [title] beside its
- * [value], in [valueColor], and under them the [note], of up to [noteLines] lines, beside the
- * [trailing] share. Each pair has a line of its own, so that on a narrow phone a long name, a note
- * and an amount in the thousands all keep their room.
+ * [value], in [valueColor], and under them the [note], of up to [noteLines] lines, in [noteColor],
+ * beside the [trailing] share. Each pair has a line of its own, so that on a narrow phone a long
+ * name, a note and an amount in the thousands all keep their room.
  */
 @Composable
 internal fun PairRow(
@@ -515,6 +522,7 @@ internal fun PairRow(
     trailing: String? = null,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     noteLines: Int = 1,
+    noteColor: Color = Gray,
 ) {
     Column {
         Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -551,7 +559,7 @@ internal fun PairRow(
                     text = note.orEmpty(),
                     maxLines = noteLines,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelSmall.copy(color = Gray),
+                    style = MaterialTheme.typography.labelSmall.copy(color = noteColor),
                 )
                 if (trailing != null) {
                     Spacer(Modifier.width(8.dp))

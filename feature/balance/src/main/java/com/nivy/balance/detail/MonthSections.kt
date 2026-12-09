@@ -206,16 +206,11 @@ private fun RunwayPanel(runway: Runway, currency: String) {
                 stringResource(R.string.month_years, (runway.months / MonthsInYear).formatDecimals(1))
             }
         )
+        // The spending it lasts at, then where that comes from, a line each.
         Spacer(Modifier.height(4.dp))
-        Subtext(
-            pluralStringResource(
-                R.plurals.month_lasts_note,
-                runway.over,
-                runway.monthly.format(currency),
-                currency,
-                runway.over
-            )
-        )
+        Subtext(stringResource(R.string.month_lasts_at, runway.monthly.format(currency), currency))
+        Spacer(Modifier.height(4.dp))
+        Subtext(pluralStringResource(R.plurals.month_lasts_average, runway.over, runway.over))
     }
 }
 

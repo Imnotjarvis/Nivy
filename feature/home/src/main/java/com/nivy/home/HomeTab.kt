@@ -33,7 +33,6 @@ import com.nivy.home.customerjourney.CustomerJourney
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.LocalMainScreenState
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.Month
@@ -46,9 +45,6 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
@@ -161,7 +157,6 @@ internal fun BoxWithConstraintsScope.HomeUi(
                     onEvent(HomeEvent.HiddenIncomeClick)
                 },
 
-                period = shown.period,
                 listState = listState,
 
                 baseData = shown.baseData,
@@ -227,7 +222,6 @@ private fun HomeLazyColumn(
     hideIncome: Boolean,
     onSetExpand: (Boolean) -> Unit,
     listState: LazyListState,
-    period: TimePeriod,
 
     baseData: AppBaseData,
     shouldShowAccountSpecificColorInTransactions: Boolean,
@@ -257,8 +251,6 @@ private fun HomeLazyColumn(
     modifier: Modifier = Modifier,
     compactTransactions: Boolean = false,
 ) {
-    val periodState = LocalPeriodState.current
-
     val nestedScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
@@ -272,19 +264,9 @@ private fun HomeLazyColumn(
         }
     }
 
-    val timeProvider = LocalTimeProvider.current
-    val timeConverter = LocalTimeConverter.current
-    val timeFormatter = LocalTimeFormatter.current
     val emptyStateTitle = stringResource(R.string.no_transactions)
-    val emptyStateText = stringResource(
-        R.string.no_transactions_description,
-        period.toDisplayLong(
-            startDateOfMonth = periodState.startDayOfMonth,
-            timeProvider = timeProvider,
-            timeConverter = timeConverter,
-            timeFormatter = timeFormatter,
-        )
-    )
+    // One step: the month is in the header already.
+    val emptyStateText = stringResource(R.string.no_transactions_description)
 
     LazyColumn(
         modifier = modifier

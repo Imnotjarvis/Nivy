@@ -68,9 +68,11 @@ internal fun everyPhrase(months: Int): String = when (months) {
 }
 
 /**
- * What an item does, under its title: "420.00 in November 2027", "60.00 every month, from March
- * 2027", "4,900.00 down in March 2027, then 218.47 a month to March 2032". Money in has a plus.
- * [monthly] is a financing's payment with its cost, in the simulation's currency.
+ * What an item does, under its title, an amount a line with when it falls: "420.00 in November
+ * 2027"; "60.00 every month", then "From March 2027"; "218.47 a month to March 2032", then
+ * "4,900.00 down in March 2027", or without a down payment "From April 2027". Money in has a plus.
+ * [monthly] is a financing's payment with its cost, in the simulation's currency. A month after
+ * "to" or "in" stays on a line with that word and its year.
  */
 @Composable
 @ReadOnlyComposable
@@ -82,40 +84,38 @@ internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Doubl
     )
     is SimulationItemKind.Repeating -> {
         val value = signedIf(kind.income, formatAmount(kind.amount.value, currency))
+        val every = everyPhrase(kind.months.value)
         val until = kind.until
-        if (until == null) {
-            stringResource(
-                R.string.simulator_repeating_from,
-                value,
-                everyPhrase(kind.months.value),
-                monthYear(kind.from),
-            )
+        val amount = if (until == null) {
+            stringResource(R.string.simulator_amount_every, value, every)
         } else {
-            stringResource(
-                R.string.simulator_repeating_from_to,
-                value,
-                everyPhrase(kind.months.value),
-                monthYear(kind.from),
-                monthYear(until),
-            )
+            stringResource(R.string.simulator_amount_every_to, value, every, boundMonthYear(until))
         }
+        "$amount\n${stringResource(R.string.simulator_note_from, monthYear(kind.from))}"
     }
     is SimulationItemKind.Financing -> {
-        val each = formatAmount(monthly ?: 0.0, currency)
-        val last = monthYear(kind.start.plusMonths(kind.payments.value.toLong()))
-        if (kind.downPayment.value > 0) {
+        val each = stringResource(
+            R.string.simulator_a_month_to,
+            formatAmount(monthly ?: 0.0, currency),
+            boundMonthYear(kind.start.plusMonths(kind.payments.value.toLong())),
+        )
+        val start = if (kind.downPayment.value > 0) {
             stringResource(
-                R.string.simulator_financing_down,
+                R.string.simulator_down_in,
                 formatAmount(kind.downPayment.value, currency),
-                monthYear(kind.start),
-                each,
-                last,
+                boundMonthYear(kind.start),
             )
         } else {
-            stringResource(R.string.simulator_financing_no_down, each, monthYear(kind.start.plusMonths(1)), last)
+            stringResource(R.string.simulator_note_from, monthYear(kind.start.plusMonths(1)))
         }
+        "$each\n$start"
     }
 }
+
+// [month]'s name and year, kept on one line: "March 2027".
+@Composable
+@ReadOnlyComposable
+private fun boundMonthYear(month: YearMonth): String = monthYear(month).replace(' ', NoBreak)
 
 private fun signedIf(income: Boolean, amount: String): String = if (income) "+$amount" else amount
 
@@ -124,4 +124,5 @@ private const val InitialsUpTo = 24
 private const val ShortName = 3
 private const val Half = 0.5f
 private const val Hundred = 100
+private const val NoBreak = '\u00A0'
 internal const val MonthsPerYear = 12

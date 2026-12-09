@@ -107,7 +107,8 @@ internal fun ColumnScope.RangeSections(
 
 /**
  * The spending money over the range: what the whole parts kept of it, or what's left of all of it
- * while none is whole; a bar a part, what it had as the track and what it spent as the fill.
+ * while none is whole; a bar a part, what it had as the track and what it spent as the fill. The
+ * legend names the lighter bars of the parts not whole.
  */
 @Composable
 private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: PartLabels) {
@@ -123,6 +124,13 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
             LegendDot(color = color, label = stringResource(R.string.buckets_spent))
             Spacer(Modifier.width(12.dp))
             LegendDot(color = expenseRed(panel), label = stringResource(R.string.buckets_over_legend))
+            if (range.parts.any { !it.whole }) {
+                Spacer(Modifier.width(12.dp))
+                LegendDot(
+                    color = color.copy(alpha = LighterAlpha),
+                    label = stringResource(R.string.buckets_not_over_yet),
+                )
+            }
         },
     ) {
         Text(
@@ -169,13 +177,6 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
                     kept.within,
                     kept.parts,
                 )
-            )
-        }
-        if (range.parts.any { !it.whole }) {
-            Spacer(Modifier.height(if (kept != null) 4.dp else 16.dp))
-            LegendText(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                text = stringResource(if (years) R.string.buckets_lighter_years else R.string.buckets_lighter_months),
             )
         }
     }

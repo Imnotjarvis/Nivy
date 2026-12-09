@@ -138,7 +138,10 @@ private fun NoQuickAdds() {
         Spacer(Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.no_quick_adds),
-            style = MaterialTheme.typography.titleLarge.copy(color = Gray, fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.titleLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.ExtraBold,
+            ),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))

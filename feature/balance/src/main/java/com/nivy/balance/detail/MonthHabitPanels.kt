@@ -22,6 +22,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LabeledBars
@@ -309,17 +310,19 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
             notes = sizeTenths(habits.sizes).map(::percentTenths),
             height = 88.dp,
         )
+        // The share of spending the small purchases make first, then how many they are.
         Spacer(Modifier.height(12.dp))
         PanelNote(
-            pluralStringResource(
-                R.plurals.month_sizes_note,
-                habits.purchases,
-                habits.small.count,
-                habits.purchases,
+            stringResource(
+                R.string.month_sizes_share,
+                percentTenths(smallTenths(habits.sizes, habits.small.under)),
                 wholeOrCents(habits.small.under),
                 currency,
-                percentTenths(smallTenths(habits.sizes, habits.small.under)),
             )
+        )
+        Spacer(Modifier.height(4.dp))
+        ContextNote(
+            pluralStringResource(R.plurals.month_sizes_count, habits.purchases, habits.small.count, habits.purchases)
         )
     }
 }
@@ -386,7 +389,10 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?) 
     }
 }
 
-/** Each budget: its limit, a bar of what was spent of it, and what's left of it or over it. */
+/**
+ * Each budget: its limit, a bar of what was spent of it, and what's left of it, in the text's
+ * color, or over it, in red; what was spent grey.
+ */
 @Composable
 internal fun BudgetsPanel(budgets: ImmutableList<BudgetMonth>, currency: String) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
@@ -411,12 +417,13 @@ internal fun BudgetsPanel(budgets: ImmutableList<BudgetMonth>, currency: String)
                         style = MaterialTheme.typography.labelMedium.copy(color = expenseRed(panel)),
                     )
                 } else {
-                    LegendText(
-                        stringResource(
+                    Text(
+                        text = stringResource(
                             R.string.month_left_amount,
                             (budget.limit - budget.spent).format(currency),
                             currency,
-                        )
+                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     )
                 }
             }

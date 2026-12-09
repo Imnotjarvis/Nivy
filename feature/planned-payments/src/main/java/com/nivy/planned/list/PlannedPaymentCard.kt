@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,10 +35,10 @@ import com.nivy.data.model.PlannedPaymentInterval
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.planned.edit.everyPlural
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.forDisplay
 import com.nivy.wallet.ui.component.transaction.TransferAccounts
 import com.nivy.wallet.ui.component.transaction.TypeAmountCurrency
 import com.nivy.wallet.ui.previewAccount
@@ -230,7 +231,8 @@ private fun PlannedPaymentHeaderRow(
     }
 }
 
-// "Planned for" the date of a one-time payment, or when a repeating one starts and how often.
+// "Planned for" the date of a one-time payment, or how often a repeating one falls and from when,
+// in the editor's words: "Every month from Dec 1".
 @Composable
 private fun RuleTextRow(
     startDate: LocalDateTime,
@@ -263,18 +265,10 @@ private fun RuleTextRow(
             )
         } else {
             Text(
-                text = stringResource(R.string.starts_date, startDateFormatted),
-                style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = Orange,
-                    fontWeight = FontWeight.SemiBold
-                )
-            )
-            Text(
-                modifier = Modifier.padding(bottom = 1.dp),
                 text = stringResource(
-                    R.string.repeats_every,
-                    interval.n.value,
-                    interval.type.forDisplay(interval.n.value)
+                    R.string.schedule_from,
+                    pluralStringResource(everyPlural(interval.type), interval.n.value, interval.n.value),
+                    startDateFormatted,
                 ),
                 style = MaterialTheme.typography.numberLabelMedium.copy(
                     color = Orange,

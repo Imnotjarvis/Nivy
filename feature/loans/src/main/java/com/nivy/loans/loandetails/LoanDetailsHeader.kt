@@ -269,11 +269,12 @@ private fun LoanInfoCard(
                 .padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // What's still owed in the text's color; the share paid, beside it, the quieter.
             Text(
                 modifier = Modifier.testTag("percent_paid"),
                 text = "${progress.percentPaid.times(100).formatDecimals(2)}%",
-                style = MaterialTheme.typography.numberTitleLarge.copy(
-                    color = contrastColor,
+                style = MaterialTheme.typography.numberBodyLarge.copy(
+                    color = Gray,
                     fontWeight = FontWeight.ExtraBold
                 )
             )
@@ -288,7 +289,7 @@ private fun LoanInfoCard(
                     baseCurrency
                 ),
                 style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = Gray,
+                    color = contrastColor,
                     fontWeight = FontWeight.ExtraBold
                 )
             )
@@ -331,11 +332,12 @@ private fun LoanInfoCard(
                     .padding(horizontal = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // The interest paid in the text's color; its share, beside it, the quieter.
                 Text(
                     modifier = Modifier.testTag("loan_interest_percent_paid"),
                     text = "${progress.interestPercentPaid.times(100).formatDecimals(2)}%",
-                    style = MaterialTheme.typography.numberTitleLarge.copy(
-                        color = contrastColor,
+                    style = MaterialTheme.typography.numberBodyLarge.copy(
+                        color = Gray,
                         fontWeight = FontWeight.ExtraBold
                     )
                 )
@@ -350,7 +352,7 @@ private fun LoanInfoCard(
                         baseCurrency
                     ),
                     style = MaterialTheme.typography.numberBodyLarge.copy(
-                        color = Gray,
+                        color = contrastColor,
                         fontWeight = FontWeight.ExtraBold
                     )
                 )

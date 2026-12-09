@@ -144,10 +144,17 @@ private fun SimulatorContent(
         val simulationCurrency = simulation?.currency?.code ?: currency
 
         if (ahead != null && ahead.months == null) {
+            // What keeps the months ahead from showing, in the text's color; then how many there are.
             Spacer(Modifier.height(24.dp))
             Text(
                 modifier = Modifier.padding(horizontal = 24.dp),
-                text = stringResource(R.string.simulator_needs_months, ahead.past.size),
+                text = stringResource(R.string.simulator_needs_months),
+                style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                text = stringResource(R.string.simulator_months_you_have, ahead.past.size),
                 style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
             )
         }

@@ -118,7 +118,7 @@ internal fun NetWorthPanel(
                         currency,
                     )
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(4.dp))
                 ContextNote(
                     stringResource(R.string.month_likely_range, approxAmount(end.low), approxAmount(end.high), currency)
                 )
@@ -148,7 +148,7 @@ internal fun NetWorthPanel(
                     )
                 }
                 range?.let {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     ContextNote(it)
                 }
             }

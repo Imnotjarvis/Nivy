@@ -411,35 +411,26 @@ internal fun PacePanel(
         }
         val end = ahead?.lastOrNull()
         if (end != null) {
+            // Where the month's spending is heading; under it, how that compares with the month
+            // before, and the range 8 runs in 10 end in, a line each.
             Spacer(Modifier.height(12.dp))
-            val previousTotal = pace.previous.lastOrNull()
-            val likely =
-                stringResource(R.string.month_likely_by, approxAmount(end.likely), currency, dayLabel(days.last()))
             PanelNote(
-                text = if (previousTotal != null && previousTotal > 0) {
-                    val difference = end.likely - previousTotal
-                    if (difference >= 0) {
-                        stringResource(
-                            R.string.month_likely_more,
-                            likely,
-                            approxAmount(difference),
-                            currency,
-                            previousName,
-                        )
-                    } else {
-                        stringResource(
-                            R.string.month_likely_less,
-                            likely,
-                            approxAmount(-difference),
-                            currency,
-                            previousName,
-                        )
-                    }
-                } else {
-                    likely
-                },
+                stringResource(R.string.month_likely_by, approxAmount(end.likely), currency, dayLabel(days.last()))
             )
-            Spacer(Modifier.height(2.dp))
+            val previousTotal = pace.previous.lastOrNull()
+            if (previousTotal != null && previousTotal > 0) {
+                val difference = end.likely - previousTotal
+                Spacer(Modifier.height(4.dp))
+                ContextNote(
+                    stringResource(
+                        if (difference >= 0) R.string.month_likely_more else R.string.month_likely_less,
+                        approxAmount(abs(difference)),
+                        currency,
+                        previousName,
+                    )
+                )
+            }
+            Spacer(Modifier.height(4.dp))
             ContextNote(rangeText(end, currency))
         }
     }

@@ -123,7 +123,7 @@
     <string name="undo">Undo</string>
     <string name="quick_add_confirm_deletion_description">The transactions it added stay</string>
     <string name="no_quick_adds">No quick adds</string>
-    <string name="no_quick_adds_description">Save a transaction you enter often as a quick add, or add one here, then add it from the add menu in one tap</string>
+    <string name="no_quick_adds_description">Add one for what you enter often</string>
     <string name="pay">Pay</string>
     <string name="get">Get</string>
     <string name="confirm_deletion">Confirm deletion</string>
@@ -217,7 +217,7 @@
     <string name="buckets_salary_fixed">Fixed</string>
     <string name="buckets_no_income_yet">Nothing has come in this month yet</string>
     <string name="buckets_no_income">Nothing came in this month</string>
-    <string name="buckets_no_income_note">Its salary is what comes in. A salary planned as a payment counts from the month\'s start.</string>
+    <string name="buckets_no_income_note">Plan your salary as a payment to count it from the month\'s start</string>
     <string name="buckets_bills_note">From planned payments</string>
     <string name="buckets_investments_note">Transfers to investments</string>
     <string name="buckets_set_aside_note">Kept locked, as %1$s or %%</string>
@@ -234,16 +234,15 @@
     </plurals>
     <string name="buckets_of">of %1$s</string>
     <string name="buckets_over_legend">Over</string>
+    <string name="buckets_not_over_yet">Not over yet</string>
     <plurals name="buckets_within_months">
-        <item quantity="one">Within your spending money in %1$d of %2$d month</item>
-        <item quantity="other">Within your spending money in %1$d of %2$d months</item>
+        <item quantity="one">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0month</item>
+        <item quantity="other">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0months</item>
     </plurals>
     <plurals name="buckets_within_years">
-        <item quantity="one">Within your spending money in %1$d of %2$d year</item>
-        <item quantity="other">Within your spending money in %1$d of %2$d years</item>
+        <item quantity="one">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0year</item>
+        <item quantity="other">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0years</item>
     </plurals>
-    <string name="buckets_lighter_months">Lighter: a month cut by the period, still running or still to come</string>
-    <string name="buckets_lighter_years">Lighter: a year cut by the period, still running or still to come</string>
     <string name="buckets_spent_a_month">Spent a month</string>
     <string name="buckets_of_salary">%1$s of salary</string>
     <string name="buckets_best_month">Best month</string>
@@ -272,7 +271,8 @@
     <string name="buckets_over_from_set_aside">Over, taken from what\'s set aside</string>
     <string name="buckets_left_this_month">%1$s left this month</string>
     <string name="buckets_over_this_month">%1$s over this month</string>
-    <string name="buckets_carries_over">What a month doesn\'t spend carries over; a month over takes from it</string>
+    <string name="buckets_carries_over">What a month doesn\'t spend carries over</string>
+    <string name="buckets_over_takes_from_it">A month over takes from it</string>
     <string name="buckets_carry_over">Carry over</string>
     <string name="buckets_carry_over_note">What a month doesn\'t spend goes to the next, from the month picked</string>
     <string name="buckets_carry_off">Off</string>
@@ -313,7 +313,7 @@
     <string name="loans">Loans</string>
     <string name="set_currency">Set currency</string>
     <string name="no_transactions">No transactions</string>
-    <string name="no_transactions_description">You don\'t have any transactions for %1$s.\nYou can add one by tapping the \"+\" button.</string>
+    <string name="no_transactions_description">Add one with the + button</string>
     <string name="no_loans">No loans</string>
     <string name="no_loans_description">You don\'t have any loans.\nTap the \"+ Add loan\" to add one.</string>
     <string name="loan_confirm_deletion_description">Note: Deleting this loan will permanently remove all related transactions.</string>
@@ -355,10 +355,8 @@
     <string name="start_fresh">Start fresh</string>
     <string name="planned_payment_confirm_deletion_description">Deleting this planned payment will remove all related unpaid transactions, whether upcoming or overdue.</string>
     <string name="set_payment_type">Choose payment type</string>
-    <string name="repeats_every">Repeats every %1$d %2$s</string>
     <string name="deleted">deleted</string>
     <string name="planned_for_uppercase">"Planned for "</string>
-    <string name="starts_date">"Starts %1$s "</string>
     <string name="ends_date">Ends %1$s</string>
     <string name="add_payment">Add payment</string>
     <string name="one_time_payments">One-time payments</string>
@@ -476,9 +474,10 @@
         <item quantity="one">%d purchase</item>
         <item quantity="other">%d purchases</item>
     </plurals>
-    <plurals name="month_sizes_note">
-        <item quantity="one">%1$d of %2$d purchase under %3$s %4$s makes %5$s of spending</item>
-        <item quantity="other">%1$d of %2$d purchases under %3$s %4$s make %5$s of spending</item>
+    <string name="month_sizes_share">%1$s of spending under %2$s\u00A0%3$s</string>
+    <plurals name="month_sizes_count">
+        <item quantity="one">%1$d of %2$d purchase</item>
+        <item quantity="other">%1$d of %2$d purchases</item>
     </plurals>
     <string name="month_fixed_and_flexible">Fixed and flexible</string>
     <string name="month_fixed">Fixed</string>
@@ -500,13 +499,13 @@
     <string name="month_usually_a_day">You usually spend %1$s %2$s a day</string>
     <string name="month_likely_left">At your usual pace, about %1$s %2$s left by %3$s</string>
     <string name="month_likely_short">At your usual pace, about %1$s %2$s short by %3$s</string>
-    <string name="month_likely_range">Between %1$s and %2$s %3$s</string>
+    <string name="month_likely_range">8 in 10 runs end between %1$s\u00A0and\u00A0%2$s\u00A0%3$s</string>
     <string name="month_likely_range_left">8 in 10 runs end between %1$s\u00A0and\u00A0%2$s\u00A0%3$s\u00A0left</string>
     <string name="month_likely_range_short">8 in 10 runs end between %1$s\u00A0and\u00A0%2$s\u00A0%3$s\u00A0short</string>
     <string name="month_likely_range_either">8 in 10 runs end between %1$s\u00A0%3$s\u00A0short and\u00A0%2$s\u00A0%3$s\u00A0left</string>
     <string name="month_likely_by">Heading for %1$s %2$s by %3$s</string>
-    <string name="month_likely_more">%1$s, %2$s %3$s more than in %4$s</string>
-    <string name="month_likely_less">%1$s, %2$s %3$s less than in %4$s</string>
+    <string name="month_likely_more">%1$s %2$s more than in %3$s</string>
+    <string name="month_likely_less">%1$s %2$s less than in %3$s</string>
     <string name="month_likely_spent">Spending forecast</string>
     <string name="month_by_day">by %1$s</string>
     <string name="month_out_of_the_ordinary">Out of the ordinary</string>
@@ -527,9 +526,10 @@
         <item quantity="other">%d months</item>
     </plurals>
     <string name="month_years">%1$s years</string>
-    <plurals name="month_lasts_note">
-        <item quantity="one">at %1$s %2$s a month, your average over the last month</item>
-        <item quantity="other">at %1$s %2$s a month, your average over the last %3$d months</item>
+    <string name="month_lasts_at">At %1$s %2$s a month</string>
+    <plurals name="month_lasts_average">
+        <item quantity="one">Your average over the last month</item>
+        <item quantity="other">Your average over the last %1$d months</item>
     </plurals>
     <string name="expenses_lowercase">expenses</string>
     <string name="income_lowercase">income</string>
@@ -789,7 +789,8 @@
     <string name="cash_not_set">None</string>
     <string name="value">Value</string>
     <string name="not_invested">not invested</string>
-    <string name="investments_and_cash_hint">Investments: what they are worth. Cash: the money in the account that isn\'t invested.</string>
+    <string name="investments_hint">Investments: what they are worth</string>
+    <string name="cash_hint">Cash: the money in the account that isn\'t invested</string>
     <string name="cash_amount">Cash %1$s</string>
     <string name="value_date">On</string>
     <string name="value_updates">Value updates</string>
@@ -857,8 +858,8 @@
     <!-- Trends' outlook and habit shifts -->
     <string name="trends_likely">Forecast</string>
     <string name="trends_likely_milestone">Reaching %1$s %2$s around %3$s</string>
-    <string name="trends_likely_between">Between %1$s and %2$s</string>
-    <string name="trends_likely_or_later">%1$s or later</string>
+    <string name="trends_likely_between">8 in 10 runs reach it between %1$s\u00A0and\u00A0%2$s</string>
+    <string name="trends_likely_or_later">8 in 10 runs reach it in %1$s or\u00A0later</string>
     <string name="trends_likely_end">Heading for %2$s %3$s by %1$s</string>
     <string name="trends_ahead_title">Three months ahead</string>
     <string name="trends_ahead_runs">%1$s runs</string>
@@ -918,7 +919,7 @@
     <string name="trends_what_when">%1$s, %2$s</string>
     <string name="trends_what_if_note">Try a purchase or a loan on this forecast</string>
     <string name="trends_what_if_pressure">%1$s pressure</string>
-    <string name="trends_what_if_in_a_year">In a year, against this forecast</string>
+    <string name="trends_what_if_in_a_year">In a year</string>
     <string name="trends_open_simulator">Open the simulator</string>
     <!-- The simulator: expenses and incomes tried on the months ahead, and the money pressure they bring -->
     <string name="simulator">Simulator</string>
@@ -937,7 +938,8 @@
     <string name="simulator_saving">Saving %1$s %2$s a month</string>
     <string name="simulator_from_savings">%1$s %2$s a month from savings</string>
     <string name="simulator_runs_out">Empty by %1$s</string>
-    <string name="simulator_needs_months">A usual month needs 3 complete months of transactions. So far: %1$d</string>
+    <string name="simulator_needs_months">The simulator needs 3 complete months of\u00A0transactions</string>
+    <string name="simulator_months_you_have">You have %1$d</string>
     <string name="simulator_usual_month">A usual month</string>
     <string name="simulator_legend_from">from %1$s</string>
     <string name="simulator_usual_spending">Usual spending</string>
@@ -957,10 +959,10 @@
     <string name="simulator_every_month">every month</string>
     <string name="simulator_every_year">every year</string>
     <string name="simulator_every_months">every %1$d months</string>
-    <string name="simulator_repeating_from">%1$s %2$s, from %3$s</string>
-    <string name="simulator_repeating_from_to">%1$s %2$s, %3$s to %4$s</string>
-    <string name="simulator_financing_down">%1$s down in %2$s, then %3$s a month to %4$s</string>
-    <string name="simulator_financing_no_down">%1$s a month from %2$s to %3$s</string>
+    <string name="simulator_amount_every">%1$s %2$s</string>
+    <string name="simulator_amount_every_to">%1$s %2$s to\u00A0%3$s</string>
+    <string name="simulator_a_month_to">%1$s a month to\u00A0%2$s</string>
+    <string name="simulator_down_in">%1$s down in\u00A0%2$s</string>
     <string name="simulator_month_by_month">Month by month</string>
     <string name="simulator_pressure">Pressure</string>
     <string name="simulator_usual">Usual</string>
@@ -1004,9 +1006,11 @@
     <string name="simulator_interest_and_costs">Interest and costs</string>
     <string name="simulator_on_borrowed">on %1$s borrowed</string>
     <string name="simulator_of_your_income">Of your income</string>
-    <string name="simulator_banks_third">banks: up to a third</string>
-    <string name="simulator_footnote">Money in: your planned income. Spending: your planned payments and median month of the last 12. Pressure is the share of income going out: low up to %1$s, moderate up to %2$s, high above</string>
-    <string name="simulator_footnote_median_income">Money in: your median month of the last 12, as no income repeats in your planned payments. Spending: your planned payments and median month. Pressure is the share of income going out: low up to %1$s, moderate up to %2$s, high above</string>
+    <string name="simulator_banks_third">Banks allow %1$s</string>
+    <string name="simulator_footnote_money_in">Money in is your planned income</string>
+    <string name="simulator_footnote_money_in_median">Money in is your median month of the last\u00A012</string>
+    <string name="simulator_footnote_spending">Spending is your planned payments and median month of the last\u00A012</string>
+    <string name="simulator_footnote_pressure">Pressure is the share of income going out: low\u00A0up\u00A0to\u00A0%1$s, moderate\u00A0up\u00A0to\u00A0%2$s, high\u00A0above</string>
     <string name="simulator_new">New simulation</string>
     <string name="simulator_rename">Rename</string>
     <string name="simulator_simulations">Simulations</string>
@@ -1061,7 +1065,6 @@
     <string name="simulator_busiest_month">Busiest month</string>
     <string name="simulator_of_income">%1$s of your income</string>
     <string name="simulator_payments_from_to">%1$d payments, from %2$s to %3$s</string>
-    <string name="simulator_payments_then">%1$d payments, then %2$s %3$s in %4$s</string>
     <string name="simulator_taeg_note">TAEG, every cost included</string>
     <string name="simulator_interest">Interest</string>
     <string name="simulator_costs">Costs</string>

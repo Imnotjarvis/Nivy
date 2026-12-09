@@ -2,7 +2,6 @@ package com.nivy.budgets.range
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,21 +13,19 @@ import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.bucketName
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
-import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
-import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.utils.amountAndCode
 
 /**
  * The buckets built up over the range, part after part up to the running one: a bar a part of what
  * was invested, set aside and not spent from the range's start, stacked, and what went over in red
  * under them; then each bucket's total, what isn't spent as what the months over carried and what
- * the running month has left.
+ * the running month has left; and, a grey line each, how what isn't spent carries over.
  */
 @Composable
 internal fun SoFarPanel(soFar: SoFar, range: BudgetRange, currency: String, labels: PartLabels) {
-    val years = range.step == ChartStep.Year
     ChartPanel(
         title = stringResource(R.string.buckets_so_far),
         legend = { LegendText(amountAndCode(soFar.total, currency)) },
@@ -52,14 +49,9 @@ internal fun SoFarPanel(soFar: SoFar, range: BudgetRange, currency: String, labe
         Spacer(Modifier.height(12.dp))
         NotSpentRow(soFar, currency)
         Spacer(Modifier.height(16.dp))
-        PanelNote(stringResource(R.string.buckets_carries_over))
-        if (range.parts.any { !it.whole }) {
-            Spacer(Modifier.height(4.dp))
-            LegendText(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                text = stringResource(if (years) R.string.buckets_lighter_years else R.string.buckets_lighter_months),
-            )
-        }
+        ContextNote(stringResource(R.string.buckets_carries_over))
+        Spacer(Modifier.height(4.dp))
+        ContextNote(stringResource(R.string.buckets_over_takes_from_it))
     }
 }
 
