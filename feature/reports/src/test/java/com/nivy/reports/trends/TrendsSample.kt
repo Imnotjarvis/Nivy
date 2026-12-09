@@ -145,6 +145,15 @@ internal object TrendsSample {
 
     private val NetWorth = Months.indices.map { index -> Balances.sumOf { (_, values) -> values[index] } }
 
+    // The complete months, whose changes the outlook draws on, and what each still moved after its
+    // 9th at noon, as far into it as today is into November: the income less the expenses made after.
+    private val CompleteMonths = (1 until Months.size).filter { Months[it].complete }
+    private val Rests = CompleteMonths.map { index ->
+        val from = Months[index].days[Today.dayOfMonth - 1].atTime(12, 0)
+        Flows.filter { it.day in Months[index].days && it.made.isAfter(from) }
+            .sumOf { if (it.income) it.amount else -it.amount }
+    }
+
     // Italy's consumer prices from December 2025, as the app has them built in: none for November yet.
     private val Prices = ConsumerPrices(
         listOf(99.973, 100.4, 101.1, 101.6, 102.7, 103.1, 103.1, 103.4, 103.9, 104.6, 105.5)
@@ -166,7 +175,8 @@ internal object TrendsSample {
         detail.copy(
             outlook = netWorthOutlook(
                 start = NetWorth.last(),
-                changes = (1 until Months.size).filter { Months[it].complete }.map { NetWorth[it] - NetWorth[it - 1] },
+                changes = CompleteMonths.map { NetWorth[it] - NetWorth[it - 1] },
+                rests = Rests,
                 now = Current,
                 random = Random(Today.toEpochDay()),
             ),

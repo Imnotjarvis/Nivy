@@ -1,5 +1,7 @@
 package com.nivy.wallet.domain.pure.forecast
 
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeBetween
 import io.kotest.matchers.nulls.shouldBeNull
@@ -195,9 +197,86 @@ class ForecastTest {
         (landed.toDouble() / Trials).shouldBeBetween(0.75, 0.85, 0.0)
     }
 
+    @Test
+    fun `a steady past closes this month as its rests did, then moves a month at a time`() {
+        // given months that each gained 100, 370 of it after the point this month is at
+        val runs = simulateCloses(1_000.0, List(6) { 370.0 }, List(6) { 100.0 }, months = 3, Random(7))
+
+        // then this month's end, then each month's end after it
+        runs.size shouldBe ForecastRuns
+        runs.forEach { it.toList() shouldBe listOf(1_370.0, 1_470.0, 1_570.0, 1_670.0) }
+    }
+
+    @Test
+    fun `with rests of nothing, this month ends where it is now`() {
+        // given months that moved apart, but nothing after the point this month is at
+        val changes = listOf(50.0, -120.0, 300.0, 80.0, 210.0, -40.0)
+
+        // when
+        val runs = simulateCloses(1_000.0, List(6) { 0.0 }, changes, months = 3, Random(8))
+
+        // then
+        runs.forEach { it.first() shouldBe 1_000.0 }
+    }
+
+    @Test
+    fun `a payday still to come moves this month's end by as much as it brings`() {
+        // given the same months, read once after their payday and once before it, 2,000 apart
+        val changes = listOf(150.0, 90.0, 120.0, 60.0, 110.0, 100.0)
+        val past = listOf(-580.0, -610.0, -600.0, -620.0, -590.0, -600.0)
+        val toCome = past.map { it + 2_000.0 }
+
+        // when the runs draw alike
+        val afterPayday = simulateCloses(5_000.0, past, changes, months = 3, Random(9))
+        val beforePayday = simulateCloses(5_000.0, toCome, changes, months = 3, Random(9))
+
+        // then each run ends this month, and each month after, 2,000 higher
+        afterPayday.zip(beforePayday).forEach { (after, before) ->
+            after.indices.forEach { before[it] shouldBe (after[it] + 2_000.0 plusOrMinus 1e-6) }
+        }
+        afterPayday.map { it.first() }.average() shouldBe (5_000.0 - 600.0 plusOrMinus 30.0)
+    }
+
+    @Test
+    fun `closes start below zero as they are, want a rest a month, and need months`() {
+        // A net worth below zero isn't brought to zero.
+        simulateCloses(-5_000.0, List(3) { 0.0 }, List(3) { 100.0 }, months = 2, Random(10))
+            .forEach { it.toList() shouldBe listOf(-5_000.0, -4_900.0, -4_800.0) }
+        shouldThrow<IllegalArgumentException> {
+            simulateCloses(0.0, List(2) { 0.0 }, List(3) { 100.0 }, months = 2, Random(10))
+        }
+        simulateCloses(0.0, emptyList(), emptyList(), months = 2, Random(10)).shouldBeEmpty()
+    }
+
+    @Test
+    fun `8 times in 10, the net worth 3 months after this one's end lands in its band`() {
+        // given 30-day months with a payday of 1,000 to 1,300 on the 27th, days that spend 5 to 60
+        // half the time, and a loss of 600 one time in 7 or so; today the 9th
+        val random = Random(11)
+        fun month() = DoubleArray(30) { index ->
+            val spent = if (random.nextDouble() < 0.5) 5.0 + random.nextDouble() * 55.0 else 0.0
+            val payday = if (index + 1 == Payday) 1_000.0 + random.nextDouble() * 300.0 else 0.0
+            payday - spent - if (random.nextDouble() < 0.005) 600.0 else 0.0
+        }
+        fun rest(days: DoubleArray) = days.drop(Today).sum()
+
+        // when 3 months after this one's end are forecast from 12, and then happen
+        val landed = (1..Trials).count { trial ->
+            val past = List(12) { month() }
+            val runs = simulateCloses(0.0, past.map(::rest), past.map { it.sum() }, months = 3, Random(trial))
+            val band = bandsByStep(runs).last()
+            rest(month()) + (1..3).sumOf { month().sum() } in band.low..band.high
+        }
+
+        // then
+        (landed.toDouble() / Trials).shouldBeBetween(0.75, 0.85, 0.0)
+    }
+
     private fun days(from: LocalDate, count: Int): List<LocalDate> = (0 until count).map { from.plusDays(it.toLong()) }
 
     private companion object {
         const val Trials = 400
+        const val Payday = 27
+        const val Today = 9
     }
 }

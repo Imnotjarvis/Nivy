@@ -3,6 +3,7 @@ package com.nivy.reports.usecase
 import arrow.core.None
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
@@ -33,6 +34,8 @@ import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.Shift
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -42,7 +45,9 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import java.util.UUID
@@ -67,6 +72,9 @@ class TrendsUseCaseTest {
 
     private var prices = ConsumerPrices(emptyMap())
 
+    // Today: November 15th at noon, or the day a test sets.
+    private var clock: TimeProvider = FixedTime
+
     private val useCase = TrendsUseCase(
         transactionRepository = mockk<TransactionRepository> {
             coEvery { findFirstPaidTime() } answers { firstPaid }
@@ -90,7 +98,13 @@ class TrendsUseCaseTest {
             coEvery { convert(any<PositiveValue>(), any()) } returns None
         },
         consumerPricesRepository = mockk<ConsumerPricesRepository> { coEvery { prices() } answers { prices } },
-        timeProvider = FixedTime,
+        timeProvider = object : TimeProvider {
+            override fun getZoneId(): ZoneId = clock.getZoneId()
+            override fun utcNow(): Instant = clock.utcNow()
+            override fun localNow(): LocalDateTime = clock.localNow()
+            override fun localDateNow(): LocalDate = clock.localDateNow()
+            override fun localTimeNow(): LocalTime = clock.localTimeNow()
+        },
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
@@ -130,6 +144,92 @@ class TrendsUseCaseTest {
         )
         // A quarter's trends still read the 13 month ends before now.
         asked.first().second.atOffset(ZoneOffset.UTC).toLocalDate() shouldBe LocalDate.of(2025, 11, 30)
+    }
+
+    @Test
+    fun `the pay still to come this month is counted before the months ahead`() = runTest {
+        // given today the 9th, and a bank that pays the rent on the 3rd and gets the pay on the 27th
+        clock = FixedTimeProvider(LocalDateTime.of(2026, 11, 9, 12, 0))
+        bankAt = ::paydayBank
+
+        // when
+        val outlook = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur).outlook!!
+
+        // then: 2,000 now, the bank's 1,900 and the savings' 100; 1,400 of pay to come by November's
+        // end, as every past month still got after its 9th at noon; then 100 more a month
+        outlook.months.map { it.likely } shouldBe listOf(2_000.0 + 1_400.0 + 100.0, 3_600.0, 3_700.0)
+        outlook.months.forEach { it.low shouldBe it.high }
+    }
+
+    @Test
+    fun `each month the outlook draws on is read as far into it as today is, then at its end`() = runTest {
+        // when, on the 15th at noon
+        useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then: December 2025 to October 2026 read on their 15th at noon, each just before its end
+        val months = (1L..11L).map { YearMonth.of(2025, 11).plusMonths(it) }
+        val read = asked.filter { it.first == bank }.map { it.second.atOffset(ZoneOffset.UTC).toLocalDateTime() }
+        read.map { it.toLocalDate() } shouldBe listOf(LocalDate.of(2025, 11, 30)) +
+            months.flatMap { listOf(it.atDay(15), it.atEndOfMonth()) } + LocalDate.of(2026, 11, 15)
+        read.filter { it.toLocalTime() == LocalTime.NOON }.dropLast(1) shouldBe
+            months.map { it.atDay(15).atTime(12, 0) }
+        asked.first().second.atOffset(ZoneOffset.UTC).toLocalDate() shouldBe LocalDate.of(2025, 11, 30)
+        asked.last().second shouldBe FixedTime.utcNow()
+    }
+
+    @Test
+    fun `at a month's last instant, nothing is left of it and the outlook moves a month at a time`() = runTest {
+        // given today at December's last instant, and a bank that gains 50 every month
+        clock = FixedTimeProvider(LocalDate.of(2026, 12, 31).atTime(LocalTime.MAX))
+        bankAt = { at ->
+            val month = YearMonth.from(at.atOffset(ZoneOffset.UTC))
+            1_000.0 + 50.0 * ChronoUnit.MONTHS.between(YearMonth.of(2025, 1), month)
+        }
+
+        // when
+        val outlook = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur).outlook!!
+
+        // then: 2,250 now, 50 more each month ahead, 2,500 reached in May; only the months' ends read
+        outlook.months.map { it.likely } shouldBe listOf(2_300.0, 2_350.0, 2_400.0)
+        outlook.milestone?.likely shouldBe YearMonth.of(2027, 5)
+        asked.count { it.first == bank } shouldBe 13
+    }
+
+    @Test
+    fun `with months from the 26th, the pay of the 27th is in by the 9th and none is left to come`() = runTest {
+        // given today November 9th, in the month from October 26th, and the bank paid on the 27th
+        clock = FixedTimeProvider(LocalDateTime.of(2026, 11, 9, 12, 0))
+        bankAt = ::paydayBank
+
+        // when
+        val outlook = useCase.trends(TrendsRange.Year, startDayOfMonth = 26, baseCurrency = Eur).outlook!!
+
+        // then: 2,000 now and 100 more a month; September 26th's month read 14 and a half days in
+        outlook.months.map { it.likely } shouldBe listOf(2_100.0, 2_200.0, 2_300.0)
+        asked.map { it.second } shouldContain LocalDateTime.of(2026, 10, 10, 12, 0).toInstant(ZoneOffset.UTC)
+    }
+
+    @Test
+    fun `a month shorter than today is far into the current one leaves nothing to come`() = runTest {
+        // given today the 30th, and 500 in on each month's last evening
+        clock = FixedTimeProvider(LocalDateTime.of(2026, 11, 30, 12, 0))
+        bankAt = { at ->
+            val time = at.atOffset(ZoneOffset.UTC)
+            val months = ChronoUnit.MONTHS.between(YearMonth.of(2025, 1), YearMonth.from(time))
+            val lastEvening = time.dayOfMonth == time.toLocalDate().lengthOfMonth() && time.hour >= 18
+            1_000.0 + 100.0 * months + if (lastEvening) 500.0 else 0.0
+        }
+
+        // when
+        val outlook = useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur).outlook!!
+
+        // then: every past month is read on its 30th at noon but February, which ended before it
+        val noon = asked.filter { it.first == bank }.map { it.second.atOffset(ZoneOffset.UTC).toLocalDateTime() }
+            .filter { it.toLocalTime() == LocalTime.NOON }.dropLast(1)
+        noon shouldBe (1L..11L).map { YearMonth.of(2025, 11).plusMonths(it) }
+            .filter { it.lengthOfMonth() >= 30 }.map { it.atDay(30).atTime(12, 0) }
+        // 3,300 now, 500 to come as in most months, and 100 a month; February's nothing draws little
+        outlook.months.first().likely shouldBe (3_900.0 plusOrMinus 50.0)
     }
 
     @Test
@@ -262,6 +362,16 @@ class TrendsUseCaseTest {
         // then: September before the app was used, October from the 6th, November to the 15th.
         months.map { it.habits.days } shouldBe listOf(0, 26, 15)
         months.map { it.full } shouldBe listOf(false, false, false)
+    }
+
+    // A bank that held 1,000 in January 2025 and 100 more each month since: the rent of 1,300 out on
+    // the 3rd, the pay of 1,400 in on the 27th.
+    private fun paydayBank(at: Instant): Double {
+        val time = at.atOffset(ZoneOffset.UTC)
+        val months = ChronoUnit.MONTHS.between(YearMonth.of(2025, 1), YearMonth.from(time))
+        val rent = if (time.dayOfMonth >= 3) 1_300.0 else 0.0
+        val pay = if (time.dayOfMonth >= 27) 1_400.0 else 0.0
+        return 1_000.0 + 100.0 * months - rent + pay
     }
 
     private fun income(account: Account, amount: Double, time: String): Transaction = Income(

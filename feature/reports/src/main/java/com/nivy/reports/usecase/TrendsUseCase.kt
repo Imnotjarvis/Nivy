@@ -29,6 +29,7 @@ import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.smallPurchaseEdge
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
+import java.time.Duration
 import java.time.Instant
 import java.time.YearMonth
 import javax.inject.Inject
@@ -80,15 +81,27 @@ class TrendsUseCase @Inject constructor(
             // Each account's balance at each month's end, or now for the current month: over the
             // range, and over the months before the current one the outlook draws on.
             val ends = (maxOf(count, OutlookMonths + 1) - 1 downTo 0).map(::month)
-            val held = accounts.map { account ->
-                account to ends.map { (_, bounds) ->
-                    val at = ClosedTimeRange.to(minOf(bounds.to(), now))
-                    rates.inBase(accountBalanceUseCase.balance(account, at).balance.toDouble(), account.asset)
-                }
-            }
-            val balances = held.map { (account, values) -> account to values.takeLast(count) }
-            val worth = ends.indices.map { index -> held.sumOf { (_, values) -> values[index] } }
             val trackedSince = firstPaid?.let { with(timeConverter) { it.toLocalDate() } } ?: today
+            // The complete months that began once the app was in use, whose changes the outlook
+            // draws on, and the instant as far into each as now is into the current month.
+            val outlookMonths = ends.indices.drop(1).filter { index ->
+                val (span, _) = ends[index]
+                span.complete && !span.days.first().isBefore(trackedSince)
+            }.takeLast(OutlookMonths)
+            val matching = matchingInstants(ends.map { it.second }, outlookMonths, now)
+            val held = accounts.map { account ->
+                suspend fun at(instant: Instant): Double {
+                    val balance = accountBalanceUseCase.balance(account, ClosedTimeRange.to(instant)).balance
+                    return rates.inBase(balance.toDouble(), account.asset)
+                }
+                // In time order: a month's matching instant before its end.
+                val read = ends.mapIndexed { index, (_, bounds) ->
+                    matching[index]?.let { at(it) } to at(minOf(bounds.to(), now))
+                }
+                Triple(account, read.map { it.second }, read.map { it.first })
+            }
+            val balances = held.map { (account, values, _) -> account to values.takeLast(count) }
+            val worth = ends.indices.map { index -> held.sumOf { (_, values, _) -> values[index] } }
             val perEuro = rates.factor(AssetCode.EUR) ?: 1.0
 
             val detail = trends(
@@ -102,18 +115,18 @@ class TrendsUseCase @Inject constructor(
                 trackedSince = trackedSince,
                 smallEdge = smallPurchaseEdge(perEuro),
             )
-            // How the net worth moved in each complete month that began once the app was in use.
-            val changes = ends.indices.drop(1)
-                .filter { index ->
-                    val (span, _) = ends[index]
-                    span.complete && !span.days.first().isBefore(trackedSince)
-                }
-                .map { index -> worth[index] - worth[index - 1] }
+            // How the net worth moved in each of the outlook's months, and how much of that it still
+            // moved after the matching instant: nothing when the month ended before it.
+            val changes = outlookMonths.map { index -> worth[index] - worth[index - 1] }
+            val rests = outlookMonths.map { index ->
+                if (index in matching) worth[index] - held.sumOf { (_, _, within) -> within[index] ?: 0.0 } else 0.0
+            }
             detail.copy(
                 // The same runs all day, so the figures hold still while the day's data does.
                 outlook = netWorthOutlook(
                     start = worth.last(),
-                    changes = changes.takeLast(OutlookMonths),
+                    changes = changes,
+                    rests = rests,
                     now = current.yearMonth(today.year),
                     random = Random(today.toEpochDay()),
                 ),
@@ -131,6 +144,15 @@ class TrendsUseCase @Inject constructor(
                 },
             )
         }
+
+    // The instant as far into each of the months [at], indices of [bounds], as [now] is into the
+    // last of [bounds]: none for a month that ends before it.
+    private fun matchingInstants(bounds: List<FromToTimeRange>, at: List<Int>, now: Instant): Map<Int, Instant> {
+        val elapsed = Duration.between(bounds.last().from(), now)
+        return at.mapNotNull { index ->
+            bounds[index].from().plus(elapsed).takeIf { it.isBefore(bounds[index].to()) }?.let { index to it }
+        }.toMap()
+    }
 
     private fun TimePeriod.yearMonth(fallbackYear: Int): YearMonth =
         YearMonth.of(year ?: fallbackYear, requireNotNull(month).monthValue)
