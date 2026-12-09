@@ -53,6 +53,8 @@ data class TransactionsState(
     // The period's money in and out added up, under its switcher; null while nothing moved in it.
     val periodChart: PeriodChart? = null,
     val periodChartExpanded: Boolean = true,
+    // An account's balance over its next 30 days; null on other pages, or with nothing scheduled.
+    val nextDays: NextDays? = null,
 )
 
 /**

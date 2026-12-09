@@ -66,6 +66,7 @@ class TransactionsViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val periodState: PeriodState,
     private val accountLogic: AccountTransactionsLogic,
+    private val nextDaysLoader: NextDaysLoader,
     private val categoryPeriodLoader: CategoryPeriodLoader,
     private val accountInvestmentData: AccountInvestmentData,
     private val accountCategoryDeletion: AccountCategoryDeletion,
@@ -134,6 +135,9 @@ class TransactionsViewModel @Inject constructor(
     private val periodChart = mutableStateOf<PeriodChart?>(null)
     private val periodChartExpanded = mutableStateOf(true)
 
+    // An account's next 30 days; none on a category's or a budget's page.
+    private val nextDays = mutableStateOf<NextDays?>(null)
+
     private val categoryLoadState = CategoryLoadState(
         period = period,
         baseCurrency = baseCurrency,
@@ -195,6 +199,7 @@ class TransactionsViewModel @Inject constructor(
             investment = investment.value?.copy(valuesExpanded = valuesExpanded.value),
             periodChart = periodChart.value,
             periodChartExpanded = periodChartExpanded.value,
+            nextDays = nextDays.value,
         )
     }
 
@@ -290,6 +295,8 @@ class TransactionsViewModel @Inject constructor(
         periodChart.value = accountChartOf(initialAccount, range, accountTransactions, includeTransfersInCalc)
 
         accountLogic.loadDue(categoryLoadState, initialAccount, range, budget != null, dispatchers.io)
+        // From the balance the page shows, whatever its period; a budget's page doesn't look ahead.
+        nextDays.value = if (budget == null) nextDaysLoader.load(initialAccount, balanceValue) else null
     }
 
     /**
@@ -334,6 +341,7 @@ class TransactionsViewModel @Inject constructor(
         category.value = null
         investment.value = null
         periodChart.value = null
+        nextDays.value = null
     }
 
     private fun setUpcomingExpanded(expanded: Boolean) {

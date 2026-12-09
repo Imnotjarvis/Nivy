@@ -51,6 +51,8 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -125,12 +127,16 @@ class TransactionsViewModelTest {
         coEvery { upcoming(any(), any()) } returns emptyList()
         coEvery { overdue(any(), any()) } returns emptyList()
     }
+    private val nextDaysLoader = mockk<NextDaysLoader> {
+        coEvery { load(any(), any()) } returns null
+    }
 
     private val viewModel = TransactionsViewModel(
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
         periodState = periodState,
         accountLogic = accountLogic,
+        nextDaysLoader = nextDaysLoader,
         categoryPeriodLoader = categoryPeriodLoader,
         accountInvestmentData = mockk(relaxed = true),
         accountCategoryDeletion = accountCategoryDeletion,
@@ -618,6 +624,51 @@ class TransactionsViewModelTest {
     }
 
     @Test
+    fun `an account's page looks at its next days from the balance it shows, whatever the month`() {
+        // given
+        coEvery { nextDaysLoader.load(bank, 120.0) } returns NextDaysAhead
+
+        // when: opened, then on to the next month
+        viewModel.start(bankPage)
+
+        // then
+        viewModel.runTest(events = listOf(TransactionsEvent.NextMonth(bankPage))) {
+            nextDays shouldBe NextDaysAhead
+        }
+    }
+
+    @Test
+    fun `a budget's page and a category's don't look ahead`() {
+        // given: the bank's page looked ahead
+        val food = Category(
+            id = CategoryId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe("Food"),
+            color = ColorInt(0),
+            icon = null,
+            orderNum = 0.0,
+        )
+        coEvery { categoryRepository.findById(food.id) } returns food
+        coEvery { nextDaysLoader.load(bank, any()) } returns NextDaysAhead
+        val pages = listOf(
+            TransactionsScreen(accountId = bank.id.value, budgetPage = budgetPage(food.id)),
+            TransactionsScreen(categoryId = food.id.value),
+        )
+
+        pages.forEach { page ->
+            runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(bankPage) }) {
+                nextDays shouldBe NextDaysAhead
+            }
+
+            // when
+            runComposeTest(present = { viewModel.uiState() }, actions = { viewModel.start(page) }) {
+                // then
+                nextDays shouldBe null
+            }
+        }
+        coVerify(exactly = 2) { nextDaysLoader.load(any(), any()) }
+    }
+
+    @Test
     fun `a category opened from a budget's page loads it over the budget's range`() {
         // given
         val food = Category(
@@ -759,6 +810,15 @@ class TransactionsViewModelTest {
             to = Instant.parse("2026-11-20T23:59:59Z"),
         )
         val BudgetPeriod = TimePeriod(fromToRange = FromToTimeRange(BudgetRange.from, BudgetRange.to))
+
+        /** The bank's next days: nothing moves it. */
+        val NextDaysAhead = NextDays(
+            currency = "EUR",
+            today = LocalDate.of(2026, 11, 15),
+            closes = List(NextDaysCount) { 120.0 }.toImmutableList(),
+            scheduled = persistentListOf(),
+            overdue = persistentListOf(),
+        )
 
         fun account(name: String, asset: AssetCode) = Account(
             id = AccountId(UUID.randomUUID()),
