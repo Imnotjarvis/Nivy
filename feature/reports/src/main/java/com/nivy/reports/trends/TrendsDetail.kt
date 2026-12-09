@@ -36,6 +36,9 @@ data class TrendsDetail(
     // The net worth for the next months, at the range's pace.
     // What each account held at each month's end, the largest first, then the others together.
     val accounts: ImmutableList<AccountSeries>,
+    // What each account owed at each month's end, as amounts, the largest debt first, then the
+    // others together: an account that crosses zero is on each side in its own months.
+    val owed: ImmutableList<AccountSeries>,
     // What each category took each month, the largest first, then the others together.
     val categories: ImmutableList<CategorySeries>,
     // The categories that changed the most, the last 3 months against the 3 before.

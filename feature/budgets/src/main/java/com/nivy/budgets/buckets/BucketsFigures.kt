@@ -261,4 +261,49 @@ internal fun whereItWent(split: MonthSplit): List<SpendRow> {
     return all.withTenths()
 }
 
+/**
+ * The sheet's bar of the salary as the draft splits it: each bucket's [parts], in order, out of
+ * the [whole], the salary or all the parts when they take more. [savedEnd] is where the saved set
+ * aside ends on it, from 0 to 1. What the spending money left comes to [aDay] over the [daysLeft],
+ * none from the month's last day; and while the draft changes it, what it [wasADay].
+ */
+internal data class SplitBarFigures(
+    val parts: Map<Bucket, Double>,
+    val whole: Double,
+    val savedEnd: Double,
+    val aDay: Double?,
+    val wasADay: Double?,
+    val daysLeft: Int,
+)
+
+/**
+ * The bar, once the draft has a salary. What's left a day is the split's own, with the draft's
+ * salary and set aside: what was spent, and what a card charges later, come off it once.
+ */
+internal fun splitBar(split: MonthSplit, draft: BucketsDraft): SplitBarFigures? {
+    if (draft.monthSalary <= 0) return null
+    val bills = split.bills.total
+    val investments = split.investments.total
+    val parts = linkedMapOf(
+        Bucket.Bills to bills,
+        Bucket.Investments to investments,
+        Bucket.SetAside to draft.setAside,
+        Bucket.SpendingMoney to draft.free(bills, investments).coerceAtLeast(0.0),
+    )
+    val whole = maxOf(draft.monthSalary, parts.values.sum())
+    val aDay = split.copy(salary = draft.monthSalary, setAside = draft.setAside).leftADay
+    val was = split.leftADay
+    return SplitBarFigures(
+        parts = parts,
+        whole = whole,
+        savedEnd = ((bills + investments + split.setAside) / whole).coerceIn(0.0, 1.0),
+        aDay = aDay,
+        wasADay = was.takeIf { aDay != null && was != null && abs(was - aDay) >= HalfCent },
+        daysLeft = split.daysLeft,
+    )
+}
+
 private const val BiggestCategories = 5
+
+// Two amounts a day closer than this read the same, written to the cent.
+private const val HalfCent = 0.005

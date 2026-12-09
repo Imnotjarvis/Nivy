@@ -11,9 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
@@ -31,6 +33,7 @@ import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
+import java.text.DecimalFormat
 import java.time.YearMonth
 
 // ---- Net worth
@@ -165,26 +168,67 @@ private fun SmallNote(text: String) {
     )
 }
 
+/**
+ * What each account held month by month and, with something [owed], what accounts owed under it
+ * and the net worth across, the chosen month's sides read in the legend's place. An account on
+ * both sides is listed once, in one color.
+ */
 @Composable
 internal fun AccountsPanel(
     accounts: List<AccountSeries>,
+    owed: List<AccountSeries>,
     axis: List<Pair<Float, String>>,
     selected: Int,
+    currency: String,
     onSelect: (Int) -> Unit,
 ) {
-    val colors = accounts.map { series ->
+    fun color(series: AccountSeries) =
         partColor(series.account?.color?.value?.toComposeColor(), other = series.account == null)
-    }
-    ChartPanel(title = stringResource(R.string.trends_by_account), legend = {}) {
-        StackedArea(accounts.map { it.values }, colors, selected, onSelect)
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == accounts.first().values.size })
+    val colors = accounts.map(::color)
+    val owedColors = owed.map(::color)
+    val unlisted = owed.filter { series -> accounts.none { it.account == series.account } }
+    ChartPanel(
+        title = stringResource(R.string.trends_by_account),
+        legend = {
+            if (owed.isNotEmpty()) {
+                val reading = sidesReading(
+                    owned = accounts.sumOf { it.values[selected] },
+                    owed = owed.sumOf { it.values[selected] },
+                )
+                SidesText(reading, currency)
+            }
+        },
+    ) {
+        StackedArea(accounts.map { it.values }, colors, owed.map { it.values }, owedColors, selected, onSelect)
+        val count = (accounts + owed).first().values.size
+        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == count })
         Spacer(Modifier.height(12.dp))
         LegendRows(
-            accounts.mapIndexed { index, series ->
-                colors[index] to (series.account?.name?.value ?: stringResource(R.string.trends_others))
-            }
+            (accounts + unlisted).map { series ->
+                color(series) to (series.account?.name?.value ?: stringResource(R.string.trends_others))
+            } + if (owed.isEmpty()) emptyList() else listOf(Nivy to stringResource(R.string.net_worth))
         )
     }
+}
+
+// The chosen month's sides in the legend's place, as a held point's reading: it wraps between its
+// parts where the row is too narrow.
+@Composable
+private fun SidesText(reading: SidesReading, currency: String) {
+    val whole = remember { DecimalFormat("#,##0") }
+    Text(
+        text = stringResource(
+            R.string.trends_accounts_reading,
+            whole.format(reading.owned),
+            whole.format(reading.owed),
+            whole.format(reading.net),
+            currency,
+        ),
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold,
+        ),
+    )
 }
 
 // ---- Money in and out

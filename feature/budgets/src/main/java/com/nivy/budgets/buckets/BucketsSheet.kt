@@ -186,6 +186,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
             dot = bucketColor(Bucket.SpendingMoney),
         )
         Spacer(Modifier.height(24.dp))
+        DraftSplitBar(split, draft, currency)
         val thisYear = LocalTimeProvider.current.localDateNow().year
         EditRow(
             name = stringResource(R.string.buckets_carry_over),
