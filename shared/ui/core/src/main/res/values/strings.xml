@@ -150,15 +150,15 @@
         <item quantity="other">%1$d days left</item>
     </plurals>
     <string name="buckets_last_day">Last day</string>
-    <string name="buckets_a_day_of">%1$s a day, of %2$s this month</string>
     <string name="buckets_a_day">%1$s a day</string>
     <string name="buckets_a_day_was">%1$s a day, was %2$s</string>
-    <string name="buckets_of_this_month">of %1$s this month</string>
+    <string name="buckets_of_this_month">Of %1$s this month</string>
     <string name="buckets_from_set_aside">%1$s comes out of what\'s set aside</string>
     <string name="buckets_ahead">%1$s ahead of an even pace</string>
     <string name="buckets_behind">%1$s behind an even pace</string>
-    <string name="buckets_even_pace">The dotted line spends the same every day</string>
-    <string name="buckets_lighter_line">The lighter line is %1$s already spent and charged later</string>
+    <string name="buckets_even_pace">Even pace</string>
+    <string name="buckets_charged_later_line">Charged later</string>
+    <string name="buckets_spent_charged_later">%1$s spent, charged later</string>
     <string name="buckets_charged_later">%1$s already spent, charged later</string>
     <string name="buckets_nothing_left">Nothing is left after the bills, investments and what\'s set aside</string>
     <string name="buckets_left_a_day">Left a day</string>
@@ -196,7 +196,7 @@
     <string name="buckets_kept_locked">Kept locked</string>
     <string name="buckets_spending_money">Spending money</string>
     <string name="buckets_left">%1$s left</string>
-    <string name="buckets_left_on">left on %1$s</string>
+    <string name="buckets_left_on">Left on %1$s</string>
     <string name="buckets_change">Change the buckets</string>
     <string name="buckets_bills_due">Bills still due</string>
     <string name="buckets_planned_payment">Planned payment</string>
@@ -378,11 +378,11 @@
         <item quantity="one">payment</item>
         <item quantity="other">payments</item>
     </plurals>
-    <string name="glance_due_today">today</string>
-    <string name="glance_due_tomorrow">tomorrow</string>
+    <string name="glance_due_today">Today</string>
+    <string name="glance_due_tomorrow">Tomorrow</string>
     <plurals name="glance_due_in_days">
-        <item quantity="one">in %d day</item>
-        <item quantity="other">in %d days</item>
+        <item quantity="one">In %d day</item>
+        <item quantity="other">In %d days</item>
     </plurals>
     <!-- TalkBack: "Double tap to show the next one" -->
     <string name="glance_next">show the next one</string>
@@ -394,8 +394,8 @@
     <string name="month_free_to_spend">Free to spend</string>
     <string name="month_per_day">%1$s %2$s a day</string>
     <plurals name="month_days_left_spending">
-        <item quantity="one">for the %1$d day left, from your spending money</item>
-        <item quantity="other">for the %1$d days left, from your spending money</item>
+        <item quantity="one">For the %1$d day left</item>
+        <item quantity="other">For the %1$d days left</item>
     </plurals>
     <string name="month_over">over your spending money</string>
     <string name="month_set_salary">Set your salary on Budgets to see what you can spend each day</string>
@@ -421,8 +421,8 @@
     <string name="month_spent">Spent</string>
     <string name="month_average_short">avg %1$s</string>
     <string name="month_compared_with">Compared with %1$s</string>
-    <string name="period_chart_more_in">By %1$s, %2$s %3$s more in than out</string>
-    <string name="period_chart_more_out">By %1$s, %2$s %3$s more out than in</string>
+    <string name="period_chart_more_in">%1$s %2$s more in than out by %3$s</string>
+    <string name="period_chart_more_out">%1$s %2$s more out than in by %3$s</string>
     <string name="period_chart_period_before">the period before</string>
     <string name="period_chart_now">Now</string>
     <string name="period_chart_before">Before</string>
@@ -501,9 +501,9 @@
     <string name="month_likely_left">At your usual pace, about %1$s %2$s left by %3$s</string>
     <string name="month_likely_short">At your usual pace, about %1$s %2$s short by %3$s</string>
     <string name="month_likely_range">Between %1$s and %2$s %3$s</string>
-    <string name="month_likely_range_left">Between %1$s and %2$s %3$s left</string>
-    <string name="month_likely_range_short">Between %1$s and %2$s %3$s short</string>
-    <string name="month_likely_range_either">Between %1$s %3$s short and %2$s %3$s left</string>
+    <string name="month_likely_range_left">8 in 10 runs end between %1$s\u00A0and\u00A0%2$s\u00A0%3$s\u00A0left</string>
+    <string name="month_likely_range_short">8 in 10 runs end between %1$s\u00A0and\u00A0%2$s\u00A0%3$s\u00A0short</string>
+    <string name="month_likely_range_either">8 in 10 runs end between %1$s\u00A0%3$s\u00A0short and\u00A0%2$s\u00A0%3$s\u00A0left</string>
     <string name="month_likely_by">Heading for %1$s %2$s by %3$s</string>
     <string name="month_likely_more">%1$s, %2$s %3$s more than in %4$s</string>
     <string name="month_likely_less">%1$s, %2$s %3$s less than in %4$s</string>
@@ -844,7 +844,9 @@
     <string name="trends_accounts_reading">Owned\u00A0%1$s\u00A0· Owed\u00A0%2$s\u00A0· Net\u00A0%3$s\u00A0%4$s</string>
     <string name="trends_others">Others</string>
     <string name="trends_money_in_and_out">Money in and out</string>
-    <string name="trends_month_in_out">In %1$s, %2$s %4$s in and %3$s %4$s out</string>
+    <string name="trends_in_the_month">In %1$s</string>
+    <string name="trends_amount_in">%1$s %2$s in</string>
+    <string name="trends_amount_out">%1$s %2$s out</string>
     <string name="trends_saved_each_month">Saved each month</string>
     <string name="trends_savings_rate">Savings rate</string>
     <string name="trends_spending">Spending</string>
@@ -861,11 +863,12 @@
     <string name="trends_ahead_title">Three months ahead</string>
     <string name="trends_ahead_runs">%1$s runs</string>
     <string name="trends_ahead_amount">%1$s %2$s</string>
-    <string name="trends_ahead_likely_end">%1$s likely ends near %2$s %3$s</string>
-    <string name="trends_ahead_spreads">Each month further on spreads wider. Tap one to see it whole</string>
-    <string name="trends_ahead_below">%1$d of 100 outcomes end below %2$s %3$s</string>
+    <string name="trends_ahead_likely_end">%1$s likely ends near %2$s\u00A0%3$s</string>
+    <string name="trends_ahead_tap_month">Tap a month to see it whole</string>
+    <string name="trends_ahead_below">%1$d of 100 runs end below %2$s\u00A0%3$s</string>
     <string name="trends_ahead_by_then">%1$d of 100 go below it by then</string>
-    <string name="trends_ahead_between">8 in 10 end between %1$s and %2$s %3$s. Drag to move the target, tap to go back</string>
+    <string name="trends_ahead_between">8 in 10 runs end between %1$s\u00A0and\u00A0%2$s\u00A0%3$s</string>
+    <string name="trends_ahead_drag">Drag to move the target, tap to go back</string>
     <string name="trends_ahead_low">Low</string>
     <string name="trends_ahead_middle">Middle</string>
     <string name="trends_ahead_high">High</string>
@@ -931,9 +934,9 @@
     <string name="simulator_most_months_down">Most months, %1$s of your income would go out, down from %2$s</string>
     <string name="simulator_most_months_same">Most months, %1$s of your income would go out, as now</string>
     <string name="simulator_most_months_no_income">Most months, nothing comes in to set the spending against</string>
-    <string name="simulator_saving">Saving %1$s %2$s a month, lowest point about %3$s %2$s</string>
-    <string name="simulator_from_savings">%1$s %2$s a month from savings, down to about %3$s %2$s by %4$s</string>
-    <string name="simulator_runs_out">%1$s %2$s a month from savings, empty by %3$s</string>
+    <string name="simulator_saving">Saving %1$s %2$s a month</string>
+    <string name="simulator_from_savings">%1$s %2$s a month from savings</string>
+    <string name="simulator_runs_out">Empty by %1$s</string>
     <string name="simulator_needs_months">A usual month needs 3 complete months of transactions. So far: %1$d</string>
     <string name="simulator_usual_month">A usual month</string>
     <string name="simulator_legend_from">from %1$s</string>
@@ -983,15 +986,15 @@
     <string name="simulator_with_it">With it</string>
     <string name="simulator_without">Without</string>
     <string name="simulator_lowest">Lowest: about %1$s %2$s in %3$s</string>
-    <string name="simulator_as_low_as">In a busier month: %1$s %2$s, %3$s. Now: %4$s %2$s</string>
-    <string name="simulator_as_low_as_short">In a busier month: %1$s %2$s. Now: %3$s %2$s</string>
+    <string name="simulator_busier_month">In a busier month</string>
     <plurals name="simulator_months_of_spending">
-        <item quantity="one">about a month of spending</item>
-        <item quantity="other">about %1$d months of spending</item>
+        <item quantity="one">About a month of spending</item>
+        <item quantity="other">About %1$d months of spending</item>
     </plurals>
-    <string name="simulator_less_than_a_month">less than a month of spending</string>
-    <string name="simulator_without_it_by">Without it: %1$s %2$s by %3$s, %4$s %2$s more</string>
-    <string name="simulator_without_it_by_less">Without it: %1$s %2$s by %3$s, %4$s %2$s less</string>
+    <string name="simulator_less_than_a_month">Less than a month of spending</string>
+    <string name="simulator_without_it_by">Without it, by\u00A0%1$s</string>
+    <string name="simulator_more_without_it">%1$s %2$s more</string>
+    <string name="simulator_less_without_it">%1$s %2$s less</string>
     <string name="simulator_back_by">Back to about %1$s %2$s by %3$s</string>
     <string name="simulator_paid_off">%1$s paid</string>
     <string name="simulator_each_month">Each month</string>
@@ -1081,13 +1084,14 @@
     <string name="simulator_room_item">%1$s, %2$s</string>
     <string name="simulator_room_one_in_ten">1 in 10</string>
     <plurals name="simulator_room_at">
-        <item quantity="one">At %1$s %2$s, %3$d of 100 runs goes under %4$s</item>
-        <item quantity="other">At %1$s %2$s, %3$d of 100 runs go under %4$s</item>
+        <item quantity="one">At %1$s %2$s, %3$d of 100 runs goes\u00A0under\u00A0%4$s</item>
+        <item quantity="other">At %1$s %2$s, %3$d of 100 runs go\u00A0under\u00A0%4$s</item>
     </plurals>
     <string name="simulator_room_amount">%1$s %2$s</string>
     <string name="simulator_room_zero">zero</string>
-    <string name="simulator_room_up_to">Up to %1$s %2$s keeps it to 1 run in 10. Hold and drag to try another price</string>
-    <string name="simulator_room_none">It goes under in more than 1 run in 10 whatever it costs</string>
+    <string name="simulator_room_up_to">Up to %1$s %2$s keeps it to 1\u00A0run\u00A0in\u00A010</string>
+    <string name="simulator_room_hold">Hold and drag to try another price</string>
+    <string name="simulator_room_none">It goes under in more than 1\u00A0run\u00A0in\u00A010 whatever it costs</string>
     <string name="simulator_room_keep">Keep at least</string>
     <string name="simulator_room_keep_note">The lowest your savings may go</string>
     <string name="income_vs_expenses">Income vs expenses</string>

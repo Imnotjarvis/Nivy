@@ -126,6 +126,12 @@ internal fun tileFigures(split: MonthSplit): TileFigures? {
     )
 }
 
+/**
+ * What's left a day, said under the spending money left only while no tile says it: before the
+ * month starts. Null once the "Left a day" tile shows it, and on the month's last day and after.
+ */
+internal fun leftADayUnderLeft(split: MonthSplit): Double? = split.leftADay?.takeIf { tileFigures(split) == null }
+
 /** The buckets, in the order they come out of the salary. */
 internal enum class Bucket { Bills, Investments, SetAside, SpendingMoney }
 

@@ -41,6 +41,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.UnderFloor
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
@@ -124,22 +125,26 @@ internal fun RoomPanel(
         RoomChart(under, scale, price, onHold)
         AxisLabels(scale.labels().map { (place, amount) -> place to wholeAmount(amount) })
         Spacer(Modifier.height(12.dp))
+        // What the panel's title asks first, then the price shown, then how to try another.
+        PanelNote(
+            if (largest != null) {
+                stringResource(R.string.simulator_room_up_to, wholeAmount(largest), currency)
+            } else {
+                stringResource(R.string.simulator_room_none)
+            }
+        )
+        Spacer(Modifier.height(4.dp))
         val below = if (floor == 0.0) {
             stringResource(R.string.simulator_room_zero)
         } else {
             stringResource(R.string.simulator_room_amount, wholeAmount(floor), currency)
         }
-        PanelNote(pluralStringResource(R.plurals.simulator_room_at, runs, wholeAmount(price), currency, runs, below))
-        Spacer(Modifier.height(4.dp))
-        Text(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            text = if (largest != null) {
-                stringResource(R.string.simulator_room_up_to, wholeAmount(largest), currency)
-            } else {
-                stringResource(R.string.simulator_room_none)
-            },
-            style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+        PanelNote(
+            text = pluralStringResource(R.plurals.simulator_room_at, runs, wholeAmount(price), currency, runs, below),
+            fontWeight = FontWeight.Normal,
         )
+        Spacer(Modifier.height(4.dp))
+        ContextNote(stringResource(R.string.simulator_room_hold))
         Spacer(Modifier.height(16.dp))
         FloorRow(floor, currency, onFloor)
     }

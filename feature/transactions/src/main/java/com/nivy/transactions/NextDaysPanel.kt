@@ -50,6 +50,7 @@ import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.holdPoints
@@ -300,8 +301,8 @@ private fun NextDaysNotes(nextDays: NextDays) {
                 ),
             )
         }
-        dueThatDay(nextDays)?.let { GreyNote(it) }
-        overdueInNote(nextDays)?.let { GreyNote(it) }
+        dueThatDay(nextDays)?.let { ContextNote(it) }
+        overdueInNote(nextDays)?.let { ContextNote(it) }
     }
 }
 
@@ -345,16 +346,6 @@ private fun overdueInNote(nextDays: NextDays): String? {
     } else {
         stringResource(R.string.account_next_days_overdue_in_count, overdueIn.size)
     }
-}
-
-// A grey line under the note, as the Balance tab's small subtext.
-@Composable
-private fun GreyNote(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        text = text,
-        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-    )
 }
 
 /**

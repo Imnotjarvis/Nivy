@@ -38,6 +38,7 @@ import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LeftOutNote
@@ -99,7 +100,13 @@ internal fun FreeToSpendPanel(
             )
             Spacer(Modifier.weight(1f))
             if (free.left >= 0) {
-                LegendText(stringResource(R.string.month_left_amount, free.left.format(currency), currency))
+                Text(
+                    text = stringResource(R.string.month_left_amount, free.left.format(currency), currency),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
+                )
             }
         }
         val left = outlook?.left
@@ -111,7 +118,7 @@ internal fun FreeToSpendPanel(
                     label = stringResource(R.string.month_usually_a_day, approxAmount(outlook.perDay), currency),
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
             PanelNote(
                 text = if (left.likely >= 0) {
                     stringResource(R.string.month_likely_left, approxAmount(left.likely), currency, dayLabel(lastDay))
@@ -120,8 +127,8 @@ internal fun FreeToSpendPanel(
                 },
                 color = if (left.likely >= 0) incomeGreen(panel) else expenseRed(panel),
             )
-            Spacer(Modifier.height(2.dp))
-            Subtext(
+            Spacer(Modifier.height(4.dp))
+            ContextNote(
                 when {
                     left.low >= 0 -> stringResource(
                         R.string.month_likely_range_left,
@@ -142,7 +149,6 @@ internal fun FreeToSpendPanel(
                         currency,
                     )
                 },
-                small = true,
             )
         }
     }
@@ -235,7 +241,7 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
                 ),
             )
             Spacer(Modifier.height(2.dp))
-            Subtext(stringResource(R.string.month_stays_above, approxAmount(likelyLowest.low), currency), small = true)
+            ContextNote(stringResource(R.string.month_stays_above, approxAmount(likelyLowest.low), currency))
         }
         detail.lowest?.takeIf { likelyLowest == null }?.let { lowest ->
             Spacer(Modifier.height(12.dp))
@@ -246,7 +252,6 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
                     currency,
                     dayLabel(lowest.day)
                 ),
-                color = Gray,
             )
         }
     }
@@ -435,7 +440,7 @@ internal fun PacePanel(
                 },
             )
             Spacer(Modifier.height(2.dp))
-            Subtext(rangeText(end, currency), small = true)
+            ContextNote(rangeText(end, currency))
         }
     }
 }

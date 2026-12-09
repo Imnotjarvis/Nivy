@@ -394,13 +394,34 @@ fun <T> InfoRows(items: List<T>, modifier: Modifier = Modifier, row: @Composable
     }
 }
 
-/** A short note under a chart, in a panel. */
+/**
+ * A short note under a chart, in a panel: its finding, bold, or in [FontWeight.Normal] a fact under
+ * the finding, in the text's color or green or red.
+ */
 @Composable
-fun PanelNote(text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
+fun PanelNote(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    fontWeight: FontWeight = FontWeight.Bold,
+) {
     Text(
         modifier = modifier.padding(horizontal = 8.dp),
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = FontWeight.Bold),
+        style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = fontWeight),
+    )
+}
+
+/**
+ * A small grey line of context under a panel's note, 8 dp in as the note is: a date, a count, a
+ * source, a range, or how to use the chart. One fact a line; each note decides what may go grey.
+ */
+@Composable
+fun ContextNote(text: String, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier.padding(horizontal = 8.dp),
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
     )
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,6 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
-import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
@@ -76,8 +76,8 @@ internal fun RangeTrack(range: SimulatorRange, onSelect: (SimulatorRange) -> Uni
 
 /**
  * Money pressure: most months' level, the share of the income going out, with the simulation and
- * without, and what's saved or taken from the savings each month, down to the lowest they reach.
- * [planned] when an item of the simulation counts.
+ * without, and what's saved or taken from the savings each month, with when they run out, if they
+ * do. [planned] when an item of the simulation counts.
  */
 @Composable
 internal fun PressureHeadline(projection: Projection, planned: Boolean, currency: String) {
@@ -113,42 +113,39 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
                 fontWeight = FontWeight.Bold,
             ),
         )
+        val summary = savingsSummary(projection, currency)
         Spacer(Modifier.height(4.dp))
         Text(
-            text = savingsSummary(projection, currency),
-            style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
+            text = summary.fact,
+            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
         )
+        summary.note?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(text = it, style = MaterialTheme.typography.bodyMedium.copy(color = Gray))
+        }
     }
 }
 
-// What a usual month saves, or takes from the savings, and how low they go.
+/** What a usual month saves or takes from the savings, the [fact], and a [note] of when they run out. */
+@Immutable
+internal data class SavingsSummary(val fact: String, val note: String? = null)
+
+/**
+ * What a usual month saves, or takes from the savings; taking from them, the month they first
+ * likely run out, if they do within the months. Not how low they go: the savings' panel leads with it.
+ */
 @Composable
 @ReadOnlyComposable
-private fun savingsSummary(projection: Projection, currency: String): String {
+internal fun savingsSummary(projection: Projection, currency: String): SavingsSummary {
     val change = projection.most.month.change
-    val lowest = projection.savings.lowest
-    val runsOut = projection.savings.with.indexOfFirst { it.likely < 0 }.takeIf { it >= 0 }
-    return when {
-        change >= 0 -> stringResource(
-            R.string.simulator_saving,
-            formatAmount(change, currency),
-            currency,
-            approxAmount(lowest.likely),
-        )
-        runsOut != null -> stringResource(
-            R.string.simulator_runs_out,
-            formatAmount(-change, currency),
-            currency,
-            monthYear(projection.months[runsOut].month),
-        )
-        else -> stringResource(
-            R.string.simulator_from_savings,
-            formatAmount(-change, currency),
-            currency,
-            approxAmount(lowest.likely),
-            monthYear(lowest.month),
-        )
+    if (change >= 0) {
+        return SavingsSummary(stringResource(R.string.simulator_saving, formatAmount(change, currency), currency))
     }
+    val runsOut = projection.savings.with.indexOfFirst { it.likely < 0 }.takeIf { it >= 0 }
+    return SavingsSummary(
+        fact = stringResource(R.string.simulator_from_savings, formatAmount(-change, currency), currency),
+        note = runsOut?.let { stringResource(R.string.simulator_runs_out, monthYear(projection.months[it].month)) },
+    )
 }
 
 /**

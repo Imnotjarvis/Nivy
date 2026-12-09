@@ -132,12 +132,11 @@ internal fun BigNumber(text: String, color: Color = MaterialTheme.colorScheme.on
 }
 
 @Composable
-internal fun Subtext(text: String, small: Boolean = false) {
+internal fun Subtext(text: String) {
     Text(
         modifier = Modifier.padding(horizontal = 8.dp),
         text = text,
-        style = (if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodyMedium)
-            .copy(color = Gray),
+        style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
     )
 }
 

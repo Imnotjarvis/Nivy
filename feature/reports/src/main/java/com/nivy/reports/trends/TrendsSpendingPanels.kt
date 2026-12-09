@@ -237,7 +237,6 @@ internal fun FixedFlexiblePanel(
                     change > 0 -> stringResource(R.string.trends_fixed_grew, percent(change), phrase)
                     else -> stringResource(R.string.trends_fixed_fell, percent(-change), phrase)
                 },
-                color = Gray,
             )
         }
     }

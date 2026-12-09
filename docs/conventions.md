@@ -69,6 +69,22 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint.
 
+### Text in panels
+
+- **One fact a line:** a second figure, a reason or a date range starts a new line, never after
+  ", " or ". " in the same note.
+- **Grey is context:** dates, counts, sources, units, in `ContextNote`. The figure a panel answers,
+  or that's acted on (left, over, can cost, to spend), is in the text's color, or green or red.
+- **Two grey lines at most** under a finding: a third fact becomes a row, its name at the start and
+  its figure at the end in the text's color, or a note of its own.
+- **Gesture hints** ("Tap…", "Drag…", "Hold…") only where nothing on screen shows the gesture, alone
+  on their line, never in a sentence with a figure.
+- **Spacing:** 4 dp between the lines of one note, 12 dp between notes; no 2 or 6 dp.
+- **Say what a number is** beside it: no bare "Between X and Y", no "Label:" openers ("Now:", "So
+  far:"). Likelihood in one unit, runs out of 100: "8 in 10 runs".
+- **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps.
+- **Definitions and footnotes:** one a line, three lines at most.
+
 ## Files
 
 Keep a file under about 600 lines; none is over 800. Split a screen by part, in the same
