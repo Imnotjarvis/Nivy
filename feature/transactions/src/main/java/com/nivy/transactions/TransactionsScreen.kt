@@ -195,6 +195,7 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
         setPeriodChartExpanded = {
             viewModel.onEvent(TransactionsEvent.SetPeriodChartExpanded(it))
         },
+        nextDays = uiState.nextDays,
         onSaveValue = {
             viewModel.onEvent(TransactionsEvent.SaveValue(screen, it))
         },
@@ -268,6 +269,7 @@ internal fun BoxWithConstraintsScope.UI(
     periodChart: PeriodChart? = null,
     periodChartExpanded: Boolean = true,
     setPeriodChartExpanded: (Boolean) -> Unit = {},
+    nextDays: NextDays? = null,
     onChoosePeriodModal: (ChoosePeriodModalData?) -> Unit,
 ) {
     val periodState = LocalPeriodState.current
@@ -484,10 +486,16 @@ internal fun BoxWithConstraintsScope.UI(
                 }
             }
 
+            nextDaysItem(nextDays, screen.accountId, itemColor) { chartFolding = it }
+
             choosePeriodModal(
                 period = period,
-                // After the values the surface has started: no header color behind its corners.
-                itemColor = if (valuesShown) surface else itemColor,
+                // After the values or the next days the surface has started: no header color behind its corners.
+                itemColor = when {
+                    valuesShown -> surface
+                    nextDays != null -> surface
+                    else -> itemColor
+                },
                 initWithTransactions = initWithTransactions,
                 onPreviousMonth = onPreviousMonth,
                 onNextMonth = onNextMonth,
