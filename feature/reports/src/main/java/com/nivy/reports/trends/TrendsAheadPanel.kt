@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
@@ -28,6 +26,7 @@ import com.nivy.wallet.domain.pure.forecast.ForecastRuns
 import com.nivy.wallet.domain.pure.forecast.below
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
@@ -129,8 +128,8 @@ internal fun AheadPanel(
                                 currency,
                             )
                         )
-                        Spacer(Modifier.height(2.dp))
-                        GreyNote(stringResource(R.string.trends_ahead_spreads))
+                        Spacer(Modifier.height(4.dp))
+                        ContextNote(stringResource(R.string.trends_ahead_tap_month))
                     } else {
                         val band = outlook.months[each]
                         val ends = spread[each].ends
@@ -145,13 +144,17 @@ internal fun AheadPanel(
                         // The first month's runs went below by then just as they end below.
                         if (each > 0) {
                             val lows = spread[each].lows
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(4.dp))
                             PanelNote(
-                                stringResource(R.string.trends_ahead_by_then, outOf100(below(lows, target), lows.size))
+                                text = stringResource(
+                                    R.string.trends_ahead_by_then,
+                                    outOf100(below(lows, target), lows.size),
+                                ),
+                                fontWeight = FontWeight.Normal,
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
-                        GreyNote(
+                        Spacer(Modifier.height(4.dp))
+                        ContextNote(
                             stringResource(
                                 R.string.trends_ahead_between,
                                 approxAmount(band.low),
@@ -159,6 +162,8 @@ internal fun AheadPanel(
                                 currency,
                             )
                         )
+                        Spacer(Modifier.height(4.dp))
+                        ContextNote(stringResource(R.string.trends_ahead_drag))
                     }
                 }
             }
@@ -208,16 +213,6 @@ private fun MonthReading(month: TimePeriod, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.ExtraBold,
         ),
-    )
-}
-
-// A small grey line under a note.
-@Composable
-private fun GreyNote(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        text = text,
-        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
     )
 }
 

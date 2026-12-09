@@ -197,6 +197,18 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `what's left a day is said under the amount only while no tile says it`() {
+        // given the month before it starts, and as it runs
+        val notStarted = month.copy(current = false, spentByDay = persistentListOf())
+
+        // then before it starts, the 740 for each of its 30 days; then the tile says it, and on
+        // the last day there's nothing left a day
+        leftADayUnderLeft(notStarted)!! shouldBe (24.67 plusOrMinus HalfCent)
+        leftADayUnderLeft(month) shouldBe null
+        leftADayUnderLeft(lastDay) shouldBe null
+    }
+
+    @Test
     fun `each step starts where the buckets before it end`() {
         splitSteps(month).map { Triple(it.bucket, it.start, it.width) } shouldBe listOf(
             Triple(Bucket.Bills, 0f, 0.28f),

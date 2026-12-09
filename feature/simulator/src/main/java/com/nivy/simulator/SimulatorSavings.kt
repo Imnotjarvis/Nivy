@@ -1,6 +1,7 @@
 package com.nivy.simulator
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -29,26 +31,25 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.pointInRing
-import com.nivy.wallet.utils.formatAmount
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * The savings month by month with the simulation, likely and the band 8 runs in 10 stay within,
- * and without it when it counts; the lowest point, how low a busier month takes them, and where
- * they end without it, or when they're back where they start.
+ * and without it when it counts; the lowest point, then a row each for how low a busier month
+ * takes them and where they end without it, and when they're back where they start.
  */
 @Composable
 internal fun SavingsPanel(
     projection: Projection,
     planned: Boolean,
-    now: Double,
     start: Double,
     guide: Pair<Int, String>?,
     currency: String,
@@ -73,65 +74,91 @@ internal fun SavingsPanel(
         PanelNote(
             stringResource(R.string.simulator_lowest, approxAmount(lowest.likely), currency, monthYear(lowest.month))
         )
-        Spacer(Modifier.height(6.dp))
-        SavingsNote(busierNote(projection, now, currency))
+        Spacer(Modifier.height(12.dp))
+        SavingsRow(busierRow(projection, currency))
         if (planned) {
-            val with = savings.with.last().likely
-            val without = savings.without.last()
-            Spacer(Modifier.height(6.dp))
-            SavingsNote(
-                stringResource(
-                    if (without >= with) R.string.simulator_without_it_by else R.string.simulator_without_it_by_less,
-                    approxAmount(without),
-                    currency,
-                    monthYear(months.last().month),
-                    approxAmount(abs(without - with)),
-                )
-            )
+            Spacer(Modifier.height(12.dp))
+            SavingsRow(withoutRow(projection, currency))
         }
         savings.backBy?.let { back ->
-            Spacer(Modifier.height(6.dp))
-            SavingsNote(stringResource(R.string.simulator_back_by, approxAmount(start), currency, monthYear(back)))
+            Spacer(Modifier.height(12.dp))
+            PanelNote(
+                text = stringResource(R.string.simulator_back_by, approxAmount(start), currency, monthYear(back)),
+                fontWeight = FontWeight.Normal,
+            )
         }
     }
 }
 
+/** A row under the savings' headline: its [name], its [figure] at the end, and a [note] under the name. */
+@Immutable
+internal data class SavingsRowText(val name: String, val figure: String, val note: String? = null)
+
+// The name and the figure in the text's color, a long name wrapping rather than cut; the note grey.
 @Composable
-private fun SavingsNote(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        text = text,
-        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-    )
+private fun SavingsRow(row: SavingsRowText) {
+    Row(modifier = Modifier.padding(horizontal = 8.dp)) {
+        Text(
+            modifier = Modifier.weight(1f),
+            text = row.name,
+            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = row.figure,
+            maxLines = 1,
+            style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        )
+    }
+    row.note?.let {
+        Spacer(Modifier.height(4.dp))
+        ContextNote(it)
+    }
 }
 
-// How low a busier month takes the savings, and how many months of spending that is.
+/**
+ * How low a busier month takes the savings and, while they stay above zero, how many months of
+ * spending that is, the most months' spending with the simulation.
+ */
 @Composable
 @ReadOnlyComposable
-private fun busierNote(projection: Projection, now: Double, currency: String): String {
+internal fun busierRow(projection: Projection, currency: String): SavingsRowText {
     val low = projection.savings.lowest.low
     val most = projection.most.month
     val spending = most.usual.spending + most.spent
-    if (low <= 0 || spending <= 0) {
-        return stringResource(
-            R.string.simulator_as_low_as_short,
-            approxAmount(low),
+    val months = if (low > 0 && spending > 0) (low / spending).roundToInt() else null
+    return SavingsRowText(
+        name = stringResource(R.string.simulator_busier_month),
+        figure = "${approxAmount(low)} $currency",
+        note = when {
+            months == null -> null
+            months < 1 -> stringResource(R.string.simulator_less_than_a_month)
+            else -> pluralStringResource(R.plurals.simulator_months_of_spending, months, months)
+        },
+    )
+}
+
+/** Where the savings end without the simulation, by the last month, and how much more or less that is. */
+@Composable
+@ReadOnlyComposable
+internal fun withoutRow(projection: Projection, currency: String): SavingsRowText {
+    val with = projection.savings.with.last().likely
+    val without = projection.savings.without.last()
+    val last = projection.months.last().month
+    return SavingsRowText(
+        // The month short, "Nov 2027", for the name to keep to a line beside the figure; on a
+        // narrow phone it wraps before "by", not inside the date.
+        name = stringResource(
+            R.string.simulator_without_it_by,
+            stringResource(R.string.trends_month_year, monthName(last).take(ShortMonth), last.year)
+                .replace(' ', NoBreak),
+        ),
+        figure = "${approxAmount(without)} $currency",
+        note = stringResource(
+            if (without >= with) R.string.simulator_more_without_it else R.string.simulator_less_without_it,
+            approxAmount(abs(without - with)),
             currency,
-            formatAmount(now, currency),
-        )
-    }
-    val months = (low / spending).roundToInt()
-    val spendingMonths = if (months < 1) {
-        stringResource(R.string.simulator_less_than_a_month)
-    } else {
-        pluralStringResource(R.plurals.simulator_months_of_spending, months, months)
-    }
-    return stringResource(
-        R.string.simulator_as_low_as,
-        approxAmount(low),
-        currency,
-        spendingMonths,
-        formatAmount(now, currency),
+        ),
     )
 }
 
@@ -216,4 +243,6 @@ private fun SavingsChart(projection: Projection, planned: Boolean, guide: Pair<I
 }
 
 private const val ChartPadding = 0.1
+private const val ShortMonth = 3
+private const val NoBreak = '\u00A0'
 private val LowestLabelRoom = 20.dp

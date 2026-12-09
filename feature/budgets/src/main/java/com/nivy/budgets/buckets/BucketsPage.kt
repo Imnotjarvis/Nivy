@@ -50,11 +50,13 @@ import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ChartPointRing
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LeftOutLine
 import com.nivy.wallet.ui.component.LeftOutNote
+import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
@@ -193,40 +195,20 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
                 fontWeight = FontWeight.ExtraBold,
             ),
         )
-        Spacer(Modifier.height(2.dp))
-        val free = amountAndCode(split.free, currency)
-        LegendText(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            text = if (reading != null) {
-                stringResource(R.string.buckets_left_on, dayLabel(reading.day))
-            } else {
-                split.leftADay?.let { stringResource(R.string.buckets_a_day_of, amountAndCode(it, currency), free) }
-                    ?: stringResource(R.string.buckets_of_this_month, free)
-            },
-        )
-        chargedBeforeItStarts(split)?.let {
-            Spacer(Modifier.height(2.dp))
-            LegendText(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                text = stringResource(R.string.buckets_charged_later, amountAndCode(it, currency)),
-            )
-        }
-        carry?.let { CarryOverLines(it, currency) }
+        Spacer(Modifier.height(4.dp))
+        LeftLines(split, carry, reading, currency)
         // A month that hasn't started has nothing to chart or say yet.
         if (showsChart(split)) {
             Spacer(Modifier.height(20.dp))
             LeftChart(split, bucketColor(Bucket.SpendingMoney), held ?: touched) { touched = it }
             ChartLabels(split)
+            Spacer(Modifier.height(12.dp))
+            LinesLegend(split)
             Spacer(Modifier.height(16.dp))
             PanelNote(paceNoteText(paceNote(split), currency))
-            Spacer(Modifier.height(4.dp))
-            LegendText(stringResource(R.string.buckets_even_pace), Modifier.padding(horizontal = 8.dp))
             chargedLaterOnChart(split)?.let {
-                Spacer(Modifier.height(2.dp))
-                LegendText(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    text = stringResource(R.string.buckets_lighter_line, amountAndCode(it, currency)),
-                )
+                Spacer(Modifier.height(4.dp))
+                ContextNote(stringResource(R.string.buckets_spent_charged_later, amountAndCode(it, currency)))
             }
         } else if (split.elapsed > 0) {
             Spacer(Modifier.height(16.dp))
@@ -247,8 +229,8 @@ private fun paceNoteText(note: PaceNote, currency: String): String = when (note)
  * The spending money left after each day so far, in its bucket's color, over the even pace,
  * dotted, which spends the same every day: from all that's free to nothing by the month's end. In
  * the current month today is marked. What's charged later continues the line past it, lighter. Its
- * notes say in words what it draws, for screen readers. The [held] day, after its start, is
- * marked; a finger on the chart, up to today, tells [onHold] which it holds.
+ * legend and notes say in words what it draws, for screen readers. The [held] day, after its start,
+ * is marked; a finger on the chart, up to today, tells [onHold] which it holds.
  */
 @Composable
 private fun LeftChart(split: MonthSplit, color: Color, held: Int?, onHold: (Int?) -> Unit) {
@@ -294,6 +276,21 @@ private fun LeftChart(split: MonthSplit, color: Color, held: Int?, onHold: (Int?
         chartLine(left.indices.map { Offset(x(it), y(left[it])) }, color)
         if (split.current) pointInRing(today, color, ring)
         held?.takeIf { it in left.indices }?.let { heldMarker(Offset(x(it), y(left[it])), color, ring, pace) }
+    }
+}
+
+// The chart's lines by their colors: the even pace and, while something is charged later, the lighter line.
+@Composable
+private fun LinesLegend(split: MonthSplit) {
+    Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        LegendDot(Gray, stringResource(R.string.buckets_even_pace))
+        if (chargedLaterOnChart(split) != null) {
+            Spacer(Modifier.width(12.dp))
+            LegendDot(
+                color = bucketColor(Bucket.SpendingMoney).copy(alpha = LikelyFillAlpha),
+                label = stringResource(R.string.buckets_charged_later_line),
+            )
+        }
     }
 }
 

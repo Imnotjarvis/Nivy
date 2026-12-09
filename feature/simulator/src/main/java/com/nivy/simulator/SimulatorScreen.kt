@@ -197,7 +197,6 @@ private fun SimulatorContent(
             SavingsPanel(
                 projection = projection,
                 planned = planned,
-                now = ahead?.now ?: 0.0,
                 start = ahead?.start ?: 0.0,
                 guide = paidOffGuide(state, projection),
                 currency = currency,

@@ -1,6 +1,8 @@
 package com.nivy.reports.trends
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -14,10 +16,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
@@ -26,6 +28,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
@@ -116,7 +119,7 @@ internal fun NetWorthPanel(
                     )
                 )
                 Spacer(Modifier.height(2.dp))
-                SmallNote(
+                ContextNote(
                     stringResource(R.string.month_likely_range, approxAmount(end.low), approxAmount(end.high), currency)
                 )
             }
@@ -146,7 +149,7 @@ internal fun NetWorthPanel(
                 }
                 range?.let {
                     Spacer(Modifier.height(2.dp))
-                    SmallNote(it)
+                    ContextNote(it)
                 }
             }
         }
@@ -157,16 +160,6 @@ internal fun NetWorthPanel(
 @ReadOnlyComposable
 private fun yearMonthName(month: YearMonth): String =
     stringResource(R.string.trends_month_year, Month.fromMonthValue(month.monthValue).displayName(), month.year)
-
-/** A small grey line under a panel's note. */
-@Composable
-private fun SmallNote(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        text = text,
-        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-    )
-}
 
 /**
  * What each account held month by month and, with something [owed], what accounts owed under it
@@ -255,15 +248,35 @@ internal fun IncomeExpensesPanel(
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
         PanelNote(
-            text = stringResource(
-                R.string.trends_month_in_out,
-                monthName(chosen.period),
-                chosen.income.format(currency),
-                chosen.expense.format(currency),
-                currency,
-            ),
-            color = Gray,
+            text = stringResource(R.string.trends_in_the_month, monthName(chosen.period)),
+            fontWeight = FontWeight.Normal,
         )
+        Spacer(Modifier.height(4.dp))
+        InAndOut(
+            moneyIn = stringResource(R.string.trends_amount_in, chosen.income.format(currency), currency),
+            moneyOut = stringResource(R.string.trends_amount_out, chosen.expense.format(currency), currency),
+            inColor = incomeGreen(panel),
+            outColor = expenseRed(panel),
+        )
+    }
+}
+
+// A month's money in and out side by side, each in its bars' color; under each other where the
+// two don't fit a row.
+@Composable
+private fun InAndOut(moneyIn: String, moneyOut: String, inColor: Color, outColor: Color) {
+    FlowRow(
+        modifier = Modifier.padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(moneyIn to inColor, moneyOut to outColor).forEach { (text, color) ->
+            Text(
+                text = text,
+                maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = FontWeight.Bold),
+            )
+        }
     }
 }
 

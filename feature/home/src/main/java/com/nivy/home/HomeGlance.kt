@@ -11,11 +11,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,10 +56,11 @@ internal fun Glance.facts(): List<GlanceFact> = buildList {
 }
 
 /**
- * One fact about today in place of a greeting: a small grey label over its value. A tap shows the
- * next fact: the shown one sinks as it fades out, then the next rises a little as it fades in, the
- * way screens come and go. [firstFact] is the one shown first, for previews and screenshots; the
- * most urgent when null.
+ * One fact about today in place of a greeting: a small grey label over its value, and for the next
+ * payment when it's due under it. Three lines are a little taller than the header's row: the glance
+ * stays centered on it, as tall as it needs. A tap shows the next fact: the shown one sinks as it
+ * fades out, then the next rises a little as it fades in, the way screens come and go. [firstFact]
+ * is the one shown first, for previews and screenshots; the most urgent when null.
  */
 @Composable
 internal fun HomeGlance(
@@ -73,15 +75,17 @@ internal fun HomeGlance(
 
     AnimatedContent(
         targetState = shown,
-        modifier = modifier.clickable(
-            enabled = facts.size > 1,
-            onClickLabel = stringResource(R.string.glance_next),
-            role = Role.Button,
-            interactionSource = null,
-            indication = null,
-        ) {
-            chosen = facts[(facts.indexOf(shown) + 1) % facts.size]
-        },
+        modifier = modifier
+            .wrapContentHeight(unbounded = true)
+            .clickable(
+                enabled = facts.size > 1,
+                onClickLabel = stringResource(R.string.glance_next),
+                role = Role.Button,
+                interactionSource = null,
+                indication = null,
+            ) {
+                chosen = facts[(facts.indexOf(shown) + 1) % facts.size]
+            },
         transitionSpec = {
             // One after the other, so that the two facts never show over each other: the old one
             // sinks as it fades out, then the new one rises as it fades in, in 200 ms, by a tenth of
@@ -116,18 +120,29 @@ internal fun HomeGlance(
     }
 }
 
+/** What the glance says of the next payment: its [name], alone on the label's line, and when it's [due]. */
+internal data class NextPaymentText(val name: String, val due: String)
+
+@Composable
+@ReadOnlyComposable
+internal fun nextPaymentText(payment: NextPayment): NextPaymentText = NextPaymentText(
+    name = payment.name ?: stringResource(payment.type.label()),
+    due = when (payment.daysLeft) {
+        0 -> stringResource(R.string.glance_due_today)
+        1 -> stringResource(R.string.glance_due_tomorrow)
+        else -> pluralStringResource(R.plurals.glance_due_in_days, payment.daysLeft, payment.daysLeft)
+    },
+)
+
 @Composable
 private fun NextPaymentLine(payment: NextPayment, hideIncome: Boolean) {
     val background = MaterialTheme.colorScheme.background
     // Like the income card: with income hidden, an income's amount is too.
     val hidden = hideIncome && payment.type == TransactionType.INCOME
+    val text = nextPaymentText(payment)
     GlanceLine(
-        label = payment.name ?: stringResource(payment.type.label()),
-        labelEnd = when (payment.daysLeft) {
-            0 -> stringResource(R.string.glance_due_today)
-            1 -> stringResource(R.string.glance_due_tomorrow)
-            else -> pluralStringResource(R.plurals.glance_due_in_days, payment.daysLeft, payment.daysLeft)
-        },
+        label = text.name,
+        under = text.due,
         number = if (hidden) HiddenAmount else formatAmount(payment.amount, payment.currency, shorten = true),
         unit = if (hidden) "" else payment.currency,
         color = when (payment.type) {
@@ -140,8 +155,8 @@ private fun NextPaymentLine(payment: NextPayment, hideIncome: Boolean) {
 
 /**
  * Like the income and expense cards: a label in regular weight and grey over the value, its
- * number bold and its currency code or unit not. [labelEnd] follows the label and is never cut:
- * a long name is.
+ * number bold and its currency code or unit not, and [under] it, when there's more to say, a line
+ * like the label's. The label has its line to itself: a name is cut only when it alone is too long.
  */
 @Composable
 private fun GlanceLine(
@@ -149,25 +164,14 @@ private fun GlanceLine(
     number: String,
     unit: String,
     color: Color,
-    labelEnd: String? = null,
+    under: String? = null,
 ) {
     Column {
         val labelStyle = MaterialTheme.typography.labelMedium.copy(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Normal,
         )
-        Row {
-            Text(
-                modifier = Modifier.weight(1f, fill = false),
-                text = label,
-                style = labelStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (labelEnd != null) {
-                Text(text = " $labelEnd", style = labelStyle, maxLines = 1)
-            }
-        }
+        Text(text = label, style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // An amount is never cut: where it doesn't fit, a narrow phone's, it gets smaller instead.
         Text(
             text = buildAnnotatedString {
@@ -178,6 +182,7 @@ private fun GlanceLine(
             maxLines = 1,
             autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 16.sp, stepSize = 1.sp),
         )
+        if (under != null) Text(text = under, style = labelStyle, maxLines = 1)
     }
 }
 

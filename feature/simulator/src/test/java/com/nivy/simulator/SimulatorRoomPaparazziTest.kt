@@ -63,7 +63,6 @@ class SimulatorRoomPaparazziTest : PaparazziScreenshotTest() {
             SavingsPanel(
                 projection = projection,
                 planned = true,
-                now = SimulatorSample.Ahead.now,
                 start = SimulatorSample.Ahead.start,
                 guide = null,
                 currency = "EUR",

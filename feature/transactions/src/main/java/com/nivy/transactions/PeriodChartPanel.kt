@@ -76,15 +76,16 @@ internal fun PeriodChartPanel(
             AddedUpLines(chart, lines = listOf(income to green, expenses to red), currency = currency)
             AxisLabels(chartAxis(chart))
             Spacer(Modifier.height(12.dp))
+            // The figure first, green when more came in, red when more went out, as one line's note is.
             val left = income.last() - expenses.last()
             PanelNote(
                 text = stringResource(
                     if (left >= 0) R.string.period_chart_more_in else R.string.period_chart_more_out,
-                    dayLabel(chart.through),
                     abs(left).format(currency),
                     currency,
+                    dayLabel(chart.through),
                 ),
-                color = Gray,
+                color = if (left >= 0) green else red,
             )
         }
     } else {
