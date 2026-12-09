@@ -13,7 +13,7 @@ import com.nivy.wallet.domain.pure.forecast.curve
 import com.nivy.wallet.domain.pure.forecast.endsAt
 import com.nivy.wallet.domain.pure.forecast.reach
 import com.nivy.wallet.domain.pure.forecast.shift
-import com.nivy.wallet.domain.pure.forecast.simulateMonths
+import com.nivy.wallet.domain.pure.forecast.simulateCloses
 import com.nivy.wallet.domain.pure.spending.Flow
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -69,24 +69,34 @@ data class HabitShift(
 )
 
 /**
- * The net worth's outlook from [start], now, in the month [now]: the months ahead move as the past
- * months' [changes], oldest first, did, the last ones' more often, a month far from the rest
- * ([capped]) as the edge of the usual. Null with less than [MinOutlookMonths] of them.
+ * The net worth's outlook from [start], now, in the month [now]: the rest of this month moves as
+ * what the past months' [rests] still moved from the same point in them to their end, then the
+ * months ahead move as their [changes], oldest first, did, the last ones' more often, a month far
+ * from the rest ([capped]) as the edge of the usual. Null with less than [MinOutlookMonths] of them.
  */
-internal fun netWorthOutlook(start: Double, changes: List<Double>, now: YearMonth, random: Random): NetWorthOutlook? {
+internal fun netWorthOutlook(
+    start: Double,
+    changes: List<Double>,
+    rests: List<Double>,
+    now: YearMonth,
+    random: Random,
+): NetWorthOutlook? {
     if (changes.size < MinOutlookMonths) return null
     // A one-off month, a car sold or a big purchase, doesn't steer the months ahead.
     val usual = capped(changes)
-    // One set of runs for the bands and the spread, drawn before the milestone's, as ever.
-    val runs = simulateMonths(start, usual, ForecastMonths, random)
+    val usualRests = capped(rests)
+    // One set of runs for the bands and the spread, drawn before the milestone's, as ever: the
+    // months after this one's end.
+    val runs = simulateCloses(start, usualRests, usual, ForecastMonths, random).map { it.copyOfRange(1, it.size) }
     val bands = bandsByStep(runs)
+    // The milestone's runs hold this month's end too: a round amount can be reached in it.
     val milestone = nextRound(start)?.let { amount ->
-        reach(simulateMonths(start, usual, MilestoneHorizon, random), amount)?.let { reached ->
+        reach(simulateCloses(start, usualRests, usual, MilestoneHorizon, random), amount)?.let { reached ->
             LikelyMilestone(
                 amount = amount,
-                likely = now.plusMonths(reached.likely.toLong()),
-                early = now.plusMonths(reached.early.toLong()),
-                late = reached.late?.let { now.plusMonths(it.toLong()) },
+                likely = now.plusMonths(reached.likely - 1L),
+                early = now.plusMonths(reached.early - 1L),
+                late = reached.late?.let { now.plusMonths(it - 1L) },
             )
         }
     }

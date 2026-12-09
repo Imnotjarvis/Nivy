@@ -111,6 +111,38 @@ fun simulateMonths(
 }
 
 /**
+ * The running month's end and the [months] after it, [runs] times over: from [start], the rest of
+ * the running month moves as what a past month of [rests] still moved from the same point in it to
+ * its end, then each month moves as one of [changes] did, as [simulateMonths] has them. [rests] and
+ * [changes] are of the same months, oldest first; each run weighs them anew once, for both. Each run
+ * holds the running month's end, then each month's end after it.
+ */
+fun simulateCloses(
+    start: Double,
+    rests: List<Double>,
+    changes: List<Double>,
+    months: Int,
+    random: Random,
+    runs: Int = ForecastRuns,
+): List<DoubleArray> {
+    require(rests.size == changes.size) { "${rests.size} rests for ${changes.size} months" }
+    if (changes.isEmpty()) return emptyList()
+    val weights = changes.indices.map { recency((changes.lastIndex - it).toDouble(), MonthHalfLife) }
+    val restSpread = kernelWidth(rests)
+    val spread = kernelWidth(changes)
+    return List(runs) {
+        val drawn = weights.map { it * random.exponential() }
+        val restPool = Pool(rests.zip(drawn))
+        val pool = Pool(changes.zip(drawn))
+        var value = start + restPool.draw(random) + restSpread * random.gaussian()
+        DoubleArray(months + 1) { month ->
+            if (month > 0) value += pool.draw(random) + spread * random.gaussian()
+            value
+        }
+    }
+}
+
+/**
  * [values] with each one far from the rest brought back to the edge of the usual: 5 deviations from
  * their median, a deviation being the median absolute deviation scaled to a standard deviation's.
  * So a one-off, a car sold or a big purchase, doesn't steer what replays them, while months that
