@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
@@ -54,7 +55,9 @@ import kotlin.random.Random
  * The simulator's page: the [simulation] shown among the [simulations], its [items], and once
  * [ahead] is read, the [projection] over the [range]. [selectedMonth] is the month the month by
  * month panel details, of the projection's months; null for the one under the most pressure.
- * [sheet], [naming], [deleting], [choosing] and [plan] are the dialogs open.
+ * [floor] is the lowest the savings may go with the one-off expense the projection explores, nothing
+ * at first and kept while the page is. [sheet], [naming], [deleting], [choosing], [plan] and
+ * [settingFloor], the floor's amount pad, are the dialogs open.
  */
 @Immutable
 data class SimulatorState(
@@ -71,6 +74,8 @@ data class SimulatorState(
     val deleting: Boolean,
     val choosing: Boolean,
     val plan: PlanSheet?,
+    val floor: Double,
+    val settingFloor: Boolean,
 )
 
 /** The name dialog: a new simulation's, or the [simulation] renamed. */
@@ -103,6 +108,10 @@ sealed interface SimulatorEvent {
     data class PlanAccount(val account: Account) : SimulatorEvent
     data class CreateAccount(val data: CreateAccountData) : SimulatorEvent
     data object ConfirmPlan : SimulatorEvent
+
+    // The floor the savings may go down to with a one-off expense: its pad, and what it's set to.
+    data object OpenFloor : SimulatorEvent
+    data class SetFloor(val amount: Double) : SimulatorEvent
 
     /** Closes whichever dialog is open. */
     data object Dismiss : SimulatorEvent
@@ -142,6 +151,8 @@ class SimulatorViewModel @Inject constructor(
     private var deleting by mutableStateOf(false)
     private var choosing by mutableStateOf(false)
     private var plan by mutableStateOf<PlanSheet?>(null)
+    private var floor by mutableDoubleStateOf(0.0)
+    private var settingFloor by mutableStateOf(false)
 
     // What one of the shown simulation's currency is in the base currency; null without a rate.
     private var factor: Double? = 1.0
@@ -163,6 +174,8 @@ class SimulatorViewModel @Inject constructor(
         deleting = deleting,
         choosing = choosing,
         plan = plan,
+        floor = floor,
+        settingFloor = settingFloor,
     )
 
     fun start(screen: SimulatorScreen) {
@@ -207,12 +220,15 @@ class SimulatorViewModel @Inject constructor(
             is SimulatorEvent.PlanAccount -> viewModelScope.launch { openPlan(event.account) }
             is SimulatorEvent.CreateAccount -> createAccount(event.data)
             SimulatorEvent.ConfirmPlan -> confirmPlan()
+            SimulatorEvent.OpenFloor -> settingFloor = true
+            is SimulatorEvent.SetFloor -> floor = event.amount
             SimulatorEvent.Dismiss -> {
                 sheet = null
                 naming = null
                 deleting = false
                 choosing = false
                 plan = null
+                settingFloor = false
             }
         }
     }

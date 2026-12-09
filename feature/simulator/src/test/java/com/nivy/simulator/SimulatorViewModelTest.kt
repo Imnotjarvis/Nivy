@@ -103,6 +103,29 @@ class SimulatorViewModelTest {
     }
 
     @Test
+    fun `the floor is nothing at first, its pad closed`() = test {
+        floor shouldBe 0.0
+        settingFloor shouldBe false
+    }
+
+    @Test
+    fun `the floor's pad opens`() = test(SimulatorEvent.OpenFloor) {
+        settingFloor shouldBe true
+    }
+
+    @Test
+    fun `the floor set on its pad stays while the page does, another range too`() =
+        test(
+            SimulatorEvent.OpenFloor,
+            SimulatorEvent.SetFloor(3_000.0),
+            SimulatorEvent.Dismiss,
+            SimulatorEvent.SelectRange(SimulatorRange.TwoYears),
+        ) {
+            settingFloor shouldBe false
+            floor shouldBe 3_000.0
+        }
+
+    @Test
     fun `an item switched off is saved so, and the months are worked out without it`() =
         test(SimulatorEvent.SwitchItem(loan.id, on = false)) {
             items.first { it.item.id == loan.id }.let {

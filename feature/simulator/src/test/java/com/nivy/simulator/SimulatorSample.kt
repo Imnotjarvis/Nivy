@@ -108,6 +108,13 @@ internal object SimulatorSample {
         ),
     )
 
+    /** A laptop of 1,400 EUR in March 2027, on its own: a simulation's one-off expense. */
+    val Laptop = item(
+        5,
+        "Laptop",
+        SimulationItemKind.Once(PositiveDouble.unsafe(1_400.0), YearMonth.of(2027, 3), income = false),
+    )
+
     /** The page over [range], with [items], the month by month panel on [selected] or the busiest. */
     fun state(
         range: SimulatorRange = SimulatorRange.OneYear,
@@ -119,6 +126,7 @@ internal object SimulatorSample {
         choosing: Boolean = false,
         naming: Naming? = null,
         plan: PlanSheet? = null,
+        floor: Double = 0.0,
     ): SimulatorState {
         val plans = items.map { PlanItem(it, if (it.on) whatIf(it.kind, 1.0) else null) }
         return SimulatorState(
@@ -135,6 +143,8 @@ internal object SimulatorSample {
             deleting = false,
             choosing = choosing,
             plan = plan,
+            floor = floor,
+            settingFloor = false,
         )
     }
 
