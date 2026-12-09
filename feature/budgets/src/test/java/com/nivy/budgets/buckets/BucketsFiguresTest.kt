@@ -35,6 +35,9 @@ class BucketsFiguresTest {
         }.toImmutableList(),
     )
 
+    // The sample's buckets as they're saved: a fixed salary of 2,000 and 400 set aside.
+    private val saved = BucketsDraft(salary = 2000.0, amount = 400.0, share = null)
+
     @Test
     fun `a day held reads the spending money left after it`() {
         // 740 less the 104 spent by the 9th.
@@ -412,6 +415,95 @@ class BucketsFiguresTest {
         )
         whereItWent(thirds).map { it.tenths } shouldBe listOf(334, 333, 333)
     }
+
+    @Test
+    fun `the split's bar shows the buckets in order, and what the spending money left comes to a day`() {
+        val bar = splitBar(month, saved)!!
+
+        bar.parts.keys.toList() shouldBe Bucket.entries
+        bar.parts.values.toList() shouldBe listOf(560.0, 300.0, 400.0, 740.0)
+        bar.whole shouldBe 2000.0
+        bar.savedEnd shouldBe (0.63 plusOrMinus Tiny)
+        // 740 less the 219.20 spent, over the 15 days left.
+        bar.aDay!! shouldBe (34.72 plusOrMinus HalfCent)
+        bar.daysLeft shouldBe 15
+    }
+
+    @Test
+    fun `with more set aside, the bar says what's left a day now and what it was`() {
+        val bar = splitBar(month, saved.copy(amount = 500.0))!!
+
+        bar.parts.getValue(Bucket.SetAside) shouldBe 500.0
+        bar.parts.getValue(Bucket.SpendingMoney) shouldBe 640.0
+        // The mark stays where the saved set aside ends.
+        bar.savedEnd shouldBe (0.63 plusOrMinus Tiny)
+        bar.aDay!! shouldBe (28.05 plusOrMinus HalfCent)
+        bar.wasADay!! shouldBe (34.72 plusOrMinus HalfCent)
+    }
+
+    @Test
+    fun `what a card charges later is taken off what's left a day once`() {
+        val bar = splitBar(chargedLater, saved.copy(amount = 450.0))!!
+
+        // 690 free, less the 219.20 spent so far and the 100 charged later, over 15 days.
+        bar.aDay!! shouldBe ((690.0 - 219.20 - 100.0) / 15 plusOrMinus Tiny)
+        bar.wasADay!! shouldBe ((740.0 - 219.20 - 100.0) / 15 plusOrMinus Tiny)
+    }
+
+    @Test
+    fun `with nothing edited, the bar doesn't say what it was`() {
+        splitBar(month, saved)!!.wasADay shouldBe null
+        // Set as a share, the same 400.
+        splitBar(month, BucketsDraft(salary = 2000.0, amount = 400.0, share = 0.2))!!.wasADay shouldBe null
+        // Less than half a cent a day apart reads the same.
+        splitBar(month, saved.copy(amount = 400.05))!!.wasADay shouldBe null
+    }
+
+    @Test
+    fun `on the last day or in a past month, the bar says nothing a day`() {
+        splitBar(lastDay, saved)!!.aDay shouldBe null
+        splitBar(lastDay, saved.copy(amount = 500.0))!!.wasADay shouldBe null
+        splitBar(lastDay.copy(current = false), saved)!!.aDay shouldBe null
+    }
+
+    @Test
+    fun `without a salary, there's no bar`() {
+        splitBar(month, saved.copy(salary = 0.0)) shouldBe null
+        splitBar(month, saved.copy(fromIncome = true, income = 0.0)) shouldBe null
+    }
+
+    @Test
+    fun `set aside past what's left, the bar still shows everything, the spending money nothing`() {
+        val bar = splitBar(month, saved.copy(amount = 1500.0))!!
+
+        bar.parts.getValue(Bucket.SpendingMoney) shouldBe 0.0
+        bar.whole shouldBe 2360.0
+        bar.parts.values.sum() shouldBe bar.whole
+        bar.savedEnd shouldBe (1260.0 / 2360.0 plusOrMinus Tiny)
+        // Everything saved past the salary: the mark stays on the bar.
+        splitBar(month.copy(setAside = 3000.0), saved)!!.savedEnd shouldBe 1.0
+    }
+
+    @Test
+    fun `a changed salary moves what's left a day and where the saved set aside ends`() {
+        val bar = splitBar(month, saved.copy(salary = 2500.0))!!
+
+        bar.whole shouldBe 2500.0
+        bar.savedEnd shouldBe (1260.0 / 2500.0 plusOrMinus Tiny)
+        bar.aDay!! shouldBe ((1240.0 - 219.20) / 15 plusOrMinus Tiny)
+        bar.wasADay!! shouldBe (34.72 plusOrMinus HalfCent)
+    }
+
+    @Test
+    fun `a salary from income takes the month's income`() {
+        val bar = splitBar(month, saved.copy(fromIncome = true, income = 2400.0))!!
+
+        bar.whole shouldBe 2400.0
+        bar.parts.getValue(Bucket.SpendingMoney) shouldBe 1140.0
+        bar.aDay!! shouldBe ((1140.0 - 219.20) / 15 plusOrMinus Tiny)
+    }
 }
 
 private const val Cent = 0.01
+private const val HalfCent = 0.005
+private const val Tiny = 1e-9
