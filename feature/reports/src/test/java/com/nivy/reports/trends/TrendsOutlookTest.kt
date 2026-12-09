@@ -5,6 +5,7 @@ import com.nivy.wallet.domain.pure.forecast.ForecastRuns
 import com.nivy.wallet.domain.pure.forecast.amountLine
 import com.nivy.wallet.domain.pure.forecast.band
 import com.nivy.wallet.domain.pure.forecast.bandsByStep
+import com.nivy.wallet.domain.pure.forecast.below
 import com.nivy.wallet.domain.pure.forecast.capped
 import com.nivy.wallet.domain.pure.forecast.simulateMonths
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -47,6 +48,33 @@ class TrendsOutlookTest {
             month.together.line shouldBe shared
             month.alone.line shouldBe amountLine(listOf(month.ends))
         }
+    }
+
+    @Test
+    fun `a month's lows are its runs' lowest month ends so far, never fewer under a line than its ends`() {
+        // given the sample's outlook
+        val outlook = TrendsSample.Detail.outlook.shouldNotBeNull()
+
+        // then the first month's lows are its ends, and no month has fewer lows than ends under a line
+        outlook.spread.first().lows.toList() shouldBe outlook.spread.first().ends.toList()
+        outlook.spread.forEach { month ->
+            month.lows.size shouldBe ForecastRuns
+            month.lows.toList() shouldBe month.lows.sorted()
+            listOf(13_500.0, 14_000.0, 14_500.0, 15_000.0, 15_500.0).forEach { amount ->
+                (below(month.lows, amount) >= below(month.ends, amount)) shouldBe true
+            }
+        }
+    }
+
+    @Test
+    fun `the sample's runs under its default target, at each month's end and by then, are pinned`() {
+        // given the sample's outlook and its target, the nearest month's middle rounded
+        val outlook = TrendsSample.Detail.outlook.shouldNotBeNull()
+        val target = defaultTarget(outlook.months.first().likely)
+
+        // then, of 100
+        outlook.spread.map { outOf100(below(it.ends, target), ForecastRuns) } shouldBe listOf(12, 3, 1)
+        outlook.spread.map { outOf100(below(it.lows, target), ForecastRuns) } shouldBe listOf(12, 13, 13)
     }
 
     @Test

@@ -142,6 +142,14 @@ internal fun AheadPanel(
                                 currency,
                             )
                         )
+                        // The first month's runs went below by then just as they end below.
+                        if (each > 0) {
+                            val lows = spread[each].lows
+                            Spacer(Modifier.height(2.dp))
+                            PanelNote(
+                                stringResource(R.string.trends_ahead_by_then, outOf100(below(lows, target), lows.size))
+                            )
+                        }
                         Spacer(Modifier.height(2.dp))
                         GreyNote(
                             stringResource(

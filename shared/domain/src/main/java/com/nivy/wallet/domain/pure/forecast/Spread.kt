@@ -29,6 +29,13 @@ class Curve(val line: AmountLine, val heights: DoubleArray) {
 fun endsAt(runs: List<DoubleArray>, step: Int): DoubleArray = DoubleArray(runs.size) { runs[it][step] }.sortedArray()
 
 /**
+ * The lowest value each of [runs] has held from its first step up to and including [step], lowest
+ * first: what [below] counts to tell the runs that went under an amount on the way, not only at the end.
+ */
+fun lowsAt(runs: List<DoubleArray>, step: Int): DoubleArray =
+    DoubleArray(runs.size) { index -> (0..step).minOf { runs[index][it] } }.sortedArray()
+
+/**
  * The line that the [steps], each its ends lowest first, are drawn along together: from the lowest
  * 0.3rd percentile to the highest 99.7th, and 4 in 100 of that more on each side. Null when they all
  * end alike, with no width to draw.
