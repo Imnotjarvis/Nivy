@@ -841,6 +841,7 @@
     <string name="trends_ahead_likely_end">%1$s likely ends near %2$s %3$s</string>
     <string name="trends_ahead_spreads">Each month further on spreads wider. Tap one to see it whole</string>
     <string name="trends_ahead_below">%1$d of 100 outcomes end below %2$s %3$s</string>
+    <string name="trends_ahead_by_then">%1$d of 100 go below it by then</string>
     <string name="trends_ahead_between">8 in 10 end between %1$s and %2$s %3$s. Drag to move the target, tap to go back</string>
     <string name="trends_ahead_low">Low</string>
     <string name="trends_ahead_middle">Middle</string>

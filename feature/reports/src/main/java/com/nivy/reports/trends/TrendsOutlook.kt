@@ -11,6 +11,7 @@ import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.forecast.capped
 import com.nivy.wallet.domain.pure.forecast.curve
 import com.nivy.wallet.domain.pure.forecast.endsAt
+import com.nivy.wallet.domain.pure.forecast.lowsAt
 import com.nivy.wallet.domain.pure.forecast.reach
 import com.nivy.wallet.domain.pure.forecast.shift
 import com.nivy.wallet.domain.pure.forecast.simulateCloses
@@ -40,15 +41,17 @@ data class NetWorthOutlook(
 
 /**
  * How a month ahead's runs end: their [ends], lowest first, and how thickly they fall along the line
- * all the months share ([together]) and along this month's own ([alone]). Equal to another of the
- * same ends and curves.
+ * all the months share ([together]) and along this month's own ([alone]). The [lows], lowest first,
+ * are the lowest each run ends a month at up to this one. Equal to another of the same ends, lows
+ * and curves.
  */
 @Immutable
-class MonthSpread(val ends: DoubleArray, val together: Curve, val alone: Curve) {
+class MonthSpread(val ends: DoubleArray, val together: Curve, val alone: Curve, val lows: DoubleArray) {
     override fun equals(other: Any?): Boolean =
-        other is MonthSpread && ends.contentEquals(other.ends) && together == other.together && alone == other.alone
+        other is MonthSpread && ends.contentEquals(other.ends) && together == other.together &&
+            alone == other.alone && lows.contentEquals(other.lows)
 
-    override fun hashCode(): Int = Objects.hash(ends.contentHashCode(), together, alone)
+    override fun hashCode(): Int = Objects.hash(ends.contentHashCode(), together, alone, lows.contentHashCode())
 }
 
 /**
@@ -108,10 +111,10 @@ private fun spread(runs: List<DoubleArray>): List<MonthSpread> {
     val steps = runs.firstOrNull()?.size ?: 0
     val ends = (0 until steps).map { endsAt(runs, it) }
     val shared = amountLine(ends) ?: return emptyList()
-    val months = ends.mapNotNull { month ->
+    val months = ends.mapIndexedNotNull { step, month ->
         val together = curve(month, shared)
         val alone = amountLine(listOf(month))?.let { curve(month, it) }
-        if (together != null && alone != null) MonthSpread(month, together, alone) else null
+        if (together != null && alone != null) MonthSpread(month, together, alone, lowsAt(runs, step)) else null
     }
     return months.takeIf { it.size == ends.size }.orEmpty()
 }

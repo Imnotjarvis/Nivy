@@ -75,6 +75,65 @@ class SpreadTest {
     }
 
     @Test
+    fun `a step's lows are the lowest each run has held up to it, lowest first`() {
+        // given four runs over three month ends: A dips in the second, D in the third, B starts low
+        val runs = listOf(
+            doubleArrayOf(1_200.0, 900.0, 1_200.0),
+            doubleArrayOf(900.0, 1_100.0, 1_150.0),
+            doubleArrayOf(1_100.0, 1_200.0, 1_250.0),
+            doubleArrayOf(1_200.0, 1_150.0, 950.0),
+        )
+
+        // then under 1,000: 1 of 4 at each month's end, but 1, 2 and 3 of 4 by then
+        (0..2).map { below(endsAt(runs, it), 1_000.0) } shouldBe listOf(1, 1, 1)
+        (0..2).map { below(lowsAt(runs, it), 1_000.0) } shouldBe listOf(1, 2, 3)
+        lowsAt(runs, 2).toList() shouldBe listOf(900.0, 900.0, 950.0, 1_100.0)
+        lowsAt(runs, 0).toList() shouldBe endsAt(runs, 0).toList()
+    }
+
+    @Test
+    fun `the runs under a line by then never go down from a month to the next`() {
+        // given runs that wander up and down
+        val random = Random(4)
+        val runs = List(500) { DoubleArray(6) { 1_000.0 + 300.0 * random.nextGaussian() } }
+
+        // then at every amount, each month counts at least as many as the one before
+        listOf(500.0, 800.0, 1_000.0, 1_200.0).forEach { amount ->
+            val counts = (0 until 6).map { below(lowsAt(runs, it), amount) }
+            counts.zipWithNext().forEach { (before, after) -> (after >= before) shouldBe true }
+        }
+    }
+
+    @Test
+    fun `runs with the same ends, paired differently, go below by then differently`() {
+        // given the same ends each month: one run low, then the other; or the same run low twice
+        val swapping = listOf(doubleArrayOf(900.0, 1_100.0), doubleArrayOf(1_100.0, 900.0))
+        val staying = listOf(doubleArrayOf(900.0, 900.0), doubleArrayOf(1_100.0, 1_100.0))
+        endsAt(swapping, 0).toList() shouldBe endsAt(staying, 0).toList()
+        endsAt(swapping, 1).toList() shouldBe endsAt(staying, 1).toList()
+
+        // then
+        below(lowsAt(swapping, 1), 1_000.0) shouldBe 2
+        below(lowsAt(staying, 1), 1_000.0) shouldBe 1
+    }
+
+    @Test
+    fun `a run exactly at the line isn't below it`() {
+        val runs = listOf(doubleArrayOf(1_200.0, 1_000.0, 1_100.0), doubleArrayOf(999.0, 1_050.0, 1_100.0))
+
+        below(lowsAt(runs, 2), 1_000.0) shouldBe 1
+    }
+
+    @Test
+    fun `runs that never move are their start all along`() {
+        val runs = List(3) { DoubleArray(4) { 12_000.0 } }
+
+        lowsAt(runs, 3).toList() shouldBe List(3) { 12_000.0 }
+        below(lowsAt(runs, 3), 12_000.0) shouldBe 0
+        below(lowsAt(runs, 3), 12_000.5) shouldBe 3
+    }
+
+    @Test
     fun `runs that all end alike have no spread`() {
         val ends = DoubleArray(2_000) { 12_000.0 }
 
