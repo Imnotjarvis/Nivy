@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -264,7 +265,7 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
 }
 
 // What the item would do: a one-off's month, a repeating amount's month by month and its busiest
-// month, a financing's payment and what it costs.
+// month, a financing's payment, its final payment if any, and what it costs.
 @Composable
 private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, baseCurrency: String) {
     Column(
@@ -280,24 +281,27 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
                 Headline(
                     stringResource(R.string.simulator_a_month, formatAmount(financing.monthly, currency), currency)
                 )
-                Line(
-                    if (financing.finalPayment > 0) {
+                if (financing.finalPayment > 0) {
+                    // The final payment a row of its own, its amount at the end in the text's color.
+                    Line(pluralStringResource(R.plurals.month_payments, financing.payments, financing.payments))
+                    ResultRow(
+                        stringResource(R.string.simulator_final_payment),
                         stringResource(
-                            R.string.simulator_payments_then,
-                            financing.payments,
-                            formatAmount(financing.finalPayment, currency),
-                            currency,
+                            R.string.simulator_note_in,
                             monthYear(draft.month.plusMonths(financing.payments + 1L)),
-                        )
-                    } else {
+                        ),
+                        amountAndCode(financing.finalPayment, currency),
+                    )
+                } else {
+                    Line(
                         stringResource(
                             R.string.simulator_payments_from_to,
                             financing.payments,
                             monthYear(draft.month.plusMonths(1)),
                             monthYear(draft.month.plusMonths(financing.payments.toLong())),
                         )
-                    }
-                )
+                    )
+                }
                 ResultRow(
                     stringResource(R.string.simulator_effective_rate),
                     stringResource(R.string.simulator_taeg_note),

@@ -395,7 +395,8 @@ internal fun FinancingTiles(
             Stat(
                 label = stringResource(R.string.simulator_of_your_income),
                 value = sharePercent(monthlyInBase / moneyIn),
-                note = stringResource(R.string.simulator_banks_third),
+                // The share banks lend up to, in the tile's unit.
+                note = stringResource(R.string.simulator_banks_third, sharePercent(BanksShare)),
             )
         } else {
             null
@@ -404,23 +405,35 @@ internal fun FinancingTiles(
     StatTiles(stats)
 }
 
-/**
- * The note under the simulator's page: where its numbers come from, the money in only what's planned
- * when an income repeats among the planned payments, [incomeRepeats]; and what the levels mean.
- */
+/** The note under the simulator's page, a definition a line, 4 dp apart: the [footnoteLines]. */
 @Composable
 internal fun Footnote(incomeRepeats: Boolean) {
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResource(
-            if (incomeRepeats) R.string.simulator_footnote else R.string.simulator_footnote_median_income,
-            sharePercent(LowShare),
-            sharePercent(1.0),
-        ),
-        style = MaterialTheme.typography.labelSmall.copy(color = Gray),
-    )
+    Column(Modifier.padding(horizontal = 24.dp)) {
+        footnoteLines(incomeRepeats).forEachIndexed { index, line ->
+            if (index > 0) Spacer(Modifier.height(4.dp))
+            Text(text = line, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
+        }
+    }
 }
 
+/**
+ * Where the simulator's numbers come from, the money in only what's planned when an income repeats
+ * among the planned payments, [incomeRepeats], and the spending; then what the pressure's levels
+ * mean, here as beside the money pressure's headline they would need a line of their own.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun footnoteLines(incomeRepeats: Boolean): List<String> = listOf(
+    stringResource(
+        if (incomeRepeats) R.string.simulator_footnote_money_in else R.string.simulator_footnote_money_in_median
+    ),
+    stringResource(R.string.simulator_footnote_spending),
+    stringResource(R.string.simulator_footnote_pressure, sharePercent(LowShare), sharePercent(1.0)),
+)
+
 internal const val LowShare = 0.8
+
+// What banks lend up to, of the income, for a loan's payments: a third.
+private const val BanksShare = 1.0 / 3
 internal val MeterGap = 3.dp
 private val MeterOverhang = 4.dp

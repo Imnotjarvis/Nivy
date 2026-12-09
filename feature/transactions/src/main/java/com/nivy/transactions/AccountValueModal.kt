@@ -164,11 +164,10 @@ fun BoxWithConstraintsScope.AccountValueModal(
 
         Spacer(Modifier.height(16.dp))
 
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.investments_and_cash_hint),
-            style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.SemiBold)
-        )
+        // What each amount is, a line each.
+        ValueHint(stringResource(R.string.investments_hint))
+        Spacer(Modifier.height(4.dp))
+        ValueHint(stringResource(R.string.cash_hint))
 
         Spacer(Modifier.height(24.dp))
     }
@@ -197,4 +196,14 @@ fun BoxWithConstraintsScope.AccountValueModal(
         // result of the calculator is no cash.
         cash = it.takeIf { value -> value >= 0 }
     }
+}
+
+// A grey line under the fields, on what one of the amounts is.
+@Composable
+private fun ValueHint(text: String) {
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = text,
+        style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.SemiBold)
+    )
 }

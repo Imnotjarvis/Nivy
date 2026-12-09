@@ -34,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
@@ -266,8 +265,9 @@ fun CashFlowInfo(
                     currency,
                 ),
                 style = MaterialTheme.typography.numberBodyLarge.copy(
-                    // Readable on light pages; the text color in minimal colors.
-                    color = if (cashflow < 0) Gray else incomeGreen(page).shown(),
+                    // A gain green, a loss red, as amounts are; readable on light pages, the text
+                    // color in minimal colors.
+                    color = if (cashflow < 0) expenseRed(page).shown() else incomeGreen(page).shown(),
                     fontWeight = FontWeight.Bold
                 ),
             )

@@ -16,7 +16,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 
-/** A list with nothing in it yet: a grey icon, a title, and a line on what would be there. */
+/**
+ * A list with nothing in it yet: a grey icon, a title in the text's color, and a grey line on what
+ * would be there or how to add it.
+ */
 @Composable
 fun EmptyState(
     @DrawableRes icon: Int,
@@ -40,7 +43,7 @@ fun EmptyState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge.copy(
-                color = Gray,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold
             )
         )

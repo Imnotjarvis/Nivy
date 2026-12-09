@@ -23,8 +23,8 @@ import java.time.LocalDate
 /**
  * The month day by day without an outlook, before there's history enough for one: the balance,
  * what's planned, and the lowest point the planned payments take it to; and near its end, today's
- * balance level with the end's, the likely end's by it; and a day held. In light and dark, in both
- * color modes.
+ * balance level with the end's, the likely end's by it, today's figure giving way to theirs; and a
+ * day held. In light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class DayByDayPaparazziTest(

@@ -21,17 +21,24 @@ import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
+import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 
 /**
  * What if: the saved simulations, each with its money pressure and what it changes in a year,
- * tapped to open it in the simulator; and the button into the simulator.
+ * tapped to open it in the simulator; and the button into the simulator. The legend, over the
+ * changes, says what they are.
  */
 @Composable
 internal fun WhatIfPanel(simulations: List<SimulationSummary>, currency: String, onOpen: (SimulationId?) -> Unit) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
-    ChartPanel(title = stringResource(R.string.simulator_what_if), legend = {}) {
+    ChartPanel(
+        title = stringResource(R.string.simulator_what_if),
+        legend = {
+            if (simulations.any { it.yearChange != null }) LegendText(stringResource(R.string.trends_what_if_in_a_year))
+        },
+    ) {
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = stringResource(R.string.trends_what_if_note),
@@ -49,14 +56,6 @@ internal fun WhatIfPanel(simulations: List<SimulationSummary>, currency: String,
                 note = simulation.pressure?.let { stringResource(R.string.trends_what_if_pressure, pressureName(it)) },
                 value = change?.let { "${signed(it, currency)} $currency" }.orEmpty(),
                 valueColor = if (change != null && change < 0) expenseRed(panel) else incomeGreen(panel),
-            )
-        }
-        if (simulations.any { it.yearChange != null }) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                text = stringResource(R.string.trends_what_if_in_a_year),
-                style = MaterialTheme.typography.labelSmall.copy(color = Gray),
             )
         }
         Spacer(Modifier.height(16.dp))

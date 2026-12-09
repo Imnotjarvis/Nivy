@@ -33,6 +33,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPointRing
+import com.nivy.wallet.ui.component.LabelRoom
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
@@ -42,6 +43,7 @@ import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
+import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.utils.format
@@ -50,7 +52,9 @@ import com.nivy.wallet.utils.format
  * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
  * will take it. Today and the period's last point are marked, with their balances. With an outlook,
  * the balance ahead is also drawn as likely, less the everyday spending to come, in a band that 8
- * runs in 10 stay within. The [held] point is marked; a finger on the chart tells [onHold] which it holds.
+ * runs in 10 stay within. Where today's balance would crowd the end's figures, only the end's and
+ * the likely end's are written, the legend naming the lines. The [held] point is marked; a finger
+ * on the chart tells [onHold] which it holds.
  */
 @Composable
 internal fun MonthBalanceChart(
@@ -128,27 +132,44 @@ internal fun MonthBalanceChart(
 }
 
 // Today's balance and the end's over their points, the likely end's under its own: [labels] in
-// that order, those with no text or point left out, apart and off the [lines].
+// that order, those with no text or point left out, apart and off the [lines]. Where today's, by
+// its point, would crowd the end's or the likely end's, by theirs, only those two are written.
 private fun DrawScope.balanceLabels(
     labels: List<Pair<TextLayoutResult?, Offset?>>,
     lines: List<List<Offset>>,
     ring: Color,
 ) {
+    val room = labelRoom()
     val written = labels.mapIndexedNotNull { index, (text, point) ->
         if (text == null || point == null) return@mapIndexedNotNull null
-        text to ChartLabel(
-            point,
-            text.size.width.toFloat(),
-            text.size.height.toFloat(),
-            above = index < labels.lastIndex,
-            gapAbove = LabelGap.toPx(),
-            gapBelow = LabelGap.toPx(),
+        Triple(
+            index,
+            text,
+            ChartLabel(
+                point,
+                text.size.width.toFloat(),
+                text.size.height.toFloat(),
+                above = index < labels.lastIndex,
+                gapAbove = LabelGap.toPx(),
+                gapBelow = LabelGap.toPx(),
+            ),
         )
     }
-    placeLabels(written.map { it.second }, lines, labelRoom()).forEachIndexed { index, placed ->
-        drawLabel(written[index].first, placed, ring)
+    val today = written.firstOrNull { it.first == 0 }
+    val shown = if (today != null && written.any { it !== today && crowds(today.third, it.third, room) }) {
+        written - today
+    } else {
+        written
+    }
+    placeLabels(shown.map { it.third }, lines, room).forEachIndexed { index, placed ->
+        drawLabel(shown[index].second, placed, ring)
     }
 }
+
+// Whether [label] and [other], each by its point on its own side, come nearer than the room's gap:
+// a run of labels side by side, where [label] is the one to leave out.
+private fun crowds(label: ChartLabel, other: ChartLabel, room: LabelRoom): Boolean =
+    optionalInRuns(listOf(label, other), values = listOf(0.0, 1.0), chosen = null, room = room).first().optional
 
 /**
  * What was spent each step of the period, a bar a point: today's slot stands out, the points ahead

@@ -267,8 +267,8 @@ private const val SlotMiddle = 0.5f
 private const val BarFraction = 0.5f
 private const val BarsHeadroom = 1.08
 
-// Parts not whole: cut by the period, still running or still to come.
-private const val LighterAlpha = 0.45f
+// Parts not whole: cut by the period, still running or still to come; their legend's dot too.
+internal const val LighterAlpha = 0.45f
 private val MaxBar = 28.dp
 private val BarRadius = 6.dp
 private val SmallRadius = 4.dp
