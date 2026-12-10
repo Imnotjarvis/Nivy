@@ -14,6 +14,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.reports.trends.AllMonthsAtMost
+import com.nivy.reports.trends.MilestoneHorizon
 import com.nivy.reports.trends.MonthSpan
 import com.nivy.reports.trends.OutlookMonths
 import com.nivy.reports.trends.TrendsDetail
@@ -121,6 +122,16 @@ class TrendsUseCase @Inject constructor(
             val rests = outlookMonths.map { index ->
                 if (index in matching) worth[index] - held.sumOf { (_, _, within) -> within[index] ?: 0.0 } else 0.0
             }
+            // What's paid but dated after now, as a card's purchases are until the card charges them:
+            // the rest of this month, then each month the milestone's runs reach.
+            val known = transactionRepository.knownAhead(
+                steps = (0..MilestoneHorizon).map { month(-it).second },
+                months = outlookMonths.map { ends[it].second },
+                matching = outlookMonths.map { matching[it] },
+                now = now,
+                accounts = accounts,
+                rates = rates,
+            )
             detail.copy(
                 // The same runs all day, so the figures hold still while the day's data does.
                 outlook = netWorthOutlook(
@@ -129,6 +140,7 @@ class TrendsUseCase @Inject constructor(
                     rests = rests,
                     now = current.yearMonth(today.year),
                     random = Random(today.toEpochDay()),
+                    known = known,
                 ),
                 shifts = habitShifts(detail.months, months.map { it.first }, flows, roundNicely(ShiftEuros * perEuro))
                     .toImmutableList(),

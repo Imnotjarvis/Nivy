@@ -2,6 +2,9 @@ package com.nivy.reports.trends
 
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.ForecastRuns
+import com.nivy.wallet.domain.pure.forecast.InAndCharged
+import com.nivy.wallet.domain.pure.forecast.KnownAhead
+import com.nivy.wallet.domain.pure.forecast.KnownStep
 import com.nivy.wallet.domain.pure.forecast.amountLine
 import com.nivy.wallet.domain.pure.forecast.band
 import com.nivy.wallet.domain.pure.forecast.bandsByStep
@@ -138,6 +141,34 @@ class TrendsOutlookTest {
             late = YearMonth.of(2026, 11),
         )
         outlook.months.first().likely shouldBe 15_600.0
+    }
+
+    @Test
+    fun `what's known ahead moves the months and the milestone's runs, past the months shown too`() {
+        // given 14,000 now and 100 more a month; and card charges known ahead, 300 in January and 500 in April
+        val nothing = List(6) { InAndCharged.None }
+        val known = KnownAhead(
+            steps = mapOf(
+                2 to KnownStep(cash = -300.0, income = 0.0, card = 300.0),
+                5 to KnownStep(cash = -500.0, income = 0.0, card = 500.0),
+            ),
+            rests = nothing,
+            months = nothing,
+        )
+
+        // when
+        val outlook = netWorthOutlook(
+            start = 14_000.0,
+            changes = List(6) { 100.0 },
+            rests = List(6) { 0.0 },
+            now = YearMonth.of(2026, 11),
+            random = Random(5),
+            known = known,
+        ).shouldNotBeNull()
+
+        // then: 300 lower from January, and 15,000 reached in May 2028 rather than September 2027
+        (outlook.months.map { it.likely } to outlook.milestone?.likely) shouldBe
+            (listOf(14_100.0, 13_900.0, 14_000.0) to YearMonth.of(2028, 5))
     }
 
     @Test

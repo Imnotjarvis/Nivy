@@ -272,6 +272,107 @@ class ForecastTest {
         (landed.toDouble() / Trials).shouldBeBetween(0.75, 0.85, 0.0)
     }
 
+    @Test
+    fun `a card charge known later this month closes it that much lower, and the months after`() {
+        // given 1,000 now, past months that moved nothing, and 400 bought on a card it charges later this month
+        val charge = known(0 to KnownStep(cash = -400.0, income = 0.0, card = 400.0))
+
+        // when
+        val runs = simulateCloses(1_000.0, List(6) { 0.0 }, List(6) { 0.0 }, months = 3, Random(12), known = charge)
+
+        // then
+        runs.size shouldBe ForecastRuns
+        runs.forEach { it.toList() shouldBe listOf(600.0, 600.0, 600.0, 600.0) }
+    }
+
+    @Test
+    fun `a card charge known this month counts beyond what the past months' cards charged by then`() {
+        // given months whose card charged 300 after the point this month is at, their rests -300
+        val usual = InAndCharged(income = 0.0, card = 300.0)
+        fun close(ahead: KnownAhead) =
+            simulateCloses(1_000.0, List(6) { -300.0 }, List(6) { -300.0 }, months = 1, Random(13), known = ahead)
+                .map { it.first() }.distinct().single()
+        fun charge(card: Double) = known(0 to KnownStep(-card, 0.0, card), rest = usual, month = usual)
+
+        // then: without one, with a known 300 as without it, and with a known 600 300 lower
+        listOf(close(KnownAhead.None), close(charge(300.0)), close(charge(600.0))) shouldBe listOf(700.0, 700.0, 400.0)
+    }
+
+    @Test
+    fun `a card charge known for a month ahead is its change when more than the past months' charges`() {
+        // given months that each lost 500, all of it charged on cards
+        val usual = InAndCharged(income = 0.0, card = 500.0)
+
+        // when a card is to charge 1,200 next month, or 200
+        val big = nextMonth(-500.0, known(1 to KnownStep(-1_200.0, 0.0, 1_200.0), month = usual))
+        val small = nextMonth(-500.0, known(1 to KnownStep(-200.0, 0.0, 200.0), month = usual))
+
+        // then: the 1,200 in full, the 200 within the usual 500
+        listOf(big, small) shouldBe listOf(-1_200.0, -500.0)
+    }
+
+    @Test
+    fun `money in entered ahead counts once, beyond what the past months brought in`() {
+        // given months that each gained 2,000, all of it money in
+        val usual = InAndCharged(income = 2_000.0, card = 0.0)
+
+        // when next month's 2,000 is entered ahead, or 2,500
+        val usualPay = nextMonth(2_000.0, known(1 to KnownStep(2_000.0, 2_000.0, 0.0), month = usual))
+        val more = nextMonth(2_000.0, known(1 to KnownStep(2_500.0, 2_500.0, 0.0), month = usual))
+
+        // then: the 2,000 once, the 2,500 in full
+        listOf(usualPay, more) shouldBe listOf(2_000.0, 2_500.0)
+    }
+
+    @Test
+    fun `the rest of what's known counts as it is, as once it's posted`() {
+        // given 300 to go out later this month that's neither money in nor a card's charge, as a card-paid
+        // transfer's paying side
+        val out = known(0 to KnownStep(cash = -300.0, income = 0.0, card = 0.0))
+
+        // when: now, and the day after it posts, 300 less now and nothing known
+        val ahead = simulateCloses(1_000.0, List(6) { 200.0 }, List(6) { 100.0 }, months = 3, Random(16), known = out)
+        val posted = simulateCloses(700.0, List(6) { 200.0 }, List(6) { 100.0 }, months = 3, Random(16))
+
+        // then: 300 lower, the same closes both days
+        listOf(ahead, posted).map { runs -> runs.map { it.toList() }.distinct().single() } shouldBe
+            List(2) { listOf(900.0, 1_000.0, 1_100.0, 1_200.0) }
+    }
+
+    @Test
+    fun `with nothing known the runs are as they were, and what's known draws nothing at random`() {
+        // given months that moved apart, so that each run's draws and noise show
+        val rests = listOf(-120.0, 340.0, 15.0, 260.0, -45.0, 180.0)
+        val changes = listOf(50.0, -120.0, 300.0, 80.0, 210.0, -40.0)
+        fun runs(ahead: KnownAhead) =
+            simulateCloses(1_000.0, rests, changes, months = 3, Random(17), runs = 2, known = ahead)
+
+        // then: two runs as they were before anything known counted
+        runs(KnownAhead.None).map { it.toList() } shouldBe listOf(
+            listOf(1336.295522200908, 1552.509857173156, 1404.5792408737475, 1439.5487698396535),
+            listOf(1009.9422266344587, 1244.4154697116774, 1484.9736613306547, 1808.9312658917047),
+        )
+        // and 300 known to go out this month moves each run by 300 at each step, its draws as they were
+        val out = known(0 to KnownStep(cash = -300.0, income = 0.0, card = 0.0))
+        runs(out).zip(runs(KnownAhead.None)).forEach { (moved, plain) ->
+            moved.indices.forEach { moved[it] shouldBe (plain[it] - 300.0 plusOrMinus 1e-9) }
+        }
+    }
+
+    // What's known of the [steps], set against 6 past months alike: what each brought in and its cards
+    // charged after the point this month is at, [rest], and in all of it, [month].
+    private fun known(
+        vararg steps: Pair<Int, KnownStep>,
+        rest: InAndCharged = InAndCharged.None,
+        month: InAndCharged = InAndCharged.None,
+    ) = KnownAhead(steps.toMap(), List(6) { rest }, List(6) { month })
+
+    // How the month after this one moves, the same in every run: from 1,000 now, with 6 past months
+    // that moved nothing after the point this month is at and [change] in all, and what's known [ahead].
+    private fun nextMonth(change: Double, ahead: KnownAhead): Double =
+        simulateCloses(1_000.0, List(6) { 0.0 }, List(6) { change }, months = 2, Random(14), known = ahead)
+            .map { it[1] - it[0] }.distinct().single()
+
     private fun days(from: LocalDate, count: Int): List<LocalDate> = (0 until count).map { from.plusDays(it.toLong()) }
 
     private companion object {
