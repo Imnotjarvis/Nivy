@@ -81,7 +81,9 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
   on their line, never in a sentence with a figure.
 - **Spacing:** 4 dp between the lines of one note, 12 dp between notes; no 2 or 6 dp.
 - **Say what a number is** beside it: no bare "Between X and Y", no "Label:" openers ("Now:", "So
-  far:"). Likelihood in one unit, runs out of 100: "8 in 10 runs".
+  far:"). Likelihood as a whole percentage, never 0% or 100% ("under 1%", "over 99%", as
+  `likelihood` writes it): "risk" for something bad ("13% risk of dipping below it by then"),
+  "likely" for a range ("80% likely between …"); simulations named only where their count shows.
 - **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps.
 - **Definitions and footnotes:** one a line, three lines at most.
 

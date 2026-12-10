@@ -32,9 +32,6 @@ internal fun snappedTarget(amount: Double, nearestMiddle: Double, line: AmountLi
     return if (lowest <= highest) snapped.coerceIn(lowest, highest) else snapped
 }
 
-/** How many outcomes of 100 the [below] of [runs] make, rounded. */
-internal fun outOf100(below: Int, runs: Int): Int = if (runs > 0) (Hundred * below / runs).roundToInt() else 0
-
 /**
  * Round amounts across the [line], about [count] of them, as an axis has them: 1, 2, 2.5 or 5 apart,
  * times a power of ten.
@@ -119,5 +116,4 @@ internal class RidgeLayout(
 
 private const val DefaultSteps = 20
 private const val DragSteps = 100
-private const val Hundred = 100.0
 private val TickSteps = listOf(1.0, 2.0, 2.5, 5.0, 10.0)

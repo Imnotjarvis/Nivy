@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.drawText
@@ -47,6 +46,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
+import com.nivy.wallet.ui.component.likelihood
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountAndCode
@@ -56,7 +56,6 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /** How much the [projection]'s one-off expense can cost, when it explores one, with [state]'s floor. */
 @Composable
@@ -78,8 +77,8 @@ internal fun OneOffRoom(
 }
 
 /**
- * How much the one-off expense [oneOff], [title]'s, can cost before more than 1 run in 10 takes
- * the savings under the [floor], in [currency]. A finger held on the chart tries another price;
+ * How much the one-off expense [oneOff], [title]'s, can cost before the risk of the savings dipping
+ * below the [floor], in [currency], is over 10%. A finger held on the chart tries another price;
  * let go, it's back at the expense's own. [onFloor] opens the floor's amount pad.
  */
 @Composable
@@ -96,9 +95,9 @@ internal fun RoomPanel(
 }
 
 /**
- * The panel at the price [held], or at the expense's own while none is: how many runs of 100 go
- * under the [floor] at each price, a mark at the price, what it comes to, and the largest price that
- * keeps it to 1 run in 10. [onHold] is told the price a finger holds, and null once it's let go.
+ * The panel at the price [held], or at the expense's own while none is: the risk of dipping below
+ * the [floor] at each price, a mark at the price, what it comes to, and the largest price that keeps
+ * it to 10%. [onHold] is told the price a finger holds, and null once it's let go.
  */
 @Composable
 internal fun RoomPanel(
@@ -116,7 +115,6 @@ internal fun RoomPanel(
     val largest = remember(under) { under.largestPrice(Share) }
     val scale = remember(under, largest) { roomScale(under.allUnderPast, paid, largest) }
     val price = held ?: paid
-    val runs = ofHundred(under.count(price), under.runs)
     ChartPanel(
         title = stringResource(R.string.simulator_room_title),
         legend = { LegendText(stringResource(R.string.simulator_room_item, title, monthYear(oneOff.once.month))) },
@@ -125,22 +123,29 @@ internal fun RoomPanel(
         RoomChart(under, scale, price, onHold)
         AxisLabels(scale.labels().map { (place, amount) -> place to wholeAmount(amount) })
         Spacer(Modifier.height(12.dp))
-        // What the panel's title asks first, then the price shown, then how to try another.
-        PanelNote(
-            if (largest != null) {
-                stringResource(R.string.simulator_room_up_to, wholeAmount(largest), currency)
-            } else {
-                stringResource(R.string.simulator_room_none)
-            }
-        )
-        Spacer(Modifier.height(4.dp))
+        // What the panel's title asks first, the risk named with the floor, then the price shown,
+        // then how to try another.
         val below = if (floor == 0.0) {
             stringResource(R.string.simulator_room_zero)
         } else {
             stringResource(R.string.simulator_room_amount, wholeAmount(floor), currency)
         }
         PanelNote(
-            text = pluralStringResource(R.plurals.simulator_room_at, runs, wholeAmount(price), currency, runs, below),
+            if (largest != null) {
+                stringResource(R.string.simulator_room_up_to, wholeAmount(largest), currency, below)
+            } else {
+                stringResource(R.string.simulator_room_none, below)
+            }
+        )
+        Spacer(Modifier.height(4.dp))
+        // The risk ends the line: kept whole, as "under 1%", where a narrow phone wraps it.
+        PanelNote(
+            text = stringResource(
+                R.string.simulator_room_at,
+                wholeAmount(price),
+                currency,
+                likelihood(under.count(price), under.runs).replace(' ', NoBreak),
+            ),
             fontWeight = FontWeight.Normal,
         )
         Spacer(Modifier.height(4.dp))
@@ -150,8 +155,8 @@ internal fun RoomPanel(
     }
 }
 
-// How many runs of 100 go under at each price on the grid, in the forecast's color up to 1 in 10
-// and in the expenses' red past it; the 1 in 10 line, and the [price] marked on the line.
+// The risk of dipping below the floor at each price on the grid, exact, in the forecast's color up
+// to 10% and in the expenses' red past it; the 10% line, and the [price] marked on the line.
 @Composable
 private fun RoomChart(under: UnderFloor, scale: RoomScale, price: Double, onHold: (Double?) -> Unit) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
@@ -175,7 +180,7 @@ private fun RoomChart(under: UnderFloor, scale: RoomScale, price: Double, onHold
         fun x(index: Double) = (index / scale.stops * size.width).toFloat()
         fun y(value: Double) = (inset + plot * (1 - value / Hundred)).toFloat()
 
-        // The 1 in 10 line, its label where the line isn't: beside it, over it or under it.
+        // The 10% line, its label where the line isn't: beside it, over it or under it.
         val text = measurer.measure(limitLabel, limitStyle)
         val gap = LimitGap.toPx()
         val left = size.width - text.size.width
@@ -281,8 +286,8 @@ internal data class RoomScale(val step: Double, val stops: Int, val labelStep: D
 
 /**
  * The axis for prices up to a round amount a little past [allUnderPast], where every run goes
- * under; at least twice what's [paid], and far enough past the [largest] price within 1 in 10 for
- * the line to climb past it before its label at the right edge. About 250 stops of a round step.
+ * under; at least twice what's [paid], and far enough past the [largest] price within 10% for the
+ * line to climb past the 10% line before its label at the right edge. About 250 stops of a round step.
  */
 internal fun roomScale(allUnderPast: Double, paid: Double, largest: Double?): RoomScale {
     val reach = maxOf(allUnderPast * PastAllUnder, paid * 2, (largest ?: 0.0) * PastLargest, MinReach)
@@ -316,10 +321,8 @@ private fun stepParts(values: List<Double>, limit: Double): Pair<List<Corner>, L
     return low to high
 }
 
-// [count] of [runs] as runs of 100.
+// [count] of [runs] in percent, exactly: what's drawn and held to the limit, never the text's rounding.
 private fun share(count: Int, runs: Int): Double = if (runs > 0) count * Hundred / runs else 0.0
-
-private fun ofHundred(count: Int, runs: Int): Int = share(count, runs).roundToInt()
 
 // A corner of a step line: its stop, and its value there.
 private typealias Corner = Pair<Double, Double>
@@ -327,7 +330,7 @@ private typealias Corner = Pair<Double, Double>
 // An amount whole, with its thousands apart: 8,450.
 private fun wholeAmount(amount: Double): String = "%,.0f".format(amount)
 
-// At most 1 run in 10 may go under.
+// The risk of dipping below the floor may be 10% at most.
 private const val Share = 0.1
 private const val Limit = 10.0
 private const val Hundred = 100.0
@@ -338,6 +341,7 @@ private const val PastAllUnder = 1.02
 private const val PastLargest = 1.25
 private const val MinReach = 1.0
 private const val Tiny = 1e-9
+private const val NoBreak = '\u00A0'
 private val LabelSteps = listOf(1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0)
 private val GridSteps = listOf(1.0, 2.0, 2.5, 5.0, 10.0)
 private val PlotInset = 8.dp

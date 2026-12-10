@@ -137,14 +137,16 @@ internal fun NetWorthPanel(
                 val range = when {
                     late == null -> stringResource(R.string.trends_likely_or_later, yearMonthName(milestone.early))
                     late == milestone.early -> null
+                    // The months kept whole with their years: a narrow phone wraps the range after
+                    // "between", never before a year.
                     else -> stringResource(
                         R.string.trends_likely_between,
                         if (milestone.early.year == late.year) {
                             Month.fromMonthValue(milestone.early.monthValue).displayName()
                         } else {
-                            yearMonthName(milestone.early)
+                            yearMonthName(milestone.early).replace(' ', NoBreak)
                         },
-                        yearMonthName(late),
+                        yearMonthName(late).replace(' ', NoBreak),
                     )
                 }
                 range?.let {
@@ -316,3 +318,4 @@ internal fun SavingsRatePanel(
 }
 
 private const val LikelyLegendAlpha = 0.35f
+private const val NoBreak = '\u00A0'

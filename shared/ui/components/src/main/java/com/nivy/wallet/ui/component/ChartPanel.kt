@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -45,7 +46,9 @@ import com.nivy.wallet.utils.springBounce
  * legend then goes under the title, and what the fold hides closes and opens in place, the panel's
  * height following. [onFoldingChange] is told when a fold starts moving and when it comes to rest:
  * for what's under the panel that would move on its own, as a list's rows, to hold still meanwhile
- * and follow the panel's edge.
+ * and follow the panel's edge. A legend that changes, as from one of the panel's views to another,
+ * is laid out for the [widestLegend] it can be, measured but never drawn: beside the title or under
+ * it whichever shows, so the panel stays as tall.
  */
 @Composable
 fun ChartPanel(
@@ -55,6 +58,7 @@ fun ChartPanel(
     expanded: Boolean = true,
     onExpandedChange: ((Boolean) -> Unit)? = null,
     onFoldingChange: (Boolean) -> Unit = {},
+    widestLegend: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -66,7 +70,7 @@ fun ChartPanel(
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
         if (onExpandedChange == null) {
-            TitleAndLegend(title, legend)
+            TitleAndLegend(title, legend, widestLegend)
         } else {
             Row(
                 modifier = Modifier
@@ -125,9 +129,13 @@ private fun PanelTitle(title: String) {
 }
 
 // A panel's title with its legend at the row's end, or under the title where the two would meet:
-// a longer title, a narrower phone.
+// a longer title, a narrower phone. Laid out for the [widest] legend too, when there is one.
 @Composable
-private fun TitleAndLegend(title: String, legend: @Composable RowScope.() -> Unit) {
+private fun TitleAndLegend(
+    title: String,
+    legend: @Composable RowScope.() -> Unit,
+    widest: (@Composable RowScope.() -> Unit)?,
+) {
     Layout(
         modifier = Modifier
             .padding(horizontal = 8.dp)
@@ -135,21 +143,32 @@ private fun TitleAndLegend(title: String, legend: @Composable RowScope.() -> Uni
         content = {
             PanelTitle(title)
             Row(verticalAlignment = Alignment.CenterVertically, content = legend)
+            // Only measured: never placed, so never seen, and nothing to read out.
+            if (widest != null) {
+                Row(
+                    modifier = Modifier.clearAndSetSemantics {},
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = widest,
+                )
+            }
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val titlePlaced = measurables[0].measure(loose)
         val legendPlaced = measurables[1].measure(loose)
+        val widestPlaced = measurables.getOrNull(2)?.measure(loose)
+        val roomWidth = maxOf(legendPlaced.width, widestPlaced?.width ?: 0)
+        val roomHeight = maxOf(legendPlaced.height, widestPlaced?.height ?: 0)
         val width = constraints.maxWidth
-        if (legendBeside(titlePlaced.width, legendPlaced.width, TitleGap.roundToPx(), width)) {
-            val height = maxOf(titlePlaced.height, legendPlaced.height)
+        if (legendBeside(titlePlaced.width, roomWidth, TitleGap.roundToPx(), width)) {
+            val height = maxOf(titlePlaced.height, roomHeight)
             layout(width, height) {
                 titlePlaced.place(0, (height - titlePlaced.height) / 2)
                 legendPlaced.place(width - legendPlaced.width, (height - legendPlaced.height) / 2)
             }
         } else {
             val under = titlePlaced.height + LegendUnder.roundToPx()
-            layout(width, under + legendPlaced.height) {
+            layout(width, under + roomHeight) {
                 titlePlaced.place(0, 0)
                 legendPlaced.place(0, under)
             }
