@@ -944,6 +944,7 @@
     <string name="simulator_legend_from">from %1$s</string>
     <string name="simulator_usual_spending">Usual spending</string>
     <string name="simulator_planned_everyday">%1$s planned, %2$s everyday</string>
+    <string name="simulator_planned_everyday_charged">%1$s\u00A0planned, %2$s\u00A0everyday, %3$s\u00A0charged\u00A0later</string>
     <string name="simulator_what_if">What if</string>
     <string name="simulator_more_money_in">More money in</string>
     <string name="simulator_left">Left</string>
@@ -970,6 +971,7 @@
     <string name="simulator_money_in">Money in</string>
     <string name="simulator_planned_amount">%1$s planned</string>
     <string name="simulator_as_most_months">%1$s as most months</string>
+    <string name="simulator_entered_ahead">%1$s\u00A0entered\u00A0ahead</string>
     <string name="simulator_down_payment_costs">Down payment and costs</string>
     <string name="simulator_start_costs_note">Its costs at the start</string>
     <string name="simulator_payment_of">Payment %1$d of %2$d</string>
@@ -1010,6 +1012,7 @@
     <string name="simulator_footnote_money_in">Money in is your planned income</string>
     <string name="simulator_footnote_money_in_median">Money in is your median month of the last\u00A012</string>
     <string name="simulator_footnote_spending">Spending is your planned payments and median month of the last\u00A012</string>
+    <string name="simulator_footnote_spending_charged">Spending is your planned payments, card purchases charged later and median month of the last\u00A012</string>
     <string name="simulator_footnote_pressure">Pressure is the share of income going out: low\u00A0up\u00A0to\u00A0%1$s, moderate\u00A0up\u00A0to\u00A0%2$s, high\u00A0above</string>
     <string name="simulator_new">New simulation</string>
     <string name="simulator_rename">Rename</string>

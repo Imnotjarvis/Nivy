@@ -226,7 +226,10 @@ private fun SimulatorContent(
             if (state.items.any { it.item.on }) AddAsPlanned { onEvent(SimulatorEvent.OpenPlan) }
             if (projection != null) {
                 Spacer(Modifier.height(24.dp))
-                Footnote(incomeRepeats = state.ahead?.incomeRepeats == true)
+                Footnote(
+                    incomeRepeats = state.ahead?.incomeRepeats == true,
+                    datedAhead = state.ahead?.datedAhead == true,
+                )
             }
             Spacer(Modifier.height(24.dp))
             Row(Modifier.padding(horizontal = 16.dp)) {

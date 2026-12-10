@@ -39,6 +39,7 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.Financing
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
+import com.nivy.wallet.domain.pure.simulator.UsualMonth
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
@@ -190,20 +191,19 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
         )
     }
     Spacer(Modifier.height(16.dp))
+    // What's known of the month takes a line more.
     InfoRow(
         title = stringResource(R.string.simulator_money_in),
-        note = moneyInNote(month, currency),
+        note = moneyInNote(usual, currency),
+        noteLines = if (usual.knownMoneyIn > 0) 2 else 1,
         value = "+${amountAndCode(usual.moneyIn, currency)}",
         valueColor = incomeGreen(panel),
     )
     Spacer(Modifier.height(12.dp))
     InfoRow(
         title = stringResource(R.string.simulator_usual_spending),
-        note = stringResource(
-            R.string.simulator_planned_everyday,
-            formatAmount(usual.planned, currency),
-            formatAmount(usual.everyday, currency),
-        ),
+        note = spendingNote(usual, currency),
+        noteLines = if (usual.knownSpending > 0) 2 else 1,
         value = "-${amountAndCode(usual.spending, currency)}",
         valueColor = expenseRed(panel),
     )
@@ -231,19 +231,43 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     )
 }
 
-// Where a month's money in comes from: planned payments, and the median month when no income repeats.
+/**
+ * Where a [usual] month's money in comes from: planned payments, the median month when no income
+ * repeats, and money already entered for the month.
+ */
 @Composable
 @ReadOnlyComposable
-private fun moneyInNote(month: SimulatedMonth, currency: String): String? {
-    val usual = month.usual
-    return listOfNotNull(
-        usual.plannedIncome.takeIf { it > 0 }?.let {
-            stringResource(R.string.simulator_planned_amount, formatAmount(it, currency))
-        },
-        usual.income.takeIf { it > 0 }?.let {
-            stringResource(R.string.simulator_as_most_months, formatAmount(it, currency))
-        },
-    ).joinToString(", ").ifEmpty { null }
+internal fun moneyInNote(usual: UsualMonth, currency: String): String? = listOfNotNull(
+    usual.usualPlannedIncome.takeIf { it > 0 }?.let {
+        stringResource(R.string.simulator_planned_amount, formatAmount(it, currency))
+    },
+    usual.usualIncome.takeIf { it > 0 }?.let {
+        stringResource(R.string.simulator_as_most_months, formatAmount(it, currency))
+    },
+    usual.knownMoneyIn.takeIf { it > 0 }?.let {
+        stringResource(R.string.simulator_entered_ahead, formatAmount(it, currency))
+    },
+).joinToString(", ").ifEmpty { null }
+
+/**
+ * What a [usual] month's spending is: its planned payments and everyday spending, and what's
+ * already spent and charged later, when there's any.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun spendingNote(usual: UsualMonth, currency: String): String = if (usual.knownSpending > 0) {
+    stringResource(
+        R.string.simulator_planned_everyday_charged,
+        formatAmount(usual.usualPlanned, currency),
+        formatAmount(usual.usualEveryday, currency),
+        formatAmount(usual.knownSpending, currency),
+    )
+} else {
+    stringResource(
+        R.string.simulator_planned_everyday,
+        formatAmount(usual.planned, currency),
+        formatAmount(usual.everyday, currency),
+    )
 }
 
 // Which of its payments an item makes in [month].

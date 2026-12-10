@@ -39,6 +39,105 @@ class MonthsTest {
     }
 
     @Test
+    fun `a past month counts what cards charged apart, within its everyday spending`() {
+        // given groceries; and charged on a card, a jacket and a planned subscription
+        val days = (1..30).map { LocalDate.of(2026, 11, it) }
+        val charged = listOf(flow(day = 20, amount = 120.0), flow(day = 20, amount = 15.0, recurring = true))
+        val flows = listOf(flow(day = 5, amount = 80.0)) + charged
+
+        // when
+        val past = pastMonths(flows, listOf(YearMonth.of(2026, 11) to days), charged).single()
+
+        // then
+        past.everyday shouldBe 200.0
+        past.card shouldBe 120.0
+    }
+
+    @Test
+    fun `what's known of a month is what it moves the balance by, and what that is`() {
+        // given December's: a card's charges, a jacket and a bill; groceries; and money back
+        val december = YearMonth.of(2026, 12)
+        val days = (1..31).map { LocalDate.of(2026, 12, it) }
+        val charged = listOf(
+            flow(day = 20, amount = 900.0, month = 12),
+            flow(day = 20, amount = 250.0, recurring = true, month = 12),
+        )
+        val flows = charged + flow(day = 3, amount = 100.0, month = 12) +
+            flow(day = 28, amount = 50.0, income = true, month = 12)
+
+        // when
+        val known = knownMonths(mapOf(december to -1_200.0), flows, listOf(december to days), charged)
+
+        // then
+        known shouldBe mapOf(december to KnownMonth(cash = -1_200.0, income = 50.0, everyday = 1_000.0, card = 900.0))
+    }
+
+    @Test
+    fun `what's known of a month ahead counts once, as what it is`() {
+        // given the median month's 720 of everyday spending, 300 of it on cards; and known for December, 1,200
+        // charged on the card, 100 bought otherwise, 300 back and a bill of 250 paid by card
+        val past = Past.map { it.copy(card = 300.0) }
+        val known = mapOf(
+            YearMonth.of(2026, 12) to
+                KnownMonth(cash = -1_200.0 - 100.0 + 300.0 - 250.0, income = 300.0, everyday = 1_300.0, card = 1_200.0),
+        )
+
+        // when
+        val months = usualMonths(past, YearMonths, Planned, incomeRepeats = false, known = known).shouldNotBeNull()
+
+        // then: the card's 1,200 and the 420 usually spent otherwise; the usual pay; the bill as planned
+        months.first().everyday shouldBe 1_620.0
+        months.first().card shouldBe 1_200.0
+        months.first().moneyIn shouldBe 1_980.0
+        months.first().planned shouldBe 760.0 + 250.0
+        // and the months after as usual
+        months.drop(1) shouldBe usualMonths(past, YearMonths, Planned, incomeRepeats = false).shouldNotBeNull().drop(1)
+        // with the pay planned, the money back comes on top of it
+        usualMonths(past, YearMonths, PlannedPay, incomeRepeats = true, known = known).shouldNotBeNull()
+            .first().moneyIn shouldBe 3_960.0 + 300.0
+    }
+
+    @Test
+    fun `a month ahead's totals are what's known of it and the usual beyond it`() {
+        // given December with 1,200 charged on the card and a bill of 250 paid by card; January with 3,000 of pay
+        // entered ahead and 500 moved into the wallet
+        val known = mapOf(
+            YearMonth.of(2026, 12) to KnownMonth(cash = -1_450.0, income = 0.0, everyday = 1_200.0, card = 1_200.0),
+            YearMonth.of(2027, 1) to KnownMonth(cash = 3_500.0, income = 3_000.0, everyday = 0.0, card = 0.0),
+        )
+
+        // when
+        val months = usualMonths(Past, YearMonths, Planned, incomeRepeats = false, known = known).shouldNotBeNull()
+
+        // then: December spends 1,450 known, and the usual 760 planned and 720 everyday
+        val (december, january) = months
+        listOf(december.knownSpending, december.usualPlanned, december.usualEveryday) shouldBe
+            listOf(1_450.0, 760.0, 720.0)
+        december.known shouldBe known.getValue(YearMonth.of(2026, 12))
+        // January gets the 3,500 known, nothing usual on top of it
+        listOf(january.knownMoneyIn, january.usualIncome, january.usualPlannedIncome) shouldBe listOf(3_500.0, 0.0, 0.0)
+        // and each month's parts add up to its totals
+        months.forEach {
+            it.usualPlanned + it.usualEveryday + it.knownSpending shouldBe it.spending
+            it.usualIncome + it.usualPlannedIncome + it.knownMoneyIn shouldBe it.moneyIn
+        }
+    }
+
+    @Test
+    fun `with nothing known, a month's usual parts are its totals`() {
+        // when
+        val months = usualMonths(Past, YearMonths, PlannedPay, incomeRepeats = true).shouldNotBeNull()
+
+        // then
+        months.forEach {
+            listOf(it.usualPlanned, it.usualEveryday, it.usualIncome, it.usualPlannedIncome) shouldBe
+                listOf(it.planned, it.everyday, it.income, it.plannedIncome)
+            listOf(it.knownSpending, it.knownMoneyIn) shouldBe listOf(0.0, 0.0)
+            it.known shouldBe KnownMonth.None
+        }
+    }
+
+    @Test
     fun `with an income repeating among the planned payments, only what's planned comes in`() {
         // given the pay planned, a thirteenth in December, the past's pay having been entered by hand
         val usual = usualMonths(Past, YearMonths, PlannedPay, incomeRepeats = true).shouldNotBeNull()
@@ -98,6 +197,30 @@ class MonthsTest {
             (1_980.0 - 420.0 - 600.0 plusOrMinus Cent)
         restOfMonth(november, incomeSoFar = 1_980.0, everydaySoFar = 300.0) shouldBe (-420.0 - 600.0 plusOrMinus Cent)
         restOfMonth(november, incomeSoFar = 1_980.0, everydaySoFar = 900.0) shouldBe (-600.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `the rest of the month counts what cards charge against what cards usually charge`() {
+        // given November as the past has it, 300 of its everyday spending on cards; its pay come, 100 spent otherwise
+        val november =
+            UsualMonth(YearMonth.of(2026, 11), 1_980.0, 0.0, planned = 600.0, everyday = 720.0, card = 300.0)
+        fun rest(known: KnownMonth) = restOfMonth(november, incomeSoFar = 1_980.0, everydaySoFar = 100.0, known = known)
+        fun charged(amount: Double) = KnownMonth(cash = -amount, income = 0.0, everyday = amount, card = amount)
+
+        // then: 300 to come on the card and 320 otherwise; with 200 known on the card, 100 more of it; with
+        // 600, none, the other 320 still to come
+        rest(KnownMonth.None) shouldBe (-300.0 - 320.0 - 600.0 plusOrMinus Cent)
+        rest(charged(200.0)) shouldBe (-100.0 - 320.0 - 600.0 plusOrMinus Cent)
+        rest(charged(600.0)) shouldBe (-320.0 - 600.0 plusOrMinus Cent)
+        // charged so far, the card's usual is spent; and money in known ahead counts as come
+        restOfMonth(november, incomeSoFar = 1_980.0, everydaySoFar = 400.0, cardSoFar = 300.0) shouldBe
+            (-320.0 - 600.0 plusOrMinus Cent)
+        restOfMonth(
+            november,
+            incomeSoFar = 0.0,
+            everydaySoFar = 100.0,
+            known = KnownMonth(cash = 1_980.0, income = 1_980.0, everyday = 0.0, card = 0.0),
+        ) shouldBe (-300.0 - 320.0 - 600.0 plusOrMinus Cent)
     }
 
     @Test

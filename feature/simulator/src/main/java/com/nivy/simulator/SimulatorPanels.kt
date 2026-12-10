@@ -407,9 +407,9 @@ internal fun FinancingTiles(
 
 /** The note under the simulator's page, a definition a line, 4 dp apart: the [footnoteLines]. */
 @Composable
-internal fun Footnote(incomeRepeats: Boolean) {
+internal fun Footnote(incomeRepeats: Boolean, datedAhead: Boolean) {
     Column(Modifier.padding(horizontal = 24.dp)) {
-        footnoteLines(incomeRepeats).forEachIndexed { index, line ->
+        footnoteLines(incomeRepeats, datedAhead).forEachIndexed { index, line ->
             if (index > 0) Spacer(Modifier.height(4.dp))
             Text(text = line, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
         }
@@ -418,16 +418,19 @@ internal fun Footnote(incomeRepeats: Boolean) {
 
 /**
  * Where the simulator's numbers come from, the money in only what's planned when an income repeats
- * among the planned payments, [incomeRepeats], and the spending; then what the pressure's levels
- * mean, here as beside the money pressure's headline they would need a line of their own.
+ * among the planned payments, [incomeRepeats], and the spending, card purchases charged later in it
+ * when anything paid is dated ahead, [datedAhead]; then what the pressure's levels mean, here as
+ * beside the money pressure's headline they would need a line of their own.
  */
 @Composable
 @ReadOnlyComposable
-internal fun footnoteLines(incomeRepeats: Boolean): List<String> = listOf(
+internal fun footnoteLines(incomeRepeats: Boolean, datedAhead: Boolean = false): List<String> = listOf(
     stringResource(
         if (incomeRepeats) R.string.simulator_footnote_money_in else R.string.simulator_footnote_money_in_median
     ),
-    stringResource(R.string.simulator_footnote_spending),
+    stringResource(
+        if (datedAhead) R.string.simulator_footnote_spending_charged else R.string.simulator_footnote_spending
+    ),
     stringResource(R.string.simulator_footnote_pressure, sharePercent(LowShare), sharePercent(1.0)),
 )
 
