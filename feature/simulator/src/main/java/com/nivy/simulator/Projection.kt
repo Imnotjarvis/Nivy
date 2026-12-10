@@ -6,7 +6,6 @@ import com.nivy.data.model.SimulationItemKind
 import com.nivy.simulator.usecase.MonthsAhead
 import com.nivy.wallet.domain.pure.simulator.Financing
 import com.nivy.wallet.domain.pure.simulator.MostMonths
-import com.nivy.wallet.domain.pure.simulator.RunLows
 import com.nivy.wallet.domain.pure.simulator.SavingsAhead
 import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.WhatIf
@@ -33,7 +32,7 @@ data class PlanItem(val item: SimulationItem, val whatIf: WhatIf?)
 
 /**
  * The simulation over the [range] it was worked out over: each month ahead with what it adds,
- * [most] months, the savings, and the one-off expense whose cost they explore, if there's one.
+ * [most] months, and the savings, with the runs they're drawn from.
  */
 @Immutable
 data class Projection(
@@ -41,12 +40,7 @@ data class Projection(
     val months: ImmutableList<SimulatedMonth>,
     val most: MostMonths,
     val savings: SavingsAhead,
-    val oneOff: OneOff?,
 )
-
-/** A one-off expense, [once], in the month ahead at index [month], and the savings' runs' [lows] around it. */
-@Immutable
-data class OneOff(val once: WhatIf.Once, val month: Int, val lows: RunLows)
 
 /** What [kind] spends or brings in, its amounts multiplied by [factor] into the base currency. */
 fun whatIf(kind: SimulationItemKind, factor: Double): WhatIf = when (kind) {
@@ -74,21 +68,12 @@ fun financing(kind: SimulationItemKind.Financing, factor: Double): Financing = F
 
 /**
  * The [range]'s months of [ahead], with what [plan] spends and brings in, and the savings over
- * them, drawn with [random], with their lows around the largest one-off expense within the range;
- * null without months ahead, with too little of the past.
+ * them, drawn with [random], their runs kept to work out how much an expense can cost; null without
+ * months ahead, with too little of the past.
  */
 fun project(ahead: MonthsAhead, plan: List<WhatIf>, range: SimulatorRange, random: Random): Projection? {
     val months = simulate(ahead.months?.take(range.months) ?: return null, plan)
     val most = mostMonths(months)
-    val explored = plan.filterIsInstance<WhatIf.Once>()
-        .filter { !it.income }
-        .mapNotNull { once -> months.indexOfFirst { it.month == once.month }.takeIf { it >= 0 }?.let { once to it } }
-        .maxByOrNull { (once, _) -> once.amount }
-    val savings = savingsAhead(ahead.start, months, ahead.past, random, explored?.second)
-    val oneOff = explored?.let { (once, month) -> savings?.lows?.let { OneOff(once, month, it) } }
-    return if (most != null && savings != null) {
-        Projection(range, months.toImmutableList(), most, savings, oneOff)
-    } else {
-        null
-    }
+    val savings = savingsAhead(ahead.start, months, ahead.past, random, keepRuns = true)
+    return if (most != null && savings != null) Projection(range, months.toImmutableList(), most, savings) else null
 }

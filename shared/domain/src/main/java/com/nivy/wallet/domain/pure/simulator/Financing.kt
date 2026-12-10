@@ -1,5 +1,6 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.round
 
@@ -50,6 +51,23 @@ data class Financing(
             flows = (1..payments).map { it to monthly } +
                 listOfNotNull((payments + 1 to finalPayment).takeIf { finalPayment > 0 }),
         )
+
+    /**
+     * The largest price, in whole cents, at which what leaves each month ([monthly]) is [most] at
+     * most, a finite amount, the rest of the loan as it is: worked back from the payment, then
+     * stepped to the cent. Null when even a price of the down payment leaves more.
+     */
+    fun largestPriceFor(most: Double): Double? {
+        if (copy(price = downPayment).monthly > most) return null
+        require(most.isFinite()) { "No largest price for $most a month" }
+        // A payment rounds to the cents of [most] up to half a cent over them.
+        val payment = floor(most * CentsPerUnit) / CentsPerUnit - paymentCost + HalfCent
+        val owed = owedFor(payment, payments, rate / MonthsPerYear, finalPayment)
+        var cents = floor((downPayment + owed).coerceAtLeast(downPayment) * CentsPerUnit).toLong()
+        while (copy(price = cents.toDouble() / CentsPerUnit).monthly > most) cents--
+        while (copy(price = (cents + 1).toDouble() / CentsPerUnit).monthly <= most) cents++
+        return (cents.toDouble() / CentsPerUnit).coerceAtLeast(downPayment)
+    }
 }
 
 /**
@@ -93,6 +111,14 @@ private fun levelPayment(owed: Double, payments: Int, monthly: Double, finalPaym
     if (monthly == 0.0) return (owed - finalPayment) / payments
     val left = owed - finalPayment * (1 + monthly).pow(-(payments + 1))
     return left * monthly / (1 - (1 + monthly).pow(-payments))
+}
+
+// What a level [payment] pays back in [payments] months at [monthly] a month on what's still owed,
+// with [finalPayment] a month after the last: the other way round from levelPayment.
+private fun owedFor(payment: Double, payments: Int, monthly: Double, finalPayment: Double): Double {
+    if (monthly == 0.0) return payment * payments + finalPayment
+    val left = payment * (1 - (1 + monthly).pow(-payments)) / monthly
+    return left + finalPayment * (1 + monthly).pow(-(payments + 1))
 }
 
 private fun cents(amount: Double): Double = round(amount * CentsPerUnit) / CentsPerUnit

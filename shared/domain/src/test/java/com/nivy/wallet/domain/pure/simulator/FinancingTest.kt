@@ -2,6 +2,8 @@ package com.nivy.wallet.domain.pure.simulator
 
 import com.nivy.wallet.domain.pure.simulator.SimulatorSample.Car
 import io.kotest.matchers.doubles.plusOrMinus
+import io.kotest.matchers.doubles.shouldBeGreaterThan
+import io.kotest.matchers.doubles.shouldBeLessThanOrEqual
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -66,6 +68,38 @@ class FinancingTest {
         phone.interest shouldBe (0.0 plusOrMinus Cent)
         phone.effectiveRate.shouldNotBeNull() shouldBe (0.027522 plusOrMinus Rate)
         phone.copy(paymentCost = 0.0).effectiveRate.shouldNotBeNull() shouldBe (0.0 plusOrMinus Rate)
+    }
+
+    @Test
+    fun `the largest price whose monthly payment fits is found to the cent`() {
+        // given the car, with a final payment, and at no interest without costs
+        val loans = listOf(
+            Car,
+            Car.copy(payments = 35, finalPayment = 6_500.0),
+            Car.copy(rate = 0.0, paymentCost = 0.0),
+        )
+
+        loans.forEach { loan ->
+            listOf(loan.monthly, loan.monthly + 0.004, 513.57, 1_000.009).forEach { most ->
+                // when
+                val price = loan.largestPriceFor(most).shouldNotBeNull()
+
+                // then it fits, a cent more doesn't, and it's in whole cents
+                loan.copy(price = price).monthly shouldBeLessThanOrEqual most
+                loan.copy(price = price + 0.01).monthly shouldBeGreaterThan most
+                price * 100 shouldBe (Math.rint(price * 100) plusOrMinus 1e-6)
+            }
+        }
+        // 31,000 is 513.57 a month
+        Car.copy(price = 31_000.0).monthly shouldBe 513.57
+    }
+
+    @Test
+    fun `no price fits a monthly payment under what leaves at the down payment's`() {
+        // At its down payment nothing's borrowed: what leaves each month is the payment's cost, 3.50,
+        // and up to 25 cents more borrowed still rounds to no payment
+        Car.largestPriceFor(3.49).shouldBeNull()
+        Car.largestPriceFor(3.5) shouldBe (4_900.25 plusOrMinus Cent)
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.item.ItemType
 import com.nivy.simulator.item.preview
+import com.nivy.wallet.domain.pure.forecast.ForecastRuns
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.domain.pure.simulator.savingsAhead
@@ -62,45 +63,19 @@ class ProjectionTest {
     }
 
     @Test
-    fun `the expense explored is the largest one-off expense switched on within the range`() {
-        // given a laptop in June 2027, a phone before it, and larger amounts that don't count
-        val laptop = WhatIf.Once(1_400.0, YearMonth.of(2027, 6))
-        val plan = listOf(
-            WhatIf.Once(400.0, YearMonth.of(2027, 3)),
-            laptop,
-            WhatIf.Once(5_000.0, YearMonth.of(2027, 4), income = true),
-            WhatIf.Once(9_000.0, YearMonth.of(2027, 12)),
-            WhatIf.Repeating(3_000.0, 12, YearMonth.of(2027, 2)),
-            whatIf(SimulatorSample.Loan, factor = 1.0),
-        )
+    fun `a projection keeps the savings' runs, the bands as they are without them`() {
+        // given the first car
+        val plan = plans.mapNotNull { it.whatIf }
 
         // when
         val projection = project(SimulatorSample.Ahead, plan, SimulatorRange.OneYear, Random(1)).shouldNotBeNull()
 
-        // then June 2027 is the seventh month from December 2026, its lows those of the savings' runs
-        val oneOff = projection.oneOff.shouldNotBeNull()
-        oneOff.once shouldBe laptop
-        oneOff.month shouldBe 6
+        // then the runs the bands come from, drawn once
         val ahead = SimulatorSample.Ahead
-        oneOff.lows shouldBe savingsAhead(ahead.start, projection.months, ahead.past, Random(1), expense = 6)?.lows
-        projection.savings.copy(lows = null) shouldBe
+        projection.savings.runs.shouldNotBeNull().ends.size shouldBe ForecastRuns
+        projection.savings shouldBe savingsAhead(ahead.start, projection.months, ahead.past, Random(1), keepRuns = true)
+        projection.savings.copy(runs = null) shouldBe
             savingsAhead(ahead.start, projection.months, ahead.past, Random(1))
-    }
-
-    @Test
-    fun `no expense to explore without a one-off expense switched on within the range`() {
-        // an income, an expense after the range, a repeating one and a financed one
-        val plan = listOf(
-            WhatIf.Once(5_000.0, YearMonth.of(2027, 4), income = true),
-            WhatIf.Once(9_000.0, YearMonth.of(2027, 12)),
-            WhatIf.Repeating(3_000.0, 12, YearMonth.of(2027, 2)),
-            whatIf(SimulatorSample.Loan, factor = 1.0),
-        )
-
-        project(SimulatorSample.Ahead, plan, SimulatorRange.OneYear, Random(1))?.oneOff.shouldBeNull()
-        // The first car's tyres are switched off.
-        project(SimulatorSample.Ahead, plans.mapNotNull { it.whatIf }, SimulatorRange.OneYear, Random(1))
-            ?.oneOff.shouldBeNull()
     }
 
     @Test
