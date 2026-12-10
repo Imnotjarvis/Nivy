@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.component.transaction
 
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,9 +42,9 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
 
 /**
- * A transaction in one row, like the compact account and category cards: its category's icon,
- * its title over its account, and the signed amount in income's green or expenses' red. Its tags
- * and description stay on the full card. One left out of the statistics says so after its account.
+ * A transaction in one row, on the full card's grey: its category's icon, its title over its
+ * account, and the signed amount in income's green or expenses' red. Its tags and description stay
+ * on the full card. One left out of the statistics says so after its account.
  */
 @Composable
 fun CompactTransactionRow(
@@ -58,8 +57,7 @@ fun CompactTransactionRow(
     val category = category(transaction.category?.value, baseData.categories)
     val account = account(transaction.getFromAccount().value, baseData.accounts)
     val toAccount = (transaction as? Transfer)?.let { account(it.toAccount.value, baseData.accounts) }
-    val page = MaterialTheme.colorScheme.background
-    val outline = MaterialTheme.colorScheme.surfaceVariant
+    val panel = MaterialTheme.colorScheme.surfaceVariant
 
     Row(
         modifier = modifier
@@ -67,7 +65,7 @@ fun CompactTransactionRow(
             .padding(horizontal = 16.dp)
             .padding(top = 8.dp)
             .clip(MaterialTheme.shapes.medium)
-            .border(2.dp, outline, MaterialTheme.shapes.medium)
+            .background(panel, MaterialTheme.shapes.medium)
             .clickable {
                 // Like the full card: a transaction of a deleted account doesn't open.
                 if (account != null) onClick(transaction)
@@ -77,8 +75,9 @@ fun CompactTransactionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // A light tint of the category's color, its icon in a deeper shade of it.
-        val tinted = category?.let { categoryColor(it.color.value).tinted(page) }
-        val iconBackground = tinted?.fill ?: outline
+        val tinted = category?.let { categoryColor(it.color.value).tinted(panel) }
+        // Without one, the page's color, as the full card's buttons have on its grey.
+        val iconBackground = tinted?.fill ?: MaterialTheme.colorScheme.surface
         Box(
             modifier = Modifier
                 .size(40.dp)
@@ -136,8 +135,8 @@ fun CompactTransactionRow(
             text = amountPrefix(type) + amountAndCode(value.amount.value, value.asset.code),
             style = MaterialTheme.typography.numberBodyLarge.copy(
                 color = when (type) {
-                    TransactionType.INCOME -> incomeGreen(page)
-                    TransactionType.EXPENSE -> expenseRed(page)
+                    TransactionType.INCOME -> incomeGreen(panel)
+                    TransactionType.EXPENSE -> expenseRed(panel)
                     TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
                 },
                 fontWeight = FontWeight.Bold,
