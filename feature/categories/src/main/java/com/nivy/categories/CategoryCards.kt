@@ -1,23 +1,16 @@
 package com.nivy.categories
 
 import com.nivy.design.system.colors.headerTintOver
-import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import com.nivy.design.utils.outlineBehind
-import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,12 +19,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.wallet.utils.balancePrefix
-import com.nivy.wallet.utils.compactBalancePrefix
-import com.nivy.wallet.utils.format
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
@@ -41,9 +31,12 @@ import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.expenseRed
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.typography.numberTitleLarge
 
+/**
+ * A category as a card, as an account is on the Accounts tab: its header in a tint of its color,
+ * with its name and this month's balance; then, unless [compactModeEnabled], this month's income
+ * and expenses, in the order an account has them.
+ */
 @Composable
 internal fun CategoryCard(
     currency: String,
@@ -51,25 +44,7 @@ internal fun CategoryCard(
     compactModeEnabled: Boolean,
     onClick: () -> Unit
 ) {
-    if (!compactModeEnabled) {
-        Spacer(Modifier.height(16.dp))
-        DefaultCategoryCard(onClick, categoryData, currency)
-    } else {
-        Spacer(Modifier.height(8.dp))
-        CompactCategoryCard(
-            categoryData = categoryData,
-            currency = currency,
-            onClick = onClick
-        )
-    }
-}
-
-@Composable
-private fun DefaultCategoryCard(
-    onClick: () -> Unit,
-    categoryData: CategoryData,
-    currency: String
-) {
+    Spacer(Modifier.height(16.dp))
     Column(
         modifier = Modifier
             .padding(horizontal = 16.dp)
@@ -89,114 +64,21 @@ private fun DefaultCategoryCard(
             )
         )
 
-        Spacer(Modifier.height(12.dp))
+        if (!compactModeEnabled) {
+            Spacer(Modifier.height(12.dp))
 
-        // Emitting content
-        TwoAmountsRow(
-            startLabel = stringResource(R.string.month_expenses),
-            startAmount = categoryData.monthlyExpenses,
-            endLabel = stringResource(R.string.month_income),
-            endAmount = categoryData.monthlyIncome,
-            currency = currency,
-            // Green and red as on Home's cards, also in minimal colors.
-            startColor = expenseRed(MaterialTheme.colorScheme.surface),
-            endColor = incomeGreen(MaterialTheme.colorScheme.surface),
-        )
+            TwoAmountsRow(
+                startLabel = stringResource(R.string.month_income),
+                startAmount = categoryData.monthlyIncome,
+                endLabel = stringResource(R.string.month_expenses),
+                endAmount = categoryData.monthlyExpenses,
+                currency = currency,
+                // Green and red as on Home's cards, also in minimal colors.
+                startColor = incomeGreen(MaterialTheme.colorScheme.surface),
+                endColor = expenseRed(MaterialTheme.colorScheme.surface),
+            )
 
-        Spacer(Modifier.height(12.dp))
-    }
-}
-
-@Composable
-private fun CompactCategoryCard(
-    categoryData: CategoryData,
-    currency: String,
-    onClick: () -> Unit
-) {
-    val category = categoryData.category
-    // A light tint of the category's color, its icon in a deeper shade of it.
-    val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
-    val balancePrefixValue = compactBalancePrefix(
-        income = categoryData.monthlyIncome,
-        expenses = categoryData.monthlyExpenses
-    )
-
-    Box(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-            .clickable(
-                onClick = onClick
-            ),
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(all = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(PillShape)
-                    .background(tinted.fill),
-                contentAlignment = Alignment.Center,
-            ) {
-                ItemIconSDefaultIcon(
-                    iconName = category.icon?.id,
-                    defaultIcon = R.drawable.ic_custom_account_s,
-                    tint = tinted.content
-                )
-            }
-
-            Row(
-                modifier =
-                Modifier
-                    .padding(horizontal = 8.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // A long name gives way to the amount: one line, cut with an ellipsis.
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = category.name.value,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // Format the monthly balance according to the currency format and remove
-                    // any '+' or '-' signs that might be included from the prefix to ensure
-                    // a clean and consistent representation.
-                    val currencyFormatted =
-                        categoryData.monthlyBalance.format(currency).replace(Regex("[+-]"), "")
-
-                    Text(
-                        text = "$balancePrefixValue$currencyFormatted",
-                        style = MaterialTheme.typography.numberTitleLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = currency,
-                        style = MaterialTheme.typography.numberBodyLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium
-                        )
-                    )
-                }
-            }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }

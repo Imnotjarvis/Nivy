@@ -23,18 +23,19 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
- * "Left out", on a compact row's second line: a small grey pill as tall as its text, for a
- * transaction left out of the statistics.
+ * "Left out", on a compact row's second line: a small pill as tall as its text, in the neutral
+ * grey tint of the full card's chip, for a transaction left out of the statistics.
  */
 @Composable
 internal fun LeftOutPill(modifier: Modifier = Modifier) {
+    val fill = Gray.tintOver(MaterialTheme.colorScheme.surfaceVariant)
     Text(
         modifier = modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .background(fill, PillShape)
             .padding(horizontal = 8.dp),
         text = stringResource(R.string.left_out),
         style = MaterialTheme.typography.labelMedium.copy(
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Gray.onTint(fill),
             fontWeight = FontWeight.Bold,
         ),
         maxLines = 1,
