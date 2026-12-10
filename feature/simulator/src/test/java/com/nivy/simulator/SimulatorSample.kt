@@ -115,7 +115,10 @@ internal object SimulatorSample {
         SimulationItemKind.Once(PositiveDouble.unsafe(1_400.0), YearMonth.of(2027, 3), income = false),
     )
 
-    /** The page over [range], with [items], the month by month panel on [selected] or the busiest. */
+    /**
+     * The page over [range], with [items], the month by month panel on [selected] or the busiest,
+     * and how much the expense [explored], or the costliest, can cost at the [floor].
+     */
     fun state(
         range: SimulatorRange = SimulatorRange.OneYear,
         items: List<SimulationItem> = Items,
@@ -127,8 +130,13 @@ internal object SimulatorSample {
         naming: Naming? = null,
         plan: PlanSheet? = null,
         floor: Double = 0.0,
+        explored: SimulationItemId? = null,
     ): SimulatorState {
         val plans = items.map { PlanItem(it, if (it.on) whatIf(it.kind, 1.0) else null) }
+
+        // Each range's projection as the view model draws it, with the day's draws.
+        fun projectionOf(over: SimulatorRange) = project(ahead, plans.mapNotNull { it.whatIf }, over, Random(Seed))
+        val projection = projectionOf(range)
         return SimulatorState(
             currency = "EUR",
             simulations = if (simulation == null) persistentListOf() else persistentListOf(Car, Holiday),
@@ -136,7 +144,7 @@ internal object SimulatorSample {
             items = plans.toImmutableList(),
             range = range,
             ahead = ahead,
-            projection = project(ahead, plans.mapNotNull { it.whatIf }, range, Random(Seed)),
+            projection = projection,
             selectedMonth = selected,
             sheet = sheet,
             naming = naming,
@@ -145,6 +153,7 @@ internal object SimulatorSample {
             plan = plan,
             floor = floor,
             settingFloor = false,
+            room = projection?.let { itemRoom(plans, ahead, range, explored, floor, ::projectionOf) },
         )
     }
 

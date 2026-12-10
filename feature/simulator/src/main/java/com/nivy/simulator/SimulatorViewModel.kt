@@ -39,6 +39,7 @@ import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
+import com.nivy.wallet.domain.pure.simulator.WhatIf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -55,9 +56,10 @@ import kotlin.random.Random
  * The simulator's page: the [simulation] shown among the [simulations], its [items], and once
  * [ahead] is read, the [projection] over the [range]. [selectedMonth] is the month the month by
  * month panel details, of the projection's months; null for the one under the most pressure.
- * [floor] is the lowest the savings may go with the one-off expense the projection explores, nothing
- * at first and kept while the page is. [sheet], [naming], [deleting], [choosing], [plan] and
- * [settingFloor], the floor's amount pad, are the dialogs open.
+ * [floor] is the lowest the savings may go with the expense the panel "How much it can cost"
+ * explores, nothing at first and kept while the page is; [room] is that panel's figures, worked out
+ * at a floor. [sheet], [naming], [deleting], [choosing], [plan] and [settingFloor], the floor's
+ * amount pad, are the dialogs open.
  */
 @Immutable
 data class SimulatorState(
@@ -76,6 +78,7 @@ data class SimulatorState(
     val plan: PlanSheet?,
     val floor: Double,
     val settingFloor: Boolean,
+    val room: ItemRoom?,
 )
 
 /** The name dialog: a new simulation's, or the [simulation] renamed. */
@@ -109,7 +112,8 @@ sealed interface SimulatorEvent {
     data class CreateAccount(val data: CreateAccountData) : SimulatorEvent
     data object ConfirmPlan : SimulatorEvent
 
-    // The floor the savings may go down to with a one-off expense: its pad, and what it's set to.
+    // How much an expense can cost: the one explored, the floor's pad, and what the floor is set to.
+    data class Explore(val item: SimulationItemId) : SimulatorEvent
     data object OpenFloor : SimulatorEvent
     data class SetFloor(val amount: Double) : SimulatorEvent
 
@@ -120,7 +124,8 @@ sealed interface SimulatorEvent {
 /**
  * The simulator: the simulation asked for, or the first, laid on the months ahead. A change to
  * its items is saved at once, and the months worked out again with it. Added as planned payments,
- * the months are read again, those payments now planned.
+ * the months are read again, those payments now planned. How much an expense can cost is worked out
+ * with the months, and again for another expense or floor, off the main thread.
  */
 @Stable
 @HiltViewModel
@@ -153,6 +158,13 @@ class SimulatorViewModel @Inject constructor(
     private var plan by mutableStateOf<PlanSheet?>(null)
     private var floor by mutableDoubleStateOf(0.0)
     private var settingFloor by mutableStateOf(false)
+    private var room by mutableStateOf<ItemRoom?>(null)
+
+    // The expense the panel "How much it can cost" was asked to explore, while the page is.
+    private var exploring: SimulationItemId? = null
+
+    // The projections drawn for the plan, by range: the one shown, and those an expense is judged over.
+    private var drawn: Drawn? = null
 
     // What one of the shown simulation's currency is in the base currency; null without a rate.
     private var factor: Double? = 1.0
@@ -176,6 +188,7 @@ class SimulatorViewModel @Inject constructor(
         plan = plan,
         floor = floor,
         settingFloor = settingFloor,
+        room = room,
     )
 
     fun start(screen: SimulatorScreen) {
@@ -220,8 +233,15 @@ class SimulatorViewModel @Inject constructor(
             is SimulatorEvent.PlanAccount -> viewModelScope.launch { openPlan(event.account) }
             is SimulatorEvent.CreateAccount -> createAccount(event.data)
             SimulatorEvent.ConfirmPlan -> confirmPlan()
+            is SimulatorEvent.Explore -> {
+                exploring = event.item
+                project()
+            }
             SimulatorEvent.OpenFloor -> settingFloor = true
-            is SimulatorEvent.SetFloor -> floor = event.amount
+            is SimulatorEvent.SetFloor -> {
+                floor = event.amount
+                project()
+            }
             SimulatorEvent.Dismiss -> {
                 sheet = null
                 naming = null
@@ -307,17 +327,32 @@ class SimulatorViewModel @Inject constructor(
         }
     }
 
-    // A newer projection replaces one still being worked out.
+    // Works out the projection over the range and how much the expense explored can cost with it, at
+    // the floor: a newer change replaces work still under way. A projection drawn before for the same
+    // plan, months and day is taken again, so another floor or expense only works out the figures.
     private fun project() {
         val ahead = ahead ?: return
+        val items = items
         val plan = items.mapNotNull { it.whatIf }
         val range = range
+        val chosen = exploring
+        val floor = floor
+        // The same draws all day, so the savings' range holds still while the day's data does.
+        val seed = timeProvider.localDateNow().toEpochDay()
+        val known = drawn?.takeIf { it.ahead == ahead && it.plan == plan && it.seed == seed }?.projections
         projectJob?.cancel()
         projectJob = viewModelScope.launch {
-            // The same draws all day, so the savings' range holds still while the day's data does.
-            val random = Random(timeProvider.localDateNow().toEpochDay())
-            val projected = withContext(dispatchers.default) { project(ahead, plan, range, random) }
+            val projections = known.orEmpty().toMutableMap()
+            val (projected, explored) = withContext(dispatchers.default) {
+                val projectionOf = { over: SimulatorRange ->
+                    projections.getOrPut(over) { project(ahead, plan, over, Random(seed)) }
+                }
+                val shown = projectionOf(range)
+                shown to shown?.let { itemRoom(items, ahead, range, chosen, floor, projectionOf) }
+            }
+            drawn = Drawn(ahead, plan, seed, projections)
             projection = projected
+            room = explored
             selectedMonth = selectedMonth?.takeIf { projected != null && it in projected.months.indices }
         }
     }
@@ -392,3 +427,11 @@ class SimulatorViewModel @Inject constructor(
 
     private fun nextItemOrder(): Double = (items.maxOfOrNull { it.item.orderNum } ?: -1.0) + 1
 }
+
+// The projections drawn for [plan] on the months [ahead] with the day's [seed], by range.
+private class Drawn(
+    val ahead: MonthsAhead,
+    val plan: List<WhatIf>,
+    val seed: Long,
+    val projections: Map<SimulatorRange, Projection?>,
+)

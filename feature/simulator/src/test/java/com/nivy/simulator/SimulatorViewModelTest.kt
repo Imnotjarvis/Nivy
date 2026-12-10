@@ -1,6 +1,7 @@
 package com.nivy.simulator
 
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -32,9 +33,11 @@ import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Test
 import java.time.YearMonth
 import java.util.UUID
+import kotlin.coroutines.CoroutineContext
 
 class SimulatorViewModelTest {
     private val simulations = mutableListOf(SimulatorSample.Car)
@@ -64,7 +67,9 @@ class SimulatorViewModelTest {
             coEvery { deleteItemById(any()) } answers { items.removeAll { it.id.value == uuid(firstArg()) } }
     }
 
-    private val viewModel = SimulatorViewModel(
+    private val viewModel = viewModel(TestDispatchersProvider)
+
+    private fun viewModel(dispatchers: DispatchersProvider) = SimulatorViewModel(
         simulatorUseCase = simulatorUseCase,
         addAsPlannedPayments = AddAsPlannedPaymentsUseCase(
             plannedPaymentRuleRepository = rules,
@@ -88,10 +93,11 @@ class SimulatorViewModelTest {
         timeProvider = SimulatorSample.November9,
         userWrites = UserWrites(mockk(relaxed = true)),
         toaster = mockk(relaxed = true),
-        dispatchers = TestDispatchersProvider,
+        dispatchers = dispatchers,
     )
 
     private val loan = SimulatorSample.Items.first()
+    private val fuel = SimulatorSample.Items[2]
 
     @Test
     fun `the first simulation at first, laid on a year ahead`() = test {
@@ -124,6 +130,89 @@ class SimulatorViewModelTest {
             settingFloor shouldBe false
             floor shouldBe 3_000.0
         }
+
+    @Test
+    fun `at first the costliest expense is explored, the loan over five years, among those switched on`() = test {
+        val room = room.shouldNotBeNull()
+        room.items.map { it.item } shouldBe SimulatorSample.Items.take(3)
+        room.explored.item shouldBe loan
+        room.explored.range shouldBe SimulatorRange.FiveYears
+        room.floor shouldBe 0.0
+        room.under.largest(share = 0.1) shouldBe 34_500.0
+    }
+
+    @Test
+    fun `an item chosen is explored over its range, at the floor`() =
+        test(SimulatorEvent.SetFloor(3_000.0), SimulatorEvent.Explore(fuel.id)) {
+            val room = room.shouldNotBeNull()
+            room.explored.item shouldBe fuel
+            room.explored.range shouldBe SimulatorRange.OneYear
+            room.floor shouldBe 3_000.0
+            room.under.largest(share = 0.1) shouldBe 485.0
+        }
+
+    @Test
+    fun `a new floor works the figures out again`() = test(SimulatorEvent.SetFloor(3_000.0)) {
+        room?.floor shouldBe 3_000.0
+        room?.under?.largest(share = 0.1) shouldBe 31_000.0
+    }
+
+    @Test
+    fun `the item chosen stays while the page does, another range too`() =
+        test(SimulatorEvent.Explore(fuel.id), SimulatorEvent.SelectRange(SimulatorRange.FiveYears)) {
+            room?.explored?.item shouldBe fuel
+            room?.explored?.range shouldBe SimulatorRange.FiveYears
+        }
+
+    @Test
+    fun `the item chosen switched off, the costliest is explored`() =
+        test(SimulatorEvent.Explore(fuel.id), SimulatorEvent.SwitchItem(fuel.id, on = false)) {
+            room?.explored?.item shouldBe loan
+            room?.items?.map { it.item } shouldBe SimulatorSample.Items.take(2)
+        }
+
+    @Test
+    fun `the item chosen switched on again is explored again`() =
+        test(
+            SimulatorEvent.Explore(fuel.id),
+            SimulatorEvent.SwitchItem(fuel.id, on = false),
+            SimulatorEvent.SwitchItem(fuel.id, on = true),
+        ) {
+            room?.explored?.item?.id shouldBe fuel.id
+        }
+
+    @Test
+    fun `the item chosen deleted, the costliest is explored`() =
+        test(SimulatorEvent.Explore(fuel.id), SimulatorEvent.EditItem(fuel.id), SimulatorEvent.DeleteItem) {
+            room?.explored?.item shouldBe loan
+        }
+
+    @Test
+    fun `the figures are worked out off the main thread, a new floor's too`() {
+        // given a page whose work off the main thread waits until it's let through
+        val held = HeldDispatcher()
+        val viewModel = viewModel(object : DispatchersProvider by TestDispatchersProvider {
+            override val default: CoroutineContext = held
+        })
+
+        // when the floor is set once the first figures are worked out
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                viewModel.start(SimulatorScreen())
+                held.letThrough()
+                viewModel.onEvent(SimulatorEvent.SetFloor(3_000.0))
+            },
+        ) {
+            // then the floor shows at once, the figures still the floor's before
+            floor shouldBe 3_000.0
+            room?.floor shouldBe 0.0
+        }
+        // and once the work is let through, the new floor's
+        runComposeTest(present = { viewModel.uiState() }, actions = { held.letThrough() }) {
+            room?.floor shouldBe 3_000.0
+        }
+    }
 
     @Test
     fun `an item switched off is saved so, and the months are worked out without it`() =
@@ -209,6 +298,19 @@ class SimulatorViewModelTest {
             coVerify(exactly = 4) { rules.save(any()) }
             coVerify(exactly = 2) { simulatorUseCase.monthsAhead(any(), any()) }
         }
+
+    // Holds what's sent to it until let through, then runs it where it's let through.
+    private class HeldDispatcher : CoroutineDispatcher() {
+        private val waiting = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            waiting += block
+        }
+
+        fun letThrough() {
+            while (waiting.isNotEmpty()) waiting.removeFirst().run()
+        }
+    }
 
     // MockK hands an id over as the UUID it wraps.
     private fun uuid(id: Any): UUID = (id as? UniqueId)?.value ?: id as UUID

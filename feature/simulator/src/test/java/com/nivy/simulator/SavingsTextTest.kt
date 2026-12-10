@@ -143,7 +143,6 @@ class SavingsTextTest {
                 lowest = LowestSavings(months[lowest].month, likely[lowest], low),
                 backBy = null,
             ),
-            oneOff = null,
         )
     }
 

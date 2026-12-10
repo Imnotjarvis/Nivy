@@ -1,5 +1,7 @@
 package com.nivy.wallet.domain.pure.simulator
 
+import com.nivy.wallet.domain.pure.forecast.ForecastRuns
+import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.forecast.simulateMonths
 import com.nivy.wallet.domain.pure.spending.median
 import io.kotest.matchers.doubles.plusOrMinus
@@ -116,38 +118,55 @@ class SavingsTest {
     }
 
     @Test
-    fun `asking for a one-off's lows leaves the savings as they were`() {
+    fun `keeping the runs leaves the savings as they were`() {
         // given
         val months = (1..12).map { month(it, change = 150.0 * (it % 4) - 200.0) }
 
         // when
-        val with = savingsAhead(1_000.0, months, Varied, Random(8), expense = 4).shouldNotBeNull()
+        val with = savingsAhead(1_000.0, months, Varied, Random(8), keepRuns = true).shouldNotBeNull()
         val without = savingsAhead(1_000.0, months, Varied, Random(8)).shouldNotBeNull()
 
-        // then the bands to the last digit, and the lows only with the month asked for
-        with.copy(lows = null) shouldBe without
-        with.lows.shouldNotBeNull()
-        without.lows.shouldBeNull()
+        // then the bands to the last digit, and the runs only when asked for
+        with.copy(runs = null) shouldBe without
+        with.runs.shouldNotBeNull()
+        without.runs.shouldBeNull()
     }
 
     @Test
-    fun `a one-off's lows are each run's lowest before its month and from it on`() {
+    fun `the runs kept are those the bands come from, and a one-off's lows are theirs`() {
         // given
         val months = (1..6).map { month(it, change = 100.0 * it - 300.0) }
 
         // when
-        val lows = savingsAhead(1_000.0, months, Varied, Random(9), expense = 3)?.lows.shouldNotBeNull()
+        val savings = savingsAhead(1_000.0, months, Varied, Random(9), keepRuns = true).shouldNotBeNull()
 
-        // then the same as a pass over the runs drawn again with the same seed
+        // then the same as the runs drawn again with the same seed, and each run's lowest before the
+        // third month and from it on a pass over them
         val usual = median(Varied.map { it.everyday }) ?: 0.0
         val apart = Varied.flatMap { listOf(usual - it.everyday, it.everyday - usual) }
         val expected = months.runningFold(1_000.0) { savings, month -> savings + month.change }.drop(1)
         val runs = simulateMonths(0.0, apart, months.size, Random(9))
-            .map { noise -> List(months.size) { expected[it] + noise[it] } }
-        lows shouldBe RunLows(
+            .map { noise -> DoubleArray(months.size) { expected[it] + noise[it] } }
+        val kept = savings.runs.shouldNotBeNull()
+        kept shouldBe SavingsRuns(runs)
+        kept.ends.size shouldBe ForecastRuns
+        bandsByStep(kept.ends) shouldBe savings.with
+        runLows(kept.ends, month = 3) shouldBe RunLows(
             before = runs.map { run -> run.take(3).min() }.toDoubleArray(),
             after = runs.map { run -> run.drop(3).min() }.toDoubleArray(),
         )
+    }
+
+    @Test
+    fun `without a past to vary them, the one run kept is the months as they add up`() {
+        // given
+        val months = listOf(month(1, change = 100.0), month(2, change = -500.0))
+
+        // when
+        val savings = savingsAhead(1_000.0, months, past = emptyList(), random = Random(10), keepRuns = true)
+
+        // then
+        savings?.runs shouldBe SavingsRuns(listOf(doubleArrayOf(1_100.0, 600.0)))
     }
 
     @Test
@@ -217,9 +236,9 @@ class SavingsTest {
         val under = UnderFloor(runLows(FourRuns, month = 1), floor = 800.0, paid = 0.0)
 
         // then 1 run of 4 may go under up to 150, none up to 100
-        under.largestPrice(share = 0.25) shouldBe 150.0
+        under.largest(share = 0.25) shouldBe 150.0
         under.count(150.0) shouldBe 1
-        under.largestPrice(share = 0.0) shouldBe 100.0
+        under.largest(share = 0.0) shouldBe 100.0
     }
 
     @Test
@@ -228,15 +247,15 @@ class SavingsTest {
         val under = UnderFloor(runLows(FourRuns, month = 1), floor = 950.0, paid = 0.0)
 
         // then
-        under.largestPrice(share = 0.5) shouldBe 0.0
-        under.largestPrice(share = 0.25).shouldBeNull()
+        under.largest(share = 0.5) shouldBe 0.0
+        under.largest(share = 0.25).shouldBeNull()
     }
 
     @Test
     fun `the largest price comes down to half a tenth of its power of ten`() {
         val lows = RunLows(before = doubleArrayOf(10_000.0), after = doubleArrayOf(8_472.0))
 
-        UnderFloor(lows, floor = 0.0, paid = 0.0).largestPrice(share = 0.0) shouldBe 8_450.0
+        UnderFloor(lows, floor = 0.0, paid = 0.0).largest(share = 0.0) shouldBe 8_450.0
         roundDownPrice(8_472.0) shouldBe 8_450.0
         roundDownPrice(472.0) shouldBe 470.0
         roundDownPrice(8_450.0) shouldBe 8_450.0
