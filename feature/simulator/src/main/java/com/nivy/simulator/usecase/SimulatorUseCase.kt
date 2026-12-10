@@ -31,7 +31,9 @@ import com.nivy.wallet.domain.pure.simulator.PlannedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
 import com.nivy.wallet.domain.pure.simulator.knownMonths
 import com.nivy.wallet.domain.pure.simulator.pastMonths
+import com.nivy.wallet.domain.pure.simulator.pastRests
 import com.nivy.wallet.domain.pure.simulator.restOfMonth
+import com.nivy.wallet.domain.pure.simulator.restsAfter
 import com.nivy.wallet.domain.pure.simulator.usualMonths
 import com.nivy.wallet.domain.pure.spending.Flow
 import kotlinx.coroutines.withContext
@@ -108,13 +110,16 @@ class SimulatorUseCase @Inject constructor(
             val savings = walletBalanceUseCase.balance(baseCurrency.code).toDouble()
             val repeats = planned.incomeRepeats
             val rest = usualMonths(past, listOf(thisMonth), planned.months, repeats)?.single()?.let { expected ->
-                val soFar = pastMonths(flows, listOf(thisMonth to thisRange.days(timeConverter)), charged).single()
+                val days = thisRange.days(timeConverter)
+                val soFar = pastMonths(flows, listOf(thisMonth to days), charged).single()
                 restOfMonth(
                     expected = expected,
                     incomeSoFar = soFar.income,
                     everydaySoFar = soFar.everyday,
                     cardSoFar = soFar.card,
                     known = known[thisMonth] ?: KnownMonth.None,
+                    // Today's own spending counts as made.
+                    rests = restsAfter(pastRests(flows, pastDays, charged), days.indexOf(now.localDate())),
                 )
             }
             MonthsAhead(

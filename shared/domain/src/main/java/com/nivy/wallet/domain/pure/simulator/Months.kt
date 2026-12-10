@@ -30,6 +30,52 @@ fun pastMonths(
     )
 }
 
+/** Everyday spending after a day of a month: [other], paid otherwise, and [card], what cards charge. */
+data class EverydayRest(val other: Double, val card: Double) {
+    companion object {
+        val None = EverydayRest(other = 0.0, card = 0.0)
+    }
+}
+
+/** A month of the past, with what it still spent after each of its days, [byDay] by the day's index. */
+data class PastRests(val month: YearMonth, val byDay: List<EverydayRest>)
+
+/**
+ * Each of [months], with its days as the month's start day has them, and what it still spent after
+ * each of its days: the purchases made by choice in [flows] on its later days, as [pastMonths]
+ * counts them, with those a card [charged] apart. One pass over the flows.
+ */
+fun pastRests(
+    flows: List<Flow>,
+    months: List<Pair<YearMonth, List<LocalDate>>>,
+    charged: List<Flow> = emptyList(),
+): List<PastRests> {
+    // Where each day is: its month, and its place in it.
+    val at = months.flatMapIndexed { m, (_, days) -> days.mapIndexed { i, day -> day to (m to i) } }.toMap()
+    val spent = months.map { (_, days) -> DoubleArray(days.size) }
+    val onCards = months.map { (_, days) -> DoubleArray(days.size) }
+    flows.chosen().forEach { flow -> at[flow.day]?.let { (m, i) -> spent[m][i] += flow.amount } }
+    charged.chosen().forEach { flow -> at[flow.day]?.let { (m, i) -> onCards[m][i] += flow.amount } }
+    return months.mapIndexed { m, (month, days) ->
+        val other = days.indices.map { spent[m][it] - onCards[m][it] }.sumsAfter()
+        val card = onCards[m].toList().sumsAfter()
+        PastRests(month, days.indices.map { EverydayRest(other = other[it], card = card[it]) })
+    }
+}
+
+/**
+ * What the [past] months still spent after the day at [index] of a month, the median month's of
+ * each part. A month with fewer days spent nothing after its last.
+ */
+fun restsAfter(past: List<PastRests>, index: Int): EverydayRest {
+    val rests = past.map { it.byDay.getOrNull(index) ?: EverydayRest.None }
+    return EverydayRest(other = median(rests.map { it.other }) ?: 0.0, card = median(rests.map { it.card }) ?: 0.0)
+}
+
+// For each of the values, what those after it add up to.
+private fun List<Double>.sumsAfter(): List<Double> =
+    asReversed().runningFold(0.0) { sum, value -> sum + value }.asReversed().drop(1)
+
 /** What planned payments have due in a month ahead: the money in, and out. */
 data class PlannedMonth(val income: Double, val expenses: Double)
 
@@ -136,7 +182,8 @@ fun usualMonths(
  * has it, with the planned payments still due: the money in not yet come by [incomeSoFar], and the
  * everyday spending not yet made by [everydaySoFar], with those planned payments. What cards
  * charge counts only against what they usually charge, [cardSoFar] of the spending so far; the
- * rest against the rest. What's [known] counts as come in or spent already; its cash isn't in this.
+ * rest against the rest. Each part spends no less than past months still spent after today,
+ * [rests]. What's [known] counts as come in or spent already; its cash isn't in this.
  */
 fun restOfMonth(
     expected: UsualMonth,
@@ -144,10 +191,12 @@ fun restOfMonth(
     everydaySoFar: Double,
     cardSoFar: Double = 0.0,
     known: KnownMonth = KnownMonth.None,
+    rests: EverydayRest = EverydayRest.None,
 ): Double {
-    // Each part: the usual less what's been spent so far, then less what's known of it.
-    val otherToCome = stillToCome(expected.other - (everydaySoFar - cardSoFar), known.other)
-    val cardToCome = stillToCome(expected.card - cardSoFar, known.card)
+    // Each part: the usual less what's been spent so far, or what past months still spent after today
+    // when more; then less what's known of it.
+    val otherToCome = stillToCome(maxOf(rests.other, expected.other - (everydaySoFar - cardSoFar)), known.other)
+    val cardToCome = stillToCome(maxOf(rests.card, expected.card - cardSoFar), known.card)
     return stillToCome(expected.income - incomeSoFar, known.income) + expected.plannedIncome -
         otherToCome - cardToCome - expected.planned
 }
@@ -176,7 +225,7 @@ private val KnownMonth.rest: Double get() = cash - income + everyday
 private val KnownMonth.cashIn: Double get() = rest.coerceAtLeast(0.0)
 private val KnownMonth.cashOut: Double get() = (-rest).coerceAtLeast(0.0)
 
-// What's still to come of the usual [rest], beyond what's [known] of it: none once the known is as much.
+// What's still to come of a [rest], beyond what's [known] of it: none once the known is as much.
 private fun stillToCome(rest: Double, known: Double): Double = (rest - known).coerceAtLeast(0.0)
 
 /** How much of a month's money in goes out. */

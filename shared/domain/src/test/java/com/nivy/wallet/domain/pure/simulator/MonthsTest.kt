@@ -224,6 +224,64 @@ class MonthsTest {
     }
 
     @Test
+    fun `the rest of the month spends no less than past months still spent from the same day on`() {
+        // given months of 30 days, 10 spent every day by other means
+        val rests = pastRests(everyDay(10.0), ThirtyDays)
+        val usual = UsualMonth(YearMonth.of(2026, 11), 0.0, 0.0, planned = 0.0, everyday = 300.0)
+        fun rest(day: Int, spent: Double) =
+            restOfMonth(usual, incomeSoFar = 0.0, everydaySoFar = spent, rests = restsAfter(rests, day))
+
+        // then: the 2nd day, 310 spent, the 28 days left still spend 280, where the usual month has nothing left
+        rest(day = 1, spent = 310.0) shouldBe (-280.0 plusOrMinus Cent)
+        restOfMonth(usual, 0.0, everydaySoFar = 310.0) shouldBe (0.0 plusOrMinus Cent)
+        // the 15th day, nothing spent: the usual 300, more than the 150 past months still spent
+        rest(day = 14, spent = 0.0) shouldBe (-300.0 plusOrMinus Cent)
+        // the last day: what's left of the usual month
+        rest(day = 29, spent = 250.0) shouldBe (-50.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `a lumpy month still spends its lump after an expensive start`() {
+        // given 5 spent every day and 200 on the 20th of each month; the 10th day, 400 spent
+        val flows = everyDay(5.0) + onThe20th(200.0)
+        val usual = UsualMonth(YearMonth.of(2026, 11), 0.0, 0.0, planned = 0.0, everyday = 350.0)
+
+        // then: 5 for each of the 20 days left and the 200, where the usual month has nothing left
+        restOfMonth(usual, 0.0, everydaySoFar = 400.0, rests = restsAfter(pastRests(flows, ThirtyDays), 9)) shouldBe
+            (-300.0 plusOrMinus Cent)
+        restOfMonth(usual, 0.0, everydaySoFar = 400.0) shouldBe (0.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `a shorter past month spends nothing after its last day`() {
+        // given February's 28 days, 10 spent every day
+        val february = YearMonth.of(2026, 2).let { month -> month to (1..28).map(month::atDay) }
+        val rests = pastRests(everyDay(10.0, listOf(february)), listOf(february))
+
+        // then: after its 27th day, its last day's 10; after its last day, and after a day it hasn't, nothing
+        restsAfter(rests, 26) shouldBe EverydayRest(other = 10.0, card = 0.0)
+        restsAfter(rests, 27) shouldBe EverydayRest.None
+        restsAfter(rests, 29) shouldBe EverydayRest.None
+    }
+
+    @Test
+    fun `what cards charge comes against what past months still charged after the same day`() {
+        // given 300 charged on a card on the 20th of each month, and nothing else
+        val charged = onThe20th(300.0)
+        val rests = pastRests(charged, ThirtyDays, charged)
+        val usual = UsualMonth(YearMonth.of(2026, 11), 0.0, 0.0, planned = 0.0, everyday = 300.0, card = 300.0)
+        val known = KnownMonth(cash = -300.0, income = 0.0, everyday = 300.0, card = 300.0)
+
+        // then: the 10th, the 300 to come on the card; with it known, nothing more; the 25th, charged already, nothing
+        restsAfter(rests, 9) shouldBe EverydayRest(other = 0.0, card = 300.0)
+        restOfMonth(usual, 0.0, everydaySoFar = 0.0, rests = restsAfter(rests, 9)) shouldBe (-300.0 plusOrMinus Cent)
+        restOfMonth(usual, 0.0, everydaySoFar = 0.0, known = known, rests = restsAfter(rests, 9)) shouldBe
+            (0.0 plusOrMinus Cent)
+        restOfMonth(usual, 0.0, everydaySoFar = 300.0, cardSoFar = 300.0, rests = restsAfter(rests, 24)) shouldBe
+            (0.0 plusOrMinus Cent)
+    }
+
+    @Test
     fun `a fifth left is low pressure, less is moderate, more out than in is high`() {
         pressureOf(0.5) shouldBe Pressure.Low
         pressureOf(0.8) shouldBe Pressure.Low
@@ -290,6 +348,19 @@ class MonthsTest {
 
     private companion object {
         const val Cent = 0.005
+
+        // April, June and September 2026: months of 30 days, with their days.
+        val ThirtyDays = listOf(4, 6, 9).map { YearMonth.of(2026, it) }
+            .map { month -> month to (1..30).map(month::atDay) }
+
+        // [amount] spent by other means on each day of the [months].
+        fun everyDay(amount: Double, months: List<Pair<YearMonth, List<LocalDate>>> = ThirtyDays) = months
+            .flatMap { (_, days) -> days }
+            .map { flow(day = it.dayOfMonth, amount = amount, month = it.monthValue) }
+
+        // [amount] spent on the 20th of each of [ThirtyDays].
+        fun onThe20th(amount: Double) =
+            ThirtyDays.map { (month, _) -> flow(day = 20, amount = amount, month = month.monthValue) }
 
         fun flow(
             day: Int,

@@ -44,6 +44,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -208,9 +209,10 @@ class SimulatorUseCaseTest {
         // when
         val ahead = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR)
 
-        // then: November's pay has come, 250 more of everyday spending likely goes, and its rent is paid
+        // then: November's pay has come and its rent is paid; 400 more of everyday spending likely goes, what
+        // past months still spent after the 15th, more than the 250 the usual month has left
         ahead.now shouldBe 5_000.0
-        ahead.start shouldBe 4_750.0
+        ahead.start shouldBe 4_600.0
     }
 
     @Test
@@ -281,8 +283,9 @@ class SimulatorUseCaseTest {
         wallet = 5_000.0 - 250.0
         val afterCharged = close()
 
-        // then: each time 250 lower than the 4,750 without it
-        listOf(unpaid, beforeCharged, afterCharged) shouldBe listOf(4_500.0, 4_500.0, 4_500.0)
+        // then: each time 250 lower than without it, 4,600 on the 15th and 4,750 on the 21st, when past months
+        // spent nothing more
+        listOf(unpaid, beforeCharged, afterCharged) shouldBe listOf(4_350.0, 4_350.0, 4_500.0)
     }
 
     @Test
@@ -294,7 +297,7 @@ class SimulatorUseCaseTest {
         val ahead = monthsAhead()
 
         // then: November closes as without it, and December pays it with the rent
-        listOf(ahead.start, ahead.months.shouldNotBeNull().first().planned) shouldBe listOf(4_750.0, 750.0)
+        listOf(ahead.start, ahead.months.shouldNotBeNull().first().planned) shouldBe listOf(4_600.0, 750.0)
     }
 
     @Test
@@ -370,8 +373,29 @@ class SimulatorUseCaseTest {
         // when
         val ahead = monthsAhead()
 
-        // then: November closes 300 higher than 4,750, and December's pay comes in once
-        listOf(ahead.start, ahead.months.shouldNotBeNull().first().moneyIn) shouldBe listOf(5_050.0, 2_000.0)
+        // then: November closes 300 higher than 4,600, and December's pay comes in once
+        listOf(ahead.start, ahead.months.shouldNotBeNull().first().moneyIn) shouldBe listOf(4_900.0, 2_000.0)
+    }
+
+    @Test
+    fun `after an expensive start, the month still spends what past months spent from the same day on`() = runTest {
+        // given 10 spent every day of August to October, after 5,000 put in the bank in July; today the 2nd,
+        // 10 spent yesterday
+        today = LocalDateTime.of(2026, 11, 2, 12, 0)
+        val days = generateSequence(LocalDate.of(2026, 8, 1)) { it.plusDays(1) }.takeWhile { it.monthValue <= 10 }
+        onlyPaid(
+            listOf(income(bank, 5_000.0, "2026-07-03T10:00:00Z")) +
+                days.map { expense(bank, 10.0, "${it}T10:00:00Z") } +
+                expense(bank, 10.0, "2026-11-01T10:00:00Z"),
+        )
+        val before = close()
+
+        // when 300 is spent today
+        paid = paid + expense(bank, 300.0, "2026-11-02T10:00:00Z")
+        val after = close()
+
+        // then: the usual 300 still to come before it; after it, the 290 past months still spent after the 2nd
+        listOf(before, after) shouldBe listOf(3_770.0, 3_480.0)
     }
 
     @Test
