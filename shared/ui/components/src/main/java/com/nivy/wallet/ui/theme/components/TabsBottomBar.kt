@@ -86,13 +86,13 @@ internal val FabInset = (BarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
 
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
-// one white. Its tabs start this far in, and stop this far before the + button.
+// one white. Its named tabs start this far in, and stop this far before the + button.
 internal val ClassicHairline = 1.dp
 private val ClassicTabsStart = 8.dp
 private val ClassicTabsGap = 8.dp
 
 // On the classic bar, the selected tab's mark, along the bar's top edge above it.
-private val MarkWidth = 36.dp
+internal val MarkWidth = 36.dp
 private val MarkHeight = 4.dp
 
 // The screen's blocks' margin from its edges, which the tabs' tray, the add menu and the message
@@ -122,6 +122,10 @@ internal const val MenuZIndex = 150f
  * tabs and the + 8 dp inside it. Taps on the tray, the classic bar or the island don't reach what's
  * behind them; beside them, they do.
  *
+ * [iconsOnly] is for tabs that show their icons alone, as the main screen's: on the classic bar,
+ * they're spaced from the blocks' margin to the + ([ClassicIconTabs]). Named ones, much wider, keep
+ * their room from the bar's start.
+ *
  * [contentAlpha] fades the tabs, not the tray or the bar. [hiddenFraction] slides the bar down, from
  * 0, in its place, to 1, off the screen's bottom edge, as [BottomBarScroll] hides it; taps follow
  * it. Both are read as the bar is drawn, so animating them doesn't recompose it.
@@ -130,6 +134,7 @@ internal const val MenuZIndex = 150f
 fun BoxWithConstraintsScope.TabsBottomBar(
     tabs: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
+    iconsOnly: Boolean = false,
     contentAlpha: () -> Float = { 1f },
     hiddenFraction: () -> Float = { 0f },
 ) {
@@ -149,6 +154,7 @@ fun BoxWithConstraintsScope.TabsBottomBar(
             .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
             .navigationBarsPadding(),
         style = style,
+        iconsOnly = iconsOnly,
         contentAlpha = contentAlpha,
         trayModifier = taps,
         tabs = tabs,
@@ -157,11 +163,14 @@ fun BoxWithConstraintsScope.TabsBottomBar(
 
 // The bar's line (Classic) and its row of tabs, in their tray (Pill), [trayModifier] the tray's, or
 // inside the island: along the bottom edge by [TabsBottomBar], or as a sample by [BottomBarStylePreview].
+// On the classic bar, tabs with their icons alone ([iconsOnly]) take the whole row, as
+// [ClassicIconTabs] spaces them.
 @Composable
 internal fun TabsBottomBarLayout(
     style: BottomBarStyle,
     modifier: Modifier = Modifier,
     trayModifier: Modifier = Modifier,
+    iconsOnly: Boolean = false,
     contentAlpha: () -> Float = { 1f },
     tabs: @Composable RowScope.() -> Unit,
 ) {
@@ -175,10 +184,14 @@ internal fun TabsBottomBarLayout(
                 .island(MaterialTheme.colorScheme.surface, fill, MaterialTheme.shapes.medium)
                 .then(trayModifier)
 
-        BottomBarStyle.CLASSIC -> Modifier.padding(
-            start = ClassicTabsStart,
-            end = FabEndMargin + FabSize + ClassicTabsGap,
-        )
+        BottomBarStyle.CLASSIC -> if (iconsOnly) {
+            Modifier
+        } else {
+            Modifier.padding(
+                start = ClassicTabsStart,
+                end = FabEndMargin + FabSize + ClassicTabsGap,
+            )
+        }
 
         BottomBarStyle.ISLAND -> Modifier.padding(
             start = IslandInset,
@@ -199,7 +212,11 @@ internal fun TabsBottomBarLayout(
                     alpha = contentAlpha()
                     clip = alpha < 1f
                 },
-            content = if (style == BottomBarStyle.ISLAND) { { IslandTabs(tabs) } } else tabs,
+            content = when {
+                style == BottomBarStyle.ISLAND -> { { IslandTabs(tabs) } }
+                style == BottomBarStyle.CLASSIC && iconsOnly -> { { ClassicIconTabs(tabs) } }
+                else -> tabs
+            },
         )
     }
 }
@@ -222,7 +239,7 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
     val margins = if (island) Modifier.padding(horizontal = BlockMargin, vertical = IslandInset) else Modifier
     Box(modifier.fillMaxWidth().background(style.barBackground())) {
         if (island) Island(Modifier.matchParentSize().then(margins))
-        TabsBottomBarLayout(style = style, modifier = Modifier.fillMaxWidth().then(margins)) {
+        TabsBottomBarLayout(style = style, modifier = Modifier.fillMaxWidth().then(margins), iconsOnly = true) {
             MainBottomBarTabs(tab = MainTab.HOME, style = style)
         }
         BottomBarAddIcon(

@@ -95,6 +95,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
     val shown by remember { derivedStateOf { appeared.value > 0f } }
 
     TabsBottomBar(
+        iconsOnly = true,
         contentAlpha = { 1f - appeared.value },
         hiddenFraction = hiddenFraction,
         tabs = { MainBottomBarTabs(tab, selectTab = selectTab) },
