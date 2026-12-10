@@ -10,6 +10,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -18,6 +19,8 @@ import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
+import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getToAccount
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -34,6 +37,7 @@ import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.Shift
+import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
@@ -81,6 +85,10 @@ class TrendsUseCaseTest {
             coEvery { findAllBetween(any(), any()) } answers {
                 val (from, to) = firstArg<Instant>() to secondArg<Instant>()
                 transactions.filter { it.time in from..to }
+            }
+            // AccountId, a value class, comes as the UUID it wraps.
+            coEvery { balance(any(), any(), any()) } answers {
+                balanceOf(AccountId(firstArg()), secondArg(), thirdArg())
             }
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
@@ -230,6 +238,27 @@ class TrendsUseCaseTest {
             .filter { it.lengthOfMonth() >= 30 }.map { it.atDay(30).atTime(12, 0) }
         // 3,300 now, 500 to come as in most months, and 100 a month; February's nothing draws little
         outlook.months.first().likely shouldBe (3_900.0 plusOrMinus 50.0)
+    }
+
+    @Test
+    fun `a card purchase counts at the month's close, before the card charges it and after`() = runTest {
+        // given 1,000 in the bank and 100 in the savings every month, so each month ahead closes as November
+        // does; and 400 bought on the bank's card yesterday, charged on the 20th, when the bank holds 600
+        val purchase = expense(bank, 400.0, "2026-11-20T10:00:00Z").byCard("2026-11-14T18:00:00Z")
+        bankAt = { at -> if (purchase in transactions && !at.isBefore(purchase.time)) 600.0 else 1_000.0 }
+
+        // when: today, without it and with it
+        val withoutToday = close()
+        transactions += purchase
+        val withToday = close()
+        // and the day after the card charges it, with it and without it
+        clock = FixedTimeProvider(LocalDateTime.of(2026, 11, 21, 12, 0))
+        val withAfter = close()
+        transactions -= purchase
+        val withoutAfter = close()
+
+        // then: 400 lower both days
+        listOf(withoutToday, withToday, withoutAfter, withAfter) shouldBe listOf(1_100.0, 700.0, 1_100.0, 700.0)
     }
 
     @Test
@@ -420,6 +449,23 @@ class TrendsUseCaseTest {
 
     private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
+    // Paid with the bank's card, bought at [bought]: its time is when the card charges it.
+    private fun Transaction.byCard(bought: String): Transaction =
+        copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = BankCard))
+
+    // What the paid transactions dated from [from] to [to] add up to in [account], as the database's
+    // balance counts them: one into it from when it was made, though a card charges it later.
+    private fun balanceOf(account: AccountId, from: Instant, to: Instant): Double = transactions
+        .filter { it.settled && account in listOf(it.getFromAccount(), it.getToAccount()) }
+        .filter { (if (it.getToAccount() == account) it.metadata.purchaseDateTime ?: it.time else it.time) in from..to }
+        .sumOf { AccountValueFunctions.balance(it, account.value) }
+        .toDouble()
+
+    // The likely end of the month after the current one: with past months that moved nothing, the
+    // current one's end too.
+    private suspend fun close(): Double =
+        useCase.trends(TrendsRange.Year, startDayOfMonth = 1, baseCurrency = Eur).outlook!!.months.first().likely
+
     private fun eur(amount: Double) = PositiveValue(PositiveDouble.unsafe(amount), Eur)
 
     private fun usd(amount: Double) = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.unsafe("USD"))
@@ -438,6 +484,7 @@ class TrendsUseCaseTest {
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")
+        val BankCard = CreditCardId(UUID(7L, 1L))
         val Groceries = Category(
             id = CategoryId(UUID(9L, 1L)),
             name = NotBlankTrimmedString.unsafe("Groceries"),

@@ -115,7 +115,8 @@ fun simulateMonths(
  * the running month moves as what a past month of [rests] still moved from the same point in it to
  * its end, then each month moves as one of [changes] did, as [simulateMonths] has them. [rests] and
  * [changes] are of the same months, oldest first; each run weighs them anew once, for both. Each run
- * holds the running month's end, then each month's end after it.
+ * holds the running month's end, then each month's end after it. What's [known] moves each run too,
+ * as [KnownAhead] says. It draws nothing at random: the same seed draws the same months.
  */
 fun simulateCloses(
     start: Double,
@@ -124,23 +125,77 @@ fun simulateCloses(
     months: Int,
     random: Random,
     runs: Int = ForecastRuns,
+    known: KnownAhead = KnownAhead.None,
 ): List<DoubleArray> {
     require(rests.size == changes.size) { "${rests.size} rests for ${changes.size} months" }
+    val setAgainst = known.rests.size == changes.size && known.months.size == changes.size
+    require(known.steps.isEmpty() || setAgainst) { "What's known isn't set against the ${changes.size} months" }
     if (changes.isEmpty()) return emptyList()
     val weights = changes.indices.map { recency((changes.lastIndex - it).toDouble(), MonthHalfLife) }
     val restSpread = kernelWidth(rests)
     val spread = kernelWidth(changes)
+    // What a run adds at each step for each past month it can draw: nothing where nothing is known.
+    val added = List(months + 1) { step -> DoubleArray(changes.size) { known.added(step, it) } }
     return List(runs) {
         val drawn = weights.map { it * random.exponential() }
         val restPool = Pool(rests.zip(drawn))
         val pool = Pool(changes.zip(drawn))
-        var value = start + restPool.draw(random) + restSpread * random.gaussian()
+        val rest = restPool.index(random)
+        var value = start + rests[rest] + added[0][rest] + restSpread * random.gaussian()
         DoubleArray(months + 1) { month ->
-            if (month > 0) value += pool.draw(random) + spread * random.gaussian()
+            if (month > 0) {
+                val past = pool.index(random)
+                value += changes[past] + added[month][past] + spread * random.gaussian()
+            }
             value
         }
     }
 }
+
+/** Money in, and what cards charged, over some time: neither a loan's money. */
+data class InAndCharged(val income: Double, val card: Double) {
+    companion object {
+        val None = InAndCharged(income = 0.0, card = 0.0)
+    }
+}
+
+/**
+ * What's known of a step ahead already: paid, but dated in it after now, as a card's purchases are
+ * until the card charges them. [cash] is what it moves the net worth by. Of it, [income] is the
+ * money in and [card] what cards charge, neither a loan's money.
+ */
+data class KnownStep(val cash: Double, val income: Double, val card: Double)
+
+/**
+ * What's known ahead already, and what the past months held of the same. [steps] holds each step
+ * with anything known: 0 is the rest of the running month, then each month ahead. [rests] and
+ * [months] are of the past months a simulation draws on, oldest first: what each brought in and
+ * what its cards charged after the point this month is at, and in all of it.
+ *
+ * At a step with anything known, a run adds the money in known beyond what the past month it draws
+ * brought in, less the card charges known beyond what that month's cards charged. What's known
+ * that's neither counts as it is. Step 0 is set against [rests], each month ahead against [months].
+ * So a usual charge counts once, and a bigger one in full.
+ */
+data class KnownAhead(
+    val steps: Map<Int, KnownStep>,
+    val rests: List<InAndCharged>,
+    val months: List<InAndCharged>,
+) {
+    companion object {
+        val None = KnownAhead(steps = emptyMap(), rests = emptyList(), months = emptyList())
+    }
+}
+
+// What a run adds at [step] when it draws the past month at [index], as [KnownAhead] says.
+private fun KnownAhead.added(step: Int, index: Int): Double {
+    val known = steps[step] ?: return 0.0
+    val past = if (step == 0) rests[index] else months[index]
+    return (known.income - past.income).coerceAtLeast(0.0) - (known.card - past.card).coerceAtLeast(0.0) + known.other
+}
+
+// Of what's known, what's neither money in nor a card's charge, such as a card-paid transfer's paying side.
+private val KnownStep.other: Double get() = cash - income + card
 
 /**
  * [values] with each one far from the rest brought back to the edge of the usual: 5 deviations from
@@ -263,11 +318,14 @@ private class Pool(entries: List<Pair<Double, Double>>) {
         }
     }
 
-    fun draw(random: Random): Double {
+    fun draw(random: Random): Double = amounts[index(random)]
+
+    // Which of the amounts a draw picks, with the one number at random it takes.
+    fun index(random: Random): Int {
         val at = random.nextDouble() * cumulative.last()
         val found = cumulative.binarySearch(at)
-        val index = if (found >= 0) found else -found - 1
-        return amounts[index.coerceAtMost(amounts.lastIndex)]
+        val position = if (found >= 0) found else -found - 1
+        return position.coerceAtMost(amounts.lastIndex)
     }
 }
 
