@@ -42,7 +42,7 @@ class SimulatorRoomPaparazziTest : PaparazziScreenshotTest() {
 
     @Test
     fun `snapshot a finger held where the line climbs`() {
-        // 40 runs of 100 go under nothing at 12,000.
+        // At 12,000, the risk of dipping below zero is 40%.
         page { Panel(held = 12_000.0) }
     }
 

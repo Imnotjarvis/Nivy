@@ -30,6 +30,7 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.likelihood
 import java.text.NumberFormat
 
 /**
@@ -72,17 +73,18 @@ internal fun AheadPanel(
     val view = rememberFadeThrough(target = picked, contentKey = { it ?: RidgesKey })
     val nearest = outlook.months.first().likely
     val targetLabel = stringResource(R.string.trends_ahead_amount, approxAmount(target), currency)
+    val runs = stringResource(R.string.trends_ahead_runs, NumberFormat.getIntegerInstance().format(ForecastRuns))
     ChartPanel(
         title = stringResource(R.string.trends_ahead_title),
         legend = {
             when (val shown = view.shown) {
-                null -> LegendText(
-                    stringResource(R.string.trends_ahead_runs, NumberFormat.getIntegerInstance().format(ForecastRuns)),
-                    view.modifier,
-                )
+                null -> LegendText(runs, view.modifier)
                 else -> MonthReading(ahead[shown], view.modifier)
             }
         },
+        // The runs' count is the wider legend: where it can't be beside the title, a month picked
+        // goes under the title too, so the panel is as tall in both views.
+        widestLegend = { LegendText(runs) },
     ) {
         Column(view.modifier) {
             when (val shown = view.shown) {
@@ -136,7 +138,7 @@ internal fun AheadPanel(
                         PanelNote(
                             stringResource(
                                 R.string.trends_ahead_below,
-                                outOf100(below(ends, target), ends.size),
+                                likelihood(below(ends, target), ends.size, capitalized = true),
                                 approxAmount(target),
                                 currency,
                             )
@@ -148,7 +150,7 @@ internal fun AheadPanel(
                             PanelNote(
                                 text = stringResource(
                                     R.string.trends_ahead_by_then,
-                                    outOf100(below(lows, target), lows.size),
+                                    likelihood(below(lows, target), lows.size, capitalized = true),
                                 ),
                                 fontWeight = FontWeight.Normal,
                             )

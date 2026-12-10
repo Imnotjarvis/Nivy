@@ -8,6 +8,7 @@ import com.nivy.wallet.domain.pure.forecast.bandsByStep
 import com.nivy.wallet.domain.pure.forecast.below
 import com.nivy.wallet.domain.pure.forecast.capped
 import com.nivy.wallet.domain.pure.forecast.simulateMonths
+import com.nivy.wallet.ui.component.likelihood
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.comparables.shouldBeGreaterThan
 import io.kotest.matchers.doubles.plusOrMinus
@@ -72,9 +73,9 @@ class TrendsOutlookTest {
         val outlook = TrendsSample.Detail.outlook.shouldNotBeNull()
         val target = defaultTarget(outlook.months.first().likely)
 
-        // then, of 100
-        outlook.spread.map { outOf100(below(it.ends, target), ForecastRuns) } shouldBe listOf(12, 3, 1)
-        outlook.spread.map { outOf100(below(it.lows, target), ForecastRuns) } shouldBe listOf(12, 13, 13)
+        // then, as the month face on says them
+        outlook.spread.map { likelihood(below(it.ends, target), ForecastRuns) } shouldBe listOf("12%", "3%", "1%")
+        outlook.spread.map { likelihood(below(it.lows, target), ForecastRuns) } shouldBe listOf("12%", "13%", "13%")
     }
 
     @Test

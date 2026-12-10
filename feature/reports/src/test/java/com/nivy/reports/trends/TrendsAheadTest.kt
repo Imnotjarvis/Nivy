@@ -28,14 +28,6 @@ class TrendsAheadTest {
     }
 
     @Test
-    fun `outcomes of 100 are the share below, rounded`() {
-        outOf100(below = 29, runs = 2_000) shouldBe 1
-        outOf100(below = 170, runs = 2_000) shouldBe 9
-        outOf100(below = 0, runs = 2_000) shouldBe 0
-        outOf100(below = 2_000, runs = 2_000) shouldBe 100
-    }
-
-    @Test
     fun `the ridges' axis has round amounts across their line`() {
         amountTicks(AmountLine(13_905.9, 17_345.1), 4) shouldBe listOf(14_000.0, 15_000.0, 16_000.0, 17_000.0)
         amountTicks(AmountLine(5.0, 5.0), 4) shouldBe emptyList()
