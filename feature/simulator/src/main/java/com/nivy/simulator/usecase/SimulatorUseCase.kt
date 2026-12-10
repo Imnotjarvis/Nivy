@@ -10,6 +10,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Income
 import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
@@ -24,13 +25,15 @@ import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
 import com.nivy.wallet.domain.pure.simulator.UsualMonth
+import com.nivy.wallet.domain.pure.simulator.knownMonths
 import com.nivy.wallet.domain.pure.simulator.pastMonths
 import com.nivy.wallet.domain.pure.simulator.restOfMonth
 import com.nivy.wallet.domain.pure.simulator.usualMonths
-import com.nivy.wallet.domain.pure.spending.chosen
+import com.nivy.wallet.domain.pure.spending.Flow
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -42,9 +45,11 @@ import javax.inject.Inject
  * What a simulation is laid on, in the base currency, of the accounts in the balance: the
  * [months] ahead from the [first] one, with the planned payments due in each and the [past]
  * months' median spending, five years of them; the savings [now], and the [start] they set off
- * from at the current month's end, with what the rest of the month likely brings. With an income
- * repeating among the planned payments, [incomeRepeats], the money in is only what's planned; else
- * the past's median month's too. [months] is null with fewer than three months of the past, the
+ * from at the current month's end, with what the rest of the month likely brings. What's paid but
+ * dated after now, as a card's purchases are until it charges them, counts once, in the month it's
+ * dated in; [datedAhead] when there's any the months count. With an income repeating among the
+ * planned payments, [incomeRepeats], the money in is only what's planned or paid already; else the
+ * past's median month's too. [months] is null with fewer than three months of the past, the
  * month's rest then left out.
  */
 @Immutable
@@ -55,6 +60,7 @@ data class MonthsAhead(
     val now: Double,
     val start: Double,
     val incomeRepeats: Boolean,
+    val datedAhead: Boolean = false,
 )
 
 /** Reads what the simulator lays a simulation on. */
@@ -91,34 +97,80 @@ class SimulatorUseCase @Inject constructor(
             val ahead = (1..MonthsAheadCounted).map(::month)
 
             val accounts = accountRepository.findAll().filter { it.includeInBalance }.associateBy { it.id }
-            // A loan's money is neither money in nor spending.
-            val flows = transactionRepository
-                .paidBetween(pastRanges.firstOrNull()?.second?.from() ?: thisRange.from(), now, accounts.keys)
-                .filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
-                .mapNotNull { it.toFlow(rates, timeConverter, categories = emptyMap()) }
-            val past = pastMonths(flows, pastRanges.map { (month, range) -> month to range.days(timeConverter) })
-            val planned = planned(listOf(thisMonth to thisRange) + ahead, accounts, rates)
+            val since = pastRanges.firstOrNull()?.second?.from() ?: thisRange.from()
+            val (flows, charged) = asFlows(transactionRepository.paidBetween(since, now, accounts.keys), rates)
+            val pastDays = pastRanges.map { (month, range) -> month to range.days(timeConverter) }
+            val past = pastMonths(flows, pastDays, charged)
+            val months = listOf(thisMonth to thisRange) + ahead
+            val planned = planned(months, accounts, rates)
+            val known = paidAhead(months, now, accounts, rates)
 
             val savings = walletBalanceUseCase.balance(baseCurrency.code).toDouble()
             val repeats = planned.incomeRepeats
             val rest = usualMonths(past, listOf(thisMonth), planned.months, repeats)?.single()?.let { expected ->
-                val days = thisRange.days(timeConverter).toSet()
-                val soFar = flows.filter { it.day in days }
+                val soFar = pastMonths(flows, listOf(thisMonth to thisRange.days(timeConverter)), charged).single()
                 restOfMonth(
                     expected = expected,
-                    incomeSoFar = soFar.filter { it.income }.sumOf { it.amount },
-                    everydaySoFar = soFar.chosen().sumOf { it.amount },
+                    incomeSoFar = soFar.income,
+                    everydaySoFar = soFar.everyday,
+                    cardSoFar = soFar.card,
+                    known = known[thisMonth] ?: KnownMonth.None,
                 )
             }
             MonthsAhead(
                 first = ahead.first().first,
-                months = usualMonths(past, ahead.map { it.first }, planned.months, repeats),
+                months = usualMonths(past, ahead.map { it.first }, planned.months, repeats, known),
                 past = past,
                 now = savings,
-                start = savings + (rest ?: 0.0),
+                // What's paid but dated later this month isn't in the balance yet.
+                start = savings + (known[thisMonth]?.cash ?: 0.0) + (rest ?: 0.0),
                 incomeRepeats = repeats,
+                // Anything paid but dated ahead that the months count.
+                datedAhead = known.values.any { it.cash != 0.0 || it.income > 0 || it.everyday > 0 },
             )
         }
+
+    /**
+     * The [transactions] as flows in the base currency, and those of them a card charged, on the day
+     * it charged them. A loan's money is neither money in nor spending.
+     */
+    private suspend fun asFlows(
+        transactions: List<Transaction>,
+        rates: BaseCurrencyRates,
+    ): Pair<List<Flow>, List<Flow>> {
+        val counted = transactions.filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
+        suspend fun List<Transaction>.flows() = mapNotNull { it.toFlow(rates, timeConverter, categories = emptyMap()) }
+        return counted.flows() to counted.filter { it.metadata.creditCard != null }.flows()
+    }
+
+    /**
+     * What's known already of each of the [months], the current one first: what's paid but dated
+     * after [now], as a card's purchases are until the day it charges them. Its cash is what the
+     * balance will move by, as the balance counts it; what it is, the same transactions read as the
+     * past's flows are.
+     */
+    private suspend fun paidAhead(
+        months: List<Pair<YearMonth, FromToTimeRange>>,
+        now: Instant,
+        accounts: Map<AccountId, Account>,
+        rates: BaseCurrencyRates,
+    ): Map<YearMonth, KnownMonth> {
+        val after = now.plusMillis(1)
+        val end = months.last().second.to()
+        // Only a month something is dated in can move: a card charges a purchase after it's made.
+        val dated = transactionRepository.findAllBetween(after, end)
+            .flatMap { listOfNotNull(it.time, it.metadata.purchaseDateTime) }
+            .filter { !it.isBefore(after) }
+        val moving = months.filter { (_, range) -> dated.any(range::includes) }
+        val cash = moving.associate { (month, range) ->
+            val from = maxOf(after, range.from())
+            month to accounts.values.sumOf { account ->
+                rates.inBase(transactionRepository.balance(account.id, from, range.to()), account.asset)
+            }
+        }
+        val (flows, charged) = asFlows(transactionRepository.paidBetween(after, end, accounts.keys), rates)
+        return knownMonths(cash, flows, moving.map { (month, range) -> month to range.days(timeConverter) }, charged)
+    }
 
     /**
      * What planned payments have due in each of the [months], the current one first: the unpaid

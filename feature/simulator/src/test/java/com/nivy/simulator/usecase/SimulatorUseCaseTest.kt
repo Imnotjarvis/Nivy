@@ -9,6 +9,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PlannedPaymentInterval
@@ -20,6 +21,8 @@ import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
+import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getToAccount
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -30,7 +33,9 @@ import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
+import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -47,6 +52,10 @@ import java.util.UUID
 class SimulatorUseCaseTest {
     private val bank = account("Bank", includeInBalance = true)
     private val savings = account("Savings", includeInBalance = false)
+    private val pocket = account("Pocket", includeInBalance = true)
+
+    // The bank account's credit card.
+    private val bankCard = CreditCardId(UUID(7L, 1L))
 
     // Rent, planned every month from January 10th, planned so far to February 2027.
     private val rent = PlannedPaymentRule(
@@ -92,6 +101,9 @@ class SimulatorUseCaseTest {
     // A one-off income planned for January 2027.
     private val bonus = income(bank, 1_000.0, "2027-01-15T10:00:00Z", settled = false, rule = UUID(3L, 2L))
 
+    // A one-off planned payment's rule.
+    private val oneOff = UUID(3L, 4L)
+
     // The pay, planned on the 1st from December 2026, so far for December: before, it was entered by hand.
     private val salary = rent.copy(
         id = PlannedPaymentRuleId(UUID(3L, 3L)),
@@ -105,32 +117,46 @@ class SimulatorUseCaseTest {
     private var rules = listOf(rent)
     private var dueSalaries = emptyList<Transaction>()
 
-    private val useCase = SimulatorUseCase(
-        transactionRepository = mockk<TransactionRepository> {
-            coEvery { findFirstPaidTime() } returns Instant.parse("2026-07-03T10:00:00Z")
-            coEvery { findAllBetween(any(), any()) } answers {
-                val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                paid.filter { it.time in from..to }
-            }
-            coEvery { findAllDueToBetween(any(), any()) } answers {
-                val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                (rentPlanned.filter { !it.settled } + bonus + dueSalaries).filter { it.time in from..to }
-            }
-            coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
-            coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
-        },
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
-        plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository> {
-            coEvery { findAllByOneTime(oneTime = false) } answers { rules }
-        },
-        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balance(any(), any()) } returns BigDecimal.valueOf(5_000.0)
-        },
-        exchangeUseCase = mockk<ExchangeUseCase> { coEvery { convert(any<PositiveValue>(), any()) } returns None },
-        timeProvider = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0)),
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    // What's planned and not paid, salaries aside, and the accounts there are.
+    private var due = rentPlanned.filter { !it.settled } + bonus
+    private var accounts = listOf(bank, savings)
+
+    // Today, and the balance now: when null, what the paid transactions add up to by then.
+    private var today = LocalDateTime.of(2026, 11, 15, 12, 0)
+    private var wallet: Double? = 5_000.0
+
+    // The use case as of [today].
+    private val useCase
+        get() = SimulatorUseCase(
+            transactionRepository = mockk<TransactionRepository> {
+                coEvery { findFirstPaidTime() } returns Instant.parse("2026-07-03T10:00:00Z")
+                coEvery { findAllBetween(any(), any()) } answers {
+                    val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+                    paid.filter { it.time in from..to }
+                }
+                coEvery { findAllDueToBetween(any(), any()) } answers {
+                    val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+                    (due + dueSalaries).filter { it.time in from..to }
+                }
+                coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
+                coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
+                // AccountId, a value class, comes as the UUID it wraps.
+                coEvery { balance(any(), any(), any()) } answers {
+                    balanceOf(AccountId(firstArg()), secondArg(), thirdArg())
+                }
+            },
+            accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts } },
+            plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository> {
+                coEvery { findAllByOneTime(oneTime = false) } answers { rules }
+            },
+            walletBalanceUseCase = mockk<WalletBalanceUseCase> {
+                coEvery { balance(any(), any()) } answers { BigDecimal.valueOf(wallet ?: walletNow()) }
+            },
+            exchangeUseCase = mockk<ExchangeUseCase> { coEvery { convert(any<PositiveValue>(), any()) } returns None },
+            timeProvider = FixedTimeProvider(today),
+            timeConverter = TestTimeConverter(),
+            dispatchers = TestDispatchersProvider,
+        )
 
     @Test
     fun `the past months are the complete ones since the first paid transaction`() = runTest {
@@ -219,6 +245,202 @@ class SimulatorUseCaseTest {
             zone = zone,
         ) shouldBe listOf("2027-02-28", "2027-03-31", "2027-04-30").map { Instant.parse("${it}T10:00:00Z") }
     }
+
+    @Test
+    fun `a card purchase counts at the month's close, before the card charges it and after`() = runTest {
+        // given 1,000 in the bank and nothing else, 400 spent on the card yesterday, charged on the 20th
+        onlyPaid(
+            listOf(
+                income(bank, 1_000.0, "2026-07-03T10:00:00Z"),
+                expense(bank, 400.0, "2026-11-20T10:00:00Z").byCard("2026-11-14T18:00:00Z"),
+            ),
+        )
+
+        // when: today, and the day after the card charges it
+        val beforeCharged = close()
+        today = LocalDateTime.of(2026, 11, 21, 12, 0)
+        val afterCharged = close()
+
+        // then
+        listOf(beforeCharged, afterCharged) shouldBe listOf(600.0, 600.0)
+    }
+
+    @Test
+    fun `a planned purchase paid with a card is spent once, before and after the card charges it`() = runTest {
+        // given 250 planned for the 25th
+        val planned = expense(bank, 250.0, "2026-11-25T10:00:00Z", settled = false, rule = oneOff)
+        due = due + planned
+        val unpaid = close()
+
+        // when paid with the card today, charged on the 20th; then the day after, the balance 250 lower
+        due = due - planned
+        paid = paid + planned.copy(time = Instant.parse("2026-11-20T10:00:00Z"), settled = true)
+            .byCard("2026-11-15T11:00:00Z")
+        val beforeCharged = close()
+        today = LocalDateTime.of(2026, 11, 21, 12, 0)
+        wallet = 5_000.0 - 250.0
+        val afterCharged = close()
+
+        // then: each time 250 lower than the 4,750 without it
+        listOf(unpaid, beforeCharged, afterCharged) shouldBe listOf(4_500.0, 4_500.0, 4_500.0)
+    }
+
+    @Test
+    fun `a planned purchase a card charges next month is spent in that month`() = runTest {
+        // given 250 planned for the 25th, paid with the card today and charged on December 20th
+        paid = paid + expense(bank, 250.0, "2026-12-20T10:00:00Z", rule = oneOff).byCard("2026-11-15T11:00:00Z")
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: November closes as without it, and December pays it with the rent
+        listOf(ahead.start, ahead.months.shouldNotBeNull().first().planned) shouldBe listOf(4_750.0, 750.0)
+    }
+
+    @Test
+    fun `a card charge known ahead counts against what the card usually charges, once`() = runTest {
+        // given each month 300 charged on the card and 200 spent otherwise; 100 spent otherwise so far
+        today = LocalDateTime.of(2026, 11, 10, 12, 0)
+        onlyPaid(usualSpending(card = 300.0, other = 200.0) + expense(bank, 100.0, "2026-11-05T10:00:00Z"))
+        val without = close()
+
+        // when the card is to charge 300 on the 20th, then 600
+        val charge = expense(bank, 300.0, "2026-11-20T10:00:00Z").byCard("2026-11-08T10:00:00Z")
+        paid = paid + charge
+        val withUsual = close()
+        paid = paid - charge + expense(bank, 600.0, "2026-11-20T10:00:00Z").byCard("2026-11-08T10:00:00Z")
+        val withMore = close()
+
+        // then: of the 3,400 now, 400 to go without it and with 300 charged; 600 charged and the other 100
+        listOf(without, withUsual, withMore) shouldBe listOf(3_000.0, 3_000.0, 2_700.0)
+    }
+
+    @Test
+    fun `a big card charge known ahead leaves the usual spending by other means to come`() = runTest {
+        // given 500 spent each month, none on a card, 100 so far; 1,200 bought for the card to charge on the 20th
+        today = LocalDateTime.of(2026, 11, 10, 12, 0)
+        onlyPaid(
+            usualSpending(card = 0.0, other = 500.0) +
+                expense(bank, 100.0, "2026-11-05T10:00:00Z") +
+                expense(bank, 1_200.0, "2026-11-20T10:00:00Z").byCard("2026-11-08T10:00:00Z"),
+        )
+
+        // then: of the 3,400 now, the 1,200 charged and the other 400 to come
+        close() shouldBe 1_800.0
+    }
+
+    @Test
+    fun `a card charge known for a month ahead is its spending when more than the usual`() = runTest {
+        // given 500 charged on the card each month, and 1,200 bought for it to charge on December 20th
+        onlyPaid(usualSpending(card = 500.0, other = 0.0))
+        val big = expense(bank, 1_200.0, "2026-12-20T10:00:00Z").byCard("2026-11-14T18:00:00Z")
+        paid = paid + big
+        val withBig = monthsAhead().months.shouldNotBeNull().first().everyday
+
+        // when it's 200 instead
+        paid = paid - big + expense(bank, 200.0, "2026-12-20T10:00:00Z").byCard("2026-11-14T18:00:00Z")
+        val withSmall = monthsAhead().months.shouldNotBeNull().first().everyday
+
+        // then: December spends the 1,200, else the usual 500
+        listOf(withBig, withSmall) shouldBe listOf(1_200.0, 500.0)
+    }
+
+    @Test
+    fun `a transfer paid with a card to an account in the balance changes nothing at the month's close`() = runTest {
+        // given 1,000 in the bank, the pocket account in the balance too
+        accounts = listOf(bank, pocket)
+        onlyPaid(listOf(income(bank, 1_000.0, "2026-07-03T10:00:00Z")))
+        val without = close()
+
+        // when 300 moved to the pocket yesterday with the card, charged on the 20th; then the day after
+        paid = paid + transfer(bank, pocket, 300.0, "2026-11-20T10:00:00Z").byCard("2026-11-14T18:00:00Z")
+        val beforeCharged = close()
+        today = LocalDateTime.of(2026, 11, 21, 12, 0)
+        val afterCharged = close()
+
+        // then
+        listOf(without, beforeCharged, afterCharged) shouldBe listOf(1_000.0, 1_000.0, 1_000.0)
+    }
+
+    @Test
+    fun `money in dated ahead comes in once, the usual pay not again`() = runTest {
+        // given 300 back on the 25th, and December's pay entered ahead of its day
+        paid = paid + income(bank, 300.0, "2026-11-25T10:00:00Z") + income(bank, 2_000.0, "2026-12-01T09:00:00Z")
+
+        // when
+        val ahead = monthsAhead()
+
+        // then: November closes 300 higher than 4,750, and December's pay comes in once
+        listOf(ahead.start, ahead.months.shouldNotBeNull().first().moneyIn) shouldBe listOf(5_050.0, 2_000.0)
+    }
+
+    @Test
+    fun `a planned pay paid ahead of its day comes in once`() = runTest {
+        // given the pay planned from December, December's entered as paid ahead of its day
+        rules = listOf(rent, salary)
+        dueSalaries = salaryPlanned.map { it.copy(settled = true) }
+        paid = paid + dueSalaries
+
+        // when
+        val months = monthsAhead().months.shouldNotBeNull()
+
+        // then: December's pay, and January's as planned with the bonus
+        listOf(months[0].moneyIn, months[1].moneyIn) shouldBe listOf(2_000.0, 3_000.0)
+    }
+
+    @Test
+    fun `the months say whether anything paid is dated ahead, and each month ahead what's known of it`() = runTest {
+        // given nothing dated ahead
+        val without = monthsAhead()
+
+        // when 1,200 is bought on the card for it to charge on December 20th
+        paid = paid + expense(bank, 1_200.0, "2026-12-20T10:00:00Z").byCard("2026-11-14T18:00:00Z")
+        val charged = monthsAhead()
+
+        // then
+        listOf(without.datedAhead, charged.datedAhead) shouldBe listOf(false, true)
+        charged.months.shouldNotBeNull().first().known shouldBe
+            KnownMonth(cash = -1_200.0, income = 0.0, everyday = 1_200.0, card = 1_200.0)
+    }
+
+    private suspend fun monthsAhead(): MonthsAhead =
+        useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR)
+
+    // The savings at the month's close, as of [today]: what the months ahead start from.
+    private suspend fun close(): Double = monthsAhead().start
+
+    // Only [transactions] paid, nothing planned, and the balance what they add up to.
+    private fun onlyPaid(transactions: List<Transaction>) {
+        paid = transactions
+        due = emptyList()
+        rules = emptyList()
+        wallet = null
+    }
+
+    // 5,000 put in the bank in July; then August to October, each month [card] charged on the card on
+    // the 20th, bought on the 12th, and [other] spent otherwise on the 5th.
+    private fun usualSpending(card: Double, other: Double): List<Transaction> =
+        listOf(income(bank, 5_000.0, "2026-07-03T10:00:00Z")) + listOf("08", "09", "10").flatMap { month ->
+            val charged = if (card > 0) expense(bank, card, "2026-$month-20T10:00:00Z") else null
+            val spent = if (other > 0) expense(bank, other, "2026-$month-05T10:00:00Z") else null
+            listOfNotNull(charged?.byCard("2026-$month-12T10:00:00Z"), spent)
+        }
+
+    // Paid with the bank's card, bought at [bought]: its time is when the card charges it.
+    private fun Transaction.byCard(bought: String): Transaction =
+        copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = bankCard))
+
+    // What the paid transactions dated from [from] to [to] add up to in [account], as the database's balance
+    // counts them: one into it from when it was made, though a card charges it later.
+    private fun balanceOf(account: AccountId, from: Instant, to: Instant): Double = paid
+        .filter { account in listOf(it.getFromAccount(), it.getToAccount()) }
+        .filter { (if (it.getToAccount() == account) it.metadata.purchaseDateTime ?: it.time else it.time) in from..to }
+        .sumOf { AccountValueFunctions.balance(it, account.value) }
+        .toDouble()
+
+    // The balance now: what the paid transactions of the accounts in the balance add up to by [today].
+    private fun walletNow(): Double = accounts.filter { it.includeInBalance }
+        .sumOf { balanceOf(it.id, Instant.EPOCH, today.toInstant(ZoneOffset.UTC)) }
 
     private fun income(
         account: Account,

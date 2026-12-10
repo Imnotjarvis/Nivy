@@ -22,6 +22,7 @@ import com.nivy.simulator.plan.PlanSheet
 import com.nivy.simulator.usecase.MonthsAhead
 import com.nivy.simulator.usecase.PlanTitles
 import com.nivy.simulator.usecase.plannedPayments
+import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import com.nivy.wallet.domain.pure.simulator.PastMonth
 import com.nivy.wallet.domain.pure.simulator.PlannedMonth
 import com.nivy.wallet.domain.pure.simulator.usualMonths
@@ -59,17 +60,27 @@ internal object SimulatorSample {
     }
 
     // The pay planned, a thirteenth in December, with 760 of planned payments.
-    val Ahead = (0L until 60L).map { First.plusMonths(it) }.let { months ->
+    val Ahead = ahead()
+
+    /** [Ahead] with 1,200 EUR bought on a card for it to charge in December. */
+    val ChargedInDecember = ahead(
+        known = mapOf(First to KnownMonth(cash = -1_200.0, income = 0.0, everyday = 1_200.0, card = 1_200.0)),
+    )
+
+    /** The months ahead as [Ahead] has them, with what's [known] of each: paid, but dated in it. */
+    fun ahead(known: Map<YearMonth, KnownMonth> = emptyMap()): MonthsAhead {
+        val months = (0L until 60L).map { First.plusMonths(it) }
         val planned = months.associateWith {
             PlannedMonth(income = if (it.monthValue == 12) 3_960.0 else 1_980.0, expenses = 760.0)
         }
-        MonthsAhead(
+        return MonthsAhead(
             first = First,
-            months = usualMonths(Past, months, planned, incomeRepeats = true),
+            months = usualMonths(Past, months, planned, incomeRepeats = true, known = known),
             past = Past,
             now = 8_109.55,
             start = 8_109.55,
             incomeRepeats = true,
+            datedAhead = known.isNotEmpty(),
         )
     }
 

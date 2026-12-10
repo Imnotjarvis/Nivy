@@ -7,6 +7,7 @@ import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.ui.testing.runComposeTest
+import com.nivy.wallet.domain.pure.simulator.KnownMonth
 import io.kotest.matchers.shouldBe
 import org.junit.Before
 import org.junit.Rule
@@ -104,6 +105,37 @@ class SimulatorTextTest {
         )
         median.first() shouldBe "Money in is your median month of the last\u00A012"
         median.drop(1) shouldBe planned.drop(1)
+    }
+
+    @Test
+    fun `with card purchases dated ahead, the footnote's spending counts those charged later`() {
+        // when
+        val lines = words { footnoteLines(incomeRepeats = true, datedAhead = true) }
+        val plain = words { footnoteLines(incomeRepeats = true) }
+
+        // then: still three lines, the spending's with the card purchases
+        lines shouldBe listOf(
+            plain[0],
+            "Spending is your planned payments, card purchases charged later and median month of the last\u00A012",
+            plain[2],
+        )
+    }
+
+    @Test
+    fun `a month's usual spending says what's charged later apart, and its money in what's entered ahead`() {
+        // given December with 1,200 bought on a card for it to charge then; and with 3,000 of pay entered ahead
+        val charged = SimulatorSample.ChargedInDecember.months.orEmpty().first()
+        val december = YearMonth.of(2026, 12)
+        val pay = KnownMonth(cash = 3_000.0, income = 3_000.0, everyday = 0.0, card = 0.0)
+        val paid = SimulatorSample.ahead(known = mapOf(december to pay)).months.orEmpty()
+
+        // then: the usual parts beyond what's known, and the known
+        words { spendingNote(charged, "EUR") } shouldBe
+            "760.00\u00A0planned, 720.00\u00A0everyday, 1,200.00\u00A0charged\u00A0later"
+        words { moneyInNote(paid.first(), "EUR") } shouldBe "3,960.00 planned, 3,000.00\u00A0entered\u00A0ahead"
+        // and a month with nothing known as before
+        words { spendingNote(paid.first(), "EUR") } shouldBe "760.00 planned, 720.00 everyday"
+        words { moneyInNote(charged, "EUR") } shouldBe "3,960.00 planned"
     }
 
     // What [text] says, read in the app's resources.
