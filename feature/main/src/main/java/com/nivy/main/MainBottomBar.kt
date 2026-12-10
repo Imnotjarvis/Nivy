@@ -55,7 +55,8 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.component.quickadd.QuickAddTile
 import kotlinx.collections.immutable.ImmutableList
 
-// The add menu is open while [expanded]; the + and the menu's buttons share its animation.
+// The add menu is open while [expanded]; the + and the menu's buttons share its animation. The bar
+// and its + slide down off the screen as [hiddenFraction] has them.
 @Composable
 internal fun BoxWithConstraintsScope.BottomBar(
     tab: MainTab,
@@ -72,6 +73,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     showAddAccountModal: () -> Unit,
     onAddBudget: () -> Unit,
+    hiddenFraction: () -> Float = { 0f },
 ) {
     val modalId = remember { UUID.randomUUID() }
 
@@ -94,6 +96,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     TabsBottomBar(
         contentAlpha = { 1f - appeared.value },
+        hiddenFraction = hiddenFraction,
         tabs = { MainBottomBarTabs(tab, selectTab = selectTab) },
     )
 
@@ -176,6 +179,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
     val fabSign by animateColorAsState(readableTint(fabColor, White), appearTween(), label = "add_sign")
     BottomBarFab(
         iconRotation = { 45f * appeared.value },
+        hiddenFraction = hiddenFraction,
         modifier = Modifier.testTag("fab_add"),
         backgroundColor = fabFill,
         contentColor = fabSign,

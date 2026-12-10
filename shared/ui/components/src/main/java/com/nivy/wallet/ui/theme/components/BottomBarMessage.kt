@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,7 +47,9 @@ internal val MessageElevation = 8.dp
  * A short message over [TabsBottomBar], as wide as the screen's blocks, a little above the bar,
  * with [action] at its end, as Undo: the theme's text color, with the
  * page's on it, so it stands out from what scrolls under it. It fades in as it turns [visible] and
- * out after; while it shows, taps on it don't reach what's behind.
+ * out after; while it shows, taps on it don't reach what's behind. As [hiddenFraction] hides the
+ * bar, it slides down with it, as far, keeping its gap, but not into the navigation bar, where Undo
+ * would be under the system's buttons: there it stops.
  */
 @Composable
 fun BoxWithConstraintsScope.BottomBarMessage(
@@ -53,6 +58,7 @@ fun BoxWithConstraintsScope.BottomBarMessage(
     action: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
+    hiddenFraction: () -> Float = { 0f },
 ) {
     val shown by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -67,11 +73,16 @@ fun BoxWithConstraintsScope.BottomBarMessage(
         BottomBarStyle.CLASSIC -> BarHeight + ClassicHairline
         BottomBarStyle.ISLAND -> IslandInset + BarHeight
     }
+    val distance = hidingDistance()
+    val lowest = distance - WindowInsets.navigationBars.getBottom(LocalDensity.current)
     Row(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .zIndex(MenuZIndex)
-            .graphicsLayer { alpha = shown }
+            .graphicsLayer {
+                alpha = shown
+                translationY = minOf(distance * hiddenFraction(), lowest)
+            }
             .navigationBarsPadding()
             .padding(start = BlockMargin, end = BlockMargin, bottom = barHeight + BarGap)
             .fillMaxWidth()

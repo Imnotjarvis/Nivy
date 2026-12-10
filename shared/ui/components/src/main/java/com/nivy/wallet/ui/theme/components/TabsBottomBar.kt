@@ -122,18 +122,20 @@ internal const val MenuZIndex = 150f
  * tabs and the + 8 dp inside it. Taps on the tray, the classic bar or the island don't reach what's
  * behind them; beside them, they do.
  *
- * [contentAlpha] fades the tabs, not the tray or the bar. It's read as they're drawn, so animating
- * it doesn't recompose the bar.
+ * [contentAlpha] fades the tabs, not the tray or the bar. [hiddenFraction] slides the bar down, from
+ * 0, in its place, to 1, off the screen's bottom edge, as [BottomBarScroll] hides it; taps follow
+ * it. Both are read as the bar is drawn, so animating them doesn't recompose it.
  */
 @Composable
 fun BoxWithConstraintsScope.TabsBottomBar(
     tabs: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     contentAlpha: () -> Float = { 1f },
+    hiddenFraction: () -> Float = { 0f },
 ) {
     val style = AppBottomBar.style
     if (style == BottomBarStyle.ISLAND) {
-        IslandBottomBar(tabs = tabs, modifier = modifier, contentAlpha = contentAlpha)
+        IslandBottomBar(tabs = tabs, modifier = modifier, contentAlpha = contentAlpha, hiddenFraction = hiddenFraction)
         return
     }
     val background = style.barBackground()
@@ -142,6 +144,7 @@ fun BoxWithConstraintsScope.TabsBottomBar(
     TabsBottomBarLayout(
         modifier = modifier
             .align(Alignment.BottomCenter)
+            .slideOff(hidingDistance(), hiddenFraction)
             .fillMaxWidth()
             .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
             .navigationBarsPadding(),
@@ -495,7 +498,7 @@ fun BottomBarMenuButton(
  * turns the + alone, into an x say; it's read as the button is drawn, so animating it doesn't
  * recompose it. The + is [contentColor], by default what's readable on [backgroundColor]: fading
  * the button between colors, fade it to what's readable on where it's going, or it would flip from
- * light to dark partway.
+ * light to dark partway. [hiddenFraction] slides it down with the bar, as far, read as it's drawn.
  */
 @Composable
 fun BottomBarFab(
@@ -504,6 +507,7 @@ fun BottomBarFab(
     modifier: Modifier = Modifier,
     contentColor: Color = readableTint(backgroundColor, White),
     iconRotation: () -> Float = { 0f },
+    hiddenFraction: () -> Float = { 0f },
     onClick: () -> Unit,
 ) {
     val screenSize = LocalScreenSize.current
@@ -522,6 +526,7 @@ fun BottomBarFab(
                     )
                 }
             }
+            .slideOff(hidingDistance(), hiddenFraction)
             .zIndex(FabZIndex)
             .then(modifier),
         backgroundColor = backgroundColor,

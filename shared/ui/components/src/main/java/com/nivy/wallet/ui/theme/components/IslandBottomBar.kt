@@ -109,16 +109,19 @@ private val NestedShapes
 /**
  * [TabsBottomBar] in the island style: the island above the navigation bar, then its [tabs] in
  * [TabsBottomBarLayout]'s row, over the add menu's panel. Taps on the island don't reach what's
- * behind it; beside and under it, they do.
+ * behind it; beside and under it, they do. The island and its tabs slide down together as
+ * [hiddenFraction] hides them.
  */
 @Composable
 internal fun BoxWithConstraintsScope.IslandBottomBar(
     tabs: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
     contentAlpha: () -> Float = { 1f },
+    hiddenFraction: () -> Float = { 0f },
 ) {
     val place = Modifier
         .align(Alignment.BottomCenter)
+        .slideOff(hidingDistance(), hiddenFraction)
         .navigationBarsPadding()
         .padding(start = BlockMargin, end = BlockMargin, bottom = IslandInset)
         .fillMaxWidth()
