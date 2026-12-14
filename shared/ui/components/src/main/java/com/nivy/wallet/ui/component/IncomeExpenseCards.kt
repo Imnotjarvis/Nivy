@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +59,9 @@ fun IncomeExpensesCards(
     expenseHeaderCardClicked: () -> Unit = {},
     onAddTransaction: (TransactionType) -> Unit = {},
 ) {
+    val entries = history.filterIsInstance<TransactionHistoryEntry>()
+    val incomeCount = entries.count { it.transaction is Income }
+    val expenseCount = entries.count { it.transaction is Expense }
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -69,11 +73,8 @@ fun IncomeExpensesCards(
             currencyCode = currency,
             amount = income.format(currency),
             amountTone = Tone.Up,
-            count = history
-                .filterIsInstance<TransactionHistoryEntry>()
-                .count { it.transaction is Income }
-                .toString(),
-            countLabel = stringResource(R.string.transactions),
+            count = incomeCount.toString(),
+            countLabel = pluralStringResource(R.plurals.transactions, incomeCount),
             addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
             greenButton = true,
 
@@ -91,11 +92,8 @@ fun IncomeExpensesCards(
             currencyCode = currency,
             amount = expenses.format(currency),
             amountTone = Tone.Down,
-            count = history
-                .filterIsInstance<TransactionHistoryEntry>()
-                .count { it.transaction is Expense }
-                .toString(),
-            countLabel = stringResource(R.string.transactions),
+            count = expenseCount.toString(),
+            countLabel = pluralStringResource(R.plurals.transactions, expenseCount),
             addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
             greenButton = false,
 

@@ -34,6 +34,19 @@ data class ReportFilter(
             includedTags = emptyList(),
             excludedTags = emptyList()
         )
+
+        /**
+         * Where a new filter starts: every type, all of [accounts] and [categories], in [period].
+         * With an account and a category to choose it's complete, so it applies at once and the
+         * person only narrows it.
+         */
+        fun everything(accounts: List<Account>, categories: List<Category>, period: TimePeriod) =
+            emptyFilter().copy(
+                trnTypes = TransactionType.entries.toList(),
+                period = period,
+                accounts = accounts,
+                categories = categories,
+            )
     }
 
     fun validate(): Boolean {

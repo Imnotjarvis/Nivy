@@ -397,6 +397,33 @@ class ReportViewModelTest {
     }
 
     @Test
+    fun `a report has results when anything matched it, paid or still due`() {
+        // when
+        report(ReportScreenEvent.OnFilter(filter(accounts = listOf(bank)))) {
+            // then
+            hasResults shouldBe true
+        }
+        // only the payments still due: 40.00 upcoming and 60.00 overdue
+        report(ReportScreenEvent.OnFilter(filter(accounts = listOf(bank), minAmount = 40.0, maxAmount = 60.0))) {
+            transactions shouldBe emptyList()
+            hasResults shouldBe true
+        }
+    }
+
+    @Test
+    fun `a filter that matches nothing is kept, with no results`() {
+        // given nothing in September
+        val september = filter(period = TimePeriod(month = Month.fromMonthValue(9), year = 2026))
+
+        // when
+        report(ReportScreenEvent.OnFilter(september)) {
+            // then
+            filter shouldBe september
+            hasResults shouldBe false
+        }
+    }
+
+    @Test
     fun `a filter without a period changes nothing`() {
         // when
         report(ReportScreenEvent.OnFilter(filter(period = null))) {
