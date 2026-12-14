@@ -170,6 +170,57 @@ class CarryOverTest {
         carryLines(waiting, since = June, carried = Carried(430.0, June)) shouldBe null
     }
 
+    @Test
+    fun `what the months before saved doesn't add to what's left a day, which stays this month's own`() {
+        // given: June to October saved 430; November has 520.80 left for its 15 days to come
+        val lines = carryLines(SampleSplit, since = June, carried = Carried(430.0, June))!!
+
+        // when
+        val aDay = carriedADay(SampleSplit, lines)
+
+        // then: 34.72 a day, as without them
+        aDay?.aDay shouldBe (520.8 / 15 plusOrMinus Tiny)
+        aDay?.own shouldBe (520.8 / 15 plusOrMinus Tiny)
+        aDay?.inAll shouldBe false
+    }
+
+    @Test
+    fun `what the months before went over counts in full, all there is in all over the days left`() {
+        // given: October went over by 100, so 420.80 in all for the 15 days to come
+        val lines = carryLines(SampleSplit, since = October, carried = Carried(-100.0, October))!!
+
+        // when
+        val aDay = carriedADay(SampleSplit, lines)
+
+        // then: 28.05 a day, this month's own 34.72 under it
+        aDay?.aDay shouldBe (420.8 / 15 plusOrMinus Tiny)
+        aDay?.own shouldBe (520.8 / 15 plusOrMinus Tiny)
+        aDay?.inAll shouldBe true
+    }
+
+    @Test
+    fun `gone over by more than this month has left, what's left a day falls below zero`() {
+        // given: June to October went over by 600, so 79.20 over in all
+        val lines = carryLines(SampleSplit, since = June, carried = Carried(-600.0, June))!!
+
+        // when
+        val aDay = carriedADay(SampleSplit, lines)
+
+        // then: 5.28 over a day, this month's own still 34.72
+        aDay?.aDay shouldBe (-79.2 / 15 plusOrMinus Tiny)
+        aDay?.own shouldBe (520.8 / 15 plusOrMinus Tiny)
+        aDay?.inAll shouldBe true
+    }
+
+    @Test
+    fun `on the month's last day, no day is left to say it of`() {
+        val lastDay = SampleSplit.copy(days = SampleSplit.elapsed)
+        val lines = CarryLines(carried = -600.0, inAll = -79.2, first = June, last = October)
+
+        carriedADay(lastDay, lines) shouldBe null
+        carriedADay(lastDay, lines.copy(carried = 430.0, inAll = 950.8)) shouldBe null
+    }
+
     private companion object {
         const val Tiny = 1e-9
 

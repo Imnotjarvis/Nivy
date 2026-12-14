@@ -578,6 +578,115 @@ class BudgetRangeUseCaseTest {
         }
     }
 
+    @Test
+    fun `the salary before a month is the most recent month's whose income came in`() = runTest {
+        // given: September's income came in, October's didn't
+        firstPaid = Instant.parse("2026-06-03T09:00:00Z")
+        transactions = listOf(expense(100.0, "2026-09-12"), expense(50.0, "2026-10-05"))
+        incomes(YearMonth.of(2026, 6) to 1_900.0, YearMonth.of(2026, 9) to 2_000.0)
+
+        // when: November waits for its own
+        val salary = earlierSalary(YearMonth.of(2026, 11))
+
+        // then: September's, each month split from its own transactions; nothing read before it
+        salary shouldBe EarlierSalary(YearMonth.of(2026, 9), 2_000.0)
+        coVerify(exactly = 2) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) {
+            monthSplitUseCase.split(
+                range = closed("2026-09-01", "2026-09-30"),
+                paid = transactions.take(1),
+                accounts = Accounts,
+                categories = emptyList(),
+                baseCurrency = "EUR",
+            )
+        }
+    }
+
+    @Test
+    fun `the month before is the one planned from when its income came in`() = runTest {
+        firstPaid = Instant.parse("2026-06-03T09:00:00Z")
+        incomes(YearMonth.of(2026, 9) to 2_000.0, YearMonth.of(2026, 10) to 2_100.0)
+
+        earlierSalary(YearMonth.of(2026, 11)) shouldBe EarlierSalary(YearMonth.of(2026, 10), 2_100.0)
+        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `before the first income came in there's no salary to plan from, and nothing before the first month read`() =
+        runTest {
+            // given: the first transaction paid in June, no income since
+            firstPaid = Instant.parse("2026-06-03T09:00:00Z")
+            incomes()
+
+            // then: October back to June read, nothing before
+            earlierSalary(YearMonth.of(2026, 11)) shouldBe null
+            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `without a transaction there's no salary to plan from, and nothing read`() = runTest {
+        incomes(YearMonth.of(2026, 10) to 2_000.0)
+
+        earlierSalary(YearMonth.of(2026, 11)) shouldBe null
+        coVerify(exactly = 0) { transactionRepository.findAllBetween(any(), any()) }
+    }
+
+    @Test
+    fun `the salary before a month is looked for back to the same month a year earlier, not to it`() = runTest {
+        // given: incomes in November and December 2025, none since
+        firstPaid = Instant.parse("2024-01-03T09:00:00Z")
+        incomes(YearMonth.of(2025, 11) to 1_800.0, YearMonth.of(2025, 12) to 1_900.0)
+
+        // then: December 2025's for November 2026, read back to it; none for December 2026
+        earlierSalary(YearMonth.of(2026, 11)) shouldBe EarlierSalary(YearMonth.of(2025, 12), 1_900.0)
+        coVerify(exactly = 11) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        earlierSalary(YearMonth.of(2026, 12)) shouldBe null
+    }
+
+    @Test
+    fun `with months from the 10th, each month before is read from its 10th`() = runTest {
+        // given: September's month, from the 10th, had its income
+        firstPaid = Instant.parse("2026-09-12T09:00:00Z")
+        incomes(YearMonth.of(2026, 9) to 2_000.0)
+
+        // when
+        val salary = earlierSalary(YearMonth.of(2026, 11), startDayOfMonth = 10)
+
+        // then
+        salary shouldBe EarlierSalary(YearMonth.of(2026, 9), 2_000.0)
+        val september = TimePeriod(Month.fromMonthValue(9), 2026).toRange(10, TestTimeConverter(), FixedTime)
+        val dates = ClosedTimeRange(september.from(), september.to())
+        coVerify(exactly = 1) { monthSplitUseCase.split(dates, any(), any(), any(), any(), any()) }
+    }
+
+    // Each month's salary taken from its income: [salaries]' for its month, none for the others.
+    private fun incomes(vararg salaries: Pair<YearMonth, Double>) {
+        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) } answers {
+            val first = firstArg<ClosedTimeRange>().from.atOffset(ZoneOffset.UTC).toLocalDate()
+            MonthSplit(
+                salary = salaries.toMap()[YearMonth.from(first)] ?: 0.0,
+                bills = Bills(paid = 500.0, due = persistentListOf()),
+                investments = Investments(moved = 100.0, planned = 0.0, accounts = persistentListOf()),
+                setAside = 0.0,
+                firstDay = first,
+                days = 30,
+                current = false,
+                spentByDay = persistentListOf(),
+                chargedLaterByDay = persistentListOf(),
+                whereItWent = persistentListOf(),
+                fromIncome = true,
+            )
+        }
+    }
+
+    private suspend fun earlierSalary(month: YearMonth, startDayOfMonth: Int = 1) = useCase.earlierSalary(
+        month = month,
+        startDayOfMonth = startDayOfMonth,
+        accounts = Accounts,
+        categories = emptyList(),
+        baseCurrency = "EUR",
+    )
+
     private suspend fun carried(since: YearMonth, until: YearMonth, startDayOfMonth: Int = 1) = useCase.carried(
         since = since,
         until = until,

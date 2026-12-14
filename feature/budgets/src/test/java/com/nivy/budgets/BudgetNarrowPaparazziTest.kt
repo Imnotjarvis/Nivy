@@ -84,8 +84,8 @@ class BudgetNarrowPaparazziTest {
         }
     }
 
-    // Carrying over from November of last year: 1,430 not spent from then to October, the longest
-    // the months and amounts are written.
+    // Carrying over from November of last year: 1,430 saved from then to October, the longest the
+    // months and amounts are written.
     @Test
     fun `snapshot the running month carrying over on a narrow phone`() {
         paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))

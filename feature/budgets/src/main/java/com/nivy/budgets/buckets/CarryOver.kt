@@ -7,8 +7,8 @@ import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.YearMonth
 
 // What a month doesn't spend of its spending money carried over to the next, from a month picked:
-// the months the buckets' sheet offers, and what the running month's "Spending money left" says of
-// it, worked out apart from how they're drawn.
+// the months the buckets' sheet offers, and what the running month's "Spending money left" and its
+// "Left a day" say of it, worked out apart from how they're drawn.
 
 /**
  * The months the buckets' sheet's picker offers to carry over from, [first] to [last], and the month
@@ -74,6 +74,25 @@ internal fun carryLines(split: MonthSplit, since: YearMonth?, carried: Carried?)
             first = carried.first,
             last = month.minusMonths(1),
         )
+    }
+}
+
+/**
+ * What the running month's "Left a day" says while what earlier months didn't spend carries over:
+ * what's left [aDay] for each day still to come, below zero once nothing is, and this month's own,
+ * [own]. What they saved is a cushion, not more to spend each day: it stays this month's own, and
+ * what they saved has a line of its own. What they went over counts in full, [inAll]: all there is
+ * in all over the days left, with this month's own under it.
+ */
+internal data class CarriedADay(val aDay: Double, val own: Double, val inAll: Boolean)
+
+/** "Left a day" with what the months before carried, [carry]: none from the month's last day, as for its own. */
+internal fun carriedADay(split: MonthSplit, carry: CarryLines): CarriedADay? {
+    val own = split.leftADay ?: return null
+    return if (carry.carried >= 0) {
+        CarriedADay(aDay = own, own = own, inAll = false)
+    } else {
+        CarriedADay(aDay = carry.inAll / split.daysLeft, own = own, inAll = true)
     }
 }
 

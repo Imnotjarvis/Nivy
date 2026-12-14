@@ -1,5 +1,6 @@
 package com.nivy.budgets.buckets
 
+import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.MonthSplit
@@ -181,6 +182,53 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
         )
     }
 }
+
+/** What the salary's split shows of a month. */
+internal sealed interface SplitShown {
+    /** The month's own split. */
+    data object Own : SplitShown
+
+    /**
+     * Before the month's income comes in, its [split] as planned [from] an earlier month's salary, so
+     * that no step is over or below zero only because the salary isn't in yet.
+     */
+    data class Planned(val split: MonthSplit, val from: EarlierSalary) : SplitShown
+
+    /** Before the month's income comes in, with no earlier salary to plan from: a note in its place. */
+    data object Folded : SplitShown
+
+    /** A month over that had no income, as its headline says: what went out of it. */
+    data object NoIncome : SplitShown
+}
+
+/**
+ * What the salary's split shows of the month [split] splits. While it waits for its income, its split
+ * with the [earlier] salary, what's set aside the [setAsideShare] of it when it's set as one; without
+ * one, a note. A month over that had no income, what went out of it. Otherwise, its own split.
+ */
+internal fun splitShown(split: MonthSplit, earlier: EarlierSalary?, setAsideShare: Double?): SplitShown = when {
+    !noIncome(split) -> SplitShown.Own
+    !awaitsIncome(split) -> SplitShown.NoIncome
+    earlier == null || earlier.amount <= 0 -> SplitShown.Folded
+    else -> SplitShown.Planned(
+        split = split.copy(
+            salary = earlier.amount,
+            setAside = setAsideShare?.let { it * earlier.amount } ?: split.setAside,
+        ),
+        from = earlier,
+    )
+}
+
+/**
+ * What went out of a month over that had no income, bucket by bucket, in the split's order: its bills,
+ * what was invested and set aside, and what was spent.
+ */
+internal fun wentOut(split: MonthSplit): List<Pair<Bucket, Double>> = listOf(
+    Bucket.Bills to split.bills.total,
+    Bucket.Investments to split.investments.total,
+    Bucket.SetAside to split.setAside,
+    Bucket.SpendingMoney to split.spent,
+)
 
 /** What the bills' step says of them. */
 internal sealed interface BillsNote {

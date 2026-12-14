@@ -7,12 +7,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.budgets.buckets.awaitsIncome
 import com.nivy.budgets.buckets.runningMonth
 import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.range.Carried
+import com.nivy.budgets.range.EarlierSalary
 import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -84,6 +86,7 @@ class BudgetViewModel @Inject constructor(
     private val carrySince = mutableStateOf<YearMonth?>(null)
     private val carried = mutableStateOf<Carried?>(null)
     private val firstMonth = mutableStateOf<YearMonth?>(null)
+    private val earlierSalary = mutableStateOf<EarlierSalary?>(null)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
 
@@ -105,6 +108,7 @@ class BudgetViewModel @Inject constructor(
             carrySince = carrySince.value,
             carried = carried.value,
             firstMonth = firstMonth.value,
+            earlierSalary = earlierSalary.value,
             timeRange = timeRange.value,
             period = period.value,
             contentPeriod = contentPeriod.value,
@@ -197,6 +201,7 @@ class BudgetViewModel @Inject constructor(
             carrySince.value = since
             carried.value = content.carried
             firstMonth.value = first
+            earlierSalary.value = content.earlierSalary
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
             this@BudgetViewModel.timeRange.value = content.timeRange
             period.value = selectedPeriod
@@ -205,8 +210,8 @@ class BudgetViewModel @Inject constructor(
         }
     }
 
-    // A month's budgets and its buckets, from what the tab reads of it, and on the running month what
-    // the months from [since] didn't spend.
+    // A month's budgets and its buckets, from what the tab reads of it, on the running month what the
+    // months from [since] didn't spend, and while it waits for its income, the salary it's planned from.
     private suspend fun monthContent(
         month: TimePeriod,
         startDayOfMonth: Int,
@@ -234,6 +239,7 @@ class BudgetViewModel @Inject constructor(
             range = null,
             timeRange = timeRange,
             carried = carriedInto(month, startDayOfMonth, baseCurrency, since),
+            earlierSalary = earlierSalaryFor(month, monthSplit, startDayOfMonth, baseCurrency),
         )
     }
 
@@ -250,6 +256,25 @@ class BudgetViewModel @Inject constructor(
         return budgetRangeUseCase.carried(
             since = since,
             until = running,
+            startDayOfMonth = startDayOfMonth,
+            accounts = accounts.value,
+            categories = categories.value,
+            baseCurrency = baseCurrency.code,
+        )
+    }
+
+    // While [month] waits for its income, as [split] says, the salary being each month's income: the
+    // most recent month before it whose income came in. Null otherwise: a month with its salary, or
+    // one over without any, shows its own split.
+    private suspend fun earlierSalaryFor(
+        month: TimePeriod,
+        split: MonthSplit,
+        startDayOfMonth: Int,
+        baseCurrency: AssetCode,
+    ): EarlierSalary? {
+        val waiting = month.yearMonth()?.takeIf { awaitsIncome(split) } ?: return null
+        return budgetRangeUseCase.earlierSalary(
+            month = waiting,
             startDayOfMonth = startDayOfMonth,
             accounts = accounts.value,
             categories = categories.value,
@@ -288,6 +313,7 @@ class BudgetViewModel @Inject constructor(
         val range: BudgetRange?,
         val timeRange: FromToTimeRange,
         val carried: Carried? = null,
+        val earlierSalary: EarlierSalary? = null,
     )
 
     private fun selectMonth(increment: Long) {
