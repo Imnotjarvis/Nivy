@@ -1,5 +1,9 @@
 package com.nivy.categories
 
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.ui.SearchInput
@@ -33,8 +41,12 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.data.SortOrder
-import com.nivy.design.system.colors.Green
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.design.system.colors.categoryColor
@@ -46,7 +58,6 @@ import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
-import com.nivy.wallet.ui.theme.components.SelectableOptionRow
 
 @Composable
 fun BoxWithConstraintsScope.CategoriesScreen() {
@@ -241,26 +252,57 @@ private fun BoxWithConstraintsScope.SortModal(
 
         ModalTitle(text = title)
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(16.dp))
 
         SortOrder.entries.forEach {
-            SelectableOptionRow(
-                modifier = Modifier.height(64.dp),
-                text = it.displayName,
-                icon = when (it) {
-                    SortOrder.DEFAULT -> R.drawable.ic_custom_star_s
-                    SortOrder.BALANCE_AMOUNT -> R.drawable.ic_vue_money_coins
-                    SortOrder.EXPENSES -> R.drawable.ic_expense
-                    SortOrder.ALPHABETICAL -> R.drawable.ic_sort_by_alpha_24
-                },
-                selected = it == sortOrder,
-                selectedFill = Green,
-            ) {
+            SortOption(text = it.displayName, icon = it.icon(), selected = it == sortOrder) {
                 sortOrder = it
                 applyChange()
             }
-            Spacer(Modifier.height(12.dp))
         }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@DrawableRes
+private fun SortOrder.icon(): Int = when (this) {
+    SortOrder.DEFAULT -> R.drawable.ic_custom_star_s
+    SortOrder.BALANCE_AMOUNT -> R.drawable.ic_vue_money_coins
+    SortOrder.EXPENSES -> R.drawable.ic_expense
+    SortOrder.ALPHABETICAL -> R.drawable.ic_sort_by_alpha_24
+}
+
+// As the settings' choice dialogs, each option a row 24 dp from the dialog's sides, 8 dp apart: the
+// one chosen filled with the accent, a tick in the room every row keeps before its icon, all readable
+// on it; the others outlined in grey. Each row is a radio option, so TalkBack says which is chosen.
+@Composable
+private fun SortOption(text: String, @DrawableRes icon: Int, selected: Boolean, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.medium
+    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = Modifier
+            .padding(horizontal = 24.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(1.dp, Gray, shape))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(start = 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            if (selected) NivyIcon(icon = R.drawable.ic_check, tint = content)
+        }
+        // The icons are 24 or 32 dp: in a 32 dp box, the names line up.
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            NivyIcon(icon = icon, tint = content)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            modifier = Modifier.padding(vertical = 16.dp),
+            text = text,
+            style = MaterialTheme.typography.bodyLarge.copy(color = content, fontWeight = FontWeight.Bold),
+        )
     }
 }
 

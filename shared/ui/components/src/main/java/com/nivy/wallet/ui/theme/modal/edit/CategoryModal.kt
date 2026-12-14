@@ -170,7 +170,6 @@ fun BoxWithConstraintsScope.CategoryModal(
     ChooseIconModal(
         visible = chooseIconModalVisible,
         initialIcon = icon?.id ?: "category",
-        color = color,
         dismiss = { chooseIconModalVisible = false }
     ) {
         icon = it?.let { iconId -> IconAsset.unsafe(iconId) }

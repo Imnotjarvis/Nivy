@@ -3,6 +3,7 @@ package com.nivy.wallet.ui.theme.modal.edit
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -36,11 +37,14 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.Red
+import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.readableOn
+import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
@@ -203,8 +207,11 @@ private fun SectionLabel(text: String) {
 }
 
 /**
- * A category's row: its icon in its color, and its name, with what's [typed] in it marked. The one
- * chosen fills with its color, with a button to remove it; the one Enter takes is shaded and ticked.
+ * A category's row: its icon on a light tint of its color, and its name, with what's [typed] in it
+ * marked. The one chosen is filled with the accent, with a tick before its icon and a button to
+ * remove it, the tick, the icon, the name and the button readable on it, as the account chips have
+ * it; the others are outlined in grey. The one Enter takes is shaded and ticked. Every row keeps the
+ * tick's room, as the settings' choices do, so the icons and names line up; rows are 8 dp apart.
  */
 @ExperimentalFoundationApi
 @Composable
@@ -217,40 +224,44 @@ private fun CategoryRow(
     typed: String = "",
     takenByEnter: Boolean = false,
 ) {
-    // A light tint of the category's color, for its icon and, picked, its row; on it a deeper shade.
+    // A light tint of the category's color behind its icon, and on it a deeper shade.
     val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
-    val textColor = if (selected) tinted.content else MaterialTheme.colorScheme.onSurface
-    val shade = MaterialTheme.colorScheme.surfaceVariant
+    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    val frame = when {
+        selected -> Modifier.background(Nivy, PillShape)
+        takenByEnter -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+        else -> Modifier.border(1.dp, Gray, PillShape)
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(PillShape)
-            .thenIf(selected) {
-                background(tinted.fill)
-            }
-            .thenIf(takenByEnter && !selected) {
-                background(shade)
-            }
+            .then(frame)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(8.dp)
+            .padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
             .testTag("choose_category_button"),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            if (selected) NivyIcon(icon = R.drawable.ic_check, tint = content)
+        }
+
+        // Chosen, a plain icon on the accent.
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .background(tinted.fill, PillShape),
+                .thenIf(!selected) { background(tinted.fill, PillShape) },
             contentAlignment = Alignment.Center
         ) {
             ItemIconSDefaultIcon(
                 iconName = category.icon?.id,
                 defaultIcon = R.drawable.ic_custom_category_s,
-                tint = tinted.content
+                tint = if (selected) content else tinted.content
             )
         }
 
@@ -264,7 +275,7 @@ private fun CategoryRow(
                 length = typed.length,
             ),
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = textColor,
+                color = content,
                 fontWeight = FontWeight.SemiBold
             ),
             maxLines = 1,
@@ -272,13 +283,12 @@ private fun CategoryRow(
         )
 
         if (selected) {
-            val deselectBtnBackground = tinted.content
             NivyCircleButton(
                 modifier = Modifier
                     .size(32.dp),
                 icon = R.drawable.ic_remove,
-                backgroundColor = deselectBtnBackground,
-                tint = readableOn(deselectBtnBackground),
+                backgroundColor = content,
+                tint = readableOn(content),
                 contentDescription = stringResource(R.string.remove),
             ) {
                 onDeselect()

@@ -309,7 +309,6 @@ fun BoxWithConstraintsScope.AccountModal(
     ChooseIconModal(
         visible = chooseIconModalVisible,
         initialIcon = icon ?: "account",
-        color = color,
         dismiss = { chooseIconModalVisible = false }
     ) {
         icon = it

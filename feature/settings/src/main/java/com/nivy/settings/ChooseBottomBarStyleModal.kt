@@ -2,30 +2,37 @@ package com.nivy.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.BottomBarStyle
+import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BottomBarStylePreview
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
@@ -67,29 +74,41 @@ internal fun BottomBarStyle.label(): String = stringResource(
     }
 )
 
-// The chosen one on the cards' grey, outlined in the accent, as the Colors dialog marks its
-// choice. Under its name, the bar on its own colors, as wide as the option: the bottom of a screen.
+// Under its name, the bar on its own colors, as wide as the option: the bottom of a screen. The
+// chosen one has its name's band filled with the accent, the tick and the name readable on it, and
+// the bar under it in the accent's outline; the others are outlined in grey. Every option keeps the
+// tick's room, as the settings' choices do, so the names line up.
 @Composable
 private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
+    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    val frame = if (selected) {
+        Modifier.background(Nivy).border(SelectedOutline, Nivy, shape)
+    } else {
+        Modifier.border(1.dp, Gray, shape)
+    }
     Column(
         modifier = Modifier
             .padding(horizontal = 24.dp, vertical = 6.dp)
             .fillMaxWidth()
             .clip(shape)
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .border(SelectedOutline, if (selected) Nivy else Color.Transparent, shape)
+            .then(frame)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag("bottom_bar_${style.name}"),
     ) {
-        Text(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-            text = style.label(),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
+        Row(
+            modifier = Modifier.padding(start = 4.dp, end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                if (selected) NivyIcon(icon = R.drawable.ic_check, tint = content)
+            }
+            Text(
+                modifier = Modifier.padding(vertical = 12.dp),
+                text = style.label(),
+                style = MaterialTheme.typography.bodyLarge.copy(color = content, fontWeight = FontWeight.Bold),
+            )
+        }
         BottomBarStylePreview(style)
     }
 }

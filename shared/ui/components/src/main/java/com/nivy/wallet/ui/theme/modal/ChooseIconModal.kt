@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,10 +31,10 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
-import com.nivy.design.system.colors.asItemColor
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.ui.theme.components.ItemIconS
-import com.nivy.design.system.colors.dynamicContrast
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
@@ -52,7 +51,6 @@ private const val ICON_PICKER_ICONS_PER_ROW = 5
 fun BoxWithConstraintsScope.ChooseIconModal(
     visible: Boolean,
     initialIcon: String?,
-    color: Color,
 
     dismiss: () -> Unit,
 
@@ -96,7 +94,7 @@ fun BoxWithConstraintsScope.ChooseIconModal(
                 Spacer(Modifier.height(4.dp))
             }
 
-            icons(selectedIcon = selectedIcon, color = color.asItemColor()) {
+            icons(selectedIcon = selectedIcon) {
                 selectedIcon = it
             }
 
@@ -109,7 +107,6 @@ fun BoxWithConstraintsScope.ChooseIconModal(
 
 private fun LazyListScope.icons(
     selectedIcon: String?,
-    color: Color,
 
     onIconSelected: (String) -> Unit
 ) {
@@ -122,8 +119,7 @@ private fun LazyListScope.icons(
             is IconPickerLine.Icons -> item {
                 IconsRow(
                     icons = line.icons,
-                    selectedIcon = selectedIcon,
-                    color = color
+                    selectedIcon = selectedIcon
                 ) {
                     onIconSelected(it)
                 }
@@ -152,7 +148,6 @@ internal fun iconPickerLines(perRow: Int = ICON_PICKER_ICONS_PER_ROW): List<Icon
 private fun IconsRow(
     icons: ImmutableList<String>,
     selectedIcon: String?,
-    color: Color,
 
     onIconSelected: (String) -> Unit
 ) {
@@ -164,8 +159,7 @@ private fun IconsRow(
         for ((index, icon) in icons.withIndex()) {
             Icon(
                 icon = icon,
-                selected = selectedIcon == icon,
-                color = color
+                selected = selectedIcon == icon
             ) {
                 onIconSelected(icon)
             }
@@ -181,20 +175,21 @@ private fun IconsRow(
     }
 }
 
+// The chosen icon on the accent, readable on it, with no tick: it would take the icon's place. The
+// others in a faint ring of the cards' grey.
 @Composable
 private fun Icon(
     icon: String,
     selected: Boolean,
-    color: Color,
 
     onClick: () -> Unit,
 ) {
     ItemIconS(
         modifier = Modifier
             .clip(PillShape)
-            .border(2.dp, if (selected) color else MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .border(2.dp, if (selected) Nivy else MaterialTheme.colorScheme.surfaceVariant, PillShape)
             .thenIf(selected) {
-                background(color, PillShape)
+                background(Nivy, PillShape)
             }
             .clickable {
                 onClick()
@@ -202,7 +197,7 @@ private fun Icon(
             .padding(all = 8.dp)
             .testTag(icon),
         iconName = icon,
-        tint = if (selected) color.dynamicContrast() else MaterialTheme.colorScheme.inverseSurface
+        tint = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.inverseSurface
     )
 }
 
@@ -249,7 +244,6 @@ private fun ChooseIconModal() {
         ChooseIconModal(
             visible = true,
             initialIcon = "gift",
-            color = Nivy,
             dismiss = {}
         ) {
         }
