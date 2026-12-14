@@ -35,4 +35,12 @@ data class ReportScreenState(
     val allTags: ImmutableList<Tag> = persistentListOf(),
     val showAccountColorsInTransactions: Boolean = false,
     val compactTransactions: Boolean = false,
-)
+) {
+    /**
+     * A filter is applied and something matched it: paid, upcoming or overdue. Only then are there
+     * figures to show, and something to export.
+     */
+    val hasResults: Boolean
+        get() = filter != null &&
+            (transactions.isNotEmpty() || upcomingTransactions.isNotEmpty() || overdueTransactions.isNotEmpty())
+}

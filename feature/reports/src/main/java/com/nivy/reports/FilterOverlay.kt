@@ -43,6 +43,8 @@ import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.LocalPeriodState
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.component.tags.ShowTagModal
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.utils.springBounce
@@ -88,15 +90,25 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         animationSpec = springBounce()
     )
 
-    var localFilter by remember(filter) {
-        mutableStateOf(filter)
+    // A new filter starts from everything: every type, account and category, in this month as the
+    // app counts it, from the month's start day. It applies at once; one only narrows it.
+    val periodState = LocalPeriodState.current
+    val timeProvider = LocalTimeProvider.current
+    val startingFilter = remember(accounts, categories, periodState.startDayOfMonth, timeProvider) {
+        ReportFilter.everything(
+            accounts = accounts,
+            categories = categories,
+            period = TimePeriod.currentMonth(periodState.startDayOfMonth, timeProvider),
+        )
+    }
+    var localFilter by remember(filter, startingFilter) {
+        mutableStateOf(filter ?: startingFilter)
     }
     val setLocalFilter = { newFilter: ReportFilter ->
         localFilter = newFilter
     }
-    val baseFilter = remember { ReportFilter.emptyFilter() }
     val nonNullFilter = { currentFilter: ReportFilter? ->
-        currentFilter ?: baseFilter
+        currentFilter ?: startingFilter
     }
 
     var choosePeriodModal: ChoosePeriodModalData? by remember {
@@ -110,12 +122,12 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
     var excludedTagModalVisible by remember { mutableStateOf(false) }
     val includedTags by remember(localFilter) {
         derivedStateOf {
-            localFilter?.includedTags?.toImmutableList() ?: persistentListOf()
+            localFilter.includedTags.toImmutableList()
         }
     }
     val excludedTags by remember(localFilter) {
         derivedStateOf {
-            localFilter?.excludedTags?.toImmutableList() ?: persistentListOf()
+            localFilter.excludedTags.toImmutableList()
         }
     }
 
@@ -172,7 +184,8 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
                 Text(
                     modifier = Modifier
                         .clickable {
-                            localFilter = null
+                            // The sheet goes back to where a new filter starts, and the page to no report.
+                            localFilter = startingFilter
                             onSetFilter(null)
                         }
                         .padding(all = 4.dp), // expand click area
@@ -196,12 +209,11 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
 
             FilterDivider()
 
-            val periodState = LocalPeriodState.current
             PeriodFilter(
                 filter = localFilter,
                 onShowPeriodChooserModal = {
                     choosePeriodModal = ChoosePeriodModalData(
-                        period = localFilter?.period ?: periodState.selected
+                        period = localFilter.period ?: periodState.selected
                     )
                 }
             )
@@ -287,9 +299,9 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         NivyButton(
             text = stringResource(R.string.apply_filter),
             iconStart = R.drawable.ic_filter_xs,
-            enabled = localFilter?.validate() == true,
+            enabled = localFilter.validate(),
         ) {
-            localFilter?.let(onSetFilter)
+            onSetFilter(localFilter)
             onClose()
         }
 
@@ -309,14 +321,14 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         modal = choosePeriodModal,
         dismiss = { choosePeriodModal = null },
     ) { selectedPeriod ->
-        localFilter = nonNullFilter(localFilter).copy(
+        localFilter = localFilter.copy(
             period = selectedPeriod
         )
     }
 
     val minAmountModalId = remember(
-        nonNullFilter(localFilter).id,
-        nonNullFilter(localFilter).minAmount
+        localFilter.id,
+        localFilter.minAmount
     ) {
         UUID.randomUUID()
     }
@@ -324,19 +336,19 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         id = minAmountModalId,
         visible = minAmountModalShown,
         currency = baseCurrency,
-        initialAmount = localFilter?.minAmount?.takeIf { it > 0 },
+        initialAmount = localFilter.minAmount?.takeIf { it > 0 },
         dismiss = {
             minAmountModalShown = false
         }
     ) {
-        localFilter = nonNullFilter(localFilter).copy(
+        localFilter = localFilter.copy(
             minAmount = it.takeIf { it > 0 }
         )
     }
 
     val maxAmountModalId = remember(
-        nonNullFilter(localFilter).id,
-        nonNullFilter(localFilter).maxAmount
+        localFilter.id,
+        localFilter.maxAmount
     ) {
         UUID.randomUUID()
     }
@@ -344,12 +356,12 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         id = maxAmountModalId,
         visible = maxAmountModalShown,
         currency = baseCurrency,
-        initialAmount = localFilter?.maxAmount?.takeIf { it > 0 },
+        initialAmount = localFilter.maxAmount?.takeIf { it > 0 },
         dismiss = {
             maxAmountModalShown = false
         }
     ) {
-        localFilter = nonNullFilter(localFilter).copy(
+        localFilter = localFilter.copy(
             maxAmount = it.takeIf { it > 0 }
         )
     }
@@ -358,8 +370,8 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         visible = includeKeywordModalShown,
         dismiss = { includeKeywordModalShown = false }
     ) { keyword ->
-        localFilter = nonNullFilter(localFilter).copy(
-            includeKeywords = nonNullFilter(localFilter)
+        localFilter = localFilter.copy(
+            includeKeywords = localFilter
                 .includeKeywords.plus(keyword)
                 .toSet().toList() // filter duplicated
         )
@@ -369,8 +381,8 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         visible = excludeKeywordModalShown,
         dismiss = { excludeKeywordModalShown = false }
     ) { keyword ->
-        localFilter = nonNullFilter(localFilter).copy(
-            excludeKeywords = nonNullFilter(localFilter)
+        localFilter = localFilter.copy(
+            excludeKeywords = localFilter
                 .excludeKeywords.plus(keyword)
                 .toSet().toList() // filter duplicated
         )
@@ -396,13 +408,13 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
             // Do Nothing
         },
         onTagSelected = {
-            localFilter = nonNullFilter(localFilter).copy(
-                includedTags = nonNullFilter(localFilter).includedTags.plus(it.id)
+            localFilter = localFilter.copy(
+                includedTags = localFilter.includedTags.plus(it.id)
             )
         },
         onTagDeSelected = {
-            localFilter = nonNullFilter(localFilter).copy(
-                includedTags = nonNullFilter(localFilter).includedTags.minus(it.id)
+            localFilter = localFilter.copy(
+                includedTags = localFilter.includedTags.minus(it.id)
             )
         },
         onTagSearch = {
@@ -430,13 +442,13 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
             // Do Nothing
         },
         onTagSelected = {
-            localFilter = nonNullFilter(localFilter).copy(
-                excludedTags = nonNullFilter(localFilter).excludedTags.plus(it.id)
+            localFilter = localFilter.copy(
+                excludedTags = localFilter.excludedTags.plus(it.id)
             )
         },
         onTagDeSelected = {
-            localFilter = nonNullFilter(localFilter).copy(
-                excludedTags = nonNullFilter(localFilter).excludedTags.minus(it.id)
+            localFilter = localFilter.copy(
+                excludedTags = localFilter.excludedTags.minus(it.id)
             )
         },
         onTagSearch = {

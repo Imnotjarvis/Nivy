@@ -18,13 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import com.nivy.wallet.LocalPeriodState
-import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Red
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.NivyDividerLine
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
@@ -91,7 +86,7 @@ private fun TypeFilterCheckbox(
     NivyCheckboxWithText(
         modifier = modifier,
         text = when (trnType) {
-            TransactionType.INCOME -> stringResource(R.string.incomes)
+            TransactionType.INCOME -> stringResource(R.string.income)
             TransactionType.EXPENSE -> stringResource(R.string.expenses)
             TransactionType.TRANSFER -> stringResource(R.string.account_transfers)
         },
@@ -133,14 +128,7 @@ internal fun PeriodFilter(
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
         iconStart = R.drawable.ic_calendar,
-        text = filter?.period?.toDisplayLong(
-            startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-            timeProvider = LocalTimeProvider.current,
-            timeConverter = LocalTimeConverter.current,
-            timeFormatter = LocalTimeFormatter.current,
-        )
-            ?.capitalizeLocal()
-            ?: stringResource(R.string.select_time_range),
+        text = filter?.period?.let { periodInWords(it) } ?: stringResource(R.string.select_time_range),
         padding = 12.dp,
     ) {
         onShowPeriodChooserModal()

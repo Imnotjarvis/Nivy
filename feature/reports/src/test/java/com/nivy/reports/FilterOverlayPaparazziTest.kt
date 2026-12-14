@@ -9,6 +9,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
+import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Tag
@@ -26,9 +27,13 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.time.LocalDateTime
 import java.util.UUID
 
-/** The report filter, as a new one opens, and with everything chosen and a tag among them. */
+/**
+ * The report filter on December 14, 2026: as a new one opens, with everything in this month chosen;
+ * with nothing chosen, so it can't apply; and with everything chosen and a tag among them.
+ */
 @RunWith(TestParameterInjector::class)
 class FilterOverlayPaparazziTest(
     @TestParameter
@@ -39,7 +44,10 @@ class FilterOverlayPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot a new filter, nothing chosen yet`() = shot(filter = null)
+    fun `snapshot a new filter, everything in this month`() = shot(filter = null)
+
+    @Test
+    fun `snapshot a filter with nothing chosen`() = shot(filter = ReportFilter.emptyFilter().copy(id = UUID(0, 41)))
 
     @Test
     fun `snapshot a filter with everything chosen, a tag among it`() = shot(filter = Complete)
@@ -58,7 +66,7 @@ class FilterOverlayPaparazziTest(
     }
 
     private fun shot(filter: ReportFilter?) = snapshot(theme, minimal = colors == Colors.Minimal) {
-        NivyPreview(theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
+        NivyPreview(theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = December14) {
             FilterOverlay(
                 visible = true,
                 baseCurrency = "EUR",
@@ -74,6 +82,9 @@ class FilterOverlayPaparazziTest(
     }
 
     private companion object {
+        /** December 14, 2026, noon, in UTC: a new filter's month is December. */
+        val December14 = FixedTimeProvider(LocalDateTime.of(2026, 12, 14, 12, 0))
+
         val Complete
             get() = ReportFilter(
                 id = UUID(0, 40),

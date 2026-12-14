@@ -1,5 +1,6 @@
 package com.nivy.reports
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,11 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,22 +27,21 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
-import com.nivy.data.model.Category
-import com.nivy.data.model.CategoryId
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.IconAsset
-import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.base.time.impl.DeviceTimeProvider
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.component.IncomeExpensesCards
 import com.nivy.wallet.ui.component.transaction.TransactionsDividerLine
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.ui.previewTransaction
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
@@ -50,11 +50,7 @@ import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.GreenDark
-import com.nivy.design.system.colors.GreenLight
-import com.nivy.design.system.colors.NivyDark
 import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.Purple1Dark
-import com.nivy.design.system.colors.Red3Light
 import com.nivy.wallet.ui.theme.components.BackButtonType
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
@@ -65,7 +61,7 @@ import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.NivyToolbar
 import com.nivy.design.system.colors.pureBlur
 import kotlinx.collections.immutable.persistentListOf
-import java.util.UUID
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.material3.MaterialTheme
 
 @ExperimentalFoundationApi
@@ -80,15 +76,14 @@ fun BoxWithConstraintsScope.ReportScreen() {
     )
 }
 
-// The report screen's list, filter overlay and dialogs share its state.
-@Suppress("LongMethod")
+// The report screen's list, filter overlay and dialogs share its state. Under the title, the list
+// says what the report covers, then shows the report, or the way to one when there's none to show.
 @ExperimentalFoundationApi
 @Composable
-private fun BoxWithConstraintsScope.UI(
+internal fun BoxWithConstraintsScope.UI(
     state: ReportScreenState = ReportScreenState(),
     onEventHandler: (ReportScreenEvent) -> Unit = {}
 ) {
-    val nav = navigation()
     val context = LocalContext.current
 
     val listState = rememberScrollPositionListState(key = "reports")
@@ -114,8 +109,14 @@ private fun BoxWithConstraintsScope.UI(
         }
     }
 
-    val emptyStateTitle = stringResource(R.string.no_transactions)
-    val emptyStateText = stringResource(R.string.no_transactions_for_your_filter)
+    // Nothing matched. The list takes these too, for an empty state it never reaches: it's shown
+    // only with results.
+    val emptyStateTitle = stringResource(R.string.report_no_matches_title)
+    val emptyStateText = stringResource(R.string.report_no_matches_text)
+
+    val openFilter = {
+        onEventHandler.invoke(ReportScreenEvent.OnFilterOverlayVisible(filterOverlayVisible = true))
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -125,16 +126,12 @@ private fun BoxWithConstraintsScope.UI(
     ) {
         stickyHeader {
             Toolbar(
+                // Nothing to export before there are results.
+                showExport = state.hasResults,
                 onExport = {
                     onEventHandler.invoke(ReportScreenEvent.OnExport(context = context))
                 },
-                onFilter = {
-                    onEventHandler.invoke(
-                        ReportScreenEvent.OnFilterOverlayVisible(
-                            filterOverlayVisible = true
-                        )
-                    )
-                }
+                onFilter = openFilter
             )
         }
 
@@ -150,139 +147,57 @@ private fun BoxWithConstraintsScope.UI(
                 )
             )
 
-            Spacer(Modifier.height(8.dp))
-
-            BalanceRow(
-                modifier = Modifier
-                    .padding(start = 24.dp),
-                textColor = MaterialTheme.colorScheme.onSurface,
-                currency = state.baseCurrency,
-                balance = state.balance,
-                balanceAmountPrefix = when {
-                    state.balance > 0 -> "+"
-                    else -> null
-                }
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            IncomeExpensesCards(
-                history = state.history,
-                currency = state.baseCurrency,
-                income = state.income,
-                expenses = state.expenses,
-                hasAddButtons = false,
-                itemColor = MaterialTheme.colorScheme.surface,
-                incomeHeaderCardClicked = {
-                    if (state.transactions.isNotEmpty()) {
-                        nav.navigateTo(
-                            PieChartStatisticScreen(
-                                type = TransactionType.INCOME,
-                                transactions = state.transactions,
-                                accountList = state.accountIdFilters,
-                                treatTransfersAsIncomeExpense = state.treatTransfersAsIncExp
-                            )
-                        )
-                    }
-                },
-                expenseHeaderCardClicked = {
-                    if (state.transactions.isNotEmpty()) {
-                        nav.navigateTo(
-                            PieChartStatisticScreen(
-                                type = TransactionType.EXPENSE,
-                                transactions = state.transactions,
-                                accountList = state.accountIdFilters,
-                                treatTransfersAsIncomeExpense = state.treatTransfersAsIncExp
-                            )
-                        )
-                    }
-                }
-            )
-
-            if (state.showTransfersAsIncExpCheckbox) {
-                NivyCheckboxWithText(
-                    modifier = Modifier
-                        .padding(16.dp),
-                    text = stringResource(R.string.transfers_as_income_expense),
-                    checked = state.treatTransfersAsIncExp
-                ) {
-                    onEventHandler.invoke(
-                        ReportScreenEvent.OnTreatTransfersAsIncomeExpense(
-                            transfersAsIncomeExpense = it
-                        )
-                    )
-                }
-            } else {
-                Spacer(Modifier.height(32.dp))
+            // What the report covers, right under its title; a tap opens the filter.
+            state.filter?.let { filter ->
+                ScopeLine(
+                    parts = reportScope(
+                        filter = filter,
+                        accounts = state.accounts,
+                        categories = state.categories,
+                        tags = state.allTags,
+                        currency = state.baseCurrency,
+                    ),
+                    onEdit = openFilter,
+                )
             }
-
-            TransactionsDividerLine(
-                paddingHorizontal = 0.dp
-            )
-
-            Spacer(Modifier.height(4.dp))
         }
 
-        if (state.filter != null) {
-            transactions(
-                baseData = AppBaseData(
-                    baseCurrency = state.baseCurrency,
-                    categories = state.categories,
-                    accounts = state.accounts,
-                ),
-
-                upcoming = DueSection(
-                    trns = state.upcomingTransactions,
-                    stats = IncomeExpensePair(
-                        income = state.upcomingIncome.toBigDecimal(),
-                        expense = state.upcomingExpenses.toBigDecimal()
-                    ),
-                    expanded = state.upcomingExpanded
-                ),
-
-                setUpcomingExpanded = {
-                    onEventHandler.invoke(ReportScreenEvent.OnUpcomingExpanded(upcomingExpanded = it))
-                },
-
-                overdue = DueSection(
-                    trns = state.overdueTransactions,
-                    stats = IncomeExpensePair(
-                        income = state.overdueIncome.toBigDecimal(),
-                        expense = state.overdueExpenses.toBigDecimal()
-                    ),
-                    expanded = state.overdueExpanded
-                ),
-                setOverdueExpanded = {
-                    onEventHandler.invoke(ReportScreenEvent.OnOverdueExpanded(overdueExpanded = it))
-                },
-
-                history = state.history,
-                lastItemSpacer = 48.dp,
-
-                onPayOrGet = {
-                    onEventHandler.invoke(ReportScreenEvent.OnPayOrGet(transaction = it))
-                },
-                emptyStateTitle = emptyStateTitle,
-                emptyStateText = emptyStateText,
-                shouldShowAccountSpecificColorInTransactions = state.showAccountColorsInTransactions,
-                compact = state.compactTransactions,
-                onSkipTransaction = {
-                    onEventHandler.invoke(ReportScreenEvent.SkipTransaction(transaction = it))
-                },
-                onSkipAllTransactions = {
-                    onEventHandler.invoke(ReportScreenEvent.SkipTransactions(transactions = it))
+        when {
+            state.hasResults -> {
+                item {
+                    ReportFigures(
+                        state = state,
+                        onEventHandler = onEventHandler
+                    )
                 }
-            )
-        } else {
-            item {
-                NoFilterEmptyState(
-                    setFilterOverlayVisible = {
-                        onEventHandler.invoke(
-                            ReportScreenEvent.OnFilterOverlayVisible(
-                                filterOverlayVisible = it
-                            )
-                        )
-                    }
+
+                reportTransactions(
+                    state = state,
+                    onEventHandler = onEventHandler,
+                    emptyStateTitle = emptyStateTitle,
+                    emptyStateText = emptyStateText
+                )
+            }
+
+            // A filter that matched nothing: its scope stays above, and the way on is to change it.
+            state.filter != null -> item {
+                ReportEmptyState(
+                    icon = R.drawable.ic_notransactions,
+                    title = emptyStateTitle,
+                    text = emptyStateText,
+                    button = stringResource(R.string.report_edit_filter),
+                    onClick = openFilter
+                )
+            }
+
+            // No filter yet: nothing was calculated, so there are no figures.
+            else -> item {
+                ReportEmptyState(
+                    icon = R.drawable.ic_filter_l,
+                    title = stringResource(R.string.report_create_title),
+                    text = stringResource(R.string.report_create_text),
+                    button = stringResource(R.string.set_filter),
+                    onClick = openFilter
                 )
             }
         }
@@ -311,27 +226,185 @@ private fun BoxWithConstraintsScope.UI(
     )
 }
 
+/**
+ * The report's figures: its net, named by a grey "Cash flow" over it, the income and expense cards,
+ * which open their pie charts, and, with transfers in the report, whether they count as both.
+ */
 @Composable
-private fun NoFilterEmptyState(
-    setFilterOverlayVisible: (Boolean) -> Unit
+private fun ReportFigures(
+    state: ReportScreenState,
+    onEventHandler: (ReportScreenEvent) -> Unit
+) {
+    val nav = navigation()
+
+    Spacer(Modifier.height(12.dp))
+
+    Text(
+        modifier = Modifier.padding(start = 24.dp),
+        text = stringResource(R.string.report_cash_flow),
+        style = MaterialTheme.typography.bodyMedium.copy(color = Gray)
+    )
+
+    Spacer(Modifier.height(4.dp))
+
+    BalanceRow(
+        modifier = Modifier
+            .padding(start = 24.dp),
+        textColor = MaterialTheme.colorScheme.onSurface,
+        currency = state.baseCurrency,
+        balance = state.balance,
+        balanceAmountPrefix = when {
+            state.balance > 0 -> "+"
+            else -> null
+        }
+    )
+
+    Spacer(Modifier.height(20.dp))
+
+    IncomeExpensesCards(
+        history = state.history,
+        currency = state.baseCurrency,
+        income = state.income,
+        expenses = state.expenses,
+        hasAddButtons = false,
+        itemColor = MaterialTheme.colorScheme.surface,
+        incomeHeaderCardClicked = {
+            if (state.transactions.isNotEmpty()) {
+                nav.navigateTo(
+                    PieChartStatisticScreen(
+                        type = TransactionType.INCOME,
+                        transactions = state.transactions,
+                        accountList = state.accountIdFilters,
+                        treatTransfersAsIncomeExpense = state.treatTransfersAsIncExp
+                    )
+                )
+            }
+        },
+        expenseHeaderCardClicked = {
+            if (state.transactions.isNotEmpty()) {
+                nav.navigateTo(
+                    PieChartStatisticScreen(
+                        type = TransactionType.EXPENSE,
+                        transactions = state.transactions,
+                        accountList = state.accountIdFilters,
+                        treatTransfersAsIncomeExpense = state.treatTransfersAsIncExp
+                    )
+                )
+            }
+        }
+    )
+
+    if (state.showTransfersAsIncExpCheckbox) {
+        NivyCheckboxWithText(
+            modifier = Modifier
+                .padding(16.dp),
+            text = stringResource(R.string.transfers_as_income_expense),
+            checked = state.treatTransfersAsIncExp
+        ) {
+            onEventHandler.invoke(
+                ReportScreenEvent.OnTreatTransfersAsIncomeExpense(
+                    transfersAsIncomeExpense = it
+                )
+            )
+        }
+    } else {
+        Spacer(Modifier.height(32.dp))
+    }
+
+    TransactionsDividerLine(
+        paddingHorizontal = 0.dp
+    )
+
+    Spacer(Modifier.height(4.dp))
+}
+
+// What the report found: upcoming and overdue payments, then what was paid.
+private fun LazyListScope.reportTransactions(
+    state: ReportScreenState,
+    onEventHandler: (ReportScreenEvent) -> Unit,
+    emptyStateTitle: String,
+    emptyStateText: String
+) {
+    transactions(
+        baseData = AppBaseData(
+            baseCurrency = state.baseCurrency,
+            categories = state.categories,
+            accounts = state.accounts,
+        ),
+
+        upcoming = DueSection(
+            trns = state.upcomingTransactions,
+            stats = IncomeExpensePair(
+                income = state.upcomingIncome.toBigDecimal(),
+                expense = state.upcomingExpenses.toBigDecimal()
+            ),
+            expanded = state.upcomingExpanded
+        ),
+
+        setUpcomingExpanded = {
+            onEventHandler.invoke(ReportScreenEvent.OnUpcomingExpanded(upcomingExpanded = it))
+        },
+
+        overdue = DueSection(
+            trns = state.overdueTransactions,
+            stats = IncomeExpensePair(
+                income = state.overdueIncome.toBigDecimal(),
+                expense = state.overdueExpenses.toBigDecimal()
+            ),
+            expanded = state.overdueExpanded
+        ),
+        setOverdueExpanded = {
+            onEventHandler.invoke(ReportScreenEvent.OnOverdueExpanded(overdueExpanded = it))
+        },
+
+        history = state.history,
+        lastItemSpacer = 48.dp,
+
+        onPayOrGet = {
+            onEventHandler.invoke(ReportScreenEvent.OnPayOrGet(transaction = it))
+        },
+        emptyStateTitle = emptyStateTitle,
+        emptyStateText = emptyStateText,
+        shouldShowAccountSpecificColorInTransactions = state.showAccountColorsInTransactions,
+        compact = state.compactTransactions,
+        onSkipTransaction = {
+            onEventHandler.invoke(ReportScreenEvent.SkipTransaction(transaction = it))
+        },
+        onSkipAllTransactions = {
+            onEventHandler.invoke(ReportScreenEvent.SkipTransactions(transactions = it))
+        }
+    )
+}
+
+/**
+ * A Reports page with no report to show, as the app's empty lists are (a grey icon, the title in
+ * the text's color, a grey line), with the way on as the page's main action.
+ */
+@Composable
+private fun ReportEmptyState(
+    @DrawableRes icon: Int,
+    title: String,
+    text: String,
+    button: String,
+    onClick: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(48.dp))
 
         NivyIcon(
-            icon = R.drawable.ic_filter_l,
+            icon = icon,
             tint = Gray
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(24.dp))
 
         Text(
-            text = stringResource(R.string.no_filter),
+            text = title,
             style = MaterialTheme.typography.titleLarge.copy(
-                color = Gray,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold
             )
         )
@@ -340,7 +413,7 @@ private fun NoFilterEmptyState(
 
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.invalid_filter_warning),
+            text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = Gray,
                 fontWeight = FontWeight.Medium,
@@ -352,10 +425,9 @@ private fun NoFilterEmptyState(
 
         NivyButton(
             iconStart = R.drawable.ic_filter_xs,
-            text = stringResource(R.string.set_filter)
-        ) {
-            setFilterOverlayVisible(true)
-        }
+            text = button,
+            onClick = onClick
+        )
 
         Spacer(Modifier.height(96.dp))
     }
@@ -363,6 +435,7 @@ private fun NoFilterEmptyState(
 
 @Composable
 private fun Toolbar(
+    showExport: Boolean,
     onExport: () -> Unit,
     onFilter: () -> Unit
 ) {
@@ -376,16 +449,18 @@ private fun Toolbar(
         Spacer(Modifier.weight(1f))
 
         // Export CSV
-        NivyOutlinedButton(
-            text = stringResource(R.string.export),
-            solidBackground = true,
-            padding = 8.dp,
-            iconStart = R.drawable.ic_export_csv
-        ) {
-            onExport()
-        }
+        if (showExport) {
+            NivyOutlinedButton(
+                text = stringResource(R.string.export),
+                solidBackground = true,
+                padding = 8.dp,
+                iconStart = R.drawable.ic_export_csv
+            ) {
+                onExport()
+            }
 
-        Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(16.dp))
+        }
 
         // Filter
         CircleButtonFilled(
@@ -401,139 +476,48 @@ private fun Toolbar(
 @ExperimentalFoundationApi
 @Preview
 @Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        val acc1 = previewAccount("Cash", color = Green)
-        val acc2 = previewAccount("DSK", color = GreenDark)
-        val cat1 = Category(
-            name = NotBlankTrimmedString.unsafe("Science"),
-            color = ColorInt(Purple1Dark.toArgb()),
-            icon = IconAsset.unsafe("atom"),
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-        val state = ReportScreenState(
-            baseCurrency = "BGN",
-            balance = -6405.66,
-            income = 2000.0,
-            expenses = 8405.66,
-            upcomingIncome = 4800.23,
-            upcomingExpenses = 0.0,
-            overdueIncome = 2335.12,
-            overdueExpenses = 0.0,
-            history =
-            persistentListOf(),
-            upcomingTransactions = persistentListOf(),
-            overdueTransactions = persistentListOf(),
-
-            upcomingExpanded = true,
-            overdueExpanded = true,
-            filter = ReportFilter.emptyFilter(),
-            loading = false,
-            accounts = persistentListOf(
-                acc1,
-                acc2,
-                previewAccount("phyre", color = GreenLight, icon = "cash"),
-                previewAccount("Revolut", color = NivyDark),
-            ),
-            categories = persistentListOf(
-                cat1,
-                Category(
-                    name = NotBlankTrimmedString.unsafe("Pet"),
-                    color = ColorInt(Red3Light.toArgb()),
-                    icon = IconAsset.unsafe("pet"),
-                    id = CategoryId(UUID.randomUUID()),
-                    orderNum = 0.0,
-                ),
-                Category(
-                    name = NotBlankTrimmedString.unsafe("Home"),
-                    color = ColorInt(Green.toArgb()),
-                    icon = null,
-                    id = CategoryId(UUID.randomUUID()),
-                    orderNum = 0.0,
-                ),
-            ),
-        )
-
-        UI(state = state)
+private fun Preview() {
+    NivyPreview {
+        UI(state = previewReport())
     }
 }
 
 @ExperimentalFoundationApi
 @Preview
 @Composable
-private fun Preview_NO_FILTER(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        val acc1 = previewAccount("Cash", color = Green)
-        val acc2 = previewAccount("DSK", color = GreenDark)
-        val cat1 = Category(
-            name = NotBlankTrimmedString.unsafe("Science"),
-            color = ColorInt(Purple1Dark.toArgb()),
-            icon = IconAsset.unsafe("atom"),
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-        val state = ReportScreenState(
-            baseCurrency = "BGN",
-            balance = 0.0,
-            income = 0.0,
-            expenses = 0.0,
-            upcomingIncome = 0.0,
-            upcomingExpenses = 0.0,
-            overdueIncome = 0.0,
-            overdueExpenses = 0.0,
-
-            history = persistentListOf(),
-            upcomingTransactions = persistentListOf(),
-            overdueTransactions = persistentListOf(),
-
-            upcomingExpanded = true,
-            overdueExpanded = true,
-
-            filter = null,
-            loading = false,
-
-            accounts = persistentListOf(
-                acc1,
-                acc2,
-                previewAccount("phyre", color = GreenLight, icon = "cash"),
-                previewAccount("Revolut", color = NivyDark),
-            ),
-            categories = persistentListOf(
-                cat1,
-                Category(
-                    name = NotBlankTrimmedString.unsafe("Pet"),
-                    color = ColorInt(Red3Light.toArgb()),
-                    icon = IconAsset.unsafe("pet"),
-                    id = CategoryId(UUID.randomUUID()),
-                    orderNum = 0.0,
-                ),
-                Category(
-                    name = NotBlankTrimmedString.unsafe("Home"),
-                    color = ColorInt(Green.toArgb()),
-                    icon = null,
-                    id = CategoryId(UUID.randomUUID()),
-                    orderNum = 0.0,
-                ),
-            ),
-        )
-
-        UI(state = state)
+private fun Preview_NO_FILTER() {
+    NivyPreview {
+        UI(state = previewReport().copy(filter = null))
     }
 }
 
-/** For screenshot testing */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun ReportUiTest(isDark: Boolean) {
-    val theme = if (isDark) Theme.DARK else Theme.LIGHT
-    Preview(theme)
-}
-
-/** For screenshot testing */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun ReportNoFilterUiTest(isDark: Boolean) {
-    val theme = if (isDark) Theme.DARK else Theme.LIGHT
-    Preview_NO_FILTER(theme)
+// This month on two accounts, adding up: 2,500.00 in, 1,286.40 out, +1,213.60 BGN.
+private fun previewReport(): ReportScreenState {
+    val cash = previewAccount("Cash", color = Green)
+    val dsk = previewAccount("DSK", color = GreenDark)
+    val home = previewCategory("Home", color = Green, icon = "house")
+    val groceries = previewCategory("Groceries", color = Orange, icon = "groceries")
+    val paid = persistentListOf(
+        previewTransaction(TransactionType.INCOME, dsk, amount = 2_500.0, title = "Salary"),
+        previewTransaction(TransactionType.EXPENSE, dsk, amount = 1_200.0, title = "Rent", category = home.id),
+        previewTransaction(TransactionType.EXPENSE, cash, amount = 86.4, title = "Lidl", category = groceries.id),
+    )
+    val accounts = persistentListOf(cash, dsk)
+    val categories = persistentListOf(home, groceries)
+    return ReportScreenState(
+        baseCurrency = "BGN",
+        balance = 1_213.6,
+        income = 2_500.0,
+        expenses = 1_286.4,
+        history = paid.map { TransactionHistoryEntry(it) }.toImmutableList(),
+        categories = categories,
+        accounts = accounts,
+        filter = ReportFilter.everything(
+            accounts = accounts,
+            categories = categories,
+            period = TimePeriod.currentMonth(startDayOfMonth = 1, timeProvider = DeviceTimeProvider()),
+        ),
+        accountIdFilters = accounts.map { it.id.value }.toImmutableList(),
+        transactions = paid,
+    )
 }

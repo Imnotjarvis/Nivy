@@ -344,7 +344,11 @@
     <string name="category_confirm_deletion_description">Note: Deleting this category will remove it permanently.</string>
     <string name="account_confirm_deletion_type_account_name">Type \"%s\" to delete your account</string>
     <string name="edit">Edit</string>
-    <string name="transactions">transactions</string>
+    <!-- The word under a count on the income and expense cards: "1 transaction", "3 transactions" -->
+    <plurals name="transactions">
+        <item quantity="one">transaction</item>
+        <item quantity="other">transactions</item>
+    </plurals>
     <string name="home">Home</string>
     <string name="add_planned_payment">Add planned payment</string>
     <string name="skip">Skip</string>
@@ -562,7 +566,6 @@
     <string name="filter">Filter</string>
     <string name="apply_filter">Apply filter</string>
     <string name="by_type">By type</string>
-    <string name="incomes">Incomes</string>
     <string name="time_period">Time period</string>
     <string name="select_time_range">Select time range</string>
     <string name="accounts_number">Accounts (%1$d)</string>
@@ -574,11 +577,54 @@
     <string name="includes_uppercase">Includes</string>
     <string name="add_keyword">Add a keyword</string>
     <string name="excludes_uppercase">Excludes</string>
-    <string name="no_transactions_for_your_filter">No matching transactions for the selected filter</string>
-    <string name="no_filter">No filter</string>
-    <string name="invalid_filter_warning">You need to apply a valid filter before generating a report</string>
     <string name="set_filter">Set filter</string>
     <string name="export">Export</string>
+    <!-- Reports: the name over its net figure, the action of the line saying what it covers, and
+         the page before a filter and when nothing matched -->
+    <string name="report_cash_flow">Cash flow</string>
+    <string name="report_edit_filter">Edit filter</string>
+    <string name="report_create_title">Create a report</string>
+    <string name="report_create_text">Choose a period, accounts and categories to see what came in and went out</string>
+    <string name="report_no_matches_title">No transactions match</string>
+    <string name="report_no_matches_text">Try a longer period, or more accounts, categories or types</string>
+    <!-- What a report covers, under its title, part by part:
+         "Oct 1 - Dec 31 · 2 accounts · all categories · income and expenses · up to 50.00 EUR" -->
+    <string name="report_scope_all_accounts">all accounts</string>
+    <plurals name="report_scope_accounts">
+        <item quantity="one">%1$d account</item>
+        <item quantity="other">%1$d accounts</item>
+    </plurals>
+    <string name="report_scope_all_categories">all categories</string>
+    <plurals name="report_scope_categories">
+        <item quantity="one">%1$d category</item>
+        <item quantity="other">%1$d categories</item>
+    </plurals>
+    <string name="report_scope_transfers">transfers</string>
+    <string name="report_scope_two">%1$s and %2$s</string>
+    <string name="report_scope_three">%1$s, %2$s and %3$s</string>
+    <string name="report_scope_amounts_between">%1$s to %2$s</string>
+    <string name="report_scope_amounts_from">%1$s or more</string>
+    <string name="report_scope_amounts_up_to">up to %1$s</string>
+    <string name="report_scope_with_keyword">with \"%1$s\"</string>
+    <plurals name="report_scope_with_keywords">
+        <item quantity="one">with %1$d keyword</item>
+        <item quantity="other">with any of %1$d keywords</item>
+    </plurals>
+    <string name="report_scope_without_keyword">without \"%1$s\"</string>
+    <plurals name="report_scope_without_keywords">
+        <item quantity="one">without %1$d keyword</item>
+        <item quantity="other">without any of %1$d keywords</item>
+    </plurals>
+    <string name="report_scope_tagged">tagged %1$s</string>
+    <plurals name="report_scope_with_tags">
+        <item quantity="one">with %1$d tag</item>
+        <item quantity="other">with any of %1$d tags</item>
+    </plurals>
+    <string name="report_scope_not_tagged">not tagged %1$s</string>
+    <plurals name="report_scope_without_tags">
+        <item quantity="one">without %1$d tag</item>
+        <item quantity="other">without any of %1$d tags</item>
+    </plurals>
     <string name="no_transactions_for_query">There are no transactions for the "%1$s" query</string>
     <string name="import_export"><![CDATA[Import & export]]></string>
     <string name="backup_data">Backup data</string>
