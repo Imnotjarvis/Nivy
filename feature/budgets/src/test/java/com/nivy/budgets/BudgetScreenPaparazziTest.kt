@@ -13,6 +13,7 @@ import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SpendingMoneyLeftPanel
 import com.nivy.budgets.range.Carried
+import com.nivy.budgets.range.EarlierSalary
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -34,8 +35,9 @@ import java.util.UUID
 
 /**
  * The Budget tab on the sample month, with purchases charged later in it, the next month before it
- * starts, before a salary is set, a finished month with no income, carrying over what the months
- * before didn't spend, spending money left with a day held, and the buckets' sheet: in light and dark.
+ * starts, before a salary is set, a month before its income comes in, with a salary before it to plan
+ * from and without, a finished month with no income, carrying over what the months before didn't
+ * spend, spending money left with a day held, and the buckets' sheet: in light and dark.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetScreenPaparazziTest(
@@ -140,7 +142,8 @@ class BudgetScreenPaparazziTest(
         }
     }
 
-    // The salary taken from each month's income, none come in yet: 20% of nothing is set aside.
+    // The salary taken from each month's income, none come in yet, nor in a month before: 20% of
+    // nothing is set aside, and the split folds to a note.
     @Test
     fun `snapshot a month before its income comes in`() {
         val state = SampleBudgetState.copy(
@@ -152,7 +155,22 @@ class BudgetScreenPaparazziTest(
         }
     }
 
-    // October over, the salary taken from each month's income and none came in: nothing waits for it.
+    // The same month, October's 2,000 come in before it: the split is planned from it, 740.00 of
+    // spending money with 520.80 left.
+    @Test
+    fun `snapshot a month before its income comes in planned from the salary before it`() {
+        val state = SampleBudgetState.copy(
+            split = SampleSplit.copy(salary = 0.0, setAside = 0.0, fromIncome = true),
+            salaryFromIncome = true,
+            earlierSalary = EarlierSalary(YearMonth.of(2026, 10), 2_000.0),
+        )
+        snapshot(theme) {
+            BudgetScreenUiTest(theme == PaparazziTheme.Dark, state)
+        }
+    }
+
+    // October over, the salary taken from each month's income and none came in: nothing waits for it,
+    // and the split lists what went out.
     @Test
     fun `snapshot a finished month with no income`() {
         val october = TimePeriod(month = Month.fromMonthValue(10), year = 2026)

@@ -23,9 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -78,8 +76,8 @@ import kotlinx.collections.immutable.ImmutableList
 /**
  * The month's buckets, over its budgets: the spending money left, its figures, how the salary is
  * split, the bills still due, and where what was spent went. [budgets] says whether budgets follow.
- * [carry]: what the months before didn't spend, carried over, on the running month. [onChange]
- * opens the buckets' sheet.
+ * [carry]: what the months before didn't spend, carried over, on the running month. [splitShown]:
+ * what the salary's split shows of the month. [onChange] opens the buckets' sheet.
  */
 @Composable
 internal fun ColumnScope.BucketsSections(
@@ -87,15 +85,16 @@ internal fun ColumnScope.BucketsSections(
     currency: String,
     budgets: Boolean,
     carry: CarryLines?,
+    splitShown: SplitShown,
     onChange: () -> Unit,
 ) {
     SpendingMoneyLeftPanel(split, currency, carry)
     tileFigures(split)?.let {
         Spacer(Modifier.height(16.dp))
-        BucketTiles(it, currency)
+        BucketTiles(it, split, carry, currency)
     }
     Spacer(Modifier.height(16.dp))
-    SplitPanel(split, currency, onChange)
+    SalarySplitPanel(splitShown, split, currency, onChange)
     if (split.bills.due.isNotEmpty()) {
         Spacer(Modifier.height(16.dp))
         BillsDuePanel(split, currency)
@@ -156,7 +155,11 @@ internal fun bucketName(bucket: Bucket): String = stringResource(
     }
 )
 
-/** The spending money left; while a day is [held], by a finger or given, what was left after it. */
+/**
+ * The spending money left; while what earlier months didn't spend carries over, [carry], all there
+ * is in all, with this month's own under it. While a day is [held], by a finger or given, what was
+ * left after it.
+ */
 @Composable
 internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: CarryLines?, held: Int? = null) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
@@ -181,22 +184,34 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             ContextNote(stringResource(R.string.buckets_no_income_note))
             return@ChartPanel
         }
-        // A month over that had no income doesn't wait for it any more.
+        // A month over that had no income doesn't wait for it any more: it says so once, here, with
+        // what it spent.
         if (noIncome(split)) {
             PanelNote(stringResource(R.string.buckets_no_income))
+            if (split.spent > 0) {
+                Spacer(Modifier.height(4.dp))
+                PanelNote(
+                    text = stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency)),
+                    fontWeight = FontWeight.Normal,
+                )
+            }
             return@ChartPanel
         }
-        val left = reading?.left ?: split.left
-        Text(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            text = amountAndCode(left, currency),
-            style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                color = if (left < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-        Spacer(Modifier.height(4.dp))
-        LeftLines(split, carry, reading, currency)
+        if (carry != null) {
+            InAllLeft(split, carry, reading, currency)
+        } else {
+            val left = reading?.left ?: split.left
+            Text(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                text = amountAndCode(left, currency),
+                style = MaterialTheme.typography.numberHeadlineMedium.copy(
+                    color = if (left < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.ExtraBold,
+                ),
+            )
+            Spacer(Modifier.height(4.dp))
+            LeftLines(split, reading, currency)
+        }
         // A month that hasn't started has nothing to chart or say yet.
         if (showsChart(split)) {
             Spacer(Modifier.height(20.dp))
@@ -205,7 +220,7 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             Spacer(Modifier.height(12.dp))
             LinesLegend(split)
             Spacer(Modifier.height(16.dp))
-            PanelNote(paceNoteText(paceNote(split), currency))
+            PanelNote(paceNoteText(paceNote(split), thisMonth = carry != null, currency))
             chargedLaterOnChart(split)?.let {
                 Spacer(Modifier.height(4.dp))
                 ContextNote(stringResource(R.string.buckets_spent_charged_later, amountAndCode(it, currency)))
@@ -217,12 +232,22 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
     }
 }
 
+/**
+ * How the month keeps to an even pace. While what earlier months carried leads the panel, [thisMonth],
+ * it says the pace is this month's own, as the chart is.
+ */
 @Composable
 @ReadOnlyComposable
-private fun paceNoteText(note: PaceNote, currency: String): String = when (note) {
+internal fun paceNoteText(note: PaceNote, thisMonth: Boolean, currency: String): String = when (note) {
     is PaceNote.FromSetAside -> stringResource(R.string.buckets_from_set_aside, amountAndCode(note.amount, currency))
-    is PaceNote.Ahead -> stringResource(R.string.buckets_ahead, amountAndCode(note.amount, currency))
-    is PaceNote.Behind -> stringResource(R.string.buckets_behind, amountAndCode(note.amount, currency))
+    is PaceNote.Ahead -> stringResource(
+        if (thisMonth) R.string.buckets_ahead_this_month else R.string.buckets_ahead,
+        amountAndCode(note.amount, currency),
+    )
+    is PaceNote.Behind -> stringResource(
+        if (thisMonth) R.string.buckets_behind_this_month else R.string.buckets_behind,
+        amountAndCode(note.amount, currency),
+    )
 }
 
 /**
@@ -307,18 +332,24 @@ private fun ChartLabels(split: MonthSplit) {
     AxisLabels(labels, selectedIndex = if (today != null) 1 else null)
 }
 
+/**
+ * The month's figures, as tiles. While what earlier months didn't spend carries over, [carry], "Left
+ * a day" says what it counts of it. What was spent names the whole its share is of, this month's
+ * spending money.
+ */
 @Composable
-private fun BucketTiles(tiles: TileFigures, currency: String) {
+private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines?, currency: String) {
+    val carried = carry?.let { carriedADay(split, it) }
     StatTiles(
         listOf(
-            if (tiles.ongoing) {
-                Stat(
+            when {
+                carried != null -> carriedADayStat(carried, currency)
+                tiles.ongoing -> Stat(
                     label = stringResource(R.string.buckets_left_a_day),
                     value = amountAndCode(tiles.perDay, currency),
                     note = pluralStringResource(R.plurals.buckets_for_days, tiles.perDayDays, tiles.perDayDays),
                 )
-            } else {
-                Stat(
+                else -> Stat(
                     label = stringResource(R.string.buckets_spent_a_day),
                     value = amountAndCode(tiles.perDay, currency),
                     note = pluralStringResource(R.plurals.buckets_over_days, tiles.perDayDays, tiles.perDayDays),
@@ -327,7 +358,9 @@ private fun BucketTiles(tiles: TileFigures, currency: String) {
             Stat(
                 label = stringResource(if (tiles.ongoing) R.string.buckets_spent_so_far else R.string.buckets_spent),
                 value = amountAndCode(tiles.spent, currency),
-                note = tiles.spentShare?.let { stringResource(R.string.buckets_of_the_total, percent(it)) }.orEmpty(),
+                note = tiles.spentShare?.let {
+                    stringResource(R.string.buckets_share_of, percent(it), keptAmount(split.free, currency))
+                }.orEmpty(),
             ),
             Stat(
                 label = stringResource(
@@ -343,95 +376,6 @@ private fun BucketTiles(tiles: TileFigures, currency: String) {
             ),
         )
     )
-}
-
-@Composable
-private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit) {
-    ChartPanel(
-        title = stringResource(R.string.buckets_how_split),
-        legend = { LegendText(amountAndCode(split.salary, currency)) },
-    ) {
-        splitSteps(split).forEachIndexed { index, step ->
-            if (index > 0) Spacer(Modifier.height(16.dp))
-            // What's left of the spending money in the text's color, what's over it in red.
-            val noteColor = when {
-                step.bucket != Bucket.SpendingMoney -> Gray
-                split.left >= 0 -> MaterialTheme.colorScheme.onSurface
-                else -> expenseRed(MaterialTheme.colorScheme.surfaceVariant)
-            }
-            Step(step, stepNote(step.bucket, split, currency), noteColor, currency)
-        }
-        PanelLeftOut(salaryLeftOut(split.leftOut, split.fromIncome), currency)
-        Spacer(Modifier.height(20.dp))
-        NivyOutlinedButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("buckets_change"),
-            text = stringResource(R.string.buckets_change),
-            iconStart = R.drawable.ic_edit,
-            solidBackground = true,
-            onClick = onChange,
-        )
-    }
-}
-
-@Composable
-@ReadOnlyComposable
-private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): String = when (bucket) {
-    Bucket.Bills -> when (val note = billsNote(split)) {
-        is BillsNote.StillDue -> stringResource(R.string.buckets_still_due, amountAndCode(note.amount, currency))
-        BillsNote.AllPaid -> stringResource(R.string.buckets_all_paid)
-        BillsNote.NoPlanned -> stringResource(R.string.no_planned_payments)
-    }
-    Bucket.Investments -> when (val note = investmentsNote(split)) {
-        is InvestmentsNote.StillToMove ->
-            stringResource(R.string.buckets_still_to_move, amountAndCode(note.amount, currency))
-        is InvestmentsNote.MovedTo -> stringResource(R.string.buckets_moved_to, note.account)
-        is InvestmentsNote.MovedToMany ->
-            pluralStringResource(R.plurals.buckets_moved_to_accounts, note.accounts, note.accounts)
-        InvestmentsNote.NothingMoved -> stringResource(R.string.buckets_nothing_moved)
-    }
-    Bucket.SetAside -> stringResource(R.string.buckets_kept_locked)
-    Bucket.SpendingMoney -> if (split.left >= 0) {
-        stringResource(R.string.buckets_left, amountAndCode(split.left, currency))
-    } else {
-        stringResource(R.string.buckets_over, amountAndCode(-split.left, currency))
-    }
-}
-
-// A step of the split: the bucket's name beside its amount, its note, in [noteColor], beside its
-// share of the salary, and under them its part of the salary on a track, starting where the
-// buckets before it end.
-@Composable
-private fun Step(step: SplitStep, note: String, noteColor: Color, currency: String) {
-    val color = bucketColor(step.bucket)
-    PairRow(
-        dot = color,
-        title = bucketName(step.bucket),
-        value = (if (step.comesOut) "-" else "") + amountAndCode(step.amount, currency),
-        note = note,
-        trailing = step.tenths?.let(::percentTenths),
-        noteColor = noteColor,
-    )
-    Spacer(Modifier.height(8.dp))
-    val track = MaterialTheme.colorScheme.surface
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .height(12.dp)
-    ) {
-        val radius = CornerRadius(size.height / 2)
-        drawRoundRect(track, size = size, cornerRadius = radius)
-        if (step.width > 0) {
-            drawRoundRect(
-                color = color,
-                topLeft = Offset(step.start * size.width, 0f),
-                size = Size(step.width * size.width, size.height),
-                cornerRadius = radius,
-            )
-        }
-    }
 }
 
 @Composable

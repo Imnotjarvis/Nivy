@@ -3,6 +3,7 @@ package com.nivy.budgets
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.Carried
+import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -34,6 +35,10 @@ data class BudgetScreenState(
     val carried: Carried? = null,
     // The month of the first paid transaction, the earliest to carry over from: null without one.
     val firstMonth: YearMonth? = null,
+    // While the month waits for its income, the salary being each month's income: the most recent
+    // month before it whose income came in, and how much, for its split to be planned from. Null
+    // otherwise, and without one.
+    val earlierSalary: EarlierSalary? = null,
     val timeRange: FromToTimeRange?,
     val period: TimePeriod?,
     // The period whose content the state holds in full, or null while another month's content is on

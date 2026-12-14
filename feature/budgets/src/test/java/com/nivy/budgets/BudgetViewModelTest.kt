@@ -9,6 +9,7 @@ import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.range.BudgetSpent
 import com.nivy.budgets.range.Carried
+import com.nivy.budgets.range.EarlierSalary
 import com.nivy.budgets.range.RangePart
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -355,6 +356,65 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
 
         coVerify(exactly = 0) { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a month waiting for its income comes with the salary before it, for its split to be planned from`() {
+        // given: November's income not in yet, the salary taken from each month's income; October's came in
+        coEvery { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) } answers {
+            split(firstArg<ClosedTimeRange>().from).copy(salary = 0.0, fromIncome = true, current = true)
+        }
+        coEvery { budgetRangeUseCase.earlierSalary(any(), any(), any(), any(), any()) } returns
+            EarlierSalary(YearMonth.of(2026, 10), 2000.0)
+
+        // when
+        openBudgets {
+            // then
+            earlierSalary shouldBe EarlierSalary(YearMonth.of(2026, 10), 2000.0)
+        }
+
+        // Asked for the month before November's, as the tab reads them.
+        coVerify(exactly = 1) {
+            budgetRangeUseCase.earlierSalary(
+                month = YearMonth.of(2026, 11),
+                startDayOfMonth = 1,
+                accounts = listOf(bank, card, dollars, offBalance),
+                categories = emptyList(),
+                baseCurrency = "EUR",
+            )
+        }
+    }
+
+    @Test
+    fun `before the first income came in, a month waiting for its own has no salary to plan from`() {
+        coEvery { monthSplitUseCase.split(NovemberDates, any(), any(), any(), any()) } answers {
+            split(firstArg<ClosedTimeRange>().from).copy(salary = 0.0, fromIncome = true, current = true)
+        }
+        coEvery { budgetRangeUseCase.earlierSalary(any(), any(), any(), any(), any()) } returns null
+
+        openBudgets {
+            earlierSalary shouldBe null
+        }
+    }
+
+    @Test
+    fun `a month with its salary, or one over that had none, doesn't ask for the salary before it`() {
+        // given: November with its salary, October over with no income
+        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
+            val from = firstArg<ClosedTimeRange>().from
+            if (from == NovemberDates.from) {
+                split(from)
+            } else {
+                split(from).copy(salary = 0.0, fromIncome = true, spentByDay = persistentListOf(10.0))
+            }
+        }
+
+        openBudgets(BudgetScreenEvent.OnPreviousMonth) {
+            period shouldBe October
+            earlierSalary shouldBe null
+        }
+
+        coVerify(exactly = 0) { budgetRangeUseCase.earlierSalary(any(), any(), any(), any(), any()) }
     }
 
     @Test

@@ -444,13 +444,17 @@ fun ContextNote(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A stat's small grey [label], its [value], a [note] under it and, when given, its [trend]. */
+/**
+ * A stat's small grey [label], its [value], in [valueColor] when given, as red for what's over, the
+ * text's color otherwise, a [note] under it and, when given, its [trend].
+ */
 @Immutable
 data class Stat(
     val label: String,
     val value: String,
     val note: String,
     val trend: List<Double>? = null,
+    val valueColor: Color? = null,
 )
 
 /** [stats] as tiles, two a row and as tall as each other, 16 dp from the screen's edges. */
@@ -498,7 +502,7 @@ private fun RowScope.StatTile(stat: Stat) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
+                color = stat.valueColor ?: MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
             ),
         )

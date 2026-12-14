@@ -1,6 +1,7 @@
 package com.nivy.budgets.buckets
 
 import com.nivy.budgets.SampleSplit
+import com.nivy.budgets.range.EarlierSalary
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Bills
@@ -13,6 +14,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * What the Budget tab's buckets show of a month, on the sample: November 2026 seen on the 15th, a
@@ -240,6 +242,62 @@ class BucketsFiguresTest {
         awaitsIncome(over.copy(current = true)) shouldBe true
         awaitsIncome(over.copy(spentByDay = persistentListOf())) shouldBe true
         noIncome(month.copy(fromIncome = true)) shouldBe false
+    }
+
+    @Test
+    fun `before its income comes in, the split is planned from the salary before it, with nothing over`() {
+        // given: November waits for its income, a fifth of it set aside; October's salary was 2,000
+        val waiting = month.copy(salary = 0.0, setAside = 0.0, fromIncome = true)
+
+        // when
+        val shown = splitShown(waiting, EarlierSalary(October, 2000.0), setAsideShare = 0.2)
+
+        // then: the split October's salary makes, 520.80 left of 740.00, the shares written as ever
+        val plan = shown as SplitShown.Planned
+        plan.from shouldBe EarlierSalary(October, 2000.0)
+        plan.split.salary shouldBe 2000.0
+        plan.split.setAside shouldBe (400.0 plusOrMinus Tiny)
+        plan.split.free shouldBe (740.0 plusOrMinus Tiny)
+        plan.split.left shouldBe (520.8 plusOrMinus Tiny)
+        splitSteps(plan.split).map { it.tenths } shouldBe listOf(280, 150, 200, 370)
+    }
+
+    @Test
+    fun `planned with an amount set aside rather than a share, the split keeps the amount`() {
+        val waiting = month.copy(salary = 0.0, fromIncome = true)
+
+        val plan = splitShown(waiting, EarlierSalary(October, 2500.0), setAsideShare = null) as SplitShown.Planned
+
+        plan.split.salary shouldBe 2500.0
+        plan.split.setAside shouldBe 400.0
+    }
+
+    @Test
+    fun `before its income comes in, with no salary before it, the split folds to a note`() {
+        val waiting = month.copy(salary = 0.0, setAside = 0.0, fromIncome = true)
+
+        splitShown(waiting, earlier = null, setAsideShare = 0.2) shouldBe SplitShown.Folded
+    }
+
+    @Test
+    fun `once its income comes in, or with a fixed salary, the split is the month's own`() {
+        splitShown(month.copy(fromIncome = true), EarlierSalary(October, 2500.0), setAsideShare = 0.2) shouldBe
+            SplitShown.Own
+        splitShown(month, earlier = null, setAsideShare = null) shouldBe SplitShown.Own
+    }
+
+    @Test
+    fun `a month over with no income came in shows what went out of it, not a plan, nothing below zero`() {
+        val over = lastDay.copy(salary = 0.0, setAside = 0.0, fromIncome = true, current = false)
+
+        splitShown(over, EarlierSalary(October, 2000.0), setAsideShare = 0.2) shouldBe SplitShown.NoIncome
+        // The bills, what was invested and set aside, and what was spent: 30 days of 10.
+        wentOut(over) shouldBe listOf(
+            Bucket.Bills to 560.0,
+            Bucket.Investments to 300.0,
+            Bucket.SetAside to 0.0,
+            Bucket.SpendingMoney to 300.0,
+        )
     }
 
     @Test
@@ -517,5 +575,6 @@ class BucketsFiguresTest {
 }
 
 private const val Cent = 0.01
+private val October: YearMonth = YearMonth.of(2026, 10)
 private const val HalfCent = 0.005
 private const val Tiny = 1e-9

@@ -5,6 +5,7 @@ import com.nivy.budgets.buckets.BucketsSections
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.carryLines
+import com.nivy.budgets.buckets.splitShown
 import com.nivy.budgets.range.RangeSections
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
@@ -295,6 +296,7 @@ private fun MonthContent(
                 currency = state.baseCurrency,
                 budgets = state.budgets.isNotEmpty(),
                 carry = carryLines(split, state.carrySince, state.carried),
+                splitShown = splitShown(split, state.earlierSalary, state.setAsideShare),
                 onChange = onBuckets,
             )
             else -> SetUpBucketsPanel(onSetUp = onBuckets)

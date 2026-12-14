@@ -17,6 +17,7 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
@@ -133,6 +134,39 @@ class BudgetRangeUseCase @Inject constructor(
         return Carried(amount = range.months.sumOf { it.left }, first = from)
     }
 
+    /**
+     * The salary of the most recent month before [month] whose income came in: each month split as the
+     * Budget tab splits it, from its own dates and transactions, so with the salary taken from each
+     * month's income, what came in for it, received or planned. Read a month at a time, from the one
+     * before back to the same month a year earlier at most, that one left out, so that a month's name
+     * alone says which it is; never before the first recorded month. Null without one, as before the
+     * first income comes in.
+     */
+    suspend fun earlierSalary(
+        month: YearMonth,
+        startDayOfMonth: Int,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): EarlierSalary? = withContext(dispatchers.io) {
+        val first = firstMonth(startDayOfMonth) ?: return@withContext null
+        val oldest = maxOf(first, month.minusMonths(SalaryMonthsBack))
+        var earlier = month.minusMonths(1)
+        while (earlier >= oldest) {
+            val range = monthPeriod(earlier).toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
+            val salary = monthSplitUseCase.split(
+                range = range,
+                paid = transactionRepository.findAllBetween(range.from, range.to),
+                accounts = accounts,
+                categories = categories,
+                baseCurrency = baseCurrency,
+            ).salary
+            if (salary > 0) return@withContext EarlierSalary(earlier, salary)
+            earlier = earlier.minusMonths(1)
+        }
+        null
+    }
+
     /** The first recorded month: the one the first paid transaction's day is in; none without one. */
     suspend fun firstMonth(startDayOfMonth: Int): YearMonth? = withContext(dispatchers.io) {
         transactionRepository.findFirstPaidTime()?.localDate()?.let { monthOf(it, startDayOfMonth) }
@@ -203,6 +237,9 @@ class BudgetRangeUseCase @Inject constructor(
 /** What the months carried over didn't spend, [amount], counted from the month [first]. */
 data class Carried(val amount: Double, val first: YearMonth)
 
+/** The salary of an earlier [month], [amount]: what a month's split is planned from until its own income comes in. */
+data class EarlierSalary(val month: YearMonth, val amount: Double)
+
 /**
  * What [budget] counts as spent among [transactions], in the base currency: as Budgets shows it, its
  * expenses left out of the statistics not counted.
@@ -252,3 +289,6 @@ internal fun addedUp(parts: List<List<CategorySpend>>): List<CategorySpend> =
 // Up to three years, a range is shown a month at a time; past them, a year at a time.
 private const val MonthsUpTo = 36
 private const val MonthsAYear = 12
+
+// An earlier salary is looked for back to the same month a year earlier, which isn't looked at.
+private const val SalaryMonthsBack = 11L
