@@ -153,21 +153,21 @@ private fun YearArrow(onClick: (() -> Unit)?, back: Boolean) {
     )
 }
 
-// A month of the grid: the period dialog's month pill, filled in the app's color when [selected], its
-// name in the text color while it can be picked; one that can't, without [onClick], has no fill and
-// its name in grey.
+// A month of the grid, or Off: picked, filled with the accent, its name readable on it, without a
+// tick, as a month's name fills its pill; one that can be picked outlined in grey, its name in the
+// text color; one that can't, without [onClick], neither filled nor outlined, its name in grey.
 @Composable
 private fun MonthPill(text: String, selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
-    val fill = when {
-        selected -> Nivy
-        onClick != null -> MaterialTheme.colorScheme.surfaceVariant
-        else -> MaterialTheme.colorScheme.surface
+    val frame = when {
+        selected -> Modifier.background(Nivy, PillShape)
+        onClick != null -> Modifier.border(1.dp, Gray, PillShape)
+        else -> Modifier
     }
     Box(
         modifier = modifier
             .height(48.dp)
             .clip(PillShape)
-            .background(fill, PillShape)
+            .then(frame)
             .clickable(enabled = onClick != null, role = Role.Button) { onClick?.invoke() }
             .semantics { this.selected = selected },
         contentAlignment = Alignment.Center,
@@ -177,8 +177,8 @@ private fun MonthPill(text: String, selected: Boolean, onClick: (() -> Unit)?, m
             maxLines = 1,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = when {
-                    // Readable on the fill, also where minimal colors turn it into the text color.
-                    selected -> readableTint(fill, White)
+                    // Readable on the accent, also where minimal colors turn it into the text color.
+                    selected -> readableTint(Nivy, White)
                     onClick != null -> MaterialTheme.colorScheme.onSurface
                     else -> Gray
                 },
@@ -189,31 +189,18 @@ private fun MonthPill(text: String, selected: Boolean, onClick: (() -> Unit)?, m
     }
 }
 
-// Off, under the months across their width: outlined, filled as a picked month when carrying over is off.
+// Off, under the months across their width: as a month, filled with the accent when carrying over is off.
 @Composable
 private fun OffButton(selected: Boolean, onClick: () -> Unit) {
-    val fill = if (selected) Nivy else MaterialTheme.colorScheme.surface
-    Box(
+    MonthPill(
+        text = stringResource(R.string.buckets_carry_off),
+        selected = selected,
+        onClick = onClick,
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(PillShape)
-            .border(2.dp, if (selected) Nivy else MaterialTheme.colorScheme.surfaceVariant, PillShape)
-            .background(fill, PillShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.selected = selected }
             .testTag("carry_over_off"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.buckets_carry_off),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = if (selected) readableTint(fill, White) else MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
-    }
+    )
 }
 
 private val GridGap = 8.dp

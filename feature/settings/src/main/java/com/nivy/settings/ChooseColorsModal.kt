@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -34,7 +39,10 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.colors
+import com.nivy.design.system.colors.readableTint
+import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
@@ -130,14 +138,17 @@ private fun PaletteOption(palette: ColorPalette, subtitle: String? = null, onCho
 private fun Section(title: String) {
     Spacer(Modifier.height(12.dp))
     Text(
-        modifier = Modifier.padding(horizontal = 40.dp, vertical = 4.dp),
+        // Over the options' names, past the tick's room.
+        modifier = Modifier.padding(horizontal = 60.dp, vertical = 4.dp),
         text = title,
         style = MaterialTheme.typography.bodySmall.copy(color = Gray, fontWeight = FontWeight.Bold),
     )
 }
 
-// The chosen one on the cards' grey, outlined in the accent: filled with the accent, it would hide
-// the accent's own swatch.
+// The chosen one is filled with the accent and has a tick before its name, the tick, the name and the
+// line under it readable on it; its colors sit on a patch of the dialog's color, so the accent's own
+// swatch still shows. The others are outlined in grey, 8 dp apart. Every option keeps the tick's
+// room, so the names line up.
 @Composable
 private fun Option(
     name: String,
@@ -147,33 +158,65 @@ private fun Option(
     tag: String,
     onClick: () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.medium
+    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier
-            .padding(horizontal = 24.dp, vertical = 2.dp)
+            .padding(horizontal = 24.dp, vertical = 4.dp)
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-            .border(SelectedOutline, if (selected) Nivy else Color.Transparent, MaterialTheme.shapes.medium)
+            .clip(shape)
+            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(1.dp, Gray, shape))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(start = 4.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                ),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // The tick's room, of no height: the tick is centered on the name and the rows
+                // stay as tall.
+                Box(Modifier.width(32.dp).height(0.dp), contentAlignment = Alignment.Center) {
+                    if (selected) {
+                        NivyIcon(
+                            modifier = Modifier.wrapContentHeight(unbounded = true),
+                            icon = R.drawable.ic_check,
+                            tint = content,
+                        )
+                    }
+                }
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.bodyLarge.copy(color = content, fontWeight = FontWeight.Bold),
+                )
+            }
             if (subtitle != null) {
-                Text(text = subtitle, style = MaterialTheme.typography.bodySmall.copy(color = Gray))
+                Text(
+                    modifier = Modifier.padding(start = 32.dp),
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall.copy(color = if (selected) content else Gray),
+                )
             }
         }
-        swatches.forEach { swatch ->
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.size(SwatchSize).background(swatch, CircleShape))
+        // The patch, drawn 6 dp out around the swatches, outside their room: the rows stay as tall.
+        val well = MaterialTheme.colorScheme.surface
+        Row(
+            modifier = Modifier.thenIf(selected) {
+                drawBehind {
+                    val inset = 6.dp.toPx()
+                    val wellSize = Size(size.width + 2 * inset, size.height + 2 * inset)
+                    drawRoundRect(
+                        color = well,
+                        topLeft = Offset(-inset, -inset),
+                        size = wellSize,
+                        cornerRadius = CornerRadius(wellSize.height / 2),
+                    )
+                }
+            },
+        ) {
+            swatches.forEachIndexed { index, swatch ->
+                if (index > 0) Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(SwatchSize).background(swatch, CircleShape))
+            }
         }
     }
 }
@@ -188,6 +231,5 @@ private val Accents = listOf(
     ColorPalette.GRAPHITE,
 )
 
-private val SelectedOutline = 2.dp
 private val SwatchSize = 20.dp
 private val ModalId = UUID.randomUUID()

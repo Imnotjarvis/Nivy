@@ -321,7 +321,6 @@ fun BoxWithConstraintsScope.LoanModal(
     ChooseIconModal(
         visible = chooseIconModalVisible,
         initialIcon = icon ?: "loan",
-        color = color,
         dismiss = { chooseIconModalVisible = false }
     ) {
         icon = it

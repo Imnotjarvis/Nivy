@@ -32,6 +32,10 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.design.utils.thenIf
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.components.AccountsRow
@@ -44,6 +48,7 @@ import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
 import com.nivy.wallet.domain.logic.model.EditLoanRecordData
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
@@ -461,6 +466,9 @@ private fun LoanRecordTypeRow(
     }
 }
 
+// As the account chips above it: the one chosen is filled with the accent and has a tick before its
+// icon, the tick, the icon and the name readable on it; the other is outlined in grey. As tall either
+// way: the tick is as big as the icon.
 @Composable
 private fun LoanRecordType(
     loanRecordType: LoanRecordType,
@@ -475,27 +483,30 @@ private fun LoanRecordType(
             stringResource(id = R.string.decrease_loan) to R.drawable.ic_donate_minus
         }
     val selected = selectedRecordType == loanRecordType
-    val medium = MaterialTheme.colorScheme.surfaceVariant
+    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
     val rFull = PillShape
-    val selectedColor = MaterialTheme.colorScheme.secondaryContainer
     Row(
         modifier = modifier
             .clip(PillShape)
             .thenIf(!selected) {
-                border(2.dp, medium, rFull)
+                border(1.dp, Gray, rFull)
             }
             .thenIf(selected) {
-                background(selectedColor, rFull)
+                background(Nivy, rFull)
             }
             .clickable(onClick = { onClick(loanRecordType) }),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (selected) 4.dp else 12.dp))
+
+        if (selected) {
+            NivyIcon(icon = R.drawable.ic_check, tint = content)
+        }
 
         ItemIconSDefaultIcon(
             defaultIcon = iconDrawable,
             iconName = null,
-            tint = MaterialTheme.colorScheme.onSurface
+            tint = content
         )
 
         Spacer(Modifier.width(4.dp))
@@ -504,7 +515,7 @@ private fun LoanRecordType(
             modifier = Modifier.padding(vertical = 12.dp),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
+                color = content,
                 fontWeight = FontWeight.ExtraBold
             )
         )
