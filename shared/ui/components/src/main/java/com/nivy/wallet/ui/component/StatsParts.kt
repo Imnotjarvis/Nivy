@@ -60,6 +60,9 @@ fun categoryColor(category: Category?): Color = category?.color?.value?.toCompos
 fun wholeOrCents(amount: Double): String =
     if (amount == floor(amount)) "%,.0f".format(amount) else "%,.2f".format(amount)
 
+/** An amount whole, with its thousands apart: 8,450. */
+fun wholeAmount(amount: Double): String = "%,.0f".format(amount)
+
 /** A forecast's amount, as round as it deserves: to 10 from 100 on, whole below. */
 fun approxAmount(amount: Double): String {
     val step = if (abs(amount) >= ApproxFrom) ApproxStep else 1.0

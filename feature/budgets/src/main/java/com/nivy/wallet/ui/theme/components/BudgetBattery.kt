@@ -122,7 +122,7 @@ fun BudgetBattery(
                 textColor = textColor
             )
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
 
             Text(
                 text = "${expenses.format(currency)}/${amountAndCode(budget, currency)}",

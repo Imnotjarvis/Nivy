@@ -4,11 +4,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,6 +19,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -32,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
@@ -66,8 +72,8 @@ fun LegendText(text: String, modifier: Modifier = Modifier) {
 
 /**
  * Labels under a chart, each centered on its place across it, from 0 to 1, and kept inside it. The
- * [optional] ones, by index, are left out where they'd meet a label that stays: as a "Today"
- * between a chart's ends.
+ * [optional] ones, by index, are left out where they'd come nearer than 8 dp to a label that stays:
+ * as a chart's end beside its "Today". The marked one, [selectedIndex], always stays.
  */
 @Composable
 fun AxisLabels(
@@ -76,6 +82,7 @@ fun AxisLabels(
     selectedIndex: Int? = null,
     optional: Set<Int> = emptySet(),
 ) {
+    val mayGo = optional - setOfNotNull(selectedIndex)
     Layout(
         modifier = modifier
             .fillMaxWidth()
@@ -103,7 +110,7 @@ fun AxisLabels(
         val gap = LabelsGap.roundToPx()
         layout(width, placeables.maxOfOrNull { it.height } ?: 0) {
             placeables.forEachIndexed { index, placeable ->
-                if (!leftOut(index, spans, optional, gap)) placeable.place(lefts[index], 0)
+                if (!leftOut(index, spans, mayGo, gap)) placeable.place(lefts[index], 0)
             }
         }
     }
@@ -216,7 +223,7 @@ fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier,
     val tenths = tenthsOfWhole(rows.map { it.share })
     Column(modifier) {
         rows.forEachIndexed { index, row ->
-            if (index > 0) Spacer(Modifier.height(10.dp))
+            if (index > 0) Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.width(108.dp)) {
                     Text(
@@ -310,8 +317,9 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
 
 /**
  * A row of a list in a panel: a [dot] of color or a short [lead], [leadWidth] wide, a [title] over
- * a [note] of up to [noteLines] lines, a [value], and a [trailing] share or change. A title or a
- * note too long ends in an ellipsis. With a note of several lines the row lines up at its top.
+ * a [note] of up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share
+ * or change. A title or a note too long ends in an ellipsis. With a note of several lines, or one
+ * that wraps, the row lines up at its top.
  */
 @Composable
 fun InfoRow(
@@ -327,20 +335,30 @@ fun InfoRow(
     trailing: String? = null,
     trailingColor: Color = Gray,
 ) {
-    val fromTop = noteLines > 1
+    // Whether the note took a second line: set as the note is laid out, and read only as the row
+    // places what it holds, after the note, so that the row lines up at its top on the very frame
+    // the note wraps in.
+    val wraps = remember { mutableStateOf(false) }
+    val hasNote = note != null
+    val fromTop = remember(noteLines, hasNote) { { noteLines > 1 || (hasNote && wraps.value) } }
+    val alignment = remember(fromTop) {
+        Alignment.Vertical { size, space ->
+            (if (fromTop()) Alignment.Top else Alignment.CenterVertically).align(size, space)
+        }
+    }
     Row(
         modifier = modifier.padding(horizontal = 8.dp),
-        verticalAlignment = if (fromTop) Alignment.Top else Alignment.CenterVertically,
+        verticalAlignment = alignment,
     ) {
         if (dot != null) {
             Box(
                 Modifier
                     // Beside the title's line, when the row lines up at its top.
-                    .padding(top = if (fromTop) 6.dp else 0.dp)
+                    .offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) }
                     .size(10.dp)
                     .background(dot, MaterialTheme.shapes.extraSmall)
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         }
         if (lead != null) {
             Text(
@@ -363,9 +381,10 @@ fun InfoRow(
             if (note != null) {
                 Text(
                     text = note,
-                    maxLines = noteLines,
+                    maxLines = maxOf(noteLines, 2),
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.labelSmall.copy(color = Gray),
+                    onTextLayout = { wraps.value = it.lineCount > 1 },
                 )
             }
         }
@@ -434,13 +453,13 @@ data class Stat(
     val trend: List<Double>? = null,
 )
 
-/** [stats] as tiles, two a row, 16 dp from the screen's edges. */
+/** [stats] as tiles, two a row and as tall as each other, 16 dp from the screen's edges. */
 @Composable
 fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
     Column(modifier = modifier.padding(horizontal = 16.dp)) {
         stats.chunked(2).forEachIndexed { row, pair ->
             if (row > 0) Spacer(Modifier.height(12.dp))
-            Row {
+            Row(Modifier.height(IntrinsicSize.Min)) {
                 pair.forEachIndexed { index, stat ->
                     if (index > 0) Spacer(Modifier.width(12.dp))
                     StatTile(stat)
@@ -455,29 +474,46 @@ fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
     }
 }
 
+// A tile: its label, in regular weight so the value leads, over the value and the note, 4 dp apart,
+// and the trend's line 8 dp under them, at the tile's foot. Nothing is cut silently: the value and
+// the note take up to two lines, the label one, and an ellipsis ends what still doesn't fit.
 @Composable
 private fun RowScope.StatTile(stat: Stat) {
     Column(
         modifier = Modifier
             .weight(1f)
+            .fillMaxHeight()
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Text(text = stat.label, maxLines = 1, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
+        Text(
+            text = stat.label,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             text = stat.value,
-            maxLines = 1,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
             ),
         )
-        Spacer(Modifier.height(2.dp))
-        Text(text = stat.note, maxLines = 1, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stat.note,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall.copy(color = Gray),
+        )
         val trend = stat.trend
         if (trend != null && trend.size > 1) {
-            Spacer(Modifier.height(10.dp))
+            // Level with the line of the tile beside it.
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(8.dp))
             Sparkline(trend, Nivy)
         }
     }
@@ -538,8 +574,8 @@ private const val DaysInWeek = 7
 private const val DateEdgeRoom = 0.25f
 private const val BarFraction = 0.5f
 
-// Two labels under a chart come no nearer than this.
-private val LabelsGap = 4.dp
+// An optional label under a chart gives way where it would come nearer than this to one that stays.
+private val LabelsGap = 8.dp
 private const val EmptyAlpha = 0.25f
 private val SlotRadius = 8.dp
 private val BarRadius = 6.dp

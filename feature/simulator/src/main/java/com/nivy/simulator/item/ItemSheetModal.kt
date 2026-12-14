@@ -393,7 +393,7 @@ private fun Headline(text: String) {
 
 @Composable
 private fun Line(text: String) {
-    Spacer(Modifier.height(2.dp))
+    Spacer(Modifier.height(4.dp))
     Text(text = text, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
 }
 
@@ -461,7 +461,7 @@ private fun FieldRow(
     first: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    if (!first) Spacer(Modifier.height(2.dp))
+    if (!first) Spacer(Modifier.height(4.dp))
     Row(
         modifier = Modifier
             .fillMaxWidth()

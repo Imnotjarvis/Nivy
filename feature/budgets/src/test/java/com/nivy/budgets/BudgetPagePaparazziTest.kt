@@ -31,7 +31,7 @@ class BudgetPagePaparazziTest(
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_6_PRO.copy(
             screenWidth = 822,
-            screenHeight = 4600,
+            screenHeight = 4650,
             xdpi = 320,
             ydpi = 320,
             density = Density.XHIGH,

@@ -212,7 +212,7 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
             }
         },
     ) {
-        MonthBalanceChart(detail, currency, shown) { touched = it }
+        MonthBalanceChart(detail, shown) { touched = it }
         val points = detail.points
         val last = points.lastIndex.coerceAtLeast(1)
         val today = detail.todayPoint?.toFloat()?.div(last)
@@ -222,8 +222,8 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
                 if (today != null) add(today to stringResource(R.string.today))
                 add(1f to pointLabel(points.last(), detail.step, spansYears))
             },
-            // Today, unless it's so near an end that the labels would meet.
-            optional = if (today != null) setOf(1) else emptySet(),
+            // Today stays, the current day; an end so near it that the labels would meet gives way.
+            optional = if (today != null) setOf(0, 2) else emptySet(),
         )
         val likelyLowest = detail.outlook?.lowest
         if (likelyLowest != null) {
@@ -240,7 +240,7 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
                     dayLabel(likelyLowest.day),
                 ),
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
             ContextNote(stringResource(R.string.month_stays_above, approxAmount(likelyLowest.low), currency))
         }
         detail.lowest?.takeIf { likelyLowest == null }?.let { lowest ->

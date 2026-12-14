@@ -187,7 +187,7 @@ internal fun CalendarPanel(calendar: SpendingCalendar, currency: String) {
         Spacer(Modifier.height(12.dp))
         Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.trends_less), style = MaterialTheme.typography.labelSmall.copy(color = Gray))
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             shades.forEach { shade ->
                 Box(
                     Modifier
@@ -196,7 +196,7 @@ internal fun CalendarPanel(calendar: SpendingCalendar, currency: String) {
                         .background(shade, MaterialTheme.shapes.extraSmall)
                 )
             }
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.trends_more), style = MaterialTheme.typography.labelSmall.copy(color = Gray))
         }
         calendar.top?.let { top ->

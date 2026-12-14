@@ -145,7 +145,7 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
                 fontWeight = FontWeight.ExtraBold,
             ),
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         LegendText(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = if (kept != null) {

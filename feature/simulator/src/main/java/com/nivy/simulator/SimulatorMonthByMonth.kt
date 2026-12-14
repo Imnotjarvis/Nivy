@@ -160,7 +160,8 @@ private fun DrawScope.roundBar(color: Color, left: Float, width: Float, top: Flo
     drawRoundRect(color, Offset(left, top), Size(width, height), CornerRadius(minOf(width / 2, height / 2)))
 }
 
-// A month in detail: its level, what comes in, the usual spending, each item, and what's left.
+// A month in detail: its level, what comes in, the usual spending, what's entered ahead or charged
+// later, each item, and what's left.
 @Composable
 private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currency: String) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
@@ -180,7 +181,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
                 .size(8.dp)
                 .background(color, PillShape)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(
                 R.string.simulator_level_share,
@@ -191,22 +192,38 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
         )
     }
     Spacer(Modifier.height(16.dp))
-    // What's known of the month takes a line more.
+    // What's known of the month, entered ahead or charged later, has a row of its own under the usual
+    // money in or spending, so that their notes fit their two lines.
     InfoRow(
         title = stringResource(R.string.simulator_money_in),
         note = moneyInNote(usual, currency),
-        noteLines = if (usual.knownMoneyIn > 0) 2 else 1,
-        value = "+${amountAndCode(usual.moneyIn, currency)}",
+        value = "+${amountAndCode(usual.usualPlannedIncome + usual.usualIncome, currency)}",
         valueColor = incomeGreen(panel),
     )
+    if (usual.knownMoneyIn > 0) {
+        Spacer(Modifier.height(12.dp))
+        InfoRow(
+            title = stringResource(R.string.simulator_entered_ahead),
+            value = "+${amountAndCode(usual.knownMoneyIn, currency)}",
+            valueColor = incomeGreen(panel),
+        )
+    }
     Spacer(Modifier.height(12.dp))
     InfoRow(
         title = stringResource(R.string.simulator_usual_spending),
         note = spendingNote(usual, currency),
-        noteLines = if (usual.knownSpending > 0) 2 else 1,
-        value = "-${amountAndCode(usual.spending, currency)}",
+        value = "-${amountAndCode(usual.usualPlanned + usual.usualEveryday, currency)}",
         valueColor = expenseRed(panel),
     )
+    if (usual.knownSpending > 0) {
+        Spacer(Modifier.height(12.dp))
+        InfoRow(
+            title = stringResource(R.string.simulator_charged_later),
+            note = stringResource(R.string.simulator_already_spent),
+            value = "-${amountAndCode(usual.knownSpending, currency)}",
+            valueColor = expenseRed(panel),
+        )
+    }
     items.forEach { plan ->
         val whatIf = plan.whatIf ?: return@forEach
         val spent = whatIf.spentIn(month.month)
@@ -232,8 +249,8 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
 }
 
 /**
- * Where a [usual] month's money in comes from: planned payments, the median month when no income
- * repeats, and money already entered for the month.
+ * Where a [usual] month's money in comes from: planned payments, and the median month when no
+ * income repeats. Money already entered for the month has a row of its own.
  */
 @Composable
 @ReadOnlyComposable
@@ -244,31 +261,19 @@ internal fun moneyInNote(usual: UsualMonth, currency: String): String? = listOfN
     usual.usualIncome.takeIf { it > 0 }?.let {
         stringResource(R.string.simulator_as_most_months, formatAmount(it, currency))
     },
-    usual.knownMoneyIn.takeIf { it > 0 }?.let {
-        stringResource(R.string.simulator_entered_ahead, formatAmount(it, currency))
-    },
 ).joinToString(", ").ifEmpty { null }
 
 /**
- * What a [usual] month's spending is: its planned payments and everyday spending, and what's
- * already spent and charged later, when there's any.
+ * What a [usual] month's spending is: its planned payments and everyday spending. What's already
+ * spent and charged later has a row of its own.
  */
 @Composable
 @ReadOnlyComposable
-internal fun spendingNote(usual: UsualMonth, currency: String): String = if (usual.knownSpending > 0) {
-    stringResource(
-        R.string.simulator_planned_everyday_charged,
-        formatAmount(usual.usualPlanned, currency),
-        formatAmount(usual.usualEveryday, currency),
-        formatAmount(usual.knownSpending, currency),
-    )
-} else {
-    stringResource(
-        R.string.simulator_planned_everyday,
-        formatAmount(usual.planned, currency),
-        formatAmount(usual.everyday, currency),
-    )
-}
+internal fun spendingNote(usual: UsualMonth, currency: String): String = stringResource(
+    R.string.simulator_planned_everyday,
+    formatAmount(usual.usualPlanned, currency),
+    formatAmount(usual.usualEveryday, currency),
+)
 
 // Which of its payments an item makes in [month].
 @Composable

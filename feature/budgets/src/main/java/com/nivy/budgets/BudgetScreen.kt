@@ -362,7 +362,7 @@ private fun BudgetItem(
                 )
             )
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
 
             Text(
                 text = determineBudgetType(displayBudget.budget.categories.size),

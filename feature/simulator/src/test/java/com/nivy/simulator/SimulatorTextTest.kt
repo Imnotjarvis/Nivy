@@ -122,20 +122,19 @@ class SimulatorTextTest {
     }
 
     @Test
-    fun `a month's usual spending says what's charged later apart, and its money in what's entered ahead`() {
+    fun `a month's usual spending and money in say the usual parts, what's known has rows of its own`() {
         // given December with 1,200 bought on a card for it to charge then; and with 3,000 of pay entered ahead
         val charged = SimulatorSample.ChargedInDecember.months.orEmpty().first()
         val december = YearMonth.of(2026, 12)
         val pay = KnownMonth(cash = 3_000.0, income = 3_000.0, everyday = 0.0, card = 0.0)
         val paid = SimulatorSample.ahead(known = mapOf(december to pay)).months.orEmpty()
 
-        // then: the usual parts beyond what's known, and the known
-        words { spendingNote(charged, "EUR") } shouldBe
-            "760.00\u00A0planned, 720.00\u00A0everyday, 1,200.00\u00A0charged\u00A0later"
-        words { moneyInNote(paid.first(), "EUR") } shouldBe "3,960.00 planned, 3,000.00\u00A0entered\u00A0ahead"
+        // then: the usual parts beyond what's known, each amount kept with its word
+        words { spendingNote(charged, "EUR") } shouldBe "760.00\u00A0planned, 720.00\u00A0everyday"
+        words { moneyInNote(paid.first(), "EUR") } shouldBe "3,960.00\u00A0planned"
         // and a month with nothing known as before
-        words { spendingNote(paid.first(), "EUR") } shouldBe "760.00 planned, 720.00 everyday"
-        words { moneyInNote(charged, "EUR") } shouldBe "3,960.00 planned"
+        words { spendingNote(paid.first(), "EUR") } shouldBe "760.00\u00A0planned, 720.00\u00A0everyday"
+        words { moneyInNote(charged, "EUR") } shouldBe "3,960.00\u00A0planned"
     }
 
     // What [text] says, read in the app's resources.

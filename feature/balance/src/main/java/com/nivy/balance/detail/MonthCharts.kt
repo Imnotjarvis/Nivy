@@ -46,6 +46,7 @@ import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.utils.format
 
 /**
@@ -59,7 +60,6 @@ import com.nivy.wallet.utils.format
 @Composable
 internal fun MonthBalanceChart(
     detail: MonthDetail,
-    currency: String,
     held: Int? = null,
     onHold: (Int?) -> Unit = {},
 ) {
@@ -76,8 +76,9 @@ internal fun MonthBalanceChart(
     val actual = detail.actualPoints
     // Only while the month runs: it has days so far and days ahead.
     val outlook = detail.outlook
-    val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(it.format(currency), label) }
-    val endText = if (actual < balances.size) measurer.measure(balances.last().format(currency), label) else null
+    // Today's balance and the end's whole, as the likely end's is, so that the labels stay short.
+    val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(wholeAmount(it), label) }
+    val endText = if (actual < balances.size) measurer.measure(wholeAmount(balances.last()), label) else null
     val likelyText = outlook?.balances?.lastOrNull()?.let { measurer.measure(approxAmount(it.likely), label) }
     val hold by rememberUpdatedState(onHold)
     Canvas(
