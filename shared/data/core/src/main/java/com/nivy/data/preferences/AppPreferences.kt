@@ -17,6 +17,7 @@ import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Instant
@@ -99,6 +100,17 @@ class AppPreferences @Inject constructor(
 
     suspend fun hideIncome(): Boolean = get(HideIncome, false)
     suspend fun setHideIncome(hide: Boolean) = set(HideIncome, hide)
+
+    /**
+     * Each change of a setting the balance widget draws with: the theme, the palette, minimal
+     * colors, the hidden balance and income, the lock, and the start day and date format that
+     * name its month. The app redraws the widget on it.
+     */
+    val balanceWidgetChanges: Flow<Unit> = dataStore.data
+        .map { prefs -> BalanceWidgetSettings.map { prefs[it] } }
+        .distinctUntilChanged()
+        .drop(1)
+        .map { }
 
     suspend fun transfersAsIncomeExpense(): Boolean = get(TransfersAsIncomeExpense, false)
     suspend fun setTransfersAsIncomeExpense(enabled: Boolean) = set(TransfersAsIncomeExpense, enabled)
@@ -263,6 +275,19 @@ class AppPreferences @Inject constructor(
         private val CarrySince = stringPreferencesKey("buckets_carry_since")
 
         private fun cardDismissedKey(cardId: String) = booleanPreferencesKey(cardId + CardDismissedSuffix)
+
+        // What the balance widget reads from the settings, besides the base currency and the corner
+        // radius, which it takes as the app is left.
+        private val BalanceWidgetSettings = listOf(
+            ThemeName,
+            ColorPaletteName,
+            MinimalColors,
+            HideCurrentBalance,
+            HideIncome,
+            AppLockEnabled,
+            StartDayOfMonth,
+            DateFormat,
+        )
 
         // The names backups use for the settings they carry.
         const val BackupShowNotifications = "show_notifications"

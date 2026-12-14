@@ -11,11 +11,18 @@ val MediumWhite = Color(0xFFEFEEF0)
 // Secondary text and icons. On the light theme a darker grey, 5:1 on White where the dark theme's
 // is 3:1, short of the 4.5:1 text needs; darker still in minimal colors, where greys carry what
 // hues told apart.
-val Gray: Color get() = when {
-    ColorMode.dark -> Color(0xFF939199)
-    ColorMode.minimal -> Color(0xFF666666)
-    else -> Color(0xFF6B6A70)
+val Gray: Color get() = gray(dark = ColorMode.dark, minimal = ColorMode.minimal)
+
+/** [Gray] in a theme that's [dark] or not, in [minimal] colors or not: for what draws without the app's theme. */
+fun gray(dark: Boolean, minimal: Boolean): Color = when {
+    dark -> GrayOnDark
+    minimal -> GrayMinimal
+    else -> GrayOnLight
 }
+
+private val GrayOnLight = Color(0xFF6B6A70)
+private val GrayOnDark = Color(0xFF939199)
+private val GrayMinimal = Color(0xFF666666)
 
 val MediumBlack = Color(0xFF2B2C2D)
 val Black = Color(0xFF111114)
