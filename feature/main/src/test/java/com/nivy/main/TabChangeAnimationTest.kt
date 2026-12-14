@@ -28,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
@@ -214,15 +215,27 @@ class TabChangeAnimationTest {
         getRGB(width - px(PlusEnd + PlusSize - PlusInset), height - px(PlusBottom + PlusSize - PlusInset))
 
     // Accounts' icon, in the tray's second quarter: the width of its ink, and the color furthest
-    // from the tray's.
+    // from the tray's. Chosen, it sits on a pill of its tint: its ink is what's far from the tray's
+    // color, the pill's as far as it has faded in, and each blend of the two along the pill's edge.
     private fun BufferedImage.icon(): Icon {
         val left = px(TrayStart + TabWidth)
         val xs = left until left + px(TabWidth)
         val ys = height - px(BarHeight - TrayInset) until height - px(TrayInset)
-        val ink = xs.flatMap { x -> ys.map { y -> getRGB(x, y) } }.filter { colorDistance(it, tray) > Clear }
-        val columns = xs.filter { x -> ys.any { y -> colorDistance(getRGB(x, y), tray) > Clear } }
+        val pill = getRGB(left + px(PillProbe), height - px(BarHeight / 2))
+        val behind = (0..BlendSteps).map { step -> blend(tray, pill, step.toDouble() / BlendSteps) }
+        val isInk = { pixel: Int -> behind.all { colorDistance(pixel, it) > Clear } }
+        val ink = xs.flatMap { x -> ys.map { y -> getRGB(x, y) } }.filter(isInk)
+        val columns = xs.filter { x -> ys.any { y -> isInk(getRGB(x, y)) } }
         return Icon(width = columns.size, ink = ink.maxBy { colorDistance(it, tray) })
     }
+
+    // [a] taken [share] of the way to [b], channel by channel.
+    private fun blend(a: Int, b: Int, share: Double): Int =
+        listOf(16, 8, 0).sumOf { shift ->
+            val from = a shr shift and 0xFF
+            val to = b shr shift and 0xFF
+            (from + (to - from) * share).roundToInt() shl shift
+        }
 
     private class Icon(val width: Int, val ink: Int)
 
@@ -262,6 +275,11 @@ private const val PlusEnd = 16.0
 private const val PlusBottom = 8.0
 private const val PlusSize = 64.0
 private const val PlusInset = 14.0
+
+// Inside Accounts' pill, 16 dp into its tab, clear of its icon even as it pops; the blends of the
+// tray's color and the pill's, looked at in tenths.
+private const val PillProbe = 16.0
+private const val BlendSteps = 10
 
 // Home's arrow: 48 dp, in the header's row 20 dp from the top, 24 dp from the screen's end.
 private const val ArrowTop = 20.0

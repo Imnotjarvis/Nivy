@@ -63,6 +63,8 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
   a card's chips and buttons, it keeps the whole radius: less a wider gap, its corners would come
   out nearly square. The home screen widgets take the radius too, from Android 12
   (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
+- **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
+  (`readableOn`); one not chosen is outlined. The current tab has a pill behind its icon.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.

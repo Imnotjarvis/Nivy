@@ -24,12 +24,10 @@ import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.ui.component.tags.AddTagButton
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Red
-import com.nivy.design.system.colors.categoryColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.colors.accountColor
 
 @Composable
 fun ColumnScope.TagsFilter(
@@ -137,9 +135,7 @@ internal fun AccountsFilter(
                 icon = account.icon?.id,
                 defaultIcon = R.drawable.ic_custom_account_s,
                 text = account.name.value,
-                selectedColor = accountColor(account.color.value).takeIf {
-                    filter?.accounts?.contains(account) == true
-                }
+                selected = filter?.accounts?.contains(account) == true
             ) { selected ->
                 if (selected) {
                     // remove account
@@ -208,9 +204,7 @@ internal fun CategoriesFilter(
                 icon = category.icon?.id,
                 defaultIcon = R.drawable.ic_custom_category_s,
                 text = category.name.value,
-                selectedColor = categoryColor(category.color.value).takeIf {
-                    filter?.categories?.contains(category) == true
-                }
+                selected = filter?.categories?.contains(category) == true
             ) { selected ->
                 if (selected) {
                     // remove category

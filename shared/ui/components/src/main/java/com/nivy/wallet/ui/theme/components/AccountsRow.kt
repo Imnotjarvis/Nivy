@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
-import com.nivy.design.system.colors.accountColor
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -95,28 +97,32 @@ private fun Account(
     testTag: String,
     onClick: () -> Unit
 ) {
-    // Picked, a light tint of the account's color, its name and icon in a deeper shade of it.
-    val tinted = accountColor(account.color.value).tinted(MaterialTheme.colorScheme.surface)
-    val textColor = if (selected) tinted.content else MaterialTheme.colorScheme.onSurface
+    // Picked, it's filled with the accent and has a tick before its icon; the tick, the icon and the
+    // name are readable on it, as on a button. The others are outlined in the grey of the editors'
+    // offers, 3:1 and more on the page. As tall either way: the tick is as big as the icon.
+    val textColor = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
 
-    val medium = MaterialTheme.colorScheme.surfaceVariant
     val rFull = PillShape
 
     Row(
         modifier = Modifier
             .clip(PillShape)
             .thenIf(!selected) {
-                border(2.dp, medium, rFull)
+                border(1.dp, Gray, rFull)
             }
             .thenIf(selected) {
-                background(tinted.fill, rFull)
+                background(Nivy, rFull)
             }
             .clickable(onClick = onClick)
             .testTag(testTag)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(if (selected) 4.dp else 12.dp))
+
+        if (selected) {
+            NivyIcon(icon = R.drawable.ic_check, tint = textColor)
+        }
 
         ItemIconSDefaultIcon(
             iconName = account.icon?.id,
@@ -139,6 +145,7 @@ private fun Account(
     }
 }
 
+// Outlined as the accounts not picked are: an offer, as the editors' are.
 @Composable
 private fun AddAccount(
     onClick: () -> Unit
@@ -146,7 +153,7 @@ private fun AddAccount(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .border(1.dp, Gray, PillShape)
             .clickable(onClick = onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically

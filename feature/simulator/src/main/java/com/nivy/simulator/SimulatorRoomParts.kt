@@ -3,13 +3,13 @@ package com.nivy.simulator
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.nivy.data.model.SimulationItemId
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.UnderFloor
 import com.nivy.wallet.domain.pure.simulator.WhatIf
@@ -35,6 +38,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.likelihood
 import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.ui.edit.core.ChipFrame
+import com.nivy.wallet.ui.edit.core.ChipIcon
 import com.nivy.wallet.ui.edit.core.ChipStyle
 import com.nivy.wallet.utils.formatAmount
 
@@ -42,9 +46,10 @@ import com.nivy.wallet.utils.formatAmount
 // explored, its legend, and its notes.
 
 /**
- * A chip for each expense of [items], the one [explored] filled with the page's color, as the
- * editors' chips are once set, the others outlined; [onExplore] is told the one tapped. One line,
- * scrolled sideways by [scroll] when it doesn't fit, sliding under the panel's edges.
+ * A chip for each expense of [items], 40 dp tall as the editors' chips are: the one [explored] is
+ * filled with the accent and has a tick before its name, both readable on it, as on a button; the
+ * others are outlined. [onExplore] is told the one tapped. One line, scrolled sideways by [scroll]
+ * when it doesn't fit, sliding under the panel's edges.
  */
 @Composable
 internal fun ItemChips(
@@ -66,19 +71,24 @@ internal fun ItemChips(
     ) {
         items.forEach { item ->
             val set = item.item.id == explored
-            ChipFrame(filled = set, fill = MaterialTheme.colorScheme.surface) {
-                Box(
+            val content = if (set) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+            ChipFrame(filled = set, fill = Nivy) {
+                Row(
                     modifier = Modifier
                         .fillMaxHeight()
                         .selectable(selected = set, role = Role.RadioButton) { onExplore(item.item.id) }
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.Center,
+                        .padding(start = if (set) 12.dp else 16.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (set) {
+                        ChipIcon(icon = R.drawable.ic_check, color = content)
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         text = item.item.title.value,
                         maxLines = 1,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = content,
                             fontWeight = if (set) ChipStyle.Set.weight else ChipStyle.Offer.weight,
                         ),
                     )
