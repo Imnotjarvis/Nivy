@@ -29,7 +29,7 @@ data class AppColors(
     // Its containers' shades, light and dark.
     val accentLight: Color,
     val accentDark: Color,
-    // The Accounts tab and its +, switches, selections: Nivy's green.
+    // The Accounts tab, switches, selections: Nivy's green.
     val second: ThemeTones,
     val secondLight: Color,
     val secondDark: Color,

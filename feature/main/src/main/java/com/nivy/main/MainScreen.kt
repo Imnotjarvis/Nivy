@@ -61,10 +61,9 @@ import java.util.UUID
 
 /**
  * The main screen: the tab the user's on, under the bottom bar. Budget and Trends come from their
- * own features, which this one doesn't depend on, so the app hands them in: [budgetTab],
- * [trendsTab], each taking its content's modifier as the other tabs do, and what the bar's + does
- * on Budget, as [rememberNewBudget] remembers it. The bar hides as the page scrolls down and comes
- * back as it scrolls up.
+ * own features, which this one doesn't depend on, so the app hands them in: [budgetTab] and
+ * [trendsTab], each taking its content's modifier as the other tabs do. The bar hides as the page
+ * scrolls down and comes back as it scrolls up.
  */
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
@@ -72,7 +71,6 @@ import java.util.UUID
 fun BoxWithConstraintsScope.MainScreen(
     budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
-    rememberNewBudget: @Composable () -> () -> Unit,
 ) {
     val viewModel: MainViewModel = viewModel()
     val barScroll = rememberBottomBarScroll()
@@ -97,7 +95,6 @@ fun BoxWithConstraintsScope.MainScreen(
         barScroll = barScroll,
         budgetTab = budgetTab,
         trendsTab = trendsTab,
-        rememberNewBudget = rememberNewBudget,
         selectTab = viewModel::selectTab,
         onCreateAccount = viewModel::createAccount,
         quickAdds = viewModel.quickAdds,
@@ -220,7 +217,6 @@ private fun BoxWithConstraintsScope.UI(
     barScroll: BottomBarScroll,
     budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
-    rememberNewBudget: @Composable () -> () -> Unit,
 
     selectTab: (MainTab) -> Unit,
     onCreateAccount: (CreateAccountData) -> Unit,
@@ -233,18 +229,28 @@ private fun BoxWithConstraintsScope.UI(
     LaunchedEffect(barScroll, tab) {
         barScroll.show()
     }
+    // A new account's dialog: the + in the Accounts tab's header opens it.
+    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
     // What each page scrolls, a list or a column, reaches the bar from the page's content.
     TabPages(tab) { shown, content ->
         val page = content.nestedScroll(barScroll.connection)
         when (shown) {
             MainTab.HOME -> HomeTab(page)
-            MainTab.ACCOUNTS -> AccountsTab(page)
+            MainTab.ACCOUNTS -> AccountsTab(
+                page,
+                onAddAccount = {
+                    accountModalData = AccountModalData(
+                        account = null,
+                        balance = 0.0,
+                        baseCurrency = baseData.baseCurrency
+                    )
+                },
+            )
             MainTab.BUDGET -> budgetTab(page)
             MainTab.TRENDS -> trendsTab(page)
         }
     }
 
-    var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
     var addMenuExpanded by remember { mutableStateOf(false) }
     // Open, the add menu keeps the bar shown: it opens from the +, and the page scrolling on under
     // it, as a fling, doesn't take the bar away.
@@ -298,14 +304,6 @@ private fun BoxWithConstraintsScope.UI(
             onEdit = { nav.navigateTo(QuickAddsScreen) },
         ),
 
-        showAddAccountModal = {
-            accountModalData = AccountModalData(
-                account = null,
-                balance = 0.0,
-                baseCurrency = baseData.baseCurrency
-            )
-        },
-        onAddBudget = rememberNewBudget(),
         hiddenFraction = { barScroll.hiddenFraction },
     )
 
@@ -330,7 +328,6 @@ private fun PreviewMainScreen() {
             barScroll = rememberBottomBarScroll(),
             budgetTab = {},
             trendsTab = {},
-            rememberNewBudget = { {} },
             selectTab = {},
             onCreateAccount = { },
             quickAdds = persistentListOf(),

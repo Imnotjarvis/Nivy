@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.balance.BalanceScreen
 import com.nivy.budgets.BudgetTab
-import com.nivy.budgets.rememberNewBudget
 import com.nivy.categories.CategoriesScreen
 import com.nivy.exchangerates.ExchangeRatesScreen
 import com.nivy.features.FeaturesScreenImpl
@@ -63,7 +62,6 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is MainScreen -> MainScreen(
             budgetTab = { BudgetTab(it) },
             trendsTab = { TrendsTab(it) },
-            rememberNewBudget = { rememberNewBudget() },
         )
         is OnboardingScreen -> OnboardingScreen()
         is ExchangeRatesScreen -> ExchangeRatesScreen()

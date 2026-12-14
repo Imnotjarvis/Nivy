@@ -25,7 +25,7 @@ private val SubtitleGap = 4.dp
 
 /**
  * A tab's header, [TabHeaderTop] below the status bar: its [title] at the start, centered on
- * [action], a round button as tall as the row, at the end, each 24 dp from the screen's edge, as
+ * [action], round buttons as tall as the row, at the end, each 24 dp from the screen's edge, as
  * Home's header row and its menu button are. A [subtitle] goes under the title without moving it.
  */
 @Composable

@@ -287,7 +287,6 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
         NivyButton(
             text = stringResource(R.string.apply_filter),
             iconStart = R.drawable.ic_filter_xs,
-            backgroundColor = Green,
             enabled = localFilter?.validate() == true,
         ) {
             localFilter?.let(onSetFilter)

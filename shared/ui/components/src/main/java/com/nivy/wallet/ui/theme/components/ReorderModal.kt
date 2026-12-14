@@ -38,7 +38,7 @@ import androidx.recyclerview.widget.ItemTouchHelper.DOWN
 import androidx.recyclerview.widget.ItemTouchHelper.UP
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.nivy.design.system.colors.Green
+import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.Reorderable
@@ -138,7 +138,7 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
                 modifier = Modifier
                     .size(48.dp)
                     .testTag("reorder_done"),
-                backgroundColor = Green,
+                backgroundColor = Nivy,
                 icon = R.drawable.ic_check,
                 tint = White
             ) {

@@ -13,7 +13,7 @@ sealed interface BudgetScreenEvent {
     /** The Budget tab shows: it loads again, on the month it showed. */
     data object OnOpen : BudgetScreenEvent
 
-    /** The bar's + on the Budget tab: the dialog of a new budget. */
+    /** The + in the Budget tab's header: the dialog of a new budget. */
     data object OnNewBudget : BudgetScreenEvent
     data class OnReorder(val newOrder: List<DisplayBudget>) : BudgetScreenEvent
     data class OnCreateBudget(

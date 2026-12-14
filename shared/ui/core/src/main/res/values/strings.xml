@@ -13,7 +13,7 @@
     <string name="balance_after_payments">Balance after planned payments</string>
     <string name="add_budget">Add budget</string>
     <string name="no_budgets">No budgets</string>
-    <string name="no_budgets_text">You don\'t have any budgets set.\nTap the "+ Add budget" to add one.</string>
+    <string name="no_budgets_text">You don\'t have any budgets set.\nAdd one with the + at the top.</string>
     <string name="budgets">Budgets</string>
     <string name="add_category">Add category</string>
     <string name="add_manual_exchange_rate">Add rate</string>
@@ -328,6 +328,7 @@
     <string name="no_records_for_the_loan">You don\'t have any records for this loan. Tap "Add record" to create one.</string>
     <string name="add_income">Add income</string>
     <string name="add_expense">Add expense</string>
+    <string name="add_transaction">Add transaction</string>
     <string name="unspecified">Unspecified</string>
     <string name="account_transfers">Account transfers</string>
     <string name="no_transactions_for_period">You don\'t have any transactions for %1$s.\nTo add one, scroll down and tap the "Add income" or "Add expense" button at the top.</string>
