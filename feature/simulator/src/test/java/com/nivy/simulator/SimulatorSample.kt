@@ -67,6 +67,24 @@ internal object SimulatorSample {
         known = mapOf(First to KnownMonth(cash = -1_200.0, income = 0.0, everyday = 1_200.0, card = 1_200.0)),
     )
 
+    /**
+     * [Ahead] with December's money in of each kind: a tax refund of 450 EUR planned for it; and, as
+     * no income repeats among the planned payments, the median month's 1,980, 600 of it entered ahead,
+     * dated in December. The spending as [Ahead]'s.
+     */
+    val EnteredInDecember = run {
+        val months = (0L until 60L).map { First.plusMonths(it) }
+        val planned = months.associateWith {
+            PlannedMonth(income = if (it == First) 450.0 else 0.0, expenses = 760.0)
+        }
+        val known = mapOf(First to KnownMonth(cash = 600.0, income = 600.0, everyday = 0.0, card = 0.0))
+        Ahead.copy(
+            months = usualMonths(Past, months, planned, incomeRepeats = false, known = known),
+            incomeRepeats = false,
+            datedAhead = true,
+        )
+    }
+
     /** The months ahead as [Ahead] has them, with what's [known] of each: paid, but dated in it. */
     fun ahead(known: Map<YearMonth, KnownMonth> = emptyMap()): MonthsAhead {
         val months = (0L until 60L).map { First.plusMonths(it) }

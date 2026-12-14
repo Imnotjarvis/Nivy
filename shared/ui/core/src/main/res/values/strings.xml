@@ -944,8 +944,9 @@
     <string name="simulator_usual_month">A usual month</string>
     <string name="simulator_legend_from">from %1$s</string>
     <string name="simulator_usual_spending">Usual spending</string>
-    <string name="simulator_planned_everyday">%1$s planned, %2$s everyday</string>
-    <string name="simulator_planned_everyday_charged">%1$s\u00A0planned, %2$s\u00A0everyday, %3$s\u00A0charged\u00A0later</string>
+    <string name="simulator_planned_everyday">%1$s\u00A0planned, %2$s\u00A0everyday</string>
+    <string name="simulator_charged_later">Charged later</string>
+    <string name="simulator_already_spent">Already spent</string>
     <string name="simulator_what_if">What if</string>
     <string name="simulator_more_money_in">More money in</string>
     <string name="simulator_left">Left</string>
@@ -970,9 +971,9 @@
     <string name="simulator_usual">Usual</string>
     <string name="simulator_level_share">%1$s, %2$s</string>
     <string name="simulator_money_in">Money in</string>
-    <string name="simulator_planned_amount">%1$s planned</string>
-    <string name="simulator_as_most_months">%1$s as most months</string>
-    <string name="simulator_entered_ahead">%1$s\u00A0entered\u00A0ahead</string>
+    <string name="simulator_planned_amount">%1$s\u00A0planned</string>
+    <string name="simulator_as_most_months">%1$s\u00A0as\u00A0most\u00A0months</string>
+    <string name="simulator_entered_ahead">Entered ahead</string>
     <string name="simulator_down_payment_costs">Down payment and costs</string>
     <string name="simulator_start_costs_note">Its costs at the start</string>
     <string name="simulator_payment_of">Payment %1$d of %2$d</string>
