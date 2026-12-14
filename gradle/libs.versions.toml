@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlin-coroutines = "1.11.0"
 ktor = "3.6.2"
 arrow = "2.3.0.1"
@@ -74,7 +74,7 @@ paparazzi-plugin = { module = "app.cash.paparazzi:paparazzi-gradle-plugin", vers
 paparazzi = { module = "app.cash.paparazzi:paparazzi", version.ref = "paparazzi" }
 google-testparameterinjector = { module = "com.google.testparameterinjector:test-parameter-injector", version = "1.25" }
 # A real SQLite database on the JVM: the Cashew import reads its tests' files with it.
-sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.54.1.0" }
+sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.55.0.0" }
 
 # Integartion (Android) testing
 androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
