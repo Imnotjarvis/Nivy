@@ -43,7 +43,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
@@ -425,7 +424,7 @@ private fun AccountTypeSection(
                 icon = item.iconName(),
                 defaultIcon = R.drawable.ic_custom_account_s,
                 text = item.displayName(),
-                selectedColor = Nivy.takeIf { item == settings.type },
+                selected = item == settings.type,
             ) {
                 onSelectType(item)
             }

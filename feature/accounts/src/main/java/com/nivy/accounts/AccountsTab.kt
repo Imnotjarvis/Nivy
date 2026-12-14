@@ -14,7 +14,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.nivy.design.utils.outlineBehind
 import com.nivy.design.system.colors.Palette
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
@@ -489,7 +488,7 @@ private fun AccountTypeFilter(
                 icon = null,
                 defaultIcon = R.drawable.ic_custom_account_s,
                 text = stringResource(R.string.all_account_types),
-                selectedColor = Nivy.takeIf { selected == null },
+                selected = selected == null,
             ) {
                 onSelect(null)
             }
@@ -500,7 +499,7 @@ private fun AccountTypeFilter(
                 icon = type.iconName(),
                 defaultIcon = R.drawable.ic_custom_account_s,
                 text = type.displayName(),
-                selectedColor = Nivy.takeIf { type == selected },
+                selected = type == selected,
             ) {
                 onSelect(type)
             }

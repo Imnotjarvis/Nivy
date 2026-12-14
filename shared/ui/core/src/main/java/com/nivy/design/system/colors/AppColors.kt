@@ -24,12 +24,12 @@ data class ThemeTones(val light: Color, val dark: Color) {
  */
 @Immutable
 data class AppColors(
-    // Buttons, the +, Home's tab, the charts' main line: Nivy's purple.
+    // Buttons, the +, what's chosen, Home's tab, the charts' main line: Nivy's purple.
     val accent: ThemeTones,
     // Its containers' shades, light and dark.
     val accentLight: Color,
     val accentDark: Color,
-    // The Accounts tab, switches, selections: Nivy's green.
+    // The Accounts tab: Nivy's green.
     val second: ThemeTones,
     val secondLight: Color,
     val secondDark: Color,

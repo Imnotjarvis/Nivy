@@ -49,12 +49,10 @@ import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.design.system.colors.categoryColor
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import com.nivy.design.system.colors.accountColor
 
 data class BudgetModalData(
     val budget: Budget?,
@@ -259,9 +257,7 @@ private fun CategoriesRow(
                 icon = category.icon?.id,
                 defaultIcon = R.drawable.ic_custom_category_s,
                 text = category.name.value,
-                selectedColor = categoryColor(category.color.value).takeIf {
-                    budgetCategoryIds.contains(category.id)
-                }
+                selected = budgetCategoryIds.contains(category.id)
             ) { selected ->
                 if (selected) {
                     // remove category
@@ -313,9 +309,7 @@ private fun AccountsRow(
                 icon = account.icon?.id,
                 defaultIcon = R.drawable.ic_custom_account_s,
                 text = account.name.value,
-                selectedColor = accountColor(account.color.value).takeIf {
-                    budgetAccountIds.contains(account.id)
-                }
+                selected = budgetAccountIds.contains(account.id)
             ) { selected ->
                 if (selected) {
                     onSetBudgetAccountIds(budgetAccountIds.filter { it != account.id })

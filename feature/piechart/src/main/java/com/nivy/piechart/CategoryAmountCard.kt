@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.theme.components.ItemIconM
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
@@ -83,8 +84,9 @@ internal fun AccountAmountCard(
 
 // A slice's card under the chart: its icon in its color, its name, its share and its amount.
 // The share comes in [tenths] of a percent, the list's rounded together ([shareTenths]).
-// A light tint of its color behind its icon, and over the whole row while its slice is selected,
-// the text and icon on it in a deeper shade of the color.
+// A light tint of its color behind its icon. While its slice is selected, the row is filled with
+// the accent, as everything chosen is, and its text is readable on it. No tick: its icon keeps its
+// tint, so the row still matches its slice.
 @Composable
 private fun ShareCard(
     name: String,
@@ -98,11 +100,13 @@ private fun ShareCard(
     onClick: () -> Unit
 ) {
     val card = MaterialTheme.colorScheme.surfaceVariant
-    // Selected, the row is the tint over the page; otherwise the icon is, over the card.
+    // The icon on its color's tint: over the page while the row is the accent, so it stands apart
+    // from it; otherwise over the card.
     val tinted = color.tinted(if (selected) MaterialTheme.colorScheme.surface else card)
-    val backgroundColor = if (selected) tinted.fill else card
+    val backgroundColor = if (selected) Nivy else card
 
-    val textColor = if (selected) tinted.content else readableOn(backgroundColor)
+    // Readable on the row, also where minimal colors turn the accent into the text color.
+    val textColor = readableOn(backgroundColor)
 
     Row(
         modifier = Modifier

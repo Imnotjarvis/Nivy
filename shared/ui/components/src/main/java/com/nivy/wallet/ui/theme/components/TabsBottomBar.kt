@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -57,12 +58,15 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.base.model.BottomBarStyle
+import com.nivy.base.model.ColorStrength
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.colors.tintOver
 import com.nivy.design.system.colors.tinted
 import com.nivy.design.system.motion.PanelSolidAt
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppBottomBar
+import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.ShapeTop
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.LocalScreenSize
@@ -255,11 +259,11 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
 /**
  * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], and its name beside it,
  * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor],
- * with a mark along the bar's top edge above them in the classic [style]. On the island, selected,
- * they sit in a block of its tint, the name shown there too, and take what reads on it
- * ([IslandTab]). Chosen, they fade to it as the page changes, in 200 ms, and the icon pops; the
- * tab left fades back. Without [onClick], as in a sample of the bar, it can't be tapped and
- * TalkBack skips it.
+ * with a mark along the bar's top edge above them in the classic [style]; on the pill bar, an icon
+ * shown alone sits on a pill of its tint. On the island, selected, they sit in a block of its tint,
+ * the name shown there too, and take what reads on it ([IslandTab]). Chosen, they fade to it as the
+ * page changes, in 200 ms, and the icon pops; the tab left fades back. Without [onClick], as in a
+ * sample of the bar, it can't be tapped and TalkBack skips it.
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -319,6 +323,22 @@ fun RowScope.BottomBarTab(
                     .background(selectedColor, RoundedCornerShape(bottomStart = MarkHeight, bottomEnd = MarkHeight)),
             )
         }
+        // On the pill bar, the current tab's icon sits on a pill of its tint, as the island's tab
+        // sits on a block of it: Material's indicator, 56 x 32 dp, narrower on a tab too narrow for
+        // it, so it keeps 8 dp from the tab's ends. The soft tint, whatever the strength chosen for
+        // items' colors, so the icon reads on it in the tab's color. It fades in as the tab is chosen.
+        if (style == BottomBarStyle.PILL && !showName) {
+            val pill = selectedColor.tintOver(MaterialTheme.colorScheme.surface, ColorStrength.SOFT)
+            Spacer(
+                Modifier
+                    .padding(horizontal = TabPillMargin)
+                    .widthIn(max = TabPillWidth)
+                    .fillMaxWidth()
+                    .height(TabPillHeight)
+                    .graphicsLayer { alpha = mark.value }
+                    .background(pill, PillShape),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             NivyIcon(
                 modifier = (if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier)
@@ -361,6 +381,11 @@ private fun rememberPop(selected: Boolean): State<Float> {
     }
     return pop.asState()
 }
+
+// The pill behind the current tab's icon on the pill bar, and its least room to the tab's ends.
+private val TabPillWidth = 56.dp
+private val TabPillHeight = 32.dp
+private val TabPillMargin = 8.dp
 
 // Up to a fifth bigger in 120 ms, then a spring back that goes a little past.
 private const val PopScale = 1.2f

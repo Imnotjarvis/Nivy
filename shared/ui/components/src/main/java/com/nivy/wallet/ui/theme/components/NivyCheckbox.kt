@@ -14,13 +14,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.readableOn
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.wallet.NivyComponentPreview
 
-// A Material3 checkbox in Nivy's colors: a green box with a white check, a gray outline when off.
+// A Material3 checkbox in Nivy's colors: checked, a box in the accent, as everything chosen is, its
+// check readable on it, also where minimal colors turn it into the text color; a gray outline
+// when off.
 @Composable
 private fun NivyCheckbox(
     checked: Boolean,
@@ -32,9 +34,9 @@ private fun NivyCheckbox(
         checked = checked,
         onCheckedChange = onCheckedChange,
         colors = CheckboxDefaults.colors(
-            checkedColor = Green,
+            checkedColor = Nivy,
             uncheckedColor = Gray,
-            checkmarkColor = White,
+            checkmarkColor = readableOn(Nivy),
         )
     )
 }
