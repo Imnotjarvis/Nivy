@@ -13,7 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Green
+import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyCircleButton
@@ -128,7 +128,7 @@ fun ModalPositiveButton(
     NivyButton(
         modifier = modifier,
         text = text,
-        backgroundColor = Green,
+        backgroundColor = Nivy,
         iconStart = iconStart,
         onClick = onClick,
         enabled = enabled

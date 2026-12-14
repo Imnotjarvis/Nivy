@@ -393,7 +393,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `the bar's + opens the dialog of a new budget, every account and category to pick from`() {
+    fun `the header's + opens the dialog of a new budget, every account and category to pick from`() {
         openBudgets(BudgetScreenEvent.OnNewBudget) {
             budgetModalData?.budget shouldBe null
             budgetModalData?.baseCurrency shouldBe "EUR"

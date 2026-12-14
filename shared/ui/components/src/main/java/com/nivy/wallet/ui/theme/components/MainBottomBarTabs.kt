@@ -64,7 +64,7 @@ private val MainTab.label: Int
         MainTab.TRENDS -> R.string.trends
     }
 
-/** The tab's color: its icon's while it's selected, and then the + button's too. */
+/** The tab's color: its icon's while it's selected. */
 val MainTab.bottomBarColor: Color
     get() = when (this) {
         MainTab.HOME -> Nivy

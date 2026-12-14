@@ -25,7 +25,6 @@ import com.nivy.onboarding.components.OnboardingProgressSlider
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.CloseButton
@@ -109,9 +108,7 @@ internal fun OnboardingType(
             modifier = Modifier
                 .padding(16.dp),
             text = stringResource(R.string.import_backup_file),
-            iconStart = R.drawable.ic_export_csv,
-            iconTint = Green,
-            textColor = Green
+            iconStart = R.drawable.ic_export_csv
         ) {
             onStartImport()
         }

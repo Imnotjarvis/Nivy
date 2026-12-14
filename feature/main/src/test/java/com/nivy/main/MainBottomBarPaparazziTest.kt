@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 
 /**
  * The main screen's bar, docked along the bottom: the tabs' icons alone, the selected one in its
- * palette color, the + in that color at the bar's end. Pill-shaped, its tabs in a tray beside the
+ * palette color, the + in the accent at the bar's end. Pill-shaped, its tabs in a tray beside the
  * +; classic, from edge to edge under a line, with a mark along its top edge above the selected
  * tab; an island, one floating block, the selected tab a block of its tint with its name. The
  * pill-shaped bar over a list of cards: they show around its tray, which stands apart from them.

@@ -378,8 +378,6 @@ private fun Toolbar(
         // Export CSV
         NivyOutlinedButton(
             text = stringResource(R.string.export),
-            iconTint = Green,
-            textColor = Green,
             solidBackground = true,
             padding = 8.dp,
             iconStart = R.drawable.ic_export_csv

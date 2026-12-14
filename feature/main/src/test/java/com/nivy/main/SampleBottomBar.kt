@@ -34,7 +34,5 @@ internal fun BoxWithConstraintsScope.SampleBottomBar(
             onEditQuickAdd = {},
             onEdit = {},
         ),
-        showAddAccountModal = {},
-        onAddBudget = {},
         hiddenFraction = { scroll.hiddenFraction },
     )

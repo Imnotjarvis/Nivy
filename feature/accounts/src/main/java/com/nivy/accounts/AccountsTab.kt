@@ -26,6 +26,7 @@ import com.nivy.wallet.utils.formatGainPercent
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,6 +71,7 @@ import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.BalanceRowMini
+import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
@@ -84,14 +86,15 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.onTint
 
 @Composable
-fun BoxWithConstraintsScope.AccountsTab(modifier: Modifier = Modifier) {
+fun BoxWithConstraintsScope.AccountsTab(modifier: Modifier = Modifier, onAddAccount: () -> Unit) {
     val viewModel: AccountsViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
     UI(
         state = uiState,
         modifier = modifier,
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        onAddAccount = onAddAccount,
     )
 }
 
@@ -104,6 +107,7 @@ internal fun BoxWithConstraintsScope.UI(
     state: AccountsState,
     modifier: Modifier = Modifier,
     onEvent: (AccountsEvent) -> Unit = {},
+    onAddAccount: () -> Unit = {},
     animated: Boolean = true,
 ) {
     val nav = navigation()
@@ -122,8 +126,17 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         item {
             TabHeader(title = stringResource(R.string.accounts)) {
-                ReorderButton {
-                    onEvent(AccountsEvent.OnReorderModalVisible(reorderVisible = true))
+                // The tab's own add, a new account; the bar's + adds transactions.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CircleButtonFilled(
+                        modifier = Modifier.testTag("add_account"),
+                        icon = R.drawable.ic_plus,
+                        contentDescription = stringResource(R.string.add_account),
+                        onClick = onAddAccount,
+                    )
+                    ReorderButton {
+                        onEvent(AccountsEvent.OnReorderModalVisible(reorderVisible = true))
+                    }
                 }
             }
             if (!state.hideTotalBalance) {

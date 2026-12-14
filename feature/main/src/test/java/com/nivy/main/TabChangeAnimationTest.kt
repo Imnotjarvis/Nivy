@@ -31,8 +31,8 @@ import kotlin.math.abs
 
 /**
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
- * one fades in, growing to its size from a little smaller. On the bar, the tab's icon and the +
- * take their new colors over 200 ms, and the icon pops: bigger, then back. Home's menu
+ * one fades in, growing to its size from a little smaller. On the bar, the tab's icon takes its new
+ * color over 200 ms and pops: bigger, then back; the + stays in the accent. Home's menu
  * arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured on
  * frames 20 ms apart, Accounts chosen on Home as the frames start.
  */
@@ -147,7 +147,7 @@ class TabChangeAnimationTest {
     }
 
     @Test
-    fun `the tab's icon and the + fade to their colors, and the icon pops`() {
+    fun `the tab's icon fades to its color and pops, the + stays in the accent`() {
         // when
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT) {
@@ -161,18 +161,18 @@ class TabChangeAnimationTest {
 
         // then
         val green = Green.toArgb()
-        val change = frames.indexOfFirst { it.plus() != frames.first().plus() }
-        assertTrue("the + changes", change > 0)
         val before = frames.first()
         val after = frames.last()
-        assertTrue("before, the + is the accent", colorDistance(before.plus(), Nivy.toArgb()) < Clear)
-        assertTrue("after, the + is Accounts' green", colorDistance(after.plus(), green) < Clear)
+        val change = frames.indexOfFirst { it.icon().ink != before.icon().ink }
+        assertTrue("the icon changes", change > 0)
+        frames.forEachIndexed { index, frame ->
+            assertTrue(
+                "frame $index: the + is the accent: ${frame.plus().hex()}",
+                colorDistance(frame.plus(), Nivy.toArgb()) < Clear,
+            )
+        }
         assertTrue("after, the icon is green", colorDistance(after.icon().ink, green) < Clear)
         val fading = frames.after(change, 80)
-        assertTrue(
-            "80 ms in, the + is between its colors: ${fading.plus().hex()}",
-            colorDistance(fading.plus(), Nivy.toArgb()) > Clear && colorDistance(fading.plus(), green) > Clear,
-        )
         assertTrue(
             "80 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
             colorDistance(fading.icon().ink, grey) > Clear && colorDistance(fading.icon().ink, green) > Clear,

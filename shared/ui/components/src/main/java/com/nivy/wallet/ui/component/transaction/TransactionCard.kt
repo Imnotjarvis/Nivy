@@ -30,7 +30,6 @@ import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
 import com.nivy.data.temp.migration.getTransactionType
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.expenseRed
@@ -203,10 +202,9 @@ fun TransactionCard(
 
         if (!transaction.settled) {
             // Skip and Pay, Get or Transfer, as far in from the card's sides as the card ends below
-            // them, in line with its chips. An income's in its green, the others in the text's
-            // color.
+            // them, in line with its chips. Pay, Get or Transfer is in the accent, as every main
+            // action is.
             Spacer(Modifier.height(16.dp))
-            val isIncome = type == TransactionType.INCOME
             Row {
                 NivyButton(
                     modifier = Modifier
@@ -237,9 +235,9 @@ fun TransactionCard(
                         }
                     ),
                     wrapContentMode = false,
-                    backgroundColor = if (isIncome) Green else MaterialTheme.colorScheme.onSurface,
+                    backgroundColor = Nivy,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
-                        color = if (isIncome) White else MaterialTheme.colorScheme.surface,
+                        color = White,
                         fontWeight = FontWeight.Bold
                     )
                 ) {

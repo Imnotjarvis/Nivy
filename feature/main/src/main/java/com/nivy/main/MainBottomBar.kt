@@ -33,7 +33,6 @@ import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import com.nivy.wallet.ui.theme.components.TabsBottomBar
 import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
-import com.nivy.wallet.ui.theme.components.bottomBarColor
 import com.nivy.wallet.ui.theme.components.BottomBarFab
 import com.nivy.wallet.ui.theme.components.BottomBarMenu
 import com.nivy.wallet.ui.theme.components.BottomBarMenuButton
@@ -71,8 +70,6 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     quickAdds: QuickAddsMenu,
 
-    showAddAccountModal: () -> Unit,
-    onAddBudget: () -> Unit,
     hiddenFraction: () -> Float = { 0f },
 ) {
     val modalId = remember { UUID.randomUUID() }
@@ -171,11 +168,11 @@ internal fun BoxWithConstraintsScope.BottomBar(
         }
     }
 
-    // + & x button: in the tab's color, the add menu on Home and Trends (as an x, the theme's gray),
-    // a new account on Accounts and a new budget on Budget.
-    // The tab's color, or the menu's grey as it opens: fading as the page or the menu does, its +
-    // to what's readable on the new color.
-    val fabColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else tab.bottomBarColor
+    // + & x button: in the accent, the add menu on every tab (as an x, the theme's gray): it adds
+    // transactions. Accounts and Budget have their own + in their headers.
+    // The accent, or the menu's grey as it opens: fading as the menu does, its + to what's readable
+    // on the new color.
+    val fabColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else Nivy
     val fabFill by animateColorAsState(fabColor, appearTween(), label = "add_fill")
     val fabSign by animateColorAsState(readableTint(fabColor, White), appearTween(), label = "add_sign")
     BottomBarFab(
@@ -184,18 +181,10 @@ internal fun BoxWithConstraintsScope.BottomBar(
         modifier = Modifier.testTag("fab_add"),
         backgroundColor = fabFill,
         contentColor = fabSign,
-        contentDescription = when (tab) {
-            // It opens the add menu, and as an x closes it.
-            MainTab.HOME, MainTab.TRENDS -> stringResource(if (expanded) R.string.close else R.string.add)
-            MainTab.ACCOUNTS -> stringResource(R.string.add_account)
-            MainTab.BUDGET -> stringResource(R.string.add_budget)
-        },
+        // It opens the add menu, and as an x closes it.
+        contentDescription = stringResource(if (expanded) R.string.close else R.string.add_transaction),
     ) {
-        when (tab) {
-            MainTab.HOME, MainTab.TRENDS -> setExpanded(!expanded)
-            MainTab.ACCOUNTS -> showAddAccountModal()
-            MainTab.BUDGET -> onAddBudget()
-        }
+        setExpanded(!expanded)
     }
 }
 

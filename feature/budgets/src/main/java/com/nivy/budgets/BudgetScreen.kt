@@ -33,6 +33,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -62,6 +63,7 @@ import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 import com.nivy.wallet.ui.theme.components.TabHeader
 import com.nivy.wallet.ui.theme.components.BudgetBattery
+import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -77,8 +79,8 @@ import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import androidx.compose.material3.MaterialTheme
 
 /**
- * The main screen's Budget tab. Each time it shows, it loads again, on the month it showed: the
- * bar's + adds a budget ([rememberNewBudget]).
+ * The main screen's Budget tab. Each time it shows, it loads again, on the month it showed: the +
+ * in its header adds a budget.
  */
 @Composable
 fun BoxWithConstraintsScope.BudgetTab(modifier: Modifier = Modifier) {
@@ -93,13 +95,6 @@ fun BoxWithConstraintsScope.BudgetTab(modifier: Modifier = Modifier) {
         modifier = modifier,
         onEvent = viewModel::onEvent
     )
-}
-
-/** What the bar's + does on the Budget tab: opens the dialog of a new budget. */
-@Composable
-fun rememberNewBudget(): () -> Unit {
-    val viewModel: BudgetViewModel = screenScopedViewModel()
-    return remember(viewModel) { { viewModel.onEvent(BudgetScreenEvent.OnNewBudget) } }
 }
 
 @Composable
@@ -138,8 +133,17 @@ internal fun BoxWithConstraintsScope.UI(
             title = stringResource(R.string.budgets),
             subtitle = state.timeRange?.toDisplay(LocalTimeFormatter.current),
         ) {
-            ReorderButton {
-                onEvent(BudgetScreenEvent.OnReorderModalVisible(true))
+            // The tab's own add, a new budget; the bar's + adds transactions.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircleButtonFilled(
+                    modifier = Modifier.testTag("add_budget"),
+                    icon = R.drawable.ic_plus,
+                    contentDescription = stringResource(R.string.add_budget),
+                    onClick = { onEvent(BudgetScreenEvent.OnNewBudget) },
+                )
+                ReorderButton {
+                    onEvent(BudgetScreenEvent.OnReorderModalVisible(true))
+                }
             }
         }
 
