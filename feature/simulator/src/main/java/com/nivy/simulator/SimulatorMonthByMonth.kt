@@ -180,7 +180,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
                 .size(8.dp)
                 .background(color, PillShape)
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(
                 R.string.simulator_level_share,

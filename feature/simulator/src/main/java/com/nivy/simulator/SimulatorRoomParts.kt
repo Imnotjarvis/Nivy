@@ -33,6 +33,7 @@ import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.likelihood
+import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.ui.edit.core.ChipFrame
 import com.nivy.wallet.ui.edit.core.ChipStyle
 import com.nivy.wallet.utils.formatAmount

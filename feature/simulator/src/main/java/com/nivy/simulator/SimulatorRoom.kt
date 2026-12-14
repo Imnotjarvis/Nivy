@@ -47,6 +47,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
+import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountAndCode
@@ -341,9 +342,6 @@ private fun share(count: Int, runs: Int): Double = if (runs > 0) count * Hundred
 
 // A corner of a step line: its stop, and its value there.
 private typealias Corner = Pair<Double, Double>
-
-/** An amount whole, with its thousands apart: 8,450. */
-internal fun wholeAmount(amount: Double): String = "%,.0f".format(amount)
 
 // The risk of dipping below the floor may be 10% at most; the axis goes a little past where 99% of
 // the runs go under, as the last 1% can lie far out.

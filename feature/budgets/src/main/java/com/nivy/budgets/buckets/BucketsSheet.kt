@@ -328,7 +328,7 @@ private fun NameOverNote(name: String, note: String, modifier: Modifier = Modifi
                 fontWeight = FontWeight.ExtraBold,
             ),
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         // On a narrow phone it takes a second line rather than losing its end.
         Text(text = note, maxLines = 2, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
     }

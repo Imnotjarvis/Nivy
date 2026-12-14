@@ -48,7 +48,7 @@ val NivyTypography = Typography(
     bodySmall = mono(FontWeight.Medium, 12.sp),
     labelLarge = mono(FontWeight.Bold, 14.sp),
     labelMedium = mono(FontWeight.ExtraBold, 12.sp),
-    labelSmall = mono(FontWeight.ExtraBold, 11.sp),
+    labelSmall = mono(FontWeight.ExtraBold, 12.sp),
 )
 
 // The Nivy roles in the weights numbers use.

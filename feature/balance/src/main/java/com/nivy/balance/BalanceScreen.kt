@@ -319,7 +319,7 @@ private fun ColumnScope.BalanceAfterPlannedPayments(
                 )
             )
 
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(4.dp))
 
             val plusSign = if (plannedPaymentsAmount >= 0) "+" else ""
             Text(
