@@ -197,6 +197,13 @@ class RootActivity : AppCompatActivity(), RootScreen {
         setupActivityForResultLaunchers()
         AddTransactionWidget.updateBroadcast(this)
         AddTransactionWidgetCompact.updateBroadcast(this)
+        // The balance widget draws in the theme, colors, hidden amounts and month the settings
+        // choose: a change of one redraws it at once, not only once the app is left.
+        lifecycleScope.launch {
+            appPreferences.balanceWidgetChanges.collect {
+                WalletBalanceWidgetReceiver.updateBroadcast(this@RootActivity)
+            }
+        }
     }
 
     // By default blocks are as round as the screen's corners. Android reports their radius from

@@ -1,52 +1,44 @@
 package com.nivy.widget.balance
 
+import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.Theme
+import com.nivy.base.resource.TestResourceProvider
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
+import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 class WalletBalanceWidgetNumbersTest {
+    private val timeConverter = TestTimeConverter()
+    private val month = slot<ClosedTimeRange>()
+
     @Test
     fun `the widget shows the balance, and the income and expenses of the month from the person's start day`() =
         runTest {
             // given: the month starts on the 15th, and today is November 20th
-            val month = slot<ClosedTimeRange>()
-            val timeConverter = TestTimeConverter()
-            val numbers = WalletBalanceWidgetNumbers(
-                appPreferences = mockk<AppPreferences> {
-                    coEvery { startDayOfMonth() } returns 15
-                    coEvery { isAppLockEnabled() } returns false
-                },
-                currencyRepository = mockk<CurrencyRepository> {
-                    coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR")
-                },
-                walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-                    coEvery { balance(baseCurrency = "EUR") } returns BigDecimal("2419.50")
-                },
-                accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns emptyList() },
-                walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
-                    coEvery {
-                        incomeExpense(baseCurrency = "EUR", accounts = emptyList(), range = capture(month))
-                    } returns IncomeExpensePair(income = BigDecimal("2500"), expense = BigDecimal("80.50"))
-                },
-                timeProvider = November20,
-                timeConverter = timeConverter,
-            )
+            val numbers = numbers(today = November20, startDay = 15)
 
             // when
             val shown = numbers.load()
@@ -58,6 +50,12 @@ class WalletBalanceWidgetNumbersTest {
                 balance = 2_419.5,
                 income = 2_500.0,
                 expense = 80.5,
+                period = "Nov 15 - Dec 14",
+                hideBalance = false,
+                hideIncome = false,
+                theme = Theme.AUTO,
+                palette = ColorPalette.NIVY,
+                minimalColors = false,
             )
             with(timeConverter) {
                 month.captured.from.toLocalDate() shouldBe LocalDate.of(2026, 11, 15)
@@ -65,8 +63,140 @@ class WalletBalanceWidgetNumbersTest {
             }
         }
 
+    @Test
+    fun `the widget names the month as Home's month chip does, by its name when months start on the 1st`() =
+        runTest {
+            // given: months start on the 1st, and today is December 14th
+            val numbers = numbers(today = December14, startDay = 1)
+
+            // then
+            numbers.load().period shouldBe "December"
+        }
+
+    @Test
+    fun `a month from another start day is named by its first and last days, in the settings' date format`() =
+        runTest {
+            // given: the month starts on the 15th, today is November 20th, and dates are day first
+            val numbers = numbers(today = November20, startDay = 15, format = DateDisplayFormat.DAY_MONTH_YEAR)
+
+            // then
+            numbers.load().period shouldBe "15 Nov - 14 Dec"
+        }
+
+    @Test
+    fun `a day of another year keeps its year, as the app writes dates`() = runTest {
+        // given: today is December 20th, so this month runs from December 15th to January 14th
+        val numbers = numbers(today = December20, startDay = 15)
+
+        // then
+        numbers.load().period shouldBe "Dec 15 - Jan 14, 2027"
+    }
+
+    @Test
+    fun `the widget takes its theme, its colors and what it hides from the settings`() = runTest {
+        // given
+        val numbers = numbers(
+            today = November20,
+            startDay = 15,
+            theme = Theme.AMOLED_DARK,
+            palette = ColorPalette.SUNSET,
+            minimal = true,
+            balanceHidden = true,
+            incomeHidden = true,
+            locked = true,
+        )
+
+        // when
+        val shown = numbers.load()
+
+        // then
+        shown.appLocked shouldBe true
+        shown.hideBalance shouldBe true
+        shown.hideIncome shouldBe true
+        shown.theme shouldBe Theme.AMOLED_DARK
+        shown.palette shouldBe ColorPalette.SUNSET
+        shown.minimalColors shouldBe true
+    }
+
+    @Test
+    fun `until onboarding saves the settings, the widget follows the phone's light or dark, as the app does`() =
+        runTest {
+            numbers(today = November20, startDay = 15, theme = null).load().theme shouldBe Theme.AUTO
+        }
+
+    @Test
+    fun `the widget is drawn again when the next month starts, by the person's start day`() = runTest {
+        // given: the month starts on the 15th, and today is November 20th, at noon
+        val numbers = numbers(today = November20, startDay = 15)
+
+        // then: the next month starts on December 15th, at midnight
+        numbers.untilNextMonth() shouldBe Duration.ofDays(24).plusHours(12)
+    }
+
+    @Test
+    fun `when months start on the 1st, the next one starts on the 1st`() = runTest {
+        // given: today is December 14th, at noon
+        val numbers = numbers(today = December14, startDay = 1)
+
+        // then: the next month starts on January 1st, at midnight
+        numbers.untilNextMonth() shouldBe Duration.ofDays(17).plusHours(12)
+    }
+
+    @Test
+    fun `a start day past a month's end starts the next month on that month's last day`() = runTest {
+        // given: months start on the 31st, and today is February 10th, 2027, at noon
+        val numbers = numbers(today = February10, startDay = 31)
+
+        // then: the next month starts on February 28th, at midnight
+        numbers.untilNextMonth() shouldBe Duration.ofDays(17).plusHours(12)
+    }
+
+    private fun numbers(
+        today: TimeProvider,
+        startDay: Int,
+        format: DateDisplayFormat = DateDisplayFormat.Default,
+        // null for no settings saved yet
+        theme: Theme? = Theme.AUTO,
+        palette: ColorPalette = ColorPalette.NIVY,
+        minimal: Boolean = false,
+        balanceHidden: Boolean = false,
+        incomeHidden: Boolean = false,
+        locked: Boolean = false,
+    ) = WalletBalanceWidgetNumbers(
+        appPreferences = mockk<AppPreferences> {
+            coEvery { startDayOfMonth() } returns startDay
+            coEvery { isAppLockEnabled() } returns locked
+            coEvery { hideCurrentBalance() } returns balanceHidden
+            coEvery { hideIncome() } returns incomeHidden
+            coEvery { settings() } returns theme?.let {
+                AppSettings(theme = it, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+            }
+            every { colorPalette } returns flowOf(palette)
+            every { minimalColors } returns flowOf(minimal)
+            every { dateFormat } returns flowOf(format)
+        },
+        currencyRepository = mockk<CurrencyRepository> {
+            coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR")
+        },
+        walletBalanceUseCase = mockk<WalletBalanceUseCase> {
+            coEvery { balance(baseCurrency = "EUR") } returns BigDecimal("2419.50")
+        },
+        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns emptyList() },
+        walletIncomeExpenseUseCase = mockk<WalletIncomeExpenseUseCase> {
+            coEvery {
+                incomeExpense(baseCurrency = "EUR", accounts = emptyList(), range = capture(month))
+            } returns IncomeExpensePair(income = BigDecimal("2500"), expense = BigDecimal("80.50"))
+        },
+        timeProvider = today,
+        timeConverter = timeConverter,
+        resourceProvider = TestResourceProvider().apply { putString(R.string.december, "December") },
+    )
+
     private companion object {
         /** November 20, 2026, noon, in UTC. */
         val November20 = FixedTimeProvider(LocalDateTime.of(2026, 11, 20, 12, 0))
+        val December14 = FixedTimeProvider(LocalDateTime.of(2026, 12, 14, 12, 0))
+        val December20 = FixedTimeProvider(LocalDateTime.of(2026, 12, 20, 12, 0))
+        val February10 = FixedTimeProvider(LocalDateTime.of(2027, 2, 10, 12, 0))
     }
 }

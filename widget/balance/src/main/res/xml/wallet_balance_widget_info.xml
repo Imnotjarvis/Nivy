@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- From Android 12, placed 4 cells by 2 by default. On a 4-column grid that's the whole width,
+     where the figures fit side by side; from the minimum width alone it would be 3 cells. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:initialLayout="@layout/glance_default_loading_layout"
     android:minWidth="240dp"
     android:minHeight="120dp"
@@ -7,5 +10,8 @@
     android:minResizeHeight="120dp"
     android:previewImage="@drawable/preview_widget_wallet_balance"
     android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
     android:updatePeriodMillis="0"
-    android:widgetCategory="home_screen" />
+    android:widgetCategory="home_screen"
+    tools:targetApi="s" />

@@ -1,5 +1,9 @@
 package com.nivy.widget.balance
 
+import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.Theme
+import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.preferences.AppPreferences
@@ -9,9 +13,20 @@ import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import kotlinx.coroutines.flow.first
+import java.time.Duration
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
 
-/** What the balance widget shows: whether the app is locked, the balance, and this month's income and expenses. */
+/**
+ * What the balance widget shows, and how: whether the app is locked, the balance, this month's
+ * income and expenses and the month's name, which of them the settings hide, and the theme and
+ * colors they choose. All read from what's stored, not from what the app's screens hold, so it's
+ * the same in a process started for the widget alone.
+ */
 class WalletBalanceWidgetNumbers @Inject constructor(
     private val appPreferences: AppPreferences,
     private val currencyRepository: CurrencyRepository,
@@ -20,6 +35,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     private val walletIncomeExpenseUseCase: WalletIncomeExpenseUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
+    private val resourceProvider: ResourceProvider,
 ) {
     data class Shown(
         val appLocked: Boolean,
@@ -27,6 +43,13 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         val balance: Double,
         val income: Double,
         val expense: Double,
+        // The month the income and expenses are summed over, as Home's month chip names it.
+        val period: String,
+        val hideBalance: Boolean,
+        val hideIncome: Boolean,
+        val theme: Theme,
+        val palette: ColorPalette,
+        val minimalColors: Boolean,
     )
 
     suspend fun load(): Shown {
@@ -34,11 +57,8 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         // This month with the person's start day: not the month the app happens to show, nor the
         // default start day a process started for the widget alone would have.
         val startDayOfMonth = appPreferences.startDayOfMonth()
-        val month = TimePeriod.currentMonth(startDayOfMonth, timeProvider).toRange(
-            startDateOfMonth = startDayOfMonth,
-            timeConverter = timeConverter,
-            timeProvider = timeProvider,
-        ).toCloseTimeRange()
+        val period = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
+        val month = period.range(startDayOfMonth)
         val incomeExpense = walletIncomeExpenseUseCase.incomeExpense(
             baseCurrency = currency,
             accounts = accountRepository.findAll(),
@@ -50,6 +70,48 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             balance = walletBalanceUseCase.balance(baseCurrency = currency).toDouble(),
             income = incomeExpense.income.toDouble(),
             expense = incomeExpense.expense.toDouble(),
+            period = periodName(period, month, startDayOfMonth),
+            hideBalance = appPreferences.hideCurrentBalance(),
+            hideIncome = appPreferences.hideIncome(),
+            // Until onboarding saves a theme, the app follows the phone's light or dark.
+            theme = appPreferences.settings()?.theme ?: Theme.AUTO,
+            palette = appPreferences.colorPalette.first(),
+            minimalColors = appPreferences.minimalColors.first(),
         )
     }
+
+    /**
+     * How long until the next month starts, by the person's start day: from then the widget's
+     * month and figures are the last month's until it's drawn again.
+     */
+    suspend fun untilNextMonth(): Duration {
+        val startDayOfMonth = appPreferences.startDayOfMonth()
+        val month = TimePeriod.currentMonth(startDayOfMonth, timeProvider).range(startDayOfMonth)
+        val nextMonth = with(timeConverter) { month.to.toLocalDate().plusDays(1).atStartOfDay().toUTC() }
+        return Duration.between(timeProvider.utcNow(), nextMonth)
+    }
+
+    private fun TimePeriod.range(startDayOfMonth: Int): ClosedTimeRange = toRange(
+        startDateOfMonth = startDayOfMonth,
+        timeConverter = timeConverter,
+        timeProvider = timeProvider,
+    ).toCloseTimeRange()
+
+    // As Home's month chip names this month (TimePeriod.toDisplayShort): its name when months
+    // start on the 1st, otherwise its first and last days, as the app writes dates in the format
+    // the settings choose.
+    private suspend fun periodName(period: TimePeriod, month: ClosedTimeRange, startDayOfMonth: Int): String {
+        val name = period.month?.nameRes
+        if (startDayOfMonth == 1 && name != null) return resourceProvider.getString(name)
+        val format = appPreferences.dateFormat.first()
+        val today = timeProvider.localDateNow()
+        return with(timeConverter) {
+            "${month.from.toLocalDate().written(format, today)} - ${month.to.toLocalDate().written(format, today)}"
+        }
+    }
 }
+
+// A date as the app's TimeFormatter writes one without its weekday: in English, as the app is,
+// and without its year where the format leaves this year's out.
+private fun LocalDate.written(format: DateDisplayFormat, today: LocalDate): String =
+    format(DateTimeFormatter.ofPattern(format.pattern(currentYear = year == today.year), Locale.ENGLISH))
