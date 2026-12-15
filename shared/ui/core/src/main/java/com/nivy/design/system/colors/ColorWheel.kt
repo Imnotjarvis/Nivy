@@ -23,9 +23,14 @@ fun wheelColor(hue: Float, tone: Float): Color {
     return Color.hsv(hue.mod(FullTurn), saturation, value)
 }
 
-/** Where this color sits on the wheel: its hue, and the tone nearest its saturation and brightness. */
+/**
+ * Where this color sits on the wheel: its hue, and the tone nearest its saturation and brightness.
+ * A grey ([isGrey]) has no hue to go by: its tone is its share of the greys ([wheelGreyShare]), as
+ * light as it is.
+ */
 fun Color.wheelPosition(): WheelPosition {
     val (hue, saturation, value) = hsv()
+    if (isGrey()) return WheelPosition(hue, wheelGreyShare())
     val tone = (0..ToneSteps).map { it / ToneSteps.toFloat() }.minBy { step ->
         val (s, v) = toneOf(step)
         (s - saturation) * (s - saturation) + (v - value) * (v - value)
@@ -34,8 +39,9 @@ fun Color.wheelPosition(): WheelPosition {
 }
 
 /**
- * The grey at [share] round the minimal colors' ring: 0 a light grey, 1 a near black, evenly apart
- * in lightness, L* 88 to 12, as the greys the picker offered before.
+ * The grey at [share] round the minimal colors' ring, or along the tone slider where a grey is
+ * picked: 0 a light grey, 1 a near black, evenly apart in lightness, L* 88 to 12, as the greys the
+ * picker offered before.
  */
 fun wheelGrey(share: Float): Color {
     val lightness = LightestGrey - (LightestGrey - DarkestGrey) * share.coerceIn(0f, 1f)
@@ -43,7 +49,7 @@ fun wheelGrey(share: Float): Color {
     return Color(channel, channel, channel)
 }
 
-/** Where this color's grey, as light as it, sits on that ring, 0 to 1. */
+/** Where this color's grey, as light as it, sits on that ring or slider, 0 to 1. */
 fun Color.wheelGreyShare(): Float =
     ((LightestGrey - lightnessOf(luminance())) / (LightestGrey - DarkestGrey)).coerceIn(0f, 1f)
 

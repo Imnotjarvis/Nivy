@@ -103,12 +103,19 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.
+- **A shared period:** where a list's figures are all of one period, as the account and category
+  cards' this month, the period is said once, in a small grey label over the list at the page
+  text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and
+  expenses have, and TalkBack still says it in words ("Income this month, 3,045.00 USD").
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
   24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
   Home's glance is 12 sp, label and amount alike. A long name is cut at the end of its line, so the
   header keeps its height, and an amount too wide breaks before its code rather than shrinking.
+- **Section titles:** a section of a sheet or a panel, like the account sheet's "Account type" or
+  the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
+  text's color, at the edge of what it heads, with no line beside it.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue. Never in an account's or category's color,
@@ -129,6 +136,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick. A
   key is drawn like its mark (`LegendMark`), and a legend lists only what its chart draws. In
   minimal colors, category and account greys keep 3:1 against the panel (`asMark`).
+- **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
+  page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
+  much more of its color as it needs, and a color itself too near the page goes on toward the
+  page's text color.
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint.
 - **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line

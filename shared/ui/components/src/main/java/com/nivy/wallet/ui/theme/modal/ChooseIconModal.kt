@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -35,13 +34,11 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.ui.theme.components.ItemIconS
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 
 private const val ICON_PICKER_ICONS_PER_ROW = 5
@@ -91,7 +88,7 @@ fun BoxWithConstraintsScope.ChooseIconModal(
 
                 ModalTitle(text = stringResource(R.string.choose_icon))
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
             }
 
             icons(selectedIcon = selectedIcon) {
@@ -113,7 +110,11 @@ private fun LazyListScope.icons(
     for (line in iconPickerLines()) {
         when (line) {
             is IconPickerLine.Title -> item {
-                Section(title = line.title)
+                // At the icons' start, nearer the icons it heads than those above it.
+                SectionTitle(
+                    modifier = Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 12.dp),
+                    text = line.title,
+                )
             }
 
             is IconPickerLine.Icons -> item {
@@ -199,42 +200,6 @@ private fun Icon(
         iconName = icon,
         tint = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.inverseSurface
     )
-}
-
-@Composable
-private fun Section(
-    title: String
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 20.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        HorizontalDivider(
-            modifier = Modifier.weight(1f),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
-        Spacer(Modifier.width(16.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        Spacer(Modifier.width(16.dp))
-
-        HorizontalDivider(
-            modifier = Modifier.weight(1f),
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
 }
 
 @Preview

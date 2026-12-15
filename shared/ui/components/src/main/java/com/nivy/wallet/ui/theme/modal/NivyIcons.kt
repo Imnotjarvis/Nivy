@@ -5,7 +5,7 @@ internal class IconSection(val title: String, val icons: List<String>)
 
 internal val NivyIconSections = listOf(
     IconSection(
-        "Nivy",
+        "Everyday",
         listOf(
             "account",
             "category",

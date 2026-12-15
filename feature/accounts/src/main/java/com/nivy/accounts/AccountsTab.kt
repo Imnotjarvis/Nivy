@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.nivy.design.utils.outlineBehind
-import com.nivy.design.system.colors.Palette
 import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.ui.displayName
@@ -22,6 +21,7 @@ import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatGainPercent
+import com.nivy.design.system.typography.numberBodyLarge
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,27 +39,18 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nivy.base.model.Theme
-import com.nivy.data.model.Account
-import com.nivy.data.model.AccountId
-import com.nivy.data.model.primitive.AssetCode
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.IconAsset
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.AccountData
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -69,15 +60,12 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.theme.components.BalanceRow
-import com.nivy.wallet.ui.theme.components.BalanceRowMini
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.wallet.ui.theme.components.TwoAmountsRow
 import com.nivy.design.system.colors.readableOn
-import kotlinx.collections.immutable.persistentListOf
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
 import com.nivy.design.system.colors.incomeGreen
@@ -112,6 +100,7 @@ internal fun BoxWithConstraintsScope.UI(
     val nav = navigation()
     // Until the accounts are loaded, the totals keep their place, empty; then they fade in.
     val totalsShown = animateFloatAsState(if (state.loaded) 1f else 0f, appearTween(), label = "totals")
+    val monthRow = state.showsMonthRow()
     var listState = rememberLazyListState()
     if (!state.accountsData.isEmpty()) {
         listState = rememberScrollPositionListState(key = "accounts_lazy_column")
@@ -141,12 +130,10 @@ internal fun BoxWithConstraintsScope.UI(
             if (!state.hideTotalBalance) {
                 Column(Modifier.graphicsLayer { alpha = totalsShown.value }) {
                     Spacer(Modifier.height(16.dp))
-                    TwoAmountsRow(
+                    Totals(
                         currency = state.baseCurrency,
-                        startLabel = stringResource(id = R.string.active_balance),
-                        startAmount = state.totalBalanceWithoutExcluded.toDoubleOrNull() ?: 0.00,
-                        endLabel = stringResource(id = R.string.net_worth),
-                        endAmount = state.totalBalanceWithExcluded.toDoubleOrNull() ?: 0.00
+                        activeBalance = state.totalBalanceWithoutExcluded.toDoubleOrNull() ?: 0.00,
+                        netWorth = state.totalBalanceWithExcluded.toDoubleOrNull() ?: 0.00,
                     )
                 }
                 Spacer(Modifier.height(16.dp))
@@ -159,8 +146,14 @@ internal fun BoxWithConstraintsScope.UI(
                     onSelect = { onEvent(AccountsEvent.OnTypeFilter(it)) }
                 )
             }
+
+            if (monthRow) {
+                // As far under the type chips, or the title, as the cards are under the totals.
+                if (state.accountTypes.size > 1 || state.hideTotalBalance) Spacer(Modifier.height(16.dp))
+                SmallLabel(stringResource(R.string.month_income_and_expenses), Modifier.padding(horizontal = 24.dp))
+            }
         }
-        items(state.shownAccountsData, key = { it.account.id.value }) {
+        itemsIndexed(state.shownAccountsData, key = { _, data -> data.account.id.value }) { index, accountData ->
             Column(
                 if (animated) {
                     Modifier.animateItem(
@@ -172,15 +165,16 @@ internal fun BoxWithConstraintsScope.UI(
                     Modifier
                 }
             ) {
-                Spacer(Modifier.height(16.dp))
+                // The first card nearer the label over the cards, which it's about.
+                Spacer(Modifier.height(if (index == 0 && monthRow) 8.dp else 16.dp))
                 AccountCard(
                     baseCurrency = state.baseCurrency,
-                    accountData = it,
+                    accountData = accountData,
                     compactModeEnabled = state.compactAccountsModeEnabled,
                     onBalanceClick = {
                         nav.navigateTo(
                             TransactionsScreen(
-                                accountId = it.account.id.value,
+                                accountId = accountData.account.id.value,
                                 categoryId = null
                             )
                         )
@@ -188,7 +182,7 @@ internal fun BoxWithConstraintsScope.UI(
                 ) {
                     nav.navigateTo(
                         TransactionsScreen(
-                            accountId = it.account.id.value,
+                            accountId = accountData.account.id.value,
                             categoryId = null
                         )
                     )
@@ -347,6 +341,8 @@ private fun AccountCard(
                     },
                 )
             } else {
+                // Their month said once, over the cards: each figure has the glyph Home's cards
+                // have, and the label only for TalkBack.
                 TwoAmountsRow(
                     currency = currency,
                     startLabel = stringResource(R.string.month_income),
@@ -356,6 +352,8 @@ private fun AccountCard(
                     // Green as on Home's cards, also in minimal colors; money out in the text's
                     // color, as amounts are.
                     startColor = incomeGreen(MaterialTheme.colorScheme.surface),
+                    startIcon = R.drawable.ic_income,
+                    endIcon = R.drawable.ic_expense,
                 )
             }
 
@@ -450,12 +448,13 @@ private fun AccountHeader(
             currency = currency,
             balance = accountData.balance,
 
-            balanceFontSize = 30.sp,
+            // A step under the totals' figure, which leads.
+            balanceFontSize = 24.sp,
 
         )
 
         if (currency != baseCurrency && accountData.balanceBaseCurrency != null) {
-            BalanceRowMini(
+            BalanceRow(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
                     .clickableNoIndication(rememberInteractionSource()) {
@@ -465,11 +464,66 @@ private fun AccountHeader(
                 textColor = contrastColor,
                 currency = baseCurrency,
                 balance = accountData.balanceBaseCurrency,
+                balanceFontSize = 16.sp,
             )
         }
 
         Spacer(Modifier.height(16.dp))
     }
+}
+
+/**
+ * Whether the cards show this month's income and expenses, whose month is then said once above
+ * them: full cards do, but for an investment account with its value entered, whose card shows
+ * what was put in and what it made instead.
+ */
+internal fun AccountsState.showsMonthRow(): Boolean =
+    !compactAccountsModeEnabled && shownAccountsData.any { it.gain == null }
+
+// The active balance leads, as Home's balance does: its label over it, at the page's figure size
+// and the page text's edge. Net worth follows on a line of its own, smaller.
+@Composable
+private fun Totals(currency: String, activeBalance: Double, netWorth: Double) {
+    Column(Modifier.padding(horizontal = 24.dp)) {
+        SmallLabel(text = stringResource(R.string.active_balance))
+
+        Spacer(Modifier.height(4.dp))
+
+        BalanceRow(currency = currency, balance = activeBalance)
+
+        Spacer(Modifier.height(4.dp))
+
+        Row {
+            SmallLabel(
+                modifier = Modifier.alignByBaseline(),
+                text = stringResource(R.string.net_worth),
+            )
+
+            Spacer(Modifier.width(8.dp))
+
+            Text(
+                modifier = Modifier.alignByBaseline(),
+                text = amountAndCode(netWorth, currency),
+                style = MaterialTheme.typography.numberBodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold
+                )
+            )
+        }
+    }
+}
+
+// A small grey label over amounts, in regular weight, so the amounts lead.
+@Composable
+private fun SmallLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier,
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Normal
+        )
+    )
 }
 
 @Composable
@@ -512,126 +566,3 @@ private fun AccountTypeFilter(
         }
     }
 }
-
-/** Four accounts, for the previews and the screenshot tests. */
-@Composable
-private fun AccountsTabSample(theme: Theme, compact: Boolean) {
-    NivyPreview(theme = theme) {
-        val acc1 = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe("Phyre"),
-            color = ColorInt(Palette.Green.toArgb()),
-            asset = AssetCode.unsafe("USD"),
-            icon = null,
-            includeInBalance = true,
-            type = AccountType.OTHER,
-            archived = false,
-            orderNum = 0.0,
-        )
-
-        val acc2 = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe("DSK"),
-            color = ColorInt(Palette.GreenLight.toArgb()),
-            asset = AssetCode.unsafe("USD"),
-            icon = null,
-            includeInBalance = true,
-            type = AccountType.OTHER,
-            archived = false,
-            orderNum = 0.0,
-        )
-
-        val acc3 = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe("Revolut"),
-            color = ColorInt(Palette.Green.toArgb()),
-            asset = AssetCode.unsafe("USD"),
-            icon = IconAsset.unsafe("revolut"),
-            includeInBalance = true,
-            type = AccountType.OTHER,
-            archived = false,
-            orderNum = 0.0,
-        )
-
-        val acc4 = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe("Cash"),
-            color = ColorInt(Palette.Green.toArgb()),
-            asset = AssetCode.unsafe("USD"),
-            icon = IconAsset.unsafe("cash"),
-            includeInBalance = true,
-            type = AccountType.OTHER,
-            archived = false,
-            orderNum = 0.0,
-        )
-        val accounts = persistentListOf(
-            AccountData(
-                account = acc1,
-                balance = 2125.0,
-                balanceBaseCurrency = null,
-                monthlyExpenses = 920.0,
-                monthlyIncome = 3045.0,
-                creditCards = persistentListOf()
-            ),
-            AccountData(
-                account = acc2,
-                balance = 12125.21,
-                balanceBaseCurrency = null,
-                monthlyExpenses = 1350.50,
-                monthlyIncome = 8000.48,
-                creditCards = persistentListOf()
-            ),
-            AccountData(
-                account = acc3,
-                balance = 1200.0,
-                balanceBaseCurrency = 1979.64,
-                monthlyExpenses = 750.0,
-                monthlyIncome = 1000.30,
-                creditCards = persistentListOf()
-            ),
-            AccountData(
-                account = acc4,
-                balance = 820.0,
-                balanceBaseCurrency = null,
-                monthlyExpenses = 340.0,
-                monthlyIncome = 400.0,
-                creditCards = persistentListOf()
-            ),
-        )
-        val state = AccountsState(
-            baseCurrency = "BGN",
-            accountsData = accounts,
-            shownAccountsData = accounts,
-            accountTypes = persistentListOf(),
-            typeFilter = null,
-            archivedCount = 0,
-            showArchived = false,
-            totalBalanceWithExcluded = "25.54",
-            totalBalanceWithoutExcluded = "25.54",
-            reorderVisible = false,
-            compactAccountsModeEnabled = compact,
-            hideTotalBalance = false,
-            loaded = true,
-        )
-        // Previews and screenshots draw one frame: the cards as shown, not as they start to fade in.
-        UI(state = state, animated = false)
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewAccountsTabCompactModeDisabled() = AccountsTabSample(Theme.LIGHT, compact = false)
-
-@Preview
-@Composable
-private fun PreviewAccountsTabCompactModeEnabled() = AccountsTabSample(Theme.LIGHT, compact = true)
-
-/** For screen shot testing **/
-@Composable
-fun AccountsTabNonCompactUITest(dark: Boolean) =
-    AccountsTabSample(theme = if (dark) Theme.DARK else Theme.LIGHT, compact = false)
-
-/** For screen shot testing **/
-@Composable
-fun AccountsTabCompactUITest(dark: Boolean) =
-    AccountsTabSample(theme = if (dark) Theme.DARK else Theme.LIGHT, compact = true)

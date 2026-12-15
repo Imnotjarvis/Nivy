@@ -3,6 +3,8 @@
     <string name="accounts">Accounts</string>
     <string name="month_income">Income this month</string>
     <string name="month_expenses">Expenses this month</string>
+    <!-- Over the account cards, whose income and expenses are this month's -->
+    <string name="month_income_and_expenses">Income and expenses this month</string>
     <string name="excluded">(excluded)</string>
     <string name="income_uppercase">Income</string>
     <string name="expenses_uppercase">Expenses</string>

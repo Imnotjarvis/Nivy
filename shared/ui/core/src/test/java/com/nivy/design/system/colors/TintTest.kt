@@ -9,6 +9,7 @@ import com.nivy.base.model.ColorStrength
 import io.kotest.assertions.withClue
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
+import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.floats.shouldBeLessThan
 import io.kotest.matchers.floats.shouldBeLessThanOrEqual
@@ -176,6 +177,78 @@ class TintTest {
     }
 
     @Test
+    fun `a header stands 1,15 to 1 or more off the page, for every palette and picker color, at every strength`() {
+        for (strength in ColorStrength.entries) {
+            for (surface in listOf(White, Black, TrueBlack)) {
+                for (color in ItemColors) {
+                    // when
+                    val header = color.headerTintOver(surface, strength)
+
+                    // then
+                    withClue("$color on $surface, $strength") {
+                        contrast(header, surface) shouldBeGreaterThanOrEqual HeaderContrast
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a header that already stands 1,15 to 1 off the page is the usual tint`() {
+        // given a deep color on the light page and a bright one on the dark page, whose usual tints stand out
+        val deep = Palette.NivyDark.asItemColor()
+        val bright = Palette.Green.asItemColor()
+        contrast(lerp(White, deep, 0.16f), White) shouldBeGreaterThanOrEqual HeaderContrast
+        contrast(lerp(Black, bright, 0.3f), Black) shouldBeGreaterThanOrEqual HeaderContrast
+
+        // when
+        val onLight = deep.headerTintOver(White, ColorStrength.SOFT)
+        val onDark = bright.headerTintOver(Black, ColorStrength.SOFT)
+
+        // then
+        onLight shouldBe lerp(White, deep, 0.16f)
+        onDark shouldBe lerp(Black, bright, 0.3f)
+    }
+
+    @Test
+    fun `a pale header goes as little further toward its color as it takes to stand off the page`() {
+        // given the categories' Food, whose usual tint all but melts into the light page
+        val food = Palette.GreenLight.asItemColor()
+        val tint = lerp(White, food, 0.16f)
+        contrast(tint, White) shouldBeLessThan HeaderContrast
+
+        // when
+        val header = food.headerTintOver(White, ColorStrength.SOFT)
+
+        // then
+        contrast(header, White) shouldBeGreaterThanOrEqual HeaderContrast
+        contrast(header, White) shouldBeLessThan HeaderContrast + Overshoot
+        distance(header, food) shouldBeLessThan distance(tint, food)
+        distance(header, food) shouldBeGreaterThan 0f
+    }
+
+    @Test
+    fun `a color itself too near the page goes on from it toward the page's text color, as little as it takes`() {
+        // given a color almost as light as the light page, and one almost as dark as the dark page
+        val light = Color(0xFFF2F4F3)
+        val dark = CardDark
+        contrast(light, White) shouldBeLessThan HeaderContrast
+        contrast(dark, Black) shouldBeLessThan HeaderContrast
+
+        // when
+        val onLight = light.headerTintOver(White)
+        val onDark = dark.headerTintOver(Black)
+
+        // then
+        contrast(onLight, White) shouldBeGreaterThanOrEqual HeaderContrast
+        contrast(onLight, White) shouldBeLessThan HeaderContrast + Overshoot
+        onLight.luminance() shouldBeLessThan light.luminance()
+        contrast(onDark, Black) shouldBeGreaterThanOrEqual HeaderContrast
+        contrast(onDark, Black) shouldBeLessThan HeaderContrast + Overshoot
+        onDark.luminance() shouldBeGreaterThan dark.luminance()
+    }
+
+    @Test
     fun `the color on its header is a shade of its own hue, apart from the primary text`() {
         // given a green account's header, at each end of the strengths
         val color = Palette.Green.asItemColor()
@@ -205,8 +278,23 @@ class TintTest {
     private companion object {
         const val HueTolerance = 10.0
 
+        // A header stands this far off the page at least, and comes no further than a hundredth past it.
+        const val HeaderContrast = 1.15
+        const val Overshoot = 0.01
+
         // Every color the picker gives: its hues, and the wheel's hues at every tone.
         val PickerColors = NIVY_COLOR_PICKER_HUES +
             (0 until 360 step 15).flatMap { hue -> (0..10).map { wheelColor(hue.toFloat(), it / 10f) } }
+
+        // The palette's light and dark variants of its hues.
+        val PaletteVariants = with(Palette) {
+            listOf(
+                NivyLight, BlueLight, Blue2Light, GreenLight, Green2Light, YellowLight, OrangeLight, Orange3Light,
+                RedLight, Red3Light, NivyDark, Purple1Dark, BlueDark, Blue2Dark, GreenDark, OrangeDark, RedDark,
+            )
+        }
+
+        // Every palette and picker color as items draw it: softened in color, its grey in minimal colors.
+        val ItemColors = (PickerColors + PaletteVariants).flatMap { listOf(it.asItemColor(), it.greyscale()) }
     }
 }
