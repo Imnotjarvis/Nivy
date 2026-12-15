@@ -105,7 +105,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
             .navigationBarsPadding()
             .padding(bottom = 20.dp),
 
-        text = stringResource(R.string.set),
+        text = stringResource(R.string.next),
         textColor = White,
         backgroundColor = Nivy,
         hasNext = true,

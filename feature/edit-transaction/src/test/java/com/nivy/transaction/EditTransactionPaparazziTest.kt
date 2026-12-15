@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -26,9 +27,11 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.EditTransactionScreen
+import com.nivy.ui.R
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.EditTransactionDisplayLoan
 import com.nivy.wallet.domain.data.CustomExchangeRateState
 import com.nivy.wallet.ui.component.tags.ShowTagModal
 import com.nivy.wallet.ui.edit.core.CardMenuItems
@@ -94,6 +97,13 @@ class EditTransactionPaparazziTest(
                 transactionAssociatedTags = persistentListOf(),
             )
         )
+    }
+
+    // A loan record's: the loan sets its type, which the toolbar names without offering a change.
+    @Test
+    fun `snapshot a loan record`() = shot {
+        val caption = stringResource(R.string.this_transaction_is_associated_with_loan_record, "Anna")
+        Editor(LoanRecord.copy(displayLoanHelper = LoanRecord.displayLoanHelper.copy(loanCaption = caption)))
     }
 
     @Test
@@ -290,6 +300,16 @@ private val PlannedRent = Base.copy(
     dateTime = null,
     dueDate = SampleDue,
     repeatable = false,
+)
+
+// Money paid back on a loan, which the loan's record made.
+private val LoanRecord = Base.copy(
+    initialTitle = "Paid back to Anna",
+    amount = 200.0,
+    category = null,
+    description = null,
+    transactionAssociatedTags = persistentListOf(),
+    displayLoanHelper = EditTransactionDisplayLoan(isLoan = true, isLoanRecord = true),
 )
 
 private val Transfer = SampleTransfer.copy(

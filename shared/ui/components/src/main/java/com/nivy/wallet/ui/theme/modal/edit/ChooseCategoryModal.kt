@@ -55,9 +55,9 @@ import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyCircleButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.typedHighlight
-import com.nivy.wallet.ui.theme.modal.ModalSkip
+import com.nivy.wallet.ui.theme.modal.ModalDone
+import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
@@ -107,18 +107,9 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         id = id,
         visible = visible,
         dismiss = dismiss,
-        secondaryActions = {
-            Spacer(Modifier.width(12.dp))
-            NivyOutlinedButton(
-                text = stringResource(R.string.add_new),
-                iconStart = R.drawable.ic_plus,
-                solidBackground = true,
-            ) {
-                showCategoryModal(null)
-            }
-        },
         primaryAction = {
-            ModalSkip {
+            // Keeps what's chosen, or no category, and closes.
+            ModalDone {
                 save(
                     category = selectedCategory,
                     onCategoryChanged = onCategoryChanged,
@@ -176,6 +167,16 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
             }
             aToZ.forEach { CategoryChoice(it) }
         }
+
+        // A new category, offered after the list as the tag dialog does.
+        Spacer(Modifier.height(8.dp))
+        EditorChip(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            text = stringResource(R.string.add_new),
+            icon = R.drawable.ic_plus,
+            set = false,
+            onClick = { showCategoryModal(null) },
+        )
 
         Spacer(Modifier.height(24.dp))
     }

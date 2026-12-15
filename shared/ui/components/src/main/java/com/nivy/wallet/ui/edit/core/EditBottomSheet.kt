@@ -59,7 +59,7 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.modal.ModalSave
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.rememberSwipeListenerState
@@ -296,7 +296,7 @@ private fun Preview() {
                 initialTransactionId = null,
                 type = TransactionType.INCOME,
                 actionButton = {
-                    ModalSet {
+                    ModalDone {
                     }
                 },
                 accounts = listOf(

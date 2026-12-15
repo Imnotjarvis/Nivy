@@ -1,6 +1,7 @@
 package com.nivy.loans.loandetails
 
 import com.nivy.design.system.colors.tinted
+import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -378,9 +379,10 @@ private fun LoanInfoCard(
                 .padding(horizontal = 16.dp)
                 .align(Alignment.CenterHorizontally),
             text = stringResource(R.string.add_record),
-            backgroundColor = contrastColor,
+            // The loan's main action, in the accent as every main action is.
+            backgroundColor = Nivy,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = readableOn(contrastColor),
+                color = readableOn(Nivy),
                 fontWeight = FontWeight.Bold
             ),
             wrapContentMode = false

@@ -31,7 +31,7 @@ import com.nivy.data.model.TagId
 import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyTitleTextField
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
+import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.ui.R
 
@@ -68,7 +68,10 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
         visible = visible,
         dismiss = onDismiss,
         primaryAction = {
-            ModalPositiveButton(
+            // Add when the tag is new, Save when it's renamed.
+            ModalAddSave(
+                item = initialTag,
+                enabled = filename.isNotEmpty(),
                 onClick = {
                     if (initialTag != null) {
                         val updatedTag = either {
@@ -85,9 +88,6 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
                     }
                     onDismiss()
                 },
-                text = stringResource(R.string.done),
-                iconStart = R.drawable.ic_custom_document_s,
-                enabled = filename.isNotEmpty()
             )
         }
     ) {

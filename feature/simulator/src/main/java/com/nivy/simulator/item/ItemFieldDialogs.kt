@@ -39,7 +39,7 @@ import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.monthName
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
@@ -182,7 +182,7 @@ internal fun BoxWithConstraintsScope.MonthModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSet {
+            ModalDone {
                 onSet(chosen)
                 dismiss()
             }
@@ -260,7 +260,7 @@ internal fun BoxWithConstraintsScope.EveryModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSet {
+            ModalDone {
                 onSet(chosen)
                 dismiss()
             }

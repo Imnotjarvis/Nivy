@@ -72,6 +72,14 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
   is made of `ChoiceRow`s.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
   outlines it while it's typed in.
+- **Main actions:** a screen's or a dialog's main action is filled with the accent
+  (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its
+  own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a
+  setting's dialog with what's chosen (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks
+  Add or Save); Pay, Get and Transfer say what happens to the money. A list of settings applies a
+  tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was.
+- **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
+  chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.

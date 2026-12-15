@@ -17,19 +17,19 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyCircleButton
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import androidx.compose.material3.MaterialTheme
 
+/** Closes a picker or a setting's dialog with what's chosen: Add creates, Save changes, Done picks. */
 @Composable
 @NonRestartableComposable
-fun ModalSet(
+fun ModalDone(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     ModalCheck(
         modifier = modifier,
-        label = stringResource(R.string.set),
+        label = stringResource(R.string.done),
         enabled = enabled,
         onClick = onClick
     )
@@ -168,17 +168,4 @@ fun ModalTitle(
             fontWeight = FontWeight.ExtraBold
         )
     )
-}
-
-@Composable
-fun ModalSkip(
-    onClick: () -> Unit
-) {
-    NivyOutlinedButton(
-        text = stringResource(R.string.skip),
-        iconStart = null,
-        solidBackground = true
-    ) {
-        onClick()
-    }
 }

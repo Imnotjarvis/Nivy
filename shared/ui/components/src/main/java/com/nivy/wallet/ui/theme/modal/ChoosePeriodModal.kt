@@ -97,7 +97,7 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
         dismiss = dismiss,
         scrollState = modalScrollState,
         primaryAction = {
-            ModalSet(
+            ModalDone(
                 enabled = period != null && period!!.isValid()
             ) {
                 if (period != null) {

@@ -38,7 +38,7 @@ import com.nivy.design.system.colors.tinted
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
@@ -62,7 +62,7 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSet {
+            ModalDone {
                 onSet(choice)
                 dismiss()
             }

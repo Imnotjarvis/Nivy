@@ -108,7 +108,7 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
         dismiss = dismiss,
         scrollState = modalScrollState,
         primaryAction = {
-            ModalSet(
+            ModalDone(
                 modifier = Modifier.testTag("recurringModalSet"),
                 enabled = validate(oneTime, intervalN, intervalType, startDate, endDate)
             ) {

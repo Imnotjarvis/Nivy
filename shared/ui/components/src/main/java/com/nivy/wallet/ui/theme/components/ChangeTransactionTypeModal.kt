@@ -20,7 +20,7 @@ import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +47,7 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSet {
+            ModalDone {
                 save(
                     transactionType = transactionType,
                     onTransactionTypeChanged = onTransactionTypeChanged,

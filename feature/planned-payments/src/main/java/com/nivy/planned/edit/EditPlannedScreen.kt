@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
@@ -39,7 +38,7 @@ import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.design.system.colors.Orange
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModal
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
@@ -163,10 +162,8 @@ internal fun BoxWithConstraintsScope.UI(
         currency = state.currency,
 
         actionButton = {
-            ModalSet(
-                modifier = Modifier.testTag("editPlannedScreen_set"),
-                enabled = state.canSave,
-            ) {
+            // Add when the plan is new, Save when it's changed.
+            ModalAddSave(item = screen.plannedPaymentRuleId, enabled = state.canSave) {
                 onEvent(EditPlannedScreenEvent.OnSave)
             }
         },

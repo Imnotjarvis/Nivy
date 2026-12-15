@@ -1,6 +1,7 @@
 package com.nivy.onboarding.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.WrapContentRow
+import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 
@@ -104,10 +106,11 @@ private fun Suggestion(
 private fun AddNewButton(
     onClick: () -> Unit
 ) {
+    // An offer, outlined as the dialogs' "Add new" is, the suggestions' size beside them.
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .background(MaterialTheme.colorScheme.inverseSurface, PillShape)
+            .border(1.dp, Gray, PillShape)
             .clickable {
                 onClick()
             },
@@ -117,7 +120,7 @@ private fun AddNewButton(
 
         NivyIcon(
             icon = R.drawable.ic_plus,
-            tint = MaterialTheme.colorScheme.surface,
+            tint = MaterialTheme.colorScheme.onSurface,
         )
 
         Spacer(Modifier.width(8.dp))
@@ -126,8 +129,8 @@ private fun AddNewButton(
             modifier = Modifier.padding(vertical = 16.dp),
             text = stringResource(R.string.add_new),
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.surface,
-                fontWeight = FontWeight.Bold
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium
             )
         )
 
