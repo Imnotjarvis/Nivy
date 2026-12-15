@@ -138,7 +138,7 @@ private fun HeaderStickyRow(
             .padding(horizontal = 24.dp)
             // As tall as the more-menu button at its end (a 32 dp icon in 8 dp of padding), which
             // sits on its own at the same top, as the tabs' headers do: everything centers on it.
-            // A glance that's taller, with a long name or larger text, makes the row grow under it.
+            // A taller glance, with an amount too wide for its line or larger text, grows the row.
             .heightIn(min = TabHeaderHeight),
         horizontalArrangement = Arrangement.End,
     ) {

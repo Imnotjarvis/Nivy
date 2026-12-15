@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
@@ -202,8 +203,8 @@ private fun NextPaymentLine(payment: NextPayment, hideIncome: Boolean) {
 /**
  * Like the income and expense cards: a label in regular weight and grey over the value, its
  * number bold and its currency code or unit not, and [under] it, when there's more to say, a line
- * like the label's. Nothing is cut: a name too long for the room wraps, and an amount too wide
- * breaks before its code.
+ * like the label's. A name too long for the room is cut at the end of its line, so that the
+ * header keeps its height; an amount too wide breaks before its code, as money is never cut.
  */
 @Composable
 private fun GlanceLine(
@@ -218,7 +219,7 @@ private fun GlanceLine(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Normal,
         )
-        Text(text = label, style = labelStyle)
+        Text(text = label, style = labelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             text = buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
