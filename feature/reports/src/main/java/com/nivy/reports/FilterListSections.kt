@@ -154,6 +154,7 @@ internal fun AccountsFilter(
                     )
                 }
             }
+            Spacer(Modifier.width(12.dp))
         }
 
         item {
@@ -223,6 +224,7 @@ internal fun CategoriesFilter(
                     )
                 }
             }
+            Spacer(Modifier.width(12.dp))
         }
 
         item {

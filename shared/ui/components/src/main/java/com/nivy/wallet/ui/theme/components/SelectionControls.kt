@@ -4,12 +4,15 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -34,6 +37,7 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -200,5 +204,43 @@ fun SelectableOptionRow(
 
             Spacer(Modifier.width(24.dp))
         }
+    }
+}
+
+/**
+ * One of a dialog's choices, in a list across it, 24 dp from its sides: the [chosen] one is filled
+ * with the accent and has a tick before its [text], in [style]; the others are outlined.
+ */
+@Composable
+fun ChoiceRow(
+    text: String,
+    chosen: Boolean,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    onClick: () -> Unit,
+) {
+    val shape = MaterialTheme.shapes.medium
+    // Readable on the fill, also where minimal colors turn it into the text color.
+    val content = if (chosen) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    Row(
+        modifier = modifier
+            .padding(horizontal = 24.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (chosen) Modifier.background(Nivy, shape) else Modifier.border(1.dp, Gray, shape))
+            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+            .padding(start = 4.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Every row keeps the tick's room, the menus' 32 dp, so the texts line up; the rows stay as
+        // tall.
+        Box(Modifier.size(32.dp)) {
+            if (chosen) NivyIcon(icon = R.drawable.ic_check, tint = content)
+        }
+        Text(
+            modifier = Modifier.padding(vertical = 16.dp),
+            text = text,
+            style = style.copy(color = content, fontWeight = FontWeight.Bold),
+        )
     }
 }

@@ -54,10 +54,9 @@ import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import com.nivy.base.model.AccountType
 import com.nivy.wallet.ui.theme.components.ListItem
+import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -411,14 +410,8 @@ private fun AccountTypeSection(
 
     Spacer(Modifier.height(16.dp))
 
-    LazyRow(
-        modifier = Modifier.testTag("account_type_row")
-    ) {
-        item {
-            Spacer(Modifier.width(24.dp))
-        }
-
-        items(items = AccountType.entries) { item ->
+    ListItemFlowRow(modifier = Modifier.testTag("account_type_row")) {
+        AccountType.entries.forEach { item ->
             ListItem(
                 icon = item.iconName(),
                 defaultIcon = R.drawable.ic_custom_account_s,
@@ -427,10 +420,6 @@ private fun AccountTypeSection(
             ) {
                 onSelectType(item)
             }
-        }
-
-        item {
-            Spacer(Modifier.width(24.dp))
         }
     }
 }

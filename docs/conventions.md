@@ -67,6 +67,11 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
   (`readableOn`); one not chosen is outlined. An option holding a picture keeps the picture on its
   own colors, beside or under its name on the accent; an icon or a month in a grid takes the accent
   without a tick, as there's no room for one.
+- **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
+  (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
+  is made of `ChoiceRow`s.
+- **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
+  outlines it while it's typed in.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.

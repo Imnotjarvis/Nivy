@@ -27,6 +27,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -41,12 +53,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.abs
@@ -153,10 +169,10 @@ private fun ordinal(day: Int): String {
     return "$day" + if (teen) Th else Suffixes.getOrElse(day % Ten) { Th }
 }
 
-// The days in a column, five in sight: the middle one the day picked, large, on a highlight; its
-// neighbours smaller and grey, the outer two fainter. It snaps to a day when it stops, and a tap on
-// another day scrolls it to the middle. To accessibility it's one control that's adjusted, the day
-// its value.
+// The days in a column, five in sight: the middle one the day picked, large, on the accent with
+// a tick; its neighbours smaller and grey, the outer two fainter. It snaps to a day when it stops,
+// and a tap on another day scrolls it to the middle. To accessibility it's one control that's
+// adjusted, the day its value.
 @Composable
 private fun DayWheel(state: LazyListState, day: Int, rowPx: Int) {
     val scope = rememberCoroutineScope()
@@ -184,17 +200,24 @@ private fun DayWheel(state: LazyListState, day: Int, rowPx: Int) {
             },
         contentAlignment = Alignment.Center,
     ) {
+        // The day picked is filled with the accent and has a tick, as every choice is; readable on
+        // the accent, also where minimal colors turn it into the text color.
+        val onAccent = readableTint(Nivy, White)
         Box(
             Modifier
                 .width(WheelWidth)
                 .height(rowHeight)
-                .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
-        )
+                .background(Nivy, PillShape),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            NivyIcon(modifier = Modifier.padding(start = 16.dp), icon = R.drawable.ic_check, tint = onAccent)
+        }
         LazyColumn(
             state = state,
             modifier = Modifier
                 .width(WheelWidth)
-                .height(rowHeight * InSight),
+                .height(rowHeight * InSight)
+                .readableOnBand(rowPx, onAccent),
             contentPadding = PaddingValues(vertical = rowHeight * (InSight / 2)),
             flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -202,6 +225,26 @@ private fun DayWheel(state: LazyListState, day: Int, rowPx: Int) {
             items(Days, key = { it }) { number ->
                 WheelNumber(number = number, away = abs(number - day), height = rowHeight) { scrollTo(number) }
             }
+        }
+    }
+}
+
+// The days are drawn twice: in their own colors outside the band, and in [onBand] inside it. A day
+// turning through the band reads on it and beside it, never in the band's own color.
+private fun Modifier.readableOnBand(rowPx: Int, onBand: Color): Modifier = drawWithCache {
+    val top = (size.height - rowPx) / 2f
+    val band = Path().apply {
+        addOutline(PillShape.createOutline(Size(size.width, rowPx.toFloat()), layoutDirection, this@drawWithCache))
+        translate(Offset(0f, top))
+    }
+    val bounds = Rect(0f, top, size.width, top + rowPx)
+    val tint = Paint().apply { colorFilter = ColorFilter.tint(onBand) }
+    onDrawWithContent {
+        clipPath(band, ClipOp.Difference) { this@onDrawWithContent.drawContent() }
+        clipPath(band) {
+            drawIntoCanvas { it.saveLayer(bounds, tint) }
+            this@onDrawWithContent.drawContent()
+            drawIntoCanvas { it.restore() }
         }
     }
 }

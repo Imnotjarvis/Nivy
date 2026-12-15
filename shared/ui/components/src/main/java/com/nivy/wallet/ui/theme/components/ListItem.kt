@@ -4,8 +4,12 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -23,6 +27,10 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 
+/**
+ * A chip to choose, with its icon and [text]. In a row that scrolls, the row puts 12 dp after each
+ * one; in a dialog, they go in a [ListItemFlowRow].
+ */
 @Composable
 fun ListItem(
     icon: String?,
@@ -75,6 +83,20 @@ fun ListItem(
 
         Spacer(Modifier.width(24.dp))
     }
+}
 
-    Spacer(Modifier.width(12.dp))
+/**
+ * [ListItem]s to choose from in a dialog, across it, 24 dp from its sides: they wrap onto as many
+ * lines as they need, 12 dp apart, rather than scroll, so the chosen ones are always in sight.
+ */
+@Composable
+fun ListItemFlowRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        modifier = modifier
+            .padding(horizontal = 24.dp)
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
 }

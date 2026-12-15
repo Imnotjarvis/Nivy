@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -28,12 +29,9 @@ import com.nivy.base.model.IntervalType
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.forDisplay
 import com.nivy.wallet.utils.capitalizeLocal
-import com.nivy.wallet.utils.isNotNullOrBlank
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.colors.White
 import androidx.compose.material3.MaterialTheme
 
 private const val RepeatIntervalCharLimit = 5
@@ -57,22 +55,16 @@ fun IntervalPickerRow(
             mutableStateOf(selectEndTextFieldValue(intervalN.toString()))
         }
 
-        val validInput = intervalN > 0 && interNTextFieldValue.text.isNotNullOrBlank()
+        // A field, not a choice: grey, outlined in the accent only while it's typed in.
+        var typing by remember { mutableStateOf(false) }
 
         NivyNumberTextField(
             modifier = Modifier
-                .background(
-                    color = if (validInput) Nivy else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = PillShape
-                )
+                .onFocusChanged { typing = it.hasFocus }
+                .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
+                .then(if (typing) Modifier.border(2.dp, Nivy, PillShape) else Modifier)
                 .padding(vertical = 12.dp),
             value = interNTextFieldValue,
-            // Readable on the fill, also where minimal colors turn it into the text color.
-            textColor = if (validInput) {
-                readableTint(Nivy, White)
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
             hint = "0"
         ) {
             val filteredText = it.text.take(RepeatIntervalCharLimit)

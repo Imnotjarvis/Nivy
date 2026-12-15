@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +32,7 @@ import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.wallet.ui.theme.components.ListItem
+import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.design.utils.selectEndTextFieldValue
@@ -245,14 +244,8 @@ private fun CategoriesRow(
 
     Spacer(Modifier.height(16.dp))
 
-    LazyRow(
-        modifier = Modifier.testTag("budget_categories_row")
-    ) {
-        item {
-            Spacer(Modifier.width(24.dp))
-        }
-
-        items(items = categories, key = { it.id.value }) { category ->
+    ListItemFlowRow(modifier = Modifier.testTag("budget_categories_row")) {
+        categories.forEach { category ->
             ListItem(
                 icon = category.icon?.id,
                 defaultIcon = R.drawable.ic_custom_category_s,
@@ -267,10 +260,6 @@ private fun CategoriesRow(
                     onSetBudgetCategoryIds(budgetCategoryIds.plus(category.id))
                 }
             }
-        }
-
-        item {
-            Spacer(Modifier.width(24.dp))
         }
     }
 }
@@ -297,14 +286,8 @@ private fun AccountsRow(
 
     Spacer(Modifier.height(16.dp))
 
-    LazyRow(
-        modifier = Modifier.testTag("budget_accounts_row")
-    ) {
-        item {
-            Spacer(Modifier.width(24.dp))
-        }
-
-        items(items = accounts, key = { it.id.value }) { account ->
+    ListItemFlowRow(modifier = Modifier.testTag("budget_accounts_row")) {
+        accounts.forEach { account ->
             ListItem(
                 icon = account.icon?.id,
                 defaultIcon = R.drawable.ic_custom_account_s,
@@ -317,10 +300,6 @@ private fun AccountsRow(
                     onSetBudgetAccountIds(budgetAccountIds.plus(account.id))
                 }
             }
-        }
-
-        item {
-            Spacer(Modifier.width(24.dp))
         }
     }
 }
