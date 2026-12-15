@@ -1,5 +1,7 @@
 [versions]
-kotlin = "2.5.0"
+# CodeQL reads Kotlin below 2.4.30 only, so Kotlin stays on 2.4 until it reads 2.5 (Dependabot
+# skips 2.5 meanwhile: .github/dependabot.yml).
+kotlin = "2.4.21"
 kotlin-coroutines = "1.11.0"
 ktor = "3.6.2"
 arrow = "2.3.0.1"
