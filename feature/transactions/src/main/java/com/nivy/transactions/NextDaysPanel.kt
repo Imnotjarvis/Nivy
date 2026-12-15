@@ -261,9 +261,9 @@ private fun stripLabels(nextDays: NextDays): List<Pair<Float, String>> {
 private fun middle(index: Int): Float = (index + CellMiddle) / NextDaysCount
 
 /**
- * What the days come to, a line each: below zero, the first day it is, what's needed by then and
- * what's due that day; else the lowest point and what's due that day. Then the overdue income,
- * which isn't counted.
+ * What the days come to, a line each: below zero, the first day it is, what's needed by then, the
+ * low it's needed for when that's a later day, and what's due that day; else the lowest point and
+ * what's due that day. Then the overdue income, which isn't counted.
  */
 @Composable
 private fun NextDaysNotes(nextDays: NextDays) {
@@ -290,6 +290,19 @@ private fun NextDaysNotes(nextDays: NextDays) {
                 },
                 style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
             )
+            // What's needed keeps every day at zero or above: when the lowest day is a later one,
+            // its low says where the amount comes from.
+            val lowest = nextDays.lowest
+            if (lowest != below) {
+                ContextNote(
+                    stringResource(
+                        R.string.account_next_days_falls_to,
+                        nextDays.closes[lowest].format(currency),
+                        currency,
+                        dayLabel(nextDays.day(lowest)),
+                    )
+                )
+            }
         } else {
             val lowest = nextDays.lowest
             PanelNote(

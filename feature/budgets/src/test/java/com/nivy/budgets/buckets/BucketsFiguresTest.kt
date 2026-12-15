@@ -555,6 +555,34 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `set aside past what's left, the salary ends before the bar does, and the spending money below zero`() {
+        val bar = splitBar(month, saved.copy(amount = 1500.0))!!
+
+        bar.salaryEnd shouldBe (2000.0 / 2360.0 plusOrMinus Tiny)
+        // 360 more than the salary, and the 219.20 spent.
+        bar.belowZero!! shouldBe (579.20 plusOrMinus Tiny)
+        bar.edited shouldBe true
+    }
+
+    @Test
+    fun `within the salary, it ends with the bar, and nothing is below zero`() {
+        val bar = splitBar(month, saved.copy(amount = 500.0))!!
+
+        bar.salaryEnd shouldBe 1.0
+        bar.belowZero shouldBe null
+    }
+
+    @Test
+    fun `spent past what's free as saved, the spending money is below zero with nothing edited`() {
+        val bar = splitBar(month.copy(spentByDay = List(15) { 60.0 }.toImmutableList()), saved)!!
+
+        // 740 free, 900 spent.
+        bar.belowZero!! shouldBe (160.0 plusOrMinus Tiny)
+        bar.edited shouldBe false
+        bar.salaryEnd shouldBe 1.0
+    }
+
+    @Test
     fun `a changed salary moves what's left a day and where the saved set aside ends`() {
         val bar = splitBar(month, saved.copy(salary = 2500.0))!!
 

@@ -123,7 +123,7 @@
     <string name="undo">Undo</string>
     <string name="quick_add_confirm_deletion_description">The transactions it added stay</string>
     <string name="no_quick_adds">No quick adds</string>
-    <string name="no_quick_adds_description">Add one for what you enter often</string>
+    <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>
     <string name="pay">Pay</string>
     <string name="get">Get</string>
     <string name="confirm_deletion">Confirm deletion</string>
@@ -143,6 +143,9 @@
     <string name="left_out_withdrawn_amount">%1$s taken out of investments left out</string>
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
     <string name="search_transactions">Search transactions…</string>
+    <string name="search_titles_and_notes">Search titles and notes</string>
+    <string name="search_go_to_category">Go to a category</string>
+    <string name="search_go_to_account">Go to an account</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
     <string name="buckets_spending_money_left">Spending money left</string>
     <plurals name="buckets_days_left">
@@ -152,6 +155,8 @@
     <string name="buckets_last_day">Last day</string>
     <string name="buckets_a_day">%1$s a day</string>
     <string name="buckets_a_day_was">%1$s a day, was %2$s</string>
+    <string name="buckets_would_go_below">Spending money would go %1$s below\u00A0zero</string>
+    <string name="buckets_is_below">Spending money is %1$s below\u00A0zero</string>
     <string name="buckets_of_this_month">Of %1$s this month</string>
     <string name="buckets_left_of_this_month">%1$s of %2$s left this\u00A0month</string>
     <string name="buckets_from_set_aside">%1$s comes out of what\'s set aside</string>
@@ -323,7 +328,11 @@
     <string name="no_transactions">No transactions</string>
     <string name="no_transactions_description">Add one with the + button</string>
     <string name="no_loans">No loans</string>
-    <string name="no_loans_description">You don\'t have any loans.\nTap the \"+ Add loan\" to add one.</string>
+    <string name="no_loans_description">Track money you borrowed or lent\nAdd one with the + button</string>
+    <string name="no_completed_loans">No completed loans</string>
+    <string name="no_completed_loans_description">A loan moves here once paid back</string>
+    <string name="all_loans_paid_back">All paid back</string>
+    <string name="all_loans_paid_back_description">Add a new one with the + button</string>
     <string name="loan_confirm_deletion_description">Note: Deleting this loan will permanently remove all related transactions.</string>
     <string name="confirm_account_loan_change">Please wait, recalculating all loan records</string>
     <string name="paid">Paid</string>
@@ -333,13 +342,13 @@
     <string name="add_record">Add record</string>
     <string name="interest">Interest</string>
     <string name="no_records">No records</string>
-    <string name="no_records_for_the_loan">You don\'t have any records for this loan. Tap "Add record" to create one.</string>
+    <string name="no_records_for_the_loan">You don\'t have any records for this loan. Tap \"Add record\" to create one.</string>
     <string name="add_income">Add income</string>
     <string name="add_expense">Add expense</string>
     <string name="add_transaction">Add transaction</string>
     <string name="unspecified">Unspecified</string>
     <string name="account_transfers">Account transfers</string>
-    <string name="no_transactions_for_period">You don\'t have any transactions for %1$s.\nTo add one, scroll down and tap the "Add income" or "Add expense" button at the top.</string>
+    <string name="no_transactions_for_period">None in %1$s\nAdd one with the buttons above</string>
     <string name="account_confirm_deletion_description">Note: Deleting this account will permanently remove all related transactions.</string>
     <string name="category_confirm_deletion_description">Note: Deleting this category will remove it permanently.</string>
     <string name="account_confirm_deletion_type_account_name">Type \"%s\" to delete your account</string>
@@ -374,7 +383,7 @@
     <string name="one_time_payments">One-time payments</string>
     <string name="recurring_payments">Recurring payments</string>
     <string name="no_planned_payments">No planned payments</string>
-    <string name="no_planned_payments_description">You don\'t have any planned payments.\nTap \"Add payment\" at the bottom to add one.</string>
+    <string name="no_planned_payments_description">Bills and income you expect, once or on\u00A0repeat, shown before they\'re\u00A0due</string>
     <string name="planned_payments_inline">Planned payments</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
@@ -624,7 +633,8 @@
         <item quantity="one">without %1$d tag</item>
         <item quantity="other">without any of %1$d tags</item>
     </plurals>
-    <string name="no_transactions_for_query">There are no transactions for the "%1$s" query</string>
+    <string name="no_transactions_for_query">No title or note contains \"%1$s\"</string>
+    <string name="no_matches">No matches</string>
     <string name="import_export"><![CDATA[Import & export]]></string>
     <string name="backup_data">Backup data</string>
     <string name="import_data">Import data</string>
@@ -646,7 +656,7 @@
     <string name="your_account">your account</string>
     <string name="confirm_all_userd_data_deletion">Confirm permanent deletion for %1$s</string>
     <string name="all_of_your_data">all of your data</string>
-    <string name="final_deletion_warning">Last warning: after you tap "Delete", your data is lost for good.</string>
+    <string name="final_deletion_warning">Last warning: after you tap \"Delete\", your data is lost for good.</string>
     <string name="exporting_data">Exporting data</string>
     <string name="exporting_data_description">Please wait, exporting data</string>
     <string name="start_date_of_month">Choose the start date of the month</string>
@@ -701,7 +711,7 @@
     <string name="create_budget">Create budget</string>
     <string name="budget_name">Budget name</string>
     <string name="budget_amount_uppercase">Budget amount</string>
-    <string name="confirm_budget_deletion_warning">Are you sure you want to delete the "%1$s" budget?</string>
+    <string name="confirm_budget_deletion_warning">Are you sure you want to delete the \"%1$s\" budget?</string>
     <string name="choose_icon">Select an icon</string>
     <string name="choose_month">Choose month</string>
     <string name="or_custom_range">or custom range</string>
@@ -734,7 +744,7 @@
     <string name="mark_as_interest">Mark as interest</string>
     <string name="recalculate_amount_with_today_exchange_rates">Update the amount using today\'s exchange rates</string>
     <string name="enter_record_amount_uppercase">Enter record amount</string>
-    <string name="record_deletion_warning">Are you sure you want to delete the "%1$s" record?</string>
+    <string name="record_deletion_warning">Are you sure you want to delete the \"%1$s\" record?</string>
     <string name="account_change_warning">"If you attempt to change the account associated with the loan record to one in a different currency, all loan records will be recalculated based on today\'s exchange rates."</string>
     <string name="plan_for">Plan for</string>
     <string name="one_time">One time</string>
@@ -779,7 +789,7 @@
     <string name="create_first_planned_payment">Create your first planned payment</string>
     <string name="create_first_planned_payment_description">Track your recurring transactions, like subscriptions, rent, and paychecks. Stay on top of your finances by being aware of how much you owe or expect to receive.</string>
     <string name="did_you_know">Did you know?</string>
-    <string name="widget_description">Nivy offers a convenient widget that allows you to add transactions with just one tap from your home screen.\n\nNote: If the "Add widget" button isn\’t working, please add it manually from your launcher\’s widgets menu.</string>
+    <string name="widget_description">Nivy offers a convenient widget that allows you to add transactions with just one tap from your home screen.\n\nNote: If the \"Add widget\" button isn\’t working, please add it manually from your launcher\’s widgets menu.</string>
     <string name="add_widget">Add widget</string>
     <string name="expenses_piechart">Expenses pie chart</string>
     <string name="authentication_required">Authentication required</string>
@@ -857,6 +867,7 @@
     <string name="account_next_days_below_today">Below zero today: %1$s %2$s</string>
     <string name="account_next_days_needs_by">Needs %1$s %2$s more by %3$s</string>
     <string name="account_next_days_needs_today">Needs %1$s %2$s more today</string>
+    <string name="account_next_days_falls_to">It falls to %1$s %2$s on %3$s</string>
     <string name="account_next_days_due">%1$s, %2$s %3$s, is due %4$s</string>
     <string name="account_next_days_due_more">%1$s, %2$s %3$s, and %4$d more are due %5$s</string>
     <string name="account_next_days_card">%1$s charges %2$s %3$s %4$s</string>

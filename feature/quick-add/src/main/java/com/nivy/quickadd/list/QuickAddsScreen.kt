@@ -134,7 +134,7 @@ private fun NoQuickAdds() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(48.dp))
-        NivyIcon(icon = R.drawable.ic_plus, tint = Gray)
+        NivyIcon(icon = R.drawable.ic_custom_star_s, tint = Gray)
         Spacer(Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.no_quick_adds),

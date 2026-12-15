@@ -1,13 +1,18 @@
 package com.nivy.search
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,12 +24,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
+import com.nivy.data.model.pickable
+import com.nivy.design.system.colors.Gray
+import com.nivy.navigation.TransactionsScreen
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.component.transaction.transactions
+import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.navigation.NivyMaterial3Preview
@@ -71,11 +80,13 @@ internal fun SearchUi(
             mutableStateOf(selectEndTextFieldValue(uiState.searchQuery))
         }
 
+        val nav = navigation()
         SearchInput(
             searchQueryTextFieldValue = searchQueryTextFieldValue,
-            hint = stringResource(R.string.search_transactions),
+            hint = stringResource(R.string.search_titles_and_notes),
             focus = focusSearch,
             showClearIcon = searchQueryTextFieldValue.text.isNotEmpty(),
+            onBack = { nav.back() },
             onSetSearchQueryTextField = {
                 searchQueryTextFieldValue = it
                 onEvent(SearchEvent.Search(it.text))
@@ -88,7 +99,7 @@ internal fun SearchUi(
         }
 
         Spacer(Modifier.height(16.dp))
-        val emptyStateTitle = stringResource(R.string.no_transactions)
+        val emptyStateTitle = stringResource(R.string.no_matches)
         val emptyStateText = stringResource(
             R.string.no_transactions_for_query,
             uiState.searchQuery
@@ -98,9 +109,11 @@ internal fun SearchUi(
             state = listState
 
         ) {
-            // Nothing until something is typed and searched for: then its results, or that none
-            // were found.
-            if (uiState.searchQuery.isNotBlank()) {
+            // Before anything is typed, the categories and accounts to go to; then the results, or
+            // that none were found.
+            if (uiState.searchQuery.isBlank()) {
+                item { StartingPoints(uiState) }
+            } else {
                 if (uiState.foundAny) {
                     item {
                         Totals(uiState)
@@ -139,6 +152,61 @@ internal fun SearchUi(
             }
         }
     }
+}
+
+// Where to start before anything is typed: the categories, then the accounts that aren't archived,
+// as chips that open their pages, as Search finds neither by its name. Each wraps onto as many lines
+// as it needs, under a grey label.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StartingPoints(uiState: SearchState) {
+    val nav = navigation()
+    val accounts = uiState.accounts.pickable()
+    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        if (uiState.categories.isNotEmpty()) {
+            StartingLabel(stringResource(R.string.search_go_to_category))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                uiState.categories.forEach { category ->
+                    ListItem(
+                        icon = category.icon?.id,
+                        defaultIcon = R.drawable.ic_custom_category_s,
+                        text = category.name.value,
+                        selected = false,
+                    ) { nav.navigateTo(TransactionsScreen(categoryId = category.id.value)) }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+        if (accounts.isNotEmpty()) {
+            StartingLabel(stringResource(R.string.search_go_to_account))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                accounts.forEach { account ->
+                    ListItem(
+                        icon = account.icon?.id,
+                        defaultIcon = R.drawable.ic_custom_account_s,
+                        text = account.name.value,
+                        selected = false,
+                    ) { nav.navigateTo(TransactionsScreen(accountId = account.id.value)) }
+                }
+            }
+        }
+    }
+}
+
+// 8 dp further in than the chips, under their rounded ends.
+@Composable
+private fun StartingLabel(text: String) {
+    Text(
+        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+    )
 }
 
 private val SearchState.foundAny: Boolean

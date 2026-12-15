@@ -239,7 +239,7 @@ private fun LazyItemScope.NoPlannedPaymentsEmptyState() {
         Text(
             text = stringResource(R.string.no_planned_payments),
             style = MaterialTheme.typography.titleLarge.copy(
-                color = Gray,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold
             ),
             textAlign = TextAlign.Center
