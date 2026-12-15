@@ -1,6 +1,7 @@
 package com.nivy.wallet.data.model
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -46,6 +47,7 @@ class MonthNameTest {
     }
 
     @Composable
+    @ReadOnlyComposable
     private fun TimePeriod.name(shortMonth: Boolean = false): String = toDisplayShort(
         startDateOfMonth = 1,
         timeConverter = TestTimeConverter(),
