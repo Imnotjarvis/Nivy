@@ -104,7 +104,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
         Text(
             modifier = Modifier.padding(horizontal = 24.dp),
             text = stringResource(R.string.simulator),
-            style = MaterialTheme.typography.headlineMedium.copy(
+            style = MaterialTheme.typography.headlineSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
             ),

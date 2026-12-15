@@ -50,7 +50,7 @@ internal fun CashewLeftOut(leftOut: List<LeftOut>) {
             text = stringResource(R.string.cashew_left_out),
             style = MaterialTheme.typography.titleLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.ExtraBold,
             ),
         )
         leftOut.forEach { (reason, items) ->

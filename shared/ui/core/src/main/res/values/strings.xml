@@ -405,6 +405,8 @@
     </plurals>
     <!-- TalkBack: "Double tap to show the next one" -->
     <string name="glance_next">show the next one</string>
+    <!-- TalkBack, for the dots beside the glance: which of the facts shows, "2 of 3" -->
+    <string name="glance_place">%1$d of %2$d</string>
     <!-- The net worth screen's month in detail -->
     <string name="month_since">%1$s %2$s since %3$s</string>
     <string name="month_this_month">This month</string>

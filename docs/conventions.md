@@ -99,6 +99,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.
+- **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
+  title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
+  balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
+  24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
+  Home's glance is 12 sp, label and amount alike: a long name wraps and an amount too wide breaks
+  before its code, rather than either being cut or shrinking.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue. Never in an account's or category's color,

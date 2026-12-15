@@ -78,9 +78,9 @@ internal fun ImportResultUI(
             Text(
                 modifier = Modifier.padding(horizontal = 32.dp),
                 text = if (importSuccess) stringResource(R.string.success) else stringResource(R.string.failure),
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     color = if (importSuccess) MaterialTheme.colorScheme.onSurface else Palette.Red,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.ExtraBold
                 )
             )
             result.error?.let { error ->
@@ -187,7 +187,7 @@ private fun SuccessSectionUI(
             text = stringResource(R.string.imported),
             style = MaterialTheme.typography.titleLarge.copy(
                 color = Green,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.ExtraBold
             )
         )
 
@@ -253,7 +253,7 @@ private fun FailedSectionUI(
             text = stringResource(R.string.failed),
             style = MaterialTheme.typography.titleLarge.copy(
                 color = Palette.Red,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.ExtraBold
             )
         )
 

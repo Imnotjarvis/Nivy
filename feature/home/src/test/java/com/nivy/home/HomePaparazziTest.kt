@@ -70,8 +70,9 @@ class HomePaparazziTest(
         }
     }
 
-    // The header's glance, a fact a row: overdue, spent today, then the next payment as an
-    // expense, an income, one with a name too long to show whole, and an income while income is
+    // The header's glance, a fact a row: overdue, spent today, and spent today as the only fact,
+    // without dots; then the next payment as an expense, an income, one with a name too long for a
+    // line, one with the widest amount before amounts are shortened, and an income while income is
     // hidden; last, the list scrolled, where the glance stays and the month takes the corner.
     @OptIn(ExperimentalAnimationApi::class)
     @Test
@@ -161,6 +162,7 @@ class HomePaparazziTest(
         val GlanceRows = listOf(
             GlanceRow(Today, GlanceFact.Overdue),
             GlanceRow(Today, GlanceFact.SpentToday),
+            GlanceRow(Today.copy(overdue = 0, nextPayment = null), GlanceFact.SpentToday),
             GlanceRow(Today, GlanceFact.NextPayment),
             GlanceRow(Salary, GlanceFact.NextPayment),
             GlanceRow(
@@ -171,6 +173,18 @@ class HomePaparazziTest(
                         amount = 1_250.0,
                         currency = "EUR",
                         daysLeft = 0,
+                    ),
+                ),
+                GlanceFact.NextPayment,
+            ),
+            GlanceRow(
+                Today.copy(
+                    nextPayment = NextPayment(
+                        name = "New car",
+                        type = TransactionType.EXPENSE,
+                        amount = 99_999.99,
+                        currency = "EUR",
+                        daysLeft = 12,
                     ),
                 ),
                 GlanceFact.NextPayment,

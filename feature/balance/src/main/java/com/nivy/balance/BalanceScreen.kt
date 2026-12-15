@@ -300,7 +300,7 @@ private fun ColumnScope.BalanceAfterPlannedPayments(
             currency = currency,
             balance = balanceAfterPlannedPayments,
 
-            balanceFontSize = 30.sp,
+            balanceFontSize = 24.sp,
 
         )
 

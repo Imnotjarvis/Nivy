@@ -64,7 +64,7 @@ fun ColumnScope.NivyTitleTextField(
             Text(
                 modifier = Modifier,
                 text = hint!!,
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Black,
                     textAlign = TextAlign.Start
@@ -79,7 +79,7 @@ fun ColumnScope.NivyTitleTextField(
                 .testTag("input_field"),
             value = value,
             onValueChange = onValueChanged,
-            textStyle = MaterialTheme.typography.headlineMedium.copy(
+            textStyle = MaterialTheme.typography.headlineSmall.copy(
                 color = textColor,
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Start

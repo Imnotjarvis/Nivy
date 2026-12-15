@@ -41,9 +41,9 @@ internal fun ImportProcessing(
 
         Text(
             text = stringResource(R.string.please_wait),
-            style = MaterialTheme.typography.headlineMedium.copy(
+            style = MaterialTheme.typography.headlineSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Black
+                fontWeight = FontWeight.ExtraBold
             )
         )
 
