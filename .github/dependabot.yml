@@ -22,6 +22,11 @@ updates:
       # regression its release notes own (google/ksp#3286). The next KSP comes as usual.
       - dependency-name: 'com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin'
         versions: ['2.3.13']
+      # CodeQL can't read Kotlin 2.5 yet (it reads versions below 2.4.30), and its Kotlin analysis
+      # fails on every pull request that changes code once the build uses 2.5. Kotlin stays on 2.4
+      # until a CodeQL release supports 2.5; then remove this and the note in libs.versions.toml.
+      - dependency-name: 'org.jetbrains.kotlin:*'
+        versions: ['>= 2.5.0']
 
   - package-ecosystem: github-actions
     directory: /
