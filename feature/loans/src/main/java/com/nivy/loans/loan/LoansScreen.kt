@@ -141,10 +141,18 @@ internal fun BoxWithConstraintsScope.UI(
         if (loans.isEmpty()) {
             Spacer(Modifier.weight(1f))
 
+            // An empty tab says what isn't there: no loans at all, none paid back yet, or none
+            // still open.
+            val (title, text) = when {
+                state.pendingLoans.isEmpty() && state.completedLoans.isEmpty() ->
+                    R.string.no_loans to R.string.no_loans_description
+                tab.shown == LoanTab.COMPLETED -> R.string.no_completed_loans to R.string.no_completed_loans_description
+                else -> R.string.all_loans_paid_back to R.string.all_loans_paid_back_description
+            }
             EmptyState(
                 icon = R.drawable.ic_custom_loan_l,
-                title = stringResource(R.string.no_loans),
-                text = stringResource(R.string.no_loans_description),
+                title = stringResource(title),
+                text = stringResource(text),
                 modifier = tab.modifier,
             )
 

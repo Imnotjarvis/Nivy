@@ -6,11 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -142,6 +140,7 @@ private fun SearchButton(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .height(SearchBarHeight)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, Gray, PillShape)
@@ -150,30 +149,30 @@ private fun SearchButton(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(12.dp))
-
-        NivyIcon(icon = R.drawable.ic_search)
-
-        Spacer(Modifier.width(12.dp))
+        // Laid out as Search's own field, its hint in the same grey, so only the lens changes, to
+        // the back arrow, once Search opens.
+        NivyIcon(icon = R.drawable.ic_search, modifier = Modifier.weight(1f))
 
         Text(
-            modifier = Modifier.padding(
-                vertical = 12.dp,
-            ),
-            text = stringResource(R.string.search_transactions),
+            modifier = Modifier
+                .weight(5f)
+                .padding(vertical = 12.dp),
+            text = stringResource(R.string.search_titles_and_notes),
+            maxLines = 1,
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold
             )
         )
-
-        Spacer(Modifier.width(16.dp))
     }
 }
 
 // The bar, 48 dp, with 8 dp above it, 24 dp under the header's 16, and 24 dp below it: as far
 // from the balance as the balance is from the income and expense cards.
 private val SearchSlotHeight = 80.dp
+
+// As tall as Search's field.
+private val SearchBarHeight = 48.dp
 
 // Let go faster than this and the bar settles the way the finger was going: Material's threshold
 // for swipeable sheets, per second.

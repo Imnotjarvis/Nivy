@@ -88,6 +88,10 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
   choice or a state.
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint.
+- **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line
+  each on what goes there and how to add it, naming the button as it looks ("the + button", "the
+  buttons above"), never one that isn't on screen. A list that's empty only for now, as a tab
+  with its items on the other, says so ("No completed loans"), never that there are none.
 
 ### Text in panels
 

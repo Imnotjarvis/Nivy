@@ -318,8 +318,10 @@ internal fun whereItWent(split: MonthSplit): List<SpendRow> {
 /**
  * The sheet's bar of the salary as the draft splits it: each bucket's [parts], in order, out of
  * the [whole], the salary or all the parts when they take more. [savedEnd] is where the saved set
- * aside ends on it, from 0 to 1. What the spending money left comes to [aDay] over the [daysLeft],
- * none from the month's last day; and while the draft changes it, what it [wasADay].
+ * aside ends on it, from 0 to 1, and [salaryEnd] where the salary does. What the spending money
+ * left comes to [aDay] over the [daysLeft], none from the month's last day; and while the draft
+ * changes it, what it [wasADay]. Once more is spent than the spending money leaves, how far
+ * [belowZero] it goes, and whether that's the draft's, [edited], rather than as saved.
  */
 internal data class SplitBarFigures(
     val parts: Map<Bucket, Double>,
@@ -328,6 +330,9 @@ internal data class SplitBarFigures(
     val aDay: Double?,
     val wasADay: Double?,
     val daysLeft: Int,
+    val salaryEnd: Double = 1.0,
+    val belowZero: Double? = null,
+    val edited: Boolean = false,
 )
 
 /**
@@ -345,7 +350,8 @@ internal fun splitBar(split: MonthSplit, draft: BucketsDraft): SplitBarFigures? 
         Bucket.SpendingMoney to draft.free(bills, investments).coerceAtLeast(0.0),
     )
     val whole = maxOf(draft.monthSalary, parts.values.sum())
-    val aDay = split.copy(salary = draft.monthSalary, setAside = draft.setAside).leftADay
+    val drafted = split.copy(salary = draft.monthSalary, setAside = draft.setAside)
+    val aDay = drafted.leftADay
     val was = split.leftADay
     return SplitBarFigures(
         parts = parts,
@@ -354,6 +360,9 @@ internal fun splitBar(split: MonthSplit, draft: BucketsDraft): SplitBarFigures? 
         aDay = aDay,
         wasADay = was.takeIf { aDay != null && was != null && abs(was - aDay) >= HalfCent },
         daysLeft = split.daysLeft,
+        salaryEnd = draft.monthSalary / whole,
+        belowZero = (-drafted.left).takeIf { it >= HalfCent },
+        edited = abs(drafted.left - split.left) >= HalfCent,
     )
 }
 

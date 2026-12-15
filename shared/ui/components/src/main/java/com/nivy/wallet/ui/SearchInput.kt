@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -14,6 +15,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -37,6 +40,9 @@ fun SearchInput(
     showClearIcon: Boolean = true,
     // What the keyboard's Done does once it closes the keyboard.
     onSubmit: () -> Unit = {},
+    // Given, a back arrow takes the lens's place, as on a page that is only for searching; it's
+    // as tall as the field, 48 dp, and as wide as the lens's place.
+    onBack: (() -> Unit)? = null,
     onSetSearchQueryTextField: (TextFieldValue) -> Unit
 ) {
     Row(
@@ -48,7 +54,19 @@ fun SearchInput(
             .border(1.dp, Gray, PillShape),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        NivyIcon(icon = R.drawable.ic_search, modifier = Modifier.weight(1f))
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(BackHeight)
+                    .clickable(role = Role.Button, onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                NivyIcon(icon = R.drawable.ic_back, contentDescription = stringResource(R.string.back))
+            }
+        } else {
+            NivyIcon(icon = R.drawable.ic_search, modifier = Modifier.weight(1f))
+        }
 
         val searchFocus = remember { FocusRequester() }
         val view = LocalView.current
@@ -100,3 +118,6 @@ fun SearchInput(
 
 // The clear icon's width, with the room on its sides to tap it.
 private val ClearIconWidth = 48.dp
+
+// The back arrow's height, which the field takes: a touch target's.
+private val BackHeight = 48.dp
