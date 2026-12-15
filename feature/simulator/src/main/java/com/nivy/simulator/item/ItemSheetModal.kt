@@ -2,12 +2,14 @@ package com.nivy.simulator.item
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -18,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -224,18 +228,30 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
                 worked = true,
             )
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
+        // A link, underlined so it reads as one in every theme, minimal colors too, and 48 dp tall
+        // to tap.
+        Box(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clip(MaterialTheme.shapes.small)
-                .clickable { change(if (payment == null) draft.typingPayment() else draft.typingRate()) }
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .clickable(role = Role.Button) {
+                    change(if (payment == null) draft.typingPayment() else draft.typingRate())
+                }
+                .padding(horizontal = 8.dp)
                 .testTag("simulator_rate_or_payment"),
-            text = stringResource(
-                if (payment == null) R.string.simulator_type_payment else R.string.simulator_type_rate
-            ),
-            style = MaterialTheme.typography.labelSmall.copy(color = Nivy, fontWeight = FontWeight.Bold),
-        )
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = stringResource(
+                    if (payment == null) R.string.simulator_type_payment else R.string.simulator_type_rate
+                ),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    color = Nivy,
+                    fontWeight = FontWeight.Bold,
+                    textDecoration = TextDecoration.Underline,
+                ),
+            )
+        }
     }
     Spacer(Modifier.height(12.dp))
     Fields {

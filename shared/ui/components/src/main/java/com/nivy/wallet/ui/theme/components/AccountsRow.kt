@@ -3,6 +3,7 @@ package com.nivy.wallet.ui.theme.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,9 +32,12 @@ import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
-/** The accounts to pick one from, in a row that scrolls to the picked one, with Add account last. */
+/**
+ * The accounts to pick one from, with Add account last, in a row that brings the picked one into
+ * view: 24 dp in, where the first one starts, unless it's in full view already.
+ */
 @Composable
 @Suppress("ParameterNaming")
 fun AccountsRow(
@@ -46,27 +51,24 @@ fun AccountsRow(
     val lazyState = rememberLazyListState()
 
     LaunchedEffect(accounts, selectedAccount) {
-        if (selectedAccount != null) {
-            val selectedIndex = accounts.indexOf(selectedAccount)
-            if (selectedIndex != -1) {
-                launch {
-                    lazyState.scrollToItem(
-                        index = selectedIndex, // +1 because Spacer width 24.dp
-                    )
-                }
-            }
-        }
+        val selectedIndex = accounts.indexOf(selectedAccount)
+        if (selectedIndex == -1) return@LaunchedEffect
+        // Once the row is laid out, the chosen account stays where it is if it's in full view, and
+        // otherwise comes to rest at the row's 24 dp margin, the one before it peeking out.
+        val layout = snapshotFlow { lazyState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
+        val shown = layout.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        val inFullView = shown != null &&
+            shown.offset >= layout.viewportStartOffset &&
+            shown.offset + shown.size <= layout.viewportEndOffset
+        if (!inFullView) lazyState.scrollToItem(selectedIndex)
     }
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        state = lazyState
+        state = lazyState,
+        contentPadding = PaddingValues(horizontal = 24.dp),
     ) {
-        item {
-            Spacer(Modifier.width(24.dp))
-        }
-
         itemsIndexed(accounts, key = { _, account -> account.id.value }) { _, account ->
             Account(
                 account = account,
@@ -82,10 +84,6 @@ fun AccountsRow(
             AddAccount {
                 onAddNewAccount()
             }
-        }
-
-        item {
-            Spacer(Modifier.width(24.dp))
         }
     }
 }

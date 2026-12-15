@@ -5,6 +5,8 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -39,7 +41,6 @@ import com.nivy.wallet.ui.theme.components.BottomBarMenuLineInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -211,7 +212,6 @@ private fun QuickAdds(
     onEditQuickAdd: (QuickAdd) -> Unit,
     onEdit: () -> Unit,
 ) {
-    Spacer(Modifier.height(8.dp))
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = BottomBarMenuLineInset),
         verticalAlignment = Alignment.CenterVertically,
@@ -221,15 +221,20 @@ private fun QuickAdds(
             text = stringResource(R.string.quick_add),
             style = MaterialTheme.typography.labelLarge.copy(color = Gray),
         )
-        // Taller than its text, to be easy to tap.
-        Text(
+        // 48 dp tall to tap, as the tiles under it would take a tap any nearer to them.
+        Box(
             modifier = Modifier
+                .heightIn(min = 48.dp)
                 .clip(PillShape)
                 .clickable(onClick = onEdit, role = Role.Button)
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-            text = stringResource(R.string.edit),
-            style = MaterialTheme.typography.labelLarge.copy(color = Nivy),
-        )
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.edit),
+                style = MaterialTheme.typography.labelLarge.copy(color = Nivy),
+            )
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(QuickAddGap)) {
         quickAdds.chunked(QuickAddsPerRow).forEach { row ->

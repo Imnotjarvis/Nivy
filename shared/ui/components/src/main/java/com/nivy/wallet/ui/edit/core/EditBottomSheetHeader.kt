@@ -22,6 +22,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -295,9 +299,11 @@ internal fun Amount(
         }
 
         Column {
-            // The amount, or what stands in for it, opens the amount panel.
+            // The amount, or what stands in for it, opens the amount panel: underlined, so it shows
+            // it can be tapped, and its ripple kept to the figure.
             val amountModifier = Modifier
-                .clickableNoIndication(rememberInteractionSource()) { onShowAmountModal() }
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button) { onShowAmountModal() }
                 .testTag("edit_amount_balance_row")
             if (emptyAmount != null && amount == 0.0) {
                 Text(
@@ -307,6 +313,7 @@ internal fun Amount(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = balanceFontSize.sp,
+                        textDecoration = TextDecoration.Underline,
                     ),
                 )
             } else {
@@ -316,7 +323,7 @@ internal fun Amount(
                     balance = amount,
 
                     balanceFontSize = balanceFontSize.sp,
-
+                    textDecoration = TextDecoration.Underline,
                 )
             }
             if (showConvertedAmountText != null) {

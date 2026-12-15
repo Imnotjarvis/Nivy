@@ -1256,6 +1256,7 @@
 
     <!-- Content descriptions for icon-only controls, read by screen readers. -->
     <string name="back">Back</string>
+    <string name="clear_search">Clear search</string>
     <string name="close">Close</string>
     <string name="dismiss">Dismiss</string>
     <string name="duplicate">Duplicate</string>
