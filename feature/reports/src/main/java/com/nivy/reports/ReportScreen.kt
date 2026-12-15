@@ -99,10 +99,11 @@ internal fun BoxWithConstraintsScope.UI(
                 },
             contentAlignment = Alignment.Center
         ) {
+            // In the text's color: orange means what's upcoming.
             Text(
                 text = stringResource(R.string.generating_report),
                 style = MaterialTheme.typography.titleLarge.copy(
-                    color = Orange,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold
                 )
             )

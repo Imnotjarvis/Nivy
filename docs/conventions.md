@@ -93,9 +93,18 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.
-- **Money's colors:** an amount is in the text's color, or green for money in and red for money
-  out; never in an account's or category's color, nor in the accent, which means an action, a
-  choice or a state.
+- **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
+  when it's money out; green is only for money in, orange only for what's upcoming, red only for
+  what's over a limit or below zero, short or overdue. Never in an account's or category's color,
+  nor in the accent, which means an action, a choice or a state. A chart's marks for money out are
+  in the text's color too. A finding is in the text's color; an adverse one is red, with words that
+  say so. A level, like the simulator's pressure, is a word in the text's color, never a traffic
+  light, and progress, like a loan paid back, is in the accent at every level.
+- **Buckets:** Budgets' four buckets are shades of the palette's accent (`BucketShade`), each 3:1 or
+  more against the panel. Spending money is the accent and Bills the shade farthest from it in
+  lightness, so fixed and flexible spending on Balance and Trends, which take Bills' and Spending
+  money's shades, differ by lightness; Set aside, the lighter, and Investments, the darker, go
+  between them or beyond. In minimal colors they keep their grays.
 - **Marks:** a chart's essential marks (lines, bars, points, limits and their keys) are drawn at
   full strength, 3:1 at least against the panel in light, dark and minimal colors. What isn't final
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted

@@ -90,10 +90,12 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
             style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Bold),
         )
         Spacer(Modifier.height(4.dp))
+        // The level in words, in the text's color at every level: green, orange and red mean money
+        // in, what's upcoming and what's over.
         Text(
             text = pressureName(most.pressure),
             style = MaterialTheme.typography.displaySmall.copy(
-                color = pressureColor(most.pressure),
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold,
             ),
         )

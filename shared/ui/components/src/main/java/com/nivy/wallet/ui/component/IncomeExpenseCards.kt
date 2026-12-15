@@ -90,7 +90,8 @@ fun IncomeExpensesCards(
             title = stringResource(R.string.expenses_uppercase),
             currencyCode = currency,
             amount = expenses.format(currency),
-            amountTone = Tone.Down,
+            // Money out, in the card's text color.
+            amountTone = null,
             count = expenseCount.toString(),
             countLabel = pluralStringResource(R.plurals.transactions, expenseCount),
             addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
@@ -161,7 +162,7 @@ fun InvestmentCards(
     }
 }
 
-/** Money in or gained, drawn green; money out or lost, red. */
+/** Money in or gained, drawn green; lost, below zero, red. */
 private enum class Tone { Up, Down }
 
 private const val NoValue = "–"
@@ -213,7 +214,7 @@ private fun RowScope.HeaderCard(
             )
         )
 
-        // Green and red as on Home's cards, also in minimal colors.
+        // Green for money in or a gain, red for a loss, below zero, also in minimal colors.
         fun Tone?.color() = when (this) {
             Tone.Up -> incomeGreen(backgroundColor)
             Tone.Down -> expenseRed(backgroundColor)

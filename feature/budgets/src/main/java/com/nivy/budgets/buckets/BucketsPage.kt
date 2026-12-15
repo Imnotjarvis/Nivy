@@ -34,12 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Blue
+import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.toComposeColor
@@ -132,18 +129,19 @@ internal fun SetUpBucketsPanel(onSetUp: () -> Unit) {
 }
 
 /**
- * A bucket's color, the same wherever it's drawn; in minimal colors a grey of its own, four of
- * them, as a range's bars stack all four: the spending money the theme's text color, as a hue is.
+ * A bucket's color, the same wherever it's drawn: a shade of the accent ([BucketShade]); in minimal
+ * colors a gray of its own, four of them, as a range's bars stack all four: the spending money the
+ * theme's text color, as a hue is.
  */
 internal fun bucketColor(bucket: Bucket): Color = if (ColorMode.minimal) {
     (if (ColorMode.dark) BucketTonesDark else BucketTonesLight)[bucket.ordinal]
 } else {
     when (bucket) {
-        Bucket.Bills -> Blue
-        Bucket.Investments -> Orange
-        Bucket.SetAside -> Green
-        Bucket.SpendingMoney -> Nivy
-    }
+        Bucket.Bills -> BucketShade.Bills
+        Bucket.Investments -> BucketShade.Investments
+        Bucket.SetAside -> BucketShade.SetAside
+        Bucket.SpendingMoney -> BucketShade.SpendingMoney
+    }.tone
 }
 
 @Composable
@@ -384,7 +382,6 @@ private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines
 
 @Composable
 private fun BillsDuePanel(split: MonthSplit, currency: String) {
-    val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     ChartPanel(
         title = stringResource(R.string.buckets_bills_due),
         legend = { LegendText(amountAndCode(split.bills.stillDue, currency)) },
@@ -394,8 +391,8 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
                 lead = dayLabel(bill.day),
                 title = bill.title ?: stringResource(R.string.buckets_planned_payment),
                 note = bill.account,
+                // Money out, in the text's color, its minus sign kept.
                 value = "-${amountAndCode(bill.amount, currency)}",
-                valueColor = red,
             )
         }
     }

@@ -14,7 +14,7 @@ import kotlin.math.pow
 private const val DarkLuminance = 0.5
 
 // The WCAG contrast ratio adds this to both luminances.
-private const val ContrastOffset = 0.05f
+private const val ContrastOffset = 0.05
 
 // A color whose channels differ by less than this is a grey: also the near-neutral Black (#111114).
 private const val GreyTolerance = 0.02f
@@ -232,10 +232,14 @@ fun Color.onTint(tint: Color): Color {
     return shade
 }
 
-private fun contrastOf(a: Color, b: Color): Float {
-    val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()
-    return (light + ContrastOffset) / (dark + ContrastOffset)
-}
+private fun contrastOf(a: Color, b: Color): Double = contrastOf(a.luminance().toDouble(), b.luminance().toDouble())
+
+/**
+ * The WCAG contrast ratio of two colors whose relative luminances are [a] and [b]: the lighter's
+ * over the darker's, each plus 0.05, from 1:1 for two alike to 21:1 for black and white.
+ */
+internal fun contrastOf(a: Double, b: Double): Double =
+    (maxOf(a, b) + ContrastOffset) / (minOf(a, b) + ContrastOffset)
 
 // A saved color keeps this much of its saturation.
 private const val ItemSaturation = 0.6f
@@ -258,7 +262,7 @@ private val FullShares = Shares(tint = 1f, darkHeader = 1f)
 
 // The text on a tint is looked for in steps a twentieth of the way to black or white.
 private const val TintStep = 0.05f
-private const val TintTextContrast = 4.5f
+private const val TintTextContrast = 4.5
 
 /**
  * The grey as light as this color, its luminance kept: the color in black and white, at the same

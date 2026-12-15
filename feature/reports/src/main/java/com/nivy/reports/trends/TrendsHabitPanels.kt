@@ -18,7 +18,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.EveningPart
@@ -175,9 +174,9 @@ internal fun WhenPanel(cells: List<List<Double>>, currency: String) {
 
 @Composable
 internal fun CalendarPanel(calendar: SpendingCalendar, currency: String) {
-    val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+    // Money out, in gray: the day that cost the most is outlined in the text's color.
     val shades = listOf(MaterialTheme.colorScheme.surface) +
-        (1..CalendarShades).map { red.copy(alpha = shadeAlpha(it)) }
+        (1..CalendarShades).map { Gray.copy(alpha = shadeAlpha(it)) }
     val weeks = (calendar.amounts.size + DaysInWeek - 1) / DaysInWeek
     ChartPanel(
         title = stringResource(R.string.trends_spending_calendar),

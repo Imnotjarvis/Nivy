@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.zIndex
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.ui.R
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
 import com.nivy.design.system.colors.Nivy
@@ -145,8 +144,8 @@ internal fun BoxWithConstraintsScope.BottomBar(
                 }
             },
         ) {
-            // Income's green and expenses' red, as their amounts are, whatever the palette; the text
-            // color in minimal colors.
+            // Income's green, whatever the palette, and expenses in the text's color, as their
+            // amounts are and as the type dialog fills them; both the text color in minimal colors.
             BottomBarMenuButton(
                 icon = R.drawable.ic_income,
                 name = stringResource(R.string.income),
@@ -156,7 +155,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
             BottomBarMenuButton(
                 icon = R.drawable.ic_expense,
                 name = stringResource(R.string.expense),
-                color = expenseRed(MaterialTheme.colorScheme.surface).shown(),
+                color = MaterialTheme.colorScheme.onSurface,
                 onClick = onAddExpense
             )
             BottomBarMenuButton(

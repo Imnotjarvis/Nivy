@@ -86,7 +86,7 @@ internal fun ValueEntryRow(
                 )
             )
             formatGainPercent(gain, entry.invested)?.let {
-                // Green and red as on Home's cards, also in minimal colors.
+                // Green for a gain, red for a loss, below zero, also in minimal colors.
                 val panel = MaterialTheme.colorScheme.surfaceVariant
                 Text(
                     text = it,

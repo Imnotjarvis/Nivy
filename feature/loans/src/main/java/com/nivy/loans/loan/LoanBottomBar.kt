@@ -12,7 +12,6 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Blue
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Green
 import com.nivy.wallet.ui.theme.components.TabsBottomBar
 import com.nivy.wallet.ui.theme.components.BottomBarTab
 import com.nivy.wallet.ui.theme.components.BottomBarFab
@@ -23,7 +22,7 @@ internal fun BoxWithConstraintsScope.LoanBottomBar(
     selectTab: (LoanTab) -> Unit,
     onAdd: () -> Unit
 ) {
-    // The main screen's bar: its purple and green, the + button at its end; the tabs named.
+    // The main screen's bar: the selected tab in the accent, the + at its end; the tabs named.
     TabsBottomBar(
         tabs = {
             BottomBarTab(
@@ -38,7 +37,8 @@ internal fun BoxWithConstraintsScope.LoanBottomBar(
                 icon = R.drawable.ic_custom_loan_s,
                 name = stringResource(R.string.completed),
                 selected = tab == LoanTab.COMPLETED,
-                selectedColor = Green
+                // A selected tab is a state, in the accent: green means money in.
+                selectedColor = Nivy
             ) {
                 selectTab(LoanTab.COMPLETED)
             }

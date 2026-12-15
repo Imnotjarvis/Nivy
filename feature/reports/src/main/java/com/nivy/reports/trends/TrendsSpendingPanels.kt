@@ -20,12 +20,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Blue
+import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.expenseRed
-import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Shift
@@ -70,7 +67,6 @@ internal fun CategoriesPanel(
 
 @Composable
 internal fun ChangesPanel(changes: List<CategoryShift>, currency: String) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
         title = stringResource(R.string.trends_biggest_changes),
         legend = { LegendText(stringResource(R.string.trends_last_three_months)) },
@@ -91,11 +87,10 @@ internal fun ChangesPanel(changes: List<CategoryShift>, currency: String) {
                     abs(change) < SameChange -> stringResource(R.string.month_same)
                     else -> signedPercent(change)
                 },
-                // Spending more is red, less is green.
+                // Spending more or less is a finding, in the text's color: not over anything.
                 trailingColor = when {
                     change == null || abs(change) < SameChange -> Gray
-                    change > 0 -> expenseRed(panel)
-                    else -> incomeGreen(panel)
+                    else -> MaterialTheme.colorScheme.onSurface
                 },
             )
         }
@@ -108,7 +103,6 @@ internal fun ChangesPanel(changes: List<CategoryShift>, currency: String) {
  */
 @Composable
 internal fun ShiftsPanel(shifts: List<HabitShift>, currency: String) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
         modifier = Modifier.testTag("trends_habit_shifts"),
         title = stringResource(R.string.trends_habit_shifts),
@@ -140,8 +134,8 @@ internal fun ShiftsPanel(shifts: List<HabitShift>, currency: String) {
                     },
                     value = "${approxAmount(shift.after)} $currency",
                     trailing = signedPercent((shift.after - shift.before) / shift.before),
-                    // Spending more is red, less is green.
-                    trailingColor = if (up) expenseRed(panel) else incomeGreen(panel),
+                    // Up or down, a finding in the text's color.
+                    trailingColor = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(8.dp))
                 ShiftChart(item.values, shift, color)
@@ -209,9 +203,10 @@ internal fun FixedFlexiblePanel(
     phrase: String,
     onSelect: (Int) -> Unit,
 ) {
-    // Not accounts nor categories: in minimal colors, greys by their place.
-    val fixedColor = if (ColorMode.minimal) minimalTone(0) else Nivy
-    val flexibleColor = if (ColorMode.minimal) minimalTone(1) else Blue
+    // Not accounts nor categories: in minimal colors, grays by their place. Otherwise as Budgets
+    // has them: fixed is Bills' shade of the accent, flexible Spending money's.
+    val fixedColor = if (ColorMode.minimal) minimalTone(0) else BucketShade.Bills.tone
+    val flexibleColor = if (ColorMode.minimal) minimalTone(1) else BucketShade.SpendingMoney.tone
     ChartPanel(
         title = stringResource(R.string.month_fixed_and_flexible),
         legend = {

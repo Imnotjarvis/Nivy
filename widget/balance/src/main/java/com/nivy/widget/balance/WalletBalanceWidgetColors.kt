@@ -15,7 +15,6 @@ import com.nivy.design.system.colors.MediumWhite
 import com.nivy.design.system.colors.TrueBlack
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.colors
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.gray
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.wallpaperColors
@@ -42,8 +41,8 @@ internal data class WidgetColors(val day: WidgetTones, val night: WidgetTones)
 /**
  * The widget's colors in the app's [theme], from its [palette]'s accent, as the app's screens draw
  * them: AUTO follows the phone's light or dark, as the app does; AMOLED dark is the dark theme on
- * true black. In [minimal] colors the accent is the text's color, while income's green and
- * expenses' red keep theirs, as on Home.
+ * true black. In [minimal] colors the accent is the text's color, while income's green keeps its
+ * own, as on Home; expenses are in the text's color everywhere.
  */
 internal fun widgetColors(theme: Theme, palette: AppColors, minimal: Boolean): WidgetColors {
     fun tones(dark: Boolean, trueBlack: Boolean = false): WidgetTones {
@@ -60,7 +59,8 @@ internal fun widgetColors(theme: Theme, palette: AppColors, minimal: Boolean): W
             // The cards' grey, on true black too.
             button = if (dark) CardDark else MediumWhite,
             income = incomeGreen(surface),
-            expense = expenseRed(surface),
+            // Money out, in the text's color, as the app's amounts and expense icons are.
+            expense = text,
             accent = when {
                 minimal -> text
                 dark -> palette.accent.dark

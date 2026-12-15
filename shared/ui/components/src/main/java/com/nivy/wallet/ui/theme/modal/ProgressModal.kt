@@ -13,7 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Red
+import com.nivy.design.system.colors.Nivy
 import java.util.UUID
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +37,9 @@ fun BoxWithConstraintsScope.ProgressModal(
         Text(
             modifier = Modifier.padding(horizontal = 24.dp),
             text = title,
+            // A wait, in the text's color: red means over or below zero.
             style = MaterialTheme.typography.titleLarge.copy(
-                color = Red,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold
             )
         )
@@ -64,7 +65,8 @@ fun BoxWithConstraintsScope.ProgressModal(
                 .clip(
                     PillShape
                 ),
-            color = MaterialTheme.colorScheme.tertiary
+            // Progress, a state, in the accent: the theme's tertiary is the upcoming orange.
+            color = Nivy
         )
 
         Spacer(Modifier.height(48.dp))

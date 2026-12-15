@@ -22,7 +22,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.asMark
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
@@ -249,7 +248,7 @@ internal fun IncomeExpensesPanel(
         legend = {
             LegendDot(color = incomeGreen(panel), label = stringResource(R.string.income))
             Spacer(Modifier.width(12.dp))
-            LegendDot(color = expenseRed(panel), label = stringResource(R.string.expenses))
+            LegendDot(color = MaterialTheme.colorScheme.onSurface, label = stringResource(R.string.expenses))
         },
     ) {
         PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect)
@@ -265,13 +264,14 @@ internal fun IncomeExpensesPanel(
             moneyIn = stringResource(R.string.trends_amount_in, chosen.income.format(currency), currency),
             moneyOut = stringResource(R.string.trends_amount_out, chosen.expense.format(currency), currency),
             inColor = incomeGreen(panel),
-            outColor = expenseRed(panel),
+            // Money out in the text's color, as amounts are.
+            outColor = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
-// A month's money in and out side by side, each in its bars' color; under each other where the
-// two don't fit a row.
+// A month's money in and out side by side, in green and in the text's color; under each other
+// where the two don't fit a row.
 @Composable
 private fun InAndOut(moneyIn: String, moneyOut: String, inColor: Color, outColor: Color) {
     FlowRow(

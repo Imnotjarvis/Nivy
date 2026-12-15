@@ -4,10 +4,8 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.design.system.colors.GreenLight
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.Red
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.PieChartStatisticScreen
@@ -90,7 +88,8 @@ class CustomerJourneyCardsProvider @Inject constructor(
       description = R.string.widget_description,
       cta = R.string.add_widget,
       ctaIcon = R.drawable.ic_custom_atom_s,
-      background = GreenLight,
+      // A tip, an action, in the accent: green means money in.
+      background = Nivy,
       hasDismiss = true,
       onAction = { _, _, nivyActivity ->
         nivyActivity.pinWidget(AddTransactionWidgetCompact::class.java)
@@ -106,7 +105,8 @@ class CustomerJourneyCardsProvider @Inject constructor(
       description = R.string.you_can_see_a_piechart,
       cta = R.string.expenses_piechart,
       ctaIcon = R.drawable.ic_custom_bills_s,
-      background = Red,
+      // A tip, an action, in the accent: red means over or below zero.
+      background = Nivy,
       hasDismiss = true,
       onAction = { navigation, _, _ ->
         navigation.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE))

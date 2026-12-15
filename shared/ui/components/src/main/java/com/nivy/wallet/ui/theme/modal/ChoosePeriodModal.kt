@@ -46,7 +46,6 @@ import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.ui.time.LocalTimeConverter
@@ -408,8 +407,9 @@ private fun IntervalFromToDate(
                     R.string.to
                 )
             },
+            // In the text's color, set or not: the date beside it says it's set.
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = if (dateTime != null) Green else MaterialTheme.colorScheme.onSurface,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.ExtraBold
             )
         )

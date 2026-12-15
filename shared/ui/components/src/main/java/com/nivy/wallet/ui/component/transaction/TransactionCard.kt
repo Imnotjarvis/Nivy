@@ -295,10 +295,11 @@ fun TypeAmountCurrency(
                     }
 
                     else -> {
-                        // Normal Expense
+                        // Normal Expense: money out, in the text's color, its icon on a neutral
+                        // gray; red means over or below zero.
                         AmountTypeStyle(
                             icon = R.drawable.ic_expense,
-                            color = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -338,7 +339,8 @@ fun TypeAmountCurrency(
 
 /**
  * The sign before a transaction's amount: "+" for income, "-" for expenses, none for transfers.
- * With the green and red, and the in and out icons, it tells them apart also without color.
+ * With the in and out icons, it tells them apart where color doesn't: money out is in the text's
+ * color, as a transfer is.
  */
 fun amountPrefix(type: TransactionType): String = when (type) {
     TransactionType.INCOME -> "+"

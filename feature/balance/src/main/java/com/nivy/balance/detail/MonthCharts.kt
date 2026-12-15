@@ -25,10 +25,10 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartLabel
@@ -178,7 +178,9 @@ private fun crowds(label: ChartLabel, other: ChartLabel, room: LabelRoom): Boole
  */
 @Composable
 internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) {
-    val spent = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+    // Money out, in the text's color: red means over or below zero. In minimal colors the planned
+    // days' dots are already the text's color, so the bars are gray there.
+    val spent = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface
     val highlight = MaterialTheme.colorScheme.surface
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val idle = Gray.copy(alpha = IdleAlpha)
@@ -262,7 +264,8 @@ internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) 
  */
 @Composable
 internal fun PaceChart(pace: Pace, ahead: List<Band>? = null, days: Int = 0) {
-    val now = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+    // This month's spending in the text's color, the month before's gray under it.
+    val now = MaterialTheme.colorScheme.onSurface
     val before = Gray
     val ring = MaterialTheme.colorScheme.surfaceVariant
     Canvas(

@@ -24,12 +24,12 @@ data class ThemeTones(val light: Color, val dark: Color) {
  */
 @Immutable
 data class AppColors(
-    // Buttons, the +, what's chosen, Home's tab, the charts' main line: Nivy's purple.
+    // Buttons, the +, what's chosen, the selected tab, the charts' main line: Nivy's purple.
     val accent: ThemeTones,
     // Its containers' shades, light and dark.
     val accentLight: Color,
     val accentDark: Color,
-    // The Accounts tab: Nivy's green.
+    // The theme's secondary color: Nivy's green.
     val second: ThemeTones,
     val secondLight: Color,
     val secondDark: Color,
@@ -41,7 +41,16 @@ data class AppColors(
     // Tags, a chart's other series: Nivy's light blue.
     val fourth: ThemeTones,
     val fourthText: ThemeTones,
-)
+) {
+    // Budgets' buckets' shades of the accent (see BucketShade), worked out once for each theme, the
+    // first time they're drawn. Out of the constructor, so that colors equal as they did before.
+    private val bucketShadesLight by lazy { bucketShadesOf(accent.light, dark = false) }
+    private val bucketShadesDark by lazy { bucketShadesOf(accent.dark, dark = true) }
+
+    /** Budgets' buckets' shades of the accent, on the [dark] theme or the light one. */
+    internal fun bucketShades(dark: Boolean): Map<BucketShade, Color> =
+        if (dark) bucketShadesDark else bucketShadesLight
+}
 
 /**
  * This palette's colors: the wallpaper's as Android gives them, or Nivy's until it does. Only the

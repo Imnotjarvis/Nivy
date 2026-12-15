@@ -30,7 +30,6 @@ import com.nivy.data.model.getFromValue
 import com.nivy.data.temp.migration.getTransactionType
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.categoryColor
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.shapes.PillShape
@@ -42,9 +41,9 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
 
 /**
- * A transaction in one row, on the full card's grey: its category's icon, its title over its
- * account, and the signed amount in income's green or expenses' red. Its tags and description stay
- * on the full card. One left out of the statistics says so after its account.
+ * A transaction in one row, on the full card's gray: its category's icon, its title over its
+ * account, and the signed amount in income's green or the text's color. Its tags and description
+ * stay on the full card. One left out of the statistics says so after its account.
  */
 @Composable
 fun CompactTransactionRow(
@@ -136,8 +135,7 @@ fun CompactTransactionRow(
             style = MaterialTheme.typography.numberBodyLarge.copy(
                 color = when (type) {
                     TransactionType.INCOME -> incomeGreen(panel)
-                    TransactionType.EXPENSE -> expenseRed(panel)
-                    TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
+                    TransactionType.EXPENSE, TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
                 },
                 fontWeight = FontWeight.Bold,
             ),
