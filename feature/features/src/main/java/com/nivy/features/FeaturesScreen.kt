@@ -20,7 +20,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,6 +33,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.NivySwitch
 import kotlinx.collections.immutable.ImmutableList
 
 @Composable
@@ -171,7 +171,7 @@ private fun FeatureRow(
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Switch(checked = feature.enabled, onCheckedChange = { onToggleClick() })
+            NivySwitch(enabled = feature.enabled, onEnabledChange = { onToggleClick() })
         }
     }
 }

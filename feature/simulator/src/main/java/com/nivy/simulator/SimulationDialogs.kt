@@ -1,32 +1,21 @@
 package com.nivy.simulator
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.ChoiceRow
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
@@ -56,29 +45,11 @@ internal fun BoxWithConstraintsScope.SimulationDialogs(state: SimulatorState, on
         Spacer(Modifier.height(32.dp))
         ModalTitle(stringResource(R.string.simulator_simulations))
         Spacer(Modifier.height(16.dp))
+        // As in every list to choose from: the one shown filled with the accent, with a tick; the
+        // others outlined, their names in the text's color.
         state.simulations.forEach { simulation ->
-            val shown = simulation.id == state.simulation?.id
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .clickable { onEvent(SimulatorEvent.Show(simulation.id)) }
-                    .padding(horizontal = 8.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    modifier = Modifier.weight(1f),
-                    text = simulation.name.value,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = if (shown) MaterialTheme.colorScheme.onSurface else Gray,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                )
-                if (shown) {
-                    Spacer(Modifier.width(8.dp))
-                    NivyIcon(icon = R.drawable.ic_check, tint = MaterialTheme.colorScheme.onSurface)
-                }
+            ChoiceRow(text = simulation.name.value, chosen = simulation.id == state.simulation?.id) {
+                onEvent(SimulatorEvent.Show(simulation.id))
             }
         }
         Spacer(Modifier.height(24.dp))

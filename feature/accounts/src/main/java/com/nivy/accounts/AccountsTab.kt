@@ -492,6 +492,7 @@ private fun AccountTypeFilter(
             ) {
                 onSelect(null)
             }
+            Spacer(Modifier.width(12.dp))
         }
 
         items(items = types) { type ->
@@ -503,6 +504,7 @@ private fun AccountTypeFilter(
             ) {
                 onSelect(type)
             }
+            Spacer(Modifier.width(12.dp))
         }
 
         item {
