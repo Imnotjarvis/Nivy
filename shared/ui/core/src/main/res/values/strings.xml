@@ -144,8 +144,6 @@
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
     <string name="search_transactions">Search transactions…</string>
     <string name="search_titles_and_notes">Search titles and notes</string>
-    <string name="search_go_to_category">Go to a category</string>
-    <string name="search_go_to_account">Go to an account</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
     <string name="buckets_spending_money_left">Spending money left</string>
     <plurals name="buckets_days_left">

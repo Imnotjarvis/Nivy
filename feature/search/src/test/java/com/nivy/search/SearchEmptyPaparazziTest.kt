@@ -21,8 +21,8 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /**
- * Search before anything is typed, its categories and accounts to start from, the archived Old card
- * left out; and with nothing found.
+ * Search before anything is typed, its field alone though there are categories and accounts; and
+ * with nothing found.
  */
 @RunWith(TestParameterInjector::class)
 class SearchEmptyPaparazziTest(
