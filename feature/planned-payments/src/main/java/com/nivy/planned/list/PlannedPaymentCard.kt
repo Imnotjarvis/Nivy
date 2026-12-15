@@ -49,6 +49,7 @@ import com.nivy.ui.R
 import com.nivy.design.system.colors.Blue
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Orange
+import com.nivy.design.system.colors.upcomingOrange
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -244,6 +245,8 @@ private fun RuleTextRow(
     ) {
         Spacer(Modifier.width(24.dp))
 
+        // Payments to come, in the shade of orange that reads on the card.
+        val color = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant)
         val startDateFormatted = with(LocalTimeFormatter.current) {
             startDate.format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
         }
@@ -251,7 +254,7 @@ private fun RuleTextRow(
             Text(
                 text = stringResource(R.string.planned_for_uppercase),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    color = Orange,
+                    color = color,
                     fontWeight = FontWeight.SemiBold
                 )
             )
@@ -259,7 +262,7 @@ private fun RuleTextRow(
                 modifier = Modifier.padding(bottom = 1.dp),
                 text = startDateFormatted,
                 style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = Orange,
+                    color = color,
                     fontWeight = FontWeight.ExtraBold
                 )
             )
@@ -271,7 +274,7 @@ private fun RuleTextRow(
                     startDateFormatted,
                 ),
                 style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = Orange,
+                    color = color,
                     fontWeight = FontWeight.ExtraBold
                 )
             )
@@ -281,7 +284,7 @@ private fun RuleTextRow(
     }
 }
 
-/** The last day a repeating plan falls on, on its card and in its editor. */
+/** The last day a repeating plan falls on, on its card. */
 @Composable
 internal fun EndDateRow(endDate: LocalDateTime, modifier: Modifier = Modifier) {
     Text(
@@ -293,7 +296,7 @@ internal fun EndDateRow(endDate: LocalDateTime, modifier: Modifier = Modifier) {
             }
         ),
         style = MaterialTheme.typography.numberLabelMedium.copy(
-            color = Orange,
+            color = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant),
             fontWeight = FontWeight.ExtraBold
         )
     )

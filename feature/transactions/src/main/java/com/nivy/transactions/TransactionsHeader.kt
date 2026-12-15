@@ -73,7 +73,8 @@ internal fun Header(
     onUpdateValue: (() -> Unit)? = null,
 ) {
     val contrastColor = readableOn(itemColor)
-    // The account's or category's color, deepened or lightened until it reads on its tint.
+    // The account's or category's color, deepened or lightened until it reads on its tint: for
+    // labels and dates, never for money, which is in contrastColor.
     val secondaryColor = pickedColor.onTint(itemColor)
 
     val darkColor = isDarkColor(itemColor)
@@ -137,7 +138,7 @@ internal fun Header(
                     .clickableNoIndication(rememberInteractionSource()) {
                         onBalanceClick()
                     },
-                textColor = secondaryColor,
+                textColor = contrastColor,
                 currency = baseCurrency,
                 balance = balanceBaseCurrency,
                 balanceAmountPrefix = if (category != null) {
