@@ -95,16 +95,22 @@ fun SearchInput(
                 }
             )
 
-            if (showClearIcon) {
-                // No taller than the text, so that the bar keeps its height once it shows.
-                NivyIcon(
+            if (showClearIcon && searchQueryTextFieldValue.text.isNotEmpty()) {
+                // Only once there's text to clear. No taller than the text, so that the bar keeps its
+                // height once it shows: with nothing else to tap above or below it, a tap 48 dp tall
+                // around it still reaches it.
+                Box(
                     modifier = Modifier
-                        .clickable {
+                        .clickable(role = Role.Button) {
                             onSetSearchQueryTextField(selectEndTextFieldValue(""))
                         }
                         .padding(horizontal = 12.dp),
-                    icon = R.drawable.ic_outline_clear_24
-                )
+                ) {
+                    NivyIcon(
+                        icon = R.drawable.ic_outline_clear_24,
+                        contentDescription = stringResource(R.string.clear_search),
+                    )
+                }
             }
         }
 

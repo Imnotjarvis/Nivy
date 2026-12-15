@@ -20,13 +20,21 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.Theme
+import com.nivy.base.model.TransactionType
+import com.nivy.design.system.colors.Palette
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.MainTab
+import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.ui.previewQuickAdd
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.UUID
 
 /**
  * The main screen's bar, docked along the bottom: the tabs' icons alone, the selected one in its
@@ -34,7 +42,9 @@ import org.junit.runner.RunWith
  * +; classic, from edge to edge under a line, with a mark along its top edge above the selected
  * tab; an island, one floating block, the selected tab a block of its tint with its name. The
  * pill-shaped bar over a list of cards: they show around its tray, which stands apart from them.
- * Without the phone's bars, which the test would draw over it.
+ * The add menu open, its quick adds under their heading, the heading's Edit 48 dp tall: the tiles
+ * right under it would take a tap any nearer to them. Without the phone's bars, which the test
+ * would draw over it.
  */
 @RunWith(TestParameterInjector::class)
 class MainBottomBarPaparazziTest(
@@ -86,6 +96,11 @@ class MainBottomBarPaparazziTest(
         SampleBottomBar()
     }
 
+    @Test
+    fun `snapshot the add menu with its quick adds`() = shot {
+        SampleBottomBar(expanded = true, quickAdds = QuickAdds, baseData = BaseData)
+    }
+
     private fun shot(tab: MainTab) = shot { SampleBottomBar(tab = tab) }
 
     private fun shot(content: @Composable BoxWithConstraintsScope.() -> Unit) {
@@ -103,3 +118,26 @@ class MainBottomBarPaparazziTest(
 private const val Cards = 4
 private val CardHeight = 120.dp
 private val CardsUnderBar = 100.dp
+
+private val Bank = previewAccount("Main Bank", Palette.Blue3, icon = "bank", currency = "EUR", id = UUID(0, 1))
+private val Cash = previewAccount("Cash", Palette.Green, icon = "cash", currency = "EUR", id = UUID(0, 2))
+private val Savings = previewAccount("Savings", Palette.Purple1, icon = "safe", currency = "EUR", id = UUID(0, 3))
+private val Transport = previewCategory("Transport", Palette.Blue, "transport", id = UUID(0, 11))
+private val Bar = previewCategory("Bar", Palette.Orange3, "coffee", id = UUID(0, 12))
+private val EatingOut = previewCategory("Eating out", Palette.Red3, "restaurant", id = UUID(0, 13))
+private val Salary = previewCategory("Salary", Palette.Green2, "work", id = UUID(0, 14))
+
+private val BaseData = AppBaseData(
+    baseCurrency = "EUR",
+    accounts = persistentListOf(Bank, Cash, Savings),
+    categories = persistentListOf(Transport, Bar, EatingOut, Salary),
+)
+
+// Five: a full row of three, and a last row of two that keeps the others' widths.
+private val QuickAdds = persistentListOf(
+    previewQuickAdd("Metro", TransactionType.EXPENSE, Bank, 2.2, Transport),
+    previewQuickAdd("Coffee", TransactionType.EXPENSE, Cash, 1.3, Bar),
+    previewQuickAdd("Lunch", TransactionType.EXPENSE, Bank, null, EatingOut),
+    previewQuickAdd("Tips", TransactionType.INCOME, Cash, 20.0, Salary),
+    previewQuickAdd("To savings", TransactionType.TRANSFER, Bank, 50.0, null, toAccount = Savings),
+)

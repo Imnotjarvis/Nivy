@@ -59,7 +59,7 @@ class ControlsAccessibilityPaparazziTest {
                         )
                     }
                 }
-                BottomBarFab(backgroundColor = Nivy, contentDescription = "Add") {}
+                BottomBarFab(backgroundColor = Nivy, contentDescription = "Add transaction") {}
             }
         }
     }
@@ -90,7 +90,7 @@ class ControlsAccessibilityPaparazziTest {
                             )
                         }
                     }
-                    BottomBarFab(backgroundColor = Nivy, contentDescription = "Add") {}
+                    BottomBarFab(backgroundColor = Nivy, contentDescription = "Add transaction") {}
                 }
             }
         } finally {

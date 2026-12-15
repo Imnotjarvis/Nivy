@@ -67,6 +67,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   round buttons at a header's ends keep 24 dp, and so does everything in a dialog: its title,
   labels, fields and controls.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly.
+- **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
+  control's reach to that on its own, as long as nothing else to tap is within it; a control with
+  something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's
+  Edit is. A link in a sentence is underlined, and so is an amount a tap opens to change, so neither
+  leans on the accent, which minimal colors don't have. A control that would do nothing, like
+  search's × with nothing typed, isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
   A block close inside another one's corners, 8 dp in like a switch's selected half, takes
   `nestedShape(inset)`: the radius less the gap, so the corners stay concentric. Further in, like
