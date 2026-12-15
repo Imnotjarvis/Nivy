@@ -8,7 +8,10 @@
 
     <color name="nivy">#6B4DFF</color>
 
-    <color name="green">#14CC9E</color>
+    <!-- The app icon's color, the accent's lighter tone: it stands 4.4:1 on a black wallpaper and
+         4.7:1 on a white one. Behind the launcher icon's mark, and the mark's own color where the
+         app starts, on the welcome screen and in notifications. -->
+    <color name="nivy_icon">#6866D4</color>
 
 
 

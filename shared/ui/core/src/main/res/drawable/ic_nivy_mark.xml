@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nivy's mark at 24 dp, 20 dp across: the notifications' small icon and the quick settings tile.
+     Android draws it as a silhouette in its own color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.069,19.734L7.222,7.123L15.498,18.552L19.044,5.153"
+        android:strokeColor="@android:color/white"
+        android:strokeWidth="4.138"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M16.089,5.153a2.956,2.956 0,1 0,5.911,0a2.956,2.956 0,1 0,-5.911,0Z"
+        android:fillColor="@android:color/white" />
+</vector>

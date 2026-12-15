@@ -216,7 +216,7 @@ private fun App(source: ImportSource) {
         NivyIcon(
             modifier = Modifier
                 .size(48.dp),
-            icon = if (source == ImportSource.CASHEW) CashewIcon else R.drawable.nivy_logo_square,
+            icon = if (source == ImportSource.CASHEW) CashewIcon else R.drawable.nivy_app_icon,
             tint = if (source == ImportSource.CASHEW) MaterialTheme.colorScheme.onSurface else Color.Unspecified
         )
 

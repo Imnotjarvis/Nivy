@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark while the app starts. Android draws this 288 dp wide, so the mark is 96 dp tall,
+     the size the welcome screen's logo starts at (OnboardingSplashWelcome). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M39.437,68.201L45.226,45.045L60.422,66.03L66.935,41.427"
+        android:strokeColor="@color/nivy_icon"
+        android:strokeWidth="7.598"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M61.508,41.427a5.427,5.427 0,1 0,10.854,0a5.427,5.427 0,1 0,-10.854,0Z"
+        android:fillColor="@color/nivy_icon" />
+</vector>

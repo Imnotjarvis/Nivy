@@ -26,14 +26,14 @@ enum class NivyNotificationChannel(
     fun create(context: Context): NotificationChannel {
         // Create the NotificationChannel, but only on API 26+ because
         // the NotificationChannel class is new and not in the support library
-        val colorPurple = ContextCompat.getColor(context, R.color.green)
+        val color = ContextCompat.getColor(context, R.color.nivy_icon)
         val channel = NotificationChannel(
             channelId,
             channelName,
             importance
         )
         channel.description = description
-        channel.lightColor = colorPurple
+        channel.lightColor = color
         channel.enableLights(true)
         channel.enableVibration(true)
         channel.setBypassDnd(false)

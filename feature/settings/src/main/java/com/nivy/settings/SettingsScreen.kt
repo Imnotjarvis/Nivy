@@ -340,8 +340,7 @@ internal fun BoxWithConstraintsScope.UI(
                 lockApp = showNotifications,
                 onSetLockApp = onSetShowNotifications,
                 text = stringResource(R.string.show_notifications),
-                icon = R.drawable.ic_notification_m,
-                iconSize = 43.dp
+                icon = R.drawable.ic_notification_m
             )
 
             Spacer(Modifier.height(12.dp))

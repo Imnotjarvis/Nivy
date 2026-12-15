@@ -37,6 +37,16 @@ preferences file names, the add-transaction intent action, and the six classes t
 class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
 `TransactionReminderWorker`). The manifest writes those classes' names in full.
 
+## The app icon
+
+Nivy's mark is an N drawn as one chart line that ends on a dot; every drawable that shows it uses
+the same points. The launcher icon is the mark in white on `nivy_icon` (#6866D4, the accent's
+lighter tone: 4.4:1 on a black wallpaper, 4.7:1 on a white one), as vectors in `app/src/main`; the
+mark is its monochrome layer too, for themed icons. The debug build, which installs over the demo
+build, shows it on graphite (`app/src/debug`). Where the app starts, the mark stands alone in
+`nivy_icon`, 96 dp tall, the size the welcome screen's logo starts at. Notifications and the quick
+settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them.
+
 ## One rule per number
 
 - **No exchange rate:** a total leaves out an amount it can't convert, counting it as 0. Never

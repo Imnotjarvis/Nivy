@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nivy's app icon as a circle, where the app names itself among others (Import from). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:pathData="M0,36a36,36 0,1 0,72,0a36,36 0,1 0,-72,0Z"
+        android:fillColor="@color/nivy_icon" />
+    <path
+        android:pathData="M16.177,55.331L24.057,23.811L44.742,52.376L53.607,18.886"
+        android:strokeColor="@color/white"
+        android:strokeWidth="10.342"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M46.219,18.886a7.388,7.388 0,1 0,14.775,0a7.388,7.388 0,1 0,-14.775,0Z"
+        android:fillColor="@color/white" />
+</vector>

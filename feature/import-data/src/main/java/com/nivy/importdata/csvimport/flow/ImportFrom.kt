@@ -103,7 +103,7 @@ internal fun BoxWithConstraintsScope.ImportFrom(
 
         item {
             ImportOption(
-                icon = R.drawable.nivy_logo_square,
+                icon = R.drawable.nivy_app_icon,
                 name = stringResource(R.string.nivy_backup),
                 onClick = onNivyBackup
             )
