@@ -13,6 +13,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.nivy.design.system.typography.numberHeadlineLarge
+import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatAmount
@@ -96,7 +97,7 @@ fun BalanceRow(
         Text(
             text = balanceCurrencyText,
             style = if (balanceFontSize == null) {
-                MaterialTheme.typography.numberHeadlineLarge.copy(
+                MaterialTheme.typography.numberHeadlineMedium.copy(
                     color = textColor,
                     fontWeight = FontWeight.ExtraBold,
                     textDecoration = textDecoration,

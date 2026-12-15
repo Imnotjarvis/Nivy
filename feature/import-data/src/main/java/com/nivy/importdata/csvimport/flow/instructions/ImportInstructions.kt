@@ -72,9 +72,9 @@ internal fun BoxWithConstraintsScope.ImportInstructions(
             Text(
                 modifier = Modifier.padding(start = 32.dp),
                 text = stringResource(R.string.how_to_import),
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.ExtraBold
                 )
             )
 
@@ -108,7 +108,7 @@ internal fun BoxWithConstraintsScope.ImportInstructions(
                 text = stringResource(R.string.steps),
                 style = MaterialTheme.typography.titleLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Black
+                    fontWeight = FontWeight.ExtraBold
                 )
             )
 

@@ -163,7 +163,7 @@ class ReportScopeTest {
         val period = words { periodInWords(lastYear) }
 
         // then
-        period shouldBe "Nov, 2025"
+        period shouldBe "Nov 2025"
     }
 
     @Composable

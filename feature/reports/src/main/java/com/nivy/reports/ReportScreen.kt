@@ -142,7 +142,7 @@ internal fun BoxWithConstraintsScope.UI(
                     start = 24.dp
                 ),
                 text = stringResource(R.string.reports),
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.headlineSmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold
                 )

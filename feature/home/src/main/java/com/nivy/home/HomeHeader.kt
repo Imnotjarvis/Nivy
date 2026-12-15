@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -137,15 +138,17 @@ private fun HeaderStickyRow(
             .padding(horizontal = 24.dp)
             // As tall as the more-menu button at its end (a 32 dp icon in 8 dp of padding), which
             // sits on its own at the same top, as the tabs' headers do: everything centers on it.
-            .height(TabHeaderHeight),
-        verticalAlignment = Alignment.CenterVertically,
+            // A taller glance, with an amount too wide for its line or larger text, grows the row.
+            .heightIn(min = TabHeaderHeight),
         horizontalArrangement = Arrangement.End,
     ) {
         Box(
             modifier = Modifier
                 .weight(1f)
+                .heightIn(min = TabHeaderHeight)
                 .graphicsLayer { alpha = glanceShown }
                 .testTag("home_glance"),
+            contentAlignment = Alignment.CenterStart,
         ) {
             if (glance != null) {
                 HomeGlance(
@@ -159,29 +162,32 @@ private fun HeaderStickyRow(
         // As far from the month as the month is from the menu button.
         Spacer(Modifier.width(12.dp))
 
-        NivyOutlinedButton(
-            modifier = Modifier.horizontalSwipeListener(
-                sensitivity = 75,
-                state = rememberSwipeListenerState(),
-                onSwipeLeft = {
-                    onSelectNextMonth()
-                },
-                onSwipeRight = {
-                    onSelectPreviousMonth()
-                },
-            ),
-            iconStart = R.drawable.ic_calendar,
-            text = period.toDisplayShort(
-                startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                timeConverter = LocalTimeConverter.current,
-                timeProvider = LocalTimeProvider.current,
-                timeFormatter = LocalTimeFormatter.current,
-            ),
-            minWidth = 130.dp,
-            onClear = backToThisMonth(period, onSelectPeriod),
-            clearLabel = stringResource(R.string.month_this_month),
-        ) {
-            onShowMonthModal()
+        // Level with the menu button however tall the glance grows.
+        Box(Modifier.height(TabHeaderHeight), contentAlignment = Alignment.Center) {
+            NivyOutlinedButton(
+                modifier = Modifier.horizontalSwipeListener(
+                    sensitivity = 75,
+                    state = rememberSwipeListenerState(),
+                    onSwipeLeft = {
+                        onSelectNextMonth()
+                    },
+                    onSwipeRight = {
+                        onSelectPreviousMonth()
+                    },
+                ),
+                iconStart = R.drawable.ic_calendar,
+                text = period.toDisplayShort(
+                    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+                    timeConverter = LocalTimeConverter.current,
+                    timeProvider = LocalTimeProvider.current,
+                    timeFormatter = LocalTimeFormatter.current,
+                ),
+                minWidth = 130.dp,
+                onClear = backToThisMonth(period, onSelectPeriod),
+                clearLabel = stringResource(R.string.month_this_month),
+            ) {
+                onShowMonthModal()
+            }
         }
 
         // The menu button's room, with the gap before it. As the list scrolls the button shrinks
@@ -230,7 +236,7 @@ fun CashFlowInfo(
                 .testTag("home_balance"),
             currency = currency,
             balance = balance,
-            shortenBigNumbers = true,
+            shortenBigNumbers = false,
             hiddenMode = hideBalance
         )
 

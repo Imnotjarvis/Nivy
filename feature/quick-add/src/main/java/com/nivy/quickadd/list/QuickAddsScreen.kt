@@ -64,7 +64,7 @@ internal fun BoxWithConstraintsScope.UI(
                 Spacer(Modifier.width(24.dp))
                 Text(
                     text = stringResource(R.string.quick_adds),
-                    style = MaterialTheme.typography.headlineMedium.copy(
+                    style = MaterialTheme.typography.headlineSmall.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.ExtraBold,
                     ),

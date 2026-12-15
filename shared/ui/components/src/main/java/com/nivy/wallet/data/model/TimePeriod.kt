@@ -7,14 +7,13 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.wallet.utils.atEndOfDay
 import com.nivy.wallet.utils.endOfMonth
+import com.nivy.wallet.utils.formatLocal
 import com.nivy.wallet.utils.startOfMonth
 import com.nivy.wallet.utils.withDayOfMonthSafe
 import com.nivy.ui.time.TimeFormatter
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.sign
-
-private const val MonthNameAbbreviationLength = 3
 
 @Immutable
 data class TimePeriod(
@@ -219,6 +218,10 @@ data class TimePeriod(
         }
     }
 
+    /**
+     * This year's [month] by its name, short where room is ("Nov"), and another year's short and
+     * then the year, as English writes them ("Jan 2023").
+     */
     @Composable
     @ReadOnlyComposable
     private fun displayMonthStartingOn1st(
@@ -226,13 +229,12 @@ data class TimePeriod(
         timeProvider: TimeProvider,
         shortMonth: Boolean = false,
     ): String {
-        val year = year
-        return if (year != null && timeProvider.localNow().year != year) {
-            // not this year
-            "${month.displayName().take(MonthNameAbbreviationLength)}, $year"
-        } else {
-            // this year
-            month.displayName().let { if (shortMonth) it.take(MonthNameAbbreviationLength) else it }
+        val thisYear = timeProvider.localNow().year
+        val year = year ?: thisYear
+        return when {
+            year != thisYear -> month.firstDay(year).formatLocal("MMM yyyy")
+            shortMonth -> month.firstDay(year).formatLocal("MMM")
+            else -> month.displayName()
         }
     }
 }
