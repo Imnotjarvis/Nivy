@@ -136,7 +136,7 @@ for apk in "$@"; do
     # Each step waits for a text only its screen shows: accounts and categories both have Skip.
     step "$name" 1-welcome "Get started" "Get started" \
         && step "$name" 2-start "Start fresh" "Start fresh" \
-        && step "$name" 3-currency "Set currency" "Set" \
+        && step "$name" 3-currency "Set currency" "Next" \
         && step "$name" 4-accounts "Add accounts" "Skip" \
         && step "$name" 5-categories "Add categories" "Skip" \
         && step "$name" 6-notifications "Allow" "Allow" \
