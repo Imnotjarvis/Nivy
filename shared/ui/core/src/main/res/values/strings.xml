@@ -248,6 +248,8 @@
     <string name="buckets_of">of %1$s</string>
     <string name="buckets_over_legend">Over</string>
     <string name="buckets_not_over_yet">Not over yet</string>
+    <string name="buckets_part_of_the_month">Part of the month</string>
+    <string name="buckets_part_of_the_year">Part of the year</string>
     <plurals name="buckets_within_months">
         <item quantity="one">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0month</item>
         <item quantity="other">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0months</item>

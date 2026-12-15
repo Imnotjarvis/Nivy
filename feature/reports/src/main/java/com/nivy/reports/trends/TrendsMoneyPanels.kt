@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.toComposeColor
@@ -30,6 +31,7 @@ import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
@@ -59,18 +61,23 @@ internal fun NetWorthPanel(
             // Under the others, as beside them it doesn't fit on smaller phones.
             Column(horizontalAlignment = Alignment.End) {
                 Row {
-                    LegendDot(color = Nivy, label = stringResource(R.string.trends_actual))
+                    LegendDot(color = Nivy, label = stringResource(R.string.trends_actual), mark = LegendMark.Line)
                     if (outlook != null) {
                         Spacer(Modifier.width(12.dp))
                         LegendDot(
-                            color = Nivy.copy(alpha = LikelyLegendAlpha),
-                            label = stringResource(R.string.trends_likely)
+                            color = Nivy,
+                            label = stringResource(R.string.trends_likely),
+                            mark = LegendMark.Dotted,
                         )
                     }
                 }
                 if (adjusted != null) {
                     Spacer(Modifier.height(4.dp))
-                    LegendDot(color = AdjustedColor, label = stringResource(R.string.trends_adjusted))
+                    LegendDot(
+                        color = AdjustedColor,
+                        label = stringResource(R.string.trends_adjusted),
+                        mark = LegendMark.Line,
+                    )
                 }
             }
         },
@@ -178,7 +185,7 @@ internal fun AccountsPanel(
     onSelect: (Int) -> Unit,
 ) {
     fun color(series: AccountSeries) =
-        partColor(series.account?.color?.value?.toComposeColor(), other = series.account == null)
+        partColor(series.account?.color?.value?.toComposeColor()?.asMark(), other = series.account == null)
     val colors = accounts.map(::color)
     val owedColors = owed.map(::color)
     val unlisted = owed.filter { series -> accounts.none { it.account == series.account } }
@@ -317,5 +324,4 @@ internal fun SavingsRatePanel(
     }
 }
 
-private const val LikelyLegendAlpha = 0.35f
 private const val NoBreak = '\u00A0'

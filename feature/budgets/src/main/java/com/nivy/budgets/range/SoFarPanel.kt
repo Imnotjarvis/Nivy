@@ -13,6 +13,7 @@ import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.bucketName
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
@@ -32,6 +33,7 @@ internal fun SoFarPanel(soFar: SoFar, range: BudgetRange, currency: String, labe
     ) {
         SoFarBars(range.parts, soFar.bars)
         RangeAxisLabels(labels)
+        PartLooksLegend(range.parts, range.step == ChartStep.Year) { soFar.bars[it]?.drawn == true }
         Spacer(Modifier.height(20.dp))
         PairRow(
             dot = bucketColor(Bucket.Investments),

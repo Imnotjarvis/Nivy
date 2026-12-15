@@ -8,6 +8,7 @@ import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.MediumBlack
 import com.nivy.design.system.colors.MediumWhite
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.doubles.shouldBeGreaterThan
 import io.kotest.matchers.doubles.shouldBeGreaterThanOrEqual
@@ -21,7 +22,8 @@ import java.time.LocalDate
 
 /**
  * How a range's bars are placed and named: the month or year a part is, how high the bars go, their
- * greys, and how the buckets so far stand on their baseline.
+ * greys, how each part's bar looks and which keys name what they draw, and how the buckets so far
+ * stand on their baseline.
  */
 class RangeChartsTest {
     @After
@@ -118,6 +120,144 @@ class RangeChartsTest {
             listOf(147f, Sliver, Sliver)
     }
 
+    @Test
+    fun `a whole part is filled`() {
+        // when
+        val look = WholeMonth.look
+
+        // then
+        look shouldBe PartLook.Whole
+    }
+
+    @Test
+    fun `a part that isn't over yet is light-filled, running or still to come`() {
+        // given the running month, on a day and on its last, the range's cut of it, and a month to come
+        val parts = listOf(
+            monthPart(elapsed = 0.5, running = true),
+            monthPart(elapsed = 1.0, running = true),
+            monthPart(months = 0.5, elapsed = 0.25, running = true, cut = true),
+            MonthToCome,
+        )
+
+        // when
+        val looks = parts.map { it.look }
+
+        // then
+        looks shouldBe List(parts.size) { PartLook.NotOverYet }
+    }
+
+    @Test
+    fun `a part that's over but that the range has only part of is outlined`() {
+        // when
+        val look = CutMonthOver.look
+
+        // then
+        look shouldBe PartLook.PartOf
+    }
+
+    @Test
+    fun `a chart's keys are the looks its bars take besides filled, the one not over yet first`() {
+        // given a month cut and over, a whole one and the running one
+        val parts = listOf(CutMonthOver, WholeMonth, RunningMonth)
+
+        // when
+        val keys = partLookKeys(parts) { true }
+
+        // then
+        keys shouldBe listOf(PartLook.NotOverYet, PartLook.PartOf)
+    }
+
+    @Test
+    fun `a chart whose bars are all whole has no keys`() {
+        // when
+        val keys = partLookKeys(listOf(WholeMonth, WholeMonth)) { true }
+
+        // then
+        keys.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a part the chart draws no bar for adds no key`() {
+        // given a whole month, then the running one and one to come, which spent nothing yet
+        val parts = listOf(WholeMonth, RunningMonth, MonthToCome)
+
+        // when
+        val keys = partLookKeys(parts) { it == 0 }
+
+        // then
+        keys.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a so-far bar is drawn while it holds something, above zero or under it`() {
+        // given what a part's buckets hold: nothing yet, something invested, something set aside, and
+        // what isn't spent above zero and under it
+        val bars = listOf(
+            SoFarBar(invested = 0.0, setAside = 0.0, notSpent = 0.0),
+            SoFarBar(invested = 300.0, setAside = 0.0, notSpent = 0.0),
+            SoFarBar(invested = 0.0, setAside = 400.0, notSpent = 0.0),
+            SoFarBar(invested = 0.0, setAside = 0.0, notSpent = 120.0),
+            SoFarBar(invested = 0.0, setAside = 0.0, notSpent = -50.0),
+        )
+
+        // when
+        val drawn = bars.map { it.drawn }
+
+        // then
+        drawn shouldBe listOf(false, true, true, true, true)
+    }
+
+    @Test
+    fun `the spending money's legend names what was spent, then what went over`() {
+        // given what three months had, and what they spent: within it, past it, and nothing yet
+        val had = listOf(900.0, 900.0, 900.0)
+        val spent = listOf(700.0, 1_100.0, 0.0)
+
+        // when
+        val series = spendingSeries(had, spent)
+
+        // then
+        series shouldBe listOf(SpendingSeries.Spent, SpendingSeries.Over)
+    }
+
+    @Test
+    fun `the spending money's legend names only what its bars draw`() {
+        // given what three months had
+        val had = listOf(900.0, 900.0, 900.0)
+
+        // when: each within it, one spending all of it; or each past it
+        val within = spendingSeries(had, listOf(700.0, 900.0, 0.0))
+        val over = spendingSeries(had, listOf(1_100.0, 950.0, 0.0))
+
+        // then
+        within shouldBe listOf(SpendingSeries.Spent)
+        over shouldBe listOf(SpendingSeries.Over)
+    }
+
+    @Test
+    fun `a month that spent nothing has no bar, so the legend names neither`() {
+        // given a month to come, and one whose bills took more than its salary
+        val had = listOf(900.0, -200.0)
+
+        // when
+        val series = spendingSeries(had, listOf(0.0, 0.0))
+
+        // then
+        series.shouldBeEmpty()
+    }
+
+    @Test
+    fun `a part's salary bar stacks its buckets in the order they come out of the salary`() {
+        // given
+        val part = WholeMonth.copy(bills = 505.0, investments = 300.0, setAside = 400.0, spent = 742.1)
+
+        // when
+        val stack = part.salaryStack()
+
+        // then: bills, investments, set aside, then what was spent
+        stack shouldBe listOf(505.0, 300.0, 400.0, 742.1)
+    }
+
     private companion object {
         const val GraphicsContrast = 3.0
 
@@ -137,6 +277,28 @@ class RangeChartsTest {
             setAside = 0.0,
             spent = 0.0,
         )
+
+        // October as the range has it: [months] of it, [elapsed] of those gone.
+        fun monthPart(
+            months: Double = 1.0,
+            elapsed: Double = 1.0,
+            whole: Boolean = false,
+            running: Boolean = false,
+            cut: Boolean = false,
+        ) = part(LocalDate.of(2026, 10, 1)).copy(
+            months = months,
+            elapsed = elapsed,
+            whole = whole,
+            running = running,
+            cut = cut,
+        )
+
+        val WholeMonth = monthPart(whole = true)
+        val RunningMonth = monthPart(elapsed = 0.5, running = true)
+        val MonthToCome = monthPart(elapsed = 0.0)
+
+        // Its first half, over: a range that ends on the 15th.
+        val CutMonthOver = monthPart(months = 0.5, elapsed = 0.5, cut = true)
 
         fun contrast(a: Color, b: Color): Double {
             val (light, dark) = listOf(a.luminance(), b.luminance()).sortedDescending()

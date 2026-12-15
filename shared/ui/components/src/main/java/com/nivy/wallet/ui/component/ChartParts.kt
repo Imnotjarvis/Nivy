@@ -290,10 +290,10 @@ fun SplitBar(parts: List<Pair<Double, Color>>, modifier: Modifier = Modifier) {
     }
 }
 
-/** How strong the fill of what's likely is, on a [ProgressBar] and in its legend. */
-const val LikelyFillAlpha = 0.35f
-
-/** A track filled to [fraction], from 0 to 1, and lighter on to [likely] when there's one. */
+/**
+ * A track filled to [fraction], from 0 to 1, and light-filled on to [likely] when there's one
+ * ([lightFilled]), as what's likely isn't final yet.
+ */
 @Composable
 fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, likely: Double? = null) {
     val track = MaterialTheme.colorScheme.surface
@@ -304,14 +304,12 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
             .height(12.dp)
     ) {
         val radius = CornerRadius(size.height / 2)
-        fun fill(share: Double, fillColor: Color) = drawRoundRect(
-            fillColor,
-            size = Size(share.coerceIn(0.0, 1.0).toFloat() * size.width, size.height),
-            cornerRadius = radius,
-        )
+        fun width(share: Double) = share.coerceIn(0.0, 1.0).toFloat() * size.width
         drawRoundRect(track, size = size, cornerRadius = radius)
-        if (likely != null) fill(likely, color.copy(alpha = LikelyFillAlpha))
-        fill(fraction, color)
+        if (likely != null && width(likely) > 0f) {
+            lightFilled(roundBar(Offset.Zero, Size(width(likely), size.height), size.height / 2), color)
+        }
+        drawRoundRect(color, size = Size(width(fraction), size.height), cornerRadius = radius)
     }
 }
 

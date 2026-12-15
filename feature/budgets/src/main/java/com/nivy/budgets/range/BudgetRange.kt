@@ -34,9 +34,9 @@ data class BudgetRange(
  * for a year. What a month has, the salary, what's set aside and a budget's amount, the part has
  * that many times. [elapsed] of its months are gone by today: all of them once it's over, none
  * before it starts. [whole] parts, none of them cut by the range and all of them gone, are the ones
- * counted and compared; the others are drawn lighter. A part is [running] while today is in it, its
- * last day too (a year, while one of its months is), and [cut] when the range starts after its
- * first day or ends before its last (a year, when one of its months is).
+ * counted and compared; the others are light-filled or outlined (PartLook). A part is [running]
+ * while today is in it, its last day too (a year, while one of its months is), and [cut] when the
+ * range starts after its first day or ends before its last (a year, when one of its months is).
  */
 @Immutable
 data class RangePart(

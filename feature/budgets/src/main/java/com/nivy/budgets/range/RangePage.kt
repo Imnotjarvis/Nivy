@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -107,8 +108,8 @@ internal fun ColumnScope.RangeSections(
 
 /**
  * The spending money over the range: what the whole parts kept of it, or what's left of all of it
- * while none is whole; a bar a part, what it had as the track and what it spent as the fill. The
- * legend names the lighter bars of the parts not whole.
+ * while none is whole; a bar a part of what it spent, a tick where what it had ends. The legend
+ * names what the bars draw, and under them their looks besides filled.
  */
 @Composable
 private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: PartLabels) {
@@ -117,19 +118,18 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
     val years = range.step == ChartStep.Year
     val kept = kept(range)
     val amount = kept?.amount ?: leftOverall(range)
+    val tracks = range.parts.map { it.free }
+    val fills = range.parts.map { it.spent }
     ChartPanel(
         modifier = Modifier.testTag("range_spending_money"),
         title = stringResource(R.string.buckets_spending_money),
         legend = {
-            LegendDot(color = color, label = stringResource(R.string.buckets_spent))
-            Spacer(Modifier.width(12.dp))
-            LegendDot(color = expenseRed(panel), label = stringResource(R.string.buckets_over_legend))
-            if (range.parts.any { !it.whole }) {
-                Spacer(Modifier.width(12.dp))
-                LegendDot(
-                    color = color.copy(alpha = LighterAlpha),
-                    label = stringResource(R.string.buckets_not_over_yet),
-                )
+            spendingSeries(tracks, fills).forEachIndexed { index, series ->
+                if (index > 0) Spacer(Modifier.width(12.dp))
+                when (series) {
+                    SpendingSeries.Spent -> LegendDot(color, stringResource(R.string.buckets_spent))
+                    SpendingSeries.Over -> LegendDot(expenseRed(panel), stringResource(R.string.buckets_over_legend))
+                }
             }
         },
     ) {
@@ -160,14 +160,9 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
             },
         )
         Spacer(Modifier.height(20.dp))
-        TrackBars(
-            parts = range.parts,
-            tracks = range.parts.map { it.free },
-            fills = range.parts.map { it.spent },
-            color = color,
-            height = 132.dp,
-        )
+        TrackBars(parts = range.parts, tracks = tracks, fills = fills, color = color, height = 132.dp)
         RangeAxisLabels(labels)
+        PartLooksLegend(range.parts, years) { fills[it] > 0 }
         if (kept != null) {
             Spacer(Modifier.height(16.dp))
             PanelNote(
@@ -268,11 +263,11 @@ private fun partName(part: RangePart, step: ChartStep, spansYears: Boolean): Str
 }
 
 /**
- * Where the salary went: a bar a part, its salary as the track, with the buckets stacked on it in
- * the order they come out of it, the salary's line dashed across; then a row a bucket, and what no
- * bucket took and wasn't spent, with what of it the parts not over yet have; or, in red, how far the
- * spending went over the salary. Under them what was left out of the statistics: the income while
- * the salary is taken from it ([salaryFromIncome]), and what was moved to investments.
+ * Where the salary went: a bar a part, the buckets stacked in the order they come out of the
+ * salary, under the salary's line, dashed across; then a row a bucket, and what no bucket took and
+ * wasn't spent, with what of it the parts not over yet have; or, in red, how far the spending went
+ * over the salary. Under them what was left out of the statistics: the income while the salary is
+ * taken from it ([salaryFromIncome]), and what was moved to investments.
  */
 @Composable
 private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLabels, salaryFromIncome: Boolean) {
@@ -286,6 +281,7 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
     ) {
         SalaryBars(parts)
         RangeAxisLabels(labels)
+        PartLooksLegend(parts, range.step == ChartStep.Year) { part -> parts[part].salaryStack().any { it > 0 } }
         Spacer(Modifier.height(20.dp))
         InfoRows(bucketTotals(range)) { total ->
             PairRow(
@@ -297,8 +293,9 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
             )
         }
         Spacer(Modifier.height(12.dp))
+        // Not spent is the room left under the salary's line, which nothing is drawn in: no mark.
         PairRow(
-            dot = if (over) red else MaterialTheme.colorScheme.surface,
+            dot = if (over) red else Color.Transparent,
             title = stringResource(if (over) R.string.buckets_over_legend else R.string.buckets_not_spent),
             // How far it went over, as "X over" says it.
             value = amountAndCode(abs(notSpent.amount), currency),
@@ -348,7 +345,8 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
             }
         },
     ) {
-        budgetFigures(range).forEachIndexed { index, figure ->
+        val figures = budgetFigures(range)
+        figures.forEachIndexed { index, figure ->
             if (index > 0) Spacer(Modifier.height(24.dp))
             Column(
                 modifier = Modifier
@@ -393,5 +391,6 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
                 }
             }
         }
+        PartLooksLegend(range.parts, years) { part -> figures.any { it.spent[part] > 0 } }
     }
 }

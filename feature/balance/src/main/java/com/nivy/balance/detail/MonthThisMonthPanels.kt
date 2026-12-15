@@ -43,8 +43,8 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
-import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
@@ -114,8 +114,9 @@ internal fun FreeToSpendPanel(
             Spacer(Modifier.height(16.dp))
             Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendDot(
-                    color = Nivy.copy(alpha = LikelyFillAlpha),
+                    color = Nivy,
                     label = stringResource(R.string.month_usually_a_day, approxAmount(outlook.perDay), currency),
+                    mark = LegendMark.LightFilled,
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -200,14 +201,14 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
             if (shown != null) {
                 HeldReading(detail.reading(shown), detail.step, spansYears, currency)
             } else {
-                LegendDot(color = Nivy, label = stringResource(R.string.month_balance))
+                LegendDot(color = Nivy, label = stringResource(R.string.month_balance), mark = LegendMark.Line)
                 if (planned) {
                     Spacer(Modifier.width(12.dp))
-                    LegendDot(color = Orange, label = stringResource(R.string.month_planned))
+                    LegendDot(color = Orange, label = stringResource(R.string.month_planned), mark = LegendMark.Dashed)
                 }
                 if (detail.outlook != null) {
                     Spacer(Modifier.width(12.dp))
-                    LegendDot(color = Nivy.copy(alpha = LikelyFillAlpha), label = stringResource(R.string.month_likely))
+                    LegendDot(color = Nivy, label = stringResource(R.string.month_likely), mark = LegendMark.Dotted)
                 }
             }
         },
@@ -378,9 +379,13 @@ internal fun PacePanel(
     ChartPanel(
         title = stringResource(R.string.month_compared_with, previousName),
         legend = {
-            LegendDot(color = expenseRed(panel), label = month?.displayName()?.take(ShortMonth).orEmpty())
+            LegendDot(
+                color = expenseRed(panel),
+                label = month?.displayName()?.take(ShortMonth).orEmpty(),
+                mark = LegendMark.Line,
+            )
             Spacer(Modifier.width(12.dp))
-            LegendDot(color = Gray, label = previousName.take(ShortMonth))
+            LegendDot(color = Gray, label = previousName.take(ShortMonth), mark = LegendMark.Line)
         },
     ) {
         val ahead = outlook?.spending?.takeIf { days.isNotEmpty() }
