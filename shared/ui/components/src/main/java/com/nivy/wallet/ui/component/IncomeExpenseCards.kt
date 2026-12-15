@@ -28,7 +28,7 @@ import com.nivy.wallet.utils.formatGainPercent
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
-import com.nivy.design.system.colors.Green
+import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.MediumBlack
 import com.nivy.design.system.colors.MediumWhite
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -76,7 +76,6 @@ fun IncomeExpensesCards(
             count = incomeCount.toString(),
             countLabel = pluralStringResource(R.plurals.transactions, incomeCount),
             addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
-            greenButton = true,
 
             itemColor = itemColor,
             figuresModifier = figuresModifier,
@@ -95,7 +94,6 @@ fun IncomeExpensesCards(
             count = expenseCount.toString(),
             countLabel = pluralStringResource(R.plurals.transactions, expenseCount),
             addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
-            greenButton = false,
 
             itemColor = itemColor,
             figuresModifier = figuresModifier,
@@ -139,7 +137,6 @@ fun InvestmentCards(
             count = cash?.format(currency) ?: transfersIn.toString(),
             countLabel = stringResource(if (cash != null) R.string.not_invested else R.string.transfers_in),
             addButtonText = stringResource(R.string.add_transfer),
-            greenButton = true,
             itemColor = itemColor,
             onAddClick = onAddTransfer,
         )
@@ -156,7 +153,6 @@ fun InvestmentCards(
             countTone = tone,
             countLabel = stringResource(R.string.investment_return),
             addButtonText = stringResource(R.string.update_value),
-            greenButton = false,
             itemColor = itemColor,
             onAddClick = onUpdateValue,
         )
@@ -184,8 +180,6 @@ private fun RowScope.HeaderCard(
     amountTone: Tone?,
     count: String,
     countLabel: String,
-
-    greenButton: Boolean,
     addButtonText: String?,
 
     itemColor: Color,
@@ -268,7 +262,8 @@ private fun RowScope.HeaderCard(
         Spacer(Modifier.height(24.dp))
 
         if (addButtonText != null) {
-            val addButtonBackground = if (greenButton) Green else contrastColor
+            // The card's main action, in the accent as every main action is.
+            val addButtonBackground = Nivy
             NivyButton(
                 modifier = Modifier
                     .fillMaxWidth()

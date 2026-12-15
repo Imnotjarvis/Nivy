@@ -29,7 +29,7 @@ import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.notkamui.keval.Keval
 import java.util.UUID
@@ -55,7 +55,7 @@ internal fun BoxWithConstraintsScope.CalculatorModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSet(
+            ModalDone(
                 modifier = Modifier.testTag("calc_set")
             ) {
                 val result = calculate(expression)

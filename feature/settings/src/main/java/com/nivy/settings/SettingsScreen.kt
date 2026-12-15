@@ -33,7 +33,6 @@ import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.ColorMode
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.deleteRed
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
@@ -251,10 +250,10 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(12.dp))
 
-            SettingsPrimaryButton(
+            // A row as its neighbors are: Settings has no one main action, and green means money in.
+            SettingsDefaultButton(
                 icon = R.drawable.ic_export_csv,
                 text = stringResource(R.string.import_data),
-                backgroundColor = Green,
                 iconSize = 41.dp
             ) {
                 nav.navigateTo(

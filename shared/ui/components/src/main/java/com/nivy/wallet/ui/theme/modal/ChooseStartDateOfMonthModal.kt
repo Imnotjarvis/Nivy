@@ -103,7 +103,7 @@ fun BoxWithConstraintsScope.ChooseStartDateOfMonthModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSave(modifier = Modifier.testTag("start_day_save")) {
+            ModalDone(modifier = Modifier.testTag("start_day_save")) {
                 onStartDateOfMonthSelected(day)
                 dismiss()
             }

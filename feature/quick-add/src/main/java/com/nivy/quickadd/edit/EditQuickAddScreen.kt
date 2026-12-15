@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -34,7 +33,7 @@ import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
@@ -132,10 +131,8 @@ internal fun BoxWithConstraintsScope.UI(
         currency = state.currency,
         emptyAmount = stringResource(R.string.any_amount),
         actionButton = {
-            ModalSet(
-                modifier = Modifier.testTag("editQuickAddScreen_set"),
-                enabled = state.canSave,
-            ) {
+            // Add when the quick add is new, Save when it's changed.
+            ModalAddSave(item = screen.quickAddId, enabled = state.canSave) {
                 onEvent(EditQuickAddEvent.OnSave)
             }
         },

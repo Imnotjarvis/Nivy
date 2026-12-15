@@ -52,7 +52,7 @@ import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.motion.appearTween
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.ui.theme.modal.ModalSet
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
@@ -243,7 +243,7 @@ private fun BoxWithConstraintsScope.SortModal(
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            ModalSet {
+            ModalDone {
                 applyChange()
             }
         },

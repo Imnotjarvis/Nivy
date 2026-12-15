@@ -35,12 +35,12 @@ import com.nivy.design.utils.thenIf
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.wallet.ui.theme.components.NivyBorderButton
+import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.components.NivyCircleButton
 import com.nivy.design.system.colors.readableOn
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
+import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.WrapContentRow
@@ -96,11 +96,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
         visible = visible,
         dismiss = onDismiss,
         primaryAction = {
-            ModalPositiveButton(
-                onClick = onDismiss,
-                text = stringResource(R.string.done),
-                iconStart = R.drawable.ic_custom_document_s
-            )
+            ModalDone(onClick = onDismiss)
         },
         scrollState = null
     ) {
@@ -198,7 +194,7 @@ private fun ColumnScope.TagList(
     onTagLongClick: (Tag) -> Unit = {}
 ) {
     val tagListWithAddNewTag: List<Any> = remember(transactionTags, selectOnlyMode) {
-        if (selectOnlyMode) transactionTags else listOf(AddNewTag()) + transactionTags
+        if (selectOnlyMode) transactionTags else transactionTags + listOf(AddNewTag())
     }
 
     WrapContentRow(
@@ -300,22 +296,18 @@ private fun HideKeyboard() {
     LaunchedEffect(Unit) { hideKeyboard(view) }
 }
 
+/** A new tag, offered after the tags as an outlined chip, as the category dialog does. */
 @Composable
 private fun AddNewTagButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    NivyBorderButton(
+    EditorChip(
         modifier = modifier,
         text = stringResource(R.string.add_new),
-        backgroundColor = MaterialTheme.colorScheme.inverseSurface,
-        iconStart = R.drawable.ic_plus,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold
-        ),
-        iconTint = MaterialTheme.colorScheme.onSurface,
-        onClick = onClick
+        icon = R.drawable.ic_plus,
+        set = false,
+        onClick = onClick,
     )
 }
 

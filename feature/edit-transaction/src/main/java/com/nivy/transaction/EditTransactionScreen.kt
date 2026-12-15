@@ -97,9 +97,9 @@ internal fun BoxWithConstraintsScope.UI(
         Spacer(Modifier.height(16.dp))
 
         Toolbar(
-            // Setting the transaction type to TransactionType.TRANSFER for transactions associated
-            // with loan record to hide the ChangeTransactionType Button
-            type = if (state.displayLoanHelper.isLoanRecord) TransactionType.TRANSFER else state.transactionType,
+            type = state.transactionType,
+            // A loan record's type is the loan's: the toolbar names it without offering a change.
+            typeEditable = !state.displayLoanHelper.isLoanRecord,
             initialTransactionId = screen.initialTransactionId,
             onDeleteTrnModal = { open.delete = true },
             onChangeTransactionTypeModal = { open.changeType = true },
