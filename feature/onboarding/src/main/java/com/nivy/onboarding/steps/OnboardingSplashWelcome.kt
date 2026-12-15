@@ -57,23 +57,12 @@ internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
         label = "Splash"
     )
 
-    val logoWidth by transition.animateDp(
+    // The mark is square: 96 dp as the app starts (the splash's size, splash_mark), then 64 dp.
+    val logoSize by transition.animateDp(
         transitionSpec = {
             springBounceSlow()
         },
-        label = "logoWidth"
-    ) {
-        when (it) {
-            OnboardingState.SPLASH -> 113.dp
-            else -> 76.dp
-        }
-    }
-
-    val logoHeight by transition.animateDp(
-        transitionSpec = {
-            springBounceSlow()
-        },
-        label = "logoHeight"
+        label = "logoSize"
     ) {
         when (it) {
             OnboardingState.SPLASH -> 96.dp
@@ -91,7 +80,7 @@ internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
     ) {
         when (it) {
             OnboardingState.SPLASH -> {
-                (screenSize.height / 2f - logoHeight.toDensityPx() / 2f).toDensityDp()
+                (screenSize.height / 2f - logoSize.toDensityPx() / 2f).toDensityDp()
             }
 
             else -> 56.dp
@@ -133,10 +122,7 @@ internal fun BoxWithConstraintsScope.OnboardingSplashWelcome(
 
         Image(
             modifier = Modifier
-                .size(
-                    width = logoWidth,
-                    height = logoHeight
-                )
+                .size(logoSize)
                 .layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
 

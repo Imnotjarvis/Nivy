@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nivy's mark, an N drawn as one chart line that ends on a dot, inside the adaptive icon's
+     66 dp safe zone. It's the monochrome layer too: Android 13 and later tint it for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M34.177,73.331L42.057,41.811L62.742,70.376L71.607,36.886"
+        android:strokeColor="@color/white"
+        android:strokeWidth="10.342"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M64.219,36.886a7.388,7.388 0,1 0,14.775,0a7.388,7.388 0,1 0,-14.775,0Z"
+        android:fillColor="@color/white" />
+</vector>

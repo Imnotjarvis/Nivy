@@ -109,7 +109,7 @@
         <service
             android:name="com.ivy.wallet.PaymentTileService"
             android:exported="true"
-            android:icon="@drawable/ic_launcher_foreground"
+            android:icon="@drawable/ic_nivy_mark"
             android:label="@string/add_payment"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

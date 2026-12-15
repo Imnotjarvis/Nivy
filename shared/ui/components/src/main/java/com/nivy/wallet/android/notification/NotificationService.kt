@@ -24,8 +24,8 @@ class NotificationService @Inject constructor(
         priority: Int = NotificationCompat.PRIORITY_HIGH
     ): NivyNotification {
         val nivyNotification = NivyNotification(context, channel)
-        val color = ContextCompat.getColor(context, R.color.green)
-        nivyNotification.setSmallIcon(R.drawable.ic_notification)
+        val color = ContextCompat.getColor(context, R.color.nivy_icon)
+        nivyNotification.setSmallIcon(R.drawable.ic_nivy_mark)
             .setColor(color)
             .setPriority(priority)
             .setColorized(true)
