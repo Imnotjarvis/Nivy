@@ -1,61 +1,58 @@
 package com.nivy.main
 
-import androidx.compose.animation.core.animateFloatAsState
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
-import com.nivy.design.system.motion.CoveredDimAlpha
-import com.nivy.design.system.motion.appearTween
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.zIndex
-import com.nivy.wallet.data.model.MainTab
-import com.nivy.ui.R
-import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.shown
-import com.nivy.design.system.colors.Nivy
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
-import java.util.UUID
-import androidx.compose.material3.MaterialTheme
-import com.nivy.wallet.ui.theme.components.TabsBottomBar
-import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
-import com.nivy.wallet.ui.theme.components.BottomBarFab
-import com.nivy.wallet.ui.theme.components.BottomBarMenu
-import com.nivy.wallet.ui.theme.components.BottomBarMenuButton
-import com.nivy.wallet.ui.theme.components.BottomBarMenuLineInset
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.nivy.data.model.QuickAdd
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.White
+import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.colors.shown
+import com.nivy.design.system.motion.CoveredDimAlpha
+import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.ui.component.quickadd.QuickAddTile
+import com.nivy.wallet.data.model.MainTab
+import com.nivy.wallet.ui.component.quickadd.QuickAddMenuRow
+import com.nivy.wallet.ui.theme.components.BottomBarFab
+import com.nivy.wallet.ui.theme.components.BottomBarMenu
+import com.nivy.wallet.ui.theme.components.BottomBarMenuRow
+import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
+import com.nivy.wallet.ui.theme.components.TabsBottomBar
+import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
 import kotlinx.collections.immutable.ImmutableList
+import java.util.UUID
 
-// The add menu is open while [expanded]; the + and the menu's buttons share its animation. The bar
-// and its + slide down off the screen as [hiddenFraction] has them.
+// The add menu is open while [expanded]; the + and the menu share its animation. The bar and its +
+// slide down off the screen as [hiddenFraction] has them.
 @Composable
 internal fun BoxWithConstraintsScope.BottomBar(
     tab: MainTab,
@@ -81,9 +78,8 @@ internal fun BoxWithConstraintsScope.BottomBar(
         setExpanded(false)
     }
 
-    // Like a dialog, the menu comes and goes in 200 ms: over the screen, which dims,
-    // the panel turns solid along the bottom edge and the buttons come out from behind the + as it
-    // turns into an x, all together.
+    // Like a dialog, the menu comes and goes in 200 ms: over the screen, which dims, the list grows
+    // out of the +'s corner as the + turns into an x, all together. The bar stays as it is.
     val appeared = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
         animationSpec = appearTween(),
@@ -93,7 +89,6 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     TabsBottomBar(
         iconsOnly = true,
-        contentAlpha = { 1f - appeared.value },
         hiddenFraction = hiddenFraction,
         tabs = { MainBottomBarTabs(tab, selectTab = selectTab) },
     )
@@ -111,60 +106,44 @@ internal fun BoxWithConstraintsScope.BottomBar(
                 .zIndex(100f)
         )
 
-        BottomBarMenu(
-            shown = { appeared.value },
-            above = {
-                // A block of the menu: the theme's corners, nested in the island's on the island.
-                NivyOutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    iconStart = R.drawable.ic_planned_payments,
-                    text = stringResource(R.string.add_planned_payment),
-                    solidBackground = true,
-                    shape = MaterialTheme.shapes.medium,
-                ) {
-                    onAddPlannedPayment()
-                }
-
-                if (quickAdds.quickAdds.isNotEmpty()) {
-                    QuickAdds(
-                        quickAdds = quickAdds.quickAdds,
-                        baseData = quickAdds.baseData,
-                        onQuickAdd = {
-                            setExpanded(false)
-                            quickAdds.onQuickAdd(it)
-                        },
-                        onEditQuickAdd = {
-                            setExpanded(false)
-                            quickAdds.onEditQuickAdd(it)
-                        },
-                        onEdit = {
-                            setExpanded(false)
-                            quickAdds.onEdit()
-                        },
-                    )
-                }
-            },
-        ) {
-            // Income's green, whatever the palette, and expenses in the text's color, as their
-            // amounts are and as the type dialog fills them; both the text color in minimal colors.
-            BottomBarMenuButton(
+        BottomBarMenu(shown = { appeared.value }) {
+            // The ways to add, expenses first. Income's icon in its green, whatever the palette, as
+            // its amounts are; the others in the text's color; all of them the text's color in
+            // minimal colors.
+            val text = MaterialTheme.colorScheme.onSurface
+            BottomBarMenuRow(R.drawable.ic_expense, stringResource(R.string.expense), text, onClick = onAddExpense)
+            BottomBarMenuRow(
                 icon = R.drawable.ic_income,
                 name = stringResource(R.string.income),
-                color = incomeGreen(MaterialTheme.colorScheme.surface).shown(),
-                onClick = onAddIncome
+                iconTint = incomeGreen(MaterialTheme.colorScheme.surface).shown(),
+                onClick = onAddIncome,
             )
-            BottomBarMenuButton(
-                icon = R.drawable.ic_expense,
-                name = stringResource(R.string.expense),
-                color = MaterialTheme.colorScheme.onSurface,
-                onClick = onAddExpense
+            BottomBarMenuRow(R.drawable.ic_transfer, stringResource(R.string.transfer), text, onClick = onAddTransfer)
+            BottomBarMenuRow(
+                icon = R.drawable.ic_planned_payments,
+                name = stringResource(R.string.planned_payment),
+                iconTint = text,
+                onClick = onAddPlannedPayment,
             )
-            BottomBarMenuButton(
-                icon = R.drawable.ic_transfer,
-                name = stringResource(R.string.transfer),
-                color = Nivy,
-                onClick = onAddTransfer
-            )
+
+            if (quickAdds.quickAdds.isNotEmpty()) {
+                QuickAdds(
+                    quickAdds = quickAdds.quickAdds,
+                    baseData = quickAdds.baseData,
+                    onQuickAdd = {
+                        setExpanded(false)
+                        quickAdds.onQuickAdd(it)
+                    },
+                    onEditQuickAdd = {
+                        setExpanded(false)
+                        quickAdds.onEditQuickAdd(it)
+                    },
+                    onEdit = {
+                        setExpanded(false)
+                        quickAdds.onEdit()
+                    },
+                )
+            }
         }
     }
 
@@ -201,8 +180,8 @@ internal class QuickAddsMenu(
 )
 
 /**
- * The quick adds under their heading, three to a row, by the buttons that add a transaction:
- * those added most often are within the thumb's reach, Add planned payment above them.
+ * The quick adds under their heading, after the ways to add, a row each: those added most often
+ * are a tap away as the menu opens.
  */
 @Composable
 private fun QuickAdds(
@@ -212,8 +191,11 @@ private fun QuickAdds(
     onEditQuickAdd: (QuickAdd) -> Unit,
     onEdit: () -> Unit,
 ) {
+    Spacer(Modifier.height(8.dp))
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = BottomBarMenuLineInset),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -221,7 +203,8 @@ private fun QuickAdds(
             text = stringResource(R.string.quick_add),
             style = MaterialTheme.typography.labelLarge.copy(color = Gray),
         )
-        // 48 dp tall to tap, as the tiles under it would take a tap any nearer to them.
+        // 48 dp tall to tap, as the row right under it would take a tap any nearer to it; its text
+        // ends 16 dp in, as the amounts under it do.
         Box(
             modifier = Modifier
                 .heightIn(min = 48.dp)
@@ -236,24 +219,12 @@ private fun QuickAdds(
             )
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(QuickAddGap)) {
-        quickAdds.chunked(QuickAddsPerRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(QuickAddGap)) {
-                row.forEach { quickAdd ->
-                    QuickAddTile(
-                        modifier = Modifier.weight(1f),
-                        quickAdd = quickAdd,
-                        baseData = baseData,
-                        onClick = { onQuickAdd(quickAdd) },
-                        onLongClick = { onEditQuickAdd(quickAdd) },
-                    )
-                }
-                // A last row that isn't full keeps the others' widths.
-                repeat(QuickAddsPerRow - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+    quickAdds.forEach { quickAdd ->
+        QuickAddMenuRow(
+            quickAdd = quickAdd,
+            baseData = baseData,
+            onClick = { onQuickAdd(quickAdd) },
+            onLongClick = { onEditQuickAdd(quickAdd) },
+        )
     }
 }
-
-private const val QuickAddsPerRow = 3
-private val QuickAddGap = 8.dp

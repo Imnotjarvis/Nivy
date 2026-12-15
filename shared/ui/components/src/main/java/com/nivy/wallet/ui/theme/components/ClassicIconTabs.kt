@@ -10,27 +10,27 @@ import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 
 // The classic bar's tabs when they show their icons alone, in a file of their own: TabsBottomBar.kt
-// holds the bar, its tabs, its menu and its +.
+// holds the bar, its tabs and its +.
 
 /**
- * The classic bar's [tabs], their icons alone, across its row, not by its weights: the first one's
- * middle half a mark past the blocks' margin, so its mark starts on it, and the tabs' middles evenly
- * spaced from there to the +'s, the + as the next one, however many tabs there are. Each tab is as
- * wide as that spacing and as tall as the bar, all of it there to tap. The tabs are the row's, as on
- * the other bars.
+ * The classic bar's [tabs], their icons alone, across its row, not by its weights, mirroring the +:
+ * the first one's middle as far from the row's start as the +'s is from its end, 48 dp, and the
+ * tabs' middles evenly spaced from there to the +'s, the + as the next one, however many tabs there
+ * are. Each tab is as wide as that spacing and as tall as the bar, all of it there to tap. The tabs
+ * are the row's, as on the other bars, and run from its end in a right-to-left layout.
  */
 @Composable
 internal fun RowScope.ClassicIconTabs(tabs: @Composable RowScope.() -> Unit) {
     Layout(content = { tabs() }, modifier = Modifier.fillMaxSize(), measurePolicy = ClassicIconTabsPolicy)
 }
 
-// Each tab measured at the spacing's width, centered on its middle. The first one's share can start
-// before the row, past the screen's edge, where nothing of it is drawn: its mark and its icon are
-// well inside.
+// Each tab measured at the spacing's width, centered on its middle. In a window wider than about
+// 480 dp, the first one's share starts before the row, past the screen's edge, where nothing of it
+// is drawn: its icon is well inside.
 private val ClassicIconTabsPolicy = MeasurePolicy { measurables, constraints ->
     val height = constraints.maxHeight
-    val first = (BlockMargin + MarkWidth / 2).toPx()
-    val plus = constraints.maxWidth - (FabEndMargin + FabSize / 2).toPx()
+    val first = (FabEndMargin + FabSize / 2).toPx()
+    val plus = constraints.maxWidth - first
     val spacing = (plus - first) / measurables.size
     val placeables = measurables.mapIndexed { index, tab ->
         val middle = first + spacing * index

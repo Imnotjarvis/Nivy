@@ -8,21 +8,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.MainTab
 
 /**
  * The main screen's tabs as the bar shows them, [tab] selected: their icons alone, the selected one
- * in the accent. Without [selectTab] they're a picture, as the settings' sample of each [style]
- * draws them.
+ * in the accent. Without [selectTab] they're a picture, as the settings' samples of the bar draw
+ * them.
  */
 @Composable
 fun RowScope.MainBottomBarTabs(
     tab: MainTab,
-    style: BottomBarStyle = AppBottomBar.style,
     selectTab: ((MainTab) -> Unit)? = null,
 ) {
     MainTab.entries.forEach { mainTab ->
@@ -33,7 +30,6 @@ fun RowScope.MainBottomBarTabs(
             selectedColor = mainTab.bottomBarColor,
             showName = false,
             iconSize = mainTab.iconSize,
-            style = style,
             onClick = selectTab?.let { { it(mainTab) } },
         )
     }

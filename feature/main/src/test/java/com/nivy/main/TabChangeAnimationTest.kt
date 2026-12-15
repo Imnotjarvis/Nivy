@@ -38,7 +38,7 @@ import kotlin.math.abs
 class TabChangeAnimationTest {
     private val frames = mutableListOf<BufferedImage>()
     private var page = 0
-    private var tray = 0
+    private var pill = 0
     private var grey = 0
 
     @get:Rule
@@ -150,7 +150,7 @@ class TabChangeAnimationTest {
         // when
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT) {
-                tray = MaterialTheme.colorScheme.surface.toArgb()
+                pill = MaterialTheme.colorScheme.surface.toArgb()
                 grey = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     SampleBottomBar(tab = changingTab())
@@ -212,15 +212,15 @@ class TabChangeAnimationTest {
     private fun BufferedImage.plus() =
         getRGB(width - px(PlusEnd + PlusSize - PlusInset), height - px(PlusBottom + PlusSize - PlusInset))
 
-    // Accounts' icon, in the tray's second quarter: the width of its ink, and the color furthest
-    // from the tray's.
+    // Accounts' icon, in the pill's second tab: the width of its ink, and the color furthest from
+    // the pill's.
     private fun BufferedImage.icon(): Icon {
-        val left = px(TrayStart + TabWidth)
+        val left = px(PillStart + TabWidth)
         val xs = left until left + px(TabWidth)
-        val ys = height - px(BarHeight - TrayInset) until height - px(TrayInset)
-        val ink = xs.flatMap { x -> ys.map { y -> getRGB(x, y) } }.filter { colorDistance(it, tray) > Clear }
-        val columns = xs.filter { x -> ys.any { y -> colorDistance(getRGB(x, y), tray) > Clear } }
-        return Icon(width = columns.size, ink = ink.maxBy { colorDistance(it, tray) })
+        val ys = height - px(BarHeight - PillInset) until height - px(PillInset)
+        val ink = xs.flatMap { x -> ys.map { y -> getRGB(x, y) } }.filter { colorDistance(it, pill) > Clear }
+        val columns = xs.filter { x -> ys.any { y -> colorDistance(getRGB(x, y), pill) > Clear } }
+        return Icon(width = columns.size, ink = ink.maxBy { colorDistance(it, pill) })
     }
 
     private class Icon(val width: Int, val ink: Int)
@@ -250,16 +250,17 @@ private val Partly = 0.05..0.95
 private const val PopFrames = 20
 private const val MinPop = 1.1
 
-// The bar: 80 dp, its tray 8 dp in from its top and bottom, from 16 dp in to 92 dp before the
-// screen's end, a quarter of it each tab's; the +, 64 dp, 16 dp from the end and 8 dp from the
-// bottom, looked at 14 dp inside its corner.
+// The bar: 80 dp, its pill 8 dp in from its top and bottom and 25 dp from the screen's sides, its
+// tabs sharing it but for the +'s 68 dp slot at its end; the +, 56 dp, 4 dp inside the pill's end
+// and bottom, so 29 dp from the screen's end and 12 dp from its bottom, looked at 14 dp inside its
+// corner.
 private const val BarHeight = 80.0
-private const val TrayInset = 8.0
-private const val TrayStart = 16.0
-private const val TabWidth = (1440 / PxPerDp - 16 - 92) / 4
-private const val PlusEnd = 16.0
-private const val PlusBottom = 8.0
-private const val PlusSize = 64.0
+private const val PillInset = 8.0
+private const val PillStart = 25.0
+private const val TabWidth = (1440 / PxPerDp - 2 * 25 - 68) / 4
+private const val PlusEnd = 29.0
+private const val PlusBottom = 12.0
+private const val PlusSize = 56.0
 private const val PlusInset = 14.0
 
 // Home's arrow: 48 dp, in the header's row 20 dp from the top, 24 dp from the screen's end.

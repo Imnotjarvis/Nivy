@@ -31,8 +31,7 @@ import java.awt.image.BufferedImage
 /**
  * What a page opens over itself is over the bottom bar too: a dialog covers the bar, and Home's
  * menu dims it with the page. Drawn as the main screen draws them, the pages and then the bar, and
- * measured where the bar is, in each of its styles: the island's tabs are drawn over the add menu's
- * panel, still under what a page opens.
+ * measured where the bar is, in each of its styles.
  */
 @RunWith(TestParameterInjector::class)
 class PageCoversBarTest(
@@ -97,12 +96,10 @@ class PageCoversBarTest(
             Spacer(Modifier.height(DialogHeight.dp))
         }
 
-    // The bar's pixels: the screen's bottom, as tall as the bar and, on the island, its margin below
-    // it, every fourth one each way.
+    // The bar's pixels: the screen's bottom, as tall as the bar, every fourth one each way.
     private fun bar(): List<Pair<Int, Int>> {
         val frame = frames.first()
-        val height = if (style == BottomBarStyle.ISLAND) BarHeight + IslandMargin else BarHeight
-        val top = frame.height - (height * PxPerDp).toInt()
+        val top = frame.height - (BarHeight * PxPerDp).toInt()
         return (0 until frame.width step Step).flatMap { x -> (top until frame.height step Step).map { y -> x to y } }
     }
 
@@ -113,10 +110,8 @@ class PageCoversBarTest(
         }
 }
 
-// The bar's height, the island's margin under it, and a dialog's content tall enough to be a sheet
-// over part of the page.
+// The bar's height, and a dialog's content tall enough to be a sheet over part of the page.
 private const val BarHeight = 80
-private const val IslandMargin = 8
 private const val DialogHeight = 200
 
 // Every fourth pixel is measured; a channels' sum under which two pixels are the same, rounding

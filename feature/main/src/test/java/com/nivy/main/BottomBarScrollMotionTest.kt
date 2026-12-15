@@ -186,7 +186,7 @@ class BottomBarScrollMotionTest(
         val first = rest ?: pixels.also { rest = it }
         val page = first[0]
         val lower = image.height - px(Lower) until image.height
-        val plusColumn = width - px(PlusEnd.getValue(style) + PlusSize - PlusInset)
+        val plusColumn = width - px(PlusStart.getValue(style) - PlusInset)
         val fillColumn = px(FillColumn)
         fun at(x: Int, y: Int) = pixels[y * width + x]
 
@@ -271,19 +271,18 @@ private const val HiddenFrames = 15
 private const val TurnFrames = 6
 private val Midway = 80..120
 
-// In dp: the bar's height, and what else it slides past: the classic bar's hairline above it; the
-// island's margin below it and its shadow, which reaches 4 dp above it.
+// In dp: the bar's height, and what else it slides past: the classic bar's hairline above it.
 private const val BarHeight = 80
-private val Past = mapOf(BottomBarStyle.PILL to 0, BottomBarStyle.CLASSIC to 1, BottomBarStyle.ISLAND to 12)
+private val Past = mapOf(BottomBarStyle.PILL to 0, BottomBarStyle.CLASSIC to 1)
 
-// The +, 64 dp, looked at 14 dp inside its start, clear of its sign: 16 dp from the screen's end, on
-// the island 24. The bar's and the message's fills are looked at 20 dp from the screen's start,
-// inside the tray, the classic bar or the island, before their tabs and text, the bar's top as the
-// first of 8 px of its fill; the screen's lower part, where they are, is its last 200 dp.
-private const val PlusSize = 64
+// The +, looked at 14 dp inside its start, clear of its sign: its start from the screen's end, the
+// pill's 56 dp one 29 dp from it, the classic bar's 64 dp one 16 dp. The bar's and the message's
+// fills are looked at 30 dp from the screen's start, inside the pill or the classic bar, before
+// their tabs and text, the bar's top as the first of 8 px of its fill; the screen's lower part,
+// where they are, is its last 200 dp.
+private val PlusStart = mapOf(BottomBarStyle.PILL to 29 + 56, BottomBarStyle.CLASSIC to 16 + 64)
 private const val PlusInset = 14
-private val PlusEnd = mapOf(BottomBarStyle.PILL to 16, BottomBarStyle.CLASSIC to 16, BottomBarStyle.ISLAND to 24)
-private const val FillColumn = 20
+private const val FillColumn = 30
 private const val FillRun = 8
 private const val Lower = 200
 

@@ -33,9 +33,9 @@ object AppCornerRadius {
 }
 
 /**
- * The bottom bar's look, as chosen in the settings: its tabs in a pill-shaped tray beside the +
- * button, classic, along a bar from edge to edge under a line, or an island, one floating block
- * holding the tabs and the +. The bar reads it while composing, so changing it redraws the bar.
+ * The bottom bar's look, as chosen in the settings: its tabs and its + button in one pill, centered
+ * over the page, or classic, along a bar from edge to edge under a line. The bar reads it while
+ * composing, so changing it redraws the bar.
  */
 object AppBottomBar {
     var style: BottomBarStyle by mutableStateOf(BottomBarStyle.PILL)
@@ -59,14 +59,11 @@ val ShapeTop: Shape
 
 /**
  * For a block set [inset] close inside another one, 8 dp in like the selected half of a two-option
- * switch: corners concentric with the outer block's, the app's radius less the inset, never under
- * 4 dp. Further in, like a card's chips and buttons, a block keeps the app's radius: less a wider
- * inset, its corners would come out nearly square.
+ * switch, or 4 dp like the + in the pill bar: corners concentric with the outer block's, the app's
+ * radius less the inset, never under 4 dp. Further in, like a card's chips and buttons, a block
+ * keeps the app's radius: less a wider inset, its corners would come out nearly square.
  */
-fun nestedShape(inset: Dp): Shape = RoundedCornerShape(nestedRadius(inset))
-
-/** [nestedShape]'s radius, for a theme's shapes inside a block, [inset] in. */
-fun nestedRadius(inset: Dp): Dp = (AppCornerRadius.value - inset).coerceAtLeast(4.dp)
+fun nestedShape(inset: Dp): Shape = RoundedCornerShape((AppCornerRadius.value - inset).coerceAtLeast(4.dp))
 
 /** Pills follow the app's corner radius; square elements (round icon buttons) stay circles. */
 val PillShape: Shape get() = Pill(AppCornerRadius.value)

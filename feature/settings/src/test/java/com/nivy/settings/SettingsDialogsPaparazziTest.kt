@@ -90,17 +90,6 @@ class SettingsDialogsPaparazziTest(
         }
     }
 
-    // The island chosen: the last of the three.
-    @Test
-    fun `snapshot the bottom bar dialog, the island chosen`() {
-        AppBottomBar.style = BottomBarStyle.ISLAND
-        try {
-            shot { ChooseBottomBarStyleModal(visible = true, dismiss = {}, onChoose = {}) }
-        } finally {
-            AppBottomBar.style = BottomBarStyle.PILL
-        }
-    }
-
     // Months from the 25th: the wheel with two days each side of it.
     @Test
     fun `snapshot the start day of the month dialog`() = startDayShot(25)
