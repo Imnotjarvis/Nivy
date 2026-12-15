@@ -124,6 +124,11 @@ package: the entry point and layout, its sections, its dialogs, and its previews
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the
   repository root with `git apply screenshots.patch`, then commit and push. CI never pushes
   itself: a pull request only counts the checks of a push like yours.
+- To see a UI change before recording anything, `scripts/previewScreenshots.sh AccountsPanel`
+  runs only the screenshot tests whose class matches, in seconds once the build is warm. It
+  records nothing, and writes a sheet a test to `build/screenshots/`: each picture beside its
+  reference image, in each of the test's colors. `--as A`, then `--as B` after changing the code,
+  puts the versions side by side.
 - Instrumented tests (`src/androidTest` in `shared:data:core` and `shared:domain`) cover what
   needs a real database or real files: migrations, balances, backups.
 - `main` takes changes through pull requests only, squash-merged, once these checks pass:
