@@ -75,6 +75,9 @@ class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.
+- **Money's colors:** an amount is in the text's color, or green for money in and red for money
+  out; never in an account's or category's color, nor in the accent, which means an action, a
+  choice or a state.
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint.
 

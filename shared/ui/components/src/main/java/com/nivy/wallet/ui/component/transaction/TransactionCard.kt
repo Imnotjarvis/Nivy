@@ -305,10 +305,11 @@ fun TypeAmountCurrency(
             }
 
             TransactionType.TRANSFER -> {
-                // Transfer
+                // Transfer: money that only moves, in the text's color. The accent means
+                // action, choice and state, never money.
                 AmountTypeStyle(
                     icon = R.drawable.ic_transfer,
-                    color = Nivy
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }

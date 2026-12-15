@@ -372,8 +372,8 @@ private fun AccountHeader(
     onBalanceClick: () -> Unit
 ) {
     val account = accountData.account
-    // A tint of the account's color, stronger on dark themes, and the secondary text in the color
-    // itself, deepened or lightened until it reads on it.
+    // A tint of the account's color, stronger on dark themes. Its labels are in the color itself,
+    // deepened or lightened until they read on it; its money is in the text's color.
     val color = accountColor(account.color.value)
     val headerColor = color.headerTintOver(MaterialTheme.colorScheme.surface)
     val contrastColor = readableOn(headerColor)
@@ -462,7 +462,7 @@ private fun AccountHeader(
                         onBalanceClick()
                     }
                     .testTag("baseCurrencyEquivalent"),
-                textColor = secondaryColor,
+                textColor = contrastColor,
                 currency = baseCurrency,
                 balance = accountData.balanceBaseCurrency,
             )
