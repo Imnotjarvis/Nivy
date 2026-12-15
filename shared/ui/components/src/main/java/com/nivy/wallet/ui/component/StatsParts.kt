@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.Category
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
@@ -53,8 +54,8 @@ fun pointLabel(point: LocalDate, step: ChartStep, spansYears: Boolean): String =
 fun weekdayName(day: DayOfWeek, style: TextStyle): String =
     day.getDisplayName(style, LocalConfiguration.current.locales[0])
 
-/** A category's own color, and grey for none. */
-fun categoryColor(category: Category?): Color = category?.color?.value?.toComposeColor() ?: Gray
+/** A category's own color, in minimal colors its grey as a mark ([asMark]), and grey for none. */
+fun categoryColor(category: Category?): Color = category?.color?.value?.toComposeColor()?.asMark() ?: Gray
 
 /** An amount without its decimals when it's whole, as a size band's edge. */
 fun wholeOrCents(amount: Double): String =

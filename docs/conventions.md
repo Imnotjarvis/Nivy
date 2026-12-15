@@ -96,6 +96,14 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Money's colors:** an amount is in the text's color, or green for money in and red for money
   out; never in an account's or category's color, nor in the accent, which means an action, a
   choice or a state.
+- **Marks:** a chart's essential marks (lines, bars, points, limits and their keys) are drawn at
+  full strength, 3:1 at least against the panel in light, dark and minimal colors. What isn't final
+  shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
+  one for a likely course or a pace, a light fill inside a full-strength edge (`lightFilled`) for an
+  amount that can still change (a month not over yet, a planned split, the usual pace), and an
+  outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick. A
+  key is drawn like its mark (`LegendMark`), and a legend lists only what its chart draws. In
+  minimal colors, category and account greys keep 3:1 against the panel (`asMark`).
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint.
 - **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line

@@ -40,6 +40,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
+import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.design.system.typography.numberHeadlineMedium
@@ -55,8 +56,8 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LeftOutLine
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
-import com.nivy.wallet.ui.component.LikelyFillAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
@@ -68,6 +69,7 @@ import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
@@ -253,7 +255,7 @@ internal fun paceNoteText(note: PaceNote, thisMonth: Boolean, currency: String):
 /**
  * The spending money left after each day so far, in its bucket's color, over the even pace,
  * dotted, which spends the same every day: from all that's free to nothing by the month's end. In
- * the current month today is marked. What's charged later continues the line past it, lighter. Its
+ * the current month today is marked. What's charged later continues the line past it, dashed. Its
  * legend and notes say in words what it draws, for screen readers. The [held] day, after its start,
  * is marked; a finger on the chart, up to today, tells [onHold] which it holds.
  */
@@ -296,7 +298,7 @@ private fun LeftChart(split: MonthSplit, color: Color, held: Int?, onHold: (Int?
         val later = leftAsChargesCome(split)
         if (later.isNotEmpty()) {
             val points = later.indices.map { Offset(x(split.elapsed + it), y(later[it])) }
-            chartLine(points, color.copy(alpha = LikelyFillAlpha))
+            plannedLine(points, color)
         }
         chartLine(left.indices.map { Offset(x(it), y(left[it])) }, color)
         if (split.current) pointInRing(today, color, ring)
@@ -304,16 +306,18 @@ private fun LeftChart(split: MonthSplit, color: Color, held: Int?, onHold: (Int?
     }
 }
 
-// The chart's lines by their colors: the even pace and, while something is charged later, the lighter line.
+// The chart's lines as it draws them: the even pace and, while something is charged later, its
+// dashed line.
 @Composable
 private fun LinesLegend(split: MonthSplit) {
     Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        LegendDot(Gray, stringResource(R.string.buckets_even_pace))
+        LegendDot(Gray, stringResource(R.string.buckets_even_pace), mark = LegendMark.Dotted)
         if (chargedLaterOnChart(split) != null) {
             Spacer(Modifier.width(12.dp))
             LegendDot(
-                color = bucketColor(Bucket.SpendingMoney).copy(alpha = LikelyFillAlpha),
+                color = bucketColor(Bucket.SpendingMoney),
                 label = stringResource(R.string.buckets_charged_later_line),
+                mark = LegendMark.Dashed,
             )
         }
     }
@@ -519,8 +523,8 @@ internal fun PairRow(
     }
 }
 
-// A category's color as the app shows it, its grey in minimal colors.
-private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor() ?: Gray
+// A category's color as the app shows it on a panel, in minimal colors its grey as a mark (asMark).
+private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor()?.asMark() ?: Gray
 
 private const val EdgeRoom = 0.12f
 private val Dash = 4.dp

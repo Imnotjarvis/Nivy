@@ -3,6 +3,7 @@ package com.nivy.wallet.ui.component
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -27,7 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -199,16 +203,67 @@ private const val OpenRotation = -180f
 private val TitleGap = 12.dp
 private val LegendUnder = 8.dp
 
-/** A series' color in a chart's legend, and its name. */
+/**
+ * How a legend draws a series' key: as its chart draws the series, so that each still reads in
+ * minimal colors.
+ */
+enum class LegendMark {
+    /** A dot: bars, slices and points. */
+    Dot,
+
+    /** A short line: a chart's solid line. */
+    Line,
+
+    /** A short dashed line: what's planned or charged later. */
+    Dashed,
+
+    /** A short dotted line: what's likely, or a pace to keep. */
+    Dotted,
+
+    /** A square, light-filled inside its edge ([lightFilled]): an amount that isn't final yet. */
+    LightFilled,
+
+    /** A square's edge ([outlined]): a bar, or a part of one, of a time the chart partly covers. */
+    Outlined,
+}
+
+/** A series' color in a chart's legend, drawn as its [mark], and its name. */
 @Composable
-fun LegendDot(color: Color, label: String, modifier: Modifier = Modifier) {
+fun LegendDot(color: Color, label: String, modifier: Modifier = Modifier, mark: LegendMark = LegendMark.Dot) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Spacer(
-            Modifier
-                .size(8.dp)
-                .background(color, PillShape)
-        )
+        when (mark) {
+            LegendMark.Dot -> Spacer(
+                Modifier
+                    .size(8.dp)
+                    .background(color, PillShape)
+            )
+            LegendMark.Line, LegendMark.Dashed, LegendMark.Dotted -> Canvas(Modifier.size(LineKey, 8.dp)) {
+                // Inset by half the stroke, so that its round ends stay inside.
+                val stroke = when (mark) {
+                    LegendMark.Dashed -> plannedStroke()
+                    LegendMark.Dotted -> likelyStroke()
+                    else -> Stroke(ChartLineWidth.toPx(), cap = StrokeCap.Round)
+                }
+                val y = size.height / 2
+                drawLine(
+                    color,
+                    Offset(stroke.width / 2, y),
+                    Offset(size.width - stroke.width / 2, y),
+                    strokeWidth = stroke.width,
+                    cap = stroke.cap,
+                    pathEffect = stroke.pathEffect,
+                )
+            }
+            LegendMark.LightFilled, LegendMark.Outlined -> Canvas(Modifier.size(SquareKey)) {
+                val square = roundBar(Offset.Zero, size, SquareRadius.toPx())
+                if (mark == LegendMark.LightFilled) lightFilled(square, color) else outlined(square, color)
+            }
+        }
         Spacer(Modifier.width(4.dp))
         Text(text = label, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
     }
 }
+
+private val LineKey = 20.dp
+private val SquareKey = 12.dp
+private val SquareRadius = 2.dp

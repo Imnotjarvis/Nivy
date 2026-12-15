@@ -33,6 +33,7 @@ import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
@@ -60,10 +61,10 @@ internal fun SavingsPanel(
     ChartPanel(
         title = pluralStringResource(R.plurals.simulator_savings_over, years, years),
         legend = {
-            LegendDot(Nivy, stringResource(R.string.simulator_with_it))
+            LegendDot(Nivy, stringResource(R.string.simulator_with_it), mark = LegendMark.Line)
             if (planned) {
                 Spacer(Modifier.width(12.dp))
-                LegendDot(Gray, stringResource(R.string.simulator_without))
+                LegendDot(Gray, stringResource(R.string.simulator_without), mark = LegendMark.Dashed)
             }
         },
     ) {

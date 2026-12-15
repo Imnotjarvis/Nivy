@@ -25,8 +25,9 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.LegendDot
-import kotlinx.collections.immutable.ImmutableList
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.lineOverArea
+import kotlinx.collections.immutable.ImmutableList
 
 /**
  * An investment account's value at each month's end, as the net worth line on Trends, over the money
@@ -41,9 +42,9 @@ internal fun ValueChart(
         modifier = modifier.testTag("account_value_chart"),
         title = stringResource(R.string.value),
         legend = {
-            LegendDot(color = Nivy, label = stringResource(R.string.value))
+            LegendDot(color = Nivy, label = stringResource(R.string.value), mark = LegendMark.Line)
             Spacer(Modifier.width(12.dp))
-            LegendDot(color = Gray, label = stringResource(R.string.invested))
+            LegendDot(color = Gray, label = stringResource(R.string.invested), mark = LegendMark.Dashed)
         },
     ) {
         ValueLines(points)

@@ -26,8 +26,9 @@ import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
-import com.nivy.wallet.ui.component.LikelyFillAlpha
+import com.nivy.wallet.ui.component.lightFilled
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.roundBar
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
 
@@ -61,13 +62,13 @@ private fun SplitPanel(split: MonthSplit, currency: String, onChange: () -> Unit
 }
 
 // Before the month's income comes in, its split as planned from an earlier month's salary, which a
-// note over it names in the salary's place; its tracks lighter, as what's planned is.
+// note over it names in the salary's place; its parts light-filled, as what isn't final yet is.
 @Composable
 private fun PlannedSplitPanel(plan: SplitShown.Planned, currency: String, onChange: () -> Unit) {
     ChartPanel(title = stringResource(R.string.buckets_how_split), legend = {}) {
         ContextNote(plannedFromText(plan.from, currency))
         Spacer(Modifier.height(16.dp))
-        Steps(plan.split, currency, fill = LikelyFillAlpha)
+        Steps(plan.split, currency, planned = true)
         PanelLeftOut(salaryLeftOut(plan.split.leftOut, plan.split.fromIncome), currency)
         Spacer(Modifier.height(20.dp))
         ChangeButton(onChange)
@@ -119,10 +120,10 @@ internal fun plannedFromText(from: EarlierSalary, currency: String): String = st
     keptAmount(from.amount, currency),
 )
 
-// The split's four steps, 16 dp apart, their tracks filled [fill] strong: what's left of the
-// spending money in the text's color, what's over it in red.
+// The split's four steps, 16 dp apart, their parts of the tracks light-filled while [planned]:
+// what's left of the spending money in the text's color, what's over it in red.
 @Composable
-private fun Steps(split: MonthSplit, currency: String, fill: Float = 1f) {
+private fun Steps(split: MonthSplit, currency: String, planned: Boolean = false) {
     splitSteps(split).forEachIndexed { index, step ->
         if (index > 0) Spacer(Modifier.height(16.dp))
         val noteColor = when {
@@ -130,7 +131,7 @@ private fun Steps(split: MonthSplit, currency: String, fill: Float = 1f) {
             split.left >= 0 -> MaterialTheme.colorScheme.onSurface
             else -> expenseRed(MaterialTheme.colorScheme.surfaceVariant)
         }
-        Step(step, stepNote(step.bucket, split, currency), noteColor, currency, fill)
+        Step(step, stepNote(step.bucket, split, currency), noteColor, currency, planned)
     }
 }
 
@@ -174,9 +175,9 @@ private fun stepNote(bucket: Bucket, split: MonthSplit, currency: String): Strin
 
 // A step of the split: the bucket's name beside its amount, its note, in [noteColor], beside its
 // share of the salary, and under them its part of the salary on a track, starting where the
-// buckets before it end, filled [fill] strong.
+// buckets before it end, filled, or light-filled while it's [planned].
 @Composable
-private fun Step(step: SplitStep, note: String, noteColor: Color, currency: String, fill: Float) {
+private fun Step(step: SplitStep, note: String, noteColor: Color, currency: String, planned: Boolean) {
     val color = bucketColor(step.bucket)
     PairRow(
         dot = color,
@@ -197,12 +198,13 @@ private fun Step(step: SplitStep, note: String, noteColor: Color, currency: Stri
         val radius = CornerRadius(size.height / 2)
         drawRoundRect(track, size = size, cornerRadius = radius)
         if (step.width > 0) {
-            drawRoundRect(
-                color = color.copy(alpha = fill),
-                topLeft = Offset(step.start * size.width, 0f),
-                size = Size(step.width * size.width, size.height),
-                cornerRadius = radius,
-            )
+            val topLeft = Offset(step.start * size.width, 0f)
+            val part = Size(step.width * size.width, size.height)
+            if (planned) {
+                lightFilled(roundBar(topLeft, part, size.height / 2), color)
+            } else {
+                drawRoundRect(color = color, topLeft = topLeft, size = part, cornerRadius = radius)
+            }
         }
     }
 }

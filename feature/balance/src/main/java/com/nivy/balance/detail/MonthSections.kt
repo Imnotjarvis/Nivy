@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.colors.toComposeColor
@@ -218,8 +219,8 @@ private fun RunwayPanel(runway: Runway, currency: String) {
 // grey by its place.
 internal fun partColor(rank: Int, color: Color): Color = if (ColorMode.minimal) minimalTone(rank) else color
 
-// An account's or a category's own color, its grey in minimal colors.
-private fun accountColor(account: Account): Color = account.color.value.toComposeColor()
+// An account's or a category's own color, in minimal colors its grey as a mark (asMark).
+private fun accountColor(account: Account): Color = account.color.value.toComposeColor().asMark()
 
 private const val YearsFrom = 24
 private const val MonthsInYear = 12.0

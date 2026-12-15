@@ -28,13 +28,14 @@ import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.labelRoom
-import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.placeLabels
+import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
@@ -65,9 +66,9 @@ internal fun PeriodChartPanel(
             modifier = modifier.testTag("period_chart"),
             title = stringResource(R.string.income_vs_expenses),
             legend = {
-                LegendDot(color = green, label = stringResource(R.string.income))
+                LegendDot(color = green, label = stringResource(R.string.income), mark = LegendMark.Line)
                 Spacer(Modifier.width(12.dp))
-                LegendDot(color = red, label = stringResource(R.string.expenses))
+                LegendDot(color = red, label = stringResource(R.string.expenses), mark = LegendMark.Line)
             },
             expanded = expanded,
             onExpandedChange = onExpandedChange,
@@ -102,9 +103,9 @@ internal fun PeriodChartPanel(
             },
             legend = {
                 if (before != null) {
-                    LegendDot(color = color, label = names.now)
+                    LegendDot(color = color, label = names.now, mark = LegendMark.Line)
                     Spacer(Modifier.width(12.dp))
-                    LegendDot(color = Gray, label = names.before)
+                    LegendDot(color = Gray, label = names.before, mark = LegendMark.Line)
                 }
             },
             expanded = expanded,

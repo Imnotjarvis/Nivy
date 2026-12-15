@@ -1,6 +1,10 @@
 package com.nivy.wallet.ui.component
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -9,6 +13,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -56,6 +61,44 @@ fun DrawScope.likelyStroke(): Stroke = Stroke(
     pathEffect = PathEffect.dashPathEffect(floatArrayOf(DotLength, LikelyGap.toPx())),
 )
 
+/** The stroke of what's planned or known ahead, dashed: apart from what's likely, dotted. */
+internal fun DrawScope.plannedStroke(): Stroke = Stroke(
+    PlannedWidth.toPx(),
+    cap = StrokeCap.Round,
+    join = StrokeJoin.Round,
+    pathEffect = PathEffect.dashPathEffect(floatArrayOf(PlannedDash.toPx(), PlannedDash.toPx())),
+)
+
+/** A line through [points] in [color], dashed, as what's planned or known ahead is drawn. */
+fun DrawScope.plannedLine(points: List<Offset>, color: Color) {
+    if (points.size > 1) drawPath(linePath(points), color, style = plannedStroke())
+}
+
+/**
+ * [outline] lightly filled in [color], inside an edge in the full color: an amount that isn't final
+ * yet, as a part not over yet, a planned split or the usual pace. The edge keeps the mark at full
+ * strength, where a faded one could be lost on the panel; the light fill tells it from a filled
+ * one, which is final.
+ */
+fun DrawScope.lightFilled(outline: Path, color: Color) {
+    drawPath(outline, color.copy(alpha = color.alpha * LightFillAlpha))
+    outlined(outline, color)
+}
+
+/**
+ * [outline]'s edge alone, inside it, in [color]: a bar, or a part of one, of a time the chart only
+ * partly covers.
+ */
+fun DrawScope.outlined(outline: Path, color: Color) {
+    // Twice as wide as the edge, half of it clipped off: the edge stays inside the outline.
+    clipPath(outline) { drawPath(outline, color, style = Stroke(MarkEdge.toPx() * 2)) }
+}
+
+/** A rounded bar from [topLeft], [size] big, as a [Path] for [lightFilled] and [outlined]. */
+fun roundBar(topLeft: Offset, size: Size, radius: Float): Path = Path().apply {
+    addRoundRect(RoundRect(Rect(topLeft, size), CornerRadius(minOf(radius, size.width / 2, size.height / 2))))
+}
+
 /** A point on a line, in a [ring] of the panel's color that parts it from the line. */
 fun DrawScope.pointInRing(
     center: Offset,
@@ -74,6 +117,12 @@ private fun linePath(points: List<Offset>) = Path().apply {
 }
 
 private const val AreaAlpha = 0.25f
+private val PlannedWidth = 2.5.dp
+private val PlannedDash = 4.dp
 private const val DotLength = 0.01f
 private val LikelyWidth = 3.dp
 private val LikelyGap = 6.dp
+
+// How strong a light fill is, and how wide the edge around it, or an outline, is.
+private const val LightFillAlpha = 0.35f
+private val MarkEdge = 1.5.dp

@@ -163,6 +163,23 @@ fun Int.toComposeColor() = Color(this).asItemColor()
 fun Color.asItemColor(): Color = if (ColorMode.minimal) greyscale() else softened()
 
 /**
+ * An item's color as a mark on a chart's panel: itself, or in minimal colors its grey scaled into
+ * the greys that stand 3:1 or more off the panel, as the minimal tones do (see minimalTone): no
+ * lighter than #868686 on light themes, no darker than #7A7A7A on dark ones. The items' greys keep
+ * their order, lighter to darker.
+ */
+fun Color.asMark(): Color {
+    if (!ColorMode.minimal) return this
+    val grey = greyscale().red
+    val value = if (ColorMode.dark) MarkGreyDark + grey * (1f - MarkGreyDark) else grey * MarkGreyLight
+    return Color(value, value, value, alpha)
+}
+
+// The lightest grey a mark is on light panels, and the darkest on dark ones, in minimal colors.
+private const val MarkGreyLight = 0x86 / 255f
+private const val MarkGreyDark = 0x7A / 255f
+
+/**
  * This color 40% less saturated, its hue and lightness kept: people's own colors, mostly picked
  * from bright hues, sit with the app's calm palette, as light or as dark as they were picked.
  */
