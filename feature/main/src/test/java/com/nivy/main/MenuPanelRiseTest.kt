@@ -25,12 +25,12 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 
 /**
- * On the pill-shaped bar and on the classic one, the add menu's panel rises out of the bar, as the
- * island grows into its menu: once it's solid, 60 ms after the tap, its top edge is still under
- * halfway up from the bar's, it only rises from frame to frame, and 200 ms after the tap it's where
- * the open menu has it, above Add planned payment. Its fill reaches the screen's sides and bottom
- * all along. Measured on frames 20 ms apart, the + tapped as the frames start: the panel's top is
- * the first row that's the menu's surface most of the way across, the page above it dimmed.
+ * On the pill-shaped bar and on the classic one, the add menu's panel rises out of the bar: once
+ * it's solid, 60 ms after the tap, its top edge is still under halfway up from the bar's, it only
+ * rises from frame to frame, and 200 ms after the tap it's where the open menu has it, above Add
+ * planned payment. Its fill reaches the screen's sides and bottom all along. Measured on frames
+ * 20 ms apart, the + tapped as the frames start: the panel's top is the first row that's the
+ * menu's surface most of the way across, the page above it dimmed.
  */
 class MenuPanelRiseTest {
     private val frames = mutableListOf<BufferedImage>()

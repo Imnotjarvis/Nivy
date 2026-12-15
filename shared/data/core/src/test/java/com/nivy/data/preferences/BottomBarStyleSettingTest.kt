@@ -24,13 +24,12 @@ class BottomBarStyleSettingTest {
     }
 
     @Test
-    fun `the island is stored and read back`() = runTest {
-        // when
-        preferences.setBottomBarStyle(BottomBarStyle.ISLAND)
+    fun `the island, a style the app no longer has, is read back as pill-shaped`() = runTest {
+        // given a phone that chose it before it was removed
+        store.edit { it[stringPreferencesKey("bottom_bar_style")] = "ISLAND" }
 
-        // then: by its name, which never changes
-        preferences.bottomBarStyle.first() shouldBe BottomBarStyle.ISLAND
-        store.data.first()[stringPreferencesKey("bottom_bar_style")] shouldBe "ISLAND"
+        // then
+        preferences.bottomBarStyle.first() shouldBe BottomBarStyle.PILL
     }
 
     @Test

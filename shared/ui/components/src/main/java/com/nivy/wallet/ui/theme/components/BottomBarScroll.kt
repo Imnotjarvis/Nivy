@@ -148,10 +148,10 @@ fun rememberBottomBarScroll(): BottomBarScroll {
 }
 
 /**
- * How far the bar slides down to be off the screen, in px: its height; the classic bar's hairline,
- * or the island's margin under it and its shadow above it; and the navigation bar under them, each
- * in whole px as the bar is laid out. Its + slides as far, and the message above it too, but for the
- * navigation bar.
+ * How far the bar slides down to be off the screen, in px: its height, the pill's tray and its
+ * shadow inside it; the classic bar's hairline; and the navigation bar under them, each in whole px
+ * as the bar is laid out. Its + slides as far, and the message above it too, but for the navigation
+ * bar.
  */
 @Composable
 internal fun hidingDistance(): Float {
@@ -159,15 +159,10 @@ internal fun hidingDistance(): Float {
     val past = when (AppBottomBar.style) {
         BottomBarStyle.PILL -> 0.dp
         BottomBarStyle.CLASSIC -> ClassicHairline
-        BottomBarStyle.ISLAND -> IslandInset + IslandShadowReach
     }
     val bar = with(density) { BarHeight.roundToPx() + past.roundToPx() }
     return (bar + WindowInsets.navigationBars.getBottom(density)).toFloat()
 }
-
-// How far the island's shadow reaches above it: half its elevation. With the island's top at the
-// screen's edge, its shadow would still show along it; the pill's tray sits 8 dp inside its bar.
-private val IslandShadowReach = MessageElevation / 2
 
 /** Slides what it's on down [distance], in px, times [hiddenFraction], as it's drawn: taps follow it. */
 internal fun Modifier.slideOff(distance: Float, hiddenFraction: () -> Float): Modifier =

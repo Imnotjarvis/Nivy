@@ -27,12 +27,12 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 
 /**
- * The pill-shaped bar floats over the page, as the island does: no band of the page's color behind
- * it, nothing fading above it. Around its tray and the +, at the screen's sides, between them, above
- * them and under them to the screen's bottom edge, the page shows. The tray stands on its own: the
- * theme's surface inside a 1 dp edge, so a card of the cards' grey passing behind it doesn't merge
- * with it. Measured on the bar as it's drawn over a page of a color of its own, and over a block of
- * the cards' grey: the tray is its fill's pixels inside its edge, the + its accent's.
+ * The pill-shaped bar floats over the page: no band of the page's color behind it, nothing fading
+ * above it. Around its tray and the +, at the screen's sides, between them, above them and under
+ * them to the screen's bottom edge, the page shows. The tray stands on its own: the theme's surface
+ * inside a 1 dp edge, so a card of the cards' grey passing behind it doesn't merge with it.
+ * Measured on the bar as it's drawn over a page of a color of its own, and over a block of the
+ * cards' grey: the tray is its fill's pixels inside its edge, the + its accent's.
  */
 class PillOverPageTest {
     private var frame: BufferedImage? = null
@@ -125,6 +125,28 @@ class PillOverPageTest {
     private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
     private fun dp(px: Int) = px / PxPerDp
+}
+
+// Pixels' bounds, inclusive.
+private class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+// The bounds of the pixels in [xs] and [ys] that are [inside], or null if there are none.
+private fun BufferedImage.bounds(xs: IntRange, ys: IntRange, inside: (Int) -> Boolean): Bounds? {
+    var left = Int.MAX_VALUE
+    var right = Int.MIN_VALUE
+    var top = Int.MAX_VALUE
+    var bottom = Int.MIN_VALUE
+    for (y in ys) {
+        for (x in xs) {
+            if (inside(getRGB(x, y))) {
+                left = minOf(left, x)
+                right = maxOf(right, x)
+                top = minOf(top, y)
+                bottom = maxOf(bottom, y)
+            }
+        }
+    }
+    return if (left > right) null else Bounds(left, top, right, bottom)
 }
 
 // A page of a color of its own, far from the theme's; a block of the cards' grey, taller than the bar.

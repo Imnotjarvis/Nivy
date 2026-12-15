@@ -37,7 +37,6 @@ import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
 import com.nivy.wallet.ui.theme.components.BottomBarFab
 import com.nivy.wallet.ui.theme.components.BottomBarMenu
 import com.nivy.wallet.ui.theme.components.BottomBarMenuButton
-import com.nivy.wallet.ui.theme.components.BottomBarMenuLineInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -114,7 +113,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
         BottomBarMenu(
             shown = { appeared.value },
             above = {
-                // A block of the menu: the theme's corners, nested in the island's on the island.
+                // A block of the menu: the theme's corners.
                 NivyOutlinedButton(
                     modifier = Modifier.fillMaxWidth(),
                     iconStart = R.drawable.ic_planned_payments,
@@ -213,7 +212,7 @@ private fun QuickAdds(
     onEdit: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = BottomBarMenuLineInset),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
