@@ -79,7 +79,7 @@ private class Icon(val width: Double, val height: Double, val outline: Double) {
 }
 
 // The tabs' icons, start to end: in a band across the middle of the bar, clear of its top edge
-// and of the tray's corners, from the start of the tabs to before the +, the runs of columns with
+// and of the pill's corners, from the start of the tabs to before the +, the runs of columns with
 // ink, pixels far from the fill behind the tabs, joined where they're closer than an icon's gaps.
 private fun BufferedImage.icons(): List<Icon> {
     val ys = height - px(BarHeight - BandTop) until height - px(BarHeight - BandBottom)
@@ -114,16 +114,15 @@ private fun BufferedImage.icons(): List<Icon> {
 
 private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
-// The bar's height, at the frame's bottom; the band searched for ink, from the bar's top: below
-// the classic bar's selected mark and the tray's corners, above their bottom ones, and taller than
-// any icon.
+// The bar's height, at the frame's bottom; the band searched for ink, from the bar's top: below the
+// pill's top corners, above its bottom ones, and taller than any icon.
 private const val BarHeight = 80
 private const val BandTop = 24
 private const val BandBottom = 56
 
-// From the screen's start, past where the tray and the classic bar's tabs start; from its end,
-// the + and the gap before it, so the tray's end.
-private const val TabsStart = 20
+// From the screen's start, past the pill's start, 25 dp in, before the first icon; from its end,
+// past the +'s slot in the pill, 93 dp, and the classic +, 80 dp.
+private const val TabsStart = 30
 private const val TabsEnd = 96
 
 // Columns of an icon closer than this, a drawing's gap, are one icon: the tabs' icons are far

@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.sign
 
 // The bottom bar hiding as the page under it scrolls, in a file of its own: TabsBottomBar.kt holds
-// the bar, its tabs, its menu and its +.
+// the bar, its tabs and its +.
 
 /** How far the page scrolls down before the bar hides: hiding needs intent. */
 private val HideAfter = 24.dp
@@ -148,8 +148,8 @@ fun rememberBottomBarScroll(): BottomBarScroll {
 }
 
 /**
- * How far the bar slides down to be off the screen, in px: its height, the pill's tray and its
- * shadow inside it; the classic bar's hairline; and the navigation bar under them, each in whole px
+ * How far the bar slides down to be off the screen, in px: its height, the pill and its shadow
+ * inside it; the classic bar's hairline; and the navigation bar under them, each in whole px
  * as the bar is laid out. Its + slides as far, and the message above it too, but for the navigation
  * bar.
  */

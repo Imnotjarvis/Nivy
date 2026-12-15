@@ -3,10 +3,11 @@ package com.nivy.wallet.ui.component.quickadd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,7 +31,7 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /**
- * Quick adds as the add menu's tiles and as their list's rows, and the message a quick add leaves
+ * Quick adds as the add menu's rows and as their list's rows, and the message a quick add leaves
  * above the bar, in light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
@@ -43,7 +44,7 @@ class QuickAddsPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot tiles, rows and the message after a quick add`() {
+    fun `snapshot the menu's rows, the list's rows and the message after a quick add`() {
         val dark = theme == PaparazziTheme.Dark
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT) {
@@ -54,13 +55,9 @@ class QuickAddsPaparazziTest(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    QuickAdds.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach {
-                                QuickAddTile(it, BaseData, onClick = {}, onLongClick = {}, Modifier.weight(1f))
-                            }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
+                    // As the add menu holds them: as wide as its widest one.
+                    Column(Modifier.width(IntrinsicSize.Max)) {
+                        QuickAdds.forEach { QuickAddMenuRow(it, BaseData, onClick = {}, onLongClick = {}) }
                     }
                     Spacer(Modifier.padding(8.dp))
                     QuickAdds.forEach { QuickAddRow(it, BaseData, onClick = {}) }

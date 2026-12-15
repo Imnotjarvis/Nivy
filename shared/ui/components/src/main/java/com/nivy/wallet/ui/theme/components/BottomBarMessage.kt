@@ -34,13 +34,13 @@ import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.rememberInteractionSource
 
-// The message over the bottom bar, in a file of its own: TabsBottomBar.kt holds the bar, its tabs,
-// its menu and its +.
+// The message over the bottom bar, in a file of its own: TabsBottomBar.kt holds the bar, its tabs
+// and its +, BottomBarMenu.kt the menu its + opens.
 
 // Above the bar, the message.
 private val BarGap = 12.dp
 
-// Its shadow, which the pill bar's tray has too.
+// Its shadow, which the pill and the add menu have too.
 internal val MessageElevation = 8.dp
 
 /**

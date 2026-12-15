@@ -360,6 +360,8 @@
     </plurals>
     <string name="home">Home</string>
     <string name="add_planned_payment">Add planned payment</string>
+    <!-- The add menu's row that adds one, beside Expense, Income and Transfer -->
+    <string name="planned_payment">Planned payment</string>
     <string name="skip">Skip</string>
     <string name="add_new">Add new</string>
     <string name="enter">Enter</string>

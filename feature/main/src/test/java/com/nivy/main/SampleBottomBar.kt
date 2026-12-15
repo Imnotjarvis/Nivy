@@ -11,9 +11,10 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
 /**
- * The main screen's bar on [tab], its add menu open when [expanded], with nothing behind its
- * actions, hidden as [scroll] has it: shown, unless a test scrolls it away. The menu holds
- * [quickAdds], of [baseData]'s accounts and categories: none unless a test gives some.
+ * The main screen's bar on [tab], its add menu open when [expanded], hidden as [scroll] has it:
+ * shown, unless a test scrolls it away. The menu holds [quickAdds], of [baseData]'s accounts and
+ * categories: none unless a test gives some. What the bar and the menu do goes to [actions], each
+ * as [BarAction] names it: nowhere unless a test listens.
  */
 @Composable
 internal fun BoxWithConstraintsScope.SampleBottomBar(
@@ -22,22 +23,40 @@ internal fun BoxWithConstraintsScope.SampleBottomBar(
     scroll: BottomBarScroll = rememberBottomBarScroll(),
     quickAdds: ImmutableList<QuickAdd> = persistentListOf(),
     baseData: AppBaseData = AppBaseData("EUR", persistentListOf(), persistentListOf()),
+    actions: (String) -> Unit = {},
 ) =
     BottomBar(
         tab = tab,
         selectTab = {},
         expanded = expanded,
-        setExpanded = {},
-        onAddIncome = {},
-        onAddExpense = {},
-        onAddTransfer = {},
-        onAddPlannedPayment = {},
+        setExpanded = { actions(if (it) BarAction.OPEN else BarAction.CLOSE) },
+        onAddIncome = { actions(BarAction.INCOME) },
+        onAddExpense = { actions(BarAction.EXPENSE) },
+        onAddTransfer = { actions(BarAction.TRANSFER) },
+        onAddPlannedPayment = { actions(BarAction.PLANNED) },
         quickAdds = QuickAddsMenu(
             quickAdds = quickAdds,
             baseData = baseData,
-            onQuickAdd = {},
-            onEditQuickAdd = {},
-            onEdit = {},
+            onQuickAdd = { actions(BarAction.add(it)) },
+            onEditQuickAdd = { actions(BarAction.edit(it)) },
+            onEdit = { actions(BarAction.EDIT_QUICK_ADDS) },
         ),
         hiddenFraction = { scroll.hiddenFraction },
     )
+
+/** What [SampleBottomBar] tells a test it was asked to do. */
+internal object BarAction {
+    const val OPEN = "open the menu"
+    const val CLOSE = "close the menu"
+    const val INCOME = "add income"
+    const val EXPENSE = "add an expense"
+    const val TRANSFER = "add a transfer"
+    const val PLANNED = "add a planned payment"
+    const val EDIT_QUICK_ADDS = "edit the quick adds"
+
+    /** Adding [quickAdd], by its title. */
+    fun add(quickAdd: QuickAdd) = "add ${quickAdd.title?.value}"
+
+    /** Editing [quickAdd], by its title. */
+    fun edit(quickAdd: QuickAdd) = "edit ${quickAdd.title?.value}"
+}

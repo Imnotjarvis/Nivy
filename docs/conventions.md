@@ -65,8 +65,11 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 
 - **Edges:** blocks (cards, list rows, bars) keep 16 dp from the screen's sides. Page text and the
   round buttons at a header's ends keep 24 dp, and so does everything in a dialog: its title,
-  labels, fields and controls.
-- **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly.
+  labels, fields and controls. The pill bar is the exception: centered, 25 dp from each side, so
+  it's narrower than the panels around it, and its add menu ends where it does. In a window too
+  narrow for its tabs to keep 48 dp at that, its margins shrink alike so they do, down to 8 dp.
+- **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
+  pill bar's 25 dp margin, the one value chosen off it.
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
   something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's
@@ -74,15 +77,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   leans on the accent, which minimal colors don't have. A control that would do nothing, like
   search's × with nothing typed, isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
-  A block close inside another one's corners, 8 dp in like a switch's selected half, takes
-  `nestedShape(inset)`: the radius less the gap, so the corners stay concentric. Further in, like
-  a card's chips and buttons, it keeps the whole radius: less a wider gap, its corners would come
-  out nearly square. The home screen widgets take the radius too, from Android 12
-  (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
+  A block close inside another one's corners, 8 dp in like a switch's selected half or 4 dp like
+  the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
+  concentric. Further in, like a card's chips and buttons, it keeps the whole radius: less a wider
+  gap, its corners would come out nearly square. The home screen widgets take the radius too, from
+  Android 12 (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
 - **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
   (`readableOn`); one not chosen is outlined. An option holding a picture keeps the picture on its
   own colors, beside or under its name on the accent; an icon or a month in a grid takes the accent
   without a tick, as there's no room for one.
+- **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
   is made of `ChoiceRow`s.

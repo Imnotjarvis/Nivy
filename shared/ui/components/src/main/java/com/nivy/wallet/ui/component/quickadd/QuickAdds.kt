@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.component.quickadd
 
 import com.nivy.design.system.colors.tinted
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,7 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,49 +46,53 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
 
 /**
- * A quick add in the add menu: its category's icon on its color, then its name over its amount,
- * signed and colored as on its row, with the blocks' corners, as the menu's buttons under it.
+ * A quick add as a row of the add menu: its category's icon on its color, its name, and at the
+ * row's end its signed amount, colored as in their list, or that it's entered each time. A tap adds
+ * it; a long press, which TalkBack names Edit, opens it. The amount is measured first and is never
+ * cut or shrunk: the name wraps in what's left.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun QuickAddTile(
+fun QuickAddMenuRow(
     quickAdd: QuickAdd,
     baseData: AppBaseData,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.medium
     val surface = MaterialTheme.colorScheme.surface
-    Column(
+    Row(
         modifier = modifier
-            .clip(shape)
-            .background(surface)
-            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, shape)
-            .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
-            .padding(12.dp),
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .combinedClickable(
+                role = Role.Button,
+                onLongClickLabel = stringResource(R.string.edit),
+                onLongClick = onLongClick,
+                onClick = onClick,
+            )
+            .padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         QuickAddIcon(quickAdd, baseData, size = 32.dp)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
+            modifier = Modifier.weight(1f),
             text = quickAdd.name(baseData),
-            style = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         )
+        Spacer(Modifier.width(16.dp))
         // The sign says whether it's money in or out, in minimal colors too.
         val amount = quickAdd.signedAmount(baseData)
         Text(
             text = amount ?: stringResource(R.string.any_amount),
-            style = MaterialTheme.typography.labelMedium.copy(
+            style = MaterialTheme.typography.numberBodyLarge.copy(
                 color = if (amount == null) {
                     Gray
                 } else {
                     amountColor(quickAdd.type, surface, MaterialTheme.colorScheme.onSurface)
                 },
+                fontWeight = FontWeight.Bold,
             ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -169,7 +172,7 @@ internal fun QuickAdd.signedAmount(baseData: AppBaseData): String? =
     amount?.let { amountPrefix(type) + amountAndCode(it.value, currency(baseData)) }
 
 /**
- * The color of an amount of [type] on [background], on a quick add's tile and row alike: income's
+ * The color of an amount of [type] on [background], in the add menu and in the list alike: income's
  * green; money out and transfers in the [text] color, as the transactions' amounts are, a minus
  * sign saying which is money out.
  */

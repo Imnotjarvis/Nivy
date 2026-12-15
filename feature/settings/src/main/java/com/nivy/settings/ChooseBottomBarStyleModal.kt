@@ -38,8 +38,8 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
 
 /**
- * The bottom bar's styles, each with Home's bar drawn in it: pill-shaped, its tabs in a tray beside
- * the + button, or classic, from edge to edge under a line. Choosing one closes it.
+ * The bottom bar's styles, each with Home's bar drawn in it: pill-shaped, its tabs and the + button
+ * in one pill, or classic, from edge to edge under a line. Choosing one closes it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.ChooseBottomBarStyleModal(

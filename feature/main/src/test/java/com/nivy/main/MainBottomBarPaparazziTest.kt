@@ -38,12 +38,12 @@ import java.util.UUID
 
 /**
  * The main screen's bar, docked along the bottom: the tabs' icons alone, the selected one in its
- * palette color, the + in the accent at the bar's end. Pill-shaped, its tabs in a tray beside the
- * +; classic, from edge to edge under a line, with a mark along its top edge above the selected
- * tab. The pill-shaped bar over a list of cards: they show around its tray, which stands apart
- * from them. The add menu open, its quick adds under their heading, the heading's Edit 48 dp tall:
- * the tiles right under it would take a tap any nearer to them. Without the phone's bars, which
- * the test would draw over it.
+ * palette color and nothing else marking it, the + in the accent at the bar's end. Pill-shaped, the
+ * tabs and the + nested in one pill, 25 dp from the screen's sides; classic, from edge to edge under
+ * a line, the icons mirroring the +. The pill-shaped bar over a list of cards: they show around the
+ * pill, which stands apart from them. The add menu open on each, over the dim, its end on the
+ * bar's, its quick adds under their heading, the heading's Edit 48 dp tall: the row right under it
+ * would take a tap any nearer to it. Without the phone's bars, which the test would draw over it.
  */
 @RunWith(TestParameterInjector::class)
 class MainBottomBarPaparazziTest(
@@ -90,6 +90,16 @@ class MainBottomBarPaparazziTest(
         SampleBottomBar(expanded = true, quickAdds = QuickAdds, baseData = BaseData)
     }
 
+    @Test
+    fun `snapshot the classic bar's add menu with its quick adds`() {
+        AppBottomBar.style = BottomBarStyle.CLASSIC
+        try {
+            shot { SampleBottomBar(expanded = true, quickAdds = QuickAdds, baseData = BaseData) }
+        } finally {
+            AppBottomBar.style = BottomBarStyle.PILL
+        }
+    }
+
     private fun shot(tab: MainTab) = shot { SampleBottomBar(tab = tab) }
 
     private fun shot(content: @Composable BoxWithConstraintsScope.() -> Unit) {
@@ -103,7 +113,7 @@ class MainBottomBarPaparazziTest(
 }
 
 // Four cards, the last one's bottom this far under the screen's: the one before passes behind the
-// tray's top.
+// pill's top.
 private const val Cards = 4
 private val CardHeight = 120.dp
 private val CardsUnderBar = 100.dp
@@ -122,7 +132,7 @@ private val BaseData = AppBaseData(
     categories = persistentListOf(Transport, Bar, EatingOut, Salary),
 )
 
-// Five: a full row of three, and a last row of two that keeps the others' widths.
+// Five: expenses with an amount and without, income and a transfer.
 private val QuickAdds = persistentListOf(
     previewQuickAdd("Metro", TransactionType.EXPENSE, Bank, 2.2, Transport),
     previewQuickAdd("Coffee", TransactionType.EXPENSE, Cash, 1.3, Bar),

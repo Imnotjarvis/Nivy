@@ -55,9 +55,9 @@ class ControlsAccessibilityPaparazziTest {
                                 Tab(R.drawable.ic_accounts, "Accounts", selected = false)
                             },
                         )
+                        BottomBarFab(backgroundColor = Nivy, contentDescription = "Add transaction") {}
                     }
                 }
-                BottomBarFab(backgroundColor = Nivy, contentDescription = "Add transaction") {}
             }
         }
     }
