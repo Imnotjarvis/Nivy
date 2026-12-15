@@ -16,17 +16,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Orange
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.colors.Palette
 import com.nivy.design.system.motion.appearTween
 
 /**
- * How much of something is done, [percent] of the bar filled. When it changes, the fill glides to
- * its new length, drawn at it the first time; its color, which says how far along it is, follows
- * [percent] at once.
+ * How much of something is done, [percent] of the bar filled, in the accent at every level: a loan
+ * 15% repaid is on track, not in danger. When it changes, the fill glides to its new length, drawn
+ * at it the first time.
  */
 @Composable
 fun ProgressBar(
@@ -35,12 +32,7 @@ fun ProgressBar(
     notFilledColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     val filled by animateFloatAsState(percent.toFloat(), appearTween(), label = "progress")
-    val color = when {
-        percent <= 0.25 -> Palette.Red
-        percent <= 0.50 -> Orange
-        percent <= 0.75 -> Nivy
-        else -> Green
-    }
+    val color = Nivy
     Spacer(
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)

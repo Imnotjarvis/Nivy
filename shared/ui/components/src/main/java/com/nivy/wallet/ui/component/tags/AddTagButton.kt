@@ -7,7 +7,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.TagId
-import com.nivy.design.system.colors.Orange3
+import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.theme.components.NivyBorderButton
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.design.system.colors.readableOn
@@ -32,11 +32,13 @@ private fun ViewTagsButton(
     transactionTags: ImmutableList<TagId>,
     onClick: () -> Unit,
 ) {
-    val contrastColor = readableOn(Orange3)
+    // The tags chosen, a state and a tap target: in the accent, as what's chosen is. Orange means
+    // what's upcoming.
+    val contrastColor = readableOn(Nivy)
     NivyButton(
         modifier = Modifier.padding(start = 24.dp),
         text = if (transactionTags.size <= 1) "${transactionTags.size}\t Tag" else "${transactionTags.size}\t Tags",
-        backgroundColor = Orange3,
+        backgroundColor = Nivy,
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = contrastColor,
             fontWeight = FontWeight.Bold

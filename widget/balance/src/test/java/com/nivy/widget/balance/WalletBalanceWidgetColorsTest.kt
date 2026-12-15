@@ -26,7 +26,7 @@ class WalletBalanceWidgetColorsTest {
             gray = GrayOnLight,
             button = MediumWhite,
             income = GreenOnLight,
-            expense = RedOnLight,
+            expense = Black,
             accent = nivy.accent.light,
         )
     }
@@ -42,7 +42,7 @@ class WalletBalanceWidgetColorsTest {
             gray = GrayOnDark,
             button = CardDark,
             income = GreenOnDark,
-            expense = RedOnDark,
+            expense = White,
             accent = nivy.accent.dark,
         )
     }
@@ -64,18 +64,18 @@ class WalletBalanceWidgetColorsTest {
     }
 
     @Test
-    fun `in minimal colors the accent is the text's color, and income and expenses keep their green and red`() {
+    fun `in minimal colors the accent is the text's color, and income keeps its green`() {
         val light = widgetColors(Theme.LIGHT, nivy, minimal = true).day
         val dark = widgetColors(Theme.DARK, nivy, minimal = true).day
 
         light.accent shouldBe Black
         light.income shouldBe GreenOnLight
-        light.expense shouldBe RedOnLight
+        light.expense shouldBe Black
         // The app's darker grey of minimal colors, on the light theme.
         light.gray shouldBe GrayMinimal
         dark.accent shouldBe White
         dark.income shouldBe GreenOnDark
-        dark.expense shouldBe RedOnDark
+        dark.expense shouldBe White
         dark.gray shouldBe GrayOnDark
     }
 
@@ -88,13 +88,11 @@ class WalletBalanceWidgetColorsTest {
     }
 
     private companion object {
-        // The app's greys and its income's green and expenses' red, on light and on dark.
+        // The app's grays and its income's green, on light and on dark.
         val GrayOnLight = Color(0xFF6B6A70)
         val GrayOnDark = Color(0xFF939199)
         val GrayMinimal = Color(0xFF666666)
         val GreenOnLight = Color(0xFF0C785D)
-        val RedOnLight = Color(0xFF892122)
         val GreenOnDark = Color(0xFF7BD3AF)
-        val RedOnDark = Color(0xFFD98579)
     }
 }

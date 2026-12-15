@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
 import com.nivy.home.MoreMenu
 import com.nivy.ui.testing.PxPerDp
@@ -31,10 +30,10 @@ import kotlin.math.abs
 
 /**
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
- * one fades in, growing to its size from a little smaller. On the bar, the tab's icon takes its new
- * color over 200 ms and pops: bigger, then back; the + stays in the accent. Home's menu
- * arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured on
- * frames 20 ms apart, Accounts chosen on Home as the frames start.
+ * one fades in, growing to its size from a little smaller. On the bar, the tab's icon takes its
+ * color, the accent, over 200 ms and pops: bigger, then back; the + stays in the accent. Home's
+ * menu arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured
+ * on frames 20 ms apart, Accounts chosen on Home as the frames start.
  */
 class TabChangeAnimationTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -160,7 +159,7 @@ class TabChangeAnimationTest {
         }
 
         // then
-        val green = Green.toArgb()
+        val accent = Nivy.toArgb()
         val before = frames.first()
         val after = frames.last()
         val change = frames.indexOfFirst { it.icon().ink != before.icon().ink }
@@ -171,11 +170,11 @@ class TabChangeAnimationTest {
                 colorDistance(frame.plus(), Nivy.toArgb()) < Clear,
             )
         }
-        assertTrue("after, the icon is green", colorDistance(after.icon().ink, green) < Clear)
+        assertTrue("after, the icon is the accent", colorDistance(after.icon().ink, accent) < Clear)
         val fading = frames.after(change, 80)
         assertTrue(
-            "80 ms in, the icon is between grey and green: ${fading.icon().ink.hex()}",
-            colorDistance(fading.icon().ink, grey) > Clear && colorDistance(fading.icon().ink, green) > Clear,
+            "80 ms in, the icon is between grey and the accent: ${fading.icon().ink.hex()}",
+            colorDistance(fading.icon().ink, grey) > Clear && colorDistance(fading.icon().ink, accent) > Clear,
         )
         val popped = (1..PopFrames).maxOf { frames.after(change, it * FrameMillis).icon().width }
         assertTrue(

@@ -321,7 +321,8 @@ private fun IncomeExpenses(
 
         HeaderCard(
             icon = R.drawable.ic_expense,
-            amountColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant),
+            // Money out in the text's color: red means over or below zero.
+            amountColor = MaterialTheme.colorScheme.onSurface,
             label = stringResource(R.string.expenses),
             currency = currency,
             amount = monthlyExpenses.absoluteValue,
@@ -355,7 +356,7 @@ private fun RowScope.HeaderCard(
         modifier = Modifier
             .weight(1f)
             .clip(MaterialTheme.shapes.medium)
-            // Like the transaction cards: a plain card, the amount in green or red.
+            // Like the transaction cards: a plain card, the amount in green or the text's color.
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .testTag(testTag)
             .clickable(

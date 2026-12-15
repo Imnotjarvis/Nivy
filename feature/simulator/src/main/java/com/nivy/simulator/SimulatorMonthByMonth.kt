@@ -175,7 +175,8 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
                 fontWeight = FontWeight.ExtraBold,
             ),
         )
-        val color = pressureColor(month.pressure, panel)
+        // The level's dot and words in the text's color, as the headline has the level.
+        val color = MaterialTheme.colorScheme.onSurface
         Spacer(
             Modifier
                 .size(8.dp)
@@ -212,8 +213,8 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
     InfoRow(
         title = stringResource(R.string.simulator_usual_spending),
         note = spendingNote(usual, currency),
+        // Money out in the text's color, its minus sign kept.
         value = "-${amountAndCode(usual.usualPlanned + usual.usualEveryday, currency)}",
-        valueColor = expenseRed(panel),
     )
     if (usual.knownSpending > 0) {
         Spacer(Modifier.height(12.dp))
@@ -221,7 +222,6 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
             title = stringResource(R.string.simulator_charged_later),
             note = stringResource(R.string.simulator_already_spent),
             value = "-${amountAndCode(usual.knownSpending, currency)}",
-            valueColor = expenseRed(panel),
         )
     }
     items.forEach { plan ->
@@ -238,7 +238,7 @@ private fun MonthBreakdown(month: SimulatedMonth, items: List<PlanItem>, currenc
             } else {
                 "-${amountAndCode(spent, currency)}"
             },
-            valueColor = if (received > 0) incomeGreen(panel) else expenseRed(panel),
+            valueColor = if (received > 0) incomeGreen(panel) else MaterialTheme.colorScheme.onSurface,
         )
     }
     Spacer(Modifier.height(16.dp))

@@ -59,6 +59,8 @@ internal fun PeriodChartPanel(
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val green = incomeGreen(panel)
     val red = expenseRed(panel)
+    // Money out's line, in the text's color: red is kept for more going out than came in.
+    val out = MaterialTheme.colorScheme.onSurface
     val income = chart.income
     val expenses = chart.expenses
     if (income != null && expenses != null) {
@@ -68,16 +70,17 @@ internal fun PeriodChartPanel(
             legend = {
                 LegendDot(color = green, label = stringResource(R.string.income), mark = LegendMark.Line)
                 Spacer(Modifier.width(12.dp))
-                LegendDot(color = red, label = stringResource(R.string.expenses), mark = LegendMark.Line)
+                LegendDot(color = out, label = stringResource(R.string.expenses), mark = LegendMark.Line)
             },
             expanded = expanded,
             onExpandedChange = onExpandedChange,
             onFoldingChange = onFoldingChange,
         ) {
-            AddedUpLines(chart, lines = listOf(income to green, expenses to red), currency = currency)
+            AddedUpLines(chart, lines = listOf(income to green, expenses to out), currency = currency)
             AxisLabels(chartAxis(chart))
             Spacer(Modifier.height(12.dp))
-            // The figure first, green when more came in, red when more went out, as one line's note is.
+            // The figure first: green when more came in, red when more went out, as the cash flow
+            // is then below zero.
             val left = income.last() - expenses.last()
             PanelNote(
                 text = stringResource(
@@ -91,7 +94,7 @@ internal fun PeriodChartPanel(
         }
     } else {
         val line = income ?: expenses ?: return
-        val color = if (income != null) green else red
+        val color = if (income != null) green else out
         val before = chart.before
         val names = periodNames(period, chart)
         ChartPanel(
@@ -116,7 +119,7 @@ internal fun PeriodChartPanel(
             AxisLabels(chartAxis(chart))
             if (before != null) {
                 Spacer(Modifier.height(12.dp))
-                // Less than before is good for spending, more is for income.
+                // More or less than before is a finding, in the text's color: not over anything.
                 val less = before.bySameDay - line.last()
                 PanelNote(
                     text = stringResource(
@@ -125,7 +128,6 @@ internal fun PeriodChartPanel(
                         currency,
                         dayLabel(before.sameDay),
                     ),
-                    color = if ((less >= 0) == (income == null)) green else red,
                 )
             }
         }

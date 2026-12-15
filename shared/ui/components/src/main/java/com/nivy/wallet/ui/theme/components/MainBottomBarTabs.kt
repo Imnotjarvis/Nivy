@@ -9,18 +9,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.BottomBarStyle
-import com.nivy.design.system.colors.Blue
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.MainTab
 
 /**
- * The main screen's tabs as the bar shows them, [tab] selected: their icons alone, each in its
- * palette color when it's selected. Without [selectTab] they're a picture, as the settings' sample
- * of each [style] draws them.
+ * The main screen's tabs as the bar shows them, [tab] selected: their icons alone, the selected one
+ * in the accent. Without [selectTab] they're a picture, as the settings' sample of each [style]
+ * draws them.
  */
 @Composable
 fun RowScope.MainBottomBarTabs(
@@ -42,10 +39,9 @@ fun RowScope.MainBottomBarTabs(
     }
 }
 
-// The tabs as the bar shows them: Home in the palette's accent, Accounts in its second color,
-// Budget in its third and Trends in its fourth. Each drawing fills its box differently, so each is
-// drawn at its own size and the four look as big as each other, about 21 dp across, the dollar
-// sign, a narrow shape, a little taller.
+// The tabs as the bar shows them, each in the palette's accent while it's selected. Each drawing
+// fills its box differently, so each is drawn at its own size and the four look as big as each
+// other, about 21 dp across, the dollar sign, a narrow shape, a little taller.
 @get:DrawableRes
 private val MainTab.icon: Int
     get() = when (this) {
@@ -64,14 +60,12 @@ private val MainTab.label: Int
         MainTab.TRENDS -> R.string.trends
     }
 
-/** The tab's color: its icon's while it's selected. */
+/**
+ * The tab's color: its icon's while it's selected. A selected tab is a state, so every tab takes
+ * the accent: green means money in, orange what's upcoming and blue tags.
+ */
 val MainTab.bottomBarColor: Color
-    get() = when (this) {
-        MainTab.HOME -> Nivy
-        MainTab.ACCOUNTS -> Green
-        MainTab.BUDGET -> Orange
-        MainTab.TRENDS -> Blue
-    }
+    get() = Nivy
 
 private val MainTab.iconSize: Dp
     get() = when (this) {

@@ -111,7 +111,8 @@ internal fun HomeGlance(
                 label = stringResource(R.string.glance_spent_today),
                 number = formatAmount(glance.spentToday.toDouble(), glance.baseCurrency, shorten = true),
                 unit = glance.baseCurrency,
-                color = expenseRed(background),
+                // Money out, in the text's color.
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             // Still drawn for a moment, leaving, after the payment is paid.
@@ -147,8 +148,7 @@ private fun NextPaymentLine(payment: NextPayment, hideIncome: Boolean) {
         unit = if (hidden) "" else payment.currency,
         color = when (payment.type) {
             TransactionType.INCOME -> incomeGreen(background)
-            TransactionType.EXPENSE -> expenseRed(background)
-            TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
+            TransactionType.EXPENSE, TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
         },
     )
 }

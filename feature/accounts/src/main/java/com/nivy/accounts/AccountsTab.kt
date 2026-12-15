@@ -353,9 +353,9 @@ private fun AccountCard(
                     startAmount = accountData.monthlyIncome,
                     endLabel = stringResource(R.string.month_expenses),
                     endAmount = accountData.monthlyExpenses,
-                    // Green and red as on Home's cards, also in minimal colors.
+                    // Green as on Home's cards, also in minimal colors; money out in the text's
+                    // color, as amounts are.
                     startColor = incomeGreen(MaterialTheme.colorScheme.surface),
-                    endColor = expenseRed(MaterialTheme.colorScheme.surface),
                 )
             }
 

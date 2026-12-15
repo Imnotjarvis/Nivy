@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
+import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
@@ -126,7 +127,8 @@ internal fun FreeToSpendPanel(
                 } else {
                     stringResource(R.string.month_likely_short, approxAmount(-left.likely), currency, dayLabel(lastDay))
                 },
-                color = if (left.likely >= 0) incomeGreen(panel) else expenseRed(panel),
+                // A finding: in the text's color, red only when it's short.
+                color = if (left.likely >= 0) MaterialTheme.colorScheme.onSurface else expenseRed(panel),
             )
             Spacer(Modifier.height(4.dp))
             ContextNote(
@@ -294,10 +296,10 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
                     TransactionType.EXPENSE -> "-${amountAndCode(abs(upcoming.amount), currency)}"
                     TransactionType.TRANSFER -> amountAndCode(upcoming.amount, currency)
                 },
+                // Money out in the text's color, its minus sign kept.
                 valueColor = when (upcoming.type) {
                     TransactionType.INCOME -> incomeGreen(panel)
-                    TransactionType.EXPENSE -> expenseRed(panel)
-                    TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
+                    TransactionType.EXPENSE, TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
                 },
             )
         }
@@ -326,8 +328,9 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
             }
         ),
         legend = {
+            // Money out, in the text's color as its bars are; gray in minimal colors, as they are.
             LegendDot(
-                color = expenseRed(MaterialTheme.colorScheme.surfaceVariant),
+                color = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface,
                 label = stringResource(R.string.month_spent)
             )
             if (detail.plannedDays.isNotEmpty()) {
@@ -374,13 +377,13 @@ internal fun PacePanel(
     outlook: MonthOutlook? = null,
     days: List<LocalDate> = emptyList(),
 ) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     val previousName = pace.previousMonth?.displayName().orEmpty()
     ChartPanel(
         title = stringResource(R.string.month_compared_with, previousName),
         legend = {
+            // This month's spending in the text's color, as its line is; the month before's gray.
             LegendDot(
-                color = expenseRed(panel),
+                color = MaterialTheme.colorScheme.onSurface,
                 label = month?.displayName()?.take(ShortMonth).orEmpty(),
                 mark = LegendMark.Line,
             )
@@ -411,7 +414,6 @@ internal fun PacePanel(
                 } else {
                     stringResource(R.string.month_more_than_by, (-difference).format(currency), currency, by)
                 },
-                color = if (difference >= 0) incomeGreen(panel) else expenseRed(panel),
             )
         }
         val end = ahead?.lastOrNull()

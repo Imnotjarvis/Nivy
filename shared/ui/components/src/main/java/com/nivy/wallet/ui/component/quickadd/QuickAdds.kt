@@ -23,6 +23,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +35,6 @@ import com.nivy.data.model.AccountId
 import com.nivy.data.model.QuickAdd
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.categoryColor
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.typography.numberBodyLarge
@@ -48,7 +48,7 @@ import com.nivy.wallet.utils.amountAndCode
 
 /**
  * A quick add in the add menu: its category's icon on its color, then its name over its amount,
- * with the blocks' corners, as the menu's buttons under it.
+ * signed and colored as on its row, with the blocks' corners, as the menu's buttons under it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -60,10 +60,11 @@ fun QuickAddTile(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
+    val surface = MaterialTheme.colorScheme.surface
     Column(
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(surface)
             .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, shape)
             .combinedClickable(role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .padding(12.dp),
@@ -76,9 +77,17 @@ fun QuickAddTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        // The sign says whether it's money in or out, in minimal colors too.
+        val amount = quickAdd.signedAmount(baseData)
         Text(
-            text = quickAdd.amountText(baseData),
-            style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+            text = amount ?: stringResource(R.string.any_amount),
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = if (amount == null) {
+                    Gray
+                } else {
+                    amountColor(quickAdd.type, surface, MaterialTheme.colorScheme.onSurface)
+                },
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -126,7 +135,7 @@ fun QuickAddRow(
             )
         }
         Spacer(Modifier.width(8.dp))
-        val amount = quickAdd.amount
+        val amount = quickAdd.signedAmount(baseData)
         if (amount == null) {
             Text(
                 text = stringResource(R.string.any_amount),
@@ -135,13 +144,9 @@ fun QuickAddRow(
             )
         } else {
             Text(
-                text = amountPrefix(quickAdd.type) + amountAndCode(amount.value, quickAdd.currency(baseData)),
+                text = amount,
                 style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = when (quickAdd.type) {
-                        TransactionType.INCOME -> incomeGreen(page)
-                        TransactionType.EXPENSE -> expenseRed(page)
-                        TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSurface
-                    },
+                    color = amountColor(quickAdd.type, page, MaterialTheme.colorScheme.onSurface),
                     fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
@@ -159,11 +164,20 @@ fun QuickAdd.name(baseData: AppBaseData): String =
         ?: baseData.categories.find { it.id == category }?.name?.value
         ?: stringResource(type.label())
 
-/** Its amount in its account's currency, or that it's entered each time. */
-@Composable
-@ReadOnlyComposable
-fun QuickAdd.amountText(baseData: AppBaseData): String =
-    amount?.let { amountAndCode(it.value, currency(baseData)) } ?: stringResource(R.string.any_amount)
+/** Its amount, signed, in its account's currency; null when it's entered each time. */
+internal fun QuickAdd.signedAmount(baseData: AppBaseData): String? =
+    amount?.let { amountPrefix(type) + amountAndCode(it.value, currency(baseData)) }
+
+/**
+ * The color of an amount of [type] on [background], on a quick add's tile and row alike: income's
+ * green; money out and transfers in the [text] color, as the transactions' amounts are, a minus
+ * sign saying which is money out.
+ */
+internal fun amountColor(type: TransactionType, background: Color, text: Color): Color =
+    when (type) {
+        TransactionType.INCOME -> incomeGreen(background)
+        TransactionType.EXPENSE, TransactionType.TRANSFER -> text
+    }
 
 /** The currency of the account it's added to. */
 fun QuickAdd.currency(baseData: AppBaseData): String =

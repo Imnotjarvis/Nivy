@@ -29,7 +29,6 @@ import com.nivy.wallet.ui.theme.components.TwoAmountsRow
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.expenseRed
 import androidx.compose.material3.MaterialTheme
 
 /**
@@ -73,9 +72,9 @@ internal fun CategoryCard(
                 endLabel = stringResource(R.string.month_expenses),
                 endAmount = categoryData.monthlyExpenses,
                 currency = currency,
-                // Green and red as on Home's cards, also in minimal colors.
+                // Green as on Home's cards, also in minimal colors; money out in the text's
+                // color, as amounts are.
                 startColor = incomeGreen(MaterialTheme.colorScheme.surface),
-                endColor = expenseRed(MaterialTheme.colorScheme.surface),
             )
 
             Spacer(Modifier.height(12.dp))

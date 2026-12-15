@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -33,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.minimalTone
@@ -175,8 +175,13 @@ internal fun NetWorthChart(
     }
 }
 
-/** The net worth adjusted for inflation: orange beside the net worth's purple, in minimal colors a grey. */
-internal val AdjustedColor: Color get() = if (ColorMode.minimal) minimalTone(2) else Orange
+/**
+ * The net worth adjusted for inflation: in the text's color beside the net worth's accent, as it's
+ * neither money in nor upcoming; in minimal colors a gray.
+ */
+internal val AdjustedColor: Color
+    @Composable @ReadOnlyComposable
+    get() = if (ColorMode.minimal) minimalTone(2) else MaterialTheme.colorScheme.onSurface
 
 /** What a line of the net worth chart's bubble tells: the month, the amount, a gain or a loss. */
 internal enum class BubbleLine { Label, Amount, Gain, Loss }
@@ -205,12 +210,12 @@ private fun DrawScope.bubble(texts: List<TextLayoutResult>, x: Float, color: Col
     }
 }
 
-/** Each month's income beside its expenses, green and red as on Home's cards. */
+/** Each month's income beside its expenses, in green and in the text's color as on Home's cards. */
 @Composable
 internal fun PairedBars(income: List<Double>, expenses: List<Double>, selected: Int, onSelect: (Int) -> Unit) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val incomeColor = incomeGreen(panel)
-    val expenseColor = expenseRed(panel)
+    val expenseColor = MaterialTheme.colorScheme.onSurface
     val highlight = MaterialTheme.colorScheme.surface
     val select by rememberUpdatedState(onSelect)
     Canvas(
@@ -438,7 +443,8 @@ internal fun StackedBars(
  */
 @Composable
 internal fun PunchCard(cells: List<List<Double>>, rows: List<String>, columns: List<String>, strongRow: Int?) {
-    val color = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+    // Money out, in the text's color: red means over or below zero.
+    val color = MaterialTheme.colorScheme.onSurface
     val measurer = rememberTextMeasurer()
     val label = MaterialTheme.typography.labelSmall.copy(color = Gray)
     val strong = MaterialTheme.typography.labelSmall.copy(

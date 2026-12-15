@@ -14,11 +14,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Blue
+import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
-import com.nivy.design.system.colors.incomeGreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.ChartPanel
@@ -60,7 +59,6 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun UnusualPanel(unusual: Unusual, currency: String) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
         modifier = Modifier.testTag("month_unusual"),
         title = stringResource(R.string.month_out_of_the_ordinary),
@@ -103,8 +101,8 @@ internal fun UnusualPanel(unusual: Unusual, currency: String) {
                             stringResource(R.string.month_usually_higher, usual, currency, item.beaten, item.months)
                         else -> stringResource(R.string.month_usually_lower, usual, currency, item.beaten, item.months)
                     },
+                    // A finding, higher or lower than usual: in the text's color, as money out is.
                     value = amountAndCode(item.amount, currency),
-                    valueColor = if (item.higher) expenseRed(panel) else incomeGreen(panel),
                 )
             }
         }
@@ -251,13 +249,14 @@ internal fun HabitTiles(
 
 @Composable
 internal fun WhenYouSpendPanel(habits: Habits) {
-    val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
+    // Money out, in the text's color: red means over or below zero.
+    val spent = MaterialTheme.colorScheme.onSurface
     ChartPanel(title = stringResource(R.string.month_when_you_spend), legend = {}) {
         SubLabel(stringResource(R.string.month_by_weekday))
         LabeledBars(
             values = habits.byWeekday,
             labels = DayOfWeek.entries.map { weekdayName(it, TextStyle.SHORT) },
-            color = red,
+            color = spent,
             highlight = habits.busiest?.ordinal,
         )
         habits.timeOfDay?.let { shares ->
@@ -277,7 +276,7 @@ internal fun WhenYouSpendPanel(habits: Habits) {
                         shares[index]
                     )
                 },
-                color = red,
+                color = spent,
                 highlight = shares.indexOf(shares.max()),
             )
         }
@@ -335,8 +334,9 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
         listOf(habits.fixed.amount / total, habits.flexible.amount / total)
     )
     ChartPanel(title = stringResource(R.string.month_fixed_and_flexible), legend = {}) {
-        val fixedColor = partColor(0, Nivy)
-        val flexibleColor = partColor(1, Blue)
+        // As Budgets has them: fixed is Bills' shade of the accent, flexible Spending money's.
+        val fixedColor = partColor(0, BucketShade.Bills.tone)
+        val flexibleColor = partColor(1, BucketShade.SpendingMoney.tone)
         SplitBar(listOf(habits.fixed.amount to fixedColor, habits.flexible.amount to flexibleColor))
         Spacer(Modifier.height(16.dp))
         InfoRow(
@@ -359,7 +359,6 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
 
 @Composable
 internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
         title = stringResource(R.string.categories),
         legend = {
@@ -378,11 +377,10 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?) 
                     change.change > 0 -> "+${percent(change.change)}"
                     else -> "-${percent(-change.change)}"
                 },
-                // Spending more is red, as an expense is; less, green.
+                // Spending more or less is a finding, in the text's color: not over anything.
                 trailingColor = when {
                     change.change == null || (change.change * 100).roundToInt() == 0 -> Gray
-                    change.change > 0 -> expenseRed(panel)
-                    else -> incomeGreen(panel)
+                    else -> MaterialTheme.colorScheme.onSurface
                 },
             )
         }
