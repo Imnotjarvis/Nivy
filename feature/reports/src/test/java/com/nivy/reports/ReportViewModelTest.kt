@@ -348,6 +348,9 @@ class ReportViewModelTest {
             showTransfersAsIncExpCheckbox shouldBe true
             expenses shouldBe 120.0
             balance shouldBe 830.0
+            // The cash flow's 50 out to the dollars, said under it while the totals leave it out.
+            transfersOut shouldBe 50.0
+            transfersIn shouldBe 0.0
         }
         report(ReportScreenEvent.OnTreatTransfersAsIncomeExpense(true)) {
             expenses shouldBe 170.0

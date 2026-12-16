@@ -25,8 +25,8 @@ import java.util.UUID
 
 /**
  * Reports on December 14, 2026, for the screenshots: a quarter on two of four accounts whose
- * figures add up, the same filter narrowed by amount and keywords, a month that matched nothing,
- * and the page before any filter.
+ * figures add up, the same filter narrowed by amount and keywords, the quarter on DSK alone with a
+ * transfer out of it, a month that matched nothing, and the page before any filter.
  */
 internal object ReportSample {
     /** December 14, 2026, noon, in UTC. */
@@ -51,6 +51,16 @@ internal object ReportSample {
     private val Rent = paid(TransactionType.EXPENSE, Dsk, 1_200.0, "2026-12-01T09:00:00Z", "Rent", Home, 22)
     private val Pay = paid(TransactionType.INCOME, Dsk, 2_500.0, "2026-11-28T09:00:00Z", "Salary", Salary, 23)
     private val Vet = paid(TransactionType.EXPENSE, Dsk, 145.26, "2026-10-15T16:00:00Z", "Vet", Pets, 24)
+
+    // From the bank account into Cash, untitled: the row shows the two accounts.
+    private val ToCash = previewTransaction(
+        type = TransactionType.TRANSFER,
+        account = Dsk,
+        toAccount = Cash,
+        amount = 300.0,
+        time = Instant.parse("2026-12-05T18:00:00Z"),
+        id = UUID(0, 25),
+    )
 
     /** Oct 1 to Dec 31, Cash and DSK (2 of 4 accounts), all categories, income and expenses. */
     private val Quarter = ReportFilter.emptyFilter().copy(
@@ -113,6 +123,47 @@ internal object ReportSample {
         ),
         accountIdFilters = persistentListOf(Cash.id.value, Dsk.id.value),
         transactions = persistentListOf(Rent),
+    )
+
+    /**
+     * The quarter on DSK, the bank account, alone, transfers among its types: its three
+     * transactions and a 300.00 EUR transfer to Cash, which leaves the report's one account. Left
+     * apart, 2,500.00 in and 145.26 + 1,200.00 = 1,345.26 out; the cash flow counts the transfer out
+     * either way, as the report does, 2,500.00 - 1,345.26 - 300.00 = 854.74.
+     */
+    val WithTransfer = ReportScreenState(
+        baseCurrency = "EUR",
+        balance = 854.74,
+        income = 2_500.0,
+        expenses = 1_345.26,
+        transfersOut = 300.0,
+        history = persistentListOf(
+            // A day of transfers alone has no total.
+            TransactionHistoryDateDivider(LocalDate.of(2026, 12, 5), income = 0.0, expenses = 0.0),
+            TransactionHistoryEntry(ToCash),
+            TransactionHistoryDateDivider(LocalDate.of(2026, 12, 1), income = 0.0, expenses = 1_200.0),
+            TransactionHistoryEntry(Rent),
+            TransactionHistoryDateDivider(LocalDate.of(2026, 11, 28), income = 2_500.0, expenses = 0.0),
+            TransactionHistoryEntry(Pay),
+            TransactionHistoryDateDivider(LocalDate.of(2026, 10, 15), income = 0.0, expenses = 145.26),
+            TransactionHistoryEntry(Vet),
+        ),
+        categories = Categories,
+        accounts = Accounts,
+        filter = Quarter.copy(
+            id = UUID(0, 33),
+            trnTypes = listOf(TransactionType.INCOME, TransactionType.EXPENSE, TransactionType.TRANSFER),
+            accounts = listOf(Dsk),
+        ),
+        accountIdFilters = persistentListOf(Dsk.id.value),
+        transactions = persistentListOf(ToCash, Rent, Pay, Vet),
+        showTransfersAsIncExpCheckbox = true,
+    )
+
+    /** The same with the transfers counted: the one out is one more expense, 1,645.26 out. */
+    val TransfersCounted = WithTransfer.copy(
+        expenses = 1_645.26,
+        treatTransfersAsIncExp = true,
     )
 
     /** December, Revolut alone, all categories, income and expenses: nothing on Revolut this month. */

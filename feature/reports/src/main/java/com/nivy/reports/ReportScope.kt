@@ -31,7 +31,7 @@ import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.formatAmount
 
 /**
- * What a report covers, part by part, in words: its period as the filter's period button writes it,
+ * What a report covers, part by part, in words: its period as the filter's period row writes it,
  * then its accounts, categories and types ("2 accounts", "all categories", "income and expenses"),
  * one account or category by its name. The amounts, keywords and tags follow when the filter sets
  * them, a part each: the range in [currency], one keyword or tag by its name, more as a count.
@@ -76,7 +76,7 @@ internal fun reportScope(
     ),
 )
 
-/** [period] as the filter's period button writes it: "December", "Oct 1 - Dec 31". */
+/** [period] as the filter's period row writes it: "December", "Oct 1 - Dec 31". */
 @Composable
 @ReadOnlyComposable
 internal fun periodInWords(period: TimePeriod): String = period.toDisplayLong(

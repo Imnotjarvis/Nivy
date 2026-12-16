@@ -1,6 +1,7 @@
 package com.nivy.report
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -14,7 +15,9 @@ import org.junit.runner.RunWith
 
 /**
  * The Reports page on December 14, 2026: with results under what they cover, narrowed until its
- * scope wraps, with a filter that matched nothing, and before any filter.
+ * scope wraps, with a filter that matched nothing, and before any filter. Then with a transfer
+ * among the results, left out of the totals and counted in them, and counted on a phone 360 dp
+ * wide.
  */
 @RunWith(TestParameterInjector::class)
 class ReportPaparazziTest(
@@ -33,6 +36,18 @@ class ReportPaparazziTest(
     @Test
     fun `snapshot Report Screen no filter`() = page(ReportSample.NoFilter)
 
+    @Test
+    fun `snapshot Report Screen with transfers in it`() = page(ReportSample.WithTransfer)
+
+    @Test
+    fun `snapshot Report Screen with transfers counted`() = page(ReportSample.TransfersCounted)
+
+    @Test
+    fun `snapshot Report Screen with transfers on a narrow phone`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = NarrowPhone)
+        page(ReportSample.TransfersCounted)
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     private fun page(state: ReportScreenState) = snapshot(theme) {
         NivyPreview(
@@ -41,5 +56,10 @@ class ReportPaparazziTest(
         ) {
             UI(state = state)
         }
+    }
+
+    private companion object {
+        // 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp.
+        val NarrowPhone = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260)
     }
 }

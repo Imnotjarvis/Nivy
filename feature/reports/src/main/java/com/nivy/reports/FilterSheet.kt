@@ -1,78 +1,68 @@
 package com.nivy.reports
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Tag
+import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.LocalPeriodState
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.ui.component.tags.ShowTagModal
-import com.nivy.wallet.ui.previewAccount
-import com.nivy.wallet.utils.springBounce
-import com.nivy.ui.R
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.GreenDark
 import com.nivy.design.system.colors.GreenLight
 import com.nivy.design.system.colors.NivyDark
 import com.nivy.design.system.colors.Purple1Dark
 import com.nivy.design.system.colors.Red3Light
-import com.nivy.wallet.ui.theme.components.CloseButton
-import com.nivy.wallet.ui.theme.components.GradientCutBottom
-import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
+import com.nivy.ui.R
+import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.LocalPeriodState
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.component.tags.ShowTagModal
+import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
+import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
+import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
-import kotlin.math.roundToInt
-import androidx.compose.material3.MaterialTheme
 
+/**
+ * The report's filter, a sheet that rises over the page: what the report keeps, a section each,
+ * with Apply filter at its foot, which only a complete filter can do. It opens on the page's
+ * filter, or on where a new one starts, each time; × closes it, the page's filter as it was. The
+ * period, the amounts, the keywords and the tags each open a dialog of their own over it.
+ */
 @Suppress("LongMethod")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun BoxWithConstraintsScope.FilterOverlay(
+internal fun BoxWithConstraintsScope.FilterSheet(
     visible: Boolean,
 
     baseCurrency: String,
@@ -83,13 +73,9 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
     filter: ReportFilter?,
     onClose: () -> Unit,
     onSetFilter: (ReportFilter?) -> Unit,
-    onTagSearch: (String) -> Unit
+    onTagSearch: (String) -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
-    val percentVisible by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = springBounce()
-    )
-
     // A new filter starts from everything: every type, account and category, in this month as the
     // app counts it, from the month's start day. It applies at once; one only narrows it.
     val periodState = LocalPeriodState.current
@@ -101,14 +87,14 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
             period = TimePeriod.currentMonth(periodState.startDayOfMonth, timeProvider),
         )
     }
-    var localFilter by remember(filter, startingFilter) {
+    // A new id each time the sheet opens, kept as it closes: it starts again from the page's
+    // filter, and shows what it showed while it goes.
+    val sheetId = dialogData(remember(visible) { if (visible) UUID.randomUUID() else null })
+    var localFilter by remember(sheetId, filter, startingFilter) {
         mutableStateOf(filter ?: startingFilter)
     }
     val setLocalFilter = { newFilter: ReportFilter ->
         localFilter = newFilter
-    }
-    val nonNullFilter = { currentFilter: ReportFilter? ->
-        currentFilter ?: startingFilter
     }
 
     var choosePeriodModal: ChoosePeriodModalData? by remember {
@@ -120,200 +106,102 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
     var excludeKeywordModalShown by remember { mutableStateOf(false) }
     var includedTagModalVisible by remember { mutableStateOf(false) }
     var excludedTagModalVisible by remember { mutableStateOf(false) }
-    val includedTags by remember(localFilter) {
-        derivedStateOf {
-            localFilter.includedTags.toImmutableList()
-        }
-    }
-    val excludedTags by remember(localFilter) {
-        derivedStateOf {
-            localFilter.excludedTags.toImmutableList()
-        }
-    }
+    val tags = rememberTagsById(allTags)
 
-    if (percentVisible > 0.01f) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .zIndex(100f)
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    layout(
-                        placeable.width,
-                        placeable.height
-                    ) {
-                        placeable.place(
-                            x = 0,
-                            y = -(placeable.height * (1f - percentVisible)).roundToInt()
-                        )
-                    }
-                }
-                .background(MaterialTheme.colorScheme.surface)
-                .systemBarsPadding()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            val modalId = remember {
-                UUID.randomUUID()
-            }
-
-            AddModalBackHandling(
-                modalId = modalId,
-                visible = visible
+    NivyModal(
+        id = sheetId,
+        visible = visible,
+        dismiss = onClose,
+        scrollState = scrollState,
+        primaryAction = {
+            // An incomplete filter would be dropped as it's applied: it can't be until it's complete.
+            ModalPositiveButton(
+                text = stringResource(R.string.apply_filter),
+                iconStart = R.drawable.ic_filter_xs,
+                enabled = localFilter.validate(),
             ) {
+                onSetFilter(localFilter)
                 onClose()
             }
-
-            Spacer(Modifier.height(24.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    modifier = Modifier.padding(
-                        start = 32.dp
-                    ),
-                    text = stringResource(R.string.filter),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-
-                Spacer(Modifier.weight(1f))
-
-                Text(
-                    modifier = Modifier
-                        .clickable {
-                            // The sheet goes back to where a new filter starts, and the page to no report.
-                            localFilter = startingFilter
-                            onSetFilter(null)
-                        }
-                        .padding(all = 4.dp), // expand click area
-                    text = stringResource(R.string.clean_filter),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Color.Gray,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-
-                Spacer(Modifier.width(24.dp))
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            TypeFilter(
-                filter = localFilter,
-                nonNullFilter = nonNullFilter,
-                onSetFilter = setLocalFilter
-            )
-
-            FilterDivider()
-
-            PeriodFilter(
-                filter = localFilter,
-                onShowPeriodChooserModal = {
-                    choosePeriodModal = ChoosePeriodModalData(
-                        period = localFilter.period ?: periodState.selected
-                    )
-                }
-            )
-
-            FilterDivider()
-
-            AccountsFilter(
-                allAccounts = accounts,
-                filter = localFilter,
-                nonNullFilter = nonNullFilter,
-                onSetFilter = setLocalFilter
-            )
-
-            FilterDivider()
-
-            CategoriesFilter(
-                allCategories = categories,
-                filter = localFilter,
-                nonNullFilter = nonNullFilter,
-                onSetFilter = setLocalFilter
-            )
-
-            FilterDivider()
-
-            AmountFilter(
-                baseCurrency = baseCurrency,
-                filter = localFilter,
-                onShowMinAmountModal = {
-                    minAmountModalShown = true
-                },
-                onShowMaxAmountModal = {
-                    maxAmountModalShown = true
-                }
-            )
-
-            FilterDivider()
-
-            KeywordsFilter(
-                filter = localFilter,
-                onSetFilter = setLocalFilter,
-                nonNullFilter = nonNullFilter,
-                onShowIncludeKeywordModal = {
-                    includeKeywordModalShown = true
-                },
-                onShowExcludeKeywordModal = {
-                    excludeKeywordModalShown = true
-                }
-            )
-
-            FilterDivider()
-
-            TagsFilter(
-                filter = localFilter,
-                onIncludesTagButtonClick = {
-                    includedTagModalVisible = true
-                },
-                onExcludesTagButtonClick = {
-                    excludedTagModalVisible = true
-                }
-            )
-
-            Spacer(Modifier.height(196.dp))
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(percentVisible)
-            .align(Alignment.BottomCenter)
-            .zIndex(200f)
-            .padding(bottom = 32.dp)
+        },
     ) {
-        Spacer(Modifier.width(24.dp))
+        Spacer(Modifier.height(32.dp))
 
-        CloseButton {
-            onClose()
-        }
-
-        Spacer(Modifier.weight(1f))
-
-        // An incomplete filter would be dropped as it's applied: it can't be until it's complete.
-        NivyButton(
-            text = stringResource(R.string.apply_filter),
-            iconStart = R.drawable.ic_filter_xs,
-            enabled = localFilter.validate(),
-        ) {
-            onSetFilter(localFilter)
-            onClose()
-        }
-
-        Spacer(Modifier.width(24.dp))
-    }
-
-    if (percentVisible > 0.01f) {
-        GradientCutBottom(
-            height = 196.dp,
-            alpha = percentVisible,
-            zIndex = 150f
+        FilterTitle(
+            // Only where it would change something: the page has a report, or the sheet isn't
+            // where a new filter starts. A filter's id is new each time, so it doesn't count.
+            canClear = filter != null || localFilter.copy(id = startingFilter.id) != startingFilter,
+            onClear = {
+                // The sheet goes back to where a new filter starts, and the page to no report.
+                localFilter = startingFilter
+                onSetFilter(null)
+            },
         )
+
+        Spacer(Modifier.height(24.dp))
+
+        TypeSection(
+            filter = localFilter,
+            onSetFilter = setLocalFilter,
+        )
+
+        Spacer(Modifier.height(SectionsApart))
+
+        PeriodSection(
+            period = localFilter.period,
+            onChoosePeriod = {
+                choosePeriodModal = ChoosePeriodModalData(
+                    period = localFilter.period ?: periodState.selected
+                )
+            },
+        )
+
+        Spacer(Modifier.height(SectionsApart))
+
+        AccountsSection(
+            all = accounts,
+            filter = localFilter,
+            onSetFilter = setLocalFilter,
+        )
+
+        Spacer(Modifier.height(SectionsApart))
+
+        CategoriesSection(
+            all = categories,
+            filter = localFilter,
+            onSetFilter = setLocalFilter,
+        )
+
+        Spacer(Modifier.height(SectionsApart))
+
+        AmountSection(
+            baseCurrency = baseCurrency,
+            filter = localFilter,
+            onEditMinimum = { minAmountModalShown = true },
+            onEditMaximum = { maxAmountModalShown = true },
+            onSetFilter = setLocalFilter,
+        )
+
+        Spacer(Modifier.height(SectionsApart))
+
+        KeywordsSection(
+            filter = localFilter,
+            onAddWith = { includeKeywordModalShown = true },
+            onAddWithout = { excludeKeywordModalShown = true },
+            onSetFilter = setLocalFilter,
+        )
+
+        Spacer(Modifier.height(SectionsApart))
+
+        TagsSection(
+            filter = localFilter,
+            tags = tags,
+            onAddIncludedTag = { includedTagModalVisible = true },
+            onAddExcludedTag = { excludedTagModalVisible = true },
+            onSetFilter = setLocalFilter,
+        )
+
+        Spacer(Modifier.height(24.dp))
     }
 
     // The filter's own period: the app's screens keep theirs.
@@ -332,6 +220,7 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
     ) {
         UUID.randomUUID()
     }
+    // 0 clears the minimum, as the × does.
     AmountModal(
         id = minAmountModalId,
         visible = minAmountModalShown,
@@ -397,7 +286,7 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
             onTagSearch("")
         },
         allTagList = allTags,
-        selectedTagList = includedTags,
+        selectedTagList = localFilter.includedTags.toImmutableList(),
         onTagAdd = {
             // Do Nothing
         },
@@ -431,7 +320,7 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
             onTagSearch("")
         },
         allTagList = allTags,
-        selectedTagList = excludedTags,
+        selectedTagList = localFilter.excludedTags.toImmutableList(),
         onTagAdd = {
             // Do Nothing
         },
@@ -457,6 +346,39 @@ internal fun BoxWithConstraintsScope.FilterOverlay(
     )
 }
 
+// The sheet's title, and at the row's end Clear filter, when clearing would change something.
+@Composable
+private fun FilterTitle(canClear: Boolean, onClear: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ModalTitle(
+            modifier = Modifier.weight(1f),
+            text = stringResource(R.string.filter),
+        )
+
+        if (canClear) {
+            Pill(text = stringResource(R.string.clean_filter), onClick = onClear)
+
+            Spacer(Modifier.width(24.dp))
+        }
+    }
+}
+
+// The tags by id. The picker's search narrows allTags while it's open: a tag the filter has keeps
+// the name it was last seen with, rather than leaving its group until the search is cleared.
+@Composable
+private fun rememberTagsById(allTags: List<Tag>): Map<TagId, Tag> {
+    val seen = remember { HashMap<TagId, Tag>() }
+    return remember(allTags) {
+        allTags.forEach { seen[it.id] = it }
+        seen.toMap()
+    }
+}
+
 @Preview
 @Composable
 private fun Preview() {
@@ -471,7 +393,7 @@ private fun Preview() {
             orderNum = 0.0,
         )
 
-        FilterOverlay(
+        FilterSheet(
             visible = true,
 
             baseCurrency = "BGN",

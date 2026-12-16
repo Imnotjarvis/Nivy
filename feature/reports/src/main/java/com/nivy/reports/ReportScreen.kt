@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +36,8 @@ import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.component.IncomeExpensesCards
-import com.nivy.wallet.ui.component.transaction.TransactionsDividerLine
+import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -55,7 +57,6 @@ import com.nivy.wallet.ui.theme.components.BackButtonType
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.NivyToolbar
@@ -76,7 +77,7 @@ fun BoxWithConstraintsScope.ReportScreen() {
     )
 }
 
-// The report screen's list, filter overlay and dialogs share its state. Under the title, the list
+// The report screen's list, filter sheet and dialogs share its state. Under the title, the list
 // says what the report covers, then shows the report, or the way to one when there's none to show.
 @ExperimentalFoundationApi
 @Composable
@@ -204,7 +205,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
-    FilterOverlay(
+    FilterSheet(
         visible = state.filterOverlayVisible,
         baseCurrency = state.baseCurrency,
         accounts = state.accounts,
@@ -229,7 +230,9 @@ internal fun BoxWithConstraintsScope.UI(
 
 /**
  * The report's figures: its net, named by a grey "Cash flow" over it, the income and expense cards,
- * which open their pie charts, and, with transfers in the report, whether they count as both.
+ * which open their pie charts, and, with transfers in the report, the switch of whether the cards
+ * count them. The net always counts them, so while the cards don't, a grey line under it says what
+ * they moved, and the figures add up. The first day follows, with no line between.
  */
 @Composable
 private fun ReportFigures(
@@ -260,6 +263,16 @@ private fun ReportFigures(
         }
     )
 
+    val transfersLine = transfersLine(state)
+    if (transfersLine != null) {
+        Spacer(Modifier.height(4.dp))
+        Text(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            text = transfersLine,
+            style = MaterialTheme.typography.bodyMedium.copy(color = Gray)
+        )
+    }
+
     Spacer(Modifier.height(20.dp))
 
     IncomeExpensesCards(
@@ -270,6 +283,12 @@ private fun ReportFigures(
         hasAddButtons = false,
         // On the page, as every panel.
         tileColor = MaterialTheme.colorScheme.surfaceVariant,
+        // Counted, transfers count as the totals count them: into and out of the report's accounts.
+        transfersCountedFor = if (state.treatTransfersAsIncExp) {
+            state.filter?.accounts.orEmpty().map { it.id }.toSet()
+        } else {
+            emptySet()
+        },
         incomeHeaderCardClicked = {
             if (state.transactions.isNotEmpty()) {
                 nav.navigateTo(
@@ -297,28 +316,55 @@ private fun ReportFigures(
     )
 
     if (state.showTransfersAsIncExpCheckbox) {
-        NivyCheckboxWithText(
-            modifier = Modifier
-                .padding(16.dp),
-            text = stringResource(R.string.transfers_as_income_expense),
-            checked = state.treatTransfersAsIncExp
-        ) {
-            onEventHandler.invoke(
-                ReportScreenEvent.OnTreatTransfersAsIncomeExpense(
-                    transfersAsIncomeExpense = it
+        Spacer(Modifier.height(16.dp))
+
+        // At the cards' edge, under them.
+        SwitchChip(
+            modifier = Modifier.padding(start = 16.dp),
+            on = state.treatTransfersAsIncExp,
+            offText = stringResource(R.string.report_count_transfers),
+            onText = stringResource(R.string.report_transfers_counted),
+            icon = R.drawable.ic_transfer,
+            onChange = {
+                onEventHandler.invoke(
+                    ReportScreenEvent.OnTreatTransfersAsIncomeExpense(
+                        transfersAsIncomeExpense = it
+                    )
                 )
-            )
-        }
-    } else {
-        Spacer(Modifier.height(32.dp))
+            },
+        )
     }
 
-    TransactionsDividerLine(
-        paddingHorizontal = 0.dp
-    )
-
-    Spacer(Modifier.height(4.dp))
+    Spacer(Modifier.height(FiguresToDays))
 }
+
+// Between the figures and the first day, with no line: the day keeps room of its own above it.
+private val FiguresToDays = 32.dp
+
+/**
+ * What the transfers moved into the report's accounts and out of them, while the cards leave them
+ * out and the net counts them: "Including 300.00 EUR transferred out". With the cards counting
+ * them, or nothing moved, there's no line.
+ */
+@Composable
+@ReadOnlyComposable
+private fun transfersLine(state: ReportScreenState): String? {
+    if (state.treatTransfersAsIncExp) return null
+    val transferredIn = amountAndCode(state.transfersIn, state.baseCurrency)
+    val transferredOut = amountAndCode(state.transfersOut, state.baseCurrency)
+    val moved = { amount: Double -> amount >= HalfCent }
+    return when {
+        moved(state.transfersIn) && moved(state.transfersOut) ->
+            stringResource(R.string.report_including_transferred_in_and_out, transferredIn, transferredOut)
+
+        moved(state.transfersIn) -> stringResource(R.string.report_including_transferred_in, transferredIn)
+        moved(state.transfersOut) -> stringResource(R.string.report_including_transferred_out, transferredOut)
+        else -> null
+    }
+}
+
+// Less than this rounds to 0.00, which moved nothing worth a line.
+private const val HalfCent = 0.005
 
 // What the report found: upcoming and overdue payments, then what was paid.
 private fun LazyListScope.reportTransactions(
@@ -455,6 +501,7 @@ private fun Toolbar(
             NivyOutlinedButton(
                 text = stringResource(R.string.export),
                 solidBackground = true,
+                minHeight = 40.dp,
                 padding = 8.dp,
                 iconStart = R.drawable.ic_export_csv
             ) {
@@ -464,9 +511,11 @@ private fun Toolbar(
             Spacer(Modifier.width(16.dp))
         }
 
-        // Filter
+        // Filter, 48 dp as the headers' other round buttons
         CircleButtonFilled(
-            icon = R.drawable.ic_filter_xs
+            icon = R.drawable.ic_filter_xs,
+            contentDescription = stringResource(R.string.filter),
+            clickAreaPadding = 12.dp
         ) {
             onFilter()
         }
