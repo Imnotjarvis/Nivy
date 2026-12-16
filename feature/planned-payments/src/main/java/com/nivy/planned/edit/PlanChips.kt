@@ -44,7 +44,7 @@ internal fun PlanChips(
         if (until != null) {
             ChipSlot {
                 EditorChip(
-                    text = stringResource(R.string.ends_date, until.dateText()),
+                    text = endsText(until),
                     icon = R.drawable.ic_calendar,
                     set = true,
                     onClick = onSchedule,
@@ -79,32 +79,41 @@ internal fun PlanChips(
 /** When the plan falls: an offer to set it, its one date, or how often from when. */
 @Composable
 private fun ScheduleChip(schedule: ScheduleShown, onClick: () -> Unit) {
-    when (schedule) {
-        ScheduleShown.None -> EditorChip(
-            text = stringResource(R.string.add_planned_date_payment),
-            icon = R.drawable.ic_plus,
-            set = false,
-            onClick = onClick,
-        )
-
-        is ScheduleShown.Once -> EditorChip(
-            text = stringResource(R.string.planned_for_date, schedule.date.dateText()),
-            icon = R.drawable.ic_planned_payments,
-            set = true,
-            onClick = onClick,
-        )
-
-        is ScheduleShown.Repeating -> {
-            val every = pluralStringResource(everyPlural(schedule.intervalType), schedule.intervalN, schedule.intervalN)
-            EditorChip(
-                text = stringResource(R.string.schedule_from, every, schedule.from.dateText()),
-                icon = R.drawable.ic_planned_payments,
-                set = true,
-                onClick = onClick,
-            )
-        }
-    }
+    val set = schedule != ScheduleShown.None
+    EditorChip(
+        text = scheduleText(schedule),
+        icon = if (set) R.drawable.ic_planned_payments else R.drawable.ic_plus,
+        set = set,
+        onClick = onClick,
+    )
 }
+
+/**
+ * When a plan falls, in the words its schedule chip and its row in the plans' list both use: its
+ * one date, "Planned for Dec 12", or how often from when, "Every month from Dec 1"; without a
+ * schedule yet, the chip's offer to set one, "Add date".
+ */
+@Composable
+@ReadOnlyComposable
+internal fun scheduleText(schedule: ScheduleShown): String = when (schedule) {
+    ScheduleShown.None -> stringResource(R.string.plan_add_date)
+
+    is ScheduleShown.Once -> stringResource(R.string.planned_for_date, schedule.date.dateText())
+
+    is ScheduleShown.Repeating -> stringResource(
+        R.string.schedule_from,
+        pluralStringResource(everyPlural(schedule.intervalType), schedule.intervalN, schedule.intervalN),
+        schedule.from.dateText(),
+    )
+}
+
+/**
+ * The last day a repeating plan falls on, as its chip and its row in the plans' list say it: "Ends
+ * Nov 30, 2027".
+ */
+@Composable
+@ReadOnlyComposable
+internal fun endsText(until: LocalDateTime): String = stringResource(R.string.ends_date, until.dateText())
 
 // "Nov 20", or "Dec 31, 2027" in another year, as the plans' list says it.
 @Composable

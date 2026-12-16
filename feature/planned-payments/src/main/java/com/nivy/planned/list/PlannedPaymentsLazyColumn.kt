@@ -1,5 +1,6 @@
 package com.nivy.planned.list
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.PlannedPaymentRule
-import com.nivy.wallet.ui.component.transaction.SectionDivider
+import com.nivy.wallet.ui.component.transaction.DueSectionHeader
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.navigation
@@ -111,72 +113,40 @@ private fun LazyListScope.plannedPaymentItems(
     recurringExpanded: Boolean,
     setRecurringExpanded: (Boolean) -> Unit,
 ) {
-    if (oneTime.isNotEmpty()) {
-        item(key = "one_time_section") {
-            Animated {
-                SectionDivider(
-                    expanded = oneTimeExpanded,
-                    setExpanded = setOneTimeExpanded,
-                    title = stringResource(R.string.one_time_payments),
-                    titleColor = MaterialTheme.colorScheme.onSurface,
-                    baseCurrency = currency,
-                    income = oneTimeIncome,
-                    expenses = oneTimeExpenses.absoluteValue
-                )
-            }
-        }
+    val rows = Rows(nav = nav, currency = currency, categories = categories, accounts = accounts)
 
-        if (oneTimeExpanded) {
-            itemsIndexed(oneTime, key = { _, item -> item.id.value }) { _, item ->
-                Animated {
-                    PlannedPaymentCard(
-                        baseCurrency = currency,
-                        categories = categories,
-                        accounts = accounts,
-                        plannedPayment = item,
-                    ) { plannedPaymentRule ->
-                        onPlannedPaymentClick(
-                            nav = nav,
-                            rule = plannedPaymentRule
-                        )
-                    }
-                }
+    if (oneTime.isNotEmpty()) {
+        section(
+            key = "one_time_section",
+            title = R.string.one_time_payments,
+            rows = rows,
+            plans = oneTime,
+            income = oneTimeIncome,
+            expenses = oneTimeExpenses,
+            expanded = oneTimeExpanded,
+            setExpanded = setOneTimeExpanded,
+        )
+    }
+
+    if (oneTime.isNotEmpty() && recurring.isNotEmpty()) {
+        item(key = "sections_apart") {
+            Animated {
+                Spacer(Modifier.height(SectionsApart))
             }
         }
     }
 
     if (recurring.isNotEmpty()) {
-        item(key = "recurring_section") {
-            Animated {
-                SectionDivider(
-                    expanded = recurringExpanded,
-                    setExpanded = setRecurringExpanded,
-                    title = stringResource(R.string.recurring_payments),
-                    titleColor = MaterialTheme.colorScheme.onSurface,
-                    baseCurrency = currency,
-                    income = recurringIncome,
-                    expenses = recurringExpenses.absoluteValue
-                )
-            }
-        }
-
-        if (recurringExpanded) {
-            itemsIndexed(recurring, key = { _, item -> item.id.value }) { _, item ->
-                Animated {
-                    PlannedPaymentCard(
-                        baseCurrency = currency,
-                        categories = categories,
-                        accounts = accounts,
-                        plannedPayment = item,
-                    ) { plannedPaymentRule ->
-                        onPlannedPaymentClick(
-                            nav = nav,
-                            rule = plannedPaymentRule
-                        )
-                    }
-                }
-            }
-        }
+        section(
+            key = "recurring_section",
+            title = R.string.recurring_payments,
+            rows = rows,
+            plans = recurring,
+            income = recurringIncome,
+            expenses = recurringExpenses,
+            expanded = recurringExpanded,
+            setExpanded = setRecurringExpanded,
+        )
     }
 
     if (oneTime.isEmpty() && recurring.isEmpty()) {
@@ -195,9 +165,70 @@ private fun LazyListScope.plannedPaymentItems(
     }
 }
 
+/** What every plan's row is drawn with, and where a tap on one goes. */
+private class Rows(
+    val nav: Navigation,
+    val currency: String,
+    val categories: ImmutableList<Category>,
+    val accounts: ImmutableList<Account>,
+)
+
+/**
+ * A section as one panel, as Upcoming is: its header, which folds it, the first piece, then its
+ * [plans] while it's [expanded], a piece each, the last rounding the panel's bottom. Folded, the
+ * header is the panel alone.
+ */
+private fun LazyListScope.section(
+    key: String,
+    @StringRes title: Int,
+    rows: Rows,
+    plans: ImmutableList<PlannedPaymentRule>,
+    income: Double,
+    expenses: Double,
+    expanded: Boolean,
+    setExpanded: (Boolean) -> Unit,
+) {
+    item(key = key) {
+        Animated {
+            DueSectionHeader(
+                expanded = expanded,
+                title = stringResource(title),
+                titleColor = MaterialTheme.colorScheme.onSurface,
+                baseCurrency = rows.currency,
+                income = income,
+                expenses = expenses.absoluteValue,
+                setExpanded = setExpanded,
+            )
+        }
+    }
+
+    if (expanded) {
+        itemsIndexed(plans, key = { _, item -> item.id.value }) { index, item ->
+            Animated {
+                PlannedPaymentRow(
+                    baseCurrency = rows.currency,
+                    categories = rows.categories,
+                    accounts = rows.accounts,
+                    plannedPayment = item,
+                    piece = PanelPiece(first = false, last = index == plans.lastIndex),
+                ) { plannedPaymentRule ->
+                    onPlannedPaymentClick(
+                        nav = rows.nav,
+                        rule = plannedPaymentRule
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Sections as far apart as Transactions' Upcoming and Overdue; the first as far under the page's
+// title, which ends with as much room.
+private val SectionsApart = 24.dp
+
 // [content], fading in as its item is added, fading out as it's removed and sliding to its new place
-// when what's above it changes. In a column, as the list lays out an item's own children: a
-// section's header and a card are each a spacer, then what's under it.
+// when what's above it changes. In a column, as the list lays out an item's own children: the page's
+// header is its title between two spacers.
 @Composable
 private fun LazyItemScope.Animated(content: @Composable () -> Unit) {
     Column(

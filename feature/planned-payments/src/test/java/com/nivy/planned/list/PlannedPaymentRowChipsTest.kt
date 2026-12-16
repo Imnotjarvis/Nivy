@@ -1,7 +1,8 @@
 package com.nivy.planned.list
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -18,6 +19,7 @@ import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.drawnChips
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewPlannedPaymentRule
 import kotlinx.collections.immutable.persistentListOf
@@ -32,9 +34,9 @@ import java.util.UUID
 
 /**
  * A planned payment's category and account chips leave as much room after their text as before
- * their icon's drawing. Measured on the card as it's drawn.
+ * their icon's drawing. Measured on the row as it's drawn.
  */
-class PlannedPaymentCardChipsTest {
+class PlannedPaymentRowChipsTest {
     private var frame: BufferedImage? = null
 
     @get:Rule
@@ -68,22 +70,22 @@ class PlannedPaymentCardChipsTest {
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false, isTrueBlack = false) {
                 NivyPreview(theme = Theme.LIGHT) {
-                    LazyColumn(Modifier.background(MaterialTheme.colorScheme.background)) {
-                        item {
-                            PlannedPaymentCard(
-                                baseCurrency = "EUR",
-                                categories = persistentListOf(housing),
-                                accounts = persistentListOf(bank),
-                                plannedPayment = rent,
-                                onClick = {},
-                            )
-                        }
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        PlannedPaymentRow(
+                            baseCurrency = "EUR",
+                            categories = persistentListOf(housing),
+                            accounts = persistentListOf(bank),
+                            plannedPayment = rent,
+                            piece = PanelPiece.Alone,
+                            onClick = {},
+                        )
                     }
                 }
             }
         }
-        // The chips' row starts 20 dp below the card's top and is 32 dp tall: its middle.
-        val chips = drawnChips(frame!!, rowBelowTop = 126)
+        // The row's top, 16 dp; the title's line, a 16 sp line of 21 dp; 4 dp, then the schedule's,
+        // a 12 sp line of 16 dp; 8 dp, then the chips, 32 dp tall: their middle, 81 dp down.
+        val chips = drawnChips(frame!!, rowBelowTop = 284)
 
         assertEquals("chips", 2, chips.size)
         chips.forEach { chip ->
