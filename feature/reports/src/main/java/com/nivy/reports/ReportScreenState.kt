@@ -14,6 +14,10 @@ data class ReportScreenState(
     val balance: Double = 0.0,
     val income: Double = 0.0,
     val expenses: Double = 0.0,
+    // What transfers brought into the report's accounts and took out of them, in the base currency:
+    // the cash flow counts them whether or not the totals do.
+    val transfersIn: Double = 0.0,
+    val transfersOut: Double = 0.0,
     val upcomingIncome: Double = 0.0,
     val upcomingExpenses: Double = 0.0,
     val overdueIncome: Double = 0.0,

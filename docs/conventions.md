@@ -89,7 +89,9 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
-  is made of `ChoiceRow`s.
+  is made of `ChoiceRow`s. Where every one can be chosen at once, as the report filter's accounts,
+  an outlined "Select all" sits at the end of the list's title, and becomes "Clear all" once every
+  one is chosen.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
   outlines it while it's typed in.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
@@ -98,8 +100,14 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   setting's dialog with what's chosen (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks
   Add or Save); Pay, Get and Transfer say what happens to the money. A list of settings applies a
   tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was.
+- **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
+  the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
+  action sit at its foot, clear of the navigation bar, and × leaves things as they were.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
+  What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
+  in the text's color; a bound that was set ("At least 50.00 EUR") is a chip of two parts, a tap
+  that changes it and the × that takes it away.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.
@@ -120,7 +128,11 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   page's color, which the header stands off; on the page they're panels. Without Add buttons, as
   in Search and Reports, a side with nothing in it is left out and the other takes the whole
   width; with neither, there are no tiles. An investment's tiles have no glyph, and their second
-  figure says what it is in grey ("+11.7% return").
+  figure says what it is in grey ("+11.7% return"). Where the totals count transfers, as Reports'
+  can, so do the counts: one into the report's accounts is income, one out of them an expense.
+- **Figures that add up:** where a page's net counts what its tiles leave out, as Reports' cash
+  flow counts the transfers its totals may not, a grey line under the net says what that was
+  ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
   there's none. Then a grey line each for the due date, orange while it's ahead, the purchase date
@@ -174,7 +186,9 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Section titles:** a section of a sheet or a panel, like the account sheet's "Account type" or
   the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
   text's color, at the edge of what it heads, with no line beside it. Sections stand apart by room
-  alone, never a line between them.
+  alone, never a line between them. A line 4 dp under the title can say what the section holds, in
+  grey ("2 of 3 accounts", "Any amount"), or what it needs before the main action works, in the
+  text's color ("Pick at least one"). A title is never red, and never says "(optional)".
 - **Dates to pick:** in a dialog, a date is on one line, in `titleLarge` and regular weight, its
   weekday short ("Tue, Nov 30, 2027"); today, tomorrow and yesterday are named, with the date in
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the

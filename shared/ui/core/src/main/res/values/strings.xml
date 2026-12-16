@@ -601,23 +601,68 @@
     <string name="clean_filter">Clear filter</string>
     <string name="filter">Filter</string>
     <string name="apply_filter">Apply filter</string>
-    <string name="by_type">By type</string>
-    <string name="time_period">Time period</string>
-    <string name="select_time_range">Select time range</string>
-    <string name="accounts_number">Accounts (%1$d)</string>
-    <string name="categories_number">Categories (%1$d)</string>
     <string name="clear_all">Clear all</string>
     <string name="select_all">Select all</string>
-    <string name="amount_optional">Amount (optional)</string>
-    <string name="keywords_optional">Keywords (optional)</string>
-    <string name="includes_uppercase">Includes</string>
     <string name="add_keyword">Add a keyword</string>
-    <string name="excludes_uppercase">Excludes</string>
+    <!-- The report's filter, a sheet of sections: their titles, the line under a title, grey for
+         context or in the text's color for what Apply waits for, and the sections' chips -->
+    <string name="report_filter_type">Type</string>
+    <string name="report_filter_transfers">Transfers</string>
+    <string name="report_filter_pick_at_least_one">Pick at least one</string>
+    <string name="report_filter_period">Period</string>
+    <string name="report_filter_no_period">No period</string>
+    <string name="report_filter_pick_a_period">Pick a period</string>
+    <string name="report_filter_choose_period">Choose period</string>
+    <string name="report_filter_only_account">Your only account</string>
+    <plurals name="report_filter_all_accounts">
+        <item quantity="one">All %1$d account</item>
+        <item quantity="other">All %1$d accounts</item>
+    </plurals>
+    <!-- "2 of 3 accounts": how many there are in all says which form -->
+    <plurals name="report_filter_accounts_of">
+        <item quantity="one">%1$d of %2$d account</item>
+        <item quantity="other">%1$d of %2$d accounts</item>
+    </plurals>
+    <string name="report_filter_only_category">Your only category</string>
+    <plurals name="report_filter_all_categories">
+        <item quantity="one">All %1$d category</item>
+        <item quantity="other">All %1$d categories</item>
+    </plurals>
+    <plurals name="report_filter_categories_of">
+        <item quantity="one">%1$d of %2$d category</item>
+        <item quantity="other">%1$d of %2$d categories</item>
+    </plurals>
+    <string name="report_filter_amount">Amount</string>
+    <string name="report_filter_any_amount">Any amount</string>
+    <string name="report_filter_minimum_above_maximum">The minimum is more than the maximum</string>
+    <string name="report_filter_minimum">Minimum</string>
+    <string name="report_filter_maximum">Maximum</string>
+    <string name="report_filter_at_least">At least %1$s</string>
+    <string name="report_filter_at_most">At most %1$s</string>
+    <string name="report_filter_remove_minimum">Remove the minimum</string>
+    <string name="report_filter_remove_maximum">Remove the maximum</string>
+    <string name="report_filter_keywords">Keywords</string>
+    <string name="report_filter_keywords_where">In the title or note</string>
+    <string name="report_filter_with">With</string>
+    <string name="report_filter_without">Without</string>
+    <string name="report_filter_add_keyword">Add keyword</string>
+    <string name="report_filter_tagged">Tagged</string>
+    <string name="report_filter_not_tagged">Not tagged</string>
+    <string name="report_filter_add_tag">Add tag</string>
+    <!-- A keyword's or a tag's ×, as TalkBack reads it: "Remove rent" -->
+    <string name="report_filter_remove">Remove %1$s</string>
     <string name="set_filter">Set filter</string>
     <string name="export">Export</string>
     <!-- Reports: the name over its net figure, the action of the line saying what it covers, and
          the page before a filter and when nothing matched -->
     <string name="report_cash_flow">Cash flow</string>
+    <!-- The switch under the report's totals, off and on -->
+    <string name="report_count_transfers">Count transfers in the totals</string>
+    <string name="report_transfers_counted">Transfers counted in the totals</string>
+    <!-- Under the report's cash flow while the totals leave transfers out, so the figures add up. -->
+    <string name="report_including_transferred_in">Including %1$s transferred in</string>
+    <string name="report_including_transferred_out">Including %1$s transferred out</string>
+    <string name="report_including_transferred_in_and_out">Including %1$s transferred in and %2$s out</string>
     <string name="report_edit_filter">Edit filter</string>
     <string name="report_create_title">Create a report</string>
     <string name="report_create_text">Choose a period, accounts and categories to see what came in and went out</string>
@@ -1238,7 +1283,6 @@
     <string name="msg_rate_not_removed">Couldn\'t remove the rate</string>
     <string name="msg_exchange_rates_not_downloaded">Couldn\'t download the exchange rates</string>
     <string name="msg_source_account_destination_account_same_for_transfer">Select a different destination account for the transfer</string>
-    <string name="tags_optional">Tags (optional)</string>
     <string name="tags">Tags</string>
     <string name="search_tags">Search tags</string>
     <string name="exchange_rates">Exchange rates</string>
@@ -1257,7 +1301,6 @@
     <string name="import_a_csv_file_to_continue">Import a CSV file to continue</string>
     <string name="import_csv_continue">Continue</string>
     <string name="warning_import_csv_file">"Importing may create duplicate transactions.\nDuplicates can\'t be removed all at once: each one has to be deleted on its own.\nA CSV file doesn\'t carry the IDs Nivy gives its transactions, so a transaction already in Nivy can\'t be recognized.\nIf you\'re starting fresh, you can ignore this."</string>
-    <string name="select_tags">Select tags</string>
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
     <string name="advanced_features">Advanced features</string>
 

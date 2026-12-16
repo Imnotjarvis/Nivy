@@ -1,357 +1,396 @@
 package com.nivy.reports
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
+import com.nivy.design.utils.clickableNoIndication
+import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Red
-import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
-import com.nivy.wallet.ui.theme.components.NivyDividerLine
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.edit.core.ChipFrame
+import com.nivy.wallet.ui.edit.core.ChipIcon
+import com.nivy.wallet.ui.edit.core.ChipLine
+import com.nivy.wallet.ui.edit.core.ChipPart
+import com.nivy.wallet.ui.edit.core.ChipStyle
+import com.nivy.wallet.ui.edit.core.EditorChip
+import com.nivy.wallet.ui.theme.components.CircleButton
+import com.nivy.wallet.ui.theme.components.ListItem
+import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
-import com.nivy.wallet.ui.theme.components.WrapContentRow
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1Row
-import androidx.compose.material3.MaterialTheme
+import com.nivy.wallet.ui.theme.components.SectionTitle
+import com.nivy.wallet.utils.amountAndCode
 
+// The filter sheet's sections of values, and the pieces every section is made of.
+
+/** Between the sheet's sections, which stand apart by room alone, with no line between them. */
+internal val SectionsApart = 32.dp
+
+/**
+ * The line under a section's title: grey for context and counts, or, where it says what Apply
+ * waits for ([needed]), in the text's color.
+ */
+internal data class SectionNote(val text: String, val needed: Boolean = false)
+
+/**
+ * A section's title at the sheet's edge with its [note] 4 dp under it, and the section's [action]
+ * at the row's end, a pill, where it has one: the row is 48 dp tall at least then, and the pill
+ * stands centered beside the title and its note.
+ */
 @Composable
-internal fun TypeFilter(
-    filter: ReportFilter?,
-    nonNullFilter: (ReportFilter?) -> ReportFilter,
-    onSetFilter: (ReportFilter) -> Unit
+internal fun SectionHeading(
+    title: String,
+    note: SectionNote?,
+    action: (@Composable () -> Unit)? = null,
 ) {
-    FilterTitleText(
-        text = stringResource(R.string.by_type),
-        active = filter != null && filter.trnTypes.isNotEmpty(),
-        inactiveColor = Red
-    )
-
-    Spacer(Modifier.height(12.dp))
-
     Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(20.dp))
-
-        TypeFilterCheckbox(
-            trnType = TransactionType.INCOME,
-            filter = filter,
-            nonFilter = nonNullFilter,
-            onSetFilter = onSetFilter
-        )
-
-        Spacer(Modifier.width(20.dp))
-
-        TypeFilterCheckbox(
-            trnType = TransactionType.EXPENSE,
-            filter = filter,
-            nonFilter = nonNullFilter,
-            onSetFilter = onSetFilter
-        )
-    }
-
-    Spacer(Modifier.height(4.dp))
-
-    TypeFilterCheckbox(
-        modifier = Modifier.padding(start = 20.dp),
-        trnType = TransactionType.TRANSFER,
-        filter = filter,
-        nonFilter = nonNullFilter,
-        onSetFilter = onSetFilter
-    )
-}
-
-@Composable
-private fun TypeFilterCheckbox(
-    trnType: TransactionType,
-    filter: ReportFilter?,
-    nonFilter: (ReportFilter?) -> ReportFilter,
-    modifier: Modifier = Modifier,
-    onSetFilter: (ReportFilter) -> Unit
-) {
-    NivyCheckboxWithText(
-        modifier = modifier,
-        text = when (trnType) {
-            TransactionType.INCOME -> stringResource(R.string.income)
-            TransactionType.EXPENSE -> stringResource(R.string.expenses)
-            TransactionType.TRANSFER -> stringResource(R.string.account_transfers)
-        },
-        checked = filter != null && filter.trnTypes.contains(trnType),
-    ) { checked ->
-        if (checked) {
-            // remove trn type
-            onSetFilter(
-                nonFilter(filter).copy(
-                    trnTypes = nonFilter(filter).trnTypes.plus(trnType)
-                )
-            )
-        } else {
-            // add trn type
-            onSetFilter(
-                nonFilter(filter).copy(
-                    trnTypes = nonFilter(filter).trnTypes.filter { it != trnType }
-                )
-            )
-        }
-    }
-}
-
-@Composable
-internal fun PeriodFilter(
-    filter: ReportFilter?,
-    onShowPeriodChooserModal: () -> Unit
-) {
-    FilterTitleText(
-        text = stringResource(R.string.time_period),
-        active = filter?.period != null,
-        inactiveColor = Red
-    )
-
-    Spacer(Modifier.height(16.dp))
-
-    NivyOutlinedButtonFillMaxWidth(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = if (action != null) 48.dp else 0.dp)
             .padding(horizontal = 24.dp),
-        iconStart = R.drawable.ic_calendar,
-        text = filter?.period?.let { periodInWords(it) } ?: stringResource(R.string.select_time_range),
-        padding = 12.dp,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        onShowPeriodChooserModal()
+        Column(Modifier.weight(1f)) {
+            SectionTitle(text = title)
+
+            if (note != null) {
+                Spacer(Modifier.height(4.dp))
+
+                Text(
+                    text = note.text,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = if (note.needed) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+            }
+        }
+
+        if (action != null) {
+            Spacer(Modifier.width(16.dp))
+
+            action()
+        }
     }
 }
 
+/** An outlined pill with words alone, 40 dp tall, as "This month" is. */
 @Composable
-internal fun AmountFilter(
-    baseCurrency: String,
-    filter: ReportFilter?,
+internal fun Pill(text: String, onClick: () -> Unit) {
+    NivyOutlinedButton(
+        text = text,
+        iconStart = null,
+        minHeight = 40.dp,
+        padding = 8.dp,
+        onClick = onClick,
+    )
+}
 
-    onShowMinAmountModal: () -> Unit,
-    onShowMaxAmountModal: () -> Unit,
+/** The types the report keeps, as chips; none chosen, the filter can't apply. */
+@Composable
+internal fun TypeSection(
+    filter: ReportFilter,
+    onSetFilter: (ReportFilter) -> Unit,
 ) {
-    FilterTitleText(
-        text = stringResource(R.string.amount_optional),
-        active = filter?.minAmount != null || filter?.maxAmount != null
+    SectionHeading(
+        title = stringResource(R.string.report_filter_type),
+        note = if (filter.trnTypes.isEmpty()) {
+            SectionNote(stringResource(R.string.report_filter_pick_at_least_one), needed = true)
+        } else {
+            null
+        },
+    )
+
+    Spacer(Modifier.height(16.dp))
+
+    ListItemFlowRow {
+        TransactionType.entries.forEach { type ->
+            ListItem(
+                icon = null,
+                defaultIcon = when (type) {
+                    TransactionType.INCOME -> R.drawable.ic_income
+                    TransactionType.EXPENSE -> R.drawable.ic_expense
+                    TransactionType.TRANSFER -> R.drawable.ic_transfer
+                },
+                text = when (type) {
+                    TransactionType.INCOME -> stringResource(R.string.income)
+                    TransactionType.EXPENSE -> stringResource(R.string.expenses)
+                    TransactionType.TRANSFER -> stringResource(R.string.report_filter_transfers)
+                },
+                selected = type in filter.trnTypes,
+            ) { selected ->
+                // Kept in the app's order, so a filter with every type is the one a new filter starts as.
+                val types = if (selected) filter.trnTypes - type else filter.trnTypes + type
+                onSetFilter(filter.copy(trnTypes = TransactionType.entries.filter { it in types }))
+            }
+        }
+    }
+}
+
+/**
+ * The period, as the dialogs' dates are: in words on one line, and at the row's end the round
+ * button that opens the picker, as a tap anywhere on the row does. None yet, the row says so in grey.
+ */
+@Composable
+internal fun PeriodSection(
+    period: TimePeriod?,
+    onChoosePeriod: () -> Unit,
+) {
+    SectionHeading(
+        title = stringResource(R.string.report_filter_period),
+        note = if (period == null) {
+            SectionNote(stringResource(R.string.report_filter_pick_a_period), needed = true)
+        } else {
+            null
+        },
     )
 
     Spacer(Modifier.height(16.dp))
 
     Row(
-        verticalAlignment = Alignment.CenterVertically
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickableNoIndication(rememberInteractionSource(), onChoosePeriod),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(modifier = Modifier.width(32.dp))
+        Spacer(Modifier.width(24.dp))
 
-        Column(
-            modifier = Modifier.clickable {
-                onShowMinAmountModal()
-            },
-            horizontalAlignment = Alignment.Start
-        ) {
-            Text(
-                text = stringResource(R.string.from),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
+        Text(
+            modifier = Modifier.weight(1f),
+            text = period?.let { periodInWords(it) } ?: stringResource(R.string.report_filter_no_period),
+            style = MaterialTheme.typography.titleLarge.copy(
+                color = if (period != null) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                fontWeight = FontWeight.Normal
             )
+        )
 
-            AmountCurrencyB1Row(
-                amount = filter?.minAmount ?: 0.0,
-                currency = baseCurrency
-            )
-        }
+        Spacer(Modifier.width(24.dp))
 
-        Spacer(modifier = Modifier.weight(1f))
+        // The neutral round button, as the dialogs' dates have it.
+        CircleButton(
+            modifier = Modifier.size(48.dp),
+            icon = R.drawable.ic_calendar,
+            contentDescription = stringResource(R.string.report_filter_choose_period),
+            onClick = onChoosePeriod,
+        )
 
-        Column(
-            modifier = Modifier.clickable {
-                onShowMaxAmountModal()
-            },
-            horizontalAlignment = Alignment.End
-        ) {
-            Text(
-                text = stringResource(R.string.to),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            AmountCurrencyB1Row(
-                amount = filter?.maxAmount ?: 0.0,
-                currency = baseCurrency
-            )
-        }
-        Spacer(modifier = Modifier.width(32.dp))
+        Spacer(Modifier.width(24.dp))
     }
 }
 
+/**
+ * The amounts the report keeps, both ends included: the minimum's chip, then the maximum's. A bound
+ * not set is an offer to set it; set, a tap changes it and its × takes it away. A minimum over the
+ * maximum keeps the filter from applying, and the line under the title says why.
+ */
 @Composable
-internal fun KeywordsFilter(
-    filter: ReportFilter?,
-    nonNullFilter: (ReportFilter?) -> ReportFilter,
+internal fun AmountSection(
+    baseCurrency: String,
+    filter: ReportFilter,
+    onEditMinimum: () -> Unit,
+    onEditMaximum: () -> Unit,
     onSetFilter: (ReportFilter) -> Unit,
-
-    onShowIncludeKeywordModal: () -> Unit,
-    onShowExcludeKeywordModal: () -> Unit,
 ) {
-    FilterTitleText(
-        text = stringResource(R.string.keywords_optional),
-        active = filter != null &&
-                (filter.includeKeywords.isNotEmpty() || filter.excludeKeywords.isNotEmpty())
+    val min = filter.minAmount
+    val max = filter.maxAmount
+    SectionHeading(
+        title = stringResource(R.string.report_filter_amount),
+        note = when {
+            min == null && max == null -> SectionNote(stringResource(R.string.report_filter_any_amount))
+            min != null && max != null && min > max -> SectionNote(
+                text = stringResource(R.string.report_filter_minimum_above_maximum),
+                needed = true,
+            )
+
+            else -> null
+        },
     )
 
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
 
-    Text(
-        modifier = Modifier.padding(start = 32.dp),
-        text = stringResource(R.string.includes_uppercase),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
+    ListItemFlowRow {
+        AmountBound(
+            amount = min,
+            baseCurrency = baseCurrency,
+            offer = stringResource(R.string.report_filter_minimum),
+            setText = R.string.report_filter_at_least,
+            removeLabel = stringResource(R.string.report_filter_remove_minimum),
+            onEdit = onEditMinimum,
+            onRemove = { onSetFilter(filter.copy(minAmount = null)) },
         )
-    )
 
-    Spacer(Modifier.height(12.dp))
-
-    val includes = nonNullFilter(filter).includeKeywords + listOf(AddKeywordButton())
-    WrapContentRow(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        items = includes
-    ) { item ->
-        when (item) {
-            is String -> {
-                Keyword(
-                    keyword = item,
-                    borderColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    // Remove keyword
-                    onSetFilter(
-                        nonNullFilter(filter).copy(
-                            includeKeywords = nonNullFilter(filter)
-                                .includeKeywords.filter { it != item }
-                        )
-                    )
-                }
-            }
-
-            is AddKeywordButton -> {
-                AddKeywordButton(text = stringResource(R.string.add_keyword)) {
-                    onShowIncludeKeywordModal()
-                }
-            }
-        }
+        AmountBound(
+            amount = max,
+            baseCurrency = baseCurrency,
+            offer = stringResource(R.string.report_filter_maximum),
+            setText = R.string.report_filter_at_most,
+            removeLabel = stringResource(R.string.report_filter_remove_maximum),
+            onEdit = onEditMaximum,
+            onRemove = { onSetFilter(filter.copy(maxAmount = null)) },
+        )
     }
+}
 
-    Spacer(Modifier.height(20.dp))
-
-    Text(
-        modifier = Modifier.padding(start = 32.dp),
-        text = stringResource(R.string.excludes_uppercase),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
-
-    Spacer(Modifier.height(12.dp))
-
-    val excludes = nonNullFilter(filter).excludeKeywords + listOf(AddKeywordButton())
-    WrapContentRow(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        items = excludes
-    ) { item ->
-        when (item) {
-            is String -> {
-                Keyword(
-                    keyword = item,
-                    borderColor = MaterialTheme.colorScheme.onSurface
-                ) {
-                    // Remove keyword
-                    onSetFilter(
-                        nonNullFilter(filter).copy(
-                            excludeKeywords = nonNullFilter(filter)
-                                .excludeKeywords.filter { it != item }
-                        )
-                    )
-                }
-            }
-
-            is AddKeywordButton -> {
-                AddKeywordButton(text = stringResource(R.string.add_keyword)) {
-                    onShowExcludeKeywordModal()
-                }
-            }
+// A bound of the amount: the offer to set it, or, set, a chip of two parts, as the editor's are:
+// the amount, a tap that changes it, then the × that takes it away.
+@Composable
+private fun AmountBound(
+    amount: Double?,
+    baseCurrency: String,
+    offer: String,
+    @StringRes setText: Int,
+    removeLabel: String,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    if (amount == null) {
+        EditorChip(text = offer, icon = R.drawable.ic_plus, set = false, onClick = onEdit)
+    } else {
+        ChipFrame(filled = true) {
+            ChipPart(
+                modifier = Modifier.clickable(onClick = onEdit),
+                text = stringResource(setText, amountAndCode(amount, baseCurrency)),
+                icon = null,
+                style = ChipStyle.Numbers,
+                end = PartGap,
+            )
+            ChipLine()
+            RemovePart(label = removeLabel, onRemove = onRemove)
         }
     }
 }
 
+/**
+ * The keywords a transaction's title or note must have, and those it mustn't: a group each, every
+ * word with a × that takes it out, and after them the offer to add one.
+ */
 @Composable
-private fun Keyword(
-    keyword: String,
-    borderColor: Color,
-    onClick: () -> Unit,
+internal fun KeywordsSection(
+    filter: ReportFilter,
+    onAddWith: () -> Unit,
+    onAddWithout: () -> Unit,
+    onSetFilter: (ReportFilter) -> Unit,
 ) {
-    NivyOutlinedButton(
-        text = keyword,
-        iconStart = R.drawable.ic_remove,
-        iconTint = Red,
-        borderColor = borderColor,
-    ) {
-        onClick()
-    }
-}
-
-@Composable
-internal fun AddKeywordButton(text: String, modifier: Modifier = Modifier, onCLick: () -> Unit) {
-    NivyOutlinedButton(
-        modifier = modifier,
-        text = text,
-        iconStart = R.drawable.ic_plus,
-    ) {
-        onCLick()
-    }
-}
-
-private class AddKeywordButton
-
-@Composable
-internal fun FilterDivider() {
-    Spacer(modifier = Modifier.height(24.dp))
-
-    NivyDividerLine(
-        modifier = Modifier.fillMaxWidth()
+    SectionHeading(
+        title = stringResource(R.string.report_filter_keywords),
+        note = SectionNote(stringResource(R.string.report_filter_keywords_where)),
     )
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(Modifier.height(16.dp))
+
+    ChipGroup(
+        label = stringResource(R.string.report_filter_with),
+        items = filter.includeKeywords,
+        name = { it },
+        offer = stringResource(R.string.report_filter_add_keyword),
+        onAdd = onAddWith,
+        onRemove = { word -> onSetFilter(filter.copy(includeKeywords = filter.includeKeywords - word)) },
+    )
+
+    Spacer(Modifier.height(16.dp))
+
+    ChipGroup(
+        label = stringResource(R.string.report_filter_without),
+        items = filter.excludeKeywords,
+        name = { it },
+        offer = stringResource(R.string.report_filter_add_keyword),
+        onAdd = onAddWithout,
+        onRemove = { word -> onSetFilter(filter.copy(excludeKeywords = filter.excludeKeywords - word)) },
+    )
 }
 
+/**
+ * A group of a section: its grey [label] at the sheet's edge, then its [items] as filled chips,
+ * each by its [name] and with a × that takes it out, and after the last one the [offer] to add one.
+ */
 @Composable
-internal fun FilterTitleText(
-    text: String,
-    active: Boolean,
-    inactiveColor: Color = Color.Gray
+internal fun <T> ChipGroup(
+    label: String,
+    items: List<T>,
+    name: (T) -> String,
+    offer: String,
+    onAdd: () -> Unit,
+    onRemove: (T) -> Unit,
 ) {
     Text(
-        modifier = Modifier.padding(start = 32.dp),
-        text = text,
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = if (active) MaterialTheme.colorScheme.onSurface else inactiveColor,
-            fontWeight = FontWeight.Medium
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = label,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Normal
         )
     )
+
+    Spacer(Modifier.height(8.dp))
+
+    ListItemFlowRow {
+        items.forEach { item ->
+            key(item) {
+                val itemName = name(item)
+                RemovableChip(
+                    text = itemName,
+                    removeLabel = stringResource(R.string.report_filter_remove, itemName),
+                    onRemove = { onRemove(item) },
+                )
+            }
+        }
+
+        EditorChip(text = offer, icon = R.drawable.ic_plus, set = false, onClick = onAdd)
+    }
 }
+
+// Something the filter has, filled: the word itself isn't a tap, its × is.
+@Composable
+private fun RemovableChip(text: String, removeLabel: String, onRemove: () -> Unit) {
+    ChipFrame(filled = true) {
+        ChipPart(text = text, icon = null, style = ChipStyle.Set, end = 0.dp)
+        RemovePart(label = removeLabel, onRemove = onRemove)
+    }
+}
+
+// A chip's ×, a tap of its own across 48 dp, in the text's color.
+@Composable
+private fun RemovePart(label: String, onRemove: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(RemoveWidth)
+            .fillMaxHeight()
+            .clickable(onClick = onRemove),
+        contentAlignment = Alignment.Center,
+    ) {
+        ChipIcon(icon = R.drawable.ic_dismiss, contentDescription = label)
+    }
+}
+
+// The room on each side of the line between a chip's two parts, as the editor's chips have it.
+private val PartGap = 12.dp
+
+// A chip's ×, as wide as a tap.
+private val RemoveWidth = 48.dp

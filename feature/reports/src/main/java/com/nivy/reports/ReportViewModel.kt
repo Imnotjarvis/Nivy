@@ -144,6 +144,9 @@ class ReportViewModel @Inject constructor(
             balance = balance,
             baseCurrency = baseCurrency,
             expenses = expenses,
+            // Read whether or not the totals count them: the cash flow always does.
+            transfersIn = historyIncomeExpense.transferIncome.toDouble(),
+            transfersOut = historyIncomeExpense.transferExpense.toDouble(),
             filter = filter,
             filterOverlayVisible = filterOverlayVisible,
             history = history,

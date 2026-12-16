@@ -31,8 +31,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
+import com.nivy.data.model.Transfer
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
@@ -54,6 +56,8 @@ import com.nivy.wallet.utils.formatGainPercent
  * buttons, a side with no transactions and nothing to its total is left out, the other taking the
  * whole width, and with neither there are no tiles. The tiles are [tileColor]: on a page's tinted
  * header, the page's surface, which the tint stands off; on the page, the panels' surfaceVariant.
+ * Where the totals count transfers, as Reports' can, [transfersCountedFor] names the accounts they
+ * were counted for, and the counts take them in as the totals do (see [tileCounts]).
  */
 // The figures' modifier goes to both tiles' figures, which change together.
 @Suppress("ParameterNaming", "ModifierReused", "ComposeModifierReused")
@@ -69,14 +73,13 @@ fun IncomeExpensesCards(
     modifier: Modifier = Modifier,
     // Draws the figures, each tile's amount and count, apart from its label and button.
     figuresModifier: Modifier = Modifier,
+    transfersCountedFor: Set<AccountId> = emptySet(),
 
     incomeHeaderCardClicked: () -> Unit = {},
     expenseHeaderCardClicked: () -> Unit = {},
     onAddTransaction: (TransactionType) -> Unit = {},
 ) {
-    val entries = history.filterIsInstance<TransactionHistoryEntry>()
-    val incomeCount = entries.count { it.transaction is Income }
-    val expenseCount = entries.count { it.transaction is Expense }
+    val (incomeCount, expenseCount) = tileCounts(history, transfersCountedFor)
     val showIncome = showsTile(hasAddButtons, count = incomeCount, total = income)
     val showExpenses = showsTile(hasAddButtons, count = expenseCount, total = expenses)
     if (!showIncome && !showExpenses) return
@@ -116,6 +119,22 @@ fun IncomeExpensesCards(
             }
         }
     }
+}
+
+/**
+ * How many transactions each tile counts, income first: the [history]'s income and its expenses,
+ * and, where the totals count transfers, each transfer into one of the [transfersCountedFor]
+ * accounts as income and each one out of them as an expense, as the totals add them up. A transfer
+ * between two of them counts on both sides; with none named, transfers count on neither.
+ */
+internal fun tileCounts(
+    history: List<TransactionHistoryItem>,
+    transfersCountedFor: Set<AccountId>,
+): Pair<Int, Int> {
+    val transactions = history.filterIsInstance<TransactionHistoryEntry>().map { it.transaction }
+    val income = transactions.count { it is Income || (it is Transfer && it.toAccount in transfersCountedFor) }
+    val expenses = transactions.count { it is Expense || (it is Transfer && it.fromAccount in transfersCountedFor) }
+    return income to expenses
 }
 
 /**
