@@ -40,7 +40,7 @@ import com.nivy.design.utils.rememberInteractionSource
 // Above the bar, the message.
 private val BarGap = 12.dp
 
-// Its shadow, which the pill and the add menu have too.
+// Its shadow, which the pill and the menus' panels have too.
 internal val MessageElevation = 8.dp
 
 /**

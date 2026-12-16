@@ -5,18 +5,22 @@ import java.awt.image.BufferedImage
 
 /**
  * Asserts that this frame, as [measuringPaparazzi] draws it, has the header where every page of the
- * main screen has it, Home's and its tabs': its round button 48 dp across, 24 dp from the right
- * edge, its top 20 dp below the screen's (the status bar's, which isn't drawn here); and, unless
- * [hasTitle] is false, the title 24 dp from the left edge, its first letter centered on the button.
+ * main screen has it, Home's and its tabs': its round button 48 dp across, its top 20 dp below the
+ * screen's (the status bar's, which isn't drawn here), 24 dp from the right edge, or from the left
+ * one when it's at the row's start ([buttonSide]), as Home's menu button is; and, unless [hasTitle]
+ * is false, the title 24 dp from the left edge, its first letter centered on the button.
  *
- * Measured in dp from the screen's top and edges. The button is the first pixel down the column
- * 48 dp from the right edge that isn't the page's color, and then the blob of its fill around it;
- * the letter, the first run of columns from the left edge with ink in the header's rows, and in
+ * Measured in dp from the screen's top and edges, left to right. The button is the first pixel down
+ * the column 48 dp from its edge that isn't the page's color, and then the blob of its fill around
+ * it; the letter, the first run of columns from the left edge with ink in the header's rows, and in
  * those columns the topmost run of rows.
  */
-fun BufferedImage.assertMainScreenHeader(hasTitle: Boolean = true) {
+fun BufferedImage.assertMainScreenHeader(hasTitle: Boolean = true, buttonSide: HeaderSide = HeaderSide.End) {
     val page = getRGB(2, 2)
-    val x = width - px(ButtonColumn)
+    val x = when (buttonSide) {
+        HeaderSide.Start -> px(ButtonColumn)
+        HeaderSide.End -> width - px(ButtonColumn)
+    }
     val rim = (0 until px(SearchDepth)).first { y -> colorDistance(getRGB(x, y), page) > Haze }
     val fill = getRGB(x, rim + px(2.0))
     val blob = blob(this, x, rim + px(2.0)) { colorDistance(it, fill) < Fill }
@@ -27,7 +31,10 @@ fun BufferedImage.assertMainScreenHeader(hasTitle: Boolean = true) {
     val letter = firstLetter(this, page, rows = (top - px(Band))..(bottom + px(Band)))
     val buttonTop = dp(top)
     val buttonBottom = dp(bottom)
-    val buttonRight = dp(width - right)
+    val (edge, buttonRoom) = when (buttonSide) {
+        HeaderSide.Start -> "left" to dp(left)
+        HeaderSide.End -> "right" to dp(width - right)
+    }
     val buttonWidth = dp(right - left)
     val letterLeft = letter?.let { dp(it.first) }
     val letterMiddle = letter?.let { dp(it.second) }
@@ -37,11 +44,17 @@ fun BufferedImage.assertMainScreenHeader(hasTitle: Boolean = true) {
     assertEquals("the button's top (dp)", HeaderTop, buttonTop, Tolerance)
     assertEquals("the button's height (dp)", ButtonSize, buttonHeight, Tolerance)
     assertEquals("the button's width (dp)", ButtonSize, buttonWidth, Tolerance)
-    assertEquals("the button's room to the right edge (dp)", PageMargin, buttonRight, Tolerance)
+    assertEquals("the button's room to the $edge edge (dp)", PageMargin, buttonRoom, Tolerance)
     if (hasTitle) {
         assertEquals("the title's room to the left edge (dp)", PageMargin, letterLeft!!, SideBearing)
         assertEquals("the title's first letter's middle (dp)", buttonMiddle, letterMiddle!!, Tolerance)
     }
+}
+
+/** Which end of the header's row a page's round button is at, left to right. */
+enum class HeaderSide {
+    Start,
+    End,
 }
 
 // The first letter's left edge and its middle, in px: the first columns with ink, and in them the
@@ -84,7 +97,7 @@ private const val HeaderTop = 20.0
 private const val ButtonSize = 48.0
 private const val PageMargin = 24.0
 
-// The middle of a 48 dp button 24 dp from the right edge, and how far down to look for it.
+// The middle of a 48 dp button 24 dp from its edge, and how far down to look for it.
 private const val ButtonColumn = 48.0
 private const val SearchDepth = 140.0
 

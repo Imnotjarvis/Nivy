@@ -137,8 +137,6 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
   24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
-  Home's glance is 12 sp, label and amount alike. A long name is cut at the end of its line, so the
-  header keeps its height, and an amount too wide breaks before its code rather than shrinking.
 - **Section titles:** a section of a sheet or a panel, like the account sheet's "Account type" or
   the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
   text's color, at the edge of what it heads, with no line beside it.
@@ -166,6 +164,15 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the
   page's text color.
+- **Home's header:** the menu button, three lines, at the start and the month at the end, each 24 dp
+  from the screen's edge, on the row the tabs' headers have their buttons on. Nothing in it moves
+  as the list scrolls; only the line under it comes in. The button opens quick access in the add
+  menu's panel (`MenuPanel`), grown down out of the button's corner: its start the button's, its
+  top 8 dp under it, as wide as its widest row but stopping 24 dp from the end edge, and 16 dp above
+  the navigation bar, past which its rows scroll. As the + turns into an x, the button turns a
+  quarter turn toward the panel, clockwise or, right to left, counterclockwise, and back as it
+  closes. TalkBack reads it as "Quick access", or "Close" while the menu is open, as the + reads
+  "Add transaction" or "Close".
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint.
 - **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line

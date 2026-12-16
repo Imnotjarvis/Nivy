@@ -2,7 +2,6 @@ package com.nivy.home
 
 import androidx.compose.runtime.Immutable
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
-import com.nivy.home.usecase.Glance
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.TimePeriod
@@ -32,8 +31,6 @@ data class HomeState(
 
     val upcoming: DueSection,
     val overdue: DueSection,
-    // What the header shows of today: payments overdue, spending, the next payment. Null until loaded.
-    val glance: Glance? = null,
 
     val customerJourneyCards: ImmutableList<CustomerJourneyCardModel>,
     val hideBalance: Boolean,
