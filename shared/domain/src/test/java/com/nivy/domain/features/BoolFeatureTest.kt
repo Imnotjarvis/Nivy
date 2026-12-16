@@ -11,9 +11,6 @@ import org.junit.Test
 class BoolFeatureTest {
     private fun compact(defaultValue: Boolean) = BoolFeature(
         key = "compact",
-        group = FeatureGroup.Other,
-        name = "Compact",
-        description = "A compact layout",
         defaultValue = defaultValue,
     )
 

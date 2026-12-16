@@ -3,6 +3,7 @@ package com.nivy.settings
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
+import kotlinx.collections.immutable.ImmutableSet
 
 data class SettingsState(
     val currencyCode: String,
@@ -16,7 +17,23 @@ data class SettingsState(
     val startDateOfMonth: Int,
     val dateFormat: DateDisplayFormat,
     val progressState: Boolean,
+    val featuresOn: ImmutableSet<SettingFeature>,
     // This showing of Settings has read them: before, it shows what's left of the last one, filling
     // in as they're read.
     val loaded: Boolean,
 )
+
+/**
+ * The settings kept as feature flags ([com.nivy.domain.features.Features]), each on or off, as
+ * Settings names them: the total above the accounts is on where its flag, which hides it, is off.
+ */
+enum class SettingFeature {
+    CompactAccounts,
+    CompactCategories,
+    CompactTransactions,
+    AccountColors,
+    TotalAboveAccounts,
+    CategorySearch,
+    PhoneKeypad,
+    TitleSuggestions,
+}

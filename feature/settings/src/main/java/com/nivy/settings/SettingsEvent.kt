@@ -5,13 +5,14 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.Theme
 import com.nivy.domain.RootScreen
 
 sealed interface SettingsEvent {
     data class SetCurrency(val newCurrency: String) : SettingsEvent
     data class ExportToCsv(val rootScreen: RootScreen) : SettingsEvent
     data class BackupData(val rootScreen: RootScreen) : SettingsEvent
-    data object SwitchTheme : SettingsEvent
+    data class SetTheme(val theme: Theme) : SettingsEvent
     data class SetLockApp(val lockApp: Boolean) : SettingsEvent
     data class SetLockDelay(val delay: AppLockDelay) : SettingsEvent
     data class SetShowNotifications(val showNotifications: Boolean) : SettingsEvent
@@ -29,5 +30,8 @@ sealed interface SettingsEvent {
     data class SetColorPalette(val palette: ColorPalette) : SettingsEvent
     data class SetColorStrength(val strength: ColorStrength) : SettingsEvent
     data class SetBottomBarStyle(val style: BottomBarStyle) : SettingsEvent
+
+    /** Turns [feature] on or off. */
+    data class SetFeature(val feature: SettingFeature, val on: Boolean) : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
 }

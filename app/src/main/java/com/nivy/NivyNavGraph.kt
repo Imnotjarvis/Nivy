@@ -8,7 +8,6 @@ import com.nivy.balance.BalanceScreen
 import com.nivy.budgets.BudgetTab
 import com.nivy.categories.CategoriesScreen
 import com.nivy.exchangerates.ExchangeRatesScreen
-import com.nivy.features.FeaturesScreenImpl
 import com.nivy.importdata.csv.CSVScreen
 import com.nivy.importdata.csvimport.ImportCSVScreen
 import com.nivy.loans.loan.LoansScreen
@@ -20,7 +19,6 @@ import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.ExchangeRatesScreen
-import com.nivy.navigation.FeaturesScreen
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.LoansScreen
@@ -81,7 +79,6 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is LoanDetailsScreen -> LoanDetailsScreen(screen = screen)
         is SearchScreen -> SearchScreen()
         is CSVScreen -> CSVScreen(screen = screen)
-        FeaturesScreen -> FeaturesScreenImpl()
         is SimulatorScreen -> SimulatorScreen(screen = screen)
     }
 }

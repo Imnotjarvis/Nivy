@@ -1,15 +1,14 @@
 package com.nivy.settings
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalContext
+import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
@@ -23,9 +22,8 @@ import java.awt.image.BufferedImage
  * Lock app's "Lock after leaving" row opens and closes in 200 ms as the switch goes on and off: it
  * grows from nothing as it fades in, or shrinks as it fades out, the rows under it following.
  * Measured on frames 20 ms apart, on the screen's left half (the switch moves at its own pace on the
- * right), on a screen tall enough to show the row under it, switched once the first frame is drawn.
+ * right), on Settings' Privacy section and the one under it, switched once the first frame is drawn.
  */
-@OptIn(ExperimentalFoundationApi::class)
 class LockDelayRowTest {
     private val frames = mutableListOf<BufferedImage>()
 
@@ -121,18 +119,23 @@ class LockDelayRowTest {
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
+    // Privacy, and Notifications under it, as Settings draws them.
     @Composable
     private fun Settings(lockApp: Boolean, loaded: Boolean = true) {
         NivyPreview(theme = Theme.LIGHT) {
-            CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
-                UI(
-                    currencyCode = "EUR",
-                    theme = Theme.LIGHT,
-                    onSwitchTheme = {},
+            Column {
+                PrivacySection(
                     lockApp = lockApp,
-                    onSetCurrency = {},
                     loaded = loaded,
+                    lockDelay = AppLockDelay.Default,
+                    hideCurrentBalance = false,
+                    hideIncome = false,
+                    onSetLockApp = {},
+                    onChooseLockDelay = {},
+                    onSetHideCurrentBalance = {},
+                    onSetHideIncome = {},
                 )
+                NotificationsSection(showNotifications = true, onSetShowNotifications = {})
             }
         }
     }
@@ -195,8 +198,8 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
-// A screen 1,200 dp tall, in px: the row under Lock app's shows under the one that opens.
-private const val ScreenHeight = 4200
+// A screen 800 dp tall, in px: both sections show whole.
+private const val ScreenHeight = 2800
 
 // How many rows of what's under the row are looked for: enough to take in its text.
 private const val Band = 100

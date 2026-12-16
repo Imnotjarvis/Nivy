@@ -331,10 +331,11 @@
     <string name="more_options">More options</string>
     <string name="quick_access">Quick access</string>
     <string name="settings">Settings</string>
-    <string name="light_mode">Light mode</string>
-    <string name="dark_mode">Dark mode</string>
-    <string name="amoled_mode">Amoled mode</string>
-    <string name="auto_mode">Auto mode</string>
+    <string name="theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_black">Black</string>
+    <string name="like_my_phone">Like my phone</string>
     <string name="reports">Reports</string>
     <string name="loans">Loans</string>
     <string name="set_currency">Set currency</string>
@@ -708,22 +709,27 @@
     </plurals>
     <string name="no_transactions_for_query">No title or note contains \"%1$s\"</string>
     <string name="no_matches">No matches</string>
-    <string name="import_export"><![CDATA[Import & export]]></string>
-    <string name="backup_data">Backup data</string>
+    <string name="money_and_dates">Money and dates</string>
+    <string name="appearance">Appearance</string>
+    <string name="adding_transactions">Adding transactions</string>
+    <string name="privacy">Privacy</string>
+    <string name="notifications">Notifications</string>
+    <string name="your_data">Your data</string>
+    <string name="backup_data">Back up data</string>
     <string name="import_data">Import data</string>
-    <string name="app_settings">App settings</string>
     <string name="lock_app">Lock app</string>
+    <string name="lock_app_description">Asks for your fingerprint, face or screen lock</string>
     <string name="lock_after_leaving">Lock after leaving</string>
     <string name="lock_delay_immediately">Immediately</string>
     <string name="lock_delay_one_minute">1 minute</string>
     <string name="lock_delay_five_minutes">5 minutes</string>
-    <string name="show_notifications">Show notifications</string>
+    <string name="daily_reminder">Daily reminder</string>
+    <string name="daily_reminder_description">At %1$s on days without a transaction</string>
     <string name="hide_balance">Hide balance</string>
-    <string name="hide_balance_description">Tap on the hidden balance to reveal it for 5s</string>
+    <string name="hide_balance_description">Tap the hidden balance to show it for 5 seconds</string>
     <string name="hide_income">Hide income</string>
-    <string name="hide_income_description">Tap on the hidden income to reveal it for 5s</string>
-    <string name="danger_zone">Danger zone</string>
-    <string name="delete_all_user_data">Delete all user data</string>
+    <string name="hide_income_description">Tap the hidden income to show it for 5 seconds</string>
+    <string name="delete_all_data">Delete all data</string>
     <string name="delete_all_user_data_question">Delete all user data?</string>
     <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. It can\'t be recovered.</string>
     <string name="your_account">your account</string>
@@ -732,7 +738,7 @@
     <string name="final_deletion_warning">Last warning: after you tap \"Delete\", your data is lost for good.</string>
     <string name="exporting_data">Exporting data</string>
     <string name="exporting_data_description">Please wait, exporting data</string>
-    <string name="start_date_of_month">Choose the start date of the month</string>
+    <string name="month_starts_on">Month starts on</string>
     <string name="date_format">Date format</string>
     <string name="colors">Colors</string>
     <string name="colors_palettes">Palettes</string>
@@ -750,7 +756,7 @@
     <string name="palette_violet">Violet</string>
     <string name="palette_graphite">Graphite</string>
     <string name="color_strength">Color strength</string>
-    <string name="color_strength_description">How much of their color accounts, categories and loans show</string>
+    <string name="color_strength_description">How strongly accounts, categories and loans show their color</string>
     <string name="color_strength_soft">Soft</string>
     <string name="color_strength_medium">Medium</string>
     <string name="color_strength_strong">Strong</string>
@@ -759,9 +765,27 @@
     <string name="bottom_bar_pill">Pill</string>
     <string name="bottom_bar_classic">Classic</string>
     <string name="corner_radius">Corner radius</string>
-    <string name="corner_radius_value">%1$d dp</string>
-    <string name="match_my_phone">Match my phone</string>
+    <string name="corner_radius_square">Square</string>
+    <string name="corner_radius_slight">Slight</string>
+    <string name="corner_radius_round">Round</string>
+    <string name="compact_accounts">Compact accounts</string>
+    <string name="compact_accounts_description">Leaves out each account\'s income and expenses</string>
+    <string name="compact_categories">Compact categories</string>
+    <string name="compact_categories_description">Leaves out each category\'s income and expenses</string>
+    <string name="compact_transactions">Compact transactions</string>
+    <string name="compact_transactions_description">Fits about 1.5 times as many on the screen</string>
+    <string name="account_colors_on_transactions">Account colors on transactions</string>
+    <string name="account_colors_on_transactions_description">Colors each transaction\'s account chip</string>
+    <string name="total_above_accounts">Total above accounts</string>
+    <string name="total_above_accounts_description">Shows your active balance and net worth</string>
+    <string name="search_on_categories">Search on Categories</string>
+    <string name="search_on_categories_description">Shows a search field at the top of Categories</string>
+    <string name="phone_keypad">Phone keypad</string>
+    <string name="phone_keypad_description">1 2 3 on the top row, as on a phone</string>
+    <string name="title_suggestions">Title suggestions</string>
+    <string name="title_suggestions_description">Suggests titles you\'ve used before as you type</string>
     <string name="export_to_csv">Export to CSV</string>
+    <string name="export_to_csv_description">A spreadsheet of your transactions, not a backup</string>
     <string name="set_transaction_type">Choose transaction type</string>
     <string name="transfer">Transfer</string>
     <string name="selected_text">Selected</string>
@@ -1259,8 +1283,8 @@
     <string name="month">month</string>
     <string name="years">years</string>
     <string name="year">year</string>
-    <string name="transfers_as_income_expense"><![CDATA[Transfers as income & expenses]]></string>
-    <string name="transfers_as_income_expense_description">Treat account transfers as income or expense in the Accounts screen</string>
+    <string name="count_transfers">Count transfers as income and expenses</string>
+    <string name="count_transfers_description">In each account\'s totals, on Accounts and on its page</string>
     <string name="home_category">Home</string>
     <string name="generating_report">Generating report…</string>
     <string name="sort_by">Sort by</string>
@@ -1289,8 +1313,6 @@
     <string name="add_tags">Add tags</string>
     <string name="this_transaction_is_associated_with_loan">* This transaction is associated with loan: %1$s</string>
     <string name="this_transaction_is_associated_with_loan_record">* This transaction is associated with a Loan Record of Loan : %1$s</string>
-    <string name="tap_to_switch_theme">Tap to toggle theme</string>
-    <string name="do_not_use_for_backup_purposes">Not intended for backup use</string>
     <string name="done">Done</string>
     <string name="you_can_see_a_piechart">Tap the appropriate card above to view a pie chart of your income and expenses</string>
     <string name="please_type_category_name">Please type \"%1$s\" in order to delete your category.</string>
@@ -1302,7 +1324,6 @@
     <string name="import_csv_continue">Continue</string>
     <string name="warning_import_csv_file">"Importing may create duplicate transactions.\nDuplicates can\'t be removed all at once: each one has to be deleted on its own.\nA CSV file doesn\'t carry the IDs Nivy gives its transactions, so a transaction already in Nivy can\'t be recognized.\nIf you\'re starting fresh, you can ignore this."</string>
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
-    <string name="advanced_features">Advanced features</string>
 
     <!-- Content descriptions for icon-only controls, read by screen readers. -->
     <string name="back">Back</string>
@@ -1314,7 +1335,6 @@
     <string name="remove">Remove</string>
 
     <string name="select">Select</string>
-    <string name="features">Features</string>
     <string name="search_categories">Search categories</string>
     <string name="manual_rates">Manual</string>
     <string name="automatic_rates">Automatic</string>

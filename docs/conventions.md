@@ -166,6 +166,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
+- **Settings:** one page holds every option, in titled panels: Money and dates, Appearance, Adding
+  transactions, Privacy, Notifications and Your data. A section's title is over its panel as a
+  day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
+  text's color, its name, a grey line under it where the name alone doesn't say what changes, and
+  at its end the value set, in the text's color, or a switch that the whole row turns. A setting
+  with a few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in
+  words, never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's
+  setting. A switch is named for what it shows or turns on ("Total above accounts"), except where
+  hiding is the point, as Privacy's "Hide balance". Deleting everything is Your data's last row, in
+  the text's color, behind two confirmations: no red, and no Danger zone.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which
   say which way the money went. A compact row leaves out its account line on that account's page.

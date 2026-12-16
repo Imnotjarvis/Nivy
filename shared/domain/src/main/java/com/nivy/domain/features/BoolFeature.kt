@@ -17,9 +17,6 @@ import kotlinx.coroutines.flow.map
 @Immutable
 class BoolFeature(
     val key: String,
-    val group: FeatureGroup,
-    val name: String,
-    val description: String,
     private val defaultValue: Boolean
 ) {
     // The value last read or set. A screen starts from it: starting from the default, a screen

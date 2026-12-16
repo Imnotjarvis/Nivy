@@ -1,5 +1,6 @@
 package com.nivy.settings
 
+import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
@@ -12,6 +13,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.Theme
 import com.nivy.data.file.FileSystem
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
@@ -24,6 +26,8 @@ import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
+import com.nivy.domain.features.BoolFeature
+import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -32,6 +36,7 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
 import com.nivy.ui.R
 import com.nivy.ui.testing.runTest
+import com.nivy.wallet.ThemeState
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -67,6 +72,39 @@ class SettingsViewModelTest {
     private val exportCsvUseCase = mockk<ExportCsvUseCase>()
     private val deleteAllDataUseCase = mockk<DeleteAllDataUseCase>(relaxed = true)
     private val nav = mockk<Navigation>(relaxed = true)
+    private val themeState = mockk<ThemeState>(relaxed = true)
+    private val context = mockk<Context>()
+
+    // Each flag stands in for its value in the device's settings file: off, as a relaxed mock reads.
+    private val compactAccounts = mockk<BoolFeature>(relaxed = true)
+    private val compactCategories = mockk<BoolFeature>(relaxed = true)
+    private val titleSuggestions = mockk<BoolFeature>(relaxed = true)
+    private val categorySearch = mockk<BoolFeature>(relaxed = true)
+    private val hideTotal = mockk<BoolFeature>(relaxed = true)
+    private val phoneKeypad = mockk<BoolFeature>(relaxed = true)
+    private val accountColors = mockk<BoolFeature>(relaxed = true)
+    private val compactTransactions = mockk<BoolFeature>(relaxed = true)
+    private val flags = listOf(
+        compactAccounts,
+        compactCategories,
+        titleSuggestions,
+        categorySearch,
+        hideTotal,
+        phoneKeypad,
+        accountColors,
+        compactTransactions,
+    )
+    private val features = mockk<Features> {
+        every { compactAccountsMode } returns compactAccounts
+        every { compactCategoriesMode } returns compactCategories
+        every { showTitleSuggestions } returns titleSuggestions
+        every { showCategorySearchBar } returns categorySearch
+        every { hideTotalBalance } returns hideTotal
+        every { standardKeypadLayout } returns phoneKeypad
+        every { showAccountColorsInTransactions } returns accountColors
+        every { compactTransactionsMode } returns compactTransactions
+        every { allFeatures } returns flags
+    }
 
     private lateinit var viewModel: SettingsViewModel
 
@@ -75,7 +113,7 @@ class SettingsViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel = SettingsViewModel(
             currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns Eur },
-            themeState = mockk(relaxed = true),
+            themeState = themeState,
             deleteAllDataUseCase = deleteAllDataUseCase,
             nav = nav,
             appPreferences = appPreferences,
@@ -89,6 +127,8 @@ class SettingsViewModelTest {
             toaster = toaster,
             dateFormatState = mockk(relaxed = true),
             userWrites = UserWrites(toaster),
+            features = features,
+            context = context,
         )
     }
 
@@ -173,6 +213,69 @@ class SettingsViewModelTest {
 
         // then
         viewModel.runTest { loaded shouldBe false }
+    }
+
+    @Test
+    fun `choosing a theme saves it, and the app takes it`() {
+        // when
+        viewModel.onEvent(SettingsEvent.SetTheme(Theme.AMOLED_DARK))
+
+        // then
+        coVerify { appPreferences.setTheme(Theme.AMOLED_DARK) }
+        verify { themeState.switchTheme(Theme.AMOLED_DARK) }
+    }
+
+    @Test
+    fun `with every flag off, only the total above the accounts is on, as its flag hides it`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+
+        // then
+        viewModel.runTest { featuresOn shouldBe setOf(SettingFeature.TotalAboveAccounts) }
+    }
+
+    @Test
+    fun `turning a feature on saves its flag on, and no other flag`() {
+        // when
+        viewModel.onEvent(SettingsEvent.SetFeature(SettingFeature.CompactAccounts, on = true))
+
+        // then
+        coVerify { compactAccounts.set(context, true) }
+        (flags - compactAccounts).forEach { coVerify(exactly = 0) { it.set(any(), any()) } }
+    }
+
+    @Test
+    fun `turning the total above the accounts off saves its flag, which hides it, on`() {
+        // when
+        viewModel.onEvent(SettingsEvent.SetFeature(SettingFeature.TotalAboveAccounts, on = false))
+
+        // then
+        coVerify { hideTotal.set(context, true) }
+        (flags - hideTotal).forEach { coVerify(exactly = 0) { it.set(any(), any()) } }
+    }
+
+    @Test
+    fun `each feature is saved as its own flag`() {
+        // given
+        val flagOf = mapOf(
+            SettingFeature.CompactAccounts to compactAccounts,
+            SettingFeature.CompactCategories to compactCategories,
+            SettingFeature.CompactTransactions to compactTransactions,
+            SettingFeature.AccountColors to accountColors,
+            SettingFeature.TotalAboveAccounts to hideTotal,
+            SettingFeature.CategorySearch to categorySearch,
+            SettingFeature.PhoneKeypad to phoneKeypad,
+            SettingFeature.TitleSuggestions to titleSuggestions,
+        )
+
+        // when
+        SettingFeature.entries.forEach { viewModel.onEvent(SettingsEvent.SetFeature(it, on = true)) }
+
+        // then
+        flagOf.keys shouldBe SettingFeature.entries.toSet()
+        flagOf.forEach { (feature, flag) ->
+            coVerify(exactly = 1) { flag.set(context, feature != SettingFeature.TotalAboveAccounts) }
+        }
     }
 
     @Test
