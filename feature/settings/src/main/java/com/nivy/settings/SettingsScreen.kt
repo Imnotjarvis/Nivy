@@ -1,9 +1,7 @@
 package com.nivy.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -16,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,17 +29,7 @@ import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
-import com.nivy.design.system.colors.ColorMode
-import com.nivy.design.system.colors.deleteRed
-import com.nivy.design.system.motion.closeInPlace
-import com.nivy.design.system.motion.openInPlace
-import com.nivy.design.system.shapes.AppBottomBar
-import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.typography.numberLabelMedium
-import com.nivy.navigation.ExchangeRatesScreen
-import com.nivy.navigation.FeaturesScreen
-import com.nivy.navigation.ImportScreen
-import com.nivy.navigation.navigation
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
@@ -55,7 +42,8 @@ import com.nivy.wallet.ui.theme.modal.CurrencyModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ProgressModal
 import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
-import kotlin.math.roundToInt
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 
 @ExperimentalFoundationApi
 @Composable
@@ -67,9 +55,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     UI(
         currencyCode = uiState.currencyCode,
         theme = uiState.currentTheme,
-        onSwitchTheme = {
-            viewModel.onEvent(SettingsEvent.SwitchTheme)
-        },
         lockApp = uiState.lockApp,
         loaded = uiState.loaded,
         lockDelay = uiState.lockDelay,
@@ -80,8 +65,15 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
         startDateOfMonth = uiState.startDateOfMonth,
         dateFormat = uiState.dateFormat,
+        featuresOn = uiState.featuresOn,
         onSetCurrency = {
             viewModel.onEvent(SettingsEvent.SetCurrency(it))
+        },
+        onSetTheme = {
+            viewModel.onEvent(SettingsEvent.SetTheme(it))
+        },
+        onSetFeature = { feature, on ->
+            viewModel.onEvent(SettingsEvent.SetFeature(feature, on))
         },
         onBackupData = {
             viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
@@ -134,13 +126,16 @@ fun BoxWithConstraintsScope.SettingsScreen() {
     )
 }
 
+/**
+ * Settings: under the page's title, its sections, each a title and a panel (SettingsSections.kt),
+ * and in it a row a setting, which opens its dialog or page, or is a switch.
+ */
 @ExperimentalFoundationApi
 @Composable
 @Suppress("LongMethod")
 internal fun BoxWithConstraintsScope.UI(
     currencyCode: String,
     theme: Theme,
-    onSwitchTheme: () -> Unit,
     lockApp: Boolean,
     onSetCurrency: (String) -> Unit,
     loaded: Boolean = true,
@@ -152,6 +147,9 @@ internal fun BoxWithConstraintsScope.UI(
     hideIncome: Boolean = false,
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
+    featuresOn: ImmutableSet<SettingFeature> = persistentSetOf(),
+    onSetTheme: (Theme) -> Unit = {},
+    onSetFeature: (SettingFeature, Boolean) -> Unit = { _, _ -> },
     onBackupData: () -> Unit = {},
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
@@ -170,6 +168,7 @@ internal fun BoxWithConstraintsScope.UI(
     onSetBottomBarStyle: (BottomBarStyle) -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
+    var chooseThemeVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
     var chooseDateFormatVisible by remember { mutableStateOf(false) }
     var chooseLockDelayVisible by remember { mutableStateOf(false) }
@@ -179,7 +178,6 @@ internal fun BoxWithConstraintsScope.UI(
     var chooseBottomBarStyleVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
-    val nav = navigation()
     val onBack = rememberOnBack()
 
     LazyColumn(
@@ -213,259 +211,72 @@ internal fun BoxWithConstraintsScope.UI(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                modifier = Modifier.padding(start = 32.dp),
+                modifier = Modifier.padding(start = 24.dp),
                 text = stringResource(R.string.settings),
                 style = MaterialTheme.typography.headlineSmall.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold
                 )
             )
-
-            Spacer(Modifier.height(24.dp))
-
-            CurrencyButton(currency = currencyCode) {
-                currencyModalVisible = true
-            }
         }
 
         item {
-            SettingsSectionDivider(text = stringResource(R.string.import_export))
-
-            Spacer(Modifier.height(16.dp))
-
-            val nav = navigation()
-            ExportCSV {
-                onExportToCSV()
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsDefaultButton(
-                icon = R.drawable.ic_vue_security_shield,
-                text = stringResource(R.string.backup_data),
-                iconSize = 28.dp
-            ) {
-                onBackupData()
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // A row as its neighbors are: Settings has no one main action, and green means money in.
-            SettingsDefaultButton(
-                icon = R.drawable.ic_export_csv,
-                text = stringResource(R.string.import_data),
-                iconSize = 41.dp
-            ) {
-                nav.navigateTo(
-                    ImportScreen(
-                        launchedFromOnboarding = false
-                    )
-                )
-            }
+            MoneyAndDatesSection(
+                currencyCode = currencyCode,
+                startDateOfMonth = startDateOfMonth,
+                dateFormat = dateFormat,
+                countTransfers = treatTransfersAsIncomeExpense,
+                onChooseCurrency = { currencyModalVisible = true },
+                onChooseStartDay = { chooseStartDateOfMonthVisible = true },
+                onChooseDateFormat = { chooseDateFormatVisible = true },
+                onSetCountTransfers = onSetTreatTransfersAsIncExp,
+            )
         }
 
         item {
-            SettingsSectionDivider(text = stringResource(R.string.app_settings))
+            AppearanceSection(
+                theme = theme,
+                featuresOn = featuresOn,
+                onChooseTheme = { chooseThemeVisible = true },
+                onChooseColors = { chooseColorsVisible = true },
+                onChooseColorStrength = { chooseColorStrengthVisible = true },
+                onChooseCornerRadius = { chooseCornerRadiusVisible = true },
+                onChooseBottomBar = { chooseBottomBarStyleVisible = true },
+                onSetFeature = onSetFeature,
+            )
+        }
 
-            Spacer(Modifier.height(16.dp))
+        item {
+            AddingTransactionsSection(featuresOn = featuresOn, onSetFeature = onSetFeature)
+        }
 
-            SettingsDefaultButton(
-                icon = when (theme) {
-                    Theme.LIGHT -> R.drawable.home_more_menu_light_mode
-                    Theme.DARK -> R.drawable.home_more_menu_dark_mode
-                    Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
-                    Theme.AUTO -> R.drawable.home_more_menu_auto_mode
-                },
-                // The sun's rays reach their box's edges; the moon leaves more of it empty.
-                iconSize = when (theme) {
-                    Theme.LIGHT, Theme.AUTO -> 27.dp
-                    Theme.DARK, Theme.AMOLED_DARK -> 31.dp
-                },
-                text = when (theme) {
-                    Theme.LIGHT -> stringResource(R.string.light_mode)
-                    Theme.DARK -> stringResource(R.string.dark_mode)
-                    Theme.AMOLED_DARK -> stringResource(R.string.amoled_mode)
-                    Theme.AUTO -> stringResource(R.string.auto_mode)
-                },
-                description = stringResource(R.string.tap_to_switch_theme)
-            ) {
-                onSwitchTheme()
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            val nav = navigation()
-
-            SettingsDefaultButton(
-                icon = R.drawable.ic_currency,
-                text = stringResource(R.string.exchange_rates),
-                iconSize = 46.dp,
-            ) {
-                nav.navigateTo(ExchangeRatesScreen)
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            AppSwitch(
+        item {
+            PrivacySection(
                 lockApp = lockApp,
+                loaded = loaded,
+                lockDelay = lockDelay,
+                hideCurrentBalance = hideCurrentBalance,
+                hideIncome = hideIncome,
                 onSetLockApp = onSetLockApp,
-                text = stringResource(R.string.lock_app),
-                icon = R.drawable.ic_custom_fingerprint_m,
-                // Narrow: drawn bigger, it looks as big.
-                iconSize = 54.dp
+                onChooseLockDelay = { chooseLockDelayVisible = true },
+                onSetHideCurrentBalance = onSetHideCurrentBalance,
+                onSetHideIncome = onSetHideIncome,
             )
-
-            // Once the settings are [loaded], switching Lock app opens and closes the row in place, the
-            // rest following; before, as they're read, it's drawn at once.
-            key(if (loaded) null else lockApp) {
-                AnimatedVisibility(visible = lockApp, enter = openInPlace(), exit = closeInPlace()) {
-                    Column {
-                        Spacer(Modifier.height(12.dp))
-
-                        SettingsValueRow(
-                            icon = R.drawable.ic_vue_main_timer,
-                            label = stringResource(R.string.lock_after_leaving),
-                            value = lockDelay.label(),
-                            iconSize = 28.dp
-                        ) {
-                            chooseLockDelayVisible = true
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            AppSwitch(
-                lockApp = showNotifications,
-                onSetLockApp = onSetShowNotifications,
-                text = stringResource(R.string.show_notifications),
-                icon = R.drawable.ic_notification_m
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            AppSwitch(
-                lockApp = hideCurrentBalance,
-                onSetLockApp = onSetHideCurrentBalance,
-                text = stringResource(R.string.hide_balance),
-                description = stringResource(R.string.hide_balance_description),
-                icon = R.drawable.ic_hide_m
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            AppSwitch(
-                lockApp = hideIncome,
-                onSetLockApp = onSetHideIncome,
-                text = stringResource(R.string.hide_income),
-                description = stringResource(R.string.hide_income_description),
-                icon = R.drawable.ic_hide_m
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            AppSwitch(
-                lockApp = treatTransfersAsIncomeExpense,
-                onSetLockApp = onSetTreatTransfersAsIncExp,
-                text = stringResource(R.string.transfers_as_income_expense),
-                description = stringResource(R.string.transfers_as_income_expense_description),
-                icon = R.drawable.ic_custom_transfer_m
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_custom_calendar_m,
-                label = stringResource(R.string.start_date_of_month),
-                value = startDateOfMonth.toString(),
-                iconSize = 41.dp
-            ) {
-                chooseStartDateOfMonthVisible = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_vue_main_calendar,
-                label = stringResource(R.string.date_format),
-                value = dateFormat.example(),
-                iconSize = 26.dp
-            ) {
-                chooseDateFormatVisible = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_vue_design_bezier,
-                label = stringResource(R.string.corner_radius),
-                value = stringResource(R.string.corner_radius_value, AppCornerRadius.value.value.roundToInt()),
-                iconSize = 26.dp
-            ) {
-                chooseCornerRadiusVisible = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_custom_palette_m,
-                label = stringResource(R.string.colors),
-                value = if (ColorMode.minimal) stringResource(R.string.colors_minimal) else ColorMode.palette.label(),
-                // Drawn on a 48 dp grid, with its margins.
-                iconSize = 42.dp,
-            ) {
-                chooseColorsVisible = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_vue_weather_drop,
-                label = stringResource(R.string.color_strength),
-                value = ColorMode.strength.label(),
-                iconSize = 30.dp,
-            ) {
-                chooseColorStrengthVisible = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsValueRow(
-                icon = R.drawable.ic_vue_media_screenmirroring,
-                label = stringResource(R.string.bottom_bar),
-                value = AppBottomBar.style.label(),
-            ) {
-                chooseBottomBarStyleVisible = true
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            SettingsDefaultButton(
-                icon = R.drawable.ic_custom_programming_m,
-                text = stringResource(R.string.advanced_features),
-                // The brackets leave much of their box empty: drawn bigger, they look as big.
-                iconSize = 54.dp
-            ) {
-                nav.navigateTo(FeaturesScreen)
-            }
         }
 
         item {
-            SettingsSectionDivider(
-                text = stringResource(R.string.danger_zone),
-                color = deleteRed()
+            NotificationsSection(
+                showNotifications = showNotifications,
+                onSetShowNotifications = onSetShowNotifications,
             )
+        }
 
-            Spacer(Modifier.height(16.dp))
-
-            SettingsPrimaryButton(
-                icon = R.drawable.ic_delete,
-                text = stringResource(R.string.delete_all_user_data),
-                backgroundColor = deleteRed()
-            ) {
-                deleteAllDataModalVisible = true
-            }
+        item {
+            YourDataSection(
+                onExportToCsv = onExportToCSV,
+                onBackupData = onBackupData,
+                onDeleteAllData = { deleteAllDataModalVisible = true },
+            )
         }
 
         item {
@@ -481,6 +292,13 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         onSetCurrency(it)
     }
+
+    ChooseThemeModal(
+        visible = chooseThemeVisible,
+        selected = theme,
+        dismiss = { chooseThemeVisible = false },
+        onSelect = onSetTheme,
+    )
 
     ChooseStartDateOfMonthModal(
         visible = chooseStartDateOfMonthVisible,
@@ -571,7 +389,6 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
     NivyPreview(theme) {
         UI(
             theme = Theme.AUTO,
-            onSwitchTheme = {},
             lockApp = false,
             currencyCode = "BGN",
             onSetCurrency = {}

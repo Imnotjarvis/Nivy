@@ -10,7 +10,7 @@ import androidx.annotation.RequiresApi
 const val DefaultCornerRadiusDp = 16f
 
 /**
- * The radius of [display]'s rounded screen corners, in dp, which Match my phone gives the app's
+ * The radius of [display]'s rounded screen corners, in dp, which Like my phone gives the app's
  * blocks: Android reports it from version 12, as a circle's. Null where it isn't reported.
  */
 @RequiresApi(Build.VERSION_CODES.S)

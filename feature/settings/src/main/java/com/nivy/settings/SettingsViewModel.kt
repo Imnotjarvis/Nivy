@@ -1,5 +1,6 @@
 package com.nivy.settings
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -12,7 +13,6 @@ import androidx.lifecycle.viewModelScope
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
-import com.nivy.base.model.next
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.model.PositiveValue
@@ -22,6 +22,8 @@ import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
+import com.nivy.domain.features.BoolFeature
+import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
@@ -37,6 +39,8 @@ import com.nivy.wallet.utils.getISOFormattedDateTime
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.utils.uiThread
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -62,6 +66,9 @@ class SettingsViewModel @Inject constructor(
     private val toaster: Toaster,
     private val dateFormatState: DateFormatState,
     private val userWrites: UserWrites,
+    private val features: Features,
+    @ApplicationContext
+    private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
     private val currencyCode = mutableStateOf("")
@@ -97,9 +104,27 @@ class SettingsViewModel @Inject constructor(
             dateFormat = dateFormatState.format,
             progressState = progressState.value,
             hideIncome = hideIncome.value,
+            featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
             loaded = loaded,
         )
     }
+
+    // The flag [this] is kept as.
+    private val SettingFeature.flag: BoolFeature
+        get() = when (this) {
+            SettingFeature.CompactAccounts -> features.compactAccountsMode
+            SettingFeature.CompactCategories -> features.compactCategoriesMode
+            SettingFeature.CompactTransactions -> features.compactTransactionsMode
+            SettingFeature.AccountColors -> features.showAccountColorsInTransactions
+            SettingFeature.TotalAboveAccounts -> features.hideTotalBalance
+            SettingFeature.CategorySearch -> features.showCategorySearchBar
+            SettingFeature.PhoneKeypad -> features.standardKeypadLayout
+            SettingFeature.TitleSuggestions -> features.showTitleSuggestions
+        }
+
+    // The setting's value for its flag's [value], or the flag's for the setting's: the opposite for
+    // the total, whose flag hides it, and the same for the others, whose flags turn on what they name.
+    private fun SettingFeature.across(value: Boolean) = if (this == SettingFeature.TotalAboveAccounts) !value else value
 
     private suspend fun onStart() {
         initializeCurrency()
@@ -150,7 +175,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetCurrency -> setCurrency(event.newCurrency)
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
             is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
-            SettingsEvent.SwitchTheme -> switchTheme()
+            is SettingsEvent.SetTheme -> setTheme(event.theme)
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
@@ -187,6 +212,11 @@ class SettingsViewModel @Inject constructor(
             }
             is SettingsEvent.SetBottomBarStyle -> viewModelScope.launch {
                 appPreferences.setBottomBarStyle(event.style)
+            }
+
+            // Saved; the screens that read the flag follow it.
+            is SettingsEvent.SetFeature -> viewModelScope.launch {
+                event.feature.flag.set(context, event.feature.across(event.on))
             }
 
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
@@ -281,9 +311,8 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun switchTheme() {
+    private fun setTheme(theme: Theme) {
         viewModelScope.launch {
-            val theme = themeState.theme.next()
             appPreferences.setTheme(theme)
             themeState.switchTheme(theme)
             currentTheme.value = theme

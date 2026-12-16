@@ -42,7 +42,7 @@ class SettingsIconsLayoutTest(
         paparazzi.snapshot {
             NivyPreview(theme = if (theme == Theme.AUTO) Theme.LIGHT else theme) {
                 CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
-                    UI(currencyCode = "EUR", theme = theme, onSwitchTheme = {}, lockApp = true, onSetCurrency = {})
+                    UI(currencyCode = "EUR", theme = theme, lockApp = true, onSetCurrency = {})
                 }
             }
         }
@@ -61,33 +61,38 @@ class SettingsIconsLayoutTest(
 }
 
 // Each row's icon, top to bottom, and its size: the side of a square as big as its outline, in
-// dp. A row is a block of the screen; its icon, the first drawing from its start, columns of ink
-// with gaps narrower than the gaps before its text.
+// dp. A panel is a block of the screen; its rows' icons, the drawings in its icon column, each
+// farther from the next than a drawing's own gaps are.
 private fun BufferedImage.iconSizes(): List<Pair<Int, Double>> {
     val page = getRGB(1, height / 3)
-    val inBlocks = px(BlockMargin) + 4
-    val rows = (0 until height).filter { y -> colorDistance(getRGB(inBlocks, y), page) > Page }
-    val blocks = rows.runs().filter { it.last - it.first >= px(RowMinHeight) }
-    return blocks.mapIndexed { index, block -> index + 1 to iconSize(block, getRGB(inBlocks + 2, block.center())) }
+    val inPanels = px(PanelMargin) + 4
+    val rows = (0 until height).filter { y -> colorDistance(getRGB(inPanels, y), page) > Page }
+    val panels = rows.runs().filter { it.last - it.first >= px(RowMinHeight) }
+    val icons = panels.flatMap { panel -> icons(panel, getRGB(inPanels, panel.center())) }
+    return icons.mapIndexed { index, (rows, background) -> index + 1 to iconSize(rows, background) }
 }
 
-private fun BufferedImage.iconSize(block: IntRange, background: Int): Double {
-    val ys = block.first + Inset..block.last - Inset
-    val columns = mutableListOf<Triple<Int, Int, Int>>()
-    var x = px(BlockMargin) + Inset
-    var gap = 0
-    while (gap < px(IconGap) && x < width) {
-        val ink = ys.filter { y -> colorDistance(getRGB(x, y), background) > Ink }
-        if (ink.isNotEmpty()) {
-            columns += Triple(x, ink.first(), ink.last() + 1)
-            gap = 0
-        } else if (columns.isNotEmpty()) {
-            gap++
-        }
-        x++
+// The rows of [panel] each of its icons is drawn on, with the panel's color.
+private fun BufferedImage.icons(panel: IntRange, background: Int): List<Pair<IntRange, Int>> {
+    val ink = (panel.first + Inset..panel.last - Inset).filter { y ->
+        IconColumn.any { x -> colorDistance(getRGB(x, y), background) > Ink }
     }
-    val corners = columns.flatMap { (x, top, bottom) ->
-        listOf(x to top, x to bottom, x + 1 to top, x + 1 to bottom)
+    val icons = mutableListOf<IntRange>()
+    for (y in ink) {
+        val last = icons.lastOrNull()
+        if (last != null && y - last.last <= px(IconGap)) icons[icons.lastIndex] = last.first..y else icons += y..y
+    }
+    return icons.map { it to background }
+}
+
+private fun BufferedImage.iconSize(rows: IntRange, background: Int): Double {
+    val corners = IconColumn.flatMap { x ->
+        val ink = rows.filter { y -> colorDistance(getRGB(x, y), background) > Ink }
+        if (ink.isEmpty()) {
+            emptyList()
+        } else {
+            listOf(x to ink.first(), x to ink.last() + 1, x + 1 to ink.first(), x + 1 to ink.last() + 1)
+        }
     }
     return outlineSide(corners) / PxPerDp
 }
@@ -97,17 +102,22 @@ private fun IntRange.center() = (first + last) / 2
 private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
 // Tall enough for the whole screen.
-private const val ScreenHeight = 7_500
+private const val ScreenHeight = 11_000
 
-// The rows, the lock's delay among them: the currency, export, backup and import, and from the
-// theme to deleting the data.
-private const val Rows = 20
+// The rows, the lock's delay among them: five under Money and dates, eleven under Appearance, two
+// under Adding transactions, four under Privacy, one under Notifications and four under Your data.
+private const val Rows = 27
 
-// The rows' margin from the screen's sides; how tall a row is at least, under which a block is
-// something else; the gap that ends an icon, narrower than the one before its text.
-private const val BlockMargin = 16
+// The panels' margin from the screen's sides; how tall a row is at least, under which a block is
+// something else; the gap that ends an icon, wider than a drawing's own gaps and narrower than the
+// room between two rows' icons.
+private const val PanelMargin = 16
 private const val RowMinHeight = 40
-private const val IconGap = 3
+private const val IconGap = 8
+
+// Where the rows' icons are drawn, in px: their slot, 4 dp in from the panel's side and 48 dp wide,
+// short of the names 4 dp after it.
+private val IconColumn = px(PanelMargin + 4) until px(PanelMargin + 4 + 48)
 
 // Channels' sum away from a color: the page's slight shades, an icon's ink and its edges' blend; the
 // pixels kept off a row's edges.

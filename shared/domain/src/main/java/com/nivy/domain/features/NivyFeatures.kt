@@ -8,65 +8,41 @@ class NivyFeatures @Inject constructor() : Features {
 
     override val compactAccountsMode = BoolFeature(
         key = "compact_account_ui",
-        group = FeatureGroup.Account,
-        name = "Compact account cards",
-        description = "Make the Accounts tab UI more compact and dense",
         defaultValue = false
     )
 
     override val compactCategoriesMode = BoolFeature(
         key = "compact_category_ui",
-        group = FeatureGroup.Category,
-        name = "Compact category cards",
-        description = "Simplified design of the Categories screen",
         defaultValue = false
     )
 
     override val showTitleSuggestions = BoolFeature(
         key = "show_title_suggestions",
-        group = FeatureGroup.Other,
-        name = "Show previous title suggestions",
-        description = "Suggest past transaction titles when creating a new entry",
         defaultValue = true
     )
 
     override val showCategorySearchBar = BoolFeature(
         key = "search_categories",
-        group = FeatureGroup.Category,
-        name = "Search within categories",
-        description = "Display a search bar on the Categories screen",
         defaultValue = true
     )
 
     override val hideTotalBalance = BoolFeature(
         key = "hide_total_balance",
-        group = FeatureGroup.Account,
-        name = "Hide account total balance",
-        description = "Hide total balance summary on the Accounts screen",
         defaultValue = false
     )
 
     override val standardKeypadLayout = BoolFeature(
         key = "enable_standard_keypad_layout",
-        group = FeatureGroup.Other,
-        name = "Standard keypad layout",
-        description = "Replace numeric keypad with standard phone layout",
         defaultValue = false
     )
 
     override val showAccountColorsInTransactions = BoolFeature(
         key = "show_account_color",
-        group = FeatureGroup.Other,
-        name = "Colorful account labels",
-        description = "Display account-specific colors in transactions",
         defaultValue = false
     )
 
     override val compactTransactionsMode = BoolFeature(
         key = "compact_transaction_ui",
-        group = FeatureGroup.Other,
-        name = "Compact transactions",
-        description = "Show transactions as compact rows: about three times as many fit on the screen",
         defaultValue = false
     )
 

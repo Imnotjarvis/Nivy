@@ -35,6 +35,12 @@ class SettingsDialogsPaparazziTest(
 ) : PaparazziScreenshotTest(showSystemUi = false) {
     enum class Colors { Default, Minimal }
 
+    // Light chosen; the phone's theme last.
+    @Test
+    fun `snapshot the theme dialog`() = shot {
+        ChooseThemeModal(visible = true, selected = Theme.LIGHT, dismiss = {}, onSelect = {})
+    }
+
     @Test
     fun `snapshot the date format dialog`() = shot {
         ChooseDateFormatModal(visible = true, selected = DateDisplayFormat.entries.first(), dismiss = {}, onSelect = {})

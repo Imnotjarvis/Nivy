@@ -176,7 +176,5 @@ data object ExchangeRatesScreen : Screen {
         get() = true
 }
 
-data object FeaturesScreen : Screen
-
 /** The simulator: expenses and incomes tried on the months ahead, [simulationId] shown, or the first. */
 data class SimulatorScreen(val simulationId: UUID? = null) : Screen

@@ -15,8 +15,11 @@ import java.util.Locale
  * navigation bar. Each picture is taken with Compose free to compose again, whatever the tests
  * before left queued ([releaseComposeMainDispatcher]): what makes room for a part once it's
  * measured, as a dialog does for its row of buttons, is drawn as it settles, not a step before.
+ * A picture is scaled down to 1,000 px tall, unless [useDeviceResolution]: then it keeps the frame's
+ * pixels, for a frame much taller than a phone's, as a whole page that scrolls is drawn in, which
+ * scaled down would be too small to read.
  */
-open class PaparazziScreenshotTest(showSystemUi: Boolean = true) {
+open class PaparazziScreenshotTest(showSystemUi: Boolean = true, useDeviceResolution: Boolean = false) {
 
     @Before
     fun setup() {
@@ -27,6 +30,7 @@ open class PaparazziScreenshotTest(showSystemUi: Boolean = true) {
     val paparazzi = Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_6_PRO,
         showSystemUi = showSystemUi,
+        useDeviceResolution = useDeviceResolution,
         maxPercentDifference = 0.005
     )
 

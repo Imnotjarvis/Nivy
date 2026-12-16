@@ -43,8 +43,10 @@ class TransactionReminderScheduler @Inject constructor(
             )
     }
 
-    private companion object {
-        const val UniqueWorkName = "transaction_reminder_work_v2"
+    companion object {
+        private const val UniqueWorkName = "transaction_reminder_work_v2"
+
+        /** When the reminder comes, each day there's no transaction yet: 8 PM, as Settings says. */
         val ReminderTime: LocalTime = LocalTime.of(20, 0)
     }
 }
