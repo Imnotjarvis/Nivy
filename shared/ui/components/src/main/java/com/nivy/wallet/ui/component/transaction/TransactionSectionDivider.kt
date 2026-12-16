@@ -1,11 +1,13 @@
 package com.nivy.wallet.ui.component.transaction
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,6 +19,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -81,7 +84,8 @@ fun SectionDivider(
                 SectionDividerIncomeExpenseRow(
                     income = income,
                     expenses = expenses,
-                    baseCurrency = baseCurrency
+                    baseCurrency = baseCurrency,
+                    background = MaterialTheme.colorScheme.background
                 )
             } else {
                 Spacer(Modifier.height(8.dp))
@@ -99,11 +103,75 @@ fun SectionDivider(
     }
 }
 
+/**
+ * A due section's header, the first piece of the section's panel: its [title] in [titleColor], as
+ * read on the panel, its totals under it, and at the end the fold's arrow, turned up while it's
+ * [expanded]. The whole row folds and unfolds the section; folded, it's the panel alone.
+ */
+@Composable
+internal fun DueSectionHeader(
+    expanded: Boolean,
+    title: String,
+    titleColor: Color,
+    baseCurrency: String,
+    income: Double,
+    expenses: Double,
+    setExpanded: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val panel = MaterialTheme.colorScheme.surfaceVariant
+    val interactionSource = rememberInteractionSource()
+    val expandIconRotation by animateFloatAsState(
+        targetValue = if (expanded) -180f else 0f,
+        animationSpec = springBounce()
+    )
+    Row(
+        modifier = modifier
+            .panelPiece(PanelPiece(first = true, last = !expanded), panel)
+            .clickable(interactionSource, indication = null, role = Role.Button) {
+                setExpanded(!expanded)
+            }
+            .padding(RowSide),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                modifier = Modifier.testTag("upcoming_title"),
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    color = titleColor,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+
+            if (income > 0 || expenses > 0) {
+                Spacer(Modifier.height(4.dp))
+
+                SectionDividerIncomeExpenseRow(
+                    income = income,
+                    expenses = expenses,
+                    baseCurrency = baseCurrency,
+                    background = panel
+                )
+            }
+        }
+
+        Spacer(Modifier.width(8.dp))
+
+        NivyIcon(
+            modifier = Modifier.rotate(expandIconRotation),
+            icon = R.drawable.ic_expandarrow
+        )
+    }
+}
+
+// The section's totals, its income green on [background], what the line is drawn on.
 @Composable
 private fun SectionDividerIncomeExpenseRow(
     income: Double,
     expenses: Double,
-    baseCurrency: String
+    baseCurrency: String,
+    background: Color
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically
@@ -141,7 +209,7 @@ private fun SectionDividerIncomeExpenseRow(
                 text = amountAndCode(income, baseCurrency),
                 style = MaterialTheme.typography.numberLabelMedium.copy(
                     // Readable on light pages; the text color in minimal colors.
-                    color = incomeGreen(MaterialTheme.colorScheme.background).shown(),
+                    color = incomeGreen(background).shown(),
                     fontWeight = FontWeight.ExtraBold
                 )
             )

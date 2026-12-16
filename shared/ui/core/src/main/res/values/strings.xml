@@ -380,7 +380,7 @@
     <string name="start_fresh">Start fresh</string>
     <string name="planned_payment_confirm_deletion_description">Deleting this planned payment will remove all related unpaid transactions, whether upcoming or overdue.</string>
     <string name="set_payment_type">Choose payment type</string>
-    <string name="deleted">deleted</string>
+    <string name="deleted">Deleted account</string>
     <string name="planned_for_uppercase">"Planned for "</string>
     <string name="ends_date">Ends %1$s</string>
     <string name="add_payment">Add payment</string>
@@ -1279,7 +1279,6 @@
     <string name="currency">Currency</string>
     <string name="sell">Sell</string>
     <string name="buy">Buy</string>
-    <string name="tags_colon">Tags:</string>
     <string name="enter_tag_name">Enter tag name</string>
     <string name="upload_backup_file">Upload backup (ZIP or JSON) file</string>
     <string name="upload_backup_file_button">Upload backup file</string>

@@ -268,7 +268,8 @@ private fun ReportFigures(
         income = state.income,
         expenses = state.expenses,
         hasAddButtons = false,
-        itemColor = MaterialTheme.colorScheme.surface,
+        // On the page, as every panel.
+        tileColor = MaterialTheme.colorScheme.surfaceVariant,
         incomeHeaderCardClicked = {
             if (state.transactions.isNotEmpty()) {
                 nav.navigateTo(

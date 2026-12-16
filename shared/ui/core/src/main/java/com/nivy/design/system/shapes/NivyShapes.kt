@@ -57,6 +57,10 @@ fun nivyShapes(radius: Dp): Shapes {
 val ShapeTop: Shape
     get() = RoundedCornerShape(topStart = AppCornerRadius.value, topEnd = AppCornerRadius.value)
 
+/** A panel from the top, or the last piece of a panel drawn in pieces, rounds only its bottom corners. */
+val ShapeBottom: Shape
+    get() = RoundedCornerShape(bottomStart = AppCornerRadius.value, bottomEnd = AppCornerRadius.value)
+
 /**
  * For a block set [inset] close inside another one, 8 dp in like the selected half of a two-option
  * switch, or 4 dp like the + in the pill bar: corners concentric with the outer block's, the app's

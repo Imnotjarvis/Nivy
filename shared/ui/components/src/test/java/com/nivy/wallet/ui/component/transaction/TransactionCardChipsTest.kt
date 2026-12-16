@@ -112,8 +112,9 @@ class TransactionCardChipsTest {
                 }
             }
         }
-        // The chips' row starts 20 dp below the card's top and is 32 dp tall: its middle.
-        return drawnChips(frame!!, rowBelowTop = 126)
+        // The chips' row starts 8 dp under the title's line, a 16 sp line of 21 dp that starts 16 dp
+        // below the row's top, and is 32 dp tall: its middle, 61 dp down.
+        return drawnChips(frame!!, rowBelowTop = 214)
     }
 
     private fun DrawnChip.assertBalanced() {

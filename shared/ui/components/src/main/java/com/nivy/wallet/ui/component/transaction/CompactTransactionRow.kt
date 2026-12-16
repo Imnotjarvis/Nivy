@@ -3,11 +3,13 @@ package com.nivy.wallet.ui.component.transaction
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
@@ -39,11 +42,14 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
+import java.util.UUID
 
 /**
- * A transaction in one row, on the full card's gray: its category's icon, its title over its
- * account, and the signed amount in income's green or the text's color. Its tags and description
- * stay on the full card. One left out of the statistics says so after its account.
+ * A transaction in one row of its day's panel, as [piece] places it: its category's icon, its title
+ * over its account, and the signed amount at the end in income's green or the text's color. Its
+ * tags and description stay on the full row. One left out of the statistics says so after its
+ * account, or under it where the two don't fit side by side. On its account's page,
+ * [pageAccountId], a row doesn't repeat the account; a transfer's two accounts stay.
  */
 @Composable
 fun CompactTransactionRow(
@@ -51,6 +57,8 @@ fun CompactTransactionRow(
     transaction: Transaction,
     onClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
+    piece: PanelPiece = PanelPiece.Alone,
+    pageAccountId: UUID? = null,
 ) {
     val type = transaction.getTransactionType()
     val category = category(transaction.category?.value, baseData.categories)
@@ -60,22 +68,22 @@ fun CompactTransactionRow(
 
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(top = 8.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(panel, MaterialTheme.shapes.medium)
+            .panelPiece(piece, panel)
             .clickable {
-                // Like the full card: a transaction of a deleted account doesn't open.
+                // Like the full row: a transaction of a deleted account doesn't open.
                 if (account != null) onClick(transaction)
             }
-            .padding(8.dp)
-            .testTag("compact_transaction_row"),
+            .testTag("compact_transaction_row")
+            .padding(horizontal = RowSide)
+            .padding(
+                top = if (piece.first) CompactPanelEdge else CompactRowEdge,
+                bottom = if (piece.last) CompactPanelEdge else CompactRowEdge
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // A light tint of the category's color, its icon in a deeper shade of it.
         val tinted = category?.let { categoryColor(it.color.value).tinted(panel) }
-        // Without one, the page's color, as the full card's buttons have on its grey.
+        // Without one, the page's color, as the full row's buttons have on its grey.
         val iconBackground = tinted?.fill ?: MaterialTheme.colorScheme.surface
         Box(
             modifier = Modifier
@@ -107,24 +115,7 @@ fun CompactTransactionRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val accountName = account?.name?.value ?: stringResource(R.string.deleted)
-                Text(
-                    modifier = Modifier.weight(1f, fill = false),
-                    text = if (transaction is Transfer) {
-                        "$accountName → ${toAccount?.name?.value ?: stringResource(R.string.deleted)}"
-                    } else {
-                        accountName
-                    },
-                    style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (transaction.metadata.leftOut) {
-                    Spacer(Modifier.width(8.dp))
-                    LeftOutPill()
-                }
-            }
+            AccountsLine(transaction, account, toAccount, pageAccountId)
         }
 
         Spacer(Modifier.width(8.dp))
@@ -144,9 +135,58 @@ fun CompactTransactionRow(
     }
 }
 
+/**
+ * A compact row's second line: its account's name, or a transfer's two, whole, then Left out, or
+ * under them where both don't fit. On its account's page, [pageAccountId], the name is left out; a
+ * transfer's two stay.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AccountsLine(transaction: Transaction, account: Account?, toAccount: Account?, pageAccountId: UUID?) {
+    val names = accountNames(transaction, account, toAccount, pageAccountId, stringResource(R.string.deleted))
+    if (names == null && !transaction.metadata.leftOut) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (names != null) {
+            Text(
+                text = names,
+                style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (transaction.metadata.leftOut) LeftOutPill()
+    }
+}
+
+/**
+ * The names on a compact row's account line: its [account]'s, or a transfer's two, "Bank → Savings",
+ * one deleted since named [deleted]. None on its account's page, [pageAccountId]; a transfer's two
+ * stay.
+ */
+internal fun accountNames(
+    transaction: Transaction,
+    account: Account?,
+    toAccount: Account?,
+    pageAccountId: UUID?,
+    deleted: String,
+): String? = when {
+    transaction is Transfer -> "${account?.name?.value ?: deleted} → ${toAccount?.name?.value ?: deleted}"
+    transaction.getFromAccount().value == pageAccountId -> null
+    else -> account?.name?.value ?: deleted
+}
+
 /** What names a transaction with neither a title nor a category. */
 fun TransactionType.label(): Int = when (this) {
     TransactionType.INCOME -> R.string.income
     TransactionType.EXPENSE -> R.string.expense
     TransactionType.TRANSFER -> R.string.transfer
 }
+
+// A compact row's content is 8 dp from its neighbors' edges, and 12 dp from the panel's top and
+// bottom edges.
+private val CompactRowEdge = 8.dp
+private val CompactPanelEdge = 12.dp

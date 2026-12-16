@@ -136,7 +136,10 @@ class PeriodChangeTest {
         val figures = (0 until label.first).filter { y -> !old.same(rest, y..y) }
         val change = frames.indexOfFirst { frame -> figures.any { y -> !frame.same(old, y..y) } }
         assertTrue("the figures change", change > 0)
-        val row = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().last()
+        // The new month's last rows that changed: below them, the old month's history may run on
+        // over what's now the empty page.
+        val row = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) && rest.drawsOn(y) }
+            .runs().last()
         val arriving = frames.after(change, 100)
         val coming = arriving.figureInk(figures) / rest.figureInk(figures)
         val rowComing = arriving.ink(row) / rest.ink(row)
@@ -254,7 +257,9 @@ class PeriodChangeTest {
         assertTrue("100 ms in, the new content is coming in: %.2f".format(coming), coming in Partly)
         val done = frames.after(change, 360)
         assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
-        val row = content.middle()
+        // The middle one of them the new month draws on: where the old month's content was, the new
+        // one's may leave the page empty.
+        val row = content.filter { y -> rest.drawsOn(y) }.let { it[it.size / 2] }
         return arriving.start(row) to rest.start(row)
     }
 
@@ -325,6 +330,9 @@ class PeriodChangeTest {
     // Where something is first drawn on [row], from the screen's start.
     private fun BufferedImage.start(row: Int): Int = (0 until width).first { x -> getRGB(x, row) != page }
 
+    // Whether anything is drawn on [row].
+    private fun BufferedImage.drawsOn(row: Int): Boolean = (0 until width).any { x -> getRGB(x, row) != page }
+
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
         val height = rows.last - rows.first + 1
@@ -335,8 +343,6 @@ class PeriodChangeTest {
     // The frame [millis] after the one at [index].
     private fun List<BufferedImage>.after(index: Int, millis: Int) =
         this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
-    private fun IntRange.middle() = (first + last) / 2
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }
