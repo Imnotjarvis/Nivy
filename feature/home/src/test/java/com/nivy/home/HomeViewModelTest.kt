@@ -22,9 +22,7 @@ import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
-import com.nivy.home.usecase.Glance
 import com.nivy.home.usecase.HistoryWithDateDividersUseCase
-import com.nivy.home.usecase.HomeGlanceUseCase
 import com.nivy.home.usecase.OverdueTransactions
 import com.nivy.home.usecase.OverdueTransactionsUseCase
 import com.nivy.home.usecase.UpcomingTransactions
@@ -106,9 +104,6 @@ class HomeViewModelTest : ComposeViewModelTest() {
         overdueTransactionsUseCase = mockk<OverdueTransactionsUseCase> {
             coEvery { overdue(any(), any()) } returns OverdueTransactions(IncomeExpensePair.zero(), emptyList())
         },
-        homeGlanceUseCase = mockk<HomeGlanceUseCase> {
-            coEvery { glance(baseCurrency = "EUR", accounts = any(), categories = any()) } returns TodaysGlance
-        },
         transactionDao = mockk(relaxed = true),
         startDayOfMonthUseCase = mockk { coEvery { startDay() } returns 1 },
         timeProvider = FixedTime,
@@ -127,14 +122,6 @@ class HomeViewModelTest : ComposeViewModelTest() {
             historyLoaded shouldBe true
             stats shouldBe monthsTotals
             statsLoaded shouldBe true
-            balanceLoaded shouldBe false
-        }
-    }
-
-    @Test
-    fun `the header's glance shows today, in the base currency, before the balance is computed`() {
-        viewModel.runTest {
-            glance shouldBe TodaysGlance
             balanceLoaded shouldBe false
         }
     }
@@ -338,13 +325,6 @@ class HomeViewModelTest : ComposeViewModelTest() {
             ),
             value = PositiveValue(PositiveDouble.unsafe(800.0), AssetCode.unsafe("EUR")),
             account = AccountId(UUID.randomUUID()),
-        )
-
-        val TodaysGlance = Glance(
-            overdue = 2,
-            spentToday = BigDecimal("12.40"),
-            baseCurrency = "EUR",
-            nextPayment = null,
         )
 
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)

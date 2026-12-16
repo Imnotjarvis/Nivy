@@ -220,7 +220,7 @@ private fun Modifier.floatingBlock(fill: Color, edge: Color, shape: Shape) =
         .background(fill, shape)
         .border(FloatingBlockEdge, edge, shape)
 
-// The floating block's edge, a line around its fill: the pill's and the add menu's.
+// The floating block's edge, a line around its fill: the pill's and the menus' panels'.
 internal val FloatingBlockEdge = 1.dp
 
 @Composable

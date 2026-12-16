@@ -66,7 +66,7 @@ fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
     HomeUi(uiState, viewModel::onEvent, modifier)
 }
 
-// Its modifier goes to its content and to its menu's arrow, which is drawn beside the content to
+// Its modifier goes to its content and to its menu's button, which is drawn beside the content to
 // stay over the menu's panel.
 @Suppress("ModifierReused", "ComposeModifierReused")
 @ExperimentalAnimationApi
@@ -113,8 +113,6 @@ internal fun BoxWithConstraintsScope.HomeUi(
 
         HomeHeader(
             expanded = uiState.expanded,
-            glance = uiState.glance,
-            hideIncome = uiState.hideIncome,
             period = uiState.period,
 
             onShowMonthModal = {
@@ -188,9 +186,8 @@ internal fun BoxWithConstraintsScope.HomeUi(
 
     MoreMenu(
         expanded = moreMenuExpanded,
-        headerExpanded = uiState.expanded,
         setExpanded = setMoreMenuExpanded,
-        arrowModifier = modifier,
+        buttonModifier = modifier,
     )
 
     ChoosePeriodModal(

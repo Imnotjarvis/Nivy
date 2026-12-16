@@ -32,7 +32,7 @@ import kotlin.math.abs
  * Changing tabs animates, as Material's fade through: the old page fades out first, then the new
  * one fades in, growing to its size from a little smaller. On the bar, the tab's icon takes its
  * color, the accent, over 200 ms and pops: bigger, then back; the + stays in the accent. Home's
- * menu arrow, drawn beside its page's content to stay over the menu, fades with the page. Measured
+ * menu button, drawn beside its page's content to stay over the menu, fades with the page. Measured
  * on frames 20 ms apart, Accounts chosen on Home as the frames start.
  */
 class TabChangeAnimationTest {
@@ -96,28 +96,28 @@ class TabChangeAnimationTest {
     }
 
     @Test
-    fun `Home's menu arrow fades out with its page`() {
+    fun `Home's menu button fades out with its page`() {
         // when
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             NivyPreview(theme = Theme.LIGHT) {
                 page = MaterialTheme.colorScheme.background.toArgb()
                 TabPages(tab = changingTab()) { shown, content ->
                     if (shown == MainTab.HOME) {
-                        MoreMenu(expanded = false, headerExpanded = true, setExpanded = {}, arrowModifier = content)
+                        MoreMenu(expanded = false, setExpanded = {}, buttonModifier = content)
                     }
                 }
             }
         }
 
         // then
-        val (x, y) = frames.first().arrowInk()
+        val (x, y) = frames.first().buttonInk()
         val ink = frames.first().getRGB(x, y)
-        assertTrue("the arrow is drawn: ${ink.hex()}", colorDistance(ink, page) > Clear)
+        assertTrue("the button is drawn: ${ink.hex()}", colorDistance(ink, page) > Clear)
         val change = frames.indexOfFirst { it.getRGB(x, y) != ink }
-        assertTrue("the arrow changes", change > 0)
+        assertTrue("the button changes", change > 0)
         val fading = frames.after(change, 40).getRGB(x, y)
         assertTrue(
-            "40 ms in, the arrow is fading: ${fading.hex()}",
+            "40 ms in, the button is fading: ${fading.hex()}",
             colorDistance(fading, ink) > Clear && colorDistance(fading, page) > Clear,
         )
         val gone = frames.after(change, 160).getRGB(x, y)
@@ -201,10 +201,10 @@ class TabChangeAnimationTest {
 
     private fun BufferedImage.middle() = getRGB(width / 2, height / 2)
 
-    // Where Home's arrow is darkest: its sign's ink, in the header's row at the screen's end.
-    private fun BufferedImage.arrowInk(): Pair<Int, Int> {
-        val xs = width - px(ArrowEnd + ArrowSize) until width - px(ArrowEnd)
-        val ys = px(ArrowTop) until px(ArrowTop + ArrowSize)
+    // Where Home's menu button is darkest: its lines' ink, in the header's row at the screen's start.
+    private fun BufferedImage.buttonInk(): Pair<Int, Int> {
+        val xs = px(ButtonStart) until px(ButtonStart + ButtonSize)
+        val ys = px(ButtonTop) until px(ButtonTop + ButtonSize)
         return xs.flatMap { x -> ys.map { y -> x to y } }.maxBy { (x, y) -> colorDistance(getRGB(x, y), page) }
     }
 
@@ -263,7 +263,7 @@ private const val PlusBottom = 12.0
 private const val PlusSize = 56.0
 private const val PlusInset = 14.0
 
-// Home's arrow: 48 dp, in the header's row 20 dp from the top, 24 dp from the screen's end.
-private const val ArrowTop = 20.0
-private const val ArrowEnd = 24.0
-private const val ArrowSize = 48.0
+// Home's menu button: 48 dp, in the header's row 20 dp from the top, 24 dp from the screen's start.
+private const val ButtonTop = 20.0
+private const val ButtonStart = 24.0
+private const val ButtonSize = 48.0

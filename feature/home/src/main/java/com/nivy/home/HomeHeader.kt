@@ -8,15 +8,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -43,7 +40,6 @@ import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
-import com.nivy.home.usecase.Glance
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
@@ -66,23 +62,20 @@ import com.nivy.wallet.utils.springBounce
 import kotlin.math.absoluteValue
 
 /**
- * How Home's header collapses as the list scrolls, and expands back at its top. The menu button
- * beside it, which Home draws on its own, moves with it on the same spring.
+ * How Home's header collapses as the list scrolls, and expands back at its top: only the line under
+ * it comes and goes, as nothing in its row moves.
  */
-internal fun <T> headerSpring() = springBounce<T>(stiffness = Spring.StiffnessLow)
+private fun <T> headerSpring() = springBounce<T>(stiffness = Spring.StiffnessLow)
 
 @ExperimentalAnimationApi
 @Composable
 internal fun HomeHeader(
     expanded: Boolean,
-    glance: Glance?,
-    hideIncome: Boolean,
     period: TimePeriod,
     onShowMonthModal: () -> Unit,
     onSelectNextMonth: () -> Unit,
     onSelectPreviousMonth: () -> Unit,
     onSelectPeriod: (TimePeriod) -> Unit,
-    firstGlanceFact: GlanceFact? = null,
 ) {
     Column {
         val percentExpanded by animateFloatAsState(
@@ -94,10 +87,6 @@ internal fun HomeHeader(
         Spacer(Modifier.height(TabHeaderTop))
 
         HeaderStickyRow(
-            percentExpanded = percentExpanded,
-            glance = glance,
-            hideIncome = hideIncome,
-            firstGlanceFact = firstGlanceFact,
             period = period,
 
             onShowMonthModal = onShowMonthModal,
@@ -119,82 +108,52 @@ internal fun HomeHeader(
 
 @Composable
 private fun HeaderStickyRow(
-    percentExpanded: Float,
-    glance: Glance?,
-    hideIncome: Boolean,
-    firstGlanceFact: GlanceFact?,
     period: TimePeriod,
     onShowMonthModal: () -> Unit,
     onSelectNextMonth: () -> Unit,
     onSelectPreviousMonth: () -> Unit,
     onSelectPeriod: (TimePeriod) -> Unit,
 ) {
-    // The glance fades in once loaded, and stays as the list scrolls: today stays in view, with
-    // the room the menu button leaves.
-    val glanceShown by animateFloatAsState(if (glance != null) 1f else 0f, appearTween(), label = "glance")
+    // The menu button at the start, which Home draws on its own (MoreMenu), and the month at the
+    // end, each 24 dp from the screen's edge.
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
-            // As tall as the more-menu button at its end (a 32 dp icon in 8 dp of padding), which
-            // sits on its own at the same top, as the tabs' headers do: everything centers on it.
-            // A taller glance, with an amount too wide for its line or larger text, grows the row.
-            .heightIn(min = TabHeaderHeight),
-        horizontalArrangement = Arrangement.End,
+            // As tall as the menu button, which sits at the same top, as the tabs' headers have
+            // theirs: the month centers on it.
+            .height(TabHeaderHeight),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = TabHeaderHeight)
-                .graphicsLayer { alpha = glanceShown }
-                .testTag("home_glance"),
-            contentAlignment = Alignment.CenterStart,
+        // The button's room and a gap after it: a month too wide for the row gives way before it
+        // reaches the button.
+        Spacer(Modifier.width(TabHeaderHeight + 12.dp))
+
+        Spacer(Modifier.weight(1f))
+
+        NivyOutlinedButton(
+            modifier = Modifier.horizontalSwipeListener(
+                sensitivity = 75,
+                state = rememberSwipeListenerState(),
+                onSwipeLeft = {
+                    onSelectNextMonth()
+                },
+                onSwipeRight = {
+                    onSelectPreviousMonth()
+                },
+            ),
+            iconStart = R.drawable.ic_calendar,
+            text = period.toDisplayShort(
+                startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+                timeConverter = LocalTimeConverter.current,
+                timeProvider = LocalTimeProvider.current,
+                timeFormatter = LocalTimeFormatter.current,
+            ),
+            minWidth = 130.dp,
+            onClear = backToThisMonth(period, onSelectPeriod),
+            clearLabel = stringResource(R.string.month_this_month),
         ) {
-            if (glance != null) {
-                HomeGlance(
-                    glance = glance,
-                    hideIncome = hideIncome,
-                    firstFact = firstGlanceFact,
-                )
-            }
-        }
-
-        // As far from the month as the month is from the menu button.
-        Spacer(Modifier.width(12.dp))
-
-        // Level with the menu button however tall the glance grows.
-        Box(Modifier.height(TabHeaderHeight), contentAlignment = Alignment.Center) {
-            NivyOutlinedButton(
-                modifier = Modifier.horizontalSwipeListener(
-                    sensitivity = 75,
-                    state = rememberSwipeListenerState(),
-                    onSwipeLeft = {
-                        onSelectNextMonth()
-                    },
-                    onSwipeRight = {
-                        onSelectPreviousMonth()
-                    },
-                ),
-                iconStart = R.drawable.ic_calendar,
-                text = period.toDisplayShort(
-                    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                    timeConverter = LocalTimeConverter.current,
-                    timeProvider = LocalTimeProvider.current,
-                    timeFormatter = LocalTimeFormatter.current,
-                ),
-                minWidth = 130.dp,
-                onClear = backToThisMonth(period, onSelectPeriod),
-                clearLabel = stringResource(R.string.month_this_month),
-            ) {
-                onShowMonthModal()
-            }
-        }
-
-        // The menu button's room, with the gap before it. As the list scrolls the button shrinks
-        // and fades, as the pie chart's add button does, and this shrinks with it: the month
-        // slides into the corner.
-        if (percentExpanded > 0f) {
-            Spacer(Modifier.width((12 + 48).dp * percentExpanded))
+            onShowMonthModal()
         }
     }
 }

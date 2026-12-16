@@ -68,7 +68,7 @@ class PageCoversBarTest(
     @Test
     fun `Home's menu dims the bar`() {
         // when
-        draw { Pages { MoreMenu(expanded = true, headerExpanded = true, setExpanded = {}) } }
+        draw { Pages { MoreMenu(expanded = true, setExpanded = {}) } }
         draw { Pages {} }
 
         // then

@@ -44,8 +44,8 @@ import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.ui.component.quickadd.QuickAddMenuRow
 import com.nivy.wallet.ui.theme.components.BottomBarFab
 import com.nivy.wallet.ui.theme.components.BottomBarMenu
-import com.nivy.wallet.ui.theme.components.BottomBarMenuRow
 import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
+import com.nivy.wallet.ui.theme.components.MenuRow
 import com.nivy.wallet.ui.theme.components.TabsBottomBar
 import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
 import kotlinx.collections.immutable.ImmutableList
@@ -111,15 +111,15 @@ internal fun BoxWithConstraintsScope.BottomBar(
             // its amounts are; the others in the text's color; all of them the text's color in
             // minimal colors.
             val text = MaterialTheme.colorScheme.onSurface
-            BottomBarMenuRow(R.drawable.ic_expense, stringResource(R.string.expense), text, onClick = onAddExpense)
-            BottomBarMenuRow(
+            MenuRow(R.drawable.ic_expense, stringResource(R.string.expense), text, onClick = onAddExpense)
+            MenuRow(
                 icon = R.drawable.ic_income,
                 name = stringResource(R.string.income),
                 iconTint = incomeGreen(MaterialTheme.colorScheme.surface).shown(),
                 onClick = onAddIncome,
             )
-            BottomBarMenuRow(R.drawable.ic_transfer, stringResource(R.string.transfer), text, onClick = onAddTransfer)
-            BottomBarMenuRow(
+            MenuRow(R.drawable.ic_transfer, stringResource(R.string.transfer), text, onClick = onAddTransfer)
+            MenuRow(
                 icon = R.drawable.ic_planned_payments,
                 name = stringResource(R.string.planned_payment),
                 iconTint = text,
