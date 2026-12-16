@@ -10,7 +10,7 @@ sealed interface PieChartStatisticEvent {
     data object OnSelectPreviousMonth : PieChartStatisticEvent
     data class OnSetPeriod(val timePeriod: TimePeriod) : PieChartStatisticEvent
 
-    /** A tap on a category's slice or card, or with null one off the slices. */
+    /** A tap on a category's slice, or on "Show all" with the picked one, or with null one off the slices. */
     data class OnCategoryClicked(val selection: SelectedCategory?) : PieChartStatisticEvent
 
     data class OnShowMonthModal(val timePeriod: TimePeriod?) : PieChartStatisticEvent

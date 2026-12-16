@@ -1,8 +1,10 @@
 package com.nivy.wallet.ui.theme.wallet
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -25,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.time.impl.DeviceTimeProvider
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
@@ -32,10 +36,16 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.ui.theme.components.ClearIcon
+import com.nivy.wallet.ui.theme.components.CenteredOutlinedButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import androidx.compose.material3.MaterialTheme
 
+/**
+ * The period a page shows, in a bar 16 dp from the screen's sides: ‹ and › step to the month before
+ * and after, and the label, the month's name, opens the choice of another period. While [onThisMonth]
+ * isn't null, an outlined "This month" right under the bar goes back to this month, its row the gap
+ * under the bar; it opens and closes in place, so what's under it moves rather than jumps.
+ */
 @Composable
 fun PeriodSelector(
     period: TimePeriod,
@@ -43,12 +53,30 @@ fun PeriodSelector(
     onNextMonth: () -> Unit,
     // Null where there's no other period to choose: the label then isn't a button.
     onShowChoosePeriodModal: (() -> Unit)?,
-    // Null while the period is this month, or where it can't change: no × then.
+    // Null while the period is this month, or where it can't change: no "This month" then.
     onThisMonth: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    Column(modifier.fillMaxWidth()) {
+        PeriodBar(period, onPreviousMonth, onNextMonth, onShowChoosePeriodModal)
+
+        // A tap while it closes does nothing: the period is this month already.
+        AnimatedVisibility(visible = onThisMonth != null, enter = openInPlace(), exit = closeInPlace()) {
+            CenteredOutlinedButton(stringResource(R.string.month_this_month), onClick = { onThisMonth?.invoke() })
+        }
+    }
+}
+
+// The bar: ‹, the period's label, a button where there's another period to choose, and ›.
+@Composable
+private fun PeriodBar(
+    period: TimePeriod,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onShowChoosePeriodModal: (() -> Unit)?,
+) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape),
@@ -102,10 +130,6 @@ fun PeriodSelector(
                     fontWeight = FontWeight.Bold
                 )
             )
-
-            if (onThisMonth != null) {
-                ClearIcon(onClear = onThisMonth, label = stringResource(R.string.month_this_month))
-            }
         }
 
         Spacer(Modifier.weight(1f))
@@ -128,8 +152,9 @@ fun PeriodSelector(
 }
 
 /**
- * Goes back to this month, the period the screens start on, through [select]: what a period's ×
- * does. None while [period] is this month, so the × shows only when there's somewhere to go back.
+ * Goes back to this month, the period the screens start on, through [select]: what a period's "This
+ * month" or × does. None while [period] is this month, so either shows only when there's somewhere to
+ * go back.
  */
 @Composable
 @ReadOnlyComposable

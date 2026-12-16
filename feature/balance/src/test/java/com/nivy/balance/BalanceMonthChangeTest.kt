@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.nivy.base.model.Theme
+import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
@@ -18,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
+import java.time.LocalDateTime
 
 /**
  * Another month picked, the net worth screen keeps what it shows of the old one whole while the
@@ -26,7 +28,8 @@ import java.awt.image.BufferedImage
  * comes in from the end, an earlier one from the start. The current balance stays as it is. The
  * same month's content changes where it is. Content left from another month, which the state says
  * isn't whole, is replaced at once. Measured on frames 20 ms apart, the state changing once the
- * first frame is drawn.
+ * first frame is drawn, on a day none of the months is in, so that "This month" stays under the
+ * month's bar.
  */
 class BalanceMonthChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -139,8 +142,8 @@ class BalanceMonthChangeTest {
         return arriving.start(middle, page) to rest.start(middle, page)
     }
 
-    // The rows of the month's button, found where November's screen and the same screen under
-    // December differ.
+    // The rows of the month's label in its bar, found where November's screen and the same screen
+    // under December differ.
     private fun labelRows(): IntRange {
         val rows = rowsChangedBy(November.copy(period = December, contentPeriod = December))
         return rows.first()..rows.last()
@@ -180,7 +183,7 @@ class BalanceMonthChangeTest {
 
     @Composable
     private fun Screen(state: @Composable () -> BalanceState) {
-        NivyPreview(theme = Theme.LIGHT, timeProvider = BalanceSample.November9) {
+        NivyPreview(theme = Theme.LIGHT, timeProvider = Elsewhen) {
             UI(state = state())
         }
     }
@@ -203,6 +206,9 @@ class BalanceMonthChangeTest {
     private fun List<BufferedImage>.after(index: Int, millis: Int) =
         this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 }
+
+// A day of 2024: none of the months the tests show is this month.
+private val Elsewhen = FixedTimeProvider(LocalDateTime.of(2024, 1, 24, 12, 0))
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50

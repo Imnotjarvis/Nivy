@@ -5,10 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -111,6 +113,23 @@ internal fun ClearIcon(
         tint = tint,
         contentDescription = label,
     )
+}
+
+/**
+ * An outlined button of [text] alone, centered in a row 48 dp high, as "This month" under a period's
+ * bar: a 40 dp pill, so what's right above or under the row keeps 4 dp off it, and a tap reaches it
+ * across the row's height.
+ */
+@Composable
+fun CenteredOutlinedButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        NivyOutlinedButton(text = text, iconStart = null, minHeight = 40.dp, padding = 8.dp, onClick = onClick)
+    }
 }
 
 @Composable

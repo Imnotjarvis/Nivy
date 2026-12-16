@@ -281,7 +281,7 @@ class PieChartStatisticViewModel @Inject constructor(
     }
 
     // As an account's: a tap selects a category, Unspecified too; a second tap, or one off the slices,
-    // clears it, and the selected category's card comes first.
+    // clears it, and the selected category's row comes first.
     private fun onCategoryClicked(clicked: SelectedCategory?) {
         val selected = clicked.takeIf { it != selectedCategory }
         categoryAmounts = categoryAmounts
@@ -300,7 +300,7 @@ class PieChartStatisticViewModel @Inject constructor(
     }
 
     // As a category: a tap selects an account, again or off the slices clears it, and the selected
-    // account's card comes first.
+    // account's row comes first.
     private fun onAccountClicked(clickedAccount: Account?) {
         val selected = clickedAccount.takeIf { it != selectedAccount }
         accountAmounts = accountAmounts

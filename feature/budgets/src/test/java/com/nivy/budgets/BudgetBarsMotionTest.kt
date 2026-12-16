@@ -7,11 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.design.system.colors.readableOn
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
@@ -26,9 +23,8 @@ import java.time.LocalDateTime
 
 /**
  * The same month loading again with more spent, the Budget tab's bars glide to their new
- * length, the text the fill reaches recolored as it passes; what depends on the side of the amount
- * a budget is on, as its fill's color, changes at once. Measured on frames 20 ms apart, the state
- * changing once the first frame is drawn.
+ * length; what depends on the side of the amount a budget is on, as its bar's color, changes at
+ * once. Measured on frames 20 ms apart, the state changing once the first frame is drawn.
  */
 class BudgetBarsMotionTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -51,46 +47,6 @@ class BudgetBarsMotionTest {
     }
 
     @Test
-    fun `the text the fill reaches is recolored as the fill passes`() {
-        // given
-        val from = November.withGroceries(spent = 40.0)
-        val to = November.withGroceries(spent = 290.0)
-        val old = atRest(from)
-        val rest = atRest(to)
-
-        // when
-        animate(from = from, to = to)
-
-        // then
-        val bar = changedBar(old, rest)
-        val text = bar.first + BarPadding until bar.last - BarPadding
-        val fill = rest.getRGB(rest.barStart(bar) + FillProbe, rest.padRow(bar))
-        val background = old.getRGB(old.width - old.barStart(bar) - FillProbe, old.padRow(bar))
-        val onFill = readableOn(Color(fill)).toArgb()
-        // The frames where the fill's end lies inside a text: ink on both sides of it.
-        val passing = frames.mapNotNull { frame ->
-            val end = frame.fillEnd(bar) ?: return@mapNotNull null
-            val under = frame.furthest(end - Window until end - Edge, text, fill)
-            val beyond = frame.furthest(end + Edge until end + Window, text, background)
-            Triple(end, under, beyond).takeIf {
-                end - Window > old.fillEnd(bar)!! &&
-                    colorDistance(under, fill) > Ink && colorDistance(beyond, background) > Ink
-            }
-        }
-        assertTrue("there is a frame where the fill's end lies inside a text", passing.isNotEmpty())
-        for ((end, under, beyond) in passing) {
-            assertTrue(
-                "at $end px, the text under the fill is in the color that reads on it",
-                colorDistance(under, onFill) <= Tolerance,
-            )
-            assertTrue(
-                "at $end px, the text beyond the fill keeps its own color",
-                colorDistance(beyond, onFill) > Ink,
-            )
-        }
-    }
-
-    @Test
     fun `a budget over its amount turns at once`() {
         // given
         val old = atRest(November)
@@ -107,8 +63,8 @@ class BudgetBarsMotionTest {
         val frame = frames[change]
         assertEquals(
             "in the frame of the change, the fill is the exceeded one",
-            rest.getRGB(rest.barStart(bar) + FillProbe, rest.padRow(bar)),
-            frame.getRGB(frame.barStart(bar) + FillProbe, frame.padRow(bar)),
+            rest.getRGB(rest.barStart(bar) + FillProbe, rest.middleRow(bar)),
+            frame.getRGB(frame.barStart(bar) + FillProbe, frame.middleRow(bar)),
         )
     }
 
@@ -172,27 +128,26 @@ class BudgetBarsMotionTest {
         }
     }
 
-    // A row in the bar's top padding, where nothing but the fill and the background are drawn.
-    private fun BufferedImage.padRow(bar: IntRange) = bar.first + BarPadding / 2
+    // The bar's middle row, where nothing but the bar is drawn across it.
+    private fun BufferedImage.middleRow(bar: IntRange) = (bar.first + bar.last) / 2
 
-    // Where the bar starts on its padding row.
+    // Where the bar starts on its middle row, in its panel: past the panel's edge, the first color
+    // that isn't the panel's.
     private fun BufferedImage.barStart(bar: IntRange): Int {
-        val row = padRow(bar)
+        val row = middleRow(bar)
         val page = getRGB(0, row)
-        return (0 until width).first { x -> getRGB(x, row) != page }
+        val panelStart = (0 until width).first { x -> getRGB(x, row) != page } + PanelEdge
+        val panel = getRGB(panelStart, row)
+        return (panelStart until width).first { x -> colorDistance(getRGB(x, row), panel) > Tolerance }
     }
 
-    // Where the bar's fill ends on its padding row, or null if it has none to measure.
+    // Where the bar's fill ends on its middle row, or null if it has none to measure.
     private fun BufferedImage.fillEnd(bar: IntRange): Int? {
-        val row = padRow(bar)
+        val row = middleRow(bar)
         val probe = barStart(bar) + FillProbe
         val fill = getRGB(probe, row)
         return (probe until width).firstOrNull { x -> colorDistance(getRGB(x, row), fill) > Tolerance }
     }
-
-    // Among [rows] and [columns], the color furthest from [from].
-    private fun BufferedImage.furthest(columns: IntRange, rows: IntRange, from: Int): Int =
-        rows.flatMap { y -> columns.map { x -> getRGB(x, y) } }.maxBy { colorDistance(it, from) }
 
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
@@ -211,19 +166,13 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
-// A bar's vertical padding, in px: 16 dp.
-private const val BarPadding = 56
+// How far past a panel's edge, in px, its color is sampled, clear of its blending.
+private const val PanelEdge = 14
 
 // How far into the bar its fill is sampled, past its rounded corner, in px.
 private const val FillProbe = 60
 
-// How wide, in px, the strips either side of the fill's end are that the text is looked at in, and
-// how far from it they start, past its blending.
-private const val Window = 40
-private const val Edge = 8
-
-// The least color distance that counts as ink, and the most that counts as the same color.
-private const val Ink = 150
+// The most color distance that counts as the same color.
 private const val Tolerance = 6
 
 // January 24, 2024, noon, in UTC: none of the months shown is the current one.

@@ -1,12 +1,9 @@
 package com.nivy.balance.detail
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
@@ -17,9 +14,9 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
@@ -27,7 +24,6 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LabeledBars
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.ShareRow
 import com.nivy.wallet.ui.component.ShareRows
 import com.nivy.wallet.ui.component.SplitBar
@@ -393,38 +389,10 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?) 
  */
 @Composable
 internal fun BudgetsPanel(budgets: ImmutableList<BudgetMonth>, currency: String) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(title = stringResource(R.string.budgets), legend = {}) {
         budgets.forEachIndexed { index, budget ->
             if (index > 0) Spacer(Modifier.height(16.dp))
-            val over = budget.spent > budget.limit
-            InfoRow(title = budget.name, value = amountAndCode(budget.limit, currency))
-            Spacer(Modifier.height(8.dp))
-            ProgressBar(budget.spent / budget.limit, if (over) expenseRed(panel) else Nivy)
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-                LegendText(stringResource(R.string.month_spent_amount, budget.spent.format(currency), currency))
-                Spacer(Modifier.weight(1f))
-                if (over) {
-                    Text(
-                        text = stringResource(
-                            R.string.month_budget_over,
-                            (budget.spent - budget.limit).format(currency),
-                            currency,
-                        ),
-                        style = MaterialTheme.typography.labelMedium.copy(color = expenseRed(panel)),
-                    )
-                } else {
-                    Text(
-                        text = stringResource(
-                            R.string.month_left_amount,
-                            (budget.limit - budget.spent).format(currency),
-                            currency,
-                        ),
-                        style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
-                    )
-                }
-            }
+            BudgetRow(name = budget.name, spent = budget.spent, limit = budget.limit, currency = currency)
         }
     }
 }

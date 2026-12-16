@@ -214,7 +214,7 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `a tapped account is selected, its card first, and a second tap clears it`() {
+    fun `a tapped account is selected, its row first, and a second tap clears it`() {
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byAccount
         val selectCard = PieChartStatisticEvent.OnAccountClicked(card)
 
@@ -229,7 +229,7 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `a tap on the Unspecified slice selects it, its card first, and a second tap clears it`() {
+    fun `a tap on the Unspecified slice selects it, its row first, and a second tap clears it`() {
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byCategory
         val selectUnspecified = PieChartStatisticEvent.OnCategoryClicked(SelectedCategory(category = null))
 

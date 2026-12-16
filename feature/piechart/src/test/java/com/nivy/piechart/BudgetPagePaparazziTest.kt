@@ -18,4 +18,12 @@ class BudgetPagePaparazziTest(
             BudgetPageUiTest(theme == PaparazziTheme.Dark)
         }
     }
+
+    // 318.40 EUR spent of 300.00 EUR: its bar red, the limit a gap in it, and how much it's over.
+    @Test
+    fun `snapshot Budget Page over its limit`() {
+        snapshot(theme) {
+            BudgetPageUiTest(theme == PaparazziTheme.Dark, limit = 300.0)
+        }
+    }
 }

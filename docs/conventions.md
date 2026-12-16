@@ -103,6 +103,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
   secondary grey, so the amount leads.
+- **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
+  16 dp from the screen's sides under the page's top row: ‹ and › step a month, and the label, the
+  month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
+  Away from this month, an outlined "This month" right under the bar goes back to it, opening and
+  closing in place; a period has no ×, which reads as "close". The bar scrolls with its page.
+  Home's month chip, in its still header, is the one exception.
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and
@@ -133,6 +139,13 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Day totals:** a day's total is what came in less what went out: green with a + when more came
   in, otherwise in the text's color. A day where nothing came in or went out, only transfers or
   rows left out, shows none.
+- **A chart's parts:** a chart split into parts, like the pie chart's categories or accounts and
+  Budgets' Where it went, lists them as rows of one panel: a dot in the part's color (in minimal
+  colors its grey as a mark, `asMark`, the same as the chart draws it), the name, the amount and
+  its share. A part picked on the chart is chosen on its row (the accent, a tick in the dot's
+  place) and comes first; the other rows stay plain rather than outlined, as they're the chart's
+  key first. "Show all" under the chart lets go of the pick. Rows that open something are 48 dp
+  tall, so all of a row answers a tap.
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
@@ -152,14 +165,22 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   lightness, so fixed and flexible spending on Balance and Trends, which take Bills' and Spending
   money's shades, differ by lightness; Set aside, the lighter, and Investments, the darker, go
   between them or beyond. In minimal colors they keep their grays.
+- **Budgets' bars:** a budget shows as `BudgetRow` lays it out on Balance and the Budgets tab: its
+  name and limit, its bar (`BudgetBar`), then what was spent, in grey, at the start and what's left,
+  in the text's color, or how much it's over, in red, at the end; when the two don't fit side by
+  side, the end one goes under the other, never cut. Within the limit the bar is the accent on a
+  track that stands for the limit; over it, the bar stands for what was spent, all red, with a gap
+  where the limit falls, as a range's bars draw a part over what it had. A budget's page heads its
+  chart the same way: "Spent", the figure, the bar, and "Of 400.00 EUR" with what's left or over.
 - **Marks:** a chart's essential marks (lines, bars, points, limits and their keys) are drawn at
   full strength, 3:1 at least against the panel in light, dark and minimal colors. What isn't final
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
   one for a likely course or a pace, a light fill inside a full-strength edge (`lightFilled`) for an
   amount that can still change (a month not over yet, a planned split, the usual pace), and an
-  outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick. A
-  key is drawn like its mark (`LegendMark`), and a legend lists only what its chart draws. In
-  minimal colors, category and account greys keep 3:1 against the panel (`asMark`).
+  outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick; a
+  bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
+  (`LegendMark`), and a legend lists only what its chart draws. In minimal colors, category and
+  account greys keep 3:1 against the panel (`asMark`).
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the

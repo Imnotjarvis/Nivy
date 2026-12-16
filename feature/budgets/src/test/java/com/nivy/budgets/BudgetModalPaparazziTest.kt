@@ -25,8 +25,9 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /**
- * The budget sheet, editing a budget for two of ten categories: every category and account is in
- * sight, on as many lines as they need, the chosen ones filled with the accent.
+ * The budget sheet, editing a budget for two of ten categories, or for all spending from two of four
+ * accounts: every category and account is in sight, on as many lines as they need, the chosen ones
+ * filled with the accent, and each section says what its choice means.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetModalPaparazziTest(
@@ -39,6 +40,16 @@ class BudgetModalPaparazziTest(
 
     @Test
     fun `snapshot the budget sheet with two of ten categories chosen`() {
+        sheet(categories = listOf(Categories[2].id, Categories[4].id), accounts = emptyList())
+    }
+
+    @Test
+    fun `snapshot the budget sheet with no category and two of four accounts chosen`() {
+        sheet(categories = emptyList(), accounts = listOf(Accounts[0].id, Accounts[3].id))
+    }
+
+    // The sheet editing "Food", 450.00 EUR, for [categories] from [accounts].
+    private fun sheet(categories: List<CategoryId>, accounts: List<AccountId>) {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 BudgetModal(
@@ -47,8 +58,8 @@ class BudgetModalPaparazziTest(
                             id = BudgetId(UUID(7L, 1L)),
                             name = NotBlankTrimmedString.unsafe("Food"),
                             amount = PositiveDouble.unsafe(450.0),
-                            categories = listOf(Categories[2].id, Categories[4].id),
-                            accounts = emptyList(),
+                            categories = categories,
+                            accounts = accounts,
                             orderNum = 0.0,
                         ),
                         baseCurrency = "EUR",

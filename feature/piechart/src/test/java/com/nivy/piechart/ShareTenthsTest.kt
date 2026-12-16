@@ -6,7 +6,7 @@ import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** The slices' shares as their cards write them: tenths of a percent that come to 100.0%. */
+/** The slices' shares as their rows write them: tenths of a percent that come to 100.0%. */
 class ShareTenthsTest {
 
     @Test
