@@ -64,6 +64,7 @@ import com.nivy.design.system.colors.codeShown
 import com.nivy.design.system.colors.colorOfCode
 import com.nivy.design.system.colors.dynamicContrast
 import com.nivy.design.system.colors.greyShareAt
+import com.nivy.design.system.colors.isGrey
 import com.nivy.design.system.colors.ringAngle
 import com.nivy.design.system.colors.wheelColor
 import com.nivy.design.system.colors.wheelGrey
@@ -72,14 +73,17 @@ import com.nivy.design.system.colors.wheelPosition
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
  * The color an account, a category or a loan takes: a ring of hues round its [icon], drawn in the
  * color, turned where it's touched or dragged, at the tone the slider under it sets, light to dark.
- * In minimal colors a ring of greys, light at the top and dark at the bottom, and no tone. The code
- * field takes a color as typed, its six hex digits.
+ * A grey picked has no hue: the ring shows no thumb, its hues at the grey's tone, and the slider
+ * runs through the greys, light to dark, until a hue is touched. In minimal colors a ring of greys,
+ * light at the top and dark at the bottom, and no tone. The code field takes a color as typed, its
+ * six hex digits.
  */
 @Suppress("ParameterNaming")
 @Composable
@@ -90,23 +94,22 @@ fun ColumnScope.NivyColorPicker(
     modifier: Modifier = Modifier,
     onColorSelected: (Color) -> Unit,
 ) {
-    Text(
+    SectionTitle(
         modifier = modifier.padding(horizontal = 24.dp),
         text = stringResource(R.string.choose_color),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        )
     )
 
     Spacer(Modifier.height(24.dp))
 
     val minimal = ColorMode.minimal
+    // A grey's tone is its lightness, and the slider keeps it grey.
+    val grey = selectedColor.isGrey()
     // The thumbs stay where they were put, under the finger; a color opened or typed moves them.
     var position by remember { mutableStateOf(selectedColor.wheelPosition()) }
     var greyAngle by remember { mutableFloatStateOf(selectedColor.wheelGreyShare() * HalfTurn) }
     LaunchedEffect(selectedColor) {
-        if (wheelColor(position.hue, position.tone) != selectedColor) position = selectedColor.wheelPosition()
+        val made = if (grey) wheelGrey(position.tone) else wheelColor(position.hue, position.tone)
+        if (made != selectedColor) position = selectedColor.wheelPosition()
         if (wheelGrey(greyShareAt(greyAngle)) != selectedColor) greyAngle = selectedColor.wheelGreyShare() * HalfTurn
     }
 
@@ -114,6 +117,8 @@ fun ColumnScope.NivyColorPicker(
         minimal = minimal,
         position = position,
         greyAngle = greyAngle,
+        // A grey has no hue to mark on the ring of hues.
+        thumbShown = minimal || !grey,
         color = selectedColor.asItemColor(),
         icon = icon,
         defaultIcon = defaultIcon,
@@ -133,10 +138,11 @@ fun ColumnScope.NivyColorPicker(
     if (!minimal) {
         ToneSlider(
             position = position,
+            grey = grey,
             color = selectedColor.asItemColor(),
             onTone = { tone ->
                 position = position.copy(tone = tone)
-                onColorSelected(wheelColor(position.hue, tone))
+                onColorSelected(if (grey) wheelGrey(tone) else wheelColor(position.hue, tone))
             },
         )
         Spacer(Modifier.height(16.dp))
@@ -145,13 +151,14 @@ fun ColumnScope.NivyColorPicker(
     CodeField(color = selectedColor, onColor = onColorSelected)
 }
 
-// The ring round the item's icon in its color, its thumb where the color is; touched or dragged,
-// it turns to where the finger is. The middle shows the color, and takes no touch.
+// The ring round the item's icon in its color, and where [thumbShown] its thumb where the color is;
+// touched or dragged, it turns to where the finger is. The middle shows the color, and takes no touch.
 @Composable
 private fun Ring(
     minimal: Boolean,
     position: WheelPosition,
     greyAngle: Float,
+    thumbShown: Boolean,
     color: Color,
     icon: String?,
     @DrawableRes defaultIcon: Int,
@@ -192,7 +199,7 @@ private fun Ring(
             val middle = size.minDimension / 2 - width / 2
             drawCircle(ringBrush(minimal, position.tone), middle, style = Stroke(width))
             drawCircle(color, middle - width / 2 - RingGap.toPx())
-            thumb(center + around(angle, middle), color)
+            if (thumbShown) thumb(center + around(angle, middle), color)
         }
         ItemIconMDefaultIcon(
             modifier = Modifier.size(IconSize),
@@ -212,10 +219,10 @@ private fun ringBrush(minimal: Boolean, tone: Float): Brush = Brush.sweepGradien
     }
 )
 
-// The tone, light to dark, of the hue chosen, as items draw it; touched or dragged, the thumb goes
-// to the finger.
+// The tone, light to dark, of the hue chosen, as items draw it, or for a [grey] the greys; touched
+// or dragged, the thumb goes to the finger.
 @Composable
-private fun ToneSlider(position: WheelPosition, color: Color, onTone: (Float) -> Unit) {
+private fun ToneSlider(position: WheelPosition, grey: Boolean, color: Color, onTone: (Float) -> Unit) {
     val setTone by rememberUpdatedState(onTone)
     val description = stringResource(R.string.color_tone)
     Canvas(
@@ -250,7 +257,10 @@ private fun ToneSlider(position: WheelPosition, color: Color, onTone: (Float) ->
         val inset = ThumbSize.toPx() / 2
         drawRoundRect(
             Brush.horizontalGradient(
-                (0..ToneStops).map { wheelColor(position.hue, it / ToneStops.toFloat()).asItemColor() },
+                (0..ToneStops).map { step ->
+                    val tone = step / ToneStops.toFloat()
+                    if (grey) wheelGrey(tone) else wheelColor(position.hue, tone).asItemColor()
+                },
                 startX = inset,
                 endX = size.width - inset,
             ),

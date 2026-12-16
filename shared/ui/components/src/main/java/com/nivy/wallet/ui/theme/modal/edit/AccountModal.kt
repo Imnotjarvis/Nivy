@@ -46,6 +46,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButtonFillMaxWidth
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
 import com.nivy.wallet.ui.theme.modal.CurrencyModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
@@ -399,13 +400,9 @@ private fun AccountTypeSection(
     settings: AccountTypeSettings,
     onSelectType: (AccountType) -> Unit,
 ) {
-    Text(
+    SectionTitle(
         modifier = Modifier.padding(start = 24.dp),
         text = stringResource(R.string.account_type),
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium
-        )
     )
 
     Spacer(Modifier.height(16.dp))
@@ -431,13 +428,9 @@ private fun CreditCardsSection(
     onCardClick: (CreditCard) -> Unit,
     onAddCard: () -> Unit,
 ) {
-    Text(
+    SectionTitle(
         modifier = Modifier.padding(start = 24.dp),
         text = stringResource(R.string.credit_cards),
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium
-        )
     )
 
     Spacer(Modifier.height(16.dp))

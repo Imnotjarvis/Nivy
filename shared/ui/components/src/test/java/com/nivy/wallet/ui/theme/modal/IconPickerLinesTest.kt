@@ -24,6 +24,11 @@ class IconPickerLinesTest {
     }
 
     @Test
+    fun `the first section is named by what it holds`() {
+        lines.first() shouldBe IconPickerLine.Title("Everyday")
+    }
+
+    @Test
     fun `the loan dialog's own icon can be picked`() {
         rows.any { "loan" in it.icons } shouldBe true
     }

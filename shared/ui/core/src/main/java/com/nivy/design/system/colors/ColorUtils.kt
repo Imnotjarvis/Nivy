@@ -60,7 +60,8 @@ fun readableTint(background: Color, tint: Color): Color = when {
     else -> tint
 }
 
-private fun Color.isGrey(): Boolean =
+/** Whether this color is a grey: its channels less than 0.02 apart, as the near-neutral Black's are. */
+fun Color.isGrey(): Boolean =
     maxOf(red, green, blue) - minOf(red, green, blue) < GreyTolerance
 
 fun isDarkColor(color: Color): Boolean {
@@ -74,11 +75,13 @@ fun isDarkColor(@ColorInt color: Int): Boolean {
 /**
  * A shade of this color that stands out on it, for secondary text and icons on a fill: lighter
  * where [readableOn] puts white text on it, darker where it puts black, so both lean the same way.
+ * A grey has no hue to keep, so its shade stays grey: white, or the grey half as light.
  */
 fun Color.dynamicContrast(): Color {
     if (ColorMode.minimal) return readableOn(this)
-    val pickedColor = this.toHSVSpec()
     val lightContent = readableOn(this) == White
+    if (isGrey()) return Color.hsv(0f, 0f, if (lightContent) 1f else maxOf(red, green, blue) * DarkenedValue)
+    val pickedColor = this.toHSVSpec()
 
     return when {
         pickedColor.s >= VividMinSaturation && pickedColor.v >= VividMinValue -> {
@@ -200,11 +203,34 @@ fun Color.tintOver(surface: Color, strength: ColorStrength = ColorMode.strength)
 /**
  * A big header's fill (an account's or a category's card, its page): this color's tint over
  * [surface], as chips have it on light themes, and a stronger one on dark themes, where a light
- * tint shows little of the color.
+ * tint shows little of the color. It stands 1.15:1 or more off the surface, so that it doesn't
+ * melt into the page: a tint nearer the surface goes as little further toward the color as that
+ * takes, and where even the color is nearer, on from the color toward the text color on the
+ * surface ([readableOn]).
  */
 fun Color.headerTintOver(surface: Color, strength: ColorStrength = ColorMode.strength): Color {
     val shares = strength.shares()
-    return lerp(surface, this, if (isDarkColor(surface)) shares.darkHeader else shares.tint)
+    val share = if (isDarkColor(surface)) shares.darkHeader else shares.tint
+    val tint = lerp(surface, this, share)
+    return when {
+        contrastOf(tint, surface) >= HeaderContrast -> tint
+        contrastOf(this, surface) >= HeaderContrast -> apartFrom(surface, from = surface, to = this, after = share)
+        else -> apartFrom(surface, from = this, to = readableOn(surface), after = 0f)
+    }
+}
+
+// The shade on the way [from] one color [to] another, past the share [after], that is the nearest
+// to [from] to stand HeaderContrast or more off [surface]: [to] itself where none before it does.
+// The shades stand further off the further they go, so halving the way between one too near and
+// one far enough finds it.
+private fun apartFrom(surface: Color, from: Color, to: Color, after: Float): Color {
+    var near = after
+    var far = 1f
+    repeat(HeaderHalvings) {
+        val share = (near + far) / 2
+        if (contrastOf(lerp(from, to, share), surface) >= HeaderContrast) far = share else near = share
+    }
+    return if (far < 1f) lerp(from, to, far) else to
 }
 
 /** An item's color as a chip, an icon or a selection draws it: its [fill] and what's on it, [content]. */
@@ -263,6 +289,11 @@ private val FullShares = Shares(tint = 1f, darkHeader = 1f)
 // The text on a tint is looked for in steps a twentieth of the way to black or white.
 private const val TintStep = 0.05f
 private const val TintTextContrast = 4.5
+
+// A header stands this far off the page at least, in WCAG's contrast ratio; the shade that does is
+// found to a 4096th of the way.
+private const val HeaderContrast = 1.15
+private const val HeaderHalvings = 12
 
 /**
  * The grey as light as this color, its luminance kept: the color in black and white, at the same

@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
@@ -131,9 +131,21 @@ internal fun BoxWithConstraintsScope.UI(
                 SearchField(onSearch = { onEvent(CategoriesScreenEvent.OnSearchQueryUpdate(it)) })
             }
             Spacer(Modifier.height(16.dp))
+
+            if (state.categories.isNotEmpty()) {
+                // The month the cards' figures are of, said once rather than on each.
+                Text(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    text = stringResource(R.string.month_this_month),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Normal
+                    )
+                )
+            }
         }
 
-        items(state.categories, key = { it.category.id.value }) { categoryData ->
+        itemsIndexed(state.categories, key = { _, data -> data.category.id.value }) { index, categoryData ->
             // One node for the card and the spacer above it, so that they move as one.
             Column(
                 Modifier.animateItem(
@@ -146,6 +158,7 @@ internal fun BoxWithConstraintsScope.UI(
                     currency = state.baseCurrency,
                     categoryData = categoryData,
                     compactModeEnabled = state.compactCategoriesModeEnabled,
+                    spaceAbove = if (index == 0) 8.dp else 16.dp,
                 ) {
                     nav.navigateTo(
                         TransactionsScreen(

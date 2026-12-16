@@ -56,6 +56,35 @@ class ColorWheelTest {
     }
 
     @Test
+    fun `a grey sits at the tone as light as it is, its share of the greys`() {
+        // given the Groceries grey, a dark one, as minimal colors' ring gives it
+        val groceries = Color(0xFF4E4E4E)
+
+        // when
+        val position = groceries.wheelPosition()
+
+        // then
+        position.tone shouldBe groceries.wheelGreyShare()
+        position.tone.toDouble() shouldBe (0.72 plusOrMinus 0.01)
+        (0..10).map { wheelGrey(it / 10f) }.forEach { grey ->
+            grey.wheelPosition().tone shouldBe grey.wheelGreyShare()
+        }
+    }
+
+    @Test
+    fun `the greys are greys, and no color made on the wheel is one`() {
+        // then
+        (0..10).map { wheelGrey(it / 10f) }.forEach { it.isGrey() shouldBe true }
+        Color(0xFF4E4E4E).isGrey() shouldBe true
+        Black.isGrey() shouldBe true
+        for (hue in 0 until 360 step 10) {
+            for (step in 0..20) {
+                wheelColor(hue.toFloat(), step / 20f).isGrey() shouldBe false
+            }
+        }
+    }
+
+    @Test
     fun `the greys go round both ways, the darkest at the bottom`() {
         greyShareAt(0f) shouldBe 0f
         greyShareAt(90f) shouldBe 0.5f

@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.closeInPlace
@@ -42,6 +41,7 @@ import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.utils.springBounce
 
 /**
@@ -84,7 +84,7 @@ fun ChartPanel(
                     },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PanelTitle(title)
+                SectionTitle(title)
                 Spacer(Modifier.weight(1f))
                 FoldArrow(expanded)
             }
@@ -121,17 +121,6 @@ fun ChartPanel(
     }
 }
 
-@Composable
-private fun PanelTitle(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        ),
-    )
-}
-
 // A panel's title with its legend at the row's end, or under the title where the two would meet:
 // a longer title, a narrower phone. Laid out for the [widest] legend too, when there is one.
 @Composable
@@ -145,7 +134,7 @@ private fun TitleAndLegend(
             .padding(horizontal = 8.dp)
             .fillMaxWidth(),
         content = {
-            PanelTitle(title)
+            SectionTitle(title)
             Row(verticalAlignment = Alignment.CenterVertically, content = legend)
             // Only measured: never placed, so never seen, and nothing to read out.
             if (widest != null) {
