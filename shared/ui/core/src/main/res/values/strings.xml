@@ -316,6 +316,15 @@
         <item quantity="other">Kept in %1$d of %2$d years</item>
     </plurals>
     <string name="budget_no_expenses">Nothing spent in this budget in %1$s</string>
+    <!-- A budget's page: what it allows, under its bar -->
+    <string name="budget_page_of">Of %1$s</string>
+    <!-- The pie chart: clears the slice picked -->
+    <string name="piechart_show_all">Show all</string>
+    <!-- The budget editor: what its categories and accounts mean, under their titles -->
+    <string name="budget_categories_none">None picked, so all spending counts</string>
+    <string name="budget_categories_picked">%1$d picked; none means all spending</string>
+    <string name="budget_accounts_none">None picked, so every account counts</string>
+    <string name="budget_accounts_picked">%1$d picked; none means every account</string>
     <string name="more_options">More options</string>
     <string name="quick_access">Quick access</string>
     <string name="settings">Settings</string>
@@ -678,8 +687,6 @@
     <string name="corner_radius_value">%1$d dp</string>
     <string name="match_my_phone">Match my phone</string>
     <string name="export_to_csv">Export to CSV</string>
-    <string name="left_to_spend">Left to spend</string>
-    <string name="budget_exceeded_by">Budget exceeded by</string>
     <string name="set_transaction_type">Choose transaction type</string>
     <string name="transfer">Transfer</string>
     <string name="selected_text">Selected</string>
@@ -782,11 +789,6 @@
     <string name="expenses_piechart">Expenses pie chart</string>
     <string name="authentication_required">Authentication required</string>
     <string name="authentication_required_description">Authenticate to access the application</string>
-    <string name="total_budget">Total budget</string>
-    <string name="category_budget">Category budget</string>
-    <string name="multi_category_budget">Multi-category (%1$s) budget</string>
-    <string name="budget_all_accounts">All accounts</string>
-    <string name="budget_selected_accounts">Accounts (%1$s)</string>
     <string name="account_type">Account type</string>
     <string name="account_type_cash">Cash</string>
     <string name="account_type_bank">Bank</string>

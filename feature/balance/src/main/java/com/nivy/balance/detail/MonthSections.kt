@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -101,7 +102,8 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, pe
         CategoriesPanel(habits, currency, detail.pace?.takeIf { pace -> (pace.previous.lastOrNull() ?: 0.0) > 0 })
         if (detail.budgets.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
-            BudgetsPanel(detail.budgets, currency)
+            // Another period's bars drawn at their lengths, not gliding from this one's.
+            key(period) { BudgetsPanel(detail.budgets, currency) }
         }
     }
 

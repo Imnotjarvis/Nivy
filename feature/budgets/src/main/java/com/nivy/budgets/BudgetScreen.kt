@@ -5,6 +5,7 @@ import com.nivy.budgets.buckets.BucketsSections
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.carryLines
+import com.nivy.budgets.buckets.showsWhereItWent
 import com.nivy.budgets.buckets.splitShown
 import com.nivy.budgets.range.RangeSections
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
@@ -44,8 +45,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -63,7 +64,6 @@ import com.nivy.budgets.model.DisplayBudget
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 import com.nivy.wallet.ui.theme.components.TabHeader
-import com.nivy.wallet.ui.theme.components.BudgetBattery
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.design.utils.clickableNoIndication
@@ -71,12 +71,12 @@ import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.wallet.ui.component.BudgetRow
+import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import androidx.compose.material3.MaterialTheme
 
 /**
@@ -259,9 +259,9 @@ internal fun BoxWithConstraintsScope.UI(
     )
 }
 
-// What belongs to the month: its buckets, or the way to set them up, then the budgets, with what was
-// spent in it. A budget's tap opens its page on this month. Another period has its range's sections,
-// without the budgets' cards.
+// What belongs to the month: its buckets, or the way to set them up, then the budgets' panel, with
+// what was spent in it. A budget's tap opens its page on this month. Another period has its range's
+// sections, without the budgets' panel.
 @Composable
 private fun MonthContent(
     state: BudgetScreenState,
@@ -304,37 +304,47 @@ private fun MonthContent(
 
         // A month's budgets only: over a range they're in its sections.
         val budgets = if (state.period != null && state.period.month == null) persistentListOf() else state.budgets
-        for (item in budgets) {
-            // Each budget its own, so that its bar keeps its length when a budget above it goes or the
-            // order changes, and doesn't glide from another's.
-            key(item.budget.id) {
-                Spacer(Modifier.height(24.dp))
+        if (budgets.isEmpty()) return@Column
+        // 24 dp under a panel above; right under the buckets' "From spending money", which heads it,
+        // or the month's bar, which keeps its own gap.
+        val panelAbove = range == null && split != null &&
+            (showsWhereItWent(split) || !(split.salary > 0 || split.fromIncome))
+        if (panelAbove) Spacer(Modifier.height(24.dp))
+        ChartPanel(title = stringResource(R.string.budgets), legend = {}) {
+            budgets.forEachIndexed { index, item ->
+                // Each budget its own, so that its bar keeps its length when a budget above it goes or
+                // the order changes, and doesn't glide from another's.
+                key(item.budget.id) {
+                    if (index > 0) Spacer(Modifier.height(16.dp))
 
-                BudgetItem(
-                    displayBudget = item,
-                    baseCurrency = state.baseCurrency,
-                    onEdit = {
-                        onEvent(
-                            BudgetScreenEvent.OnBudgetModalData(
-                                BudgetModalData(
-                                    budget = item.budget,
-                                    baseCurrency = state.baseCurrency,
-                                    categories = state.categories,
-                                    accounts = state.accounts.pickable(item.budget.accounts),
-                                    autoFocusKeyboard = false
+                    BudgetItem(
+                        displayBudget = item,
+                        baseCurrency = state.baseCurrency,
+                        onEdit = {
+                            onEvent(
+                                BudgetScreenEvent.OnBudgetModalData(
+                                    BudgetModalData(
+                                        budget = item.budget,
+                                        baseCurrency = state.baseCurrency,
+                                        categories = state.categories,
+                                        accounts = state.accounts.pickable(item.budget.accounts),
+                                        autoFocusKeyboard = false
+                                    )
                                 )
                             )
-                        )
-                    },
-                    onDelete = { onDelete(item.budget) },
-                ) {
-                    timeRange?.let { nav.navigateTo(budgetPage(item.budget, month, it)) }
+                        },
+                        onDelete = { onDelete(item.budget) },
+                    ) {
+                        timeRange?.let { nav.navigateTo(budgetPage(item.budget, month, it)) }
+                    }
                 }
             }
         }
     }
 }
 
+// A budget's row in the panel: its name and limit, its bar and its line, and its ⋮ at the end,
+// centered on the row, the rest lining up left of it. A tap elsewhere on the row opens its page.
 @Composable
 private fun BudgetItem(
     displayBudget: DisplayBudget,
@@ -351,56 +361,21 @@ private fun BudgetItem(
             },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 24.dp)
-        ) {
-            Text(
-                text = displayBudget.budget.name.value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = determineBudgetType(displayBudget.budget.categories.size),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = Gray,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        }
-
-        AmountCurrencyB1(
-            amount = displayBudget.budget.amount.value,
+        BudgetRow(
+            name = displayBudget.budget.name.value,
+            spent = displayBudget.spentAmount,
+            limit = displayBudget.budget.amount.value,
             currency = baseCurrency,
-            amountFontWeight = FontWeight.ExtraBold
+            modifier = Modifier.weight(1f),
         )
 
-        Spacer(Modifier.width(24.dp))
+        BudgetMenu(onEdit = onEdit, onDelete = onDelete)
     }
-
-    Spacer(Modifier.height(12.dp))
-
-    BudgetBattery(
-        modifier = Modifier.padding(horizontal = 16.dp),
-        currency = baseCurrency,
-        expenses = displayBudget.spentAmount,
-        budget = displayBudget.budget.amount.value,
-        backgroundNotFilled = MaterialTheme.colorScheme.surfaceVariant,
-        onClick = onClick,
-        trailing = { tint -> BudgetMenu(tint = tint, onEdit = onEdit, onDelete = onDelete) },
-    )
 }
 
-/** The budget's ⋮: Edit and Delete, in [tint], which reads on the bar under it. */
+/** The budget's ⋮, in the text's color, a 48 dp target: Edit and Delete. */
 @Composable
 private fun BudgetMenu(
-    tint: Color,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -408,12 +383,13 @@ private fun BudgetMenu(
     Box {
         NivyIcon(
             modifier = Modifier
+                .size(48.dp)
                 .clip(PillShape)
                 .clickable { expanded = true }
-                .padding(4.dp)
+                .padding(12.dp)
                 .testTag("budget_menu"),
             icon = R.drawable.ic_more_vertical,
-            tint = tint,
+            tint = MaterialTheme.colorScheme.onSurface,
             contentDescription = stringResource(R.string.more_options),
         )
 

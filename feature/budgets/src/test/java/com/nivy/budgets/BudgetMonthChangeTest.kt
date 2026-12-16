@@ -104,7 +104,7 @@ class BudgetMonthChangeTest {
         val bar = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
         val change = frames.indexOfFirst { !it.same(old, bar) }
         assertTrue("the bars change", change > 0)
-        val row = bar.first + BarPadding / 2
+        val row = (bar.first + bar.last) / 2
         val arriving = frames.after(change, 100).fillLength(row, page)
         val atRest = rest.fillLength(row, page)
         assertTrue(
@@ -225,9 +225,12 @@ class BudgetMonthChangeTest {
     private fun BufferedImage.ink(rows: IntRange, page: Int): Double =
         rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
 
-    // How long the fill of the bar that [row] crosses in its padding is, from where the bar starts.
+    // How long the fill of the bar that [row] crosses the middle of is, from where the bar starts in
+    // its panel: past the panel's edge, the first color that isn't the panel's.
     private fun BufferedImage.fillLength(row: Int, page: Int): Int {
-        val start = start(row, page)
+        val panelStart = start(row, page) + PanelEdge
+        val panel = getRGB(panelStart, row)
+        val start = (panelStart until width).first { x -> colorDistance(getRGB(x, row), panel) > Blending }
         val fill = getRGB(start + FillProbe, row)
         return (start + FillProbe until width).first { x -> colorDistance(getRGB(x, row), fill) > Blending } - start
     }
@@ -289,8 +292,8 @@ private val Nothing = November.copy(
     budgets = persistentListOf(),
 )
 
-// A bar's vertical padding, in px: 16 dp.
-private const val BarPadding = 56
+// How far past a panel's edge, in px, its color is sampled, clear of its blending.
+private const val PanelEdge = 14
 
 // How far into a bar its fill is sampled, past its rounded corner, in px; how far a color may be
 // from it to count as the fill, blended at its edge; and how far, in px, the slide may shift its

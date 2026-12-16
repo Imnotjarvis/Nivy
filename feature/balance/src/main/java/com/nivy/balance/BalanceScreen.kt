@@ -42,25 +42,20 @@ import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.wallet.ui.theme.components.NivyDividerLine
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
+import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
-import com.nivy.wallet.utils.horizontalSwipeListener
-import com.nivy.wallet.utils.rememberSwipeListenerState
 import kotlin.math.abs
 
 @Composable
@@ -103,7 +98,11 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         Spacer(Modifier.height(16.dp))
 
-        TopBar(
+        TopBar()
+
+        Spacer(Modifier.height(16.dp))
+
+        PeriodSelector(
             period = state.period,
             onPreviousMonth = { onEvent(BalanceEvent.OnPreviousMonth) },
             onNextMonth = { onEvent(BalanceEvent.OnNextMonth) },
@@ -112,7 +111,8 @@ internal fun BoxWithConstraintsScope.UI(
                     period = state.period
                 )
             },
-            onSelectPeriod = { onEvent(BalanceEvent.OnSetPeriod(it)) },
+            onThisMonth = backToThisMonth(state.period) { onEvent(BalanceEvent.OnSetPeriod(it)) },
+            modifier = Modifier.testTag("balance_month"),
         )
 
         Spacer(Modifier.height(24.dp))
@@ -140,15 +140,9 @@ internal fun BoxWithConstraintsScope.UI(
     }
 }
 
-// Close, and the month: a tap chooses another, a swipe goes to the next or the previous one.
+// Close, alone at the start, 24 dp from the edge: the month's bar is under it.
 @Composable
-private fun TopBar(
-    period: TimePeriod,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onShowChoosePeriodModal: () -> Unit,
-    onSelectPeriod: (TimePeriod) -> Unit,
-) {
+private fun TopBar() {
     val nav = navigation()
     Row(
         modifier = Modifier
@@ -157,29 +151,6 @@ private fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CloseButton { nav.back() }
-
-        Spacer(Modifier.weight(1f))
-
-        NivyOutlinedButton(
-            modifier = Modifier
-                .horizontalSwipeListener(
-                    sensitivity = 75,
-                    state = rememberSwipeListenerState(),
-                    onSwipeLeft = onNextMonth,
-                    onSwipeRight = onPreviousMonth,
-                )
-                .testTag("balance_month"),
-            iconStart = R.drawable.ic_calendar,
-            text = period.toDisplayShort(
-                startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                timeConverter = LocalTimeConverter.current,
-                timeProvider = LocalTimeProvider.current,
-                timeFormatter = LocalTimeFormatter.current,
-            ),
-            onClear = backToThisMonth(period, onSelectPeriod),
-            clearLabel = stringResource(R.string.month_this_month),
-            onClick = onShowChoosePeriodModal,
-        )
     }
 }
 

@@ -31,6 +31,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import com.nivy.wallet.NivyPreview
@@ -226,6 +227,26 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     }
 }
 
+// A section's title, and under it a grey line on what its choice means, at the dialog's edges.
+@Composable
+private fun SectionHeading(title: String, context: String) {
+    SectionTitle(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = title,
+    )
+
+    Spacer(Modifier.height(4.dp))
+
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = context,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Normal
+        )
+    )
+}
+
 @Composable
 private fun CategoriesRow(
     categories: List<Category>,
@@ -233,13 +254,13 @@ private fun CategoriesRow(
 
     onSetBudgetCategoryIds: (List<CategoryId>) -> Unit,
 ) {
-    Text(
-        modifier = Modifier.padding(start = 24.dp),
-        text = determineBudgetType(budgetCategoryIds.size),
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium
-        )
+    SectionHeading(
+        title = stringResource(R.string.categories),
+        context = if (budgetCategoryIds.isEmpty()) {
+            stringResource(R.string.budget_categories_none)
+        } else {
+            stringResource(R.string.budget_categories_picked, budgetCategoryIds.size)
+        },
     )
 
     Spacer(Modifier.height(16.dp))
@@ -271,17 +292,13 @@ private fun AccountsRow(
 
     onSetBudgetAccountIds: (List<AccountId>) -> Unit,
 ) {
-    Text(
-        modifier = Modifier.padding(start = 24.dp),
-        text = if (budgetAccountIds.isEmpty()) {
-            stringResource(R.string.budget_all_accounts)
+    SectionHeading(
+        title = stringResource(R.string.accounts),
+        context = if (budgetAccountIds.isEmpty()) {
+            stringResource(R.string.budget_accounts_none)
         } else {
-            stringResource(R.string.budget_selected_accounts, budgetAccountIds.size.toString())
+            stringResource(R.string.budget_accounts_picked, budgetAccountIds.size)
         },
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium
-        )
     )
 
     Spacer(Modifier.height(16.dp))

@@ -1,56 +1,45 @@
 package com.nivy.piechart
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nivy.wallet.LocalPeriodState
+import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineLarge
-import androidx.compose.foundation.text.TextAutoSize
-import com.nivy.wallet.utils.shortenAmount
-import com.nivy.wallet.utils.horizontalSwipeListener
-import com.nivy.wallet.utils.rememberSwipeListenerState
-import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.BalanceRowMini
 import com.nivy.wallet.ui.theme.components.CloseButton
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.wallet.backToThisMonth
-import androidx.compose.material3.MaterialTheme
+import com.nivy.wallet.utils.shortenAmount
 
+/**
+ * The pie chart's header, which stays as the page scrolls: the × 24 dp from the start, and, as the big
+ * total scrolls away ([percentExpanded] going from 1 to 0), the total it folds into, after a grey
+ * [label] that says what it is: "Expenses 1.23m EUR".
+ */
 @Composable
 internal fun Header(
-    period: com.nivy.wallet.data.model.TimePeriod,
     percentExpanded: Float,
-
+    label: String,
     currency: String,
     amount: Double,
-
-    onShowMonthModal: () -> Unit,
-    onSelectNextMonth: () -> Unit,
-    onSelectPreviousMonth: () -> Unit,
-    onSelectPeriod: (com.nivy.wallet.data.model.TimePeriod) -> Unit,
-
     onClose: () -> Unit,
-    showCloseButtonOnly: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -62,7 +51,7 @@ internal fun Header(
             .padding(top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(20.dp))
+        Spacer(Modifier.width(24.dp))
 
         CloseButton {
             onClose()
@@ -70,52 +59,33 @@ internal fun Header(
 
         Spacer(Modifier.width(12.dp))
 
-        // The amount takes the room the other items leave, so it never runs into the month
-        // selector.
         Box(
             modifier = Modifier.weight(1f),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (percentExpanded < 1f) {
-                FittingBalanceMini(
-                    modifier = Modifier.alpha(1f - percentExpanded),
-                    currency = currency,
-                    amount = amount,
-                )
+                Row(Modifier.alpha(1f - percentExpanded)) {
+                    // The label whole, as wide as it takes: the amount gets the room left.
+                    Text(
+                        text = label,
+                        modifier = Modifier.alignByBaseline(),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = MaterialTheme.typography.bodyLarge.copy(color = Gray, fontWeight = FontWeight.Normal),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FittingBalanceMini(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .alignByBaseline(),
+                        currency = currency,
+                        amount = amount,
+                    )
+                }
             }
         }
 
-        if (!showCloseButtonOnly) {
-            Spacer(Modifier.width(16.dp))
-
-            NivyOutlinedButton(
-                modifier = Modifier.horizontalSwipeListener(
-                    sensitivity = 75,
-                    state = rememberSwipeListenerState(),
-                    onSwipeLeft = {
-                        onSelectNextMonth()
-                    },
-                    onSwipeRight = {
-                        onSelectPreviousMonth()
-                    }
-                ),
-                iconStart = R.drawable.ic_calendar,
-                text = period.toDisplayShort(
-                    startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                    timeConverter = LocalTimeConverter.current,
-                    timeProvider = LocalTimeProvider.current,
-                    timeFormatter = LocalTimeFormatter.current,
-                    shortMonth = true,
-
-                    ),
-                onClear = backToThisMonth(period, onSelectPeriod),
-                clearLabel = stringResource(R.string.month_this_month),
-            ) {
-                onShowMonthModal()
-            }
-
-            Spacer(Modifier.width(20.dp))
-        }
+        Spacer(Modifier.width(24.dp))
     }
 }
 
@@ -150,7 +120,12 @@ private fun FittingBalanceMini(
         }
         val width = placeables.maxOf { it.width }.coerceAtMost(constraints.maxWidth)
         val height = placeables.maxOf { it.height }
-        layout(width, height) {
+        // Its text's baseline, so the label before it lines up with it.
+        val first = placeables.first()
+        val baseline = first[FirstBaseline].takeIf { it != AlignmentLine.Unspecified }
+        val lines = baseline?.let { mapOf<AlignmentLine, Int>(FirstBaseline to it + (height - first.height) / 2) }
+            .orEmpty()
+        layout(width, height, lines) {
             placeables.forEach { it.place(0, (height - it.height) / 2) }
         }
     }

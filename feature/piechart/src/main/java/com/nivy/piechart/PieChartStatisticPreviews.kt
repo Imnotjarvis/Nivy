@@ -223,10 +223,13 @@ private fun Preview_Income() {
     }
 }
 
-/** For screenshot testing: a budget's page, its two categories and its transactions of the month. */
+/**
+ * For screenshot testing: a budget's page, its two categories and its transactions of the month,
+ * 318.40 EUR spent of its [limit].
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun BudgetPageUiTest(isDark: Boolean) {
+fun BudgetPageUiTest(isDark: Boolean, limit: Double = 400.0) {
     val groceries = sampleCategory("Groceries", Green, "groceries")
     val eatingOut = sampleCategory("Eating out", Orange, "fooddrink")
     val card = Account(
@@ -270,7 +273,7 @@ fun BudgetPageUiTest(isDark: Boolean) {
                     budget = Budget(
                         id = BudgetId(UUID.randomUUID()),
                         name = NotBlankTrimmedString.unsafe("Food"),
-                        amount = PositiveDouble.unsafe(400.0),
+                        amount = PositiveDouble.unsafe(limit),
                         categories = listOf(groceries.id, eatingOut.id),
                         accounts = emptyList(),
                         orderNum = 0.0,

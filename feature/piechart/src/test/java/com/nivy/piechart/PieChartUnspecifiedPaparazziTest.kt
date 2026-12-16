@@ -20,7 +20,10 @@ import org.junit.runner.RunWith
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** The Unspecified slice selected, like a category's: the other slices fade, and its card comes first. */
+/**
+ * The Unspecified slice selected, like a category's: the other slices fade, its row comes first,
+ * chosen, and "Show all" is under the donut.
+ */
 @RunWith(TestParameterInjector::class)
 class PieChartUnspecifiedPaparazziTest(
     @TestParameter

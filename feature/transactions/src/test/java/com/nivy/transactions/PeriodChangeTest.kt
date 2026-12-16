@@ -11,6 +11,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
+import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.ui.testing.PxPerDp
@@ -32,6 +33,7 @@ import org.junit.Test
 import java.awt.image.BufferedImage
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.math.abs
 
@@ -42,7 +44,8 @@ import kotlin.math.abs
  * time goes: a later month comes in from the end, an earlier one from the start. An account's balance
  * stays as it is. The same month's content changes where it is. Content left from another month or
  * another page, which the state says isn't whole, is replaced at once, its rows too. Measured on
- * frames 20 ms apart, the state changing once the first frame is drawn.
+ * frames 20 ms apart, the state changing once the first frame is drawn, on a day none of the months
+ * is in, so that "This month" stays under the month's switcher.
  */
 class PeriodChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -264,9 +267,14 @@ class PeriodChangeTest {
     }
 
     // The rows of the month's switcher where its label is, found where [november]'s page and the
-    // same page under December's switcher differ.
-    private fun labelRows(november: PageState = PageSample.State): IntRange =
-        rowsChangedBy(november.copy(period = December, contentPeriod = December), from = november)
+    // same page under December's or October's switcher differ: between them, all the rows a month's
+    // name draws on, a round letter's top too.
+    private fun labelRows(november: PageState = PageSample.State): IntRange {
+        val rows = listOf(December, October).map { month ->
+            rowsChangedBy(november.copy(period = month, contentPeriod = month), from = november)
+        }
+        return IntRange(rows.minOf { it.first }, rows.maxOf { it.last })
+    }
 
     // The rows from the first to the last that differ between [from] and [state] drawn at rest.
     private fun rowsChangedBy(state: PageState, from: PageState = PageSample.State): IntRange {
@@ -303,7 +311,7 @@ class PeriodChangeTest {
 
     @Composable
     private fun Page(state: @Composable () -> PageState) {
-        NivyPreview(theme = Theme.LIGHT, timeProvider = PageSample.Today24) {
+        NivyPreview(theme = Theme.LIGHT, timeProvider = Elsewhen) {
             NivyMaterial3Preview {
                 page = MaterialTheme.colorScheme.surface.toArgb()
                 SamplePage(state())
@@ -346,6 +354,9 @@ class PeriodChangeTest {
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }
+
+// A day of 2024: none of the months the tests show is this month.
+private val Elsewhen = FixedTimeProvider(LocalDateTime.of(2024, 1, 24, 12, 0))
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50

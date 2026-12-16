@@ -99,11 +99,7 @@ internal fun ColumnScope.BucketsSections(
         BillsDuePanel(split, currency)
     }
     if (showsSpendingSection(split, budgets)) GroupTitle(stringResource(R.string.buckets_from_spending_money))
-    if (showsWhereItWent(split)) {
-        WhereItWentPanel(split, currency)
-        // 32 dp to the first budget, which keeps 24 above it.
-        Spacer(Modifier.height(8.dp))
-    }
+    if (showsWhereItWent(split)) WhereItWentPanel(split, currency)
 }
 
 /** Before a salary is set: what the buckets are, and the way to set them up. */

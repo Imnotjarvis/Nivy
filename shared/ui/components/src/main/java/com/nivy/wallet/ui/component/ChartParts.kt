@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
+import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
@@ -314,10 +317,12 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
 }
 
 /**
- * A row of a list in a panel: a [dot] of color or a short [lead], [leadWidth] wide, a [title] over
- * a [note] of up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share
- * or change. A title or a note too long ends in an ellipsis. With a note of several lines, or one
- * that wraps, the row lines up at its top.
+ * A row of a list in a panel: a [dot] of color, or a tick in its place where the row is [ticked], as
+ * a chosen one is, or a short [lead], [leadWidth] wide, a [title], in [titleColor], over a [note] of
+ * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
+ * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
+ * goes on onto more lines, as a name is never cut. With a note of several lines, or a note or a
+ * title that wraps, the row lines up at its top.
  */
 @Composable
 fun InfoRow(
@@ -329,16 +334,24 @@ fun InfoRow(
     lead: String? = null,
     leadWidth: Dp = 56.dp,
     dot: Color? = null,
+    ticked: Boolean = false,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     trailing: String? = null,
     trailingColor: Color = Gray,
+    wrapsTitle: Boolean = false,
 ) {
-    // Whether the note took a second line: set as the note is laid out, and read only as the row
-    // places what it holds, after the note, so that the row lines up at its top on the very frame
-    // the note wraps in.
+    // Whether the note, or the title, took a second line: set as it's laid out, and read only as the
+    // row places what it holds, after it, so that the row lines up at its top on the very frame the
+    // text wraps in.
     val wraps = remember { mutableStateOf(false) }
+    val titleWraps = remember { mutableStateOf(false) }
     val hasNote = note != null
-    val fromTop = remember(noteLines, hasNote) { { noteLines > 1 || (hasNote && wraps.value) } }
+    val fromTop = remember(noteLines, hasNote, wrapsTitle) {
+        {
+            noteLines > 1 || (hasNote && wraps.value) || (wrapsTitle && titleWraps.value)
+        }
+    }
     val alignment = remember(fromTop) {
         Alignment.Vertical { size, space ->
             (if (fromTop()) Alignment.Top else Alignment.CenterVertically).align(size, space)
@@ -348,14 +361,19 @@ fun InfoRow(
         modifier = modifier.padding(horizontal = 8.dp),
         verticalAlignment = alignment,
     ) {
-        if (dot != null) {
+        if (dot != null || ticked) {
+            val fill = dot?.takeUnless { ticked } ?: Color.Transparent
             Box(
-                Modifier
+                modifier = Modifier
                     // Beside the title's line, when the row lines up at its top.
                     .offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) }
                     .size(10.dp)
-                    .background(dot, MaterialTheme.shapes.extraSmall)
-            )
+                    .background(fill, MaterialTheme.shapes.extraSmall),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Its mark as wide as the dot, where the dot would be.
+                if (ticked) NivyIcon(R.drawable.ic_check, Modifier.requiredSize(24.dp), tint = titleColor)
+            }
             Spacer(Modifier.width(8.dp))
         }
         if (lead != null) {
@@ -369,12 +387,10 @@ fun InfoRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                ),
+                maxLines = if (wrapsTitle) Int.MAX_VALUE else 1,
+                overflow = if (wrapsTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium.copy(color = titleColor, fontWeight = FontWeight.Bold),
+                onTextLayout = { titleWraps.value = it.lineCount > 1 },
             )
             if (note != null) {
                 Text(

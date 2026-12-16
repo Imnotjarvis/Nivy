@@ -1,13 +1,13 @@
 package com.nivy.piechart
 
+import androidx.compose.ui.res.stringResource
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
+import com.nivy.ui.R
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,20 +20,17 @@ class PieChartHeaderPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
-    // Collapsed, with a total too wide to show whole: shortened, its number before its code.
+    // Collapsed, with a total too wide to show whole after its label: shortened, its number before
+    // its code, and the label whole.
     @Test
     fun `snapshot the collapsed header with a shortened total`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 Header(
-                    period = TimePeriod(month = Month.monthsList().first(), year = 2023),
                     percentExpanded = 0f,
+                    label = stringResource(R.string.expenses),
                     currency = "EUR",
-                    amount = 1_234_567.89,
-                    onShowMonthModal = {},
-                    onSelectNextMonth = {},
-                    onSelectPreviousMonth = {},
-                    onSelectPeriod = {},
+                    amount = 123_456_789.0,
                     onClose = {},
                 )
             }
