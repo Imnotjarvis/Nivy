@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import arrow.core.raise.either
+import com.nivy.base.model.LoanType
 import com.nivy.base.Toaster
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
@@ -122,6 +123,7 @@ class LoanDetailsViewModel @Inject constructor(
             is LoanRecordModalEvent.OnClickLoanRecord -> {
                 loanRecordModalData.value = LoanRecordModalData(
                     loanRecord = event.displayLoanRecord.loanRecord,
+                    loanType = loan.value?.type ?: LoanType.BORROW,
                     baseCurrency = event.displayLoanRecord.loanRecordCurrencyCode,
                     selectedAccount = event.displayLoanRecord.account,
                     createLoanRecordTransaction = event.displayLoanRecord.loanRecordTransaction,
@@ -201,17 +203,6 @@ class LoanDetailsViewModel @Inject constructor(
 
     private fun handleLoanDetailsScreenEvents(event: LoanDetailsScreenEvent) {
         when (event) {
-            LoanDetailsScreenEvent.OnAmountClick -> {
-                loanModalData.value = LoanModalData(
-                    loan = loan.value,
-                    baseCurrency = baseCurrency.value,
-                    autoFocusKeyboard = false,
-                    autoOpenAmountModal = true,
-                    selectedAccount = selectedLoanAccount.value,
-                    createLoanTransaction = createLoanTransaction.value
-                )
-            }
-
             LoanDetailsScreenEvent.OnEditLoanClick -> {
                 loanModalData.value = LoanModalData(
                     loan = loan.value,
@@ -225,6 +216,7 @@ class LoanDetailsViewModel @Inject constructor(
             LoanDetailsScreenEvent.OnAddRecord -> {
                 loanRecordModalData.value = LoanRecordModalData(
                     loanRecord = null,
+                    loanType = loan.value?.type ?: LoanType.BORROW,
                     baseCurrency = baseCurrency.value,
                     selectedAccount = selectedLoanAccount.value
                 )

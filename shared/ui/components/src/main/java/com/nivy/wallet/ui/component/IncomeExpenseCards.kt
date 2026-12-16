@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -190,6 +191,44 @@ fun InvestmentCards(
 
 private const val NoValue = "–"
 
+/** A tile of [TotalsTiles]: its [label], its [total] in [currency], and what it counts, [count]. */
+@Immutable
+data class TotalTile(
+    val label: String,
+    val total: Double,
+    val currency: String,
+    val count: String,
+)
+
+/**
+ * Tiles of totals, as Home's but with no glyph and no button, as the loans list has them: each
+ * one's label in grey, its total with its code in the text color, and what it counts in grey. They
+ * open nothing. With no [tiles] there are none.
+ */
+@Composable
+fun TotalsTiles(
+    tiles: List<TotalTile>,
+    tileColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    if (tiles.isEmpty()) return
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    TilesRow(modifier) {
+        tiles.forEach { tile ->
+            Tile(
+                label = tile.label,
+                figure = figureAndCode(tile.total.format(tile.currency), tile.currency),
+                figureColor = readableOn(tileColor),
+                detail = greyText(tile.count.keptWhole(), grey),
+                addButtonText = null,
+                tileColor = tileColor,
+                onClick = null,
+                onAddClick = {},
+            )
+        }
+    }
+}
+
 // Two tiles side by side, 16 dp from the screen's sides and 12 dp apart, as tall as each other:
 // their buttons line up. One alone takes the whole width, and so do two where either one's figure
 // is wider than half of it: they go one above the other, as a figure is never cut or made smaller.
@@ -264,6 +303,7 @@ private fun String.keptWhole(): String = replace(' ', '\u00A0')
  * the accent as every main action is, 8 dp in from the tile's sides and bottom. The text's colors
  * are worked out on [tileColor].
  * @param figuresModifier draws the figure and the detail, apart from the tile: named for them.
+ * @param onClick what a tap on the tile does; with none, the tile isn't tappable.
  */
 @Composable
 @Suppress("ParameterNaming", "ModifierNaming", "ComposeModifierNaming", "ModifierParameter")
@@ -276,7 +316,7 @@ private fun Tile(
     tileColor: Color,
     figuresModifier: Modifier = Modifier,
     @DrawableRes glyph: Int? = null,
-    onClick: () -> Unit = {},
+    onClick: (() -> Unit)? = {},
     onAddClick: () -> Unit,
 ) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -285,7 +325,7 @@ private fun Tile(
         modifier = Modifier
             .clip(MaterialTheme.shapes.extraLarge)
             .background(tileColor)
-            .clickable(onClick = onClick)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(top = 16.dp, bottom = if (addButtonText != null) 8.dp else 16.dp),
     ) {
         Row(

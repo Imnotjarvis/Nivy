@@ -1,7 +1,5 @@
 package com.nivy.wallet.ui.component.transaction
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,10 +34,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.onTint
-import com.nivy.design.system.colors.tintOver
 import com.nivy.design.system.colors.upcomingOrange
-import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
@@ -48,8 +43,6 @@ import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -348,89 +341,6 @@ private fun DueButtons(
     }
 }
 
-@Composable
-fun TypeAmountCurrency(
-    transactionType: TransactionType,
-    dueDate: LocalDateTime?,
-    currency: String,
-    amount: Double,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.testTag("type_amount_currency"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(24.dp))
-
-        val style = when (transactionType) {
-            TransactionType.INCOME -> {
-                AmountTypeStyle(
-                    icon = R.drawable.ic_income,
-                    color = incomeGreen(MaterialTheme.colorScheme.surfaceVariant)
-                )
-            }
-
-            TransactionType.EXPENSE -> {
-                when {
-                    dueDate != null && dueDate.isAfter(LocalTimeProvider.current.localNow()) -> {
-                        // Upcoming Expense
-                        AmountTypeStyle(
-                            icon = R.drawable.ic_expense,
-                            color = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant)
-                        )
-                    }
-
-                    dueDate != null && dueDate.isBefore(LocalTimeProvider.current.localDateNow().atStartOfDay()) -> {
-                        // Overdue Expense: a warning, red also in minimal colors.
-                        AmountTypeStyle(
-                            icon = R.drawable.ic_overdue,
-                            color = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
-                        )
-                    }
-
-                    else -> {
-                        // Normal Expense: money out, in the text's color, its icon on a neutral
-                        // gray; red means over or below zero.
-                        AmountTypeStyle(
-                            icon = R.drawable.ic_expense,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
-            TransactionType.TRANSFER -> {
-                // Transfer: money that only moves, in the text's color. The accent means
-                // action, choice and state, never money.
-                AmountTypeStyle(
-                    icon = R.drawable.ic_transfer,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        // The icon on a light tint of the amount's color, in the color itself, deepened until it reads.
-        val iconFill = style.color.tintOver(MaterialTheme.colorScheme.surfaceVariant)
-        NivyIcon(
-            modifier = Modifier
-                .background(iconFill, PillShape),
-            icon = style.icon,
-            tint = style.color.onTint(iconFill)
-        )
-
-        Spacer(Modifier.width(12.dp))
-
-        AmountCurrencyB1(
-            amount = amount,
-            currency = currency,
-            textColor = style.color,
-            prefix = amountPrefix(transactionType)
-        )
-
-        Spacer(Modifier.width(24.dp))
-    }
-}
-
 /**
  * The sign before a transaction's amount: "+" for income, "-" for expenses, none for transfers.
  * It tells them apart where color doesn't: money out is in the text's color, as a transfer is.
@@ -440,11 +350,6 @@ fun amountPrefix(type: TransactionType): String = when (type) {
     TransactionType.EXPENSE -> "-"
     TransactionType.TRANSFER -> ""
 }
-
-private data class AmountTypeStyle(
-    @DrawableRes val icon: Int,
-    val color: Color
-)
 
 // A full row's content is 12 dp from its neighbors' edges, and the panel's edges 16 dp from the
 // content of its first and last rows: the panel's edge is as far from its content as its sides.

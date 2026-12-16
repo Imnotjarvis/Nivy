@@ -9,8 +9,8 @@ import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 
-// The classic bar's tabs when they show their icons alone, in a file of their own: TabsBottomBar.kt
-// holds the bar, its tabs and its +.
+// The classic bar's tabs, their icons alone, in a file of their own: TabsBottomBar.kt holds the bar,
+// its tabs and its +.
 
 /**
  * The classic bar's [tabs], their icons alone, across its row, not by its weights, mirroring the +:

@@ -73,6 +73,8 @@ fun BoxScope.NivyModal(
     scrollState: ScrollState? = rememberScrollState(),
     shiftIfKeyboardShown: Boolean = true,
     includeActionsRowPadding: Boolean = true,
+    // A dialog that only waits has nothing to cancel, so it shows no close button.
+    closable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val rootView = LocalView.current
@@ -168,7 +170,7 @@ fun BoxScope.NivyModal(
             onClose = {
                 hideKeyboard(rootView)
                 dismiss()
-            },
+            }.takeIf { closable },
             secondaryActions = secondaryActions,
             primaryAction = primaryAction
         )
@@ -225,7 +227,8 @@ private fun ModalActionsRow(
 
     onHeightChanged: (Int) -> Unit,
 
-    onClose: () -> Unit,
+    // Null for a dialog that can't be closed: no close button then.
+    onClose: (() -> Unit)?,
     secondaryActions: (@Composable () -> Unit)? = null,
     primaryAction: @Composable () -> Unit
 ) {
@@ -259,10 +262,12 @@ private fun ModalActionsRow(
     ) {
         Spacer(Modifier.width(24.dp))
 
-        CloseButton(
-            modifier = Modifier.testTag("modal_close_button"),
-            onClick = onClose
-        )
+        if (onClose != null) {
+            CloseButton(
+                modifier = Modifier.testTag("modal_close_button"),
+                onClick = onClose
+            )
+        }
 
         secondaryActions?.invoke()
 

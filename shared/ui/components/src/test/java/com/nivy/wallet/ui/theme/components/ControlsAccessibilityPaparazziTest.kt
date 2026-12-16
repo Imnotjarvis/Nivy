@@ -70,6 +70,5 @@ class ControlsAccessibilityPaparazziTest {
             name = name,
             selected = selected,
             selectedColor = Nivy,
-            showName = false,
         ) {}
 }

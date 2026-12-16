@@ -22,7 +22,8 @@ class LoanScreenPaparazziTest(
         }
     }
 
-    // Its bar from edge to edge under a line, as the settings can choose.
+    // With the classic bar chosen in the settings: its bar, back and Add loan, stays as it is, as
+    // Planned payments' and Categories' do.
     @Test
     fun `snapshot loans with the classic bar`() {
         AppBottomBar.style = BottomBarStyle.CLASSIC

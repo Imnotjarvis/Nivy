@@ -37,7 +37,6 @@ class LoanDetailsHeaderPaparazziTest(
                 baseCurrency = "EUR",
                 progress = LoanProgress(total = 1_300.0, paid = 200.0, interestPaid = 50.0),
                 itemColor = loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface),
-                onAmountClick = {},
                 onEditLoan = {},
                 onDeleteLoan = {},
                 selectedLoanAccount = previewAccount("Bank", color = Palette.Green, currency = "EUR"),

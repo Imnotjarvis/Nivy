@@ -1,10 +1,7 @@
 package com.nivy.loans.loandetails
 
-import com.nivy.design.system.colors.tinted
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.headerTintOver
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,33 +9,37 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.MediumBlack
-import com.nivy.design.system.colors.MediumWhite
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.headerTintOver
 import com.nivy.design.system.colors.isDarkColor
+import com.nivy.design.system.colors.onTint
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.toComposeColor
-import com.nivy.design.system.colors.onTint
-import com.nivy.design.system.typography.numberBodyLarge
+import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.loans.LoanProgress
+import com.nivy.loans.loan.FigureAndWord
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
@@ -46,22 +47,26 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.humanReadableType
 import com.nivy.wallet.ui.component.ItemStatisticToolbar
-import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
+import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.ProgressBar
-import com.nivy.wallet.ui.theme.components.getCustomIconIdS
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
-import com.nivy.wallet.utils.formatDecimals
 
+/**
+ * A loan's page header, in a tint of the loan's color: the toolbar, the loan's icon, name, type and
+ * date, and what's left of it, with "left" after it. Under it, a panel in the page's color, as an
+ * account's tiles are on its header: what was paid back of the loan, with its bar, the interest paid,
+ * when there's some, and Add payment.
+ */
 @Composable
 internal fun Header(
     loan: Loan,
     baseCurrency: String,
     progress: LoanProgress,
     itemColor: Color,
-    onAmountClick: () -> Unit,
     onEditLoan: () -> Unit,
     onDeleteLoan: () -> Unit,
     selectedLoanAccount: Account? = null,
@@ -92,22 +97,21 @@ internal fun Header(
             onEditLoan()
         }
 
-        BalanceRow(
+        // What's left, as on the list; the amount itself is changed in Edit.
+        FigureAndWord(
             modifier = Modifier
                 .padding(start = 32.dp)
-                .testTag("loan_amount")
-                .clickableNoIndication(rememberInteractionSource()) {
-                    onAmountClick()
-                },
-            textColor = contrastColor,
+                .testTag("loan_amount"),
             currency = baseCurrency,
-            balance = progress.total,
+            figure = progress.left,
+            figureColor = contrastColor,
+            word = stringResource(R.string.loan_left),
+            wordColor = loan.color.value.toComposeColor().onTint(itemColor),
         )
 
         Spacer(Modifier.height(20.dp))
 
-        LoanInfoCard(
-            loan = loan,
+        PaidBackPanel(
             baseCurrency = baseCurrency,
             progress = progress,
             selectedLoanAccount = selectedLoanAccount,
@@ -175,7 +179,7 @@ private fun LoanItem(
                     },
                     style = MaterialTheme.typography.numberLabelMedium.copy(
                         color = contrastColor,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Normal
                     )
                 )
             }
@@ -183,62 +187,46 @@ private fun LoanItem(
     }
 }
 
-@Suppress("LongMethod")
+/**
+ * What was paid back of the loan, on a panel in the page's color, 16 dp from the screen's sides:
+ * "Paid back" in grey with the loan's account at the row's end, which opens its transactions; the
+ * amount; its bar; and its share of the loan in grey. Then, when some was paid, the interest the
+ * same way, with no bar; and the main action, Add payment.
+ */
 @Composable
-private fun LoanInfoCard(
-    loan: Loan,
+private fun PaidBackPanel(
     baseCurrency: String,
     progress: LoanProgress,
-    selectedLoanAccount: Account? = null,
+    selectedLoanAccount: Account?,
 
     onAddRecord: () -> Unit
 ) {
-    // A grey as dark as the page's tint, and on it the loan's account in a tint of the loan's color.
-    val darkPage = isDarkColor(loan.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface))
-    val backgroundColor = if (darkPage) MediumBlack.copy(alpha = 0.9f) else MediumWhite.copy(alpha = 0.9f)
-    val accountChip = loan.color.value.toComposeColor().tinted(if (darkPage) MediumBlack else MediumWhite)
-
-    val contrastColor = readableOn(backgroundColor)
+    val panel = MaterialTheme.colorScheme.surface
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val nav = navigation()
+    val total = amountAndCode(progress.total, baseCurrency)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .background(backgroundColor, MaterialTheme.shapes.extraLarge),
+            .padding(horizontal = 16.dp)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(panel)
+            .padding(top = 16.dp, bottom = 8.dp),
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                modifier = Modifier.padding(top = 8.dp, start = 24.dp),
-                text = stringResource(R.string.paid),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
+            PanelLabel(
+                modifier = Modifier.weight(1f),
+                text = stringResource(R.string.loan_paid_back_label),
             )
+
             if (selectedLoanAccount != null) {
-                NivyButton(
-                    modifier = Modifier.padding(end = 16.dp, top = 12.dp),
-                    backgroundColor = accountChip.fill,
-                    iconTint = accountChip.content,
-                    text = selectedLoanAccount.name.value,
-                    iconStart = getCustomIconIdS(
-                        iconName = selectedLoanAccount.icon?.id,
-                        defaultIcon = R.drawable.ic_custom_account_s
-                    ),
-                    textStyle = MaterialTheme.typography.labelMedium.copy(
-                        color = accountChip.content,
-                        fontWeight = FontWeight.ExtraBold
-                    ),
-                    padding = 8.dp,
-                    iconEdgePadding = 8.dp,
-                    // As much room after the text as before the icon's drawing.
-                    textEdgePadding = 14.dp
-                ) {
+                Spacer(Modifier.width(8.dp))
+
+                AccountChip(account = selectedLoanAccount) {
                     nav.navigateTo(
                         TransactionsScreen(
                             accountId = selectedLoanAccount.id.value,
@@ -249,138 +237,71 @@ private fun LoanInfoCard(
             }
         }
 
-        // Room under the account's pill, when there is one, before the amount below it.
-        Spacer(Modifier.height(if (selectedLoanAccount == null) 12.dp else 8.dp))
+        Spacer(Modifier.height(4.dp))
 
-        Text(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .testTag("amount_paid"),
-            text = "${progress.paid.format(baseCurrency)} / ${amountAndCode(progress.total, baseCurrency)}",
-            style = MaterialTheme.typography.numberTitleLarge.copy(
-                color = contrastColor,
-                fontWeight = FontWeight.ExtraBold
-            )
+        PanelFigure(
+            modifier = Modifier.testTag("amount_paid"),
+            amount = progress.paid,
+            currency = baseCurrency,
         )
+
         Spacer(Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // What's still owed in the text's color; the share paid, beside it, the quieter.
-            Text(
-                modifier = Modifier.testTag("percent_paid"),
-                text = "${progress.percentPaid.times(100).formatDecimals(2)}%",
-                style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = Gray,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                modifier = Modifier.testTag("left_to_pay"),
-                text = stringResource(
-                    R.string.left_to_pay,
-                    progress.left.format(baseCurrency),
-                    baseCurrency
-                ),
-                style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
         ProgressBar(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(24.dp)
-                .padding(horizontal = 24.dp),
-            notFilledColor = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.padding(horizontal = 16.dp),
+            notFilledColor = MaterialTheme.colorScheme.surfaceVariant,
             percent = progress.percentPaid
         )
 
-        if (progress.interestPaid != 0.0) {
-            HorizontalDivider(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-                    .fillMaxWidth(),
-                thickness = 1.dp,
-                color = contrastColor
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .testTag("percent_paid"),
+            text = stringResource(R.string.loan_share_of, percent(progress.percentPaid), total),
+            style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal)
+        )
+
+        if (progress.interestPaid > 0.0) {
+            Spacer(Modifier.height(24.dp))
+
+            PanelLabel(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                text = stringResource(R.string.loan_interest_paid_label),
             )
+
+            Spacer(Modifier.height(4.dp))
+
+            PanelFigure(
+                modifier = Modifier.testTag("interest_paid"),
+                amount = progress.interestPaid,
+                currency = baseCurrency,
+            )
+
+            Spacer(Modifier.height(4.dp))
 
             Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = stringResource(R.string.loan_interest),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The interest paid in the text's color; its share, beside it, the quieter.
-                Text(
-                    modifier = Modifier.testTag("loan_interest_percent_paid"),
-                    text = "${progress.interestPercentPaid.times(100).formatDecimals(2)}%",
-                    style = MaterialTheme.typography.numberBodyLarge.copy(
-                        color = Gray,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-
-                Spacer(Modifier.width(8.dp))
-
-                Text(
-                    modifier = Modifier.testTag("interest_paid"),
-                    text = stringResource(
-                        R.string.interest_paid,
-                        progress.interestPaid.format(baseCurrency),
-                        baseCurrency
-                    ),
-                    style = MaterialTheme.typography.numberBodyLarge.copy(
-                        color = contrastColor,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            ProgressBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(24.dp)
-                    .padding(horizontal = 24.dp),
-                notFilledColor = MaterialTheme.colorScheme.surface,
-                percent = progress.interestPercentPaid
+                    .padding(horizontal = 16.dp)
+                    .testTag("loan_interest_not_counted"),
+                // Interest isn't part of what was borrowed, so it adds nothing to what's paid back.
+                text = stringResource(R.string.loan_interest_not_counted),
+                style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal)
             )
         }
 
         Spacer(Modifier.height(24.dp))
 
+        // The loan's main action, in the accent as every main action is, 8 dp in from the panel's
+        // sides and bottom, as a tile's button is.
         NivyButton(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .align(Alignment.CenterHorizontally),
-            text = stringResource(R.string.add_record),
-            // The loan's main action, in the accent as every main action is.
+                .padding(horizontal = 8.dp),
+            text = stringResource(R.string.loan_add_payment),
             backgroundColor = Nivy,
+            shape = nestedShape(8.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = readableOn(Nivy),
                 fontWeight = FontWeight.Bold
@@ -389,7 +310,75 @@ private fun LoanInfoCard(
         ) {
             onAddRecord()
         }
+    }
+}
 
-        Spacer(Modifier.height(12.dp))
+// A small grey label over a figure, in regular weight, so the figure leads.
+@Composable
+private fun PanelLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier,
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Normal
+        )
+    )
+}
+
+// A figure with its code, as a tile's: the number bold, the code not, in the text's color.
+@Composable
+private fun PanelFigure(amount: Double, currency: String, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier.padding(horizontal = 16.dp),
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(amount.format(currency)) }
+            append(" $currency")
+        },
+        style = MaterialTheme.typography.numberTitleLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Normal
+        )
+    )
+}
+
+/**
+ * The loan's account as a plain pill, as a transaction row's account is, in the panels' neutral
+ * color, not the loan's: its icon and name. It opens the account's transactions.
+ */
+@Composable
+private fun AccountChip(account: Account, onClick: () -> Unit) {
+    val fill = MaterialTheme.colorScheme.surfaceVariant
+    val content = readableOn(fill)
+    Row(
+        modifier = Modifier
+            .clip(PillShape)
+            .background(fill, PillShape)
+            .clickable(onClick = onClick)
+            .testTag("loan_account"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Spacer(Modifier.width(8.dp))
+
+        ItemIconSDefaultIcon(
+            iconName = account.icon?.id,
+            defaultIcon = R.drawable.ic_custom_account_s,
+            tint = content
+        )
+
+        Spacer(Modifier.width(4.dp))
+
+        Text(
+            text = account.name.value,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = content,
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+
+        // As much room after the text as before the icon's drawing, which sits a few dp inside its
+        // box.
+        Spacer(Modifier.width(14.dp))
     }
 }

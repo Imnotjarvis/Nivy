@@ -83,7 +83,8 @@ import kotlin.math.sin
  * A grey picked has no hue: the ring shows no thumb, its hues at the grey's tone, and the slider
  * runs through the greys, light to dark, until a hue is touched. In minimal colors a ring of greys,
  * light at the top and dark at the bottom, and no tone. The code field takes a color as typed, its
- * six hex digits.
+ * six hex digits. Without [titled], the picker has no title of its own, as where it opens under a
+ * row that names it.
  */
 @Suppress("ParameterNaming")
 @Composable
@@ -92,14 +93,17 @@ fun ColumnScope.NivyColorPicker(
     icon: String?,
     @DrawableRes defaultIcon: Int,
     modifier: Modifier = Modifier,
+    titled: Boolean = true,
     onColorSelected: (Color) -> Unit,
 ) {
-    SectionTitle(
-        modifier = modifier.padding(horizontal = 24.dp),
-        text = stringResource(R.string.choose_color),
-    )
+    if (titled) {
+        SectionTitle(
+            modifier = modifier.padding(horizontal = 24.dp),
+            text = stringResource(R.string.choose_color),
+        )
 
-    Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp))
+    }
 
     val minimal = ColorMode.minimal
     // A grey's tone is its lightness, and the slider keeps it grey.

@@ -1,11 +1,20 @@
 package com.nivy.loans
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,24 +24,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.LoanType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
-import com.nivy.base.model.LoanType
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.wallet.ui.NivyColorPicker
+import com.nivy.design.system.colors.Palette
+import com.nivy.design.system.colors.asItemColor
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
+import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.utils.selectEndTextFieldValue
+import com.nivy.loans.loandetails.alsoAddText
+import com.nivy.ui.R
+import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.logic.model.CreateAccountData
+import com.nivy.wallet.domain.logic.model.CreateLoanData
+import com.nivy.wallet.ui.NivyColorPicker
 import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.DateTimeRow
+import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
+import com.nivy.wallet.ui.theme.components.SectionTitle
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ChooseIconModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
@@ -41,23 +66,14 @@ import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
-import com.nivy.wallet.utils.isNotNullOrBlank
-import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateLoanData
-import com.nivy.design.system.colors.Palette
-import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.IconNameRow
+import com.nivy.wallet.utils.isNotNullOrBlank
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
-import androidx.compose.material3.MaterialTheme
-import com.nivy.wallet.ui.theme.components.SegmentedTrack
 
 data class LoanModalData(
     val loan: Loan?,
@@ -122,6 +138,9 @@ fun BoxWithConstraintsScope.LoanModal(
         mutableStateOf(shown?.createLoanTransaction ?: false)
     }
 
+    // The color picker opens under the color's row; closed at first.
+    var colorOpen by remember(shown?.id) { mutableStateOf(false) }
+
     var accountChangeModal by remember { mutableStateOf(false) }
     var amountModalVisible by remember { mutableStateOf(false) }
     var chooseIconModalVisible by remember(shown?.id) {
@@ -180,27 +199,34 @@ fun BoxWithConstraintsScope.LoanModal(
 
         Spacer(Modifier.height(24.dp))
 
+        // The amount first, as a new loan starts at it.
+        ModalAmountSection(
+            label = stringResource(R.string.loan_amount),
+            currency = currencyCode,
+            amount = amount,
+            amountPaddingTop = 0.dp,
+            amountPaddingBottom = 0.dp,
+            divider = false,
+        ) {
+            amountModalVisible = true
+        }
+
+        Spacer(Modifier.height(24.dp))
+
         IconNameRow(
             hint = stringResource(R.string.loan_name),
             defaultIcon = R.drawable.ic_custom_loan_m,
             color = color,
             icon = icon,
 
-            autoFocusKeyboard = shown?.autoFocusKeyboard ?: true,
+            // Not while the amount pad opens on start.
+            autoFocusKeyboard = (shown?.autoFocusKeyboard ?: true) && shown?.autoOpenAmountModal != true,
 
             nameTextFieldValue = nameTextFieldValue,
             setNameTextFieldValue = { nameTextFieldValue = it },
             showChooseIconModal = {
                 chooseIconModalVisible = true
             }
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        DateTimeRow(
-            dateTime = dateTime,
-            onEditDate = onSetDate,
-            onEditTime = onSetTime
         )
 
         Spacer(Modifier.height(24.dp))
@@ -212,44 +238,9 @@ fun BoxWithConstraintsScope.LoanModal(
 
         Spacer(Modifier.height(24.dp))
 
-        NivyColorPicker(
-            selectedColor = color,
-            icon = icon,
-            defaultIcon = R.drawable.ic_custom_loan_m,
-            onColorSelected = { color = it }
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
+        SectionTitle(
             modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.note),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        ModalNameInput(
-            hint = stringResource(R.string.description_text_field_hint),
-            autoFocusKeyboard = false,
-            textFieldValue = noteTextFieldValue,
-            setTextFieldValue = {
-                noteTextFieldValue = it
-            }
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.associated_account),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
+            text = stringResource(if (type == LoanType.BORROW) R.string.loan_paid_into else R.string.loan_paid_from),
         )
 
         Spacer(Modifier.height(16.dp))
@@ -277,23 +268,49 @@ fun BoxWithConstraintsScope.LoanModal(
             modifier = Modifier
                 .padding(start = 16.dp)
                 .align(Alignment.Start),
-            text = stringResource(R.string.create_main_transaction),
+            text = alsoAddText(selectedAcc),
             checked = createLoanTrans
         ) {
             createLoanTrans = it
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(Modifier.height(24.dp))
 
-        ModalAmountSection(
-            label = stringResource(R.string.enter_loan_amount_uppercase),
-            currency = currencyCode,
-            amount = amount,
-            amountPaddingTop = 40.dp,
-            amountPaddingBottom = 40.dp,
-        ) {
-            amountModalVisible = true
-        }
+        DateTimeRow(
+            dateTime = dateTime,
+            onEditDate = onSetDate,
+            onEditTime = onSetTime
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        ColorRow(
+            color = color,
+            icon = icon,
+            open = colorOpen,
+            onOpen = { colorOpen = it },
+            onColorSelected = { color = it }
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        SectionTitle(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            text = stringResource(R.string.note),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        ModalNameInput(
+            hint = stringResource(R.string.description_text_field_hint),
+            autoFocusKeyboard = false,
+            textFieldValue = noteTextFieldValue,
+            setTextFieldValue = {
+                noteTextFieldValue = it
+            }
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
     }
 
     val amountModalId = remember(shown, amount) {
@@ -364,13 +381,9 @@ private fun ColumnScope.LoanTypePicker(
     type: LoanType,
     onTypeSelected: (LoanType) -> Unit
 ) {
-    Text(
+    SectionTitle(
         modifier = Modifier.padding(horizontal = 24.dp),
         text = stringResource(R.string.loan_type),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        )
     )
 
     Spacer(Modifier.height(16.dp))
@@ -381,6 +394,59 @@ private fun ColumnScope.LoanTypePicker(
         modifier = Modifier.padding(horizontal = 24.dp),
     ) {
         onTypeSelected(if (it == 0) LoanType.BORROW else LoanType.LEND)
+    }
+}
+
+/**
+ * The loan's color as one row: "Color" at the start and the color, as the loan shows it, at the end.
+ * A tap anywhere on the row opens the color picker in place under it, and another closes it.
+ */
+@Suppress("ParameterNaming")
+@Composable
+private fun ColumnScope.ColorRow(
+    color: Color,
+    icon: String?,
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    onColorSelected: (Color) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) { onOpen(!open) }
+            .padding(horizontal = 24.dp)
+            .testTag("loan_color_row"),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionTitle(
+            modifier = Modifier.weight(1f),
+            text = stringResource(R.string.loan_color),
+        )
+
+        Spacer(Modifier.width(16.dp))
+
+        // In minimal colors, the grey the loan shows as.
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .clip(PillShape)
+                .background(color.asItemColor())
+        )
+    }
+
+    AnimatedVisibility(visible = open, enter = openInPlace(), exit = closeInPlace()) {
+        Column {
+            Spacer(Modifier.height(16.dp))
+
+            NivyColorPicker(
+                selectedColor = color,
+                icon = icon,
+                defaultIcon = R.drawable.ic_custom_loan_m,
+                titled = false,
+                onColorSelected = onColorSelected
+            )
+        }
     }
 }
 

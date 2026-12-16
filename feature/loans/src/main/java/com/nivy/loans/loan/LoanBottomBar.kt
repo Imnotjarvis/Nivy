@@ -1,69 +1,42 @@
 package com.nivy.loans.loan
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
-import com.nivy.wallet.NivyPreview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.nivy.design.utils.navigationBarInset
+import com.nivy.design.utils.toDensityDp
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Blue
-import com.nivy.design.system.colors.Nivy
-import com.nivy.wallet.ui.theme.components.TabsBottomBar
-import com.nivy.wallet.ui.theme.components.BottomBarTab
-import com.nivy.wallet.ui.theme.components.BottomBarFab
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.theme.components.BackBottomBar
+import com.nivy.wallet.ui.theme.components.NivyButton
 
 @Composable
 internal fun BoxWithConstraintsScope.LoanBottomBar(
-    tab: LoanTab,
-    selectTab: (LoanTab) -> Unit,
+    onBack: () -> Unit,
+    bottomInset: Dp = navigationBarInset().toDensityDp(),
     onAdd: () -> Unit
 ) {
-    // The main screen's bar: the selected tab in the accent, the + at its end; the tabs named.
-    TabsBottomBar(
-        tabs = {
-            BottomBarTab(
-                icon = R.drawable.ic_custom_loan_s,
-                name = stringResource(R.string.pending),
-                selected = tab == LoanTab.PENDING,
-                selectedColor = Nivy
-            ) {
-                selectTab(LoanTab.PENDING)
-            }
-            BottomBarTab(
-                icon = R.drawable.ic_custom_loan_s,
-                name = stringResource(R.string.completed),
-                selected = tab == LoanTab.COMPLETED,
-                // A selected tab is a state, in the accent: green means money in.
-                selectedColor = Nivy
-            ) {
-                selectTab(LoanTab.COMPLETED)
-            }
-        },
-    )
-
-    BottomBarFab(backgroundColor = Nivy, contentDescription = stringResource(R.string.new_loan)) {
-        onAdd()
+    // A back arrow and the main action in the accent, as on Planned payments and Categories.
+    BackBottomBar(onBack = onBack, bottomInset = bottomInset) {
+        NivyButton(
+            text = stringResource(R.string.add_loan),
+            iconStart = R.drawable.ic_plus
+        ) {
+            onAdd()
+        }
     }
 }
 
 @Preview
 @Composable
-private fun PreviewTabularBottomBar() {
+private fun PreviewBottomBar() {
     NivyPreview {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Blue)
-        ) {
-        }
-
         LoanBottomBar(
-            tab = LoanTab.PENDING,
-            selectTab = {},
+            bottomInset = 16.dp,
+            onBack = {},
             onAdd = {}
         )
     }

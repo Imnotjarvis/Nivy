@@ -1,0 +1,111 @@
+package com.nivy.loans
+
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import com.nivy.base.model.Theme
+import com.nivy.loans.loan.LoanScreenState
+import com.nivy.loans.loan.LoansOneList
+import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.wallet.NivyPreview
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.util.Locale
+
+/**
+ * What the loans list offers for the loans it has: the reorder button only with two open loans or
+ * more, as only the open loans are put in order, however many are paid back; and a tile for each
+ * side with a loan open, none for a side with none. Read from the nodes laid out, by the button's
+ * tag and the tiles' labels.
+ */
+class LoansListTest {
+    private var root: RootForTest? = null
+    private var nodes: List<SemanticsNode> = emptyList()
+
+    @get:Rule
+    val paparazzi = measuringPaparazzi {
+        nodes = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
+    }
+
+    @Before
+    fun setup() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @Test
+    fun `two open loans can be put in order`() {
+        // when
+        list(LoanSamples.listState(open = listOf(LoanSamples.CarShown, LoanSamples.MumShown), paidBack = emptyList()))
+
+        // then
+        tags() shouldContain ReorderButton
+    }
+
+    @Test
+    fun `one open loan has no reorder button, however many are paid back`() {
+        // when
+        list(LoanSamples.listState(open = listOf(LoanSamples.CarShown)))
+
+        // then
+        tags() shouldNotContain ReorderButton
+    }
+
+    @Test
+    fun `with every loan paid back there's no reorder button`() {
+        // when
+        list(LoanSamples.listState(open = emptyList()))
+
+        // then
+        tags() shouldNotContain ReorderButton
+    }
+
+    @Test
+    fun `a side with a loan open has its tile, one with none has none`() {
+        // when: the car and Mum's money borrowed, nothing lent still open
+        list(LoanSamples.listState(open = listOf(LoanSamples.CarShown, LoanSamples.MumShown)))
+
+        // then
+        texts() shouldContain "You owe"
+        texts() shouldNotContain "You're owed"
+    }
+
+    @Test
+    fun `with loans open on both sides there are both tiles`() {
+        // when
+        list(LoanSamples.listState())
+
+        // then
+        texts() shouldContain "You owe"
+        texts() shouldContain "You're owed"
+    }
+
+    // The list with [state], its loans paid back folded, on the samples' stopped clock.
+    private fun list(state: LoanScreenState) {
+        paparazzi.snapshot {
+            NivyPreview(theme = Theme.LIGHT, timeProvider = LoanSamples.FixedTime) {
+                root = LocalView.current as RootForTest
+                LoansOneList(
+                    state = state,
+                    paidBackUnfolded = false,
+                    setPaidBackUnfolded = {},
+                    onOpen = {},
+                    onReorder = {},
+                )
+            }
+        }
+    }
+
+    private fun tags(): List<String> = nodes.mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+
+    private fun texts(): List<String> =
+        nodes.flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+}
+
+// The reorder button's tag.
+private const val ReorderButton = "reorder_button"

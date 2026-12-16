@@ -40,8 +40,6 @@ import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.domain.pure.account.startingAccount
-import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.getDefaultFIATCurrency
 import com.nivy.wallet.utils.ioThread
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -54,8 +52,6 @@ import java.time.LocalDateTime
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.abs
-
-private const val Percent = 100
 
 @Stable
 @HiltViewModel
@@ -82,13 +78,11 @@ class LoanViewModel @Inject constructor(
     private var loanModalData by mutableStateOf<LoanModalData?>(null)
     private var reorderModalVisible by mutableStateOf(false)
     private var dateTime by mutableStateOf<Instant>(timeProvider.utcNow())
-    private var selectedTab by mutableStateOf(LoanTab.PENDING)
 
     /** Contains all loans including both paidOff and pending*/
     private var allLoans: ImmutableList<DisplayLoan> = persistentListOf()
     private var defaultCurrencyCode = ""
-    private var totalOweAmount = 0.0
-    private var totalOwedAmount = 0.0
+    private var totals = OpenTotals()
 
     @Composable
     override fun uiState(): LoanScreenState {
@@ -97,20 +91,18 @@ class LoanViewModel @Inject constructor(
         }
 
         return LoanScreenState(
+            baseCurrency = defaultCurrencyCode,
             accounts = accounts,
             loanModalData = loanModalData,
             reorderModalVisible = reorderModalVisible,
-            totalOweAmount = totalText(totalOweAmount, defaultCurrencyCode),
-            totalOwedAmount = totalText(totalOwedAmount, defaultCurrencyCode),
+            totalOwe = totals.owe,
+            totalOwed = totals.owed,
+            oweCount = totals.oweCount,
+            owedCount = totals.owedCount,
             dateTime = dateTime,
-            selectedTab = selectedTab,
             completedLoans = completedLoans,
             pendingLoans = pendingLoans
         )
-    }
-
-    fun setTab(tab: LoanTab) {
-        selectedTab = tab
     }
 
     override fun onEvent(event: LoanScreenEvent) {
@@ -120,10 +112,14 @@ class LoanViewModel @Inject constructor(
             }
 
             is LoanScreenEvent.OnAddLoan -> {
+                // A new loan starts at its amount, as a new payment does: the pad opens, not the
+                // keyboard.
                 loanModalData = LoanModalData(
                     loan = null,
                     baseCurrency = baseCurrencyCode,
-                    selectedAccount = selectedAccount
+                    selectedAccount = selectedAccount,
+                    autoFocusKeyboard = false,
+                    autoOpenAmountModal = true,
                 )
             }
 
@@ -151,10 +147,6 @@ class LoanViewModel @Inject constructor(
             is LoanScreenEvent.OnChangeTime -> {
                 handleChangeTime()
             }
-
-            is LoanScreenEvent.OnTabChanged -> {
-                setTab(event.tab)
-            }
         }
     }
 
@@ -170,9 +162,7 @@ class LoanViewModel @Inject constructor(
 
             initialiseAccounts()
 
-            totalOweAmount = 0.0
-            totalOwedAmount = 0.0
-
+            var counted = OpenTotals()
             allLoans = ioThread {
                 // Every account, archived ones too: the picker's list leaves those out.
                 val allAccounts = accountRepository.findAll()
@@ -181,11 +171,10 @@ class LoanViewModel @Inject constructor(
                         val progress = loan.progress(loanRepository.findRecordsByLoanId(loan.id))
                         val currCode = findCurrencyCode(allAccounts, loan.account?.value)
 
-                        // The totals are shown in the base currency; each loan is in its account's.
-                        val remaining = inBaseCurrency(progress.left, currCode)
-                        when (loan.type) {
-                            LoanType.BORROW -> totalOweAmount += remaining
-                            LoanType.LEND -> totalOwedAmount += remaining
+                        // The totals count the loans still open, in the base currency; each loan
+                        // is in its account's.
+                        if (!progress.paidOff) {
+                            counted = counted.plus(loan.type, inBaseCurrency(progress.left, currCode))
                         }
 
                         DisplayLoan(
@@ -193,22 +182,16 @@ class LoanViewModel @Inject constructor(
                             loanTotalAmount = progress.total,
                             amountPaid = progress.paid,
                             currencyCode = currCode,
-                            formattedDisplayText = "${amountAndCode(progress.paid, currCode)} / " +
-                                "${amountAndCode(progress.total, currCode)} " +
-                                "(${progress.percentPaid.times(Percent).formatDecimals(2)}%)",
                             percentPaid = progress.percentPaid,
                             paidOff = progress.paidOff,
                         )
                     }.toImmutableList()
             }
+            totals = counted
             loadPendingLoans()
             loadCompletedLoans()
         }
     }
-
-    // A total for the header, or nothing when it's zero.
-    private fun totalText(total: Double, currCode: String): String =
-        if (total != 0.0) amountAndCode(total, currCode) else ""
 
     private suspend fun initialiseAccounts() {
         val accountsList = accountRepository.findAll().pickable().toImmutableList()
@@ -314,5 +297,22 @@ class LoanViewModel @Inject constructor(
         return accountId?.let {
             accounts.find { account -> account.id.value == it }?.asset?.code
         } ?: defaultCurrencyCode
+    }
+}
+
+/**
+ * What's left of the open loans, in the base currency: [owe] of the [oweCount] borrowed, [owed] of
+ * the [owedCount] lent.
+ */
+private data class OpenTotals(
+    val owe: Double = 0.0,
+    val owed: Double = 0.0,
+    val oweCount: Int = 0,
+    val owedCount: Int = 0,
+) {
+    // With a loan of [type] that has [left] still to pay back.
+    fun plus(type: LoanType, left: Double): OpenTotals = when (type) {
+        LoanType.BORROW -> copy(owe = owe + left, oweCount = oweCount + 1)
+        LoanType.LEND -> copy(owed = owed + left, owedCount = owedCount + 1)
     }
 }

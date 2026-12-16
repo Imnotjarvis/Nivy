@@ -28,12 +28,7 @@ data class LoanProgress(
     val paidOff: Boolean get() = total > 0 && left < PaidOffBelow
 
     /** [paid] as a share of [total], 1 when paid off; 0 while there's no total. */
-    val percentPaid: Double get() = shareOfTotal(paid)
-
-    /** [interestPaid] as a share of [total]; 0 while there's no total. */
-    val interestPercentPaid: Double get() = shareOfTotal(interestPaid)
-
-    private fun shareOfTotal(amount: Double): Double = if (total > 0) amount / total else 0.0
+    val percentPaid: Double get() = if (total > 0) paid / total else 0.0
 
     companion object {
         /** Before the loan is there. */

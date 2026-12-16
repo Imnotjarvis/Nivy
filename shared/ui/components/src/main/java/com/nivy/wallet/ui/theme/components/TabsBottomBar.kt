@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -49,7 +48,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.isSpecified
@@ -67,8 +65,8 @@ import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.MainTab
 
-// The bottom bar of the main screen and of Loans, in one place so the two look the same. The menu
-// the main screen's + opens over it is in BottomBarMenu.kt.
+// The main screen's bottom bar, its tabs and its + button. The menu the + opens over it is in
+// BottomBarMenu.kt.
 
 // How tall the bar is, above the phone's navigation bar. What it holds is 64 dp tall, as far from
 // its top as its bottom: the pill, and the classic bar's + button at its end.
@@ -78,10 +76,8 @@ private val FabInset = (BarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
 
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
-// one white. Its named tabs start this far in, and stop this far before the + button.
+// one white.
 internal val ClassicHairline = 1.dp
-private val ClassicTabsStart = 8.dp
-private val ClassicTabsGap = 8.dp
 
 // The pill's margin from each side of the screen. It's off the 4 dp grid on purpose: the pill is
 // centered and narrower than the panels, which keep 16 dp. In a window too narrow for it, it gives
@@ -114,7 +110,7 @@ internal const val MenuZIndex = 150f
  * The pill's margin from each side of a window [width] wide: 25 dp, or, in a window too narrow for
  * the main screen's four tabs to keep 48 dp beside the +'s slot at that, as split screen can make
  * it, as much as leaves them 48 dp, the two sides alike, but never under 8 dp. The pill, its + and
- * the add menu keep it, and so does Loans' pill, with two tabs.
+ * the add menu keep it.
  */
 internal fun pillSideMargin(width: Dp): Dp {
     val tabsAndPlus = PillMinTabWidth * MainTab.entries.size + PillFabSlot
@@ -126,13 +122,10 @@ internal fun pillSideMargin(width: Dp): Dp {
  * settings ([AppBottomBar]). Pill: one pill floating over the page, which shows around it as it
  * scrolls, centered, [pillSideMargin] from each side of the screen and 8 dp inside the bar; its
  * [tabs] share its width before its end, where [BottomBarFab] nests the + button. Classic: docked,
- * as wide as the screen and on down under the navigation bar, under a hairline, its tabs sharing its
- * row but for the room the + takes. Taps on the pill or the classic bar don't reach what's behind
- * them; beside the pill, they do. Either way the current tab shows by its color alone.
- *
- * [iconsOnly] is for tabs that show their icons alone, as the main screen's: on the classic bar,
- * they're spaced to mirror the + ([ClassicIconTabs]). Named ones, much wider, keep their room from
- * the bar's start.
+ * as wide as the screen and on down under the navigation bar, under a hairline, its tabs spaced
+ * across its row to mirror the + ([ClassicIconTabs]). Taps on the pill or the classic bar don't
+ * reach what's behind them; beside the pill, they do. Either way the current tab shows by its color
+ * alone.
  *
  * [hiddenFraction] slides the bar down, from 0, in its place, to 1, off the screen's bottom edge, as
  * [BottomBarScroll] hides it; taps follow it. It's read as the bar is drawn, so animating it doesn't
@@ -142,7 +135,6 @@ internal fun pillSideMargin(width: Dp): Dp {
 fun BoxWithConstraintsScope.TabsBottomBar(
     tabs: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
-    iconsOnly: Boolean = false,
     hiddenFraction: () -> Float = { 0f },
 ) {
     val style = AppBottomBar.style
@@ -158,7 +150,6 @@ fun BoxWithConstraintsScope.TabsBottomBar(
             .navigationBarsPadding(),
         style = style,
         pillMargin = pillSideMargin(maxWidth),
-        iconsOnly = iconsOnly,
         pillModifier = taps,
         tabs = tabs,
     )
@@ -166,15 +157,14 @@ fun BoxWithConstraintsScope.TabsBottomBar(
 
 // The bar's line (Classic) and its row of tabs, in the pill (Pill), [pillMargin] from each side,
 // [pillModifier] the pill's: along the bottom edge by [TabsBottomBar], or as a sample by
-// [BottomBarStylePreview]. On the classic bar, tabs with their icons alone ([iconsOnly]) take the
-// whole row, as [ClassicIconTabs] spaces them.
+// [BottomBarStylePreview]. On the classic bar, the tabs take the whole row, as [ClassicIconTabs]
+// spaces them.
 @Composable
 internal fun TabsBottomBarLayout(
     style: BottomBarStyle,
     pillMargin: Dp,
     modifier: Modifier = Modifier,
     pillModifier: Modifier = Modifier,
-    iconsOnly: Boolean = false,
     tabs: @Composable RowScope.() -> Unit,
 ) {
     val edge = MaterialTheme.colorScheme.surfaceVariant
@@ -188,14 +178,7 @@ internal fun TabsBottomBarLayout(
                 .then(pillModifier)
                 .padding(end = PillFabSlot)
 
-        BottomBarStyle.CLASSIC -> if (iconsOnly) {
-            Modifier
-        } else {
-            Modifier.padding(
-                start = ClassicTabsStart,
-                end = FabEndMargin + FabSize + ClassicTabsGap,
-            )
-        }
+        BottomBarStyle.CLASSIC -> Modifier
     }
 
     Column(modifier) {
@@ -204,7 +187,7 @@ internal fun TabsBottomBarLayout(
         }
         Row(
             modifier = Modifier.fillMaxWidth().height(BarHeight).then(tabModifier),
-            content = if (style == BottomBarStyle.CLASSIC && iconsOnly) {
+            content = if (style == BottomBarStyle.CLASSIC) {
                 { ClassicIconTabs(tabs) }
             } else {
                 tabs
@@ -243,7 +226,6 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
             style = style,
             pillMargin = pillMargin,
             modifier = Modifier.fillMaxWidth(),
-            iconsOnly = true,
         ) {
             MainBottomBarTabs(tab = MainTab.HOME)
         }
@@ -258,11 +240,10 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
 }
 
 /**
- * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], and its name beside it,
- * unless [showName] is false, when TalkBack still reads it. Selected, they take [selectedColor],
- * which alone shows the current tab: there's no mark or pill. Chosen, they fade to it as the page
- * changes, in 200 ms, and the icon pops; the tab left fades back. Without [onClick], as in a sample
- * of the bar, it can't be tapped and TalkBack skips it.
+ * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], which TalkBack reads by the
+ * tab's [name]. Selected, it takes [selectedColor], which alone shows the current tab: there's no
+ * mark or pill. Chosen, it fades to it as the page changes, in 200 ms, and pops; the tab left fades
+ * back. Without [onClick], as in a sample of the bar, it can't be tapped and TalkBack skips it.
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -271,7 +252,6 @@ fun RowScope.BottomBarTab(
     selected: Boolean,
     selectedColor: Color,
     modifier: Modifier = Modifier,
-    showName: Boolean = true,
     iconSize: Dp = Dp.Unspecified,
     onClick: (() -> Unit)?,
 ) {
@@ -293,30 +273,17 @@ fun RowScope.BottomBarTab(
             .then(interaction),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NivyIcon(
-                modifier = (if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier)
-                    // Read as it's drawn: the pop doesn't recompose the tab.
-                    .graphicsLayer {
-                        scaleX = pop.value
-                        scaleY = pop.value
-                    },
-                icon = icon,
-                tint = content,
-                contentDescription = name.takeIf { !showName && onClick != null },
-            )
-            if (showName) {
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = name,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = content,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
-        }
+        NivyIcon(
+            modifier = (if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier)
+                // Read as it's drawn: the pop doesn't recompose the tab.
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                },
+            icon = icon,
+            tint = content,
+            contentDescription = name.takeIf { onClick != null },
+        )
     }
 }
 

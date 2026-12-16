@@ -1,19 +1,16 @@
 package com.nivy.loans.loandetails
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,34 +18,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.LoanRecordType
+import com.nivy.base.model.LoanType
 import com.nivy.data.model.Account
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
-import com.nivy.design.utils.thenIf
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.ui.theme.components.AccountsRow
-import com.nivy.wallet.ui.theme.components.DateTimeRow
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
 import com.nivy.wallet.domain.logic.model.EditLoanRecordData
-import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
+import com.nivy.wallet.ui.theme.components.AccountsRow
+import com.nivy.wallet.ui.theme.components.DateTimeRow
 import com.nivy.wallet.ui.theme.components.NivyCheckboxWithText
-import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.SectionTitle
+import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalAmountSection
@@ -60,13 +53,17 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.utils.amountAndCode
 import java.time.Instant
 import java.util.UUID
-import com.nivy.design.system.shapes.PillShape
-import androidx.compose.material3.MaterialTheme
 
+/**
+ * The payment dialog's data: the [loanRecord] edited, or none for a new one, on a loan of
+ * [loanType], whose payments it names by it.
+ */
 data class LoanRecordModalData(
     val loanRecord: LoanRecord?,
+    val loanType: LoanType,
     val baseCurrency: String,
     val loanAccountCurrencyCode: String? = null,
     val selectedAccount: Account? = null,
@@ -175,13 +172,9 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             verticalAlignment = Alignment.CenterVertically
         ) {
             ModalTitle(
-                text = if (initialRecord != null) {
-                    stringResource(R.string.edit_record)
-                } else {
-                    stringResource(
-                        R.string.new_record
-                    )
-                }
+                text = stringResource(
+                    if (initialRecord != null) R.string.loan_edit_payment else R.string.loan_new_payment
+                )
             )
 
             if (initialRecord != null) {
@@ -197,33 +190,51 @@ fun BoxWithConstraintsScope.LoanRecordModal(
 
         Spacer(Modifier.height(24.dp))
 
-        ModalNameInput(
-            hint = stringResource(R.string.note),
-            autoFocusKeyboard = false,
-            textFieldValue = noteTextFieldValue,
-            setTextFieldValue = {
-                noteTextFieldValue = it
+        // The amount first, as a new payment starts at it.
+        ModalAmountSection(
+            label = stringResource(R.string.loan_amount),
+            currency = currencyCode,
+            amount = amount,
+            amountPaddingTop = 0.dp,
+            amountPaddingBottom = 0.dp,
+            divider = false,
+        ) {
+            amountModalVisible = true
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        val loanType = shown?.loanType ?: LoanType.BORROW
+        PaymentTypeTrack(
+            loanType = loanType,
+            recordType = loanRecordType,
+        ) {
+            if (it == LoanRecordType.INCREASE) loanInterest = false
+            loanRecordType = it
+        }
+
+        // Only what's paid back can be interest.
+        AnimatedVisibility(visible = loanRecordType == LoanRecordType.DECREASE) {
+            Column {
+                Spacer(Modifier.height(8.dp))
+
+                NivyCheckboxWithText(
+                    modifier = Modifier.padding(start = 16.dp),
+                    text = stringResource(R.string.loan_this_is_interest),
+                    checked = loanInterest
+                ) {
+                    loanInterest = it
+                }
             }
-        )
+        }
 
         Spacer(Modifier.height(24.dp))
 
-        val timeConverter = LocalTimeConverter.current
-        DateTimeRow(
-            dateTime = with(timeConverter) { dateTime.toLocalDateTime() },
-            onEditDate = onSetDate,
-            onEditTime = onSetTime,
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
+        SectionTitle(
             modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.associated_account),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
+            text = stringResource(
+                if (moneyLeaves(loanType, loanRecordType)) R.string.loan_paid_from else R.string.loan_paid_into
+            ),
         )
 
         Spacer(Modifier.height(16.dp))
@@ -250,23 +261,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             },
             childrenTestTag = "amount_modal_account"
         )
-        Spacer(Modifier.height(16.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.loan_record_type),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        LoanRecordTypeRow(selectedRecordType = loanRecordType, onLoanRecordTypeChanged = {
-            if (it == LoanRecordType.INCREASE) loanInterest = false
-            loanRecordType = it
-        })
 
         Spacer(Modifier.height(16.dp))
 
@@ -274,22 +268,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             modifier = Modifier
                 .padding(start = 16.dp)
                 .align(Alignment.Start),
-            text = stringResource(R.string.create_main_transaction),
+            text = alsoAddText(selectedAcc),
             checked = createLoanRecordTrans
         ) {
             createLoanRecordTrans = it
-        }
-
-        AnimatedVisibility(visible = loanRecordType == LoanRecordType.DECREASE) {
-            NivyCheckboxWithText(
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .align(Alignment.Start),
-                text = stringResource(R.string.mark_as_interest),
-                checked = loanInterest
-            ) {
-                loanInterest = it
-            }
         }
 
         if (reCalculateVisible) {
@@ -304,17 +286,27 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(Modifier.height(24.dp))
 
-        ModalAmountSection(
-            label = stringResource(R.string.enter_record_amount_uppercase),
-            currency = currencyCode,
-            amount = amount,
-            amountPaddingTop = 40.dp,
-            amountPaddingBottom = 40.dp,
-        ) {
-            amountModalVisible = true
-        }
+        val timeConverter = LocalTimeConverter.current
+        DateTimeRow(
+            dateTime = with(timeConverter) { dateTime.toLocalDateTime() },
+            onEditDate = onSetDate,
+            onEditTime = onSetTime,
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        ModalNameInput(
+            hint = stringResource(R.string.note),
+            autoFocusKeyboard = false,
+            textFieldValue = noteTextFieldValue,
+            setTextFieldValue = {
+                noteTextFieldValue = it
+            }
+        )
+
+        Spacer(Modifier.height(24.dp))
     }
 
     val amountModalId = remember(shown, amount) {
@@ -330,10 +322,10 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         amount = newAmount
     }
 
-    DeleteModal(
+    PaymentDeleteModal(
         visible = deleteModalVisible,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.record_deletion_warning, noteTextFieldValue.text),
+        record = initialRecord,
+        currency = shown?.baseCurrency ?: "",
         dismiss = { deleteModalVisible = false }
     ) {
         if (initialRecord != null) {
@@ -436,92 +428,70 @@ private fun save(
     dismiss()
 }
 
+/**
+ * What a payment does, as a switch of two: on a loan borrowed "Paid back" or "Borrowed more", on one
+ * lent "Got back" or "Lent more".
+ */
 @Composable
 @Suppress("ParameterNaming")
-private fun LoanRecordTypeRow(
-    selectedRecordType: LoanRecordType?,
+private fun PaymentTypeTrack(
+    loanType: LoanType,
+    recordType: LoanRecordType,
     modifier: Modifier = Modifier,
-    onLoanRecordTypeChanged: (LoanRecordType) -> Unit
+    onTypeChanged: (LoanRecordType) -> Unit
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+    val types = listOf(LoanRecordType.DECREASE, LoanRecordType.INCREASE)
+    SegmentedTrack(
+        labels = types.map { stringResource(recordTitle(loanType, it, interest = false)) },
+        selected = types.indexOf(recordType),
+        modifier = modifier.padding(horizontal = 24.dp),
     ) {
-        Spacer(Modifier.width(24.dp))
-        LoanRecordType(
-            modifier = Modifier,
-            loanRecordType = LoanRecordType.DECREASE,
-            selectedRecordType = selectedRecordType
-        ) {
-            onLoanRecordTypeChanged(it)
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        LoanRecordType(
-            modifier = Modifier,
-            loanRecordType = LoanRecordType.INCREASE,
-            selectedRecordType = selectedRecordType
-        ) {
-            onLoanRecordTypeChanged(it)
-        }
+        onTypeChanged(types[it])
     }
 }
 
-// As the account chips above it: the one chosen is filled with the accent and has a tick before its
-// icon, the tick, the icon and the name readable on it; the other is outlined in grey. As tall either
-// way: the tick is as big as the icon.
+/**
+ * Asks before a payment is deleted: "Delete the 200.00 EUR payment of Nov 7?", the [record]'s
+ * amount in its [currency] and its date.
+ */
 @Composable
-private fun LoanRecordType(
-    loanRecordType: LoanRecordType,
-    selectedRecordType: LoanRecordType?,
-    modifier: Modifier = Modifier,
-    onClick: (LoanRecordType) -> Unit
+internal fun BoxWithConstraintsScope.PaymentDeleteModal(
+    visible: Boolean,
+    record: LoanRecord?,
+    currency: String,
+    dismiss: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    val (text, iconDrawable) =
-        if (loanRecordType == LoanRecordType.INCREASE) {
-            stringResource(id = R.string.increase_loan) to R.drawable.ic_donate_plus
-        } else {
-            stringResource(id = R.string.decrease_loan) to R.drawable.ic_donate_minus
-        }
-    val selected = selectedRecordType == loanRecordType
-    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-    val rFull = PillShape
-    Row(
-        modifier = modifier
-            .clip(PillShape)
-            .thenIf(!selected) {
-                border(1.dp, Gray, rFull)
-            }
-            .thenIf(selected) {
-                background(Nivy, rFull)
-            }
-            .clickable(onClick = { onClick(loanRecordType) }),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(if (selected) 4.dp else 12.dp))
-
-        if (selected) {
-            NivyIcon(icon = R.drawable.ic_check, tint = content)
-        }
-
-        ItemIconSDefaultIcon(
-            defaultIcon = iconDrawable,
-            iconName = null,
-            tint = content
-        )
-
-        Spacer(Modifier.width(4.dp))
-
-        Text(
-            modifier = Modifier.padding(vertical = 12.dp),
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = content,
-                fontWeight = FontWeight.ExtraBold
+    val timeFormatter = LocalTimeFormatter.current
+    DeleteModal(
+        visible = visible,
+        title = stringResource(R.string.confirm_deletion),
+        description = if (record != null) {
+            // The amount and the date each kept on one line.
+            stringResource(
+                R.string.loan_delete_payment,
+                amountAndCode(record.amount.value, currency).replace(' ', '\u00A0'),
+                with(timeFormatter) {
+                    record.dateTime.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+                }.replace(' ', '\u00A0')
             )
-        )
-        Spacer(Modifier.width(24.dp))
-    }
+        } else {
+            ""
+        },
+        dismiss = dismiss,
+        onDelete = onDelete,
+    )
 }
+
+/**
+ * The checkbox's words for also adding a loan's or a payment's money to the [account]'s
+ * transactions: "Also add it to Bank's transactions", or, before one is picked, to the account's.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun alsoAddText(account: Account?): String =
+    account?.let { stringResource(R.string.loan_also_add_to_account, it.name.value) }
+        ?: stringResource(R.string.loan_also_add_to_the_account)
 
 @Preview
 @Composable
@@ -530,6 +500,7 @@ private fun Preview() {
         LoanRecordModal(
             modal = LoanRecordModalData(
                 loanRecord = null,
+                loanType = LoanType.BORROW,
                 baseCurrency = "BGN"
             ),
             onCreate = {},

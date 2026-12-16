@@ -28,7 +28,6 @@ fun RowScope.MainBottomBarTabs(
             name = stringResource(mainTab.label),
             selected = tab == mainTab,
             selectedColor = mainTab.bottomBarColor,
-            showName = false,
             iconSize = mainTab.iconSize,
             onClick = selectTab?.let { { it(mainTab) } },
         )

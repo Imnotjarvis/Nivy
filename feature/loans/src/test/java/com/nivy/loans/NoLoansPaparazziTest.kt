@@ -3,7 +3,6 @@ package com.nivy.loans
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
-import com.nivy.loans.loan.LoanTab
 import com.nivy.loans.loan.UI
 import com.nivy.loans.loan.sampleLoanScreenState
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -26,8 +25,10 @@ class NoLoansPaparazziTest(
                 state = sampleLoanScreenState().copy(
                     pendingLoans = persistentListOf(),
                     completedLoans = persistentListOf(),
-                    totalOweAmount = "",
-                    totalOwedAmount = "",
+                    totalOwe = 0.0,
+                    totalOwed = 0.0,
+                    oweCount = 0,
+                    owedCount = 0,
                 ),
             )
         }
@@ -39,21 +40,20 @@ class NoLoansPaparazziTest(
             UI(
                 state = sampleLoanScreenState().copy(
                     pendingLoans = persistentListOf(),
-                    totalOweAmount = "",
-                    totalOwedAmount = "",
+                    totalOwe = 0.0,
+                    totalOwed = 0.0,
+                    oweCount = 0,
+                    owedCount = 0,
                 ),
             )
         }
     }
 
     @Test
-    fun `snapshot no completed loans`() = snapshot(theme) {
+    fun `snapshot none paid back yet`() = snapshot(theme) {
         NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
             UI(
-                state = sampleLoanScreenState().copy(
-                    selectedTab = LoanTab.COMPLETED,
-                    completedLoans = persistentListOf(),
-                ),
+                state = sampleLoanScreenState().copy(completedLoans = persistentListOf()),
             )
         }
     }
