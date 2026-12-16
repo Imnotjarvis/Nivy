@@ -131,8 +131,15 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's
   sides and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and
   Overdue are a panel each, their header, which folds them, the first piece and Overdue's Skip all
-  the next. A date is 24 dp under the panel before it, and its panel 12 dp under it. Compact rows
-  make panels the same way.
+  the next. The header's totals are on one line, a dot between them, or, where they don't fit, the
+  income under the expenses. A date is 24 dp under the panel before it, and its panel 12 dp under
+  it. Compact rows make panels the same way.
+- **Planned payments:** the plans' list is made as Upcoming is: One-time payments, then Recurring
+  payments, a panel each, its folding header the first piece. A plan's row is laid out as a
+  transaction's: its title and signed amount, then, in its editor's words, a line for when it
+  falls, in orange ("Every month from Dec 1", "Planned for Dec 12"), and, for one that ends, a grey
+  one ("Ends Nov 30, 2027"); then its chips. A plan whose account is gone says "Deleted account" on
+  its chip, and its row opens nothing.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which
   say which way the money went. A compact row leaves out its account line on that account's page.
@@ -152,7 +159,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
 - **Section titles:** a section of a sheet or a panel, like the account sheet's "Account type" or
   the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
-  text's color, at the edge of what it heads, with no line beside it.
+  text's color, at the edge of what it heads, with no line beside it. Sections stand apart by room
+  alone, never a line between them.
+- **Dates to pick:** in a dialog, a date is on one line, in `titleLarge` and regular weight, its
+  weekday short ("Tue, Nov 30, 2027"); today, tomorrow and yesterday are named, with the date in
+  grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
+  calendar opens the picker, as a tap on the date does.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue. Never in an account's or category's color,

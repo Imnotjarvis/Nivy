@@ -187,13 +187,11 @@ private fun RowAmount(transaction: Transaction) {
         transaction.time.takeUnless { transaction.settled }?.toLocalDateTime()
     }
     Column(horizontalAlignment = Alignment.End) {
-        Text(
-            text = amountPrefix(type) + amountAndCode(value.amount.value, value.asset.code),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = amountColor(type, dueDate),
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End
-            )
+        SignedAmount(
+            type = type,
+            amount = value.amount.value,
+            currency = value.asset.code,
+            color = amountColor(type, dueDate)
         )
         if (transaction is Transfer && transaction.toValue.asset.code != value.asset.code) {
             Text(
@@ -206,6 +204,30 @@ private fun RowAmount(transaction: Transaction) {
             )
         }
     }
+}
+
+/**
+ * An amount as a row shows it at the end of its title's first line, a transaction's or a planned
+ * payment's: the sign of its [type] ([amountPrefix]), then the amount with its currency's code
+ * ("-750.00 EUR"), in [color].
+ */
+@Composable
+fun SignedAmount(
+    type: TransactionType,
+    amount: Double,
+    currency: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        modifier = modifier,
+        text = amountPrefix(type) + amountAndCode(amount, currency),
+        style = MaterialTheme.typography.numberBodyLarge.copy(
+            color = color,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.End
+        )
+    )
 }
 
 /**

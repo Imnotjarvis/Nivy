@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -104,12 +105,13 @@ fun SectionDivider(
 }
 
 /**
- * A due section's header, the first piece of the section's panel: its [title] in [titleColor], as
- * read on the panel, its totals under it, and at the end the fold's arrow, turned up while it's
- * [expanded]. The whole row folds and unfolds the section; folded, it's the panel alone.
+ * The header of a section that folds, as Upcoming, Overdue and the planned payments' sections do:
+ * the first piece of the section's panel, its [title] in [titleColor], as read on the panel, its
+ * totals under it, and at the end the fold's arrow, turned up while it's [expanded]. The whole row
+ * folds and unfolds the section; folded, it's the panel alone.
  */
 @Composable
-internal fun DueSectionHeader(
+fun DueSectionHeader(
     expanded: Boolean,
     title: String,
     titleColor: Color,
@@ -165,7 +167,11 @@ internal fun DueSectionHeader(
     }
 }
 
-// The section's totals, its income green on [background], what the line is drawn on.
+/*
+ * The section's totals, its income green on [background], what the line is drawn on: on one line,
+ * a dot between them, or, where the two don't fit side by side, the income under the expenses and
+ * no dot, so neither amount is cut.
+ */
 @Composable
 private fun SectionDividerIncomeExpenseRow(
     income: Double,
@@ -173,57 +179,81 @@ private fun SectionDividerIncomeExpenseRow(
     baseCurrency: String,
     background: Color
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (expenses > 0) {
-            Text(
-                modifier = Modifier.testTag("upcoming_expense"),
-                text = amountAndCode(expenses, baseCurrency),
-                style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
+    Layout(
+        content = {
+            if (expenses > 0) {
+                SectionTotal(
+                    amount = amountAndCode(expenses, baseCurrency),
+                    amountColor = MaterialTheme.colorScheme.onSurface,
+                    label = stringResource(R.string.expenses_lowercase),
+                    tag = "upcoming_expense"
                 )
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.expenses_lowercase),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-        }
-
-        if (income > 0 && expenses > 0) {
-            Spacer(Modifier.width(8.dp))
-
-            NivyDividerDot()
-
-            Spacer(Modifier.width(8.dp))
-        }
-
-        if (income > 0) {
-            Text(
-                modifier = Modifier.testTag("upcoming_income"),
-                text = amountAndCode(income, baseCurrency),
-                style = MaterialTheme.typography.numberLabelMedium.copy(
+            }
+            if (income > 0 && expenses > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(8.dp))
+                    NivyDividerDot()
+                    Spacer(Modifier.width(8.dp))
+                }
+            }
+            if (income > 0) {
+                SectionTotal(
+                    amount = amountAndCode(income, baseCurrency),
                     // Readable on light pages; the text color in minimal colors.
-                    color = incomeGreen(background).shown(),
-                    fontWeight = FontWeight.ExtraBold
+                    amountColor = incomeGreen(background).shown(),
+                    label = stringResource(R.string.income_lowercase),
+                    tag = "upcoming_income"
                 )
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = stringResource(R.string.income_lowercase),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Normal
-                )
-            )
+            }
+        }
+    ) { measurables, constraints ->
+        val parts = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val lineWidth = parts.sumOf { it.width }
+        if (parts.size < 3 || lineWidth <= constraints.maxWidth) {
+            val height = parts.maxOfOrNull { it.height } ?: 0
+            layout(minOf(lineWidth, constraints.maxWidth), height) {
+                var x = 0
+                parts.forEach {
+                    it.placeRelative(x, (height - it.height) / 2)
+                    x += it.width
+                }
+            }
+        } else {
+            val (expensesTotal, _, incomeTotal) = parts
+            val incomeTop = expensesTotal.height + TotalsApart.roundToPx()
+            layout(maxOf(expensesTotal.width, incomeTotal.width), incomeTop + incomeTotal.height) {
+                expensesTotal.placeRelative(0, 0)
+                incomeTotal.placeRelative(0, incomeTop)
+            }
         }
     }
 }
+
+// One of a section's totals: the [amount] in [amountColor], then what it is.
+@Composable
+private fun SectionTotal(amount: String, amountColor: Color, label: String, tag: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            modifier = Modifier.testTag(tag),
+            text = amount,
+            style = MaterialTheme.typography.numberLabelMedium.copy(
+                color = amountColor,
+                fontWeight = FontWeight.ExtraBold
+            )
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Normal
+            )
+        )
+    }
+}
+
+// Between the expenses and the income when one goes under the other: lines of one note.
+private val TotalsApart = 4.dp
 
 @Preview
 @Composable

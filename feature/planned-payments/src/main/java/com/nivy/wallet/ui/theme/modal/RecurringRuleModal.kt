@@ -42,9 +42,9 @@ import com.nivy.wallet.utils.formatLocal
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.ui.theme.components.CircleButton
 import com.nivy.wallet.ui.theme.components.IntervalPickerRow
-import com.nivy.wallet.ui.theme.components.NivyCircleButton
-import com.nivy.wallet.ui.theme.components.NivyDividerLine
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -133,7 +133,7 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
             hideKeyboard(rootView)
         }
 
-        ModalTitle(text = stringResource(R.string.plan_for))
+        ModalTitle(text = stringResource(R.string.schedule))
 
         Spacer(Modifier.height(16.dp))
 
@@ -224,7 +224,9 @@ private fun OneTime(
     date: LocalDateTime,
     onDatePicked: (LocalDateTime) -> Unit
 ) {
-    Spacer(Modifier.height(44.dp))
+    Spacer(Modifier.height(SectionsApart))
+
+    SectionLabel(text = stringResource(R.string.planned_for))
 
     DateRow(dateTime = date) {
         onDatePicked(it)
@@ -247,43 +249,17 @@ private fun MultipleTimes(
     endDate: LocalDateTime?,
     onSetEndDate: (LocalDateTime?) -> Unit,
 ) {
-    Spacer(Modifier.height(40.dp))
+    Spacer(Modifier.height(SectionsApart))
 
-    Text(
-        modifier = Modifier
-            .padding(start = 24.dp),
-        text = stringResource(R.string.starts_on),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
-
-    Spacer(Modifier.height(12.dp))
+    SectionLabel(text = stringResource(R.string.starts_on))
 
     DateRow(dateTime = startDate) {
         onSetStartDate(it)
     }
 
-    Spacer(Modifier.height(32.dp))
+    Spacer(Modifier.height(SectionsApart))
 
-    NivyDividerLine(
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
-
-    Spacer(Modifier.height(32.dp))
-
-    Text(
-        modifier = Modifier
-            .padding(start = 24.dp),
-        text = stringResource(R.string.repeats_every_text),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
-
-    Spacer(Modifier.height(16.dp))
+    SectionLabel(text = stringResource(R.string.repeats_every_text))
 
     // Scroll the input into view once the keyboard has opened.
     val keyboardShown = isKeyboardVisible()
@@ -301,25 +277,9 @@ private fun MultipleTimes(
         onSetIntervalType = onSetIntervalType
     )
 
-    Spacer(Modifier.height(32.dp))
+    Spacer(Modifier.height(SectionsApart))
 
-    NivyDividerLine(
-        modifier = Modifier.padding(horizontal = 24.dp)
-    )
-
-    Spacer(Modifier.height(32.dp))
-
-    Text(
-        modifier = Modifier
-            .padding(start = 24.dp),
-        text = stringResource(R.string.ends),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
-
-    Spacer(Modifier.height(16.dp))
+    SectionLabel(text = stringResource(R.string.ends))
 
     // A new end falls a year after the start, to be moved from there.
     TwoChoices(
@@ -340,6 +300,22 @@ private fun MultipleTimes(
     Spacer(Modifier.height(48.dp))
 }
 
+// A section's title, at the dialog's edge and 12 dp over what it titles.
+@Composable
+private fun SectionLabel(text: String) {
+    SectionTitle(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = text,
+    )
+
+    Spacer(Modifier.height(12.dp))
+}
+
+/**
+ * A date to pick: the weekday short, then the date in the user's format, "Tue, Dec 1"; today,
+ * tomorrow or yesterday as that word, with the date under it in grey. At the row's end, the button
+ * that opens the date picker, as a tap on the date does.
+ */
 @Composable
 @Suppress("ParameterNaming")
 private fun DateRow(
@@ -357,7 +333,8 @@ private fun DateRow(
 
         val context = LocalContext.current
 
-        // The date takes the room the button leaves: a long one, as a later year's, wraps beside it.
+        // The date takes the room the button leaves: on a phone too narrow for one line, it wraps
+        // after the weekday, never cut.
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -367,15 +344,15 @@ private fun DateRow(
         ) {
             val date = dateTime.toLocalDate()
             val closeDay = date.closeDay()
-            // The full weekday name, then the date in the format the user chose, which stays on
+            // The short weekday name, then the date in the format the user chose, which stays on
             // one line when the two don't fit on one.
-            val weekdayAndDate = date.formatLocal("EEEE") + ", " + with(LocalTimeFormatter.current) {
+            val weekdayAndDate = date.formatLocal("EEE") + ", " + with(LocalTimeFormatter.current) {
                 dateTime.format(TimeFormatter.Style.DateOnly(includeWeekDay = false)).replace(' ', '\u00A0')
             }
 
             Text(
                 text = closeDay ?: weekdayAndDate,
-                style = MaterialTheme.typography.headlineMedium.copy(
+                style = MaterialTheme.typography.titleLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Normal
                 )
@@ -396,14 +373,12 @@ private fun DateRow(
 
         Spacer(Modifier.width(24.dp))
 
-        NivyCircleButton(
+        // The neutral round button, as the editor's close button is.
+        CircleButton(
             modifier = Modifier
                 .size(48.dp)
                 .testTag("recurring_modal_pick_date"),
-            backgroundPadding = 4.dp,
             icon = R.drawable.ic_calendar,
-            backgroundColor = MaterialTheme.colorScheme.onSurface,
-            tint = MaterialTheme.colorScheme.surface
         ) {
             (context as RootScreen).pickDateAtNoon(dateTime.toLocalDate(), onDatePicked)
         }
@@ -411,6 +386,9 @@ private fun DateRow(
         Spacer(Modifier.width(24.dp))
     }
 }
+
+// Between the dialog's sections, which stand apart by room alone, with no line between them.
+private val SectionsApart = 32.dp
 
 private fun RootScreen.pickDateAtNoon(
     initialDate: LocalDate,
