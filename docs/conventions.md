@@ -140,6 +140,20 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   falls, in orange ("Every month from Dec 1", "Planned for Dec 12"), and, for one that ends, a grey
   one ("Ends Nov 30, 2027"); then its chips. A plan whose account is gone says "Deleted account" on
   its chip, and its row opens nothing.
+- **Loans:** the list has Categories' bottom bar: back, and "+ Add loan". Under its title, "You
+  owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
+  in the base currency, each counting its loans; a side with none open is left out. Each open loan
+  is a card, as an account is, saying what's left ("1,100.00 EUR left"), with "X of Y paid back" in
+  grey under its bar. The loans paid back come last, in a panel that folds, a row each. The reorder
+  button orders the open loans, and shows only with two or more. A loan's page has what's left as
+  its figure, then a panel with what's been paid back and its share of the total, the interest paid
+  ("Not counted as paid back"), and Add payment, the main action. Its payments are rows: what
+  happened in words ("Paid back", "Borrowed more"), a grey line each for the date, the account and
+  the note, and the amount in the text's color, with "Counts as" under one in another currency. The
+  dialogs start with the amount; the account is "Paid into" or "Paid from", as the money goes, with
+  "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
+  color is a row that opens the picker. A delete names what it deletes, and a wait has no close
+  button.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which
   say which way the money went. A compact row leaves out its account line on that account's page.
@@ -210,8 +224,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   caption or a one-sentence hint.
 - **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line
   each on what goes there and how to add it, naming the button as it looks ("the + button", "the
-  buttons above"), never one that isn't on screen. A list that's empty only for now, as a tab
-  with its items on the other, says so ("No completed loans"), never that there are none.
+  buttons above"), never one that isn't on screen. A list that's empty only for now says so, as
+  Loans does with every loan paid back ("All paid back"), never that there are none.
 
 ### Text in panels
 

@@ -13,12 +13,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 
 /**
  * A list with nothing in it yet: a grey icon, a title in the text's color, and a grey line on what
- * would be there or how to add it.
+ * would be there or how to add it, with [spaceBelow] under it: less where more of the page follows.
  */
 @Composable
 fun EmptyState(
@@ -26,6 +27,7 @@ fun EmptyState(
     title: String,
     text: String,
     modifier: Modifier = Modifier,
+    spaceBelow: Dp = 96.dp,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -60,6 +62,6 @@ fun EmptyState(
             )
         )
 
-        Spacer(Modifier.height(96.dp))
+        Spacer(Modifier.height(spaceBelow))
     }
 }

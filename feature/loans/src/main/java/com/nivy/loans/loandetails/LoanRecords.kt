@@ -1,325 +1,270 @@
 package com.nivy.loans.loandetails
 
-import com.nivy.design.system.colors.tinted
-import androidx.compose.foundation.background
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nivy.base.model.TransactionType
-import com.nivy.base.model.processByType
+import com.nivy.base.model.LoanRecordType
+import com.nivy.base.model.LoanType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
-import com.nivy.data.model.LoanRecord
-import com.nivy.base.model.LoanType
-import com.nivy.wallet.ui.component.transaction.TypeAmountCurrency
-import com.nivy.wallet.utils.format
+import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.loans.loan.data.DisplayLoanRecord
-import com.nivy.navigation.TransactionsScreen
-import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.design.system.colors.Gray
-import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.components.getCustomIconIdS
-import com.nivy.design.system.colors.toComposeColor
-import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.typography.numberLabelMedium
+import com.nivy.wallet.humanReadableType
+import com.nivy.wallet.ui.component.GroupTitle
+import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.utils.amountAndCode
 
-fun LazyListScope.loanRecords(
+/**
+ * The loan's payments under "Payments", as rows of one panel, newest first, and the loan's start
+ * as its last row. With none yet, a grey note over the start says what to add.
+ * @param loanAccount the loan's own account, which the start's money went into or came from.
+ */
+internal fun LazyListScope.loanRecords(
     loan: Loan,
-    displayLoanRecords: List<DisplayLoanRecord> = emptyList(),
+    displayLoanRecords: List<DisplayLoanRecord>,
+    loanCurrency: String,
+    loanAccount: Account?,
     onClick: (DisplayLoanRecord) -> Unit
 ) {
-    items(items = displayLoanRecords, key = { it.loanRecord.id.value }) { displayLoanRecord ->
-        LoanRecordItem(
-            loan = loan,
-            loanRecord = displayLoanRecord.loanRecord,
-            baseCurrency = displayLoanRecord.loanRecordCurrencyCode,
-            account = displayLoanRecord.account,
-            loanBaseCurrency = displayLoanRecord.loanCurrencyCode
-        ) {
-            onClick(displayLoanRecord)
-        }
+    item(key = "payments_title") {
+        GroupTitle(text = stringResource(R.string.loan_payments))
+    }
 
-        Spacer(modifier = Modifier.height(16.dp))
+    if (displayLoanRecords.isEmpty()) {
+        item(key = "no_payments") {
+            Text(
+                modifier = Modifier
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 16.dp),
+                text = stringResource(
+                    if (loan.type == LoanType.BORROW) {
+                        R.string.loan_no_payments_borrowed
+                    } else {
+                        R.string.loan_no_payments_lent
+                    }
+                ),
+                style = greyLine()
+            )
+        }
+    }
+
+    itemsIndexed(items = displayLoanRecords, key = { _, item -> item.loanRecord.id.value }) { index, record ->
+        LoanRecordRow(
+            loan = loan,
+            record = record,
+            piece = PanelPiece(first = index == 0, last = false),
+        ) {
+            onClick(record)
+        }
+    }
+
+    item(key = "start") {
+        StartRow(
+            loan = loan,
+            currency = loanCurrency,
+            account = loanAccount,
+            piece = PanelPiece(first = displayLoanRecords.isEmpty(), last = true),
+        )
     }
 }
 
+/**
+ * A payment as a row of the panel, laid out as a transaction's: what it did, by the loan's type and
+ * its own, with its amount at the end, in the text's color and with no sign, the money having gone
+ * the way the title says; an amount in another currency has what it counts as in the loan's under
+ * it. Then grey lines: its date, the account the money came from or went into, and its note. The
+ * row opens the payment.
+ */
 @Composable
-private fun LoanRecordItem(
+private fun LoanRecordRow(
     loan: Loan,
-    loanRecord: LoanRecord,
-    baseCurrency: String,
-    loanBaseCurrency: String = "",
-    account: Account? = null,
+    record: DisplayLoanRecord,
+    piece: PanelPiece,
     onClick: () -> Unit
 ) {
-    val nav = navigation()
-    Column(
+    val loanRecord = record.loanRecord
+    val converted = loanRecord.convertedAmount?.value
+        ?.takeIf { record.loanRecordCurrencyCode != record.loanCurrencyCode }
+    PanelRow(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-            .clickable {
-                onClick()
-            }
-            .testTag("loan_record_item")
-    ) {
-        if (account != null || loanRecord.interest) {
-            Row(Modifier.padding(16.dp)) {
-                if (account != null) {
-                    NivyButton(
-                        backgroundColor = MaterialTheme.colorScheme.surface,
-                        iconTint = MaterialTheme.colorScheme.onSurface,
-                        text = account.name.value,
-                        iconStart = getCustomIconIdS(
-                            iconName = account.icon?.id,
-                            defaultIcon = R.drawable.ic_custom_account_s
-                        ),
-                        textStyle = MaterialTheme.typography.labelMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        padding = 8.dp,
-                        iconEdgePadding = 8.dp,
-                        // As much room after the text as before the icon's drawing.
-                        textEdgePadding = 14.dp
-                    ) {
-                        nav.navigateTo(
-                            TransactionsScreen(
-                                accountId = account.id.value,
-                                categoryId = null
-                            )
-                        )
-                    }
-                }
-
-                if (loanRecord.interest) {
-                    // Spacer(modifier = Modifier.width(8.dp))
-
-                    // A light tint of the loan's color, the text and icon in a deeper shade of it.
-                    val tinted = loan.color.value.toComposeColor().tinted(MaterialTheme.colorScheme.surfaceVariant)
-                    val textIconColor = tinted.content
-
-                    NivyButton(
-                        modifier = Modifier.padding(start = 8.dp),
-                        backgroundColor = tinted.fill,
-                        iconTint = textIconColor,
-                        text = stringResource(R.string.interest),
-                        iconStart = getCustomIconIdS(
-                            iconName = "currency",
-                            defaultIcon = R.drawable.ic_currency
-                        ),
-                        textStyle = MaterialTheme.typography.labelMedium.copy(
-                            color = textIconColor,
-                            fontWeight = FontWeight.ExtraBold
-                        ),
-                        padding = 8.dp,
-                        iconEdgePadding = 8.dp,
-                        // As much room after the text as before the icon's drawing.
-                        textEdgePadding = 14.dp
-                    ) {
-                        // do Nothing
-                    }
-                }
-            }
-        } else {
-            Spacer(Modifier.height(20.dp))
-        }
-
-        val timeFormatter = LocalTimeFormatter.current
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = with(timeFormatter) {
-                loanRecord.dateTime.formatLocal(
-                    TimeFormatter.Style.DateAndTime(includeWeekDay = true)
-                )
-            },
-            style = MaterialTheme.typography.numberLabelMedium.copy(
-                color = Gray,
-                fontWeight = FontWeight.Bold
+            .clickable(onClick = onClick)
+            .testTag("loan_record_item"),
+        piece = piece,
+        title = stringResource(recordTitle(loan.type, loanRecord.type, loanRecord.interest)),
+        amount = amountAndCode(loanRecord.amount.value, record.loanRecordCurrencyCode),
+        convertedAmount = converted?.let {
+            stringResource(R.string.loan_counts_as, amountAndCode(it, record.loanCurrencyCode))
+        },
+        date = with(LocalTimeFormatter.current) {
+            loanRecord.dateTime.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = true))
+        },
+        account = record.account?.let {
+            stringResource(
+                if (moneyLeaves(loan.type, loanRecord.type)) R.string.loan_from_account else R.string.loan_into_account,
+                it.name.value
             )
-        )
-
-        loanRecord.note?.let { note ->
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                text = note.value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-        }
-
-        if (loanRecord.note == null) {
-            Spacer(Modifier.height(16.dp))
-        }
-        val transactionType = when (loan.type) {
-            LoanType.LEND -> {
-                loanRecord.type.processByType(
-                    increaseAction = { TransactionType.EXPENSE },
-                    decreaseAction = { TransactionType.INCOME }
-                )
-            }
-
-            LoanType.BORROW -> {
-                loanRecord.type.processByType(
-                    increaseAction = { TransactionType.INCOME },
-                    decreaseAction = { TransactionType.EXPENSE }
-                )
-            }
-        }
-        TypeAmountCurrency(
-            transactionType = transactionType,
-            dueDate = null,
-            currency = baseCurrency,
-            amount = loanRecord.amount.value
-        )
-
-        loanRecord.convertedAmount?.let { convertedAmount ->
-            Text(
-                modifier = Modifier.padding(start = 68.dp),
-                text = convertedAmount.value.format(baseCurrency) + " $loanBaseCurrency",
-                style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = Gray,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-    }
+        },
+        note = loanRecord.note?.value,
+    )
 }
 
+/**
+ * The loan's start as the panel's last row, laid out as a payment's: "Borrowed" or "Lent", the
+ * loan's amount, its date, the account the money went into or came from, and its note. It opens
+ * nothing: the loan is changed in Edit.
+ */
 @Composable
-internal fun InitialRecordItem(
+private fun StartRow(
     loan: Loan,
-    amount: Double,
-    baseCurrency: String,
+    currency: String,
+    account: Account?,
+    piece: PanelPiece,
+) {
+    PanelRow(
+        modifier = Modifier.testTag("loan_start"),
+        piece = piece,
+        title = loan.humanReadableType(),
+        amount = amountAndCode(loan.amount.value, currency),
+        convertedAmount = null,
+        date = loan.dateTime?.let {
+            with(LocalTimeFormatter.current) { it.format(TimeFormatter.Style.DateOnly(includeWeekDay = true)) }
+        },
+        account = account?.let {
+            stringResource(
+                if (loan.type == LoanType.BORROW) R.string.loan_into_account else R.string.loan_from_account,
+                it.name.value
+            )
+        },
+        note = loan.note?.value,
+    )
+}
+
+// A row of the payments' panel: [title] and [amount] on its first line, [convertedAmount] in grey
+// under the amount, and a grey line each for its [date], its [account] and its [note].
+@Composable
+@Suppress("LongParameterList")
+private fun PanelRow(
+    piece: PanelPiece,
+    title: String,
+    amount: String,
+    convertedAmount: String?,
+    date: String?,
+    account: String?,
+    note: String?,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
+            .then(modifier)
             .padding(horizontal = 16.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-            .testTag("loan_record_item")
+            .padding(
+                top = if (piece.first) PanelEdge else RowEdge,
+                bottom = if (piece.last) PanelEdge else RowEdge
+            )
     ) {
-        NivyButton(
-            modifier = Modifier.padding(16.dp),
-            backgroundColor = MaterialTheme.colorScheme.surface,
-            text = stringResource(id = R.string.initial_loan_record),
-            iconTint = MaterialTheme.colorScheme.onSurface,
-            iconStart = getCustomIconIdS(
-                iconName = loan.icon?.id,
-                defaultIcon = R.drawable.ic_custom_loan_s
-            ),
-            textStyle = MaterialTheme.typography.labelMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            ),
-            padding = 8.dp,
-            iconEdgePadding = 8.dp,
-            // As much room after the text as before the icon's drawing.
-            textEdgePadding = 14.dp,
-        ) {}
-
-        val timeFormatter = LocalTimeFormatter.current
-
-        loan.dateTime?.let { dateTime ->
+        Row(verticalAlignment = Alignment.Top) {
             Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = with(timeFormatter) {
-                    dateTime.format(
-                        TimeFormatter.Style.DateAndTime(includeWeekDay = true)
-                    )
-                },
-                style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = Gray,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        }
-
-        loan.note?.let { note ->
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                text = note.value,
-                style = MaterialTheme.typography.titleLarge.copy(
+                modifier = Modifier.weight(1f),
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.Bold
+                ),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Spacer(Modifier.width(12.dp))
+
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = amount,
+                    style = MaterialTheme.typography.numberBodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.End
+                    )
                 )
+
+                if (convertedAmount != null) {
+                    Text(
+                        text = convertedAmount,
+                        style = greyLine().copy(textAlign = TextAlign.End)
+                    )
+                }
+            }
+        }
+
+        listOfNotNull(date, account).forEach {
+            Spacer(Modifier.height(4.dp))
+            Text(text = it, style = greyLine())
+        }
+
+        if (note != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = note,
+                style = greyLine(),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
-
-        if (loan.note == null) {
-            Spacer(Modifier.height(16.dp))
-        }
-
-        TypeAmountCurrency(
-            transactionType = if (loan.type == LoanType.LEND) TransactionType.EXPENSE else TransactionType.INCOME,
-            dueDate = null,
-            currency = baseCurrency,
-            amount = amount
-        )
-        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
-internal fun NoLoanRecordsEmptyState() {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(32.dp))
+@ReadOnlyComposable
+private fun greyLine(): TextStyle = MaterialTheme.typography.labelMedium.copy(
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight = FontWeight.Normal
+)
 
-        NivyIcon(
-            icon = R.drawable.ic_notransactions,
-            tint = Gray
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            text = stringResource(R.string.no_records),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.no_records_for_the_loan),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center
-            )
-        )
-    }
+/**
+ * What a payment did, by the loan's [loanType] and its own [recordType]: on a loan borrowed, a
+ * decrease is "Paid back" and an increase "Borrowed more"; on one lent, "Got back" and "Lent more".
+ * Interest is "Interest".
+ */
+@StringRes
+internal fun recordTitle(loanType: LoanType, recordType: LoanRecordType, interest: Boolean): Int = when {
+    interest -> R.string.interest
+    loanType == LoanType.BORROW && recordType == LoanRecordType.DECREASE -> R.string.loan_record_paid_back
+    loanType == LoanType.BORROW -> R.string.loan_record_borrowed_more
+    recordType == LoanRecordType.DECREASE -> R.string.loan_record_got_back
+    else -> R.string.loan_record_lent_more
 }
+
+/**
+ * Whether the money of a payment of [recordType] on a loan of [loanType] left the account, "From
+ * Bank": paying back what was borrowed, and lending more; otherwise it came in, "Into Bank".
+ */
+internal fun moneyLeaves(loanType: LoanType, recordType: LoanRecordType): Boolean =
+    (loanType == LoanType.BORROW) == (recordType == LoanRecordType.DECREASE)
+
+// A row's room over and under it: 16 dp at the panel's ends, 12 dp between rows.
+private val PanelEdge = 16.dp
+private val RowEdge = 12.dp

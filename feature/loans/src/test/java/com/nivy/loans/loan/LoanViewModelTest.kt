@@ -25,7 +25,6 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.ui.testing.runTest
-import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -101,7 +100,8 @@ class LoanViewModelTest {
     fun `a loan on an archived account is shown in its account's currency, and totalled converted`() {
         viewModel.runTest {
             pendingLoans.single().currencyCode shouldBe "USD"
-            totalOweAmount shouldBe "${50.0.format("EUR")} EUR"
+            totalOwe shouldBe 50.0
+            baseCurrency shouldBe "EUR"
         }
     }
 
@@ -120,6 +120,38 @@ class LoanViewModelTest {
     }
 
     @Test
+    fun `the tiles count what's left of the open loans, borrowed and lent, in the base currency`() {
+        // given the car's 100 USD, 50 EUR, borrowed; 300 EUR borrowed and 100 paid back; 500 EUR lent
+        // and 200 got back; and 200 EUR lent and all got back, no longer open
+        val mum = euros("Mum", 300.0, LoanType.BORROW, paidBack = 100.0)
+        val laptop = euros("Laptop", 500.0, LoanType.LEND, paidBack = 200.0)
+        val deposit = euros("Deposit", 200.0, LoanType.LEND, paidBack = 200.0)
+        loans = listOf(loan, mum, laptop, deposit)
+
+        viewModel.runTest {
+            totalOwe shouldBe 250.0
+            oweCount shouldBe 2
+            totalOwed shouldBe 300.0
+            owedCount shouldBe 1
+            baseCurrency shouldBe "EUR"
+        }
+    }
+
+    @Test
+    fun `a side with no loan open counts none, so it has no tile`() {
+        // given the car borrowed, and 200 EUR lent and all got back
+        val deposit = euros("Deposit", 200.0, LoanType.LEND, paidBack = 200.0)
+        loans = listOf(loan, deposit)
+
+        viewModel.runTest {
+            totalOwe shouldBe 50.0
+            oweCount shouldBe 1
+            totalOwed shouldBe 0.0
+            owedCount shouldBe 0
+        }
+    }
+
+    @Test
     fun `a new loan starts on the first account when the last one used is archived`() {
         // given
         lastSelectedAccount = oldDollars
@@ -127,6 +159,19 @@ class LoanViewModelTest {
         viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan)) {
             loanModalData?.selectedAccount shouldBe bank
         }
+    }
+
+    // A loan of [amount] from the bank, in euros, with one payment of [paidBack].
+    private fun euros(name: String, amount: Double, type: LoanType, paidBack: Double): Loan {
+        val euros = loan.copy(
+            id = LoanId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe(name),
+            amount = PositiveDouble.unsafe(amount),
+            type = type,
+            account = bank.id,
+        )
+        coEvery { loanRepository.findRecordsByLoanId(euros.id) } returns listOf(payment(euros, paidBack))
+        return euros
     }
 
     private fun payment(loan: Loan, amount: Double) = LoanRecord(

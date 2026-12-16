@@ -1,69 +1,33 @@
 package com.nivy.loans.loan
 
-import com.nivy.design.system.colors.headerTintOver
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nivy.base.model.Theme
 import com.nivy.base.model.LoanType
-import com.nivy.design.utils.outlineBehind
-import com.nivy.design.system.typography.numberTitleSmall
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.humanReadableType
-import com.nivy.wallet.ui.previewLoan
-import com.nivy.wallet.utils.getDefaultFIATCurrency
-import com.nivy.wallet.utils.horizontalSwipeListener
-import com.nivy.wallet.utils.rememberSwipeListenerState
-import com.nivy.loans.loan.Constants.SWIPE_HORIZONTAL_THRESHOLD
+import com.nivy.base.model.Theme
+import com.nivy.design.system.colors.Blue
+import com.nivy.loans.LoanModal
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.navigation
-import com.nivy.ui.R
-import com.nivy.ui.rememberScrollPositionListState
-import com.nivy.design.system.colors.Blue
-import com.nivy.wallet.ui.theme.components.BalanceRow
-import com.nivy.wallet.ui.theme.components.CircleButtonFilled
-import com.nivy.wallet.ui.theme.components.EmptyState
-import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
-import com.nivy.wallet.ui.theme.components.ProgressBar
-import com.nivy.wallet.ui.theme.components.ReorderButton
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.previewLoan
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
-import com.nivy.design.system.colors.readableOn
-import com.nivy.loans.LoanModal
-import com.nivy.design.system.colors.toComposeColor
-import com.nivy.design.system.colors.onTint
-import com.nivy.design.system.motion.rememberFadeThrough
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDateTime
-import kotlin.math.sign
-import com.nivy.design.system.typography.numberBodyLarge
 
 @Composable
 fun BoxWithConstraintsScope.LoansScreen() {
@@ -75,104 +39,38 @@ fun BoxWithConstraintsScope.LoansScreen() {
     )
 }
 
+/**
+ * The loans list, with the bar under it: back, and Add loan.
+ * @param paidBackUnfolded whether the loans paid back start unfolded.
+ */
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     state: LoanScreenState,
-    onEventHandler: (LoanScreenEvent) -> Unit = {}
+    onEventHandler: (LoanScreenEvent) -> Unit = {},
+    paidBackUnfolded: Boolean = false,
 ) {
     val nav = navigation()
-    // The list, or the message that takes its place, is the tab's the fade through shows, from the
-    // latest state: another tab picked, it fades through to that tab's, sliding the way the tabs lie.
-    val tab = rememberFadeThrough(target = state.selectedTab, slide = { from, to -> to.compareTo(from).sign })
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            .horizontalSwipeListener(
-                sensitivity = SWIPE_HORIZONTAL_THRESHOLD,
-                state = rememberSwipeListenerState(),
-                onSwipeLeft = {
-                    onEventHandler.invoke(LoanScreenEvent.OnTabChanged(LoanTab.COMPLETED))
-                },
-                onSwipeRight = {
-                    onEventHandler.invoke(LoanScreenEvent.OnTabChanged(LoanTab.PENDING))
-                }
-            )
-    ) {
-        Spacer(Modifier.height(32.dp))
-
-        Toolbar(
-            onDismiss = { nav.back() },
-            setReorderModalVisible = { onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = it)) },
-            state.totalOweAmount,
-            state.totalOwedAmount
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        val scrollState = rememberScrollPositionListState(key = "loans_lazy_column")
-
-        val loans = if (tab.shown == LoanTab.PENDING) {
-            state.pendingLoans
-        } else {
-            state.completedLoans
-        }
-
-        LazyColumn(modifier = tab.modifier, state = scrollState) {
-            items(loans, key = { it.loan.id.value }) { item ->
-                Spacer(Modifier.height(16.dp))
-
-                LoanItem(
-                    displayLoan = item
-                ) {
-                    nav.navigateTo(
-                        screen = LoanDetailsScreen(
-                            loanId = item.loan.id.value
-                        )
-                    )
-                }
-            }
-
-            item {
-                Spacer(Modifier.height(150.dp)) // scroll hack
-            }
-        }
-
-        if (loans.isEmpty()) {
-            Spacer(Modifier.weight(1f))
-
-            // An empty tab says what isn't there: no loans at all, none paid back yet, or none
-            // still open.
-            val (title, text) = when {
-                state.pendingLoans.isEmpty() && state.completedLoans.isEmpty() ->
-                    R.string.no_loans to R.string.no_loans_description
-                tab.shown == LoanTab.COMPLETED -> R.string.no_completed_loans to R.string.no_completed_loans_description
-                else -> R.string.all_loans_paid_back to R.string.all_loans_paid_back_description
-            }
-            EmptyState(
-                icon = R.drawable.ic_custom_loan_l,
-                title = stringResource(title),
-                text = stringResource(text),
-                modifier = tab.modifier,
-            )
-
-            Spacer(Modifier.weight(1f))
-        }
-
-        Spacer(Modifier.height(150.dp)) // scroll hack
-    }
+    // Where the fold is, kept as the page is left and come back to.
+    var unfolded by rememberSaveable { mutableStateOf(paidBackUnfolded) }
+    LoansOneList(
+        state = state,
+        paidBackUnfolded = unfolded,
+        setPaidBackUnfolded = { unfolded = it },
+        onOpen = { item: DisplayLoan ->
+            nav.navigateTo(screen = LoanDetailsScreen(loanId = item.loan.id.value))
+        },
+        onReorder = { onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = true)) },
+    )
 
     LoanBottomBar(
-        tab = state.selectedTab,
-        selectTab = { onEventHandler.invoke(LoanScreenEvent.OnTabChanged(it)) },
-        onAdd = {
-            onEventHandler.invoke(LoanScreenEvent.OnAddLoan)
-        }
+        onBack = { nav.back() },
+        onAdd = { onEventHandler.invoke(LoanScreenEvent.OnAddLoan) }
     )
 
     ReorderModalSingleType(
         visible = state.reorderModalVisible,
-        initialItems = if (state.selectedTab == LoanTab.PENDING) state.pendingLoans else state.completedLoans,
+        // Only the open loans are in an order of their own.
+        initialItems = state.pendingLoans,
         dismiss = {
             onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = false))
         },
@@ -218,186 +116,6 @@ internal fun BoxWithConstraintsScope.UI(
     }
 }
 
-@Composable
-private fun Toolbar(
-    onDismiss: () -> Unit,
-    setReorderModalVisible: (Boolean) -> Unit,
-    totalOweAmount: String,
-    totalOwedAmount: String
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 24.dp, end = 16.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.loans),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-            if (totalOweAmount.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.you_owe, totalOweAmount),
-                    style = MaterialTheme.typography.numberTitleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            if (totalOwedAmount.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.you_are_owed, totalOwedAmount),
-                    style = MaterialTheme.typography.numberTitleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
-
-        CircleButtonFilled(
-            modifier = Modifier,
-            icon = R.drawable.ic_dismiss,
-            onClick = onDismiss
-        )
-
-        Spacer(Modifier.width(8.dp))
-
-        ReorderButton {
-            setReorderModalVisible(true)
-        }
-
-        Spacer(Modifier.width(24.dp))
-    }
-}
-
-@Composable
-private fun LoanItem(
-    displayLoan: DisplayLoan,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .padding(horizontal = 16.dp)
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            // Behind the content: the colored header covers it, so it frames only the rest.
-            .outlineBehind(2.dp, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-            .testTag("loan_item")
-            .clickable(
-                onClick = onClick
-            )
-    ) {
-        LoanHeader(
-            displayLoan = displayLoan,
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        LoanInfo(
-            displayLoan = displayLoan
-        )
-
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
-@Composable
-private fun LoanHeader(
-    displayLoan: DisplayLoan,
-) {
-    val loan = displayLoan.loan
-    val color = loan.color.value.toComposeColor()
-    val headerColor = color.headerTintOver(MaterialTheme.colorScheme.surface)
-    val contrastColor = readableOn(headerColor)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(headerColor)
-    ) {
-        Spacer(Modifier.height(16.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Spacer(Modifier.width(20.dp))
-
-            ItemIconSDefaultIcon(
-                iconName = loan.icon?.id,
-                defaultIcon = R.drawable.ic_custom_loan_s,
-                tint = contrastColor
-            )
-
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                text = loan.name.value,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = contrastColor,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-            Spacer(Modifier.width(8.dp))
-
-            Text(
-                text = loan.humanReadableType(),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    // The loan's color, deepened or lightened until it reads on its header.
-                    color = color.onTint(headerColor),
-                    fontWeight = FontWeight.Bold
-                )
-            )
-        }
-
-        Spacer(Modifier.height(4.dp))
-
-        val leftToPay = displayLoan.loanTotalAmount - displayLoan.amountPaid
-        BalanceRow(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally),
-            textColor = contrastColor,
-            currency = displayLoan.currencyCode ?: getDefaultFIATCurrency().currencyCode,
-            balance = leftToPay,
-
-            balanceFontSize = 30.sp,
-
-        )
-
-        Spacer(Modifier.height(16.dp))
-    }
-}
-
-@Composable
-private fun ColumnScope.LoanInfo(
-    displayLoan: DisplayLoan
-) {
-    Text(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        text = displayLoan.formattedDisplayText,
-        style = MaterialTheme.typography.numberBodyLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
-        )
-    )
-
-    Spacer(Modifier.height(12.dp))
-
-    ProgressBar(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(24.dp)
-            .padding(horizontal = 24.dp),
-        notFilledColor = MaterialTheme.colorScheme.surfaceVariant,
-        percent = displayLoan.percentPaid
-    )
-}
-
 /** For Preview purpose **/
 private val testDateTime = LocalDateTime.of(2023, 4, 20, 0, 35)
 
@@ -405,22 +123,19 @@ private val testDateTime = LocalDateTime.of(2023, 4, 20, 0, 35)
 @Composable
 private fun Preview(theme: Theme = Theme.LIGHT) {
     NivyPreview(theme) {
-        UI(
-            state = sampleLoanScreenState()
-        ) {}
+        UI(state = sampleLoanScreenState())
     }
 }
 
 /**
- * A loan lent in each tab, the pending one selected, as the screenshots show it. Its colors are the
+ * A loan lent and still open, and one paid back, as the screenshots show them. Its colors are the
  * theme's at the call.
  */
 internal fun sampleLoanScreenState() = LoanScreenState(
-    selectedTab = LoanTab.PENDING,
     completedLoans = persistentListOf(
         DisplayLoan(
             loan = previewLoan(
-                name = "Loan 3",
+                name = "Loan 2",
                 amount = 7000.0,
                 color = Blue,
                 type = LoanType.LEND,
@@ -428,8 +143,10 @@ internal fun sampleLoanScreenState() = LoanScreenState(
                 icon = "bank",
             ),
             loanTotalAmount = 7000.0,
-            amountPaid = 8000.0,
-            percentPaid = 0.8
+            amountPaid = 7000.0,
+            currencyCode = "INR",
+            percentPaid = 1.0,
+            paidOff = true,
         ),
     ),
     pendingLoans = persistentListOf(
@@ -443,13 +160,17 @@ internal fun sampleLoanScreenState() = LoanScreenState(
                 icon = "bank",
             ),
             loanTotalAmount = 7000.0,
-            amountPaid = 8000.0,
+            amountPaid = 5600.0,
+            currencyCode = "INR",
             percentPaid = 0.8
         ),
     ),
     accounts = persistentListOf(),
-    totalOweAmount = "1000.00 INR",
-    totalOwedAmount = "1500.0 INR",
+    baseCurrency = "INR",
+    totalOwe = 0.0,
+    totalOwed = 1400.0,
+    oweCount = 0,
+    owedCount = 1,
     loanModalData = null,
     reorderModalVisible = false,
     dateTime = Instant.now()

@@ -3,6 +3,7 @@ package com.nivy.wallet.ui.component.transaction
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -122,6 +123,42 @@ fun DueSectionHeader(
     modifier: Modifier = Modifier,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
+    FoldingSectionHeader(
+        expanded = expanded,
+        title = title,
+        titleColor = titleColor,
+        setExpanded = setExpanded,
+        modifier = modifier,
+    ) {
+        if (income > 0 || expenses > 0) {
+            Spacer(Modifier.height(4.dp))
+
+            SectionDividerIncomeExpenseRow(
+                income = income,
+                expenses = expenses,
+                baseCurrency = baseCurrency,
+                background = panel
+            )
+        }
+    }
+}
+
+/**
+ * The header of a section that folds: the first piece of the section's panel, its [title] in
+ * [titleColor], as read on the panel, what [under] draws beneath the title, and at the end the
+ * fold's arrow, turned up while it's [expanded]. The whole row folds and unfolds the section;
+ * folded, it's the panel alone.
+ */
+@Composable
+fun FoldingSectionHeader(
+    expanded: Boolean,
+    title: String,
+    titleColor: Color,
+    setExpanded: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    under: @Composable ColumnScope.() -> Unit = {},
+) {
+    val panel = MaterialTheme.colorScheme.surfaceVariant
     val interactionSource = rememberInteractionSource()
     val expandIconRotation by animateFloatAsState(
         targetValue = if (expanded) -180f else 0f,
@@ -138,7 +175,6 @@ fun DueSectionHeader(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                modifier = Modifier.testTag("upcoming_title"),
                 text = title,
                 style = MaterialTheme.typography.titleLarge.copy(
                     color = titleColor,
@@ -146,16 +182,7 @@ fun DueSectionHeader(
                 )
             )
 
-            if (income > 0 || expenses > 0) {
-                Spacer(Modifier.height(4.dp))
-
-                SectionDividerIncomeExpenseRow(
-                    income = income,
-                    expenses = expenses,
-                    baseCurrency = baseCurrency,
-                    background = panel
-                )
-            }
+            under()
         }
 
         Spacer(Modifier.width(8.dp))

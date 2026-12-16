@@ -72,9 +72,10 @@ class LoanBarsMotionTest {
 
     // What a bar gliding has in common, from [old] to [rest]: 100 ms after the change its fill ends
     // between its old place and its new one, and 300 ms after it's drawn as at rest. The bar is
-    // the last rows drawn otherwise, under the numbers that change with it, and starts at [start].
+    // the rows drawn otherwise just above the last, under the numbers that change with it and over
+    // the grey line that says how much is paid, and starts at [start].
     private fun gliding(old: BufferedImage, rest: BufferedImage, start: Int) {
-        val bar = (0 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().last()
+        val bar = (0 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().let { it[it.lastIndex - 1] }
         val row = (bar.first + bar.last) / 2
         val change = frames.indexOfFirst { !it.same(frames.first(), bar) }
         assertTrue("the bar changes", change > 0)
@@ -116,7 +117,6 @@ class LoanBarsMotionTest {
                 baseCurrency = "EUR",
                 progress = progress,
                 itemColor = Car.color.value.toComposeColor().headerTintOver(MaterialTheme.colorScheme.surface),
-                onAmountClick = {},
                 onEditLoan = {},
                 onDeleteLoan = {},
                 onAddRecord = {},
@@ -154,10 +154,10 @@ private const val Duration = 800L
 private const val FillProbe = 20
 private const val Blending = 6
 
-// Where a loan's bar starts, in px: on its page 48 dp in, its card's 24 dp and its own 24, and on
-// the list 40 dp, its card's 16 dp and its own 24.
-private const val PageBarStart = 168
-private const val ListBarStart = 140
+// Where a loan's bar starts, in px: on its page 32 dp in, its panel's 16 dp and its own 16, and on
+// the list 36 dp, its card's 16 dp and its own 20.
+private const val PageBarStart = 112
+private const val ListBarStart = 126
 
 // A car borrowed, part paid back, as the loan's page screenshot shows it.
 private val Car = previewLoan("Car", amount = 1_300.0, color = Palette.Blue, type = LoanType.BORROW)

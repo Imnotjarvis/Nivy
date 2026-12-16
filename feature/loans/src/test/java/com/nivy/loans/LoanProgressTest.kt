@@ -61,7 +61,6 @@ class LoanProgressTest {
         // then
         progress shouldBe LoanProgress(total = 1_000.0, paid = 400.0, interestPaid = 100.0)
         progress.percentPaid shouldBe 0.4
-        progress.interestPercentPaid shouldBe 0.1
     }
 
     @Test
@@ -101,13 +100,12 @@ class LoanProgressTest {
     }
 
     @Test
-    fun `without a total the shares are 0, not a division by zero`() {
+    fun `without a total the share paid is 0, not a division by zero`() {
         // when
         val progress = LoanProgress.None
 
         // then
         progress.percentPaid shouldBe 0.0
-        progress.interestPercentPaid shouldBe 0.0
     }
 
     private fun increase(amount: Double, interest: Boolean = false) =

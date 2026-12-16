@@ -19,6 +19,11 @@ import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.NivyDividerLine
 import androidx.compose.material3.MaterialTheme
 
+/**
+ * A dialog's amount: its [label] over it, and the amount, which a tap opens to change. At the
+ * dialog's bottom a line sets it off from what's above; with [divider] false, as at the dialog's
+ * top under its title, there's none.
+ */
 @Composable
 fun ModalAmountSection(
     label: String,
@@ -28,13 +33,14 @@ fun ModalAmountSection(
     amountPaddingBottom: Dp,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
+    divider: Boolean = true,
     showAmountModal: () -> Unit
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        NivyDividerLine()
+        if (divider) NivyDividerLine()
 
         header?.invoke()
 

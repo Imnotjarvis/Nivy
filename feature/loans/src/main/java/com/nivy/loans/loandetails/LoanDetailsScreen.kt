@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,6 +45,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import androidx.compose.material3.MaterialTheme
+import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeTop
 
 @Composable
@@ -59,7 +61,7 @@ fun BoxWithConstraintsScope.LoanDetailsScreen(screen: LoanDetailsScreen) {
 }
 
 @Composable
-private fun BoxWithConstraintsScope.UI(
+internal fun BoxWithConstraintsScope.UI(
     state: LoanDetailsScreenState,
     onEventHandler: (LoanDetailsScreenEvent) -> Unit = {}
 ) {
@@ -83,7 +85,7 @@ private fun BoxWithConstraintsScope.UI(
                 .background(MaterialTheme.colorScheme.surface),
             state = listState,
         ) {
-            item {
+            item(key = "header") {
                 if (state.loan != null) {
                     Header(
                         loan = state.loan,
@@ -91,9 +93,6 @@ private fun BoxWithConstraintsScope.UI(
                         progress = state.progress,
                         itemColor = itemColor,
                         selectedLoanAccount = state.selectedLoanAccount,
-                        onAmountClick = {
-                            onEventHandler.invoke(LoanDetailsScreenEvent.OnAmountClick)
-                        },
                         onDeleteLoan = {
                             onEventHandler.invoke(
                                 DeleteLoanModalEvent.OnDismissDeleteLoan(
@@ -111,13 +110,13 @@ private fun BoxWithConstraintsScope.UI(
                 }
             }
 
-            item {
-                // Rounded corners top effect
+            item(key = "corners") {
+                // The page's rounded top, under the header: the tint shows past its corners.
                 Spacer(
                     Modifier
-                        .height(32.dp)
+                        .height(AppCornerRadius.value)
                         .fillMaxWidth()
-                        .background(itemColor) // itemColor is displayed below the clip
+                        .background(itemColor)
                         .background(MaterialTheme.colorScheme.surface, ShapeTop)
                 )
             }
@@ -126,6 +125,8 @@ private fun BoxWithConstraintsScope.UI(
                 loanRecords(
                     loan = state.loan,
                     displayLoanRecords = state.displayLoanRecords,
+                    loanCurrency = state.baseCurrency,
+                    loanAccount = state.selectedLoanAccount,
                     onClick = { displayLoanRecord ->
                         onEventHandler.invoke(
                             LoanRecordModalEvent.OnClickLoanRecord(
@@ -134,25 +135,15 @@ private fun BoxWithConstraintsScope.UI(
                         )
                     }
                 )
-                item {
-                    InitialRecordItem(
-                        loan = state.loan,
-                        amount = state.loan.amount.value,
-                        baseCurrency = state.baseCurrency,
-                    )
-                }
             }
 
-            if (state.displayLoanRecords.isEmpty()) {
-                item {
-                    NoLoanRecordsEmptyState()
-                    Spacer(Modifier.height(96.dp))
-                }
-            }
-
-            item {
-                // scroll hack
-                Spacer(Modifier.height(96.dp))
+            item(key = "end") {
+                // Room under the last row, clear of the navigation bar.
+                Spacer(
+                    Modifier
+                        .navigationBarsPadding()
+                        .height(24.dp)
+                )
             }
         }
     }
@@ -210,8 +201,8 @@ private fun BoxWithConstraintsScope.UI(
     }
 
     ProgressModal(
-        title = stringResource(R.string.confirm_account_change),
-        description = stringResource(R.string.confirm_account_loan_change),
+        title = stringResource(R.string.loan_recalculating_payments),
+        description = stringResource(R.string.loan_recalculating_payments_description),
         visible = state.waitModalVisible
     )
 }
