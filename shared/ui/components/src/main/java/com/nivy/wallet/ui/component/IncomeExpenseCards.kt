@@ -1,46 +1,60 @@
 package com.nivy.wallet.ui.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
-import com.nivy.wallet.utils.format
-import com.nivy.wallet.utils.formatGainPercent
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.colors.readableOn
+import com.nivy.design.system.shapes.nestedShape
+import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.MediumBlack
-import com.nivy.design.system.colors.MediumWhite
 import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.design.system.colors.readableOn
-import com.nivy.design.system.colors.isDarkColor
-import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.typography.numberTitleLarge
-import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.expenseRed
-import com.nivy.design.system.shapes.nestedShape
+import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.formatGainPercent
 
-// The figures' modifier goes to both cards' figures, which change together.
+/**
+ * The income and expense tiles, as Home has them: each one's glyph and label in grey, its total
+ * with its code, and how many transactions it counts, in grey; with [hasAddButtons], a button
+ * under each to add one, as on an account's or a category's page, where both always show. Without
+ * buttons, a side with no transactions and nothing to its total is left out, the other taking the
+ * whole width, and with neither there are no tiles. The tiles are [tileColor]: on a page's tinted
+ * header, the page's surface, which the tint stands off; on the page, the panels' surfaceVariant.
+ */
+// The figures' modifier goes to both tiles' figures, which change together.
 @Suppress("ParameterNaming", "ModifierReused", "ComposeModifierReused")
 @Composable
 fun IncomeExpensesCards(
@@ -50,9 +64,9 @@ fun IncomeExpensesCards(
     expenses: Double,
 
     hasAddButtons: Boolean,
-    itemColor: Color,
+    tileColor: Color,
     modifier: Modifier = Modifier,
-    // Draws the figures, each card's amount and count, apart from its title and button.
+    // Draws the figures, each tile's amount and count, apart from its label and button.
     figuresModifier: Modifier = Modifier,
 
     incomeHeaderCardClicked: () -> Unit = {},
@@ -62,55 +76,59 @@ fun IncomeExpensesCards(
     val entries = history.filterIsInstance<TransactionHistoryEntry>()
     val incomeCount = entries.count { it.transaction is Income }
     val expenseCount = entries.count { it.transaction is Expense }
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(16.dp))
+    val showIncome = showsTile(hasAddButtons, count = incomeCount, total = income)
+    val showExpenses = showsTile(hasAddButtons, count = expenseCount, total = expenses)
+    if (!showIncome && !showExpenses) return
 
-        HeaderCard(
-            title = stringResource(R.string.income_uppercase),
-            currencyCode = currency,
-            amount = income.format(currency),
-            amountTone = Tone.Up,
-            count = incomeCount.toString(),
-            countLabel = pluralStringResource(R.plurals.transactions, incomeCount),
-            addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
-
-            itemColor = itemColor,
-            figuresModifier = figuresModifier,
-            onHeaderCardClicked = { incomeHeaderCardClicked() }
-        ) {
-            onAddTransaction(TransactionType.INCOME)
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    TilesRow(modifier) {
+        if (showIncome) {
+            Tile(
+                glyph = R.drawable.ic_income,
+                label = stringResource(R.string.income_uppercase),
+                figure = figureAndCode(income.format(currency), currency),
+                figureColor = incomeGreen(tileColor),
+                detail = greyText(countText(incomeCount), grey),
+                addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
+                tileColor = tileColor,
+                figuresModifier = figuresModifier,
+                onClick = incomeHeaderCardClicked,
+            ) {
+                onAddTransaction(TransactionType.INCOME)
+            }
         }
 
-        Spacer(Modifier.width(12.dp))
-
-        HeaderCard(
-            title = stringResource(R.string.expenses_uppercase),
-            currencyCode = currency,
-            amount = expenses.format(currency),
-            // Money out, in the card's text color.
-            amountTone = null,
-            count = expenseCount.toString(),
-            countLabel = pluralStringResource(R.plurals.transactions, expenseCount),
-            addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
-
-            itemColor = itemColor,
-            figuresModifier = figuresModifier,
-            onHeaderCardClicked = { expenseHeaderCardClicked() }
-        ) {
-            onAddTransaction(TransactionType.EXPENSE)
+        if (showExpenses) {
+            Tile(
+                glyph = R.drawable.ic_expense,
+                label = stringResource(R.string.expenses_uppercase),
+                figure = figureAndCode(expenses.format(currency), currency),
+                // Money out, in the tile's text color.
+                figureColor = readableOn(tileColor),
+                detail = greyText(countText(expenseCount), grey),
+                addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
+                tileColor = tileColor,
+                figuresModifier = figuresModifier,
+                onClick = expenseHeaderCardClicked,
+            ) {
+                onAddTransaction(TransactionType.EXPENSE)
+            }
         }
-
-        Spacer(Modifier.width(16.dp))
     }
 }
 
 /**
- * An investment account's cards: the money invested, with the cash beside it (or the transfers in,
+ * Whether a side, income or expenses, has its tile: always where the page has Add buttons,
+ * [hasAddButtons]; without them, only when it has transactions, [count], or something to its
+ * [total].
+ */
+internal fun showsTile(hasAddButtons: Boolean, count: Int, total: Double): Boolean =
+    hasAddButtons || count > 0 || total != 0.0
+
+/**
+ * An investment account's tiles: the money invested, with the cash beside it (or the transfers in,
  * when its cash isn't entered) and a button to transfer more; and the gain on it, or a dash before a
- * value was entered, with a button to enter one.
+ * value was entered, with a button to enter one. There's no glyph for them.
  */
 @Composable
 fun InvestmentCards(
@@ -119,171 +137,207 @@ fun InvestmentCards(
     gain: Double?,
     cash: Double?,
     transfersIn: Int,
-    itemColor: Color,
+    tileColor: Color,
     onAddTransfer: () -> Unit,
     onUpdateValue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(16.dp))
-
-        HeaderCard(
-            title = stringResource(R.string.invested),
-            currencyCode = currency,
-            amount = invested.format(currency),
-            amountTone = null,
-            count = cash?.format(currency) ?: transfersIn.toString(),
-            countLabel = stringResource(if (cash != null) R.string.not_invested else R.string.transfers_in),
+    val text = readableOn(tileColor)
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    TilesRow(modifier) {
+        Tile(
+            label = stringResource(R.string.invested),
+            figure = figureAndCode(invested.format(currency), currency),
+            figureColor = text,
+            detail = if (cash != null) {
+                figureThenWords(
+                    figure = "${cash.format(currency)} $currency",
+                    figureColor = text,
+                    words = stringResource(R.string.not_invested),
+                    grey = grey,
+                )
+            } else {
+                greyText("$transfersIn ${stringResource(R.string.transfers_in)}".keptWhole(), grey)
+            },
             addButtonText = stringResource(R.string.add_transfer),
-            itemColor = itemColor,
+            tileColor = tileColor,
             onAddClick = onAddTransfer,
         )
 
-        Spacer(Modifier.width(12.dp))
-
-        val tone = gain?.let { if (it < 0) Tone.Down else Tone.Up }
-        HeaderCard(
-            title = stringResource(R.string.gain),
-            currencyCode = currency,
-            amount = gain?.let { (if (it > 0) "+" else "") + it.format(currency) } ?: NoValue,
-            amountTone = tone,
-            count = gain?.let { formatGainPercent(it, invested) } ?: NoValue,
-            countTone = tone,
-            countLabel = stringResource(R.string.investment_return),
+        // Green for a gain, red for a loss, below zero, also in minimal colors.
+        val tone = when {
+            gain == null -> text
+            gain < 0 -> expenseRed(tileColor)
+            else -> incomeGreen(tileColor)
+        }
+        Tile(
+            label = stringResource(R.string.gain),
+            figure = gain?.let { figureAndCode((if (it > 0) "+" else "") + it.format(currency), currency) }
+                ?: buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(NoValue) } },
+            figureColor = tone,
+            detail = figureThenWords(
+                figure = gain?.let { formatGainPercent(it, invested) } ?: NoValue,
+                figureColor = tone,
+                words = stringResource(R.string.investment_return),
+                grey = grey,
+            ),
             addButtonText = stringResource(R.string.update_value),
-            itemColor = itemColor,
+            tileColor = tileColor,
             onAddClick = onUpdateValue,
         )
-
-        Spacer(Modifier.width(16.dp))
     }
 }
 
-/** Money in or gained, drawn green; lost, below zero, red. */
-private enum class Tone { Up, Down }
-
 private const val NoValue = "–"
 
+// Two tiles side by side, 16 dp from the screen's sides and 12 dp apart, as tall as each other:
+// their buttons line up. One alone takes the whole width, and so do two where either one's figure
+// is wider than half of it: they go one above the other, as a figure is never cut or made smaller.
+@Composable
+private fun TilesRow(modifier: Modifier = Modifier, tiles: @Composable () -> Unit) {
+    Layout(
+        content = tiles,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) { measurables, constraints ->
+        val gap = TilesGap.roundToPx()
+        val width = constraints.maxWidth
+        val half = (width - gap) / 2
+        // A tile is no narrower than its widest word, with the space after it: the figure's number,
+        // which doesn't break.
+        val sideBySide = measurables.size == 2 &&
+            measurables.all { it.minIntrinsicWidth(Constraints.Infinity) <= half }
+        if (sideBySide) {
+            val height = measurables.maxOf { it.minIntrinsicHeight(half) }
+            val (start, end) = measurables.map { it.measure(Constraints.fixed(half, height)) }
+            layout(width, height) {
+                start.placeRelative(0, 0)
+                end.placeRelative(width - half, 0)
+            }
+        } else {
+            val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+            layout(width, placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)) {
+                var y = 0
+                placeables.forEach {
+                    it.placeRelative(0, y)
+                    y += it.height + gap
+                }
+            }
+        }
+    }
+}
+
+private val TilesGap = 12.dp
+
+// "2 transactions": the count and the word on one line.
+@Composable
+@ReadOnlyComposable
+private fun countText(count: Int): String =
+    "$count ${pluralStringResource(R.plurals.transactions, count)}".keptWhole()
+
+// A figure with its code after it, the number bold and the code not, as a tile's amount is drawn:
+// where the two don't fit on a line, the code goes on the next, the figure never smaller.
+private fun figureAndCode(number: String, code: String): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
+    append(" $code")
+}
+
+private fun greyText(text: String, grey: Color): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(color = grey)) { append(text) }
+}
+
+// A tile's third line: its figure in [figureColor], then what it is in grey, kept whole on the
+// next line where the two don't fit.
+private fun figureThenWords(figure: String, figureColor: Color, words: String, grey: Color) = buildAnnotatedString {
+    withStyle(SpanStyle(color = figureColor)) { append(figure) }
+    append(" ")
+    withStyle(SpanStyle(color = grey)) { append(words.keptWhole()) }
+}
+
+// Words that stay on one line together: their spaces don't break.
+private fun String.keptWhole(): String = replace(' ', '\u00A0')
+
 /**
- * @param amountTone, countTone what the amount and the count are: green, red, or with no tone
- * (null) in the card's text color.
- * @param figuresModifier draws the amount and the count, apart from the card: named for them.
+ * A tile: its [glyph], when there's one, and its [label] in grey; its [figure] in [figureColor]; its
+ * [detail], a count or a second figure; and, with [addButtonText], the button that adds to it, in
+ * the accent as every main action is, 8 dp in from the tile's sides and bottom. The text's colors
+ * are worked out on [tileColor].
+ * @param figuresModifier draws the figure and the detail, apart from the tile: named for them.
  */
 @Composable
 @Suppress("ParameterNaming", "ModifierNaming", "ComposeModifierNaming", "ModifierParameter")
-private fun RowScope.HeaderCard(
-    title: String,
-    currencyCode: String,
-    amount: String,
-    amountTone: Tone?,
-    count: String,
-    countLabel: String,
+private fun Tile(
+    label: String,
+    figure: AnnotatedString,
+    figureColor: Color,
+    detail: AnnotatedString,
     addButtonText: String?,
-
-    itemColor: Color,
-
+    tileColor: Color,
     figuresModifier: Modifier = Modifier,
-    countTone: Tone? = null,
-    onHeaderCardClicked: () -> Unit = {},
-    onAddClick: () -> Unit
+    @DrawableRes glyph: Int? = null,
+    onClick: () -> Unit = {},
+    onAddClick: () -> Unit,
 ) {
-    val backgroundColor = when {
-        isDarkColor(itemColor) -> MediumBlack.copy(alpha = 0.9f)
-        else -> MediumWhite.copy(alpha = 0.9f)
-    }
-
-    val contrastColor = readableOn(backgroundColor)
-
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    // As big as the row of tiles makes it.
     Column(
         modifier = Modifier
-            .weight(1f)
-            .background(backgroundColor, MaterialTheme.shapes.extraLarge)
-            .clickable { onHeaderCardClicked() },
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(tileColor)
+            .clickable(onClick = onClick)
+            .padding(top = 16.dp, bottom = if (addButtonText != null) 8.dp else 16.dp),
     ) {
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = title,
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = contrastColor,
-                fontWeight = FontWeight.Normal
-            )
-        )
-
-        // Green for money in or a gain, red for a loss, below zero, also in minimal colors.
-        fun Tone?.color() = when (this) {
-            Tone.Up -> incomeGreen(backgroundColor)
-            Tone.Down -> expenseRed(backgroundColor)
-            null -> contrastColor
-        }
-        Column(figuresModifier) {
-            Spacer(Modifier.height(12.dp))
-
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (glyph != null) {
+                NivyIcon(icon = glyph, tint = grey)
+                Spacer(Modifier.width(4.dp))
+            }
             Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = amount,
-                style = MaterialTheme.typography.numberTitleLarge.copy(
-                    color = amountTone.color(),
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = currencyCode,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = contrastColor,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = count,
-                style = MaterialTheme.typography.numberTitleLarge.copy(
-                    color = countTone.color(),
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = countLabel,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = contrastColor,
-                    fontWeight = FontWeight.Normal
-                )
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal),
             )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Column(figuresModifier.padding(horizontal = 16.dp)) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = figure,
+                style = MaterialTheme.typography.numberTitleLarge.copy(
+                    color = figureColor,
+                    fontWeight = FontWeight.Normal,
+                ),
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal),
+            )
+        }
 
         if (addButtonText != null) {
-            // The card's main action, in the accent as every main action is.
-            val addButtonBackground = Nivy
+            Spacer(Modifier.height(16.dp))
+            // Where the other tile is taller, the button stays at the bottom, in line with its.
+            Spacer(Modifier.weight(1f))
             NivyButton(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .align(Alignment.CenterHorizontally),
+                    .padding(horizontal = 8.dp),
                 text = addButtonText,
-                backgroundColor = addButtonBackground,
-                // 8 dp inside the card on three sides: corners concentric with the card's.
+                backgroundColor = Nivy,
+                // 8 dp inside the tile on three sides: corners concentric with the tile's.
                 shape = nestedShape(8.dp),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = readableOn(addButtonBackground),
-                    fontWeight = FontWeight.Bold
-                ).copy(fontSize = 12.sp),
-                wrapContentMode = false
-            ) {
-                onAddClick()
-            }
-
-            Spacer(Modifier.height(8.dp))
+                    color = readableOn(Nivy),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                ),
+                wrapContentMode = false,
+                onClick = onAddClick,
+            )
         }
     }
 }

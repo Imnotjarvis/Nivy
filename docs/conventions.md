@@ -107,6 +107,32 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and
   expenses have, and TalkBack still says it in words ("Income this month, 3,045.00 USD").
+- **Totals tiles:** income and expenses each have a tile, as on Home: a grey glyph and label, the
+  total with its code (`numberTitleLarge`, the number bold), a grey count, then its Add button
+  where the page has one. The total is never made smaller: its code goes onto the next line, and
+  two tiles too narrow for it go one above the other. On a colored header the tiles are in the
+  page's color, which the header stands off; on the page they're panels. Without Add buttons, as
+  in Search and Reports, a side with nothing in it is left out and the other takes the whole
+  width; with neither, there are no tiles. An investment's tiles have no glyph, and their second
+  figure says what it is in grey ("+11.7% return").
+- **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
+  two lines at most, with the signed amount at the end, or the chips in the title's place when
+  there's none. Then a grey line each for the due date, orange while it's ahead, the purchase date
+  and the description, two lines at most; the chips, 8 dp apart on as many lines as they take; the
+  tags ("#Holiday #Family"); and, while it's due, Skip and Pay or Get. No glyph for the type: the
+  sign and the color say it. A transfer into another currency has what it arrives as in grey
+  under its amount.
+- **Day panels:** a day's rows are pieces of one panel (`PanelPiece`), 16 dp from the screen's
+  sides and rounded only at its ends, with neither a gap nor a line between rows. Upcoming and
+  Overdue are a panel each, their header, which folds them, the first piece and Overdue's Skip all
+  the next. A date is 24 dp under the panel before it, and its panel 12 dp under it. Compact rows
+  make panels the same way.
+- **The page you're on:** on an account's or a category's page, a row leaves out that account's or
+  category's chip, which every row there would repeat; a transfer keeps its two accounts, which
+  say which way the money went. A compact row leaves out its account line on that account's page.
+- **Day totals:** a day's total is what came in less what went out: green with a + when more came
+  in, otherwise in the text's color. A day where nothing came in or went out, only transfers or
+  rows left out, shows none.
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is

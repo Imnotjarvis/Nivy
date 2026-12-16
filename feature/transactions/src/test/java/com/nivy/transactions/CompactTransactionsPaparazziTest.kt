@@ -2,7 +2,9 @@ package com.nivy.transactions
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -13,12 +15,14 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
+import com.nivy.data.model.Transaction
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.component.transaction.CompactTransactionRow
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
@@ -42,7 +46,7 @@ class CompactTransactionsPaparazziTest(
 
 // An expense, an income, a transfer and an expense with neither title nor category; then an expense
 // with a long title and a transfer, both left out of the statistics, as wide as the phone and on the
-// narrowest one the tests draw (360 dp).
+// narrowest one the tests draw (360 dp): each list as a day's rows, the pieces of one panel.
 @Composable
 private fun CompactRows(theme: Theme) {
     val food = category("Groceries", Palette.Orange, "groceries", 1)
@@ -74,13 +78,26 @@ private fun CompactRows(theme: Theme) {
     )
     NivyPreview(theme) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            (transactions + leftOut).forEach {
-                CompactTransactionRow(baseData = baseData, transaction = it, onClick = {})
-            }
+            Spacer(Modifier.height(8.dp))
+            DayPanel(baseData, transactions + leftOut)
+            Spacer(Modifier.height(24.dp))
             Column(Modifier.width(360.dp)) {
-                leftOut.forEach { CompactTransactionRow(baseData = baseData, transaction = it, onClick = {}) }
+                DayPanel(baseData, leftOut)
             }
         }
+    }
+}
+
+// [transactions] as one day's rows: the first piece of its panel, those between, and the last.
+@Composable
+private fun DayPanel(baseData: AppBaseData, transactions: List<Transaction>) {
+    transactions.forEachIndexed { index, transaction ->
+        CompactTransactionRow(
+            baseData = baseData,
+            transaction = transaction,
+            piece = PanelPiece(first = index == 0, last = index == transactions.lastIndex),
+            onClick = {},
+        )
     }
 }
 

@@ -1,12 +1,13 @@
 package com.nivy.wallet.ui.component.transaction
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,18 +25,23 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
-import com.nivy.design.system.colors.Black
 import com.nivy.design.system.colors.upcomingOrange
-import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.motion.appearTween
+import java.util.UUID
 
 // With this many transactions or fewer, the list gets a taller spacer at the end so it can scroll.
 private const val FewTransactions = 5
 
+/**
+ * A list's transactions: what's upcoming and what's overdue, each a panel under its header, which
+ * folds it, then a panel for each day under the day's header. Each row is an item of its own, a
+ * piece of its panel. On an account's or a category's page, [pageAccountId] or [pageCategoryId],
+ * the rows leave out what every one of them would repeat.
+ */
 fun LazyListScope.transactions(
     baseData: AppBaseData,
 
@@ -46,7 +52,6 @@ fun LazyListScope.transactions(
     emptyStateTitle: String,
     emptyStateText: String,
 
-    dateDividerMarginTop: Dp? = null,
     lastItemSpacer: Dp? = null,
     shouldShowAccountSpecificColorInTransactions: Boolean,
     onPayOrGet: (Transaction) -> Unit,
@@ -54,48 +59,45 @@ fun LazyListScope.transactions(
     setOverdueExpanded: (Boolean) -> Unit,
     onSkipTransaction: (Transaction) -> Unit = {},
     onSkipAllTransactions: (List<Transaction>) -> Unit = {},
-    // The history as compact rows; upcoming and overdue keep their cards, with Pay and Skip.
+    // The history as compact rows; upcoming and overdue keep their full rows, with Pay and Skip.
     compact: Boolean = false,
+    // The page's own account and category, on its page.
+    pageAccountId: UUID? = null,
+    pageCategoryId: UUID? = null,
     // Items fade in, fade out and slide to their new places; false for a list whose content a fade
     // through is changing as a whole.
     animated: Boolean = true,
     // Every item's, on what it draws: to change what the list shows as one, with what's around it.
     itemModifier: Modifier = Modifier,
 ) {
-    upcomingSection(
+    val rows = Rows(
         baseData = baseData,
-        upcoming = upcoming,
-        shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
+        accountColors = shouldShowAccountSpecificColorInTransactions,
+        pageAccountId = pageAccountId,
+        pageCategoryId = pageCategoryId,
         onPayOrGet = onPayOrGet,
-        onSkipTransaction = onSkipTransaction,
-        setExpanded = setUpcomingExpanded,
+        onSkip = onSkipTransaction,
         animated = animated,
         modifier = itemModifier,
+    )
+
+    upcomingSection(
+        rows = rows,
+        upcoming = upcoming,
+        setExpanded = setUpcomingExpanded,
     )
 
     overdueSection(
-        baseData = baseData,
+        rows = rows,
         overdue = overdue,
-
-        onPayOrGet = onPayOrGet,
-        onSkipTransaction = onSkipTransaction,
         onSkipAllTransactions = onSkipAllTransactions,
-        shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
         setExpanded = setOverdueExpanded,
-        animated = animated,
-        modifier = itemModifier,
     )
 
     historySection(
-        baseData = baseData,
-
+        rows = rows,
         history = history,
-        shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-        dateDividerMarginTop = dateDividerMarginTop,
-        onPayOrGet = onPayOrGet,
         compact = compact,
-        animated = animated,
-        modifier = itemModifier,
     )
 
     if (upcoming?.trns.isNullOrEmpty() && overdue?.trns.isNullOrEmpty() && history.isEmpty()) {
@@ -120,16 +122,22 @@ fun LazyListScope.transactions(
     )
 }
 
-private fun LazyListScope.upcomingSection(
-    baseData: AppBaseData,
+/** What every row of a list is drawn with, and how its items come and go. */
+private class Rows(
+    val baseData: AppBaseData,
+    val accountColors: Boolean,
+    val pageAccountId: UUID?,
+    val pageCategoryId: UUID?,
+    val onPayOrGet: (Transaction) -> Unit,
+    val onSkip: (Transaction) -> Unit,
+    val animated: Boolean,
+    val modifier: Modifier,
+)
 
+private fun LazyListScope.upcomingSection(
+    rows: Rows,
     upcoming: DueSection?,
-    shouldShowAccountSpecificColorInTransactions: Boolean,
-    onPayOrGet: (Transaction) -> Unit,
-    onSkipTransaction: (Transaction) -> Unit,
     setExpanded: (Boolean) -> Unit,
-    animated: Boolean,
-    modifier: Modifier,
 ) {
     if (upcoming == null) return // guard
 
@@ -137,13 +145,14 @@ private fun LazyListScope.upcomingSection(
         item(
             key = "upcoming_section"
         ) {
-            Animated(animated, modifier) {
-                SectionDivider(
+            Animated(rows.animated, rows.modifier) {
+                Spacer(Modifier.height(SectionsApart))
+                DueSectionHeader(
                     expanded = upcoming.expanded,
                     setExpanded = setExpanded,
                     title = stringResource(R.string.upcoming),
-                    titleColor = upcomingOrange(MaterialTheme.colorScheme.background),
-                    baseCurrency = baseData.baseCurrency,
+                    titleColor = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant),
+                    baseCurrency = rows.baseData.baseCurrency,
                     income = upcoming.stats.income.toDouble(),
                     expenses = upcoming.stats.expense.abs().toDouble()
                 )
@@ -152,30 +161,18 @@ private fun LazyListScope.upcomingSection(
 
         if (upcoming.expanded) {
             trnItems(
-                baseData = baseData,
-
+                rows = rows,
                 transactions = upcoming.trns,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-                onPayOrGet = onPayOrGet,
-                onSkipTransaction = onSkipTransaction,
-                animated = animated,
-                modifier = modifier,
             )
         }
     }
 }
 
 private fun LazyListScope.overdueSection(
-    baseData: AppBaseData,
-
+    rows: Rows,
     overdue: DueSection?,
-    shouldShowAccountSpecificColorInTransactions: Boolean,
-    onPayOrGet: (Transaction) -> Unit,
-    onSkipTransaction: (Transaction) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     setExpanded: (Boolean) -> Unit,
-    animated: Boolean,
-    modifier: Modifier,
 ) {
     if (overdue == null) return
 
@@ -183,14 +180,15 @@ private fun LazyListScope.overdueSection(
         item(
             key = "overdue_section"
         ) {
-            Animated(animated, modifier) {
-                SectionDivider(
+            Animated(rows.animated, rows.modifier) {
+                Spacer(Modifier.height(SectionsApart))
+                DueSectionHeader(
                     expanded = overdue.expanded,
                     setExpanded = setExpanded,
                     title = stringResource(R.string.overdue),
                     // A warning in the theme's red, as expenses: deep on light themes, soft on dark ones.
-                    titleColor = expenseRed(MaterialTheme.colorScheme.background),
-                    baseCurrency = baseData.baseCurrency,
+                    titleColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant),
+                    baseCurrency = rows.baseData.baseCurrency,
                     income = overdue.stats.income.toDouble(),
                     expenses = overdue.stats.expense.abs().toDouble()
                 )
@@ -199,60 +197,59 @@ private fun LazyListScope.overdueSection(
 
         if (overdue.expanded) {
             item(key = "overdue_skip_all") {
-                Animated(animated, modifier) {
-                    val isLightTheme = MaterialTheme.colorScheme.surface == White
-                    NivyButton(
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        text = stringResource(R.string.skip_all),
-                        wrapContentMode = false,
-                        backgroundColor = if (isLightTheme) White else Black,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = if (isLightTheme) Black else White,
-                            fontWeight = FontWeight.Bold
-                        )
+                Animated(rows.animated, rows.modifier) {
+                    // On the section's panel, under its header, in from its sides as the rows' content
+                    // is, on the page's color as each row's Skip is.
+                    Box(
+                        Modifier
+                            .panelPiece(PanelPiece.Middle, MaterialTheme.colorScheme.surfaceVariant)
+                            .padding(horizontal = RowSide)
+                            .padding(bottom = 12.dp)
                     ) {
-                        onSkipAllTransactions(overdue.trns)
+                        NivyButton(
+                            text = stringResource(R.string.skip_all),
+                            wrapContentMode = false,
+                            backgroundColor = MaterialTheme.colorScheme.surface,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                        ) {
+                            onSkipAllTransactions(overdue.trns)
+                        }
                     }
                 }
             }
 
             trnItems(
-                baseData = baseData,
-
+                rows = rows,
                 transactions = overdue.trns,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-                onPayOrGet = onPayOrGet,
-                onSkipTransaction = onSkipTransaction,
-                animated = animated,
-                modifier = modifier,
             )
         }
     }
 }
 
+// A due section's rows, on its panel under its header.
 private fun LazyListScope.trnItems(
-    baseData: AppBaseData,
-
+    rows: Rows,
     transactions: List<Transaction>,
-    shouldShowAccountSpecificColorInTransactions: Boolean,
-    onPayOrGet: (Transaction) -> Unit,
-    onSkipTransaction: (Transaction) -> Unit,
-    animated: Boolean,
-    modifier: Modifier,
 ) {
-    items(
+    itemsIndexed(
         items = transactions,
-        key = { it.id.value }
-    ) {
+        key = { _, transaction -> transaction.id.value }
+    ) { index, transaction ->
         val nav = navigation()
-        Animated(animated, modifier) {
+        Animated(rows.animated, rows.modifier) {
             TransactionCard(
-                baseData = baseData,
+                baseData = rows.baseData,
 
-                transaction = it,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-                onPayOrGet = onPayOrGet,
-                onSkipTransaction = onSkipTransaction
+                transaction = transaction,
+                shouldShowAccountSpecificColorInTransactions = rows.accountColors,
+                piece = PanelPiece(first = false, last = index == transactions.lastIndex),
+                pageAccountId = rows.pageAccountId,
+                pageCategoryId = rows.pageCategoryId,
+                onPayOrGet = rows.onPayOrGet,
+                onSkipTransaction = rows.onSkip
             ) { trn ->
                 onTransactionClick(
                     nav = nav,
@@ -264,47 +261,45 @@ private fun LazyListScope.trnItems(
 }
 
 private fun LazyListScope.historySection(
-    baseData: AppBaseData,
-
+    rows: Rows,
     history: List<TransactionHistoryItem>,
-    shouldShowAccountSpecificColorInTransactions: Boolean,
-    dateDividerMarginTop: Dp? = null,
-
-    onPayOrGet: (Transaction) -> Unit,
     compact: Boolean,
-    animated: Boolean,
-    modifier: Modifier,
 ) {
     if (history.isNotEmpty()) {
-        items(
+        itemsIndexed(
             items = history,
-            key = {
-                when (it) {
-                    is TransactionHistoryEntry -> it.transaction.id.value.toString()
-                    is TransactionHistoryDateDivider -> it.date.toString()
+            key = { _, item ->
+                when (item) {
+                    is TransactionHistoryEntry -> item.transaction.id.value.toString()
+                    is TransactionHistoryDateDivider -> item.date.toString()
                 }
             }
-        ) {
-            Animated(animated, modifier) {
-                when (it) {
+        ) { index, item ->
+            Animated(rows.animated, rows.modifier) {
+                when (item) {
                     is TransactionHistoryEntry -> {
                         val nav = navigation()
+                        val piece = PanelPiece.of(history, index)
 
                         if (compact) {
                             CompactTransactionRow(
-                                baseData = baseData,
-                                transaction = it.transaction,
+                                baseData = rows.baseData,
+                                transaction = item.transaction,
+                                piece = piece,
+                                pageAccountId = rows.pageAccountId,
                                 onClick = { trn -> onTransactionClick(nav = nav, transaction = trn) },
                             )
                         } else {
                             TransactionCard(
-                                baseData = baseData,
+                                baseData = rows.baseData,
 
-                                transaction = it.transaction,
-                                tags = it.tags,
-                                shouldShowAccountSpecificColorInTransactions =
-                                    shouldShowAccountSpecificColorInTransactions,
-                                onPayOrGet = onPayOrGet
+                                transaction = item.transaction,
+                                tags = item.tags,
+                                shouldShowAccountSpecificColorInTransactions = rows.accountColors,
+                                piece = piece,
+                                pageAccountId = rows.pageAccountId,
+                                pageCategoryId = rows.pageCategoryId,
+                                onPayOrGet = rows.onPayOrGet
                             ) { trn ->
                                 onTransactionClick(
                                     nav = nav,
@@ -316,12 +311,10 @@ private fun LazyListScope.historySection(
 
                     is TransactionHistoryDateDivider -> {
                         HistoryDateDivider(
-                            date = it.date,
-                            spacerTop = dateDividerMarginTop
-                                ?: if (it == history.firstOrNull()) 24.dp else 32.dp,
-                            baseCurrency = baseData.baseCurrency,
-                            income = it.income,
-                            expenses = it.expenses
+                            date = item.date,
+                            baseCurrency = rows.baseData.baseCurrency,
+                            income = item.income,
+                            expenses = item.expenses
                         )
                     }
                 }
@@ -392,3 +385,6 @@ private fun LazyListScope.scrollHackSpacer(
         }
     }
 }
+
+// A due section's panel is as far from what's above it as a day is: the day's header has its own.
+private val SectionsApart = 24.dp

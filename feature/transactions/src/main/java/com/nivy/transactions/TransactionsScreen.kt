@@ -557,6 +557,9 @@ internal fun BoxWithConstraintsScope.UI(
                 emptyStateText = emptyStateText,
                 shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
                 compact = compactTransactions,
+                // The page's own account or category isn't repeated on each of its rows.
+                pageAccountId = screen.accountId,
+                pageCategoryId = screen.categoryId,
                 animated = rowsAnimated,
                 itemModifier = month.modifier,
             )

@@ -61,17 +61,15 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.PanelSolidAt
 import androidx.compose.ui.graphics.drawOutline
 import com.nivy.design.system.motion.appearTween
-import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.system.shapes.ShapeBottom
 import com.nivy.design.utils.consumeClicks
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -224,10 +222,6 @@ fun BoxWithConstraintsScope.MoreMenu(
         }
     }
 }
-
-/** A panel from the top rounds only its bottom corners, on the app's radius. */
-private val ShapeBottom: Shape
-    get() = RoundedCornerShape(bottomStart = AppCornerRadius.value, bottomEnd = AppCornerRadius.value)
 
 @Composable
 private fun ColumnScope.Content() {

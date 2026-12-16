@@ -126,7 +126,6 @@ internal fun SearchUi(
                     onSkipAllTransactions = { onEvent(SearchEvent.Skip(it)) },
                     emptyStateTitle = emptyStateTitle,
                     emptyStateText = emptyStateText,
-                    dateDividerMarginTop = 16.dp,
                     shouldShowAccountSpecificColorInTransactions = uiState.shouldShowAccountSpecificColorInTransactions,
                     compact = uiState.compactTransactions,
                 )
@@ -146,8 +145,8 @@ internal fun SearchUi(
 private val SearchState.foundAny: Boolean
     get() = transactions.isNotEmpty() || upcoming.trns.isNotEmpty() || overdue.trns.isNotEmpty()
 
-// What the matches paid came to, in the account page's cards; tapped, one splits its side by
-// category, as there.
+// What the matches paid came to, in the account page's tiles, a side without any left out; tapped,
+// one splits its side by category, as there. The first section or day keeps 24 dp above it.
 @Composable
 private fun Totals(uiState: SearchState) {
     val nav = navigation()
@@ -155,28 +154,25 @@ private fun Totals(uiState: SearchState) {
     val paid = remember(uiState.transactions) {
         uiState.transactions.filterIsInstance<TransactionHistoryEntry>().map { it.transaction }.toImmutableList()
     }
-    Column {
-        IncomeExpensesCards(
-            history = uiState.transactions,
-            currency = uiState.baseCurrency,
-            income = uiState.income,
-            expenses = uiState.expenses,
-            hasAddButtons = false,
-            itemColor = MaterialTheme.colorScheme.surface,
-            incomeHeaderCardClicked = {
-                if (paid.any { it is Income }) {
-                    nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME, transactions = paid))
-                }
-            },
-            expenseHeaderCardClicked = {
-                if (paid.any { it is Expense }) {
-                    nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE, transactions = paid))
-                }
-            },
-        )
-
-        Spacer(Modifier.height(8.dp))
-    }
+    IncomeExpensesCards(
+        history = uiState.transactions,
+        currency = uiState.baseCurrency,
+        income = uiState.income,
+        expenses = uiState.expenses,
+        hasAddButtons = false,
+        // On the page, as every panel.
+        tileColor = MaterialTheme.colorScheme.surfaceVariant,
+        incomeHeaderCardClicked = {
+            if (paid.any { it is Income }) {
+                nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME, transactions = paid))
+            }
+        },
+        expenseHeaderCardClicked = {
+            if (paid.any { it is Expense }) {
+                nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE, transactions = paid))
+            }
+        },
+    )
 }
 
 @Preview

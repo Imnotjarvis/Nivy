@@ -122,9 +122,11 @@ class TransactionsRowMotionTest {
                 "${lower.lastInk(page)}",
             end in upper.lastInk(page) + 1 until lower.lastInk(page),
         )
-        // The row starts where the two lists first differ, at the start's side, and what's under it
-        // has left this much of it to it alone.
-        val start = (0 until upper.height).first { y -> !upper.same(lower, y..y, upper.width / 2) }
+        // The row starts where the two lists first differ down the screen's middle: clear of a
+        // section's arrow, and of the rounded corners at the end of the row's panel, which move to the
+        // panel's new end at once. What's under the row has left this much of it to it alone.
+        val middle = upper.width / 2
+        val start = (0 until upper.height).first { y -> upper.getRGB(middle, y) != lower.getRGB(middle, y) }
         val row = start until start + end - upper.lastInk(page)
         val shown = at.ink(row, page) / full.ink(row, page)
         assertTrue("80 ms in, the row is partly drawn: %.2f".format(shown), shown in Partly)

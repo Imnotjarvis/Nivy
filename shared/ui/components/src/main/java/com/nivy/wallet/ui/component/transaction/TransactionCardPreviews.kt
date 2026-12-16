@@ -279,3 +279,57 @@ private fun PreviewTransfer_differentCurrency() {
         }
     }
 }
+
+// A day's rows on one panel: the first piece rounds its top corners, the last its bottom ones.
+@Preview
+@Composable
+private fun PreviewDayPanel() {
+    NivyPreview {
+        LazyColumn(Modifier.fillMaxSize()) {
+            val cash = previewAccount("Cash", color = Green, currency = "BGN")
+            val bank = previewAccount("DSK Bank", color = Green, icon = "bank", currency = "BGN")
+            val revolut = previewAccount("Revolut", color = NivyDark, icon = "revolut", currency = "EUR")
+            val food = Category(
+                name = NotBlankTrimmedString.unsafe("Food"),
+                color = ColorInt(Blue.toArgb()),
+                icon = null,
+                id = CategoryId(UUID.randomUUID()),
+                orderNum = 0.0,
+            )
+            val baseData = AppBaseData(
+                baseCurrency = "BGN",
+                categories = persistentListOf(food),
+                accounts = persistentListOf(cash, bank, revolut)
+            )
+            val day = listOf(
+                previewTransaction(
+                    type = TransactionType.EXPENSE,
+                    account = cash,
+                    amount = 32.51,
+                    title = "Lidl pazar",
+                    category = food.id,
+                ),
+                previewTransaction(type = TransactionType.INCOME, account = bank, amount = 8049.70, title = "Salary"),
+                previewTransaction(
+                    type = TransactionType.TRANSFER,
+                    account = bank,
+                    amount = 1000.0,
+                    toAccount = revolut,
+                    toAmount = 510.0,
+                ),
+            )
+            day.forEachIndexed { index, transaction ->
+                item {
+                    TransactionCard(
+                        baseData = baseData,
+                        transaction = transaction,
+                        shouldShowAccountSpecificColorInTransactions = false,
+                        piece = PanelPiece(first = index == 0, last = index == day.lastIndex),
+                        onPayOrGet = {},
+                    ) {
+                    }
+                }
+            }
+        }
+    }
+}

@@ -178,7 +178,8 @@ internal fun Header(
                 gain = investment.gain,
                 cash = investment.cash,
                 transfersIn = investment.transfersIn,
-                itemColor = itemColor,
+                // The page's surface, which the header's tint is made to stand off.
+                tileColor = MaterialTheme.colorScheme.surface,
                 onAddTransfer = {
                     nav.navigateTo(
                         EditTransactionScreen(
@@ -199,7 +200,8 @@ internal fun Header(
 
                 hasAddButtons = true,
 
-                itemColor = itemColor,
+                // The page's surface, which the header's tint is made to stand off.
+                tileColor = MaterialTheme.colorScheme.surface,
                 figuresModifier = month.modifier,
                 incomeHeaderCardClicked = {
                     if (account != null) {

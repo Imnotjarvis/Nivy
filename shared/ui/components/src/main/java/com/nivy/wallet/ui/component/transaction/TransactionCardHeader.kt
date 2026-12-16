@@ -4,17 +4,12 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,89 +47,55 @@ import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
 
 /**
- * How far into a transaction card, from its nearest edges, its chips and buttons sit: the header
- * row's padding, and the room above and below the card's content.
+ * A row's [tags], after its chips: "#Holiday #Family", in the tags' color. A line breaks only
+ * between tags, never in a tag's name.
  */
-internal val CardInset = 20.dp
-
 @Composable
-internal fun ColumnScope.TransactionTags(tags: ImmutableList<Tag>) {
-    Spacer(Modifier.height(12.dp))
-
-    LazyRow(
-        modifier = Modifier.padding(horizontal = 24.dp)
-    ) {
-        item {
-            // Tag Text
-            Text(
-                text = stringResource(R.string.tags_colon),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-
-        items(tags, key = { it.id.value }) { tag ->
-            Text(
-                text = "#${tag.name.value}",
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = tagBlue(MaterialTheme.colorScheme.surfaceVariant),
-                    fontWeight = FontWeight.Normal
-                )
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-    }
+internal fun TransactionTags(tags: ImmutableList<Tag>, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier,
+        text = tags.joinToString(" ") { "#" + it.name.value.replace(' ', NoBreak) },
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = tagBlue(MaterialTheme.colorScheme.surfaceVariant),
+            fontWeight = FontWeight.Normal
+        )
+    )
 }
 
+private const val NoBreak = '\u00A0'
+
+/**
+ * A row's chips, 8 dp apart on as many lines as they take: its [category]'s, its account's when
+ * [showAccount] (a deleted one's says so), or a transfer's two accounts, which say which way the
+ * money went, then Left out. A chip opens its category's or account's page.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TransactionHeaderRow(
+internal fun TransactionChips(
     transaction: Transaction,
-    categories: List<Category>,
+    category: Category?,
+    showAccount: Boolean,
     accounts: List<Account>,
     shouldShowAccountSpecificColorInTransactions: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val nav = navigation()
-
-    val category = category(
-        categoryId = transaction.category?.value,
-        categories = categories
-    )
-
-    if (transaction is Transfer) {
-        Column(
-            modifier = Modifier.padding(horizontal = 20.dp),
-        ) {
-            if (category != null) {
-                CategoryBadgeDisplay(category, nav)
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TransferHeader(
-                    accounts = accounts,
-                    transaction = transaction,
-                    shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
-                )
-                if (transaction.metadata.leftOut) LeftOutChip()
-            }
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (category != null) {
+            CategoryBadgeDisplay(category, nav)
         }
-    } else {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (category != null) {
-                CategoryBadgeDisplay(category, nav)
-            }
 
+        if (transaction is Transfer) {
+            TransferHeader(
+                accounts = accounts,
+                transaction = transaction,
+                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions
+            )
+        } else if (showAccount) {
             val account = account(
                 accountId = transaction.getFromAccount().value,
                 accounts = accounts
@@ -156,9 +117,9 @@ internal fun TransactionHeaderRow(
                     )
                 }
             }
-
-            if (transaction.metadata.leftOut) LeftOutChip()
         }
+
+        if (transaction.metadata.leftOut) LeftOutChip()
     }
 }
 
