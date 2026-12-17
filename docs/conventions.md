@@ -77,9 +77,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
   something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's
-  Edit is. A link in a sentence is underlined, and so is an amount a tap opens to change, so neither
-  leans on the accent, which minimal colors don't have. A control that would do nothing, like
-  search's × with nothing typed, isn't shown.
+  Edit is. A link in a sentence is underlined, so it doesn't lean on the accent, which minimal
+  colors don't have; an editor's amount, its one figure, has no line under it, and a tap on it
+  opens the amount panel. A control that would do nothing, like search's × with nothing typed,
+  isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
   A block close inside another one's corners, 8 dp in like a switch's selected half or 4 dp like
   the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
@@ -103,13 +104,14 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a
   setting's dialog with what's chosen (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks
   Add or Save); Pay, Get and Transfer say what happens to the money. A list of settings applies a
-  tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was.
+  tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was. Where
+  it sits at the foot with a back or × button, on a sheet, a page's back bar (`BackBottomBar`) or
+  the transaction editor's bar, the two stand apart, with no line drawn through them.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
-  action sit at its foot, clear of the navigation bar, on the sheet's color with no line through
-  them (`ActionsRow`'s line stays on a page's back bar and the transaction editor's bar), and ×
-  leaves things as they were. A choice a sheet's row opens, as the buckets' Carry over month,
-  unfolds in place under the row, the sheet scrolling to show it, never as a second sheet over it.
+  action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things
+  as they were. A choice a sheet's row opens, as the buckets' Carry over month, unfolds in place
+  under the row, the sheet scrolling to show it, never as a second sheet over it.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,

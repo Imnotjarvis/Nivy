@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -76,8 +75,6 @@ fun BalanceRow(
     balanceFontSize: TextUnit? = null,
     balanceAmountPrefix: String? = null,
     shortenBigNumbers: Boolean = false,
-    // Underlined where the amount is a tap away from being changed, as the editors' is.
-    textDecoration: TextDecoration? = null,
 ) {
     val integerPartFormatted = formatAmount(balance, currency, shorten = shortenBigNumbers)
 
@@ -100,13 +97,11 @@ fun BalanceRow(
                 MaterialTheme.typography.numberHeadlineMedium.copy(
                     color = textColor,
                     fontWeight = FontWeight.ExtraBold,
-                    textDecoration = textDecoration,
                 )
             } else {
                 MaterialTheme.typography.numberHeadlineLarge.copy(
                     color = textColor,
                     fontWeight = FontWeight.ExtraBold,
-                    textDecoration = textDecoration,
                 ).copy(fontSize = balanceFontSize)
             }
         )
