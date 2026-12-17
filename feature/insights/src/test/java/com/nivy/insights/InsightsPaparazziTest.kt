@@ -1,0 +1,111 @@
+package com.nivy.insights
+
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import app.cash.paparazzi.DeviceConfig
+import com.android.resources.Density
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.Theme
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.insights.InsightsSettings
+import com.nivy.ui.testing.PaparazziScreenshotTest
+import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.WithNavigationBar
+import com.nivy.wallet.NivyPreview
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
+ * the answer, unable to reach OpenRouter, the answer to a question, and What's sent over the page,
+ * in light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a
+ * Pixel 6 Pro, as Settings is, the answer and What's sent each in a frame as tall as they are, all
+ * above a navigation bar of three buttons.
+ */
+@RunWith(TestParameterInjector::class)
+class InsightsPaparazziTest(
+    @TestParameter
+    private val theme: PaparazziTheme,
+    @TestParameter
+    private val colors: Colors,
+) : PaparazziScreenshotTest(useDeviceResolution = true) {
+    enum class Colors { Default, Minimal }
+
+    @Test
+    fun `snapshot nothing asked yet`() = page(state())
+
+    @Test
+    fun `snapshot waiting for the answer to a question`() = page(
+        state(question = Question, shows = InsightsShows.Waiting(shortName(InsightsSettings.DefaultModel))),
+    )
+
+    @Test
+    fun `snapshot OpenRouter out of reach`() = page(state(shows = InsightsShows.Failed(InsightsFailure.Unreachable)))
+
+    @Test
+    fun `snapshot the answer to a question`() = page(
+        state(shows = InsightsShows.Answer(InsightsSample.Answer)),
+        height = AnswerPage,
+    )
+
+    @Test
+    fun `snapshot what's sent`() = page(state(showingSent = true), height = WhatsSentPage)
+
+    private fun page(state: InsightsState, height: Int = Phone.screenHeight) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            WithNavigationBar(height = NavigationBar) {
+                NivyPreview(
+                    theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
+                    timeProvider = FixedTime,
+                ) {
+                    Insights(state)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun BoxWithConstraintsScope.Insights(state: InsightsState) {
+        InsightsUi(state = state, onEvent = {}, bottomInset = NavigationBar)
+    }
+
+    private fun state(
+        question: String = "",
+        shows: InsightsShows = InsightsShows.NothingAsked,
+        showingSent: Boolean = false,
+    ) = InsightsState(
+        period = InsightsViewModel.DefaultPeriod,
+        payload = InsightsSample.Payload,
+        question = question,
+        shows = shows,
+        model = InsightsSettings.DefaultModel,
+        choosePeriod = null,
+        showingSent = showingSent,
+    )
+
+    private companion object {
+        // A Pixel 6 Pro's screen, 411 by 891 dp, at 2 pixels a dp.
+        val Phone = DeviceConfig.PIXEL_6_PRO.copy(
+            screenWidth = 822,
+            screenHeight = 1_782,
+            xdpi = 320,
+            ydpi = 320,
+            density = Density.XHIGH,
+        )
+
+        // 1,100 dp: the page with the whole answer under the question.
+        const val AnswerPage = 2_200
+
+        // 2,200 dp: the page with all of What's sent over it.
+        const val WhatsSentPage = 4_400
+
+        val NavigationBar = 48.dp
+
+        const val Question = "What if I set aside 40% of my salary?"
+
+        val FixedTime = FixedTimeProvider(InsightsSample.Now)
+    }
+}
