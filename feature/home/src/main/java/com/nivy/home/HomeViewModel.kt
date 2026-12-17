@@ -3,6 +3,7 @@ package com.nivy.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +12,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.dao.read.TransactionDao
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
 import com.nivy.data.preferences.AppPreferences
@@ -93,6 +95,7 @@ class HomeViewModel @Inject constructor(
     private val userWrites: UserWrites,
     private val dispatchers: DispatchersProvider,
     private val dataObserver: DataObserver,
+    private val insightsSettings: InsightsSettings,
 ) : ComposeViewModel<HomeState, HomeEvent>() {
 
     private var period by mutableStateOf(periodState.selected)
@@ -168,6 +171,7 @@ class HomeViewModel @Inject constructor(
             hideIncome = hideIncome,
             shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
+            insights = insightsSettings.keyAdded.collectAsState(initial = false).value,
         )
     }
 

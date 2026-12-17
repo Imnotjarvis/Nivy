@@ -41,6 +41,7 @@ import com.nivy.design.system.motion.appearTween
 import com.nivy.design.utils.colorLerp
 import com.nivy.design.utils.thenIf
 import com.nivy.navigation.CategoriesScreen
+import com.nivy.navigation.InsightsScreen
 import com.nivy.navigation.LoansScreen
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.PlannedPaymentsScreen
@@ -66,7 +67,8 @@ import java.util.UUID
  *
  * The button is drawn beside Home's content, not in it, to stay over the menu: [buttonModifier] is
  * the content's own, so that the button fades and grows with it as the main screen changes tabs.
- * [modifier] is the panel's.
+ * [modifier] is the panel's. Insights has a row only once an OpenRouter key has been added:
+ * [insights] says whether one has.
  */
 @Composable
 fun BoxWithConstraintsScope.MoreMenu(
@@ -74,6 +76,7 @@ fun BoxWithConstraintsScope.MoreMenu(
     setExpanded: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     buttonModifier: Modifier = Modifier,
+    insights: Boolean = false,
 ) {
     val progress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
@@ -100,7 +103,7 @@ fun BoxWithConstraintsScope.MoreMenu(
                 .zIndex(DimZIndex)
         )
 
-        QuickAccess(shown = { progress.value }, modifier = modifier)
+        QuickAccess(shown = { progress.value }, insights = insights, modifier = modifier)
     }
 
     MenuButton(
@@ -116,9 +119,14 @@ fun BoxWithConstraintsScope.MoreMenu(
 // start edge, and its top 8 dp under the button. As wide as its widest row, it stops 24 dp from the
 // end edge, where a long name wraps, and 16 dp above the navigation bar, past which its rows
 // scroll. It grows out of its top start corner, by the button. Budget and Trends are the main
-// screen's tabs; the theme is in Settings, Reports on Trends.
+// screen's tabs; the theme is in Settings, Reports on Trends. Insights comes last, and only with
+// [insights]: without a key it could send nothing.
 @Composable
-private fun BoxWithConstraintsScope.QuickAccess(shown: () -> Float, modifier: Modifier = Modifier) {
+private fun BoxWithConstraintsScope.QuickAccess(
+    shown: () -> Float,
+    insights: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val nav = navigation()
     val text = MaterialTheme.colorScheme.onSurface
     MenuPanel(
@@ -147,6 +155,11 @@ private fun BoxWithConstraintsScope.QuickAccess(shown: () -> Float, modifier: Mo
         }
         MenuRow(R.drawable.home_more_menu_loans, stringResource(R.string.loans), text) {
             nav.navigateTo(LoansScreen)
+        }
+        if (insights) {
+            MenuRow(R.drawable.home_more_menu_reports, stringResource(R.string.insights), text) {
+                nav.navigateTo(InsightsScreen)
+            }
         }
     }
 }

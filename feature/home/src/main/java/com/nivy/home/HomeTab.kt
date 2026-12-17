@@ -188,6 +188,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
         expanded = moreMenuExpanded,
         setExpanded = setMoreMenuExpanded,
         buttonModifier = modifier,
+        insights = uiState.insights,
     )
 
     ChoosePeriodModal(

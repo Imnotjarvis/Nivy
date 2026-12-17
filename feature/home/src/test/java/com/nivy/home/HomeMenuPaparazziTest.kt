@@ -25,9 +25,10 @@ import java.math.BigDecimal
 
 /**
  * Home's header and its quick access, the whole screen with the month's cash flow, as
- * HomePaparazziTest has it: the menu open; the list at its top, the menu closed; the list scrolled,
- * the header collapsed; on a phone 360 dp wide, the menu closed and open; and the menu open right to
- * left. In light, dark and light minimal colors where the colors matter, otherwise light.
+ * HomePaparazziTest has it: the menu open, without Insights and with it; the list at its top, the
+ * menu closed; the list scrolled, the header collapsed; on a phone 360 dp wide, the menu closed and
+ * open; and the menu open right to left. In light, dark and light minimal colors where the colors
+ * matter, otherwise light.
  */
 @RunWith(TestParameterInjector::class)
 class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
@@ -43,6 +44,11 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
     @Test
     fun `snapshot Home with its menu open`(@TestParameter look: Look) =
         home(look, menuOpen = true)
+
+    // Once an OpenRouter key has been added: Insights last.
+    @Test
+    fun `snapshot Home with its menu open, Insights in it`(@TestParameter look: Look) =
+        home(look, menuOpen = true, insights = true)
 
     @Test
     fun `snapshot Home at the list's top, its menu closed`(@TestParameter look: Look) =
@@ -70,6 +76,7 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
         menuOpen: Boolean,
         atTop: Boolean = true,
         direction: LayoutDirection = LayoutDirection.Ltr,
+        insights: Boolean = false,
     ) {
         snapshot(look.theme, minimal = look.minimal) {
             NivyPreview(if (look.theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
@@ -83,7 +90,7 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
                     // corner from the box Home draws it in.
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         HomeUi(
-                            uiState = SampleHomeState.copy(stats = CashFlow, expanded = atTop),
+                            uiState = SampleHomeState.copy(stats = CashFlow, expanded = atTop, insights = insights),
                             onEvent = {},
                         )
                     }

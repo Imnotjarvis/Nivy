@@ -38,4 +38,6 @@ data class HomeState(
     val expanded: Boolean,
     val shouldShowAccountSpecificColorInTransactions: Boolean,
     val compactTransactions: Boolean = false,
+    // Whether quick access has Insights: once an OpenRouter key has been added.
+    val insights: Boolean = false,
 )
