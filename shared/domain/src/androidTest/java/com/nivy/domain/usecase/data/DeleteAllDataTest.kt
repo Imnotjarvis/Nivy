@@ -31,6 +31,8 @@ import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
+import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.insights.KeystoreKeyCipher
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.LegacySettingsMigration
 import com.nivy.data.remote.RemoteExchangeRatesDataSource
@@ -183,6 +185,7 @@ class DeleteAllDataTest {
                 databaseTransaction = databaseTransaction,
                 dispatchersProvider = dispatchers,
             ),
+            insightsSettings = InsightsSettings(dataStore, KeystoreKeyCipher(), dispatchers),
         )
     }
 

@@ -8,6 +8,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.insights.FakeKeyCipher
+import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedFact
 import com.nivy.data.preferences.LegacySettingsMigration
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
@@ -53,6 +57,9 @@ class DeleteAllDataUseCaseTest {
         PreferenceDataStoreFactory.create(produceFile = { File(folder.root, "settings.preferences_pb") })
     }
 
+    private val cipher = FakeKeyCipher()
+    private val insights by lazy { InsightsSettings(dataStore, cipher, TestDispatchersProvider) }
+
     private val useCase by lazy {
         DeleteAllDataUseCase(
             dispatchers = TestDispatchersProvider,
@@ -73,6 +80,7 @@ class DeleteAllDataUseCaseTest {
             loanRepository = mockk<LoanRepository> { coEvery { deleteAll() } answers { delete() } },
             quickAddRepository = mockk<QuickAddRepository> { coEvery { deleteAll() } answers { delete() } },
             simulationRepository = mockk<SimulationRepository> { coEvery { deleteAll() } answers { delete() } },
+            insightsSettings = insights,
         )
     }
 
@@ -99,5 +107,33 @@ class DeleteAllDataUseCaseTest {
 
         // then
         dataStore.data.first().asMap() shouldBe mapOf(Pair(LegacySettingsMigration.Migrated, true))
+    }
+
+    @Test
+    fun `what Insights keeps goes too, the OpenRouter key with the Keystore's key that sealed it`() = runTest {
+        // given
+        insights.saveKey("sk-or-v1-secret")
+        insights.setModel("acme/fast-model")
+        insights.saveAnswer(
+            SavedAnswer(
+                facts = listOf(SavedFact("Spending was highest in November", emptyList())),
+                question = null,
+                period = "Last 12 months",
+                grouping = "Month",
+                askedAt = 0L,
+                model = "acme/fast-model",
+            )
+        )
+
+        // when
+        useCase()
+
+        // then
+        dataStore.data.first().asMap() shouldBe mapOf(Pair(LegacySettingsMigration.Migrated, true))
+        insights.keyAdded.first() shouldBe false
+        insights.key() shouldBe null
+        insights.model.first() shouldBe InsightsSettings.DefaultModel
+        insights.lastAnswer.first() shouldBe null
+        cipher.forgotten shouldBe 1
     }
 }
