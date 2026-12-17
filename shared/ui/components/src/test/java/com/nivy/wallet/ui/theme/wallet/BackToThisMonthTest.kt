@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.theme.wallet
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.withCompositionLocals
 import com.nivy.base.time.TimeProvider
 import com.nivy.ui.testing.runComposeTest
@@ -33,6 +35,27 @@ class BackToThisMonthTest {
     fun `this month has no way back, so no x`() {
         runComposeTest(present = { action(November) {} }) {
             this shouldBe null
+        }
+    }
+
+    @Test
+    fun `tapping this month keeps the state remembered after the shortcut`() {
+        val period = mutableStateOf(October)
+        val remembered = Any()
+        var tap: (() -> Unit)? = null
+
+        runComposeTest(
+            present = {
+                withCompositionLocals(LocalPeriodState provides periodState, LocalTimeProvider provides clock) {
+                    tap = backToThisMonth(period.value) { period.value = it }
+                    remember { remembered }
+                }
+            },
+            actions = { checkNotNull(tap).invoke() },
+        ) {
+            this shouldBe remembered
+            period.value shouldBe November
+            tap shouldBe null
         }
     }
 
