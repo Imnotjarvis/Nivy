@@ -223,7 +223,6 @@ class InsightsPayloadUseCase @Inject constructor(
         val expenses = transactionRepository.findAllBetween(startOf(period.first), endOf(period.last))
             .filter { it.settled }
         val months = monthsIn(period.first, period.last, startDayOfMonth)
-        var unnamed = 0
         return Budgets(
             months = wholeMonths.size,
             items = budgets.mapIndexed { i, budget ->
@@ -231,7 +230,7 @@ class InsightsPayloadUseCase @Inject constructor(
                     budget.expensesIn(within).countedInStats().sumOf { rates.inBase(it.value) }
                 BudgetFigures(
                     id = "budget.${i + 1}",
-                    name = categoryNames(budget) ?: "Budget ${++unnamed}",
+                    name = categoryNames(budget) ?: AllSpending,
                     limit = cents(budget.amount.value * months),
                     spent = cents(spent(expenses)),
                     overMonths = wholeMonths.count { month ->
@@ -242,7 +241,8 @@ class InsightsPayloadUseCase @Inject constructor(
         )
     }
 
-    // The [budget]'s categories' names, as a list in words; null for one of every category.
+    // The [budget]'s categories' names, as a list in words; null for one with none picked,
+    // sent as All spending.
     private fun Context.categoryNames(budget: Budget): String? =
         budget.categories.mapNotNull { categories[it]?.name?.value }.takeIf { it.isNotEmpty() }?.let(::inWords)
 
@@ -348,6 +348,9 @@ class InsightsPayloadUseCase @Inject constructor(
     private companion object {
         // What the app calls spending without a category.
         const val Unspecified = "Unspecified"
+
+        // A budget with no category picked, which Budgets counts all spending in.
+        const val AllSpending = "All spending"
     }
 }
 

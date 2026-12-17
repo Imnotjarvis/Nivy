@@ -249,7 +249,7 @@ class InsightsPayloadUseCaseTest {
             months = 1,
             items = listOf(
                 BudgetFigures("budget.1", "Groceries", limit = 200.0, spent = 190.0, overMonths = 1),
-                BudgetFigures("budget.2", "Budget 1", limit = 2_000.0, spent = 690.0, overMonths = 0),
+                BudgetFigures("budget.2", "All spending", limit = 2_000.0, spent = 690.0, overMonths = 0),
             ),
         )
         payload.lookup("budget.1.left") shouldBe FigureValue.Amount(10.0)
