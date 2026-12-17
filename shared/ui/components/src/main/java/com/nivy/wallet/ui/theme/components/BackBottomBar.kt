@@ -1,7 +1,9 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -25,12 +27,15 @@ fun BoxWithConstraintsScope.BackBottomBar(
     primaryAction: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
-    ActionsRow(
+    // Back at the start and the main action at the end, apart, with no line drawn through them.
+    Row(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .gradientCutBackgroundTop(MaterialTheme.colorScheme.surface, density)
             .padding(bottom = bottomInset)
             .padding(bottom = 16.dp)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(20.dp))
 

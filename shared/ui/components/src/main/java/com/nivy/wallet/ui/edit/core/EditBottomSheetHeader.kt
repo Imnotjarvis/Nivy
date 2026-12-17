@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -22,7 +23,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -40,7 +40,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
-import com.nivy.wallet.ui.theme.components.ActionsRow
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButton
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -65,7 +64,9 @@ internal fun BottomBar(
 ) {
     val screenSize = LocalScreenSize.current
 
-    ActionsRow(
+    // The editor's toggle at the start and its main action at the end, apart, with no line drawn
+    // through them.
+    Row(
         modifier = Modifier
             .onSizeChanged {
                 setBottomBarHeight(it.height)
@@ -84,9 +85,10 @@ internal fun BottomBar(
                     )
                 }
             }
-//            .gradientCutBackground()
             .padding(bottom = 12.dp)
-            .padding(bottom = navBarPadding),
+            .padding(bottom = navBarPadding)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(24.dp))
 
@@ -299,8 +301,8 @@ internal fun Amount(
         }
 
         Column {
-            // The amount, or what stands in for it, opens the amount panel: underlined, so it shows
-            // it can be tapped, and its ripple kept to the figure.
+            // The amount, or what stands in for it, opens the amount panel, its ripple kept to the
+            // figure. No line under it: it's the editor's one figure.
             val amountModifier = Modifier
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button) { onShowAmountModal() }
@@ -313,7 +315,6 @@ internal fun Amount(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = balanceFontSize.sp,
-                        textDecoration = TextDecoration.Underline,
                     ),
                 )
             } else {
@@ -323,7 +324,6 @@ internal fun Amount(
                     balance = amount,
 
                     balanceFontSize = balanceFontSize.sp,
-                    textDecoration = TextDecoration.Underline,
                 )
             }
             if (showConvertedAmountText != null) {
