@@ -98,20 +98,22 @@ class WalletBalanceWidgetNumbers @Inject constructor(
     ).toCloseTimeRange()
 
     // As Home's month chip names this month (TimePeriod.toDisplayShort): its name when months
-    // start on the 1st, otherwise its first and last days, as the app writes dates in the format
-    // the settings choose.
+    // start on the 1st, otherwise its first and last days, as the app writes a range in the format
+    // the settings choose: the last with its year whenever the first has its own.
     private suspend fun periodName(period: TimePeriod, month: ClosedTimeRange, startDayOfMonth: Int): String {
         val name = period.month?.nameRes
         if (startDayOfMonth == 1 && name != null) return resourceProvider.getString(name)
         val format = appPreferences.dateFormat.first()
         val today = timeProvider.localDateNow()
         return with(timeConverter) {
-            "${month.from.toLocalDate().written(format, today)} - ${month.to.toLocalDate().written(format, today)}"
+            val first = month.from.toLocalDate()
+            val last = month.to.toLocalDate()
+            "${first.written(format, today)} - ${last.written(format, today, withYear = first.year != today.year)}"
         }
     }
 }
 
 // A date as the app's TimeFormatter writes one without its weekday: in English, as the app is,
-// and without its year where the format leaves this year's out.
-private fun LocalDate.written(format: DateDisplayFormat, today: LocalDate): String =
-    format(DateTimeFormatter.ofPattern(format.pattern(currentYear = year == today.year), Locale.ENGLISH))
+// and without its year where the format leaves this year's out, unless it's [withYear].
+private fun LocalDate.written(format: DateDisplayFormat, today: LocalDate, withYear: Boolean = false): String =
+    format(DateTimeFormatter.ofPattern(format.pattern(currentYear = year == today.year && !withYear), Locale.ENGLISH))

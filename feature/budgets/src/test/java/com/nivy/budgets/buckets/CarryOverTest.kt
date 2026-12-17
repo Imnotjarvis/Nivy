@@ -26,6 +26,18 @@ class CarryOverTest {
     }
 
     @Test
+    fun `the years that still have months to come are the running one's and after`() {
+        val choices = carryChoices(running = November, since = null, firstMonth = Early)
+
+        choices.hasMonthsToCome(2026) shouldBe true
+        choices.hasMonthsToCome(2027) shouldBe true
+        choices.hasMonthsToCome(2025) shouldBe false
+        // December running: its year has none left to come
+        carryChoices(running = YearMonth.of(2026, 12), since = null, firstMonth = Early).hasMonthsToCome(2026) shouldBe
+            false
+    }
+
+    @Test
     fun `a month before the two years, or after the running one, can't be picked`() {
         val choices = carryChoices(running = November, since = null, firstMonth = Early)
 

@@ -4,6 +4,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.budgets.range.Carried
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit
+import java.time.Month
 import java.time.YearMonth
 
 // What a month doesn't spend of its spending money carried over to the next, from a month picked:
@@ -27,6 +28,9 @@ internal data class CarryChoices(val first: YearMonth, val last: YearMonth, val 
 
     /** Whether [month] can be picked: one of those offered, or the one picked. */
     fun canPick(month: YearMonth): Boolean = month in first..last || month == picked
+
+    /** Whether [year] has months after the last one offered, the running one: months still to come. */
+    fun hasMonthsToCome(year: Int): Boolean = YearMonth.of(year, Month.DECEMBER) > last
 }
 
 /**

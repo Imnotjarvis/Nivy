@@ -93,6 +93,15 @@ class WalletBalanceWidgetNumbersTest {
     }
 
     @Test
+    fun `a month that started the year before has its year at both ends, as the app writes a range`() = runTest {
+        // given: today is January 10th, so this month runs from December 15th to January 14th
+        val numbers = numbers(today = January10, startDay = 15)
+
+        // then
+        numbers.load().period shouldBe "Dec 15, 2026 - Jan 14, 2027"
+    }
+
+    @Test
     fun `the widget takes its theme, its colors and what it hides from the settings`() = runTest {
         // given
         val numbers = numbers(
@@ -197,6 +206,7 @@ class WalletBalanceWidgetNumbersTest {
         val November20 = FixedTimeProvider(LocalDateTime.of(2026, 11, 20, 12, 0))
         val December14 = FixedTimeProvider(LocalDateTime.of(2026, 12, 14, 12, 0))
         val December20 = FixedTimeProvider(LocalDateTime.of(2026, 12, 20, 12, 0))
+        val January10 = FixedTimeProvider(LocalDateTime.of(2027, 1, 10, 12, 0))
         val February10 = FixedTimeProvider(LocalDateTime.of(2027, 2, 10, 12, 0))
     }
 }

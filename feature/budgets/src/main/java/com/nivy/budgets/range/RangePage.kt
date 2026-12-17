@@ -2,7 +2,6 @@ package com.nivy.budgets.range
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,12 +18,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.Bucket
+import com.nivy.budgets.buckets.LeftOutRows
 import com.nivy.budgets.buckets.PairRow
 import com.nivy.budgets.buckets.PanelLeftOut
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.WhereItWentRows
 import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.bucketName
+import com.nivy.budgets.buckets.keptAmount
 import com.nivy.budgets.buckets.salaryLeftOut
 import com.nivy.budgets.buckets.whereItWentLeftOut
 import com.nivy.data.model.Budget
@@ -37,6 +38,8 @@ import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.component.ContextNote
+import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
@@ -54,8 +57,8 @@ import kotlin.math.abs
  * The Budget tab over a period that isn't a month, a bar a month or a year of it: the spending money
  * each didn't spend, the figures, the buckets built up so far, where the salary went, then where
  * what was spent went and the budgets. Without a salary set, fixed or [salaryFromIncome], the way to
- * set it up instead of the first four. A budget's tap opens its page over the period ([onBudget]);
- * [onSetUp] opens the buckets' sheet.
+ * set it up instead of the first four, and with no budget either, [onAddBudget], the way to add one
+ * in it. A budget's tap opens its page over the period ([onBudget]); [onSetUp] opens the buckets' sheet.
  */
 @Composable
 internal fun ColumnScope.RangeSections(
@@ -64,6 +67,7 @@ internal fun ColumnScope.RangeSections(
     salaryFromIncome: Boolean,
     onSetUp: () -> Unit,
     onBudget: (Budget) -> Unit,
+    onAddBudget: (() -> Unit)? = null,
 ) {
     val labels = partLabels(range)
     val spent = whereItWent(range)
@@ -84,7 +88,7 @@ internal fun ColumnScope.RangeSections(
             GroupTitle(stringResource(R.string.buckets_from_spending_money))
         }
     } else {
-        SetUpBucketsPanel(onSetUp = onSetUp)
+        SetUpBucketsPanel(onSetUp = onSetUp, onAddBudget = onAddBudget)
         Spacer(Modifier.height(16.dp))
     }
     if (showsSpent) {
@@ -92,7 +96,7 @@ internal fun ColumnScope.RangeSections(
             title = stringResource(R.string.buckets_where_it_went),
             legend = {
                 LegendText(
-                    stringResource(R.string.buckets_spent_amount, amountAndCode(spent.sumOf { it.amount }, currency))
+                    stringResource(R.string.buckets_spent_amount, keptAmount(spent.sumOf { it.amount }, currency))
                 )
             },
         ) {
@@ -107,9 +111,10 @@ internal fun ColumnScope.RangeSections(
 }
 
 /**
- * The spending money over the range: what the whole parts kept of it, or what's left of all of it
- * while none is whole; a bar a part of what it spent, a tick where what it had ends. The legend
- * names what the bars draw, and under them their looks besides filled.
+ * The spending money over the range: what the finished parts, the whole ones, kept of it, or what's
+ * left of all of it while none is whole; a bar a part of what it spent, a tick where what it had
+ * ends. The legend names what the bars draw, and under them their looks besides filled. Its finding,
+ * how many of the whole parts stayed within it, has the ones that went over named under it.
  */
 @Composable
 private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: PartLabels) {
@@ -136,9 +141,9 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
             text = when {
-                amount < 0 -> stringResource(R.string.buckets_over, amountAndCode(-amount, currency))
-                kept != null -> stringResource(R.string.buckets_not_spent_amount, amountAndCode(amount, currency))
-                else -> stringResource(R.string.buckets_left, amountAndCode(amount, currency))
+                amount < 0 -> stringResource(R.string.buckets_over, keptAmount(-amount, currency))
+                kept != null -> stringResource(R.string.buckets_not_spent_amount, keptAmount(amount, currency))
+                else -> stringResource(R.string.buckets_left, keptAmount(amount, currency))
             },
             style = MaterialTheme.typography.headlineSmall.copy(
                 color = if (amount < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
@@ -150,13 +155,13 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
             modifier = Modifier.padding(horizontal = 8.dp),
             text = if (kept != null) {
                 pluralStringResource(
-                    if (years) R.plurals.buckets_of_years_over else R.plurals.buckets_of_months_over,
+                    if (years) R.plurals.buckets_of_finished_years else R.plurals.buckets_of_finished_months,
                     kept.parts,
-                    amountAndCode(kept.of, currency),
+                    keptAmount(kept.of, currency),
                     kept.parts,
                 )
             } else {
-                stringResource(R.string.buckets_of, amountAndCode(freeOverall(range), currency))
+                stringResource(R.string.buckets_of, keptAmount(freeOverall(range), currency))
             },
         )
         Spacer(Modifier.height(20.dp))
@@ -173,24 +178,51 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
                     kept.parts,
                 )
             )
+            overInText(range)?.let {
+                Spacer(Modifier.height(4.dp))
+                ContextNote(it)
+            }
         }
     }
 }
 
+// The whole parts that went over, named as the chart's labels name them, a month short with its year
+// when the range spans years, kept whole on a narrow phone: "Over in Jul and Sep". Null without one.
+@Composable
+@ReadOnlyComposable
+private fun overInText(range: BudgetRange): String? {
+    val startDay = LocalPeriodState.current.startDayOfMonth
+    val spansYears = spansYears(range)
+    val names = wentOver(range).map { part ->
+        val point = partPoint(part, range.step, startDay)
+        pointLabel(point, range.step, spansYears).replace(' ', NoBreak)
+    }
+    if (names.isEmpty()) return null
+    val all = names.dropLast(1).reduceOrNull { list, name -> stringResource(R.string.buckets_list_more, list, name) }
+        ?.let { stringResource(R.string.buckets_list_last, it, names.last()) }
+        ?: names.single()
+    return stringResource(R.string.buckets_over_in_parts, all)
+}
+
+// Whether the range's parts are in more than one year: a month's name then has its year.
+private fun spansYears(range: BudgetRange): Boolean = range.parts.first().first.year != range.parts.last().last.year
+
+// The range's figures, two tiles a row, or one the whole row where it would leave a hole or break a
+// word, as "11 of 15 times" on a narrow phone.
 @Composable
 private fun RangeStatTiles(range: BudgetRange, currency: String) {
     val tiles = rangeTiles(range)
     val years = range.step == ChartStep.Year
-    val spansYears = range.parts.first().first.year != range.parts.last().last.year
+    val spansYears = spansYears(range)
     StatTiles(
-        listOfNotNull(
+        stats = listOfNotNull(
             tiles.spentAMonth?.let {
                 Stat(
                     label = stringResource(R.string.buckets_spent_a_month),
                     value = amountAndCode(it, currency),
                     // What there was to spend a month: the tile's note is short enough for a narrow phone.
                     note = tiles.toSpendAMonth
-                        ?.let { free -> stringResource(R.string.buckets_of, amountAndCode(free, currency)) }
+                        ?.let { free -> stringResource(R.string.buckets_of, keptAmount(free, currency)) }
                         .orEmpty(),
                 )
             },
@@ -225,15 +257,20 @@ private fun RangeStatTiles(range: BudgetRange, currency: String) {
             tiles.budgetsKept?.let {
                 Stat(
                     label = stringResource(R.string.buckets_budgets_kept),
-                    value = stringResource(R.string.buckets_kept_of, it.kept, it.of),
-                    note = pluralStringResource(
-                        if (years) R.plurals.buckets_years_of_budgets else R.plurals.buckets_months_of_budgets,
-                        it.budgets,
-                        it.budgets,
+                    value = pluralStringResource(R.plurals.buckets_kept_times, it.of, it.kept, it.of),
+                    note = stringResource(
+                        R.string.buckets_budgets_in_parts,
+                        pluralStringResource(R.plurals.buckets_budgets_count, it.budgets, it.budgets),
+                        pluralStringResource(
+                            if (years) R.plurals.buckets_years_count else R.plurals.buckets_months_count,
+                            it.parts,
+                            it.parts,
+                        ),
                     ),
                 )
             },
-        )
+        ),
+        fillsRows = true,
     )
 }
 
@@ -245,9 +282,9 @@ private fun salaryShare(tenths: Int): String =
 @Composable
 @ReadOnlyComposable
 private fun leftOrOver(left: Double, currency: String): String = if (left >= 0) {
-    stringResource(R.string.buckets_left, amountAndCode(left, currency))
+    stringResource(R.string.buckets_left, keptAmount(left, currency))
 } else {
-    stringResource(R.string.buckets_over, amountAndCode(-left, currency))
+    stringResource(R.string.buckets_over, keptAmount(-left, currency))
 }
 
 // A part by name in a tile: its month, with its year when the range spans years, or its year.
@@ -265,9 +302,10 @@ private fun partName(part: RangePart, step: ChartStep, spansYears: Boolean): Str
 /**
  * Where the salary went: a bar a part, the buckets stacked in the order they come out of the
  * salary, under the salary's line, dashed across; then a row a bucket, and what no bucket took and
- * wasn't spent, with what of it the parts not over yet have; or, in red, how far the spending went
- * over the salary. Under them what was left out of the statistics: the income while the salary is
- * taken from it ([salaryFromIncome]), and what was moved to investments.
+ * wasn't spent, with what of it the parts not finished yet have; or, in red, how far the spending
+ * went over the salary. Under them, a row each as the month's Salary split has them ([LeftOutRows]),
+ * what was left out of the statistics: the income while the salary is taken from it
+ * ([salaryFromIncome]), the bills, and what was moved to investments and taken out of them.
  */
 @Composable
 private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLabels, salaryFromIncome: Boolean) {
@@ -288,7 +326,7 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
                 dot = bucketColor(total.bucket),
                 title = bucketName(total.bucket),
                 value = amountAndCode(total.amount, currency),
-                note = total.aMonth?.let { stringResource(R.string.buckets_a_month, amountAndCode(it, currency)) },
+                note = total.aMonth?.let { stringResource(R.string.buckets_a_month, keptAmount(it, currency)) },
                 trailing = total.tenths?.let { percentTenths(it) },
             )
         }
@@ -305,26 +343,28 @@ private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLa
             // The longer note, with an amount in the thousands, takes two lines rather than being cut.
             noteLines = 2,
         )
-        PanelLeftOut(salaryLeftOut(range.leftOut, salaryFromIncome), currency)
+        LeftOutRows(salaryLeftOut(range.leftOut, salaryFromIncome), currency)
     }
 }
 
-// What of the not spent the parts not over yet have: the running one's, or with parts still to come.
+// What of the not spent the parts not finished yet have: the running one's, or with parts still to
+// come.
 @Composable
 @ReadOnlyComposable
 private fun notOverText(notOver: NotOver, years: Boolean, currency: String): String = stringResource(
     when {
-        notOver.toCome && years -> R.string.buckets_of_it_years_not_over
-        notOver.toCome -> R.string.buckets_of_it_months_not_over
+        notOver.toCome && years -> R.string.buckets_of_it_years_not_finished
+        notOver.toCome -> R.string.buckets_of_it_months_not_finished
         years -> R.string.buckets_of_it_this_year
         else -> R.string.buckets_of_it_this_month
     },
-    amountAndCode(notOver.amount, currency),
+    keptAmount(notOver.amount, currency),
 )
 
 /**
  * Each budget over the range: what it allows a month, a bar a part against what the part allows,
- * how often it was kept and what it took a month. A tap opens its page.
+ * how often it was kept, its finding, in the text's color, and what it took a month, in grey. A tap
+ * opens its page. The header says how often all of them were kept.
  */
 @Composable
 private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabels, onBudget: (Budget) -> Unit) {
@@ -334,14 +374,7 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
         title = stringResource(R.string.budgets),
         legend = {
             rangeTiles(range).budgetsKept?.let {
-                LegendText(
-                    pluralStringResource(
-                        if (years) R.plurals.buckets_budgets_kept_years else R.plurals.buckets_budgets_kept_months,
-                        it.of,
-                        it.kept,
-                        it.of,
-                    )
-                )
+                LegendText(pluralStringResource(R.plurals.buckets_budgets_kept_times, it.of, it.kept, it.of))
             }
         },
     ) {
@@ -355,10 +388,7 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
             ) {
                 InfoRow(
                     title = figure.budget.name.value,
-                    value = stringResource(
-                        R.string.buckets_a_month,
-                        amountAndCode(figure.budget.amount.value, currency),
-                    ),
+                    value = stringResource(R.string.buckets_a_month, keptAmount(figure.budget.amount.value, currency)),
                 )
                 Spacer(Modifier.height(12.dp))
                 TrackBars(
@@ -370,27 +400,32 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
                 )
                 RangeAxisLabels(labels)
                 Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-                    if (figure.whole > 0) {
-                        LegendText(
-                            modifier = Modifier.weight(1f),
-                            text = pluralStringResource(
-                                keptIn,
-                                figure.whole,
-                                figure.kept,
-                                figure.whole,
+                // Where the two don't fit side by side, what it took a month goes under the finding.
+                EndsLine(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    start = {
+                        Text(
+                            text = if (figure.whole > 0) {
+                                pluralStringResource(keptIn, figure.whole, figure.kept, figure.whole)
+                            } else {
+                                ""
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
                             ),
                         )
-                    } else {
-                        Spacer(Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    figure.aMonth?.let {
-                        LegendText(stringResource(R.string.buckets_a_month, amountAndCode(it, currency)))
-                    }
-                }
+                    },
+                    end = {
+                        LegendText(
+                            figure.aMonth?.let { stringResource(R.string.buckets_a_month, keptAmount(it, currency)) }
+                                .orEmpty()
+                        )
+                    },
+                )
             }
         }
         PartLooksLegend(range.parts, years) { part -> figures.any { it.spent[part] > 0 } }
     }
 }
+
+private const val NoBreak = '\u00A0'

@@ -47,6 +47,38 @@ class SoFarTest {
     }
 
     @Test
+    fun `the spending money's row is all that isn't spent, the running month's too, as the total and the last bar`() {
+        // when
+        val soFar = soFar(SixMonths)!!
+        val last = soFar.bars.last()!!
+
+        // then: the 430 the months over carried and November's 640.80
+        soFar.notSpent shouldBe (1_070.80 plusOrMinus Cent)
+        // so the three rows add up to the panel's total, and to the last bar
+        (soFar.invested + soFar.setAside + soFar.notSpent) shouldBe (soFar.total plusOrMinus Cent)
+        (last.invested + last.setAside + last.notSpent) shouldBe (soFar.total plusOrMinus Cent)
+    }
+
+    @Test
+    fun `below zero, what isn't spent counts the running month's left against what went over`() {
+        // given June, 180 under its spending money, July 400 over, and August running with 100 left
+        val range = range(
+            listOf(
+                month(2026, 6, 2_100.0, 640.0),
+                month(2026, 7, 2_050.0, 1_180.0),
+                month(2026, 8, 2_300.0, 880.0, elapsed = 0.5),
+            )
+        )
+
+        // when
+        val soFar = soFar(range)!!
+
+        // then: 220 over, less August's 100
+        soFar.notSpent shouldBe (-120.0 plusOrMinus Cent)
+        soFar.bars.last()!!.notSpent shouldBe (soFar.notSpent plusOrMinus Cent)
+    }
+
+    @Test
     fun `months still to come keep their places, adding nothing`() {
         // given October, November running, and December and January still to come
         val range = range(SixMonths.parts.drop(4) + ToCome)

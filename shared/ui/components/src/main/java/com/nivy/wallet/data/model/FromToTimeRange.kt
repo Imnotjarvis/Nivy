@@ -44,13 +44,20 @@ data class FromToTimeRange(
     fun includes(dateTime: Instant): Boolean =
         !dateTime.isBefore(from()) && !dateTime.isAfter(to())
 
+    /**
+     * The range by its first and last days, as the settings' date format writes them: this year's
+     * without their year, except a last day after a first day that has its year, "Jan 1, 2017 - Dec
+     * 31, 2026", so that both ends say which year they're in. With one end, "From" or "To" it.
+     */
     fun toDisplay(
         timeFormatter: TimeFormatter
     ): String = with(timeFormatter) {
         val style = TimeFormatter.Style.DateOnly(includeWeekDay = false)
         when {
             from != null && to != null -> {
-                "${from.formatLocal(style)} - ${to.formatLocal(style)}"
+                val first = from.formatLocal(style)
+                val firstHasYear = first == from.formatLocal(style.copy(withYear = true))
+                "$first - ${to.formatLocal(style.copy(withYear = firstHasYear))}"
             }
 
             from != null && to == null -> {

@@ -15,6 +15,8 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.ContextNote
@@ -23,30 +25,55 @@ import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.pointLabel
+import com.nivy.wallet.ui.theme.modal.monthButtonText
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
 import java.time.YearMonth
 import kotlin.math.abs
 
 /**
- * The lines under the spending money left while nothing carries over, one fact each, grey: the
- * month's spending money and, before the month starts, what's left a day, as no tile says it yet. A
+ * The lines under the spending money left while nothing carries over: grey, the month's spending
+ * money, "this month" on the running one and the month by its name on any other. Before the month
+ * starts, what's left a day is the panel's finding, in the text's color, where a running month says
+ * its pace, as no tile says it yet; what it already has charged in it is the grey line under it. A
  * day held, [reading], says which day the amount is of in place of the line under it, so that the
- * panel stays as tall. What a month that hasn't started already has charged in it is a note of its own.
+ * panel stays as tall.
  */
 @Composable
 internal fun LeftLines(split: MonthSplit, reading: LeftReading?, currency: String) {
     val held = reading?.let { stringResource(R.string.buckets_left_on, dayLabel(it.day)) }
-    ContextNote(held ?: stringResource(R.string.buckets_of_this_month, amountAndCode(split.free, currency)))
-    leftADayUnderLeft(split)?.takeIf { held == null }?.let {
-        Spacer(Modifier.height(4.dp))
-        ContextNote(stringResource(R.string.buckets_a_day, amountAndCode(it, currency)))
+    ContextNote(held ?: ofTheMonthText(split, currency))
+    val aDay = leftADayUnderLeft(split)?.takeIf { held == null }
+    if (aDay != null) {
+        Spacer(Modifier.height(16.dp))
+        PanelNote(stringResource(R.string.buckets_a_day, amountAndCode(aDay, currency)))
     }
     chargedBeforeItStarts(split)?.let {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (aDay != null) 4.dp else 12.dp))
         ContextNote(stringResource(R.string.buckets_charged_later, amountAndCode(it, currency)))
     }
 }
+
+/**
+ * The month's spending money, under what's left of it: "Of 740.00 EUR this month" on the running
+ * month, "Of 740.00 EUR in December" on another, as it isn't this one.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun ofTheMonthText(split: MonthSplit, currency: String): String = if (split.current) {
+    stringResource(R.string.buckets_of_this_month, amountAndCode(split.free, currency))
+} else {
+    stringResource(R.string.buckets_of_month, amountAndCode(split.free, currency), splitMonthName(split))
+}
+
+/** The month [split] splits by its name, as its pill writes it: "December", another year's "December 2025". */
+@Composable
+@ReadOnlyComposable
+internal fun splitMonthName(split: MonthSplit): String = monthButtonText(
+    month = Month.fromMonthValue(split.firstDay.monthValue),
+    year = split.firstDay.year,
+    currentYear = LocalTimeProvider.current.localDateNow().year,
+)
 
 /**
  * The spending money left while what months don't spend carries over, [carry]. All there is in all

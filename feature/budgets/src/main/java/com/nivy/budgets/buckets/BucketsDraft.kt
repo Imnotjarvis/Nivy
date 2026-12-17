@@ -2,6 +2,7 @@ package com.nivy.budgets.buckets
 
 import androidx.compose.runtime.Immutable
 import com.nivy.budgets.BudgetScreenEvent
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -31,6 +32,17 @@ internal data class BucketsDraft(
 
     /** The spending money the salary leaves, less the month's [bills] and [investments]. */
     fun free(bills: Double, investments: Double): Double = monthSalary - bills - investments - setAside
+
+    /**
+     * The buckets' shares of the salary as the sheet writes them, in tenths of a percent, in the
+     * buckets' order: the month's [bills], its [investments], what's set aside and the spending money,
+     * which come to a thousand between them, 100.0%; none until there's a salary.
+     */
+    fun shareTenths(bills: Double, investments: Double): List<Int>? = if (monthSalary > 0) {
+        tenthsOfWhole(listOf(bills, investments, setAside, free(bills, investments)).map { it / monthSalary })
+    } else {
+        null
+    }
 
     /** What's set aside as the amount pad takes it: the share in percent, or the amount. */
     val padValue: Double get() = share?.let { it * Hundred } ?: amount

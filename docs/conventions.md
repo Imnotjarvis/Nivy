@@ -60,6 +60,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
   tracked or without spending are in `Spending.kt` (`shared:domain`). The net worth screen's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
+- **A budget over a period:** it allows its amount for each of the period's months, counted from
+  the day months start on, a month the period only partly covers for the share of its days in it
+  (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
+  range splits a period into the same months (`periodMonths`).
 
 ## Layout and copy
 
@@ -102,7 +106,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
-  action sit at its foot, clear of the navigation bar, and × leaves things as they were.
+  action sit at its foot, clear of the navigation bar, on the sheet's color with no line through
+  them (`ActionsRow`'s line stays on a page's back bar and the transaction editor's bar), and ×
+  leaves things as they were. A choice a sheet's row opens, as the buckets' Carry over month,
+  unfolds in place under the row, the sheet scrolling to show it, never as a second sheet over it.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
@@ -116,7 +123,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
   Away from this month, an outlined "This month" right under the bar goes back to it, opening and
   closing in place; a period has no ×, which reads as "close". The bar scrolls with its page.
-  Home's month chip, in its still header, is the one exception.
+  Home's month chip, in its still header, is the one exception. The bar alone names the period:
+  nothing under the page's title repeats it, and a month that starts on another day than the 1st
+  is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
+  ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
+  the balance widget's too, and a month of another year written whole has no comma
+  ("November 2025").
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and
@@ -132,7 +144,19 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   can, so do the counts: one into the report's accounts is income, one out of them an expense.
 - **Figures that add up:** where a page's net counts what its tiles leave out, as Reports' cash
   flow counts the transfers its totals may not, a grey line under the net says what that was
-  ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it.
+  ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it. A
+  panel's rows add up to its total: Buckets so far's Spending money counts the running month's
+  money too, with a line saying how much of it that is ("520.80 EUR of it is this month's").
+- **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
+  and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
+  name, as it's context, that wraps rather than being cut, and the amount at the end, as in
+  "Income left out" with "10,000.00 EUR".
+- **Stat tiles:** the figures a page sums up under a chart are tiles, two a row and as tall as each
+  other (`StatTiles`). Budgets' tiles fill their rows (`fillsRows`): an odd last tile spans both
+  columns, and two whose words can't all stay whole side by side take a row each, as Bills a month
+  and Budgets kept do on a 360 dp phone. A tile doesn't repeat what a panel says: a month's pace is
+  its panel's finding, so a running month's tiles are Left a day, Spent so far, Spent a day (on
+  average over the days gone) and Put away.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
   there's none. Then a grey line each for the due date, orange while it's ahead, the purchase date
@@ -188,7 +212,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   its share. A part picked on the chart is chosen on its row (the accent, a tick in the dot's
   place) and comes first; the other rows stay plain rather than outlined, as they're the chart's
   key first. "Show all" under the chart lets go of the pick. Rows that open something are 48 dp
-  tall, so all of a row answers a tap.
+  tall, so all of a row answers a tap. A long name goes on onto a second line, the dot beside its
+  first, never cut.
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
@@ -221,12 +246,25 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   side, the end one goes under the other, never cut. Within the limit the bar is the accent on a
   track that stands for the limit; over it, the bar stands for what was spent, all red, with a gap
   where the limit falls, as a range's bars draw a part over what it had. A budget's page heads its
-  chart the same way: "Spent", the figure, the bar, and "Of 400.00 EUR" with what's left or over.
+  chart the same way: "Spent", the figure, the bar, and "Of 400.00 EUR" with what's left or over;
+  over more than a month, "Of" is what it allows over all of them (A budget over a period, above).
+- **Budgets:** a month's Spending money left ends in its finding: while the month runs, how it keeps
+  to an even pace; before it starts, what's left a day ("20.65 EUR a day"); once it's finished,
+  "440.00 EUR not spent" or, in red, "280.00 EUR over". A month that isn't this one is named
+  ("Of 740.00 EUR in December"). The Salary split is one stacked bar over a row a bucket, the
+  amounts plain, as the title says they split the salary. A share worked out is to a tenth of a
+  percent on the tab, the sheet and the range alike ("29.6%"), and a split's come to 100.0%
+  (`tenthsOfWhole`). In the buckets' sheet a row has its amount over its share, and under the bar
+  the spending money is "42.72 EUR a day", or "440.00 EUR left today" on the month's last day, with
+  what it was, while the draft changes it, in grey after a small tick like the bar's mark. Over a
+  range, the finding counts finished months ("in the 5 finished months") and names the ones that
+  went over ("Over in Jul and Sep"); Budgets kept counts times, a budget in a month each
+  ("11 of 15 times", "3 budgets in 5 months").
 - **Marks:** a chart's essential marks (lines, bars, points, limits and their keys) are drawn at
   full strength, 3:1 at least against the panel in light, dark and minimal colors. What isn't final
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
   one for a likely course or a pace, a light fill inside a full-strength edge (`lightFilled`) for an
-  amount that can still change (a month not over yet, a planned split, the usual pace), and an
+  amount that can still change (a month not finished yet, a planned split, the usual pace), and an
   outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick; a
   bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
   (`LegendMark`), and a legend lists only what its chart draws. In minimal colors, category and
@@ -245,11 +283,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   closes. TalkBack reads it as "Quick access", or "Close" while the menu is open, as the + reads
   "Add transaction" or "Close".
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
-  caption or a one-sentence hint.
+  caption or a one-sentence hint. Time is "finished" ("the 5 finished months", "Not finished yet"),
+  never "over", which is only for spending past what it had ("90.00 EUR over", "Over in Jul and
+  Sep").
 - **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line
   each on what goes there and how to add it, naming the button as it looks ("the + button", "the
   buttons above"), never one that isn't on screen. A list that's empty only for now says so, as
-  Loans does with every loan paid back ("All paid back"), never that there are none.
+  Loans does with every loan paid back ("All paid back"), never that there are none. A page that
+  can start two ways has one empty state: Budgets, with neither a salary nor a budget, shows Split
+  your salary and its filled Set up buckets, then a grey line that brings in the other way ("Or add
+  a budget for a category") and its outlined Add a budget.
 
 ### Text in panels
 
@@ -267,6 +310,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   `likelihood` writes it): "risk" for something bad ("13% risk of dipping below it by then"),
   "likely" for a range ("80% likely between …"); simulations named only where their count shows.
 - **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps.
+- **Kept together:** a count and what it counts ("3 of 5 months", "5 finished months"), and an
+  amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one.
 - **Definitions and footnotes:** one a line, three lines at most.
 
 ## Files

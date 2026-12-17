@@ -1,5 +1,7 @@
 package com.nivy.budgets
 
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.runtime.Composable
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
@@ -8,7 +10,10 @@ import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.range.Carried
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
+import com.nivy.ui.testing.releaseComposeMainDispatcher
+import com.nivy.ui.testing.rememberScrolledToEnd
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.Investments
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -20,8 +25,9 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * The Budget tab's page and the buckets' sheet on a phone 360 dp wide, as many are, with amounts in
- * the thousands: the longest names, amounts and notes all keep their room. Drawn at twice the size
+ * The Budget tab's page, also with transactions left out of the statistics, and the buckets' sheet on
+ * a phone 360 dp wide, as many are, and the sheet's month picker on one 320 dp wide too, with amounts
+ * in the thousands: the longest names, amounts and notes all keep their room. Drawn at twice the size
  * of a dp, as the whole page is.
  */
 class BudgetNarrowPaparazziTest {
@@ -60,28 +66,42 @@ class BudgetNarrowPaparazziTest {
         }
     }
 
+    // The salary taken from the month's income, with income, a bill and moves into and out of the
+    // broker left out of the statistics: each row's name keeps to one line beside its amount.
     @Test
-    fun `snapshot the buckets' sheet on a narrow phone`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+    fun `snapshot the whole page with transactions left out on a narrow phone`() {
+        val leftOut = LeftOut(
+            spending = 10_000.0,
+            bills = 120.0,
+            income = 10_000.0,
+            invested = 500.0,
+            withdrawn = 250.0,
+        )
+        val fromIncome = state.copy(
+            split = split.copy(fromIncome = true, leftOut = leftOut),
+            salaryFromIncome = true,
+        )
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false, isTrueBlack = false) {
-                NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
-                    UI(state = state)
-                    BucketsSheet(
-                        id = UUID(0, 1),
-                        split = split,
-                        setAsideShare = 0.2,
-                        salary = split.salary,
-                        fromIncome = false,
-                        carrySince = null,
-                        firstMonth = SampleBudgetState.firstMonth,
-                        currency = "EUR",
-                        dismiss = {},
-                        onSave = {},
-                    )
-                }
+                BudgetScreenUiTest(isDark = false, state = fromIncome)
             }
         }
+    }
+
+    @Test
+    fun `snapshot the buckets' sheet on a narrow phone`() = sheetShot {
+        BucketsSheet(
+            id = UUID(0, 1),
+            split = split,
+            setAsideShare = 0.2,
+            salary = split.salary,
+            fromIncome = false,
+            carrySince = null,
+            firstMonth = SampleBudgetState.firstMonth,
+            currency = "EUR",
+            dismiss = {},
+            onSave = {},
+        )
     }
 
     // Carrying over from November of last year: 1,430 saved from then to October, the longest the
@@ -102,33 +122,27 @@ class BudgetNarrowPaparazziTest {
         }
     }
 
-    // The month picked a year before, its pill with the year.
+    // The month picked a year before, its pill with the year beside the note: scrolled to the sheet's
+    // end, where the Carry over line is.
     @Test
-    fun `snapshot the buckets' sheet carrying over on a narrow phone`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
-        paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
-                NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
-                    UI(state = state)
-                    BucketsSheet(
-                        id = UUID(0, 1),
-                        split = split,
-                        setAsideShare = 0.2,
-                        salary = split.salary,
-                        fromIncome = false,
-                        carrySince = YearMonth.of(2025, 11),
-                        firstMonth = SampleBudgetState.firstMonth,
-                        currency = "EUR",
-                        dismiss = {},
-                        onSave = {},
-                    )
-                }
-            }
-        }
+    fun `snapshot the buckets' sheet carrying over on a narrow phone`() = sheetShot {
+        BucketsSheet(
+            id = UUID(0, 1),
+            split = split,
+            setAsideShare = 0.2,
+            salary = split.salary,
+            fromIncome = false,
+            carrySince = YearMonth.of(2025, 11),
+            firstMonth = SampleBudgetState.firstMonth,
+            currency = "EUR",
+            dismiss = {},
+            onSave = {},
+            scrollState = rememberScrolledToEnd(),
+        )
     }
 
-    // The month picker over the sheet, the month picked a year before: the longest month names in
-    // three columns still on one line.
+    // The month picker open in place under Carry over, the month picked a year before: too narrow for
+    // the longest whole names, the months go by their short names.
     @Test
     fun `snapshot the carry-over picker with a month picked on a narrow phone`() = pickerShot(YearMonth.of(2025, 11))
 
@@ -140,20 +154,33 @@ class BudgetNarrowPaparazziTest {
     @Test
     fun `snapshot the carry-over picker with Off picked on a narrow phone`() = pickerShot(null)
 
-    private fun pickerShot(since: YearMonth?, year: Int? = null) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
+    // On a phone 320 dp wide, the month picked a year before no longer fits beside the note: it goes
+    // under it, at the line's start, the note whole.
+    @Test
+    fun `snapshot the carry-over picker on a 320 dp phone`() = pickerShot(YearMonth.of(2025, 11), width = 640)
+
+    private fun pickerShot(since: YearMonth?, year: Int? = null, width: Int = 720) = sheetShot(width) {
+        SheetWithPickerOpen(since = since, year = year, split = split)
+    }
+
+    // The tab with [sheet] over it, on a phone [width] pixels wide. A sheet makes room for its row of
+    // buttons once that's measured, so Compose is let compose again first, whatever the tests before
+    // left queued, as PaparazziScreenshotTest does.
+    private fun sheetShot(width: Int = 720, sheet: @Composable BoxWithConstraintsScope.() -> Unit) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600, width = width))
+        releaseComposeMainDispatcher()
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false, isTrueBlack = false) {
                 NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
                     UI(state = state)
-                    CarryOverPickerOverSheet(since = since, year = year, split = split)
+                    sheet()
                 }
             }
         }
     }
 
-    private fun narrowPhone(height: Int) = DeviceConfig.PIXEL_6_PRO.copy(
-        screenWidth = 720,
+    private fun narrowPhone(height: Int, width: Int = 720) = DeviceConfig.PIXEL_6_PRO.copy(
+        screenWidth = width,
         screenHeight = height,
         xdpi = 320,
         ydpi = 320,

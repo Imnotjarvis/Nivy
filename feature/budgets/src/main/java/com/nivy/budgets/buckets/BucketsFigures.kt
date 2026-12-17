@@ -9,6 +9,7 @@ import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.component.lines
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
 
 // What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
@@ -79,24 +80,36 @@ internal fun chartScale(split: MonthSplit): ChartScale =
 /** Where [day] ends across the chart, from 0 at the month's start to 1 at its end. */
 internal fun dayEnd(split: MonthSplit, day: Int): Float = day.toFloat() / split.days
 
-/** The note under the chart: what pace the month spends at, or what of the set aside it uses. */
+/**
+ * The note under the chart, the month's finding: while it runs, what pace it spends at, or what of
+ * the set aside it uses; once it's [finished], what it didn't spend, or how far it went over, as a
+ * range's months say it.
+ */
 internal sealed interface PaceNote {
     data class FromSetAside(val amount: Double) : PaceNote
     data class Ahead(val amount: Double) : PaceNote
     data class Behind(val amount: Double) : PaceNote
+    data class NotSpent(val amount: Double) : PaceNote
+    data class Over(val amount: Double) : PaceNote
 }
 
 internal fun paceNote(split: MonthSplit): PaceNote = when {
+    finished(split) && split.left < 0 -> PaceNote.Over(-split.left)
+    finished(split) -> PaceNote.NotSpent(split.left)
     split.left < 0 && split.setAside > 0 -> PaceNote.FromSetAside(minOf(-split.left, split.setAside))
     split.aheadOfEvenPace >= 0 -> PaceNote.Ahead(split.aheadOfEvenPace)
     else -> PaceNote.Behind(-split.aheadOfEvenPace)
 }
 
+/** Whether the month is finished: all its days are gone, and today isn't one of them. */
+internal fun finished(split: MonthSplit): Boolean = !split.current && split.elapsed > 0 && split.daysLeft == 0
+
 /**
- * The four tiles' figures. While days are left, what's left for each of the [perDayDays] to come;
- * after, what was spent a day over the days gone. What was [spent], and its [spentShare] of what
- * was free (null when nothing was). How far [ahead] of an even pace the month is, or behind it, by the [by]
- * day. What was [putAway].
+ * The tiles' figures. While days are left, [ongoing], what's left for each of the [perDayDays] to
+ * come, [perDay]; after, what was spent a day over the days gone. What was [spent], and its
+ * [spentShare] of what was free (null when nothing was). What was spent a day on average,
+ * [spentADay], over the [daysGone], today with them. What was [putAway]. How the month keeps to an
+ * even pace is the panel's finding, under its chart, so no tile says it.
  */
 internal data class TileFigures(
     val ongoing: Boolean,
@@ -104,9 +117,8 @@ internal data class TileFigures(
     val perDayDays: Int,
     val spent: Double,
     val spentShare: Double?,
-    val pace: Double,
-    val ahead: Boolean,
-    val by: LocalDate,
+    val spentADay: Double,
+    val daysGone: Int,
     val putAway: Double,
 )
 
@@ -120,15 +132,17 @@ internal fun tileFigures(split: MonthSplit): TileFigures? {
         perDayDays = if (leftADay != null) split.daysLeft else split.elapsed,
         spent = split.spent,
         spentShare = if (split.free > 0) split.spent / split.free else null,
-        pace = abs(split.aheadOfEvenPace),
-        ahead = split.aheadOfEvenPace >= 0,
-        by = split.firstDay.plusDays(split.elapsed - 1L),
+        spentADay = split.spent / split.elapsed,
+        daysGone = split.elapsed,
         putAway = split.putAway,
     )
 }
 
+/** [share], from 0 to 1, in tenths of a percent, as a share on its own is written: 0.2962 is 296, 29.6%. */
+internal fun shareTenths(share: Double): Int = (share * Thousand).roundToInt()
+
 /**
- * What's left a day, said under the spending money left only while no tile says it: before the
+ * What's left a day while no tile says it, as the finding of the spending money left: before the
  * month starts. Null once the "Left a day" tile shows it, and on the month's last day and after.
  */
 internal fun leftADayUnderLeft(split: MonthSplit): Double? = split.leftADay?.takeIf { tileFigures(split) == null }
@@ -137,27 +151,19 @@ internal fun leftADayUnderLeft(split: MonthSplit): Double? = split.leftADay?.tak
 internal enum class Bucket { Bills, Investments, SetAside, SpendingMoney }
 
 /**
- * A bucket's step of the split: its [amount] and [share] of the salary, and its part of the track,
- * from [start] for [width], kept inside the track. Without a salary, as one taken from the month's
- * income before any comes in, there's no share, and the track stays empty. [tenths] is the share
- * as it's written, in tenths of a percent: the four steps' add up to a thousand, 100.0%.
+ * A bucket's step of the split, a row under the split's bar: its [amount] and [share] of the salary.
+ * Without a salary, as one taken from the month's income before any comes in, there's no share.
+ * [tenths] is the share as it's written, in tenths of a percent: the four steps' add up to a
+ * thousand, 100.0%.
  */
 internal data class SplitStep(
     val bucket: Bucket,
     val amount: Double,
     val share: Double?,
-    val start: Float,
-    val width: Float,
     val tenths: Int? = null,
-) {
-    /**
-     * Whether it's written as coming out of the salary: a bucket with something in it; the spending
-     * money is what's left.
-     */
-    val comesOut: Boolean get() = bucket != Bucket.SpendingMoney && amount > 0
-}
+)
 
-/** The four steps of a split: each starts where the buckets before it end. */
+/** The four steps of a split, in the order the buckets come out of the salary. */
 internal fun splitSteps(split: MonthSplit): List<SplitStep> {
     val amounts = listOf(
         Bucket.Bills to split.bills.total,
@@ -168,16 +174,11 @@ internal fun splitSteps(split: MonthSplit): List<SplitStep> {
     val salary = split.salary.takeIf { it > 0 }
     // The four are all of the salary: spending money below zero, when the others take more, too.
     val tenths = salary?.let { tenthsOfWhole(amounts.map { (_, amount) -> amount / it }) }
-    var before = 0.0
     return amounts.mapIndexed { index, (bucket, amount) ->
-        val start = salary?.let { (before / it).coerceIn(0.0, 1.0) } ?: 0.0
-        before += amount
         SplitStep(
             bucket = bucket,
             amount = amount,
             share = salary?.let { amount / it },
-            start = start.toFloat(),
-            width = (salary?.let { (amount / it).coerceIn(0.0, 1.0 - start) } ?: 0.0).toFloat(),
             tenths = tenths?.get(index),
         )
     }
@@ -197,14 +198,14 @@ internal sealed interface SplitShown {
     /** Before the month's income comes in, with no earlier salary to plan from: a note in its place. */
     data object Folded : SplitShown
 
-    /** A month over that had no income, as its headline says: what went out of it. */
+    /** A finished month that had no income, as its headline says: what went out of it. */
     data object NoIncome : SplitShown
 }
 
 /**
  * What the salary's split shows of the month [split] splits. While it waits for its income, its split
  * with the [earlier] salary, what's set aside the [setAsideShare] of it when it's set as one; without
- * one, a note. A month over that had no income, what went out of it. Otherwise, its own split.
+ * one, a note. A finished month that had no income, what went out of it. Otherwise, its own split.
  */
 internal fun splitShown(split: MonthSplit, earlier: EarlierSalary?, setAsideShare: Double?): SplitShown = when {
     !noIncome(split) -> SplitShown.Own
@@ -220,8 +221,8 @@ internal fun splitShown(split: MonthSplit, earlier: EarlierSalary?, setAsideShar
 }
 
 /**
- * What went out of a month over that had no income, bucket by bucket, in the split's order: its bills,
- * what was invested and set aside, and what was spent.
+ * What went out of a finished month that had no income, bucket by bucket, in the split's order: its
+ * bills, what was invested and set aside, and what was spent.
  */
 internal fun wentOut(split: MonthSplit): List<Pair<Bucket, Double>> = listOf(
     Bucket.Bills to split.bills.total,
@@ -316,12 +317,38 @@ internal fun whereItWent(split: MonthSplit): List<SpendRow> {
 }
 
 /**
+ * The salary's split in one bar: each bucket's [parts], in order, out of the [whole], the salary or
+ * all the parts when they take more, and where the salary ends on it, [salaryEnd], from 0 to 1.
+ */
+internal data class BarParts(val parts: Map<Bucket, Double>, val whole: Double, val salaryEnd: Double)
+
+/**
+ * The bar of a [salary] less its [bills], [investments] and what's [setAside]: the spending money is
+ * what they leave of it, nothing once they take more.
+ */
+internal fun barParts(salary: Double, bills: Double, investments: Double, setAside: Double): BarParts {
+    val parts = linkedMapOf(
+        Bucket.Bills to bills,
+        Bucket.Investments to investments,
+        Bucket.SetAside to setAside,
+        Bucket.SpendingMoney to (salary - bills - investments - setAside).coerceAtLeast(0.0),
+    )
+    val whole = maxOf(salary, parts.values.sum())
+    return BarParts(parts, whole, salaryEnd = if (whole > 0) salary / whole else 1.0)
+}
+
+/** The bar over the month page's Salary split: the month [split] splits, as its rows list it. */
+internal fun splitBarParts(split: MonthSplit): BarParts =
+    barParts(split.salary, split.bills.total, split.investments.total, split.setAside)
+
+/**
  * The sheet's bar of the salary as the draft splits it: each bucket's [parts], in order, out of
  * the [whole], the salary or all the parts when they take more. [savedEnd] is where the saved set
  * aside ends on it, from 0 to 1, and [salaryEnd] where the salary does. What the spending money
  * left comes to [aDay] over the [daysLeft], none from the month's last day; and while the draft
- * changes it, what it [wasADay]. Once more is spent than the spending money leaves, how far
- * [belowZero] it goes, and whether that's the draft's, [edited], rather than as saved.
+ * changes it, what it [wasADay]. On the running month's last day, what's [leftToday] instead, and
+ * what [wasLeftToday] while the draft changes it. Once more is spent than the spending money
+ * leaves, how far [belowZero] it goes, and whether that's the draft's, [edited], rather than as saved.
  */
 internal data class SplitBarFigures(
     val parts: Map<Bucket, Double>,
@@ -333,6 +360,8 @@ internal data class SplitBarFigures(
     val salaryEnd: Double = 1.0,
     val belowZero: Double? = null,
     val edited: Boolean = false,
+    val leftToday: Double? = null,
+    val wasLeftToday: Double? = null,
 )
 
 /**
@@ -343,30 +372,29 @@ internal fun splitBar(split: MonthSplit, draft: BucketsDraft): SplitBarFigures? 
     if (draft.monthSalary <= 0) return null
     val bills = split.bills.total
     val investments = split.investments.total
-    val parts = linkedMapOf(
-        Bucket.Bills to bills,
-        Bucket.Investments to investments,
-        Bucket.SetAside to draft.setAside,
-        Bucket.SpendingMoney to draft.free(bills, investments).coerceAtLeast(0.0),
-    )
-    val whole = maxOf(draft.monthSalary, parts.values.sum())
+    val bar = barParts(draft.monthSalary, bills, investments, draft.setAside)
     val drafted = split.copy(salary = draft.monthSalary, setAside = draft.setAside)
     val aDay = drafted.leftADay
     val was = split.leftADay
+    val lastDay = split.current && split.daysLeft == 0
+    val leftToday = drafted.left.takeIf { lastDay }
     return SplitBarFigures(
-        parts = parts,
-        whole = whole,
-        savedEnd = ((bills + investments + split.setAside) / whole).coerceIn(0.0, 1.0),
+        parts = bar.parts,
+        whole = bar.whole,
+        savedEnd = ((bills + investments + split.setAside) / bar.whole).coerceIn(0.0, 1.0),
         aDay = aDay,
         wasADay = was.takeIf { aDay != null && was != null && abs(was - aDay) >= HalfCent },
         daysLeft = split.daysLeft,
-        salaryEnd = draft.monthSalary / whole,
+        salaryEnd = bar.salaryEnd,
         belowZero = (-drafted.left).takeIf { it >= HalfCent },
         edited = abs(drafted.left - split.left) >= HalfCent,
+        leftToday = leftToday,
+        wasLeftToday = split.left.takeIf { leftToday != null && abs(it - leftToday) >= HalfCent },
     )
 }
 
 private const val BiggestCategories = 5
+private const val Thousand = 1000
 
 // Two amounts a day closer than this read the same, written to the cent.
 private const val HalfCent = 0.005

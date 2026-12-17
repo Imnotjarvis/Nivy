@@ -4,11 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -28,10 +25,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -41,7 +34,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.domain.pure.chart.ChartStep
@@ -458,107 +450,6 @@ fun ContextNote(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/**
- * A stat's small grey [label], its [value], in [valueColor] when given, as red for what's over, the
- * text's color otherwise, a [note] under it and, when given, its [trend].
- */
-@Immutable
-data class Stat(
-    val label: String,
-    val value: String,
-    val note: String,
-    val trend: List<Double>? = null,
-    val valueColor: Color? = null,
-)
-
-/** [stats] as tiles, two a row and as tall as each other, 16 dp from the screen's edges. */
-@Composable
-fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.padding(horizontal = 16.dp)) {
-        stats.chunked(2).forEachIndexed { row, pair ->
-            if (row > 0) Spacer(Modifier.height(12.dp))
-            Row(Modifier.height(IntrinsicSize.Min)) {
-                pair.forEachIndexed { index, stat ->
-                    if (index > 0) Spacer(Modifier.width(12.dp))
-                    StatTile(stat)
-                }
-                // An odd last tile keeps its width.
-                if (pair.size == 1) {
-                    Spacer(Modifier.width(12.dp))
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-// A tile: its label, in regular weight so the value leads, over the value and the note, 4 dp apart,
-// and the trend's line 8 dp under them, at the tile's foot. Nothing is cut silently: the value and
-// the note take up to two lines, the label one, and an ellipsis ends what still doesn't fit.
-@Composable
-private fun RowScope.StatTile(stat: Stat) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(
-            text = stat.label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stat.value,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium.copy(
-                color = stat.valueColor ?: MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = stat.note,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall.copy(color = Gray),
-        )
-        val trend = stat.trend
-        if (trend != null && trend.size > 1) {
-            // Level with the line of the tile beside it.
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.height(8.dp))
-            Sparkline(trend, Nivy)
-        }
-    }
-}
-
-/** A small line of [values], its last one marked, scaled from their lowest to their highest. */
-@Composable
-private fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier) {
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(28.dp)
-    ) {
-        val min = values.min()
-        val span = (values.max() - min).takeIf { it > 0 } ?: 1.0
-        val step = size.width / (values.size - 1)
-        fun y(value: Double) = size.height - ((value - min) / span).toFloat() * size.height
-        val line = Path().apply {
-            values.forEachIndexed { index, value ->
-                if (index == 0) moveTo(0f, y(value)) else lineTo(index * step, y(value))
-            }
-        }
-        drawPath(line, color, style = Stroke(SparkWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawCircle(color, SparkPoint.toPx(), Offset(size.width, y(values.last())))
-    }
-}
-
 /** A share, from 0 to 1, in whole percent. */
 fun percent(share: Double): String = "${(share * Hundred).roundToInt()}%"
 
@@ -600,5 +491,3 @@ private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp
 private val MinBarHeight = 2.dp
 private val PartGap = 3.dp
-private val SparkWidth = 2.dp
-private val SparkPoint = 3.dp

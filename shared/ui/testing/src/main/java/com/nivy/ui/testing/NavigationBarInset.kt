@@ -1,4 +1,4 @@
-package com.nivy.reports
+package com.nivy.ui.testing
 
 import android.view.View
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,9 +21,13 @@ import androidx.core.view.WindowInsetsCompat
  * Compose reads the insets its view is given, and every insets on their way down to that view pass
  * its parent first: the parent sets the bar's height on them, and sends them once itself, as the
  * test's window may never do.
+ *
+ * The bar's height is sent once this is composed. Put around a preview, it's there before what the
+ * preview composes once it's measured, as a sheet is: the sheet has it from its first frame, as on a
+ * phone, rather than a frame later, which the picture may not wait for when no test ran before it.
  */
 @Composable
-internal fun WithNavigationBar(height: Dp, content: @Composable () -> Unit) {
+fun WithNavigationBar(height: Dp, content: @Composable () -> Unit) {
     // Read before the insets are sent, so Compose listens to its view by then.
     val navigationBars = WindowInsets.navigationBars
     val view = LocalView.current

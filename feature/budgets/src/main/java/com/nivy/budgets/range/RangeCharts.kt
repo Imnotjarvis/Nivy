@@ -31,6 +31,7 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.LegendDot
@@ -80,9 +81,8 @@ internal fun RangeAxisLabels(labels: PartLabels) {
  * (a day past a month's end is its last); of its year, when the parts are years.
  */
 internal fun partPoint(part: RangePart, step: ChartStep, startDayOfMonth: Int): LocalDate {
-    val day = part.first
-    val month = if (day.dayOfMonth >= minOf(startDayOfMonth, day.lengthOfMonth())) day else day.minusMonths(1)
-    return if (step == ChartStep.Year) LocalDate.of(month.year, 1, 1) else month.withDayOfMonth(1)
+    val month = monthOf(part.first, startDayOfMonth)
+    return if (step == ChartStep.Year) LocalDate.of(month.year, 1, 1) else month.atDay(1)
 }
 
 /** How high a range's bars may go, over the highest of the [amounts]: 1 when there's nothing to draw. */
@@ -283,15 +283,16 @@ internal fun stackHeights(amounts: List<Double>, perAmount: Float, least: Float,
 }
 
 /**
- * How a range's bar draws its part: filled once the part is whole; light-filled while it isn't over
- * yet, running or still to come; outlined when it's over but the range has only part of it.
+ * How a range's bar draws its part: filled once the part is whole; light-filled while it isn't
+ * finished yet, running or still to come, as its key says; outlined when it's finished but the range
+ * has only part of it.
  */
-internal enum class PartLook { Whole, NotOverYet, PartOf }
+internal enum class PartLook { Whole, NotFinishedYet, PartOf }
 
 internal val RangePart.look: PartLook
     get() = when {
         whole -> PartLook.Whole
-        !over -> PartLook.NotOverYet
+        !over -> PartLook.NotFinishedYet
         else -> PartLook.PartOf
     }
 
@@ -303,7 +304,7 @@ private fun DrawScope.partBar(look: PartLook, color: Color, topLeft: Offset, siz
     if (size.width <= 0f || size.height <= 0f) return
     when (look) {
         PartLook.Whole -> drawRoundRect(color, topLeft, size, CornerRadius(radius))
-        PartLook.NotOverYet -> lightFilled(roundBar(topLeft, size, radius), color)
+        PartLook.NotFinishedYet -> lightFilled(roundBar(topLeft, size, radius), color)
         PartLook.PartOf -> outlined(roundBar(topLeft, size, radius), color)
     }
 }
@@ -314,7 +315,7 @@ private fun DrawScope.partBar(look: PartLook, color: Color, topLeft: Offset, siz
  */
 internal fun partLookKeys(parts: List<RangePart>, draws: (Int) -> Boolean): List<PartLook> {
     val drawn = parts.indices.filter(draws).map { parts[it].look }.toSet()
-    return listOf(PartLook.NotOverYet, PartLook.PartOf).filter { it in drawn }
+    return listOf(PartLook.NotFinishedYet, PartLook.PartOf).filter { it in drawn }
 }
 
 /**
@@ -327,8 +328,8 @@ internal fun PartLooksLegend(parts: List<RangePart>, years: Boolean, draws: (Int
     if (keys.isEmpty()) return
     Spacer(Modifier.height(12.dp))
     Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (PartLook.NotOverYet in keys) {
-            LegendDot(Gray, stringResource(R.string.buckets_not_over_yet), mark = LegendMark.LightFilled)
+        if (PartLook.NotFinishedYet in keys) {
+            LegendDot(Gray, stringResource(R.string.buckets_not_finished_yet), mark = LegendMark.LightFilled)
         }
         if (keys.size > 1) Spacer(Modifier.width(12.dp))
         if (PartLook.PartOf in keys) {

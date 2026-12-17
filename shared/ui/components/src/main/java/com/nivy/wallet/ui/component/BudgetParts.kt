@@ -142,11 +142,25 @@ fun BudgetLine(
         stringResource(R.string.month_left_amount, (limit - spent).format(currency), currency)
     }
     val endColor = if (over) expenseRed(background) else MaterialTheme.colorScheme.onSurface
+    EndsLine(
+        modifier = modifier,
+        start = { Text(text = start, style = style.copy(color = Gray)) },
+        end = { Text(text = end, style = style.copy(color = endColor)) },
+    )
+}
+
+/**
+ * A line with [start] at its start and [end] at its end, each one element, 8 dp apart at least.
+ * Where the two don't fit side by side, the end one goes under the other, still at the end, so
+ * neither is cut: as a budget's line under its bar.
+ */
+@Composable
+fun EndsLine(start: @Composable () -> Unit, end: @Composable () -> Unit, modifier: Modifier = Modifier) {
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
-            Text(text = start, style = style.copy(color = Gray))
-            Text(text = end, style = style.copy(color = endColor))
+            start()
+            end()
         },
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)

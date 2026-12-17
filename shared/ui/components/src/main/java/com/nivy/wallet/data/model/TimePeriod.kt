@@ -151,32 +151,28 @@ data class TimePeriod(
         timeFormatter: TimeFormatter,
         // "Nov" rather than "November" for a month of this year, where room is short.
         shortMonth: Boolean = false,
-    ): String = with(timeFormatter) {
-        when {
-            month != null -> {
-                if (startDateOfMonth == 1) {
-                    displayMonthStartingOn1st(month = month, timeProvider, shortMonth)
-                } else {
-                    val range = toRange(
-                        startDateOfMonth = startDateOfMonth,
-                        timeConverter = timeConverter,
-                        timeProvider = timeProvider,
-                    )
-                    val style = TimeFormatter.Style.DateOnly(includeWeekDay = false)
-                    "${range.from?.formatLocal(style)} - ${range.to?.formatLocal(style)}"
-                }
+    ): String = when {
+        month != null -> {
+            if (startDateOfMonth == 1) {
+                displayMonthStartingOn1st(month = month, timeProvider, shortMonth)
+            } else {
+                toRange(
+                    startDateOfMonth = startDateOfMonth,
+                    timeConverter = timeConverter,
+                    timeProvider = timeProvider,
+                ).toDisplay(timeFormatter)
             }
-
-            fromToRange != null -> {
-                fromToRange.toDisplay(timeFormatter)
-            }
-
-            lastNRange != null -> {
-                "Last ${lastNRange.forDisplay()}"
-            }
-
-            else -> "Custom"
         }
+
+        fromToRange != null -> {
+            fromToRange.toDisplay(timeFormatter)
+        }
+
+        lastNRange != null -> {
+            "Last ${lastNRange.forDisplay()}"
+        }
+
+        else -> "Custom"
     }
 
     @Composable

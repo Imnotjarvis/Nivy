@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nivy.base.time.TimeConverter
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.readableOn
@@ -29,6 +30,9 @@ import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.wallet.LocalPeriodState
+import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.ui.component.BudgetBar
 import com.nivy.wallet.ui.component.BudgetLine
 import com.nivy.wallet.ui.component.InfoRow
@@ -173,9 +177,10 @@ private fun ShareRow(
 }
 
 /**
- * A budget's page under its name and month: what was spent, under a small grey "Spent", its bar
- * against the budget's limit, and a line with the limit at the start and what's left, or how much
- * it's over, at the end. The text keeps the page's edges, 24 dp, and the bar a block's, 16 dp.
+ * A budget's page under its name and period: what was spent, under a small grey "Spent", its bar
+ * against what the budget allows over the period ([limit]), and a line with that at the start and
+ * what's left, or how much it's over, at the end. The text keeps the page's edges, 24 dp, and the
+ * bar a block's, 16 dp.
  */
 @Composable
 internal fun BudgetSpent(
@@ -184,7 +189,7 @@ internal fun BudgetSpent(
     currency: String,
     modifier: Modifier = Modifier,
 ) {
-    val limit = budgetPage.budget.amount.value
+    val limit = budgetPage.limit(LocalTimeConverter.current, LocalPeriodState.current.startDayOfMonth)
     Column(modifier) {
         Spacer(Modifier.height(16.dp))
         Text(
@@ -210,4 +215,13 @@ internal fun BudgetSpent(
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
+}
+
+/**
+ * What the page's budget allows over its period: its amount a month, for each of the period's months
+ * as Budgets' range counts them from the day they start on, [startDayOfMonth], a month the period cuts
+ * for the share of its days in it. Over a single month, the budget's amount.
+ */
+internal fun BudgetPage.limit(converter: TimeConverter, startDayOfMonth: Int): Double = with(converter) {
+    budget.amount.value * monthsIn(range.from.toLocalDate(), range.to.toLocalDate(), startDayOfMonth)
 }
