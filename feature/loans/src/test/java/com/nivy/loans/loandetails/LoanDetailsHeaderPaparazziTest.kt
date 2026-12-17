@@ -8,7 +8,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Palette
-import com.nivy.loans.LoanProgress
+import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview

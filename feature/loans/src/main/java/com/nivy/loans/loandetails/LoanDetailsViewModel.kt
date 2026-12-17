@@ -26,13 +26,13 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.loans.LoanModalData
-import com.nivy.loans.LoanProgress
+import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
-import com.nivy.loans.progress
+import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel

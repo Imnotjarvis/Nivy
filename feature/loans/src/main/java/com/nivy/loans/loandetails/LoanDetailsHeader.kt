@@ -38,7 +38,7 @@ import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
-import com.nivy.loans.LoanProgress
+import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.FigureAndWord
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation

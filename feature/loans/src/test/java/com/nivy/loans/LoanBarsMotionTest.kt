@@ -20,6 +20,7 @@ import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.wallet.ui.previewLoan
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertTrue
