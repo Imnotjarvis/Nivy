@@ -136,9 +136,11 @@ class MonthAndTrendsAgreeTest {
         onTrends.habits.days shouldBe 29
         onMonth.noSpendDays shouldBe 26
         onTrends.habits.noSpendDays shouldBe 26
-        // Small purchases: the 12 and the 3, not the subscription's 13
+        // Small purchases: the 12 and the 3, not the subscription's 13; on the net worth screen,
+        // what they make is the sizes' bars under the edge together
         onMonth.small.count shouldBe 2
-        onMonth.small.share * onMonth.chosenSpent shouldBe (15.0 plusOrMinus Cent)
+        onMonth.sizes.filter { band -> band.to?.let { it <= onMonth.small.under } == true }
+            .sumOf { it.share } * onMonth.chosenSpent shouldBe (15.0 plusOrMinus Cent)
         onTrends.habits.small shouldBe 15.0
         // Fixed and flexible: the bill and the subscription against the purchases by choice; the
         // loan's repayment is neither

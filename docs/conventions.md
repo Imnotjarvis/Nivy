@@ -147,16 +147,22 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it. A
   panel's rows add up to its total: Buckets so far's Spending money counts the running month's
   money too, with a line saying how much of it that is ("520.80 EUR of it is this month's").
+  Balance's after planned payments has, in grey under it, what's planned by the period's last day,
+  with its sign ("-688.54 EUR planned by Nov 30", or "Nothing planned by Nov 30"), so it follows
+  from the current balance over it.
 - **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
   and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
   name, as it's context, that wraps rather than being cut, and the amount at the end, as in
   "Income left out" with "10,000.00 EUR".
 - **Stat tiles:** the figures a page sums up under a chart are tiles, two a row and as tall as each
-  other (`StatTiles`). Budgets' tiles fill their rows (`fillsRows`): an odd last tile spans both
-  columns, and two whose words can't all stay whole side by side take a row each, as Bills a month
-  and Budgets kept do on a 360 dp phone. A tile doesn't repeat what a panel says: a month's pace is
-  its panel's finding, so a running month's tiles are Left a day, Spent so far, Spent a day (on
-  average over the days gone) and Put away.
+  other (`StatTiles`). Budgets' tiles, and Balance's habits, fill their rows (`fillsRows`): an odd
+  last tile spans both columns, and two whose words can't all stay whole side by side take a row
+  each, as Bills a month and Budgets kept do on a 360 dp phone. A tile doesn't repeat what a panel
+  says: a month's pace is its panel's finding, so a running month's tiles are Left a day, Spent so
+  far, Spent a day (on average over the days gone) and Put away. Balance's habit tiles are what no
+  panel shows (Saved, Purchases, Typical purchase, Weekends, No-spend days, Top place, Most used
+  account): the average a day is Spent each day's finding, the busiest weekday When you spend's, and
+  the small purchases Purchase sizes'.
 - **Transaction rows:** one layout wherever transactions are listed (`TransactionCard`): the title,
   two lines at most, with the signed amount at the end, or the chips in the title's place when
   there's none. Then a grey line each for the due date, orange while it's ahead, the purchase date
@@ -297,7 +303,19 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 ### Text in panels
 
 - **One fact a line:** a second figure, a reason or a date range starts a new line, never after
-  ", " or ". " in the same note.
+  ", " or ". " in the same note. Out of the ordinary is the exception, kept as it is: each row's
+  note is one sentence, its day first ("Nov 5, your biggest Shopping purchase since March").
+- **A finding names what it's of** where a panel beside it could read the same ("Balance heading
+  for 6,950 EUR by Nov 30", "Spending heading for 1,240 EUR by Nov 30"). A chart has one finding;
+  with nothing for it to compare, as on March 30th after February, the next fact up is the finding.
+- **An average** is a dashed grey line over the bars, named in the legend ("Average") and said as
+  the finding ("42.10 EUR a day on average"), never written on the chart.
+- **Left out under a chart** says of what ("10,000.00 EUR of spending left out"), and what the
+  income leaves out goes under the tile that counts it, Saved, at the page text's edge.
+- **One measure** for a chart's bars and the numbers under them, named over them ("Share of
+  spending"); a bar with nothing in it says "None", never 0%.
+- **Hours** are in the phone's clock, an en dash between them ("6:00 AM–12:00 PM", "06:00–12:00"),
+  as `dayPartHours` writes them.
 - **Grey is context:** dates, counts, sources, units, in `ContextNote`. The figure a panel answers,
   or that's acted on (left, over, can cost, to spend), is in the text's color, or green or red.
 - **Two grey lines at most** under a finding: a third fact becomes a row, its name at the start and

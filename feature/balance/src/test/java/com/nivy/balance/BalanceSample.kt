@@ -249,6 +249,7 @@ internal object BalanceSample {
         currentBalance = Detail.balances[8],
         plannedPaymentsAmount = ComingUp.sumOf { it.amount },
         balanceAfterPlannedPayments = Detail.balances.last(),
+        plannedBy = Days.last(),
         detail = Detail,
     )
 
@@ -303,6 +304,34 @@ internal object BalanceSample {
             ),
             outlook = null,
             unusual = null,
+        )
+    }
+
+    /**
+     * The sample month with a salary of [amount] planned on [day]: the balance as planned rises by
+     * it from that day on, and the likely balances with it, drawn again from the same history and
+     * the same runs. The spending ahead doesn't move with a salary: the sample's own stays.
+     */
+    fun salaryOn(day: LocalDate, amount: Double): MonthDetail {
+        val balances = Detail.balances.mapIndexed { index, balance ->
+            if (Days[index] < day) balance else balance + amount
+        }
+        val drawn = checkNotNull(
+            monthOutlook(
+                days = Days,
+                actualDays = Detail.actualPoints,
+                balances = balances,
+                spentSoFar = 0.0,
+                planned = List(Days.size - Detail.actualPoints + 1) { 0.0 },
+                history = History,
+                free = null,
+                random = Random(Today.toEpochDay()),
+            )
+        )
+        return Detail.copy(
+            balances = balances.toImmutableList(),
+            lowest = lowestAhead(Days, balances, Detail.actualPoints),
+            outlook = Detail.outlook?.copy(balances = drawn.balances, lowest = drawn.lowest),
         )
     }
 

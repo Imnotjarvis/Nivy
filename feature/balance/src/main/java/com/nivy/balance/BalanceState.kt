@@ -3,6 +3,7 @@ package com.nivy.balance
 import androidx.compose.runtime.Immutable
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.wallet.data.model.TimePeriod
+import java.time.LocalDate
 
 @Immutable
 data class BalanceState(
@@ -14,6 +15,8 @@ data class BalanceState(
     val currentBalance: Double,
     val plannedPaymentsAmount: Double,
     val balanceAfterPlannedPayments: Double,
+    // The day the planned payments are counted to, the period's last; null until they're counted.
+    val plannedBy: LocalDate? = null,
     // The month in detail, once loaded.
     val detail: MonthDetail? = null,
 )

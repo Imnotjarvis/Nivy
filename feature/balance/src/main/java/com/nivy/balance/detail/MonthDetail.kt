@@ -7,7 +7,6 @@ import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.LeftOut
-import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -39,7 +38,7 @@ data class MonthDetail(
     // The lowest balance planned ahead, when it's below today's.
     val lowest: DayAmount?,
     val freeToSpend: FreeToSpend?,
-    // The current month with days left, and no salary set for Free to spend to spend from.
+    // The current month with days left, and no salary set for the spending money left to come from.
     val needsSalary: Boolean = false,
     // Each budget, in the budgets' order, with what was spent of it in the month.
     val budgets: ImmutableList<BudgetMonth> = persistentListOf(),
@@ -145,7 +144,6 @@ data class Habits(
     val trackedDays: Int,
     // Of what came in, the share not spent; null when nothing came in.
     val savedShare: Double?,
-    val biggest: BiggestPurchase?,
     val purchases: Int,
     // Of the purchases made by choice: none without any.
     val median: Double?,
@@ -169,9 +167,9 @@ data class Habits(
     val perDay: Double get() = if (days > 0) spent / days else 0.0
 }
 
-/** The purchases [under] an amount: how many, and their share of the spending. */
+/** The purchases [under] an amount: how many. */
 @Immutable
-data class Small(val count: Int, val share: Double, val under: Double)
+data class Small(val count: Int, val under: Double)
 
 /** A place, by a purchase's title: how often, and how much in all. */
 @Immutable

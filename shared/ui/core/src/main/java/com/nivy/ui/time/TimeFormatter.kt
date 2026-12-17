@@ -10,6 +10,12 @@ interface TimeFormatter {
     fun Instant.formatLocal(style: Style): String
 
     /**
+     * The [hour] of the day, from 0 to 24, on the hour, as [format] writes a time: "06:00", or
+     * "6:00 AM" in 12-hour time. 24 is the day's end: "24:00", or "12:00 AM".
+     */
+    fun formatHour(hour: Int): String
+
+    /**
      * The date follows the format chosen in the settings; the time follows the phone's 12/24h.
      * With the default format:
      * - Today, Aug 29

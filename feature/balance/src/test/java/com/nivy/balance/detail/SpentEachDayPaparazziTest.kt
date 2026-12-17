@@ -1,8 +1,10 @@
 package com.nivy.balance.detail
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -19,9 +21,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The month's spending each day with transactions left out of the statistics: a deposit paid and
- * one paid back, said under the chart, the spending's and the income's each on a line. In light and
- * dark, in both color modes.
+ * The month's spending each day with transactions left out of the statistics, a deposit paid and
+ * one paid back: what the spending leaves out said under the chart, and what the income leaves out
+ * under the habit tiles, by Saved, at the page text's edge. In light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class SpentEachDayPaparazziTest(
@@ -39,8 +41,10 @@ class SpentEachDayPaparazziTest(
             .copy(leftOut = LeftOut(spending = 10_000.0, income = 10_000.0))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = BalanceSample.November9) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
+                Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
                     SpentEachDayPanel(detail, currency = "EUR")
+                    Spacer(Modifier.height(16.dp))
+                    HabitTiles(checkNotNull(detail.habits), currency = "EUR", leftOut = detail.leftOut)
                 }
             }
         }

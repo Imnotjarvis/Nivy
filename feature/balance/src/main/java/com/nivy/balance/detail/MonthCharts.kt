@@ -19,9 +19,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -29,7 +27,6 @@ import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
-import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPointRing
@@ -47,7 +44,6 @@ import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.wholeAmount
-import com.nivy.wallet.utils.format
 
 /**
  * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
@@ -174,24 +170,17 @@ private fun crowds(label: ChartLabel, other: ChartLabel, room: LabelRoom): Boole
 
 /**
  * What was spent each step of the period, a bar a point: today's slot stands out, the points ahead
- * are stubs with a dot where an expense is planned, and a dashed line marks the [average] so far.
+ * are stubs with a dot where an expense is planned, and a dashed line marks the [average] so far,
+ * when there's one, from the first bar to today's: the legend names it, and the finding says it.
  */
 @Composable
-internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) {
+internal fun DailyBars(detail: MonthDetail, average: Double?) {
     // Money out, in the text's color: red means over or below zero. In minimal colors the planned
     // days' dots are already the text's color, so the bars are gray there.
     val spent = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface
     val highlight = MaterialTheme.colorScheme.surface
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     val idle = Gray.copy(alpha = IdleAlpha)
     val planned = Orange
-    val measurer = rememberTextMeasurer()
-    val averageText = average?.let {
-        measurer.measure(
-            stringResource(R.string.month_average_short, it.format(currency)),
-            MaterialTheme.typography.labelSmall.copy(color = Gray),
-        )
-    }
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -230,30 +219,15 @@ internal fun DailyBars(detail: MonthDetail, average: Double?, currency: String) 
                 drawCircle(planned, PlannedDot.toPx(), Offset(left + bar / 2, size.height - PlannedDot.toPx()))
             }
         }
-        if (average != null && average > 0 && detail.actualPoints > 0) {
+        if (average != null && detail.actualPoints > 0) {
             val y = bottom - height(average)
-            val end = detail.actualPoints * slot
             drawLine(
                 Gray,
                 Offset(0f, y),
-                Offset(end, y),
+                Offset(detail.actualPoints * slot, y),
                 strokeWidth = AverageWidth.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx() * 0.8f, Dash.toPx() * 0.8f)),
             )
-            averageText?.let { text ->
-                // After the line's end, or, where there's no room, over the line at the right.
-                val after = end + LabelGap.toPx()
-                if (after + text.size.width <= size.width) {
-                    drawText(text, topLeft = Offset(after, y - text.size.height / 2f))
-                } else {
-                    val at = Offset(size.width - text.size.width, y - text.size.height - Stub.toPx())
-                    val behind = (0 until detail.actualPoints).any { index ->
-                        val right = index * slot + (slot + bar) / 2
-                        right > at.x && bottom - height(detail.spentByPoint[index]) < at.y + text.size.height
-                    }
-                    labelOverBars(text, at, panel.takeIf { behind })
-                }
-            }
         }
     }
 }
@@ -353,20 +327,6 @@ private fun DrawScope.likelyAhead(
     drawPath(likely, color, style = likelyStroke())
     point(points.last(), color, ring, small)
     return points
-}
-
-// A label over the bars: on a patch of [backing], the panel's color, where bars stand behind it.
-private fun DrawScope.labelOverBars(text: TextLayoutResult, at: Offset, backing: Color?) {
-    if (backing != null) {
-        val pad = Stub.toPx()
-        drawRoundRect(
-            backing,
-            topLeft = Offset(at.x - pad, at.y),
-            size = Size(text.size.width + 2 * pad, text.size.height.toFloat()),
-            cornerRadius = CornerRadius(pad),
-        )
-    }
-    drawText(text, topLeft = at)
 }
 
 // A point on a line, in its ring; a smaller one where the line isn't the chart's own.

@@ -19,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
@@ -46,6 +47,7 @@ class BalanceMonthChangeTest {
             contentPeriod = null,
             plannedPaymentsAmount = Later.plannedPaymentsAmount,
             balanceAfterPlannedPayments = Later.balanceAfterPlannedPayments,
+            plannedBy = Later.plannedBy,
             detail = null,
         )
 
@@ -216,13 +218,15 @@ private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
 // The sample's month, and the months either side of it, each with its own balance after planned
-// payments and its title, which names a month that isn't the current one.
+// payments, planned by its own last day, and its title, which names a month that isn't the current
+// one.
 private val November = BalanceSample.State
 private val Later = November.copy(
     period = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
     plannedPaymentsAmount = -1_412.8,
     balanceAfterPlannedPayments = 4_887.9,
+    plannedBy = LocalDate.of(2026, 12, 31),
     detail = November.detail?.copy(today = null),
 )
 private val December = Later.period
@@ -231,6 +235,7 @@ private val Earlier = November.copy(
     contentPeriod = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
     plannedPaymentsAmount = 0.0,
     balanceAfterPlannedPayments = 6_300.7,
+    plannedBy = LocalDate.of(2026, 10, 31),
     detail = November.detail?.copy(today = null),
 )
 

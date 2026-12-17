@@ -26,6 +26,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.dayPartHours
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents
@@ -107,12 +108,11 @@ private fun shareStats(full: List<MonthTrend>, habits: RangeHabits, currency: St
         )
     }
     habits.eveningShare?.let { share ->
-        val evening = DayParts[EveningPart]
         add(
             Stat(
                 label = stringResource(R.string.trends_evenings),
                 value = stringResource(R.string.month_of_spending, percent(share)),
-                note = stringResource(R.string.month_hours, evening.first, evening.last + 1),
+                note = dayPartHours(DayParts[EveningPart]),
                 trend = full.mapNotNull { month -> month.habits.evening.shareOf(month.habits.timed) },
             )
         )

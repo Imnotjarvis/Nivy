@@ -1,7 +1,6 @@
 package com.nivy.balance.detail
 
 import com.nivy.data.model.Category
-import com.nivy.wallet.domain.pure.spending.BiggestPurchase
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -18,9 +17,11 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 // At most this many categories are listed.
 private const val ListedCategories = 6
+private const val Thousand = 1000
 
 /**
  * How the money went, from the month's [spends] over its [elapsed] days, or null without any.
@@ -58,7 +59,6 @@ internal fun habits(
         days = elapsed.size,
         trackedDays = tracked.size,
         savedShare = if (income > 0) (income - outgoing) / income else null,
-        biggest = spends.maxBy { it.amount }.let { BiggestPurchase(it.amount, it.title, it.category, it.day) },
         purchases = chosen.size,
         median = median(chosen.map { it.amount }),
         average = if (chosen.isEmpty()) null else chosenSpent / chosen.size,
@@ -66,11 +66,7 @@ internal fun habits(
         busiest = if (chosenSpent > 0) DayOfWeek.entries[byWeekday.indexOf(byWeekday.max())] else null,
         weekendRatio = weekendRatio(chosen, elapsed),
         noSpendDays = noSpendDays(tracked, chosen),
-        small = Small(
-            count = small.size,
-            share = if (chosenSpent > 0) small.sumOf { it.amount } / chosenSpent else 0.0,
-            under = edges[SmallPurchaseEdgeIndex]
-        ),
+        small = Small(count = small.size, under = edges[SmallPurchaseEdgeIndex]),
         topPlace = places(chosen).firstOrNull(),
         topAccount = chosen.groupBy { it.account }
             .maxByOrNull { it.value.size }
@@ -125,6 +121,9 @@ internal fun sizeTenths(sizes: List<SizeBand>): List<Int> = tenthsOfWhole(sizes.
  */
 internal fun smallTenths(sizes: List<SizeBand>, under: Double): Int =
     sizeTenths(sizes).filterIndexed { index, _ -> sizes[index].to?.let { it <= under } == true }.sum()
+
+/** [share], from 0 to 1, in tenths of a percent, as a share on its own is written: 0.3974 is 397, 39.7%. */
+internal fun shareTenths(share: Double): Int = (share * Thousand).roundToInt()
 
 // The month's categories, the largest first, each with its change from the month before.
 private fun categoryChanges(spends: List<Flow>, previous: Map<Category?, Double>): List<CategoryChange> =

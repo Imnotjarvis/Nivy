@@ -13,6 +13,8 @@
     <string name="unlock">Unlock</string>
     <string name="current_balance">Current balance</string>
     <string name="balance_after_payments">Balance after planned payments</string>
+    <string name="balance_planned_by">%1$s\u00A0%2$s planned by %3$s</string>
+    <string name="balance_nothing_planned_by">Nothing planned by %1$s</string>
     <string name="add_budget">Add budget</string>
     <string name="budgets">Budgets</string>
     <string name="add_category">Add category</string>
@@ -453,12 +455,7 @@
     <string name="month_this_month">This month</string>
     <string name="month_your_habits">Your habits</string>
     <string name="month_your_money">Your money</string>
-    <string name="month_free_to_spend">Free to spend</string>
     <string name="month_per_day">%1$s %2$s a day</string>
-    <plurals name="month_days_left_spending">
-        <item quantity="one">For the %1$d day left</item>
-        <item quantity="other">For the %1$d days left</item>
-    </plurals>
     <string name="month_over">over your spending money</string>
     <string name="month_set_salary">Set your salary on Budgets to see what you can spend each day</string>
     <string name="month_spent_amount">%1$s %2$s spent</string>
@@ -470,6 +467,7 @@
     <string name="month_balance">Balance</string>
     <string name="month_planned">Planned</string>
     <string name="month_lowest_point">Lowest point: %1$s %2$s on %3$s</string>
+    <string name="month_lowest_ahead">Down to %1$s\u00A0%2$s on %3$s, the lowest ahead</string>
     <string name="month_coming_up">Coming up</string>
     <plurals name="month_payments">
         <item quantity="one">%d payment</item>
@@ -482,6 +480,11 @@
     <string name="month_spent_each_year">Spent each year</string>
     <string name="month_spent">Spent</string>
     <string name="month_average_short">avg %1$s</string>
+    <string name="month_average">Average</string>
+    <string name="month_average_a_day">%1$s\u00A0%2$s a day on average</string>
+    <string name="month_average_a_month">%1$s\u00A0%2$s a month on average</string>
+    <string name="month_average_a_year">%1$s\u00A0%2$s a year on average</string>
+    <string name="month_spending_left_out">%1$s of spending left out</string>
     <string name="month_compared_with">Compared with %1$s</string>
     <string name="period_chart_more_in">%1$s %2$s more in than out by %3$s</string>
     <string name="period_chart_more_out">%1$s %2$s more out than in by %3$s</string>
@@ -490,15 +493,11 @@
     <string name="period_chart_before">Before</string>
     <string name="month_less_than_by">%1$s %2$s less than by %3$s</string>
     <string name="month_more_than_by">%1$s %2$s more than by %3$s</string>
-    <string name="month_spent_a_day">Spent a day</string>
-    <plurals name="month_on_average_days">
-        <item quantity="one">average over %d day</item>
-        <item quantity="other">average over %d days</item>
-    </plurals>
+    <string name="month_spent_less_than_by">Spent %1$s\u00A0%2$s less than by %3$s</string>
+    <string name="month_spent_more_than_by">Spent %1$s\u00A0%2$s more than by %3$s</string>
     <string name="month_saved">Saved</string>
     <string name="month_of_income">of this month\'s income</string>
     <string name="month_of_what_came_in">of what came in</string>
-    <string name="month_biggest_expense">Biggest expense</string>
     <string name="month_purchases">Purchases</string>
     <string name="month_a_day">%1$s a day</string>
     <string name="month_typical_purchase">Typical purchase</string>
@@ -506,7 +505,7 @@
     <string name="month_busiest_day">Busiest day</string>
     <string name="month_of_spending">%1$s of spending</string>
     <string name="month_weekends">Weekends</string>
-    <string name="month_times">%1$sx</string>
+    <string name="month_times">%1$s times</string>
     <string name="month_weekday_spending">a weekday\'s spending</string>
     <string name="month_no_spend_days">No-spend days</string>
     <plurals name="month_of_days_so_far">
@@ -514,7 +513,6 @@
         <item quantity="other">of %d so far</item>
     </plurals>
     <string name="month_small_purchases">Small purchases</string>
-    <string name="month_under">%1$d under %2$s %3$s</string>
     <string name="month_top_place">Top place</string>
     <plurals name="month_visits">
         <item quantity="one">%d visit</item>
@@ -527,13 +525,25 @@
     </plurals>
     <string name="month_when_you_spend">When you spend</string>
     <string name="month_by_weekday">By weekday</string>
+    <string name="month_of_spending_on">%1$s of spending on %2$s</string>
+    <string-array name="month_weekdays_plural">
+        <item>Mondays</item>
+        <item>Tuesdays</item>
+        <item>Wednesdays</item>
+        <item>Thursdays</item>
+        <item>Fridays</item>
+        <item>Saturdays</item>
+        <item>Sundays</item>
+    </string-array>
     <string name="month_by_time_of_day">By time of day</string>
     <string name="month_morning">Morning</string>
     <string name="month_afternoon">Afternoon</string>
     <string name="month_evening">Evening</string>
     <string name="month_night">Night</string>
-    <string name="month_hours">%1$d to %2$d</string>
+    <string name="month_hours">%1$s\u2013%2$s</string>
     <string name="month_purchase_sizes">Purchase sizes</string>
+    <string name="month_share_of_spending">Share of spending</string>
+    <string name="month_none">None</string>
     <plurals name="month_purchases_count">
         <item quantity="one">%d purchase</item>
         <item quantity="other">%d purchases</item>
@@ -558,7 +568,7 @@
     <string name="month_new">new</string>
     <!-- The net worth screen's outlook: what the rest of the month likely holds -->
     <string name="month_likely">Forecast</string>
-    <string name="month_likely_lowest">Lowest point: about %1$s %2$s around %3$s</string>
+    <string name="month_likely_lowest">Down to about %1$s\u00A0%2$s around %3$s, the lowest ahead</string>
     <string name="month_stays_above">Should stay above %1$s %2$s</string>
     <string name="month_usually_a_day">You usually spend %1$s %2$s a day</string>
     <string name="month_likely_left">At your usual pace, about %1$s %2$s left by %3$s</string>
@@ -567,11 +577,8 @@
     <string name="month_likely_range_left">80%% likely between %1$s\u00A0and\u00A0%2$s\u00A0%3$s\u00A0left</string>
     <string name="month_likely_range_short">80%% likely between %1$s\u00A0and\u00A0%2$s\u00A0%3$s\u00A0short</string>
     <string name="month_likely_range_either">80%% likely between %1$s\u00A0%3$s\u00A0short and\u00A0%2$s\u00A0%3$s\u00A0left</string>
-    <string name="month_likely_by">Heading for %1$s %2$s by %3$s</string>
-    <string name="month_likely_more">%1$s %2$s more than in %3$s</string>
-    <string name="month_likely_less">%1$s %2$s less than in %3$s</string>
-    <string name="month_likely_spent">Spending forecast</string>
-    <string name="month_by_day">by %1$s</string>
+    <string name="month_balance_heading_for">Balance heading for %1$s\u00A0%2$s by %3$s</string>
+    <string name="month_spending_heading_for">Spending heading for %1$s\u00A0%2$s by %3$s</string>
     <string name="month_out_of_the_ordinary">Out of the ordinary</string>
     <string name="month_usually_highest">Highest in %3$d months, usually %1$s\u00A0%2$s by now</string>
     <string name="month_usually_lowest">Lowest in %3$d months, usually %1$s\u00A0%2$s by now</string>

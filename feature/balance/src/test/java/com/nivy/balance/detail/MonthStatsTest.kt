@@ -38,7 +38,6 @@ class MonthStatsTest {
         habits.purchases shouldBe 15
         habits.median shouldBe (9.60 plusOrMinus Cent)
         habits.average shouldBe (327.87 / 15 plusOrMinus Cent)
-        habits.biggest?.title shouldBe "Home goods"
         habits.savedShare!! shouldBe ((1_650.0 - 352.85) / 1_650.0 plusOrMinus Cent)
     }
 
@@ -48,6 +47,8 @@ class MonthStatsTest {
 
         habits.busiest shouldBe DayOfWeek.THURSDAY
         habits.byWeekday[DayOfWeek.THURSDAY.ordinal] shouldBe (130.30 plusOrMinus Cent)
+        // Its share of the spending, as the finding under the weekdays writes it: 39.7%.
+        shareTenths(habits.byWeekday[DayOfWeek.THURSDAY.ordinal] / habits.chosenSpent) shouldBe 397
         // Three weekend days at 154.30 in all, six weekdays at 173.57 without the subscriptions.
         habits.weekendRatio!! shouldBe (154.30 / 3 / (173.57 / 6) plusOrMinus Cent)
         habits.noSpendDays shouldBe 2
@@ -75,7 +76,9 @@ class MonthStatsTest {
 
         habits.sizes.map { it.count } shouldBe listOf(4, 5, 4, 2, 0)
         habits.small.count shouldBe 9
-        habits.small.share shouldBe (53.26 / 327.87 plusOrMinus Cent)
+        // Their share of the spending: the bands' under the edge together.
+        habits.sizes.filter { band -> band.to?.let { it <= habits.small.under } == true }
+            .sumOf { it.share } shouldBe (53.26 / 327.87 plusOrMinus Cent)
     }
 
     @Test
