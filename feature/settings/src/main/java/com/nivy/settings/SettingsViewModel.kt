@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +16,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.backup.BackupDataUseCase
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -67,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     private val dateFormatState: DateFormatState,
     private val userWrites: UserWrites,
     private val features: Features,
+    private val insightsSettings: InsightsSettings,
     @ApplicationContext
     private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
@@ -106,6 +109,8 @@ class SettingsViewModel @Inject constructor(
             hideIncome = hideIncome.value,
             featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
             loaded = loaded,
+            insightsKeyAdded = insightsSettings.keyAdded.collectAsState(initial = false).value,
+            insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
         )
     }
 
@@ -219,7 +224,20 @@ class SettingsViewModel @Inject constructor(
                 event.feature.flag.set(context, event.feature.across(event.on))
             }
 
+            is SettingsEvent.SaveInsightsKey -> saveInsightsKey(event.key)
+            // Gone, Insights leaves quick access, which reads whether a key is kept.
+            SettingsEvent.RemoveInsightsKey -> viewModelScope.launch { insightsSettings.removeKey() }
+            is SettingsEvent.SetInsightsModel -> viewModelScope.launch { insightsSettings.setModel(event.id) }
+
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
+        }
+    }
+
+    // Kept sealed; when the phone's Keystore won't seal it, nothing is kept, and a message says so.
+    private fun saveInsightsKey(key: String) {
+        if (key.isBlank()) return
+        viewModelScope.launch {
+            if (!insightsSettings.saveKey(key)) toaster.show(R.string.insights_key_not_kept)
         }
     }
 

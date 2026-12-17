@@ -43,9 +43,11 @@ import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
@@ -70,6 +72,9 @@ class HomeViewModelTest : ComposeViewModelTest() {
     }
 
     private val periodState = PeriodState(FixedTime)
+
+    // Whether an OpenRouter key is kept.
+    private val insightsKey = MutableStateFlow(false)
 
     private val viewModel = HomeViewModel(
         periodState = periodState,
@@ -113,6 +118,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         userWrites = UserWrites(toaster),
         dispatchers = TestDispatchersProvider,
         dataObserver = DataObserver(),
+        insightsSettings = mockk { every { keyAdded } returns insightsKey },
     )
 
     @Test
@@ -305,6 +311,22 @@ class HomeViewModelTest : ComposeViewModelTest() {
             contentPeriod shouldBe November
         }
         states.first().contentPeriod shouldBe November
+    }
+
+    @Test
+    fun `quick access has no Insights until an OpenRouter key is added`() {
+        viewModel.runTest {
+            insights shouldBe false
+        }
+    }
+
+    @Test
+    fun `quick access has Insights once an OpenRouter key is added`() {
+        insightsKey.value = true
+
+        viewModel.runTest {
+            insights shouldBe true
+        }
     }
 
     private companion object {

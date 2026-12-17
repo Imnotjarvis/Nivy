@@ -7,6 +7,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.preferences.LegacySettingsMigration
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
@@ -23,7 +24,10 @@ import com.nivy.data.repository.TransactionRepository
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
-/** Deletes everything the user stored: the database's rows, and the settings in DataStore. */
+/**
+ * Deletes everything the user stored: the database's rows, the settings in DataStore, and what
+ * Insights keeps there, the OpenRouter key with the Keystore's key that sealed it.
+ */
 class DeleteAllDataUseCase @Inject constructor(
     private val dispatchers: DispatchersProvider,
     private val dataObserver: DataObserver,
@@ -41,6 +45,7 @@ class DeleteAllDataUseCase @Inject constructor(
     private val loanRepository: LoanRepository,
     private val quickAddRepository: QuickAddRepository,
     private val simulationRepository: SimulationRepository,
+    private val insightsSettings: InsightsSettings,
 ) {
     suspend operator fun invoke() {
         withContext(dispatchers.io) {
@@ -66,6 +71,7 @@ class DeleteAllDataUseCase @Inject constructor(
                 it.clear()
                 it[LegacySettingsMigration.Migrated] = true
             }
+            insightsSettings.clear()
         }
         dataObserver.post(DataWriteEvent.AllDataChange)
     }

@@ -16,6 +16,7 @@ import com.nivy.loans.loan.LoanScreenState
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.LoanDetailsScreenState
+import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewLoan
 import kotlinx.collections.immutable.persistentListOf

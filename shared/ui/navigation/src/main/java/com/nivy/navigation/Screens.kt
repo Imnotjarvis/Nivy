@@ -178,3 +178,6 @@ data object ExchangeRatesScreen : Screen {
 
 /** The simulator: expenses and incomes tried on the months ahead, [simulationId] shown, or the first. */
 data class SimulatorScreen(val simulationId: UUID? = null) : Screen
+
+/** Insights: a period's totals sent to a model through OpenRouter, and what it finds in them. */
+data object InsightsScreen : Screen

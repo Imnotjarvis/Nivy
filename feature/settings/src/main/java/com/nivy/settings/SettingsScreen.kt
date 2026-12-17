@@ -29,6 +29,7 @@ import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
@@ -66,6 +67,8 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         startDateOfMonth = uiState.startDateOfMonth,
         dateFormat = uiState.dateFormat,
         featuresOn = uiState.featuresOn,
+        insightsKeyAdded = uiState.insightsKeyAdded,
+        insightsModel = uiState.insightsModel,
         onSetCurrency = {
             viewModel.onEvent(SettingsEvent.SetCurrency(it))
         },
@@ -123,6 +126,15 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetBottomBarStyle = {
             viewModel.onEvent(SettingsEvent.SetBottomBarStyle(it))
         },
+        onSaveInsightsKey = {
+            viewModel.onEvent(SettingsEvent.SaveInsightsKey(it))
+        },
+        onRemoveInsightsKey = {
+            viewModel.onEvent(SettingsEvent.RemoveInsightsKey)
+        },
+        onSetInsightsModel = {
+            viewModel.onEvent(SettingsEvent.SetInsightsModel(it))
+        },
     )
 }
 
@@ -148,6 +160,8 @@ internal fun BoxWithConstraintsScope.UI(
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
     featuresOn: ImmutableSet<SettingFeature> = persistentSetOf(),
+    insightsKeyAdded: Boolean = false,
+    insightsModel: String = InsightsSettings.DefaultModel,
     onSetTheme: (Theme) -> Unit = {},
     onSetFeature: (SettingFeature, Boolean) -> Unit = { _, _ -> },
     onBackupData: () -> Unit = {},
@@ -166,6 +180,9 @@ internal fun BoxWithConstraintsScope.UI(
     onSetColorPalette: (ColorPalette) -> Unit = {},
     onSetColorStrength: (ColorStrength) -> Unit = {},
     onSetBottomBarStyle: (BottomBarStyle) -> Unit = {},
+    onSaveInsightsKey: (String) -> Unit = {},
+    onRemoveInsightsKey: () -> Unit = {},
+    onSetInsightsModel: (String) -> Unit = {},
 ) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var chooseThemeVisible by remember { mutableStateOf(false) }
@@ -176,6 +193,8 @@ internal fun BoxWithConstraintsScope.UI(
     var chooseColorsVisible by remember { mutableStateOf(false) }
     var chooseColorStrengthVisible by remember { mutableStateOf(false) }
     var chooseBottomBarStyleVisible by remember { mutableStateOf(false) }
+    var insightsKeyVisible by remember { mutableStateOf(false) }
+    var insightsModelVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalVisible by remember { mutableStateOf(false) }
     var deleteAllDataModalFinalVisible by remember { mutableStateOf(false) }
     val onBack = rememberOnBack()
@@ -265,6 +284,15 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         item {
+            InsightsSection(
+                keyAdded = insightsKeyAdded,
+                model = insightsModel,
+                onChooseKey = { insightsKeyVisible = true },
+                onChooseModel = { insightsModelVisible = true },
+            )
+        }
+
+        item {
             NotificationsSection(
                 showNotifications = showNotifications,
                 onSetShowNotifications = onSetShowNotifications,
@@ -346,6 +374,21 @@ internal fun BoxWithConstraintsScope.UI(
         visible = chooseBottomBarStyleVisible,
         dismiss = { chooseBottomBarStyleVisible = false },
         onChoose = onSetBottomBarStyle,
+    )
+
+    InsightsKeyModal(
+        visible = insightsKeyVisible,
+        keyAdded = insightsKeyAdded,
+        dismiss = { insightsKeyVisible = false },
+        onSave = onSaveInsightsKey,
+        onRemove = onRemoveInsightsKey,
+    )
+
+    InsightsModelModal(
+        visible = insightsModelVisible,
+        model = insightsModel,
+        dismiss = { insightsModelVisible = false },
+        onSave = onSetInsightsModel,
     )
 
     DeleteModal(

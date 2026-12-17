@@ -64,6 +64,35 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
   range splits a period into the same months (`periodMonths`).
+- **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
+  shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
+  `BaseCurrencyRates`, habits by `Spending.kt`, budgets by `monthsIn`, the salary split by
+  `MonthSplitUseCase`, loans by `Loan.progress`. What came in and went out is what the net worth
+  screen's month counts for Saved; `InsightsAndMonthAgreeTest`, in `app`, puts one month through
+  both. It takes a range of days and a grouping, never a `TimePeriod`: the page turns its period
+  into days with the app's range code, as every screen does.
+
+## Insights
+
+- **The phone writes every number:** the model answers with facts that point at the payload's
+  figures, by id (`{spending.total}`) or by a formula of ids (`{calc:...}`, `{calcPct:...}`). The
+  phone works each one out (`calc`, a parser of + - * / and brackets, never an evaluator of code)
+  and writes it as the app writes numbers, an amount with `amountAndCode`, its code after it. A
+  number in a fact's words is allowed only when the question holds it.
+- **Facts only:** a fact with a placeholder the phone can't work out, a number it didn't write, or
+  a word of advice ("should", "consider", "try to", "you could") is dropped, with its notes; a
+  note is dropped alone. Emoji, exclamation marks and final periods are taken out. With no fact
+  left, the page says the answer couldn't be read, never shows the model's text.
+- **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and
+  the names of accounts, loans and budgets (a budget goes by its categories' names, or as All
+  spending). Categories go by their names. Nothing from before tracking started is sent. What's
+  sent lists exactly what goes, built from the same payload object that's sent. The key, the
+  payload, the question and the answer are never logged; the OpenRouter client is its own
+  `HttpClient`, with no logging.
+- **The key:** the person's own OpenRouter key, kept on the phone only, sealed by a Keystore key
+  (AES/GCM) in the app's DataStore. Backups leave it out, with the model and the last answer, and
+  Delete everything removes all three. Settings says only whether a key is added, never any part
+  of it; a key that no longer opens, as on a new phone, is removed, to be added again.
 
 ## Layout and copy
 
@@ -199,15 +228,15 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
 - **Settings:** one page holds every option, in titled panels: Money and dates, Appearance, Adding
-  transactions, Privacy, Notifications and Your data. A section's title is over its panel as a
-  day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
-  text's color, its name, a grey line under it where the name alone doesn't say what changes, and
-  at its end the value set, in the text's color, or a switch that the whole row turns. A setting
-  with a few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in
-  words, never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's
-  setting. A switch is named for what it shows or turns on ("Total above accounts"), except where
-  hiding is the point, as Privacy's "Hide balance". Deleting everything is Your data's last row, in
-  the text's color, behind two confirmations: no red, and no Danger zone.
+  transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
+  as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
+  text's color, its name, a grey line under it where the name alone doesn't say what changes, and at
+  its end the value set, in the text's color, or a switch that the whole row turns. A setting with a
+  few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
+  never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
+  switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
+  point, as Privacy's "Hide balance". Deleting everything is Your data's last row, in the text's
+  color, behind two confirmations: no red, and no Danger zone.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which
   say which way the money went. A compact row leaves out its account line on that account's page.

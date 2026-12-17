@@ -10,6 +10,7 @@ import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -23,7 +24,8 @@ import java.time.LocalDateTime
 
 /**
  * The settings' option dialogs, each with an option chosen: in light and dark, in both color modes.
- * The start day of the month's wheel on the 25th, and at its two ends.
+ * The start day of the month's wheel on the 25th, and at its two ends. Insights' key, without one
+ * and with one kept, and its model.
  * Without the system bars, which would be drawn over a dialog's row of buttons.
  */
 @RunWith(TestParameterInjector::class)
@@ -94,6 +96,24 @@ class SettingsDialogsPaparazziTest(
         } finally {
             AppBottomBar.style = BottomBarStyle.PILL
         }
+    }
+
+    // Before a key is added: the field's hint, and what becomes of the key, in grey.
+    @Test
+    fun `snapshot the OpenRouter key dialog`() = shot {
+        InsightsKeyModal(visible = true, keyAdded = false, dismiss = {}, onSave = {}, onRemove = {})
+    }
+
+    // A key kept, never shown: the field empty again, and Remove key under the lines.
+    @Test
+    fun `snapshot the OpenRouter key dialog, a key added`() = shot {
+        InsightsKeyModal(visible = true, keyAdded = true, dismiss = {}, onSave = {}, onRemove = {})
+    }
+
+    // The default model's whole id, to change.
+    @Test
+    fun `snapshot the model dialog`() = shot {
+        InsightsModelModal(visible = true, model = InsightsSettings.DefaultModel, dismiss = {}, onSave = {})
     }
 
     // Months from the 25th: the wheel with two days each side of it.

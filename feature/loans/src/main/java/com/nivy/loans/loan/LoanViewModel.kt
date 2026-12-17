@@ -32,7 +32,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.loans.LoanModalData
 import com.nivy.loans.loan.data.DisplayLoan
-import com.nivy.loans.progress
+import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import com.nivy.ui.time.impl.DateTimePicker

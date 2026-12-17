@@ -15,6 +15,7 @@ import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.Theme
 import com.nivy.data.file.FileSystem
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.PositiveValue
@@ -47,6 +48,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
@@ -106,6 +108,15 @@ class SettingsViewModelTest {
         every { allFeatures } returns flags
     }
 
+    // An OpenRouter key kept, and the model asked.
+    private val insightsKey = MutableStateFlow(false)
+    private val insightsModel = MutableStateFlow(InsightsSettings.DefaultModel)
+    private val insightsSettings = mockk<InsightsSettings>(relaxUnitFun = true) {
+        every { keyAdded } returns insightsKey
+        every { model } returns insightsModel
+        coEvery { saveKey(any()) } returns true
+    }
+
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -128,6 +139,7 @@ class SettingsViewModelTest {
             dateFormatState = mockk(relaxed = true),
             userWrites = UserWrites(toaster),
             features = features,
+            insightsSettings = insightsSettings,
             context = context,
         )
     }
@@ -351,6 +363,79 @@ class SettingsViewModelTest {
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
         verify(exactly = 0) { rootScreen.shareCSVFile(any()) }
+    }
+
+    @Test
+    fun `without a key, Insights shows none added, and the default model`() {
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+
+        viewModel.runTest {
+            insightsKeyAdded shouldBe false
+            insightsModel shouldBe InsightsSettings.DefaultModel
+        }
+    }
+
+    @Test
+    fun `with a key kept, Insights shows it added, and the model chosen`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        insightsKey.value = true
+        insightsModel.value = "acme/fast-model"
+
+        // then
+        viewModel.runTest {
+            insightsKeyAdded shouldBe true
+            insightsModel shouldBe "acme/fast-model"
+        }
+    }
+
+    @Test
+    fun `a key pasted is kept, and nothing says it failed`() {
+        // when
+        viewModel.onEvent(SettingsEvent.SaveInsightsKey("sk-or-test"))
+
+        // then
+        coVerify { insightsSettings.saveKey("sk-or-test") }
+        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+    }
+
+    @Test
+    fun `a blank key isn't kept`() {
+        // when
+        viewModel.onEvent(SettingsEvent.SaveInsightsKey("   "))
+
+        // then
+        coVerify(exactly = 0) { insightsSettings.saveKey(any()) }
+    }
+
+    @Test
+    fun `a key the phone can't keep says so`() {
+        // given
+        coEvery { insightsSettings.saveKey(any()) } returns false
+
+        // when
+        viewModel.onEvent(SettingsEvent.SaveInsightsKey("sk-or-test"))
+
+        // then
+        coVerify { toaster.show(R.string.insights_key_not_kept, any()) }
+    }
+
+    @Test
+    fun `removing the key forgets it`() {
+        // when
+        viewModel.onEvent(SettingsEvent.RemoveInsightsKey)
+
+        // then
+        coVerify { insightsSettings.removeKey() }
+    }
+
+    @Test
+    fun `a model chosen is asked from then on`() {
+        // when
+        viewModel.onEvent(SettingsEvent.SetInsightsModel("acme/other-model"))
+
+        // then
+        coVerify { insightsSettings.setModel("acme/other-model") }
     }
 
     private fun budget(amount: Double) = Budget(

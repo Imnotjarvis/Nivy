@@ -2,7 +2,7 @@ package com.nivy.loans.loandetails
 
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
-import com.nivy.loans.LoanProgress
+import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.LoanModalData
 import java.time.Instant

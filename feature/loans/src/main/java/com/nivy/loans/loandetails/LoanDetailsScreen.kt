@@ -27,7 +27,7 @@ import com.nivy.base.model.LoanType
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewLoan
 import com.nivy.wallet.ui.previewLoanRecord
-import com.nivy.loans.LoanProgress
+import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent

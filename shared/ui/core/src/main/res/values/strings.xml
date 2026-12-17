@@ -1346,6 +1346,90 @@
     <string name="warning_import_csv_file">"Importing may create duplicate transactions.\nDuplicates can\'t be removed all at once: each one has to be deleted on its own.\nA CSV file doesn\'t carry the IDs Nivy gives its transactions, so a transaction already in Nivy can\'t be recognized.\nIf you\'re starting fresh, you can ignore this."</string>
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
 
+    <!-- Insights: a period's totals sent to a model through OpenRouter, on the person's own key,
+         and the facts it finds in them, every number written by the phone. "%1$s" in "A total a
+         %1$s" is a unit: day, month or year. -->
+    <string name="insights">Insights</string>
+    <string name="insights_unit_day">day</string>
+    <string name="insights_unit_month">month</string>
+    <string name="insights_unit_year">year</string>
+    <string name="insights_a_total_a">A total a %1$s</string>
+    <string name="insights_whats_sent">What\'s sent</string>
+    <string name="insights_question_hint">Ask about these totals, or leave it empty for an overview</string>
+    <string name="insights_get">Get insights</string>
+    <string name="insights_try_again">Try again</string>
+    <string name="insights_all_time">All time</string>
+    <string name="insights_nothing_asked">Nothing asked yet</string>
+    <string name="insights_nothing_asked_text">What the model finds in these totals shows here\nTap Get insights to send them</string>
+    <string name="insights_waiting">Waiting for %1$s</string>
+    <string name="insights_waiting_text">Sending the totals through OpenRouter\nAn answer can take up to 2 minutes</string>
+    <string name="insights_unreachable">Couldn\'t reach OpenRouter</string>
+    <string name="insights_unreachable_text">Nothing was sent\nTap Try again once you\'re online</string>
+    <string name="insights_timed_out">No answer in time</string>
+    <string name="insights_tap_try_again">Tap Try again</string>
+    <string name="insights_key_refused">OpenRouter refused the key</string>
+    <string name="insights_key_refused_text">Check it in Settings, under Insights</string>
+    <string name="insights_out_of_credit">The key is out of credit</string>
+    <string name="insights_out_of_credit_text">Add credit on OpenRouter, or raise the key\'s limit</string>
+    <string name="insights_too_many_requests">Too many requests at once</string>
+    <string name="insights_too_many_requests_text">Wait a moment, then tap Try again</string>
+    <string name="insights_failed">OpenRouter couldn\'t answer</string>
+    <string name="insights_unreadable">The answer couldn\'t be read</string>
+    <string name="insights_unreadable_text">Tap Try again, or choose another model in Settings</string>
+    <string name="insights_no_key">The key couldn\'t be read</string>
+    <string name="insights_no_key_text">Nothing was sent\nAdd it again in Settings, under Insights</string>
+    <string name="insights_period_and_total">%1$s, a total a %2$s</string>
+    <string name="insights_asked">Asked %1$s at %2$s</string>
+    <string name="insights_on_openrouter">%1$s on OpenRouter</string>
+    <!-- Insights' What's sent: the payload, group by group, as it goes -->
+    <string name="insights_sent_line">%1$s, a total a %2$s, in %3$s</string>
+    <string name="insights_sent_nothing_named">No titles, notes or tags, and no account or loan names</string>
+    <string name="insights_spending_by">Spending by %1$s</string>
+    <string name="insights_income_by">Income by %1$s</string>
+    <string name="insights_not_finished">Not finished yet</string>
+    <string name="insights_spending_by_category">Spending by category</string>
+    <string name="insights_on_average_and_each">A %1$s on average, and each %1$s\'s</string>
+    <string name="insights_in_all_and_each">In all, and each %1$s\'s</string>
+    <string name="insights_habits">Habits</string>
+    <string name="insights_purchases_by_choice">Purchases by choice</string>
+    <string name="insights_on_average">A %1$s on average</string>
+    <string name="insights_in_all">In all</string>
+    <string name="insights_weekends">Spending by choice on weekends</string>
+    <plurals name="insights_of_days">
+        <item quantity="one">Of %d day</item>
+        <item quantity="other">Of %d days</item>
+    </plurals>
+    <string name="insights_fixed">Fixed spending</string>
+    <string name="insights_by_choice">Spending by choice</string>
+    <string name="insights_day_and_category">%1$s, %2$s</string>
+    <string name="insights_budget_of">Of %1$s</string>
+    <plurals name="insights_budget_over">
+        <item quantity="one">Of %1$s, over in %2$d of %3$d finished month</item>
+        <item quantity="other">Of %1$s, over in %2$d of %3$d finished months</item>
+    </plurals>
+    <string name="insights_this_month">This month, %1$s</string>
+    <string name="insights_of_salary">%1$s of the salary</string>
+    <string name="insights_from_tomorrow_to">From tomorrow to %1$s</string>
+    <plurals name="insights_loans_count">
+        <item quantity="one">%d loan</item>
+        <item quantity="other">%d loans</item>
+    </plurals>
+    <string name="insights_all_accounts_today">All accounts today</string>
+    <string name="insights_months_covered">%1$s months of average spending</string>
+    <!-- Settings' Insights: the OpenRouter key and the model it asks -->
+    <string name="insights_openrouter_key">OpenRouter key</string>
+    <string name="insights_key_description">Insights shows in quick access once it\'s added</string>
+    <string name="insights_key_added">Added</string>
+    <string name="insights_key_not_added">Not added</string>
+    <string name="insights_paste_key">Paste your key</string>
+    <string name="insights_key_kept">Kept on this phone, encrypted</string>
+    <string name="insights_key_left_out">Left out of backups, and removed by Delete everything</string>
+    <string name="insights_key_limit">A key with a credit limit caps what it can spend</string>
+    <string name="insights_remove_key">Remove key</string>
+    <string name="insights_key_not_kept">The key couldn\'t be kept on this phone</string>
+    <string name="insights_model">Model</string>
+    <string name="insights_model_hint">An OpenRouter model id</string>
+
     <!-- Content descriptions for icon-only controls, read by screen readers. -->
     <string name="back">Back</string>
     <string name="clear_search">Clear search</string>
