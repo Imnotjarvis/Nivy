@@ -88,6 +88,13 @@ class InsightsSettingsTest {
     }
 
     @Test
+    fun `a model's short name is its id's last part`() {
+        InsightsSettings.shortName("~anthropic/claude-opus-latest") shouldBe "claude-opus-latest"
+        InsightsSettings.shortName("acme/fast-model") shouldBe "fast-model"
+        InsightsSettings.shortName("fast-model") shouldBe "fast-model"
+    }
+
+    @Test
     fun `the last answer is kept as it was shown`() = runTest {
         // when
         settings.saveAnswer(Answer)

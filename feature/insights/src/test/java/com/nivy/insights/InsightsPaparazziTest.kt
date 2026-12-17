@@ -38,7 +38,10 @@ class InsightsPaparazziTest(
 
     @Test
     fun `snapshot waiting for the answer to a question`() = page(
-        state(question = Question, shows = InsightsShows.Waiting(shortName(InsightsSettings.DefaultModel))),
+        state(
+            question = Question,
+            shows = InsightsShows.Waiting(InsightsSettings.shortName(InsightsSettings.DefaultModel)),
+        ),
     )
 
     @Test

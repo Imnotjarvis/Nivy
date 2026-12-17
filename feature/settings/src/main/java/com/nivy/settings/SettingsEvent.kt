@@ -33,5 +33,14 @@ sealed interface SettingsEvent {
 
     /** Turns [feature] on or off. */
     data class SetFeature(val feature: SettingFeature, val on: Boolean) : SettingsEvent
+
+    /** Keeps [key] as Insights' OpenRouter key, in place of any kept before; a blank one isn't kept. */
+    data class SaveInsightsKey(val key: String) : SettingsEvent
+
+    /** Forgets Insights' OpenRouter key, which takes Insights out of quick access. */
+    data object RemoveInsightsKey : SettingsEvent
+
+    /** Asks the OpenRouter model [id] from now on; the default once it's blank. */
+    data class SetInsightsModel(val id: String) : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
 }

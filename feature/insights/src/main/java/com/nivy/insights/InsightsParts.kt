@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
@@ -207,7 +208,10 @@ internal fun AnswerPanel(answer: SavedAnswer) {
             listOfNotNull(
                 grouping?.let { stringResource(R.string.insights_period_and_total, answer.period, unitWord(it)) },
                 askedWords(Instant.ofEpochMilli(answer.askedAt)),
-                stringResource(R.string.insights_on_openrouter, shortName(answer.model)),
+                stringResource(
+                    R.string.insights_on_openrouter,
+                    InsightsSettings.shortName(answer.model),
+                ),
             ),
         )
     }

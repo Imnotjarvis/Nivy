@@ -1,14 +1,23 @@
 package com.nivy.settings
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
@@ -20,9 +29,10 @@ import java.time.LocalDateTime
 /**
  * The Settings screen: its top, the whole page, from the title to the last row, with Lock app on,
  * and the top on a phone 360 dp wide, where the longer names wrap, in light and dark, in both color
- * modes. Some of its switches on, some off. Drawn at twice the size of a dp on a phone as wide as a
- * Pixel 6 Pro, as the budgets' whole pages are: the whole page is one frame as tall as it, which
- * scaled down to fit would be too small to read.
+ * modes; and the Insights section with a key added, between the sections around it. Some of its
+ * switches on, some off. Drawn at twice the size of a dp on a phone as wide as a Pixel 6 Pro, as
+ * the budgets' whole pages are: the whole page is one frame as tall as it, which scaled down to fit
+ * would be too small to read.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
@@ -42,6 +52,42 @@ class SettingsPaparazziTest(
 
     @Test
     fun `snapshot the top of settings on a narrow phone`() = settings(Phone.copy(screenWidth = Narrow), lockApp = false)
+
+    // Between Privacy and Notifications, as on the page, a key added: said to be there, never shown.
+    @Test
+    fun `snapshot the Insights section, a key added`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = Phone)
+        val dark = theme == PaparazziTheme.Dark
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(top = 8.dp)
+                ) {
+                    PrivacySection(
+                        lockApp = false,
+                        loaded = true,
+                        lockDelay = AppLockDelay.Default,
+                        hideCurrentBalance = false,
+                        hideIncome = false,
+                        onSetLockApp = {},
+                        onChooseLockDelay = {},
+                        onSetHideCurrentBalance = {},
+                        onSetHideIncome = {},
+                    )
+                    InsightsSection(
+                        keyAdded = true,
+                        model = InsightsSettings.DefaultModel,
+                        onChooseKey = {},
+                        onChooseModel = {},
+                    )
+                    NotificationsSection(showNotifications = true, onSetShowNotifications = {})
+                }
+            }
+        }
+    }
 
     // Settings on [device], its date format's example on a stopped clock.
     private fun settings(device: DeviceConfig, lockApp: Boolean) {

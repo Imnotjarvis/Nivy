@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
@@ -240,6 +241,39 @@ internal fun PrivacySection(
             on = hideIncome,
             piece = Last,
             onChange = onSetHideIncome,
+        )
+    }
+}
+
+/**
+ * Insights' OpenRouter key, said only to be there or not, never shown, and the model it asks, by
+ * its short name. Each opens its sheet.
+ */
+@Composable
+internal fun InsightsSection(
+    keyAdded: Boolean,
+    model: String,
+    onChooseKey: () -> Unit,
+    onChooseModel: () -> Unit,
+) {
+    Column {
+        SettingsSectionTitle(stringResource(R.string.insights))
+        SettingRow(
+            icon = R.drawable.ic_vue_security_key,
+            iconSize = 28.dp,
+            name = stringResource(R.string.insights_openrouter_key),
+            description = stringResource(R.string.insights_key_description),
+            value = stringResource(if (keyAdded) R.string.insights_key_added else R.string.insights_key_not_added),
+            piece = First,
+            onClick = onChooseKey,
+        )
+        SettingRow(
+            icon = R.drawable.home_more_menu_reports,
+            iconSize = 28.dp,
+            name = stringResource(R.string.insights_model),
+            value = InsightsSettings.shortName(model),
+            piece = Last,
+            onClick = onChooseModel,
         )
     }
 }

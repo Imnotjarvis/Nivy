@@ -3,6 +3,7 @@ package com.nivy.settings
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
+import com.nivy.data.insights.InsightsSettings
 import kotlinx.collections.immutable.ImmutableSet
 
 data class SettingsState(
@@ -21,6 +22,9 @@ data class SettingsState(
     // This showing of Settings has read them: before, it shows what's left of the last one, filling
     // in as they're read.
     val loaded: Boolean,
+    // Whether an OpenRouter key is kept for Insights, and the id of the model it asks.
+    val insightsKeyAdded: Boolean = false,
+    val insightsModel: String = InsightsSettings.DefaultModel,
 )
 
 /**

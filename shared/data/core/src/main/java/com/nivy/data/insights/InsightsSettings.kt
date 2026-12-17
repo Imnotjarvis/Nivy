@@ -129,6 +129,12 @@ class InsightsSettings @Inject constructor(
         /** The model asked until another is chosen. */
         const val DefaultModel = "~anthropic/claude-opus-latest"
 
+        /**
+         * A model's short name, as Insights and Settings show it: its id's last part, "fast-model"
+         * of "acme/fast-model".
+         */
+        fun shortName(model: String): String = model.substringAfterLast('/')
+
         private val Format = Json { ignoreUnknownKeys = true }
     }
 }

@@ -140,7 +140,7 @@ class InsightsViewModel @Inject constructor(
         val asked = model
         val askedAt = timeProvider.utcNow()
         val typed = question.trim().takeIf { it.isNotEmpty() }
-        shows = InsightsShows.Waiting(shortName(asked))
+        shows = InsightsShows.Waiting(InsightsSettings.shortName(asked))
         val payload = building ?: build()
         viewModelScope.launch {
             val sent = payload.await()
@@ -188,6 +188,3 @@ class InsightsViewModel @Inject constructor(
         const val MaxQuestion = 500
     }
 }
-
-/** A model's short name: its id's last part, "fast-model" of "acme/fast-model". */
-fun shortName(model: String): String = model.substringAfterLast('/')
