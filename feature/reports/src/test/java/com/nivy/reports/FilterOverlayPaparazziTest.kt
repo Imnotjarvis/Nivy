@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -26,6 +25,8 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.WithNavigationBar
+import com.nivy.ui.testing.rememberScrolledToEnd
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
@@ -133,16 +134,6 @@ class FilterOverlayPaparazziTest(
             }
             if (navigationBar) WithNavigationBar(height = 48.dp, content = sheet) else sheet()
         }
-    }
-
-    // Past the sheet's end, where its scroll stops. The sheet's foot is measured after what it holds,
-    // so its end moves down once the sheet is first measured (the end known, no longer Int.MAX_VALUE):
-    // a scroll made then starts past the end that stays.
-    @Composable
-    private fun rememberScrolledToEnd(): ScrollState {
-        val first = remember { ScrollState(Int.MAX_VALUE) }
-        val measured = first.maxValue < Int.MAX_VALUE
-        return remember(measured) { if (measured) ScrollState(Int.MAX_VALUE) else first }
     }
 
     // A section alone, as the filter draws it.

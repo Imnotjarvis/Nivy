@@ -34,6 +34,19 @@ class RangeFiguresTest {
     }
 
     @Test
+    fun `the months that went over are those over their spending money once whole`() {
+        // given November, running, over what it had: not whole, so not named yet
+        val novemberOver = SixMonths.parts.last().copy(spent = 2_000.0)
+
+        // when
+        val over = wentOver(range(SixMonths.parts.dropLast(1) + novemberOver))
+
+        // then: July, 59.40 over, and September, 96.00 over
+        over.map { it.first } shouldBe listOf(LocalDate.of(2026, 7, 1), LocalDate.of(2026, 9, 1))
+        wentOver(range(listOf(November))) shouldBe emptyList()
+    }
+
+    @Test
     fun `nothing is kept or gone over before a month is whole`() {
         // given November alone, still running, and a month the range cuts in half
         val running = range(listOf(November))
@@ -121,7 +134,7 @@ class RangeFiguresTest {
         // then: groceries went over in September, eating out three times, leisure never
         figures.map { it.kept } shouldBe listOf(4, 2, 5)
         figures.map { it.whole } shouldBe listOf(5, 5, 5)
-        tiles.budgetsKept shouldBe BudgetsKept(kept = 11, of = 15, budgets = 3)
+        tiles.budgetsKept shouldBe BudgetsKept(kept = 11, of = 15, budgets = 3, parts = 5)
         // 1,412.60 of groceries over five months and a half
         figures.first().aMonth!! shouldBe (256.84 plusOrMinus Cent)
     }

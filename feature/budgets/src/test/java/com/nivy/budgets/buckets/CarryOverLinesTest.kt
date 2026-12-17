@@ -1,10 +1,13 @@
 package com.nivy.budgets.buckets
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
 import com.nivy.budgets.SampleSplit
+import com.nivy.budgets.SampleToday
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.ui.testing.runComposeTest
+import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.component.Stat
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -12,6 +15,7 @@ import kotlinx.collections.immutable.toImmutableList
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 
@@ -78,6 +82,12 @@ class CarryOverLinesTest {
     }
 
     @Test
+    fun `once the month is over, its note says what it didn't spend, or how far it went over`() {
+        words { paceNoteText(PaceNote.NotSpent(520.8), thisMonth = false, "EUR") } shouldBe "520.80 EUR not\u00A0spent"
+        words { paceNoteText(PaceNote.Over(96.0), thisMonth = false, "EUR") } shouldBe "96.00 EUR over"
+    }
+
+    @Test
     fun `what earlier months saved leaves what's left a day this month's money`() {
         val stat = stat { carriedADayStat(CarriedADay(aDay = 34.72, own = 34.72, inAll = false), "EUR") }
 
@@ -113,10 +123,31 @@ class CarryOverLinesTest {
             "Planned from October's 2,000.00\u00A0EUR"
     }
 
-    // What [text] says, read in the app's resources.
+    // The sample's December and last year's, seen on November 15th: not today's month, so not "this month".
+    @Test
+    fun `a month other than today's names itself under its spending money`() {
+        val december = SampleSplit.copy(firstDay = LocalDate.of(2026, 12, 1), days = 31, current = false)
+        val lastDecember = december.copy(firstDay = LocalDate.of(2025, 12, 1))
+
+        words { ofTheMonthText(SampleSplit, "EUR") } shouldBe "Of 740.00 EUR this month"
+        words { ofTheMonthText(december, "EUR") } shouldBe "Of 740.00 EUR in December"
+        words { ofTheMonthText(lastDecember, "EUR") } shouldBe "Of 740.00 EUR in December 2025"
+    }
+
+    @Test
+    fun `the picker says what's picked, with its year, while it shows another year`() {
+        words { pickedText(YearMonth.of(2025, 11)) } shouldBe "Carrying over from November 2025"
+        words { pickedText(YearMonth.of(2026, 6)) } shouldBe "Carrying over from June 2026"
+        words { pickedText(null) } shouldBe "Carrying over is off"
+    }
+
+    // What [text] says, read in the app's resources, on the sample's November 15th.
     private fun words(text: @Composable () -> String): String {
         var said = ""
-        runComposeTest(present = text, context = paparazzi.context) { said = this }
+        runComposeTest(
+            present = { withCompositionLocals(LocalTimeProvider provides SampleToday) { text() } },
+            context = paparazzi.context,
+        ) { said = this }
         return said
     }
 

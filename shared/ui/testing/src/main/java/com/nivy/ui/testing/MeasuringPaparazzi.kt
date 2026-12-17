@@ -44,7 +44,7 @@ fun measuringPaparazzi(
  * its callback runs what it holds and clears that. The field is Compose's own: renamed, this fails
  * here, rather than the tests that go frame by frame failing for no clear reason.
  */
-internal fun releaseComposeMainDispatcher() {
+fun releaseComposeMainDispatcher() {
     val dispatcher = checkNotNull(AndroidUiDispatcher.Main[ContinuationInterceptor])
     val callback = dispatcher.javaClass.getDeclaredField("dispatchCallback")
         .apply { isAccessible = true }

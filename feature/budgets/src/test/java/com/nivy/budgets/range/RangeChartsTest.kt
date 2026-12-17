@@ -130,7 +130,7 @@ class RangeChartsTest {
     }
 
     @Test
-    fun `a part that isn't over yet is light-filled, running or still to come`() {
+    fun `a part that isn't finished yet is light-filled, running or still to come`() {
         // given the running month, on a day and on its last, the range's cut of it, and a month to come
         val parts = listOf(
             monthPart(elapsed = 0.5, running = true),
@@ -143,11 +143,11 @@ class RangeChartsTest {
         val looks = parts.map { it.look }
 
         // then
-        looks shouldBe List(parts.size) { PartLook.NotOverYet }
+        looks shouldBe List(parts.size) { PartLook.NotFinishedYet }
     }
 
     @Test
-    fun `a part that's over but that the range has only part of is outlined`() {
+    fun `a part that's finished but that the range has only part of is outlined`() {
         // when
         val look = CutMonthOver.look
 
@@ -156,15 +156,15 @@ class RangeChartsTest {
     }
 
     @Test
-    fun `a chart's keys are the looks its bars take besides filled, the one not over yet first`() {
-        // given a month cut and over, a whole one and the running one
+    fun `a chart's keys are the looks its bars take besides filled, the one not finished yet first`() {
+        // given a month cut and finished, a whole one and the running one
         val parts = listOf(CutMonthOver, WholeMonth, RunningMonth)
 
         // when
         val keys = partLookKeys(parts) { true }
 
         // then
-        keys shouldBe listOf(PartLook.NotOverYet, PartLook.PartOf)
+        keys shouldBe listOf(PartLook.NotFinishedYet, PartLook.PartOf)
     }
 
     @Test
@@ -297,7 +297,7 @@ class RangeChartsTest {
         val RunningMonth = monthPart(elapsed = 0.5, running = true)
         val MonthToCome = monthPart(elapsed = 0.0)
 
-        // Its first half, over: a range that ends on the 15th.
+        // Its first half, finished: a range that ends on the 15th.
         val CutMonthOver = monthPart(months = 0.5, elapsed = 0.5, cut = true)
 
         fun contrast(a: Color, b: Color): Double {

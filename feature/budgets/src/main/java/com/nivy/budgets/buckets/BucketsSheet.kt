@@ -1,36 +1,51 @@
 package com.nivy.budgets.buckets
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.BudgetScreenEvent
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.thenIf
@@ -41,6 +56,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
@@ -49,6 +65,7 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.monthButtonText
 import com.nivy.wallet.utils.amountAndCode
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.YearMonth
 import java.util.UUID
 
@@ -57,8 +74,9 @@ import java.util.UUID
  * salary and what's set aside are set on a draft that starts from what's saved, the fixed [salary]
  * or, [fromIncome], each month's income, [split]'s; the bills and investments are [split]'s, and the
  * spending money left follows the draft. Then the month what a month doesn't spend carries over
- * from, [carrySince], or none. Nothing is saved until Save, which sends [onSave] the draft; closing
- * otherwise drops it.
+ * from, [carrySince], or none, picked in place under its line. Nothing is saved until Save, which
+ * sends [onSave] the draft; closing otherwise drops it. It scrolls by [scrollState]; it opens with
+ * the picker open on [pickerYear] when that's given, as a tap on the month opens it.
  */
 @Composable
 internal fun BoxWithConstraintsScope.BucketsSheet(
@@ -72,6 +90,8 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     currency: String,
     dismiss: () -> Unit,
     onSave: (BudgetScreenEvent.OnSaveBuckets) -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
+    pickerYear: Int? = null,
 ) {
     // Closing clears the id: the sheet keeps its draft while it fades out.
     val shown = dialogData(id)
@@ -87,22 +107,19 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
             )
         )
     }
-    // The months to carry over from as they are when the sheet opens; the picker opens over it, a
-    // new one each time.
-    val running = runningMonth(LocalPeriodState.current.startDayOfMonth, LocalTimeProvider.current)
-    val choices = remember(shown) { carryChoices(running, carrySince, firstMonth) }
-    var picker by remember(shown) { mutableStateOf<UUID?>(null) }
     var pad by remember(shown) { mutableStateOf<PadField?>(null) }
     // The pad keeps what's typed in it by its id: a new one each time it opens, or the form changes.
     var padId by remember(shown) { mutableStateOf(UUID.randomUUID()) }
-    val bills = split?.bills?.total ?: 0.0
-    val investments = split?.investments?.total ?: 0.0
-    val free = draft.free(bills, investments)
+    val openPad: (PadField) -> Unit = {
+        pad = it
+        padId = UUID.randomUUID()
+    }
 
     NivyModal(
         id = shown,
         visible = id != null,
         dismiss = dismiss,
+        scrollState = scrollState,
         primaryAction = {
             ModalSave(modifier = Modifier.testTag("buckets_save")) {
                 onSave(draft.save())
@@ -114,125 +131,197 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         ModalTitle(stringResource(R.string.buckets_title))
         Spacer(Modifier.height(4.dp))
         LegendText(stringResource(R.string.buckets_caption), Modifier.padding(horizontal = 24.dp))
-
         Spacer(Modifier.height(24.dp))
-        // The month's income is what it is: only a fixed salary is typed.
-        EditRow(
-            name = stringResource(R.string.buckets_salary),
-            counts = stringResource(
-                if (draft.fromIncome) R.string.buckets_salary_income_note else R.string.buckets_salary_note
-            ),
-            value = amountAndCode(draft.monthSalary, currency),
-            under = null,
-            dot = null,
-            onClick = if (draft.fromIncome) {
-                null
-            } else {
-                {
-                    pad = PadField.Salary
-                    padId = UUID.randomUUID()
-                }
-            },
-        )
-        Spacer(Modifier.height(12.dp))
-        SegmentedTrack(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .testTag("buckets_salary_kind"),
-            labels = listOf(
-                stringResource(R.string.buckets_salary_from_income),
-                stringResource(R.string.buckets_salary_fixed),
-            ),
-            selected = if (draft.fromIncome) 0 else 1,
-        ) { draft = draft.copy(fromIncome = it == 0) }
+        SalaryLines(draft, currency, onDraft = { draft = it }) { openPad(PadField.Salary) }
         Spacer(Modifier.height(24.dp))
-        EditRow(
-            name = bucketName(Bucket.Bills),
-            counts = stringResource(R.string.buckets_bills_note),
-            value = amountAndCode(bills, currency),
-            under = draft.shareOf(bills)?.let(::percent),
-            dot = bucketColor(Bucket.Bills),
-        )
-        Spacer(Modifier.height(16.dp))
-        EditRow(
-            name = bucketName(Bucket.Investments),
-            counts = stringResource(R.string.buckets_investments_note),
-            value = amountAndCode(investments, currency),
-            under = draft.shareOf(investments)?.let(::percent),
-            dot = bucketColor(Bucket.Investments),
-        )
-        Spacer(Modifier.height(16.dp))
-        val share = draft.share
-        EditRow(
-            name = bucketName(Bucket.SetAside),
-            counts = stringResource(R.string.buckets_set_aside_note, currency),
-            value = share?.let(::percent) ?: amountAndCode(draft.amount, currency),
-            under = if (share != null) {
-                amountAndCode(draft.setAside, currency)
-            } else {
-                draft.shareOf(draft.amount)?.let(::percent)
-            },
-            dot = bucketColor(Bucket.SetAside),
-        ) {
-            pad = PadField.SetAside
-            padId = UUID.randomUUID()
-        }
-        Spacer(Modifier.height(16.dp))
-        EditRow(
-            name = bucketName(Bucket.SpendingMoney),
-            counts = stringResource(R.string.buckets_spending_money_note),
-            value = amountAndCode(free, currency),
-            under = draft.shareOf(free)?.let(::percent),
-            dot = bucketColor(Bucket.SpendingMoney),
-        )
+        BucketLines(split, draft, currency) { openPad(PadField.SetAside) }
         Spacer(Modifier.height(24.dp))
         DraftSplitBar(split, draft, currency)
-        val thisYear = LocalTimeProvider.current.localDateNow().year
-        EditRow(
-            name = stringResource(R.string.buckets_carry_over),
-            counts = stringResource(R.string.buckets_carry_over_note),
-            value = draft.carrySince?.let { monthButtonText(Month.fromMonthValue(it.monthValue), it.year, thisYear) }
-                ?: stringResource(R.string.buckets_carry_off),
-            under = null,
-            dot = null,
-            tag = "buckets_carry_over",
-        ) { picker = UUID.randomUUID() }
+        CarryOverSection(
+            shown = shown,
+            picked = draft.carrySince,
+            saved = carrySince,
+            firstMonth = firstMonth,
+            scrollState = scrollState,
+            pickerYear = pickerYear,
+        ) { draft = draft.copy(carrySince = it) }
         Spacer(Modifier.height(24.dp))
     }
 
-    // Over the sheet, and closed by Back before it: they come after it, with a new id each time they open.
-    CarryOverPicker(
-        id = dialogData(picker),
-        visible = picker != null,
-        choices = choices,
-        picked = draft.carrySince,
-        dismiss = { picker = null },
-        onPick = { draft = draft.copy(carrySince = it) },
-    )
-    val field = dialogData(pad)
-    val asShare = field == PadField.SetAside && draft.share != null
-    AmountModal(
+    DraftPad(
         id = padId,
-        visible = pad != null,
-        currency = if (asShare) "" else currency,
-        initialAmount = if (field == PadField.SetAside) draft.padValue else draft.salary,
+        field = pad,
+        draft = draft,
+        currency = currency,
         dismiss = { pad = null },
-        decimalCountMax = if (asShare) 0 else 2,
-        header = {
-            PadHeader(field, currency, asShare) { percent ->
-                if (percent != asShare) {
-                    draft = draft.switched()
-                    padId = UUID.randomUUID()
-                }
-            }
+        onSwitch = {
+            draft = draft.switched()
+            padId = UUID.randomUUID()
         },
-    ) { value ->
-        draft = if (field == PadField.SetAside) draft.withPadValue(value) else draft.copy(salary = value)
-    }
+        onDraft = { draft = it },
+    )
 }
 
 /** What the amount pad sets: the salary, or what's set aside. */
 private enum class PadField { Salary, SetAside }
+
+// The salary, typed while it's fixed, or the month's income, which is what it is; under it, the
+// switch between the two. A tap on a fixed salary opens the pad, [onType].
+@Composable
+private fun SalaryLines(draft: BucketsDraft, currency: String, onDraft: (BucketsDraft) -> Unit, onType: () -> Unit) {
+    EditRow(
+        name = stringResource(R.string.buckets_salary),
+        counts = stringResource(
+            if (draft.fromIncome) R.string.buckets_salary_income_note else R.string.buckets_salary_note
+        ),
+        value = amountAndCode(draft.monthSalary, currency),
+        under = null,
+        dot = null,
+        onClick = onType.takeUnless { draft.fromIncome },
+    )
+    Spacer(Modifier.height(12.dp))
+    SegmentedTrack(
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .testTag("buckets_salary_kind"),
+        labels = listOf(
+            stringResource(R.string.buckets_salary_from_income),
+            stringResource(R.string.buckets_salary_fixed),
+        ),
+        selected = if (draft.fromIncome) 0 else 1,
+    ) { onDraft(draft.copy(fromIncome = it == 0)) }
+}
+
+// The four buckets, a line each, 16 dp apart: [split]'s bills and investments, what's set aside,
+// which a tap types, [onSetAside], and the spending money they leave of the [draft]'s salary. Each
+// has its amount on top and its share of the salary under it, to a tenth, as the month's split
+// writes it.
+@Composable
+private fun BucketLines(split: MonthSplit?, draft: BucketsDraft, currency: String, onSetAside: () -> Unit) {
+    val bills = split?.bills?.total ?: 0.0
+    val investments = split?.investments?.total ?: 0.0
+    val tenths = draft.shareTenths(bills, investments)
+    val shares = Bucket.entries.associateWith { bucket -> tenths?.get(bucket.ordinal)?.let(::percentTenths) }
+    EditRow(
+        name = bucketName(Bucket.Bills),
+        counts = stringResource(R.string.buckets_bills_note),
+        value = amountAndCode(bills, currency),
+        under = shares[Bucket.Bills],
+        dot = bucketColor(Bucket.Bills),
+    )
+    Spacer(Modifier.height(16.dp))
+    EditRow(
+        name = bucketName(Bucket.Investments),
+        counts = stringResource(R.string.buckets_investments_note),
+        value = amountAndCode(investments, currency),
+        under = shares[Bucket.Investments],
+        dot = bucketColor(Bucket.Investments),
+    )
+    Spacer(Modifier.height(16.dp))
+    // What's set aside is typed as an amount or a share: the amount on top, as the other lines have
+    // theirs, and the share under it, as typed, the field when it's set as one.
+    val share = draft.share
+    EditRow(
+        name = bucketName(Bucket.SetAside),
+        counts = stringResource(R.string.buckets_set_aside_note, currency),
+        value = amountAndCode(draft.setAside, currency),
+        under = share?.let(::percent) ?: shares[Bucket.SetAside],
+        dot = bucketColor(Bucket.SetAside),
+        fieldUnder = share != null,
+        onClick = onSetAside,
+    )
+    Spacer(Modifier.height(16.dp))
+    EditRow(
+        name = bucketName(Bucket.SpendingMoney),
+        counts = stringResource(R.string.buckets_spending_money_note),
+        value = amountAndCode(draft.free(bills, investments), currency),
+        under = shares[Bucket.SpendingMoney],
+        dot = bucketColor(Bucket.SpendingMoney),
+    )
+}
+
+// The Carry over line, the month [picked] or Off in its field, and under it, in the sheet, the
+// picker the field opens in place, open from the start on [pickerYear] when that's given. A month,
+// or Off, picked goes to [onPick] and closes the picker, as a tap on the field does.
+@Composable
+private fun ColumnScope.CarryOverSection(
+    shown: UUID?,
+    picked: YearMonth?,
+    saved: YearMonth?,
+    firstMonth: YearMonth?,
+    scrollState: ScrollState,
+    pickerYear: Int?,
+    onPick: (YearMonth?) -> Unit,
+) {
+    // The months to carry over from as they are when the sheet opens, a new [shown] each time, with
+    // the month [saved] and those from the [firstMonth]. The picker opens on the year of the month
+    // picked by then, or the running one's.
+    val running = runningMonth(LocalPeriodState.current.startDayOfMonth, LocalTimeProvider.current)
+    val choices = remember(shown) { carryChoices(running, saved, firstMonth) }
+    var open by remember(shown) { mutableStateOf(pickerYear != null) }
+    var year by remember(shown) { mutableIntStateOf(pickerYear ?: choices.openYear(saved)) }
+    // Opening, the sheet, scrolled by [scrollState], follows the picker down as it unfolds, so that
+    // all of it comes into sight.
+    LaunchedEffect(open, scrollState) {
+        if (open) {
+            withTimeoutOrNull(FollowOpening) {
+                snapshotFlow { scrollState.maxValue }.collect { scrollState.scrollTo(it) }
+            }
+        }
+    }
+    val thisYear = LocalTimeProvider.current.localDateNow().year
+    CarryOverRow(
+        value = picked?.let { monthButtonText(Month.fromMonthValue(it.monthValue), it.year, thisYear) }
+            ?: stringResource(R.string.buckets_carry_off),
+        open = open,
+    ) {
+        if (!open) year = choices.openYear(picked)
+        open = !open
+    }
+    AnimatedVisibility(visible = open, enter = openInPlace(), exit = closeInPlace()) {
+        CarryOverPicker(
+            choices = choices,
+            picked = picked,
+            year = year,
+            onYear = { year = it },
+            onPick = {
+                onPick(it)
+                open = false
+            },
+        )
+    }
+}
+
+// The amount pad over the sheet, open while [field] isn't null, a new [id] each time it opens: the
+// salary, or what's set aside in the form it's set in, the currency or a share in percent, which its
+// header switches between, [onSwitch]. What's entered changes the [draft], through [onDraft].
+@Composable
+private fun BoxWithConstraintsScope.DraftPad(
+    id: UUID,
+    field: PadField?,
+    draft: BucketsDraft,
+    currency: String,
+    dismiss: () -> Unit,
+    onSwitch: () -> Unit,
+    onDraft: (BucketsDraft) -> Unit,
+) {
+    // Closing clears the field: the pad keeps it while it fades out.
+    val shown = dialogData(field)
+    val asShare = shown == PadField.SetAside && draft.share != null
+    AmountModal(
+        id = id,
+        visible = field != null,
+        currency = if (asShare) "" else currency,
+        initialAmount = if (shown == PadField.SetAside) draft.padValue else draft.salary,
+        dismiss = dismiss,
+        decimalCountMax = if (asShare) 0 else 2,
+        header = {
+            PadHeader(shown, currency, asShare) { percent -> if (percent != asShare) onSwitch() }
+        },
+    ) { value ->
+        onDraft(if (shown == PadField.SetAside) draft.withPadValue(value) else draft.copy(salary = value))
+    }
+}
 
 // The pad's title, and for what's set aside the form it's set in: the currency, or a share in percent.
 @Composable
@@ -260,9 +349,9 @@ private fun PadHeader(field: PadField?, currency: String, asShare: Boolean, onSh
     }
 }
 
-// A line of the sheet: a bucket's color and name over what it counts, and its amount over its other
-// form, its share or the amount a share comes to. With [onClick] the amount is a field to tap and
-// change, found by [tag]; without, it's worked out.
+// A line of the sheet: a bucket's color and name over what it counts, and its amount over its share,
+// or the share a set aside is typed as. With [onClick] one of them is a field to tap and change,
+// found by [tag]: the amount, or the share under it, [fieldUnder]; without, both are worked out.
 @Composable
 private fun EditRow(
     name: String,
@@ -271,6 +360,7 @@ private fun EditRow(
     under: String?,
     dot: Color?,
     tag: String? = null,
+    fieldUnder: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     Row(modifier = Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -285,53 +375,143 @@ private fun EditRow(
         NameOverNote(name = name, note = counts, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
-            val field = if (onClick != null) {
-                Modifier
-                    .thenIf(tag != null) { testTag(tag.orEmpty()) }
-                    .clip(PillShape)
-                    .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
-                    .clickable(role = Role.Button, onClick = onClick)
-            } else {
-                Modifier
-            }
-            Text(
-                modifier = field.padding(horizontal = 14.dp, vertical = 8.dp),
-                text = value,
-                maxLines = 1,
-                style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
+            Field(value, tag = tag, onClick = onClick.takeUnless { fieldUnder })
             if (under != null) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    modifier = Modifier.padding(end = 14.dp),
-                    text = under,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-                )
+                if (fieldUnder && onClick != null) {
+                    ShareField(under, tag = tag, onClick = onClick)
+                } else {
+                    Text(
+                        modifier = Modifier.padding(end = FieldPadding),
+                        text = under,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+                    )
+                }
             }
         }
     }
 }
 
-// A line's name over what it says of it, in the sheet's words.
+// An amount at a line's end. With [onClick], a field: a pill to tap, outlined in grey, or in the
+// accent while what it opens is [open], found by [tag]; without, the same amount, worked out, ending
+// where a field's does, and with no pill to leave room for at its start, so the name beside it has
+// that room.
 @Composable
-private fun NameOverNote(name: String, note: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
-        Text(
-            text = name,
-            maxLines = 1,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-        Spacer(Modifier.height(4.dp))
-        // On a narrow phone it takes a second line rather than losing its end.
-        Text(text = note, maxLines = 2, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
+private fun Field(value: String, tag: String? = null, open: Boolean = false, onClick: (() -> Unit)? = null) {
+    val field = if (onClick != null) {
+        Modifier
+            .thenIf(tag != null) { testTag(tag.orEmpty()) }
+            .clip(PillShape)
+            .border(2.dp, if (open) Nivy else MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+    } else {
+        Modifier
+    }
+    Text(
+        modifier = field.padding(start = if (onClick != null) FieldPadding else 0.dp, end = FieldPadding)
+            .padding(vertical = 8.dp),
+        text = value,
+        maxLines = 1,
+        style = MaterialTheme.typography.numberBodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold,
+        ),
+    )
+}
+
+// The share what's set aside is typed as, under its amount: a small field, outlined as the others
+// are, in the size of the shares under the other lines' amounts.
+@Composable
+private fun ShareField(share: String, tag: String?, onClick: () -> Unit) {
+    Text(
+        modifier = Modifier
+            .thenIf(tag != null) { testTag(tag.orEmpty()) }
+            .clip(PillShape)
+            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        text = share,
+        maxLines = 1,
+        style = MaterialTheme.typography.labelMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+    )
+}
+
+// The Carry over line: its name over its note, and the month carried over from, or Off, in a field
+// that opens the picker under the line and closes it again. Where the name, on one line, and the
+// note, on two at most, as the other lines' notes, don't fit beside the field, as on a narrow phone
+// with a month of another year, the field goes under the note, at the line's start: the note is
+// never cut.
+@Composable
+private fun CarryOverRow(value: String, open: Boolean, onClick: () -> Unit) {
+    val name = stringResource(R.string.buckets_carry_over)
+    val note = stringResource(R.string.buckets_carry_over_note)
+    val nameStyle = nameStyle()
+    val noteStyle = noteStyle()
+    val measurer = rememberTextMeasurer()
+    Layout(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        content = {
+            NameOverNote(name = name, note = note, noteLines = Int.MAX_VALUE)
+            Field(value, tag = "buckets_carry_over", open = open, onClick = onClick)
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val field = measurables[1].measure(Constraints())
+        val room = width - field.width - FieldGap.roundToPx()
+        val beside = room > 0 &&
+            measurer.measure(name, nameStyle, constraints = Constraints(maxWidth = room)).lineCount == 1 &&
+            measurer.measure(note, noteStyle, constraints = Constraints(maxWidth = room)).lineCount <= NoteLines
+        if (beside) {
+            val text = measurables[0].measure(Constraints(maxWidth = room))
+            val height = maxOf(text.height, field.height)
+            layout(width, height) {
+                text.placeRelative(0, (height - text.height) / 2)
+                field.placeRelative(width - field.width, (height - field.height) / 2)
+            }
+        } else {
+            val text = measurables[0].measure(Constraints(maxWidth = width))
+            val top = text.height + FieldUnder.roundToPx()
+            layout(width, top + field.height) {
+                text.placeRelative(0, 0)
+                field.placeRelative(0, top)
+            }
+        }
     }
 }
 
+// A line's name over what it says of it, in the sheet's words: on a narrow phone the name and the
+// note take more lines rather than losing their ends, the note two at most beside a field, and as many
+// as it needs where nothing is beside it.
+@Composable
+private fun NameOverNote(name: String, note: String, modifier: Modifier = Modifier, noteLines: Int = NoteLines) {
+    Column(modifier = modifier) {
+        Text(text = name, style = nameStyle())
+        Spacer(Modifier.height(4.dp))
+        Text(text = note, maxLines = noteLines, style = noteStyle())
+    }
+}
+
+@Composable
+@ReadOnlyComposable
+private fun nameStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(
+    color = MaterialTheme.colorScheme.onSurface,
+    fontWeight = FontWeight.ExtraBold,
+)
+
+@Composable
+@ReadOnlyComposable
+private fun noteStyle(): TextStyle = MaterialTheme.typography.labelMedium.copy(color = Gray)
+
 private const val Percent = "%"
+
+// A field's room around its amount, and the room between a line's words and its field, beside or under them.
+private val FieldPadding = 14.dp
+private val FieldGap = 12.dp
+private val FieldUnder = 8.dp
+
+// The lines a note under a line's name takes at most beside a field.
+private const val NoteLines = 2
+
+// How long the sheet follows the picker down as it opens: the opening, and a frame or two after.
+private const val FollowOpening = 400L

@@ -1,11 +1,12 @@
 package com.nivy.budgets.buckets
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,94 +18,133 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.modal.ModalTitle
-import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.time.YearMonth
-import java.util.UUID
 
 /**
- * The month what a month doesn't spend carries over from, picked over the buckets' sheet, open while
- * [visible], a new [id] each time it opens: a year from [choices]' years, its twelve months, and Off
- * under them. It opens on [year], that of the month [picked] now or the running one's. A tap on a
- * month that can be picked, or on Off, sends it to [onPick] and closes it; [picked] is filled in the
- * app's color.
+ * The month what a month doesn't spend carries over from, picked in place, under the buckets'
+ * sheet's Carry over line: the [year] shown, one of [choices]' years, which its arrows change
+ * through [onYear], its twelve months, and Off under them on a line of its own. A tap on a month
+ * that can be picked, or on Off, sends it to [onPick]; [picked] is filled in the app's color. On a
+ * year other than the one it opens on for [picked], a grey line under the year says what's picked;
+ * on a year with months still to come, a grey line under the months says they can't be picked.
  */
 @Composable
-internal fun BoxWithConstraintsScope.CarryOverPicker(
-    id: UUID?,
-    visible: Boolean,
+internal fun CarryOverPicker(
     choices: CarryChoices,
     picked: YearMonth?,
-    dismiss: () -> Unit,
+    year: Int,
+    onYear: (Int) -> Unit,
     onPick: (YearMonth?) -> Unit,
-    year: Int = choices.openYear(picked),
+    modifier: Modifier = Modifier,
 ) {
-    var shownYear by remember(id) { mutableIntStateOf(year) }
-    val pick: (YearMonth?) -> Unit = {
-        onPick(it)
-        dismiss()
-    }
-
-    NivyModal(
-        id = id,
-        visible = visible,
-        dismiss = dismiss,
-        primaryAction = {},
-    ) {
-        Spacer(Modifier.height(32.dp))
-        ModalTitle(stringResource(R.string.buckets_carry_over_from))
-        Spacer(Modifier.height(24.dp))
-        YearLine(
-            year = shownYear,
-            onEarlier = (shownYear - 1).takeIf { it in choices.years }?.let { { shownYear = it } },
-            onLater = (shownYear + 1).takeIf { it in choices.years }?.let { { shownYear = it } },
-        )
+    Column(modifier = modifier.testTag("carry_over_picker")) {
         Spacer(Modifier.height(16.dp))
-        Column(
+        YearLine(
+            year = year,
+            onEarlier = (year - 1).takeIf { it in choices.years }?.let { { onYear(it) } },
+            onLater = (year + 1).takeIf { it in choices.years }?.let { { onYear(it) } },
+        )
+        AnimatedVisibility(visible = year != choices.openYear(picked), enter = openInPlace(), exit = closeInPlace()) {
+            PickerNote(pickedText(picked), top = 8.dp)
+        }
+        Spacer(Modifier.height(16.dp))
+        MonthGrid(year = year, choices = choices, picked = picked, onPick = onPick)
+        AnimatedVisibility(visible = choices.hasMonthsToCome(year), enter = openInPlace(), exit = closeInPlace()) {
+            PickerNote(stringResource(R.string.buckets_carry_months_to_come), top = 12.dp)
+        }
+        Spacer(Modifier.height(16.dp))
+        OffButton(selected = picked == null) { onPick(null) }
+    }
+}
+
+/** What's picked, said while the picker shows another year: "Carrying over from November 2025", or that it's off. */
+@Composable
+@ReadOnlyComposable
+internal fun pickedText(picked: YearMonth?): String = if (picked != null) {
+    stringResource(
+        R.string.buckets_carrying_over_from,
+        "${Month.fromMonthValue(picked.monthValue).displayName()} ${picked.year}",
+    )
+} else {
+    stringResource(R.string.buckets_carrying_over_off)
+}
+
+// A grey line of the picker's, [top] under what's over it, at the sheet's text edge.
+@Composable
+private fun PickerNote(text: String, top: Dp) {
+    Column {
+        Spacer(Modifier.height(top))
+        Text(
             modifier = Modifier.padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(GridGap),
-        ) {
+            text = text,
+            style = MaterialTheme.typography.labelMedium.copy(color = Gray),
+        )
+    }
+}
+
+// The year's months, three a line, 8 dp apart, each by its whole name; where a whole name doesn't
+// fit its pill with room on each side, as on a narrow phone, every month by its short name, "Sep",
+// so that none is cut and the grid reads alike. TalkBack still says each whole.
+@Composable
+private fun MonthGrid(year: Int, choices: CarryChoices, picked: YearMonth?, onPick: (YearMonth) -> Unit) {
+    val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
+    val measurer = rememberTextMeasurer()
+    val names = (1..MonthsInYear).map { Month.fromMonthValue(it).displayName() }
+    val shortNames = (1..MonthsInYear).map {
+        pointLabel(YearMonth.of(year, it).atDay(1), ChartStep.Month, spansYears = false)
+    }
+    BoxWithConstraints(modifier = Modifier.padding(horizontal = 24.dp)) {
+        val pill = (maxWidth - GridGap * (MonthsInRow - 1)) / MonthsInRow
+        val room = with(LocalDensity.current) { (pill - NameRoom * 2).roundToPx() }
+        val short = remember(names, style, room) {
+            names.any { measurer.measure(it, style, maxLines = 1).size.width > room }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(GridGap)) {
             for (row in (1..MonthsInYear).chunked(MonthsInRow)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(GridGap)) {
                     for (value in row) {
-                        val month = YearMonth.of(shownYear, value)
+                        val month = YearMonth.of(year, value)
                         MonthPill(
-                            text = Month.fromMonthValue(value).displayName(),
+                            text = if (short) shortNames[value - 1] else names[value - 1],
+                            description = names[value - 1].takeIf { short },
                             selected = month == picked,
-                            onClick = if (choices.canPick(month)) ({ pick(month) }) else null,
+                            onClick = if (choices.canPick(month)) ({ onPick(month) }) else null,
                             modifier = Modifier.weight(1f),
                         )
                     }
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        OffButton(selected = picked == null) { pick(null) }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -155,9 +195,16 @@ private fun YearArrow(onClick: (() -> Unit)?, back: Boolean) {
 
 // A month of the grid, or Off: picked, filled with the accent, its name readable on it, without a
 // tick, as a month's name fills its pill; one that can be picked outlined in grey, its name in the
-// text color; one that can't, without [onClick], neither filled nor outlined, its name in grey.
+// text color; one that can't, without [onClick], neither filled nor outlined, its name in grey. A
+// short name is read as the whole one, [description].
 @Composable
-private fun MonthPill(text: String, selected: Boolean, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun MonthPill(
+    text: String,
+    selected: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+) {
     val frame = when {
         selected -> Modifier.background(Nivy, PillShape)
         onClick != null -> Modifier.border(1.dp, Gray, PillShape)
@@ -173,6 +220,7 @@ private fun MonthPill(text: String, selected: Boolean, onClick: (() -> Unit)?, m
         contentAlignment = Alignment.Center,
     ) {
         Text(
+            modifier = if (description != null) Modifier.semantics { contentDescription = description } else Modifier,
             text = text,
             maxLines = 1,
             style = MaterialTheme.typography.bodyLarge.copy(
@@ -206,3 +254,6 @@ private fun OffButton(selected: Boolean, onClick: () -> Unit) {
 private val GridGap = 8.dp
 private const val MonthsInYear = 12
 private const val MonthsInRow = 3
+
+// The least room on each side of a month's whole name in its pill; less, and the grid goes short.
+private val NameRoom = 12.dp

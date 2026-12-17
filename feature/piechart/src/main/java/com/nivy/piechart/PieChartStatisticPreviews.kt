@@ -2,10 +2,12 @@ package com.nivy.piechart
 
 import java.time.ZoneOffset
 import java.time.Instant
+import java.time.LocalDateTime
 import kotlinx.collections.immutable.toImmutableList
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
+import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.navigation.BudgetPage
@@ -24,11 +26,14 @@ import com.nivy.base.model.Theme
 import com.nivy.base.model.AccountType
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.tooling.preview.Preview
 import com.nivy.base.model.TransactionType
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.DeviceTimeProvider
+import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
@@ -41,6 +46,7 @@ import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.Red
 import com.nivy.design.system.colors.RedLight
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toPersistentList
 import java.util.UUID
 
 @ExperimentalFoundationApi
@@ -227,73 +233,129 @@ private fun Preview_Income() {
  * For screenshot testing: a budget's page, its two categories and its transactions of the month,
  * 318.40 EUR spent of its [limit].
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun BudgetPageUiTest(isDark: Boolean, limit: Double = 400.0) {
     val groceries = sampleCategory("Groceries", Green, "groceries")
     val eatingOut = sampleCategory("Eating out", Orange, "fooddrink")
-    val card = Account(
-        id = AccountId(UUID.randomUUID()),
-        name = NotBlankTrimmedString.unsafe("Card"),
-        asset = AssetCode.unsafe("EUR"),
-        color = ColorInt(NivyDark.toArgb()),
-        icon = null,
-        includeInBalance = true,
-        type = AccountType.BANK,
-        archived = false,
-        orderNum = 0.0,
+    val card = sampleCard()
+    BudgetPageSample(
+        isDark = isDark,
+        budget = sampleBudget(limit, groceries, eatingOut),
+        month = "November 2023",
+        range = ClosedTimeRange(
+            from = Instant.parse("2023-11-01T00:00:00Z"),
+            to = Instant.parse("2023-11-30T23:59:59Z"),
+        ),
+        period = com.nivy.wallet.data.model.TimePeriod(month = Month.fromMonthValue(11), year = 2023),
+        categories = listOf(groceries, eatingOut),
+        card = card,
+        expenses = listOf(
+            sampleExpense(card, groceries, 64.2, "Supermarket", "2023-11-12T18:20:00Z"),
+            sampleExpense(card, eatingOut, 38.0, "Pizza night", "2023-11-12T20:30:00Z"),
+            sampleExpense(card, groceries, 150.2, "Weekly shop", "2023-11-07T11:00:00Z"),
+            sampleExpense(card, eatingOut, 66.0, "Sushi", "2023-11-03T13:15:00Z"),
+        ),
     )
-    val expenses = listOf(
-        sampleExpense(card, groceries, 64.2, "Supermarket", "2023-11-12T18:20:00Z"),
-        sampleExpense(card, eatingOut, 38.0, "Pizza night", "2023-11-12T20:30:00Z"),
-        sampleExpense(card, groceries, 150.2, "Weekly shop", "2023-11-07T11:00:00Z"),
-        sampleExpense(card, eatingOut, 66.0, "Sushi", "2023-11-03T13:15:00Z"),
+}
+
+/**
+ * For screenshot testing: a 100.00 EUR budget's page over the six months from June 1 to November 30,
+ * 2026, as Budgets' range opens it, seen on November 15: 550.00 EUR spent in its two categories.
+ */
+@Composable
+fun BudgetPageOverSixMonthsUiTest(isDark: Boolean) {
+    val groceries = sampleCategory("Groceries", Green, "groceries")
+    val eatingOut = sampleCategory("Eating out", Orange, "fooddrink")
+    val card = sampleCard()
+    val from = Instant.parse("2026-06-01T00:00:00Z")
+    val to = Instant.parse("2026-11-30T23:59:59Z")
+    BudgetPageSample(
+        isDark = isDark,
+        budget = sampleBudget(100.0, groceries, eatingOut),
+        month = "Jun 1 - Nov 30",
+        range = ClosedTimeRange(from = from, to = to),
+        period = com.nivy.wallet.data.model.TimePeriod(fromToRange = FromToTimeRange(from = from, to = to)),
+        categories = listOf(groceries, eatingOut),
+        card = card,
+        expenses = listOf(
+            sampleExpense(card, groceries, 64.2, "Supermarket", "2026-11-12T18:20:00Z"),
+            sampleExpense(card, eatingOut, 66.0, "Sushi", "2026-10-03T13:15:00Z"),
+            sampleExpense(card, groceries, 275.8, "Weekly shop", "2026-08-18T11:00:00Z"),
+            sampleExpense(card, eatingOut, 144.0, "Birthday dinner", "2026-06-06T20:30:00Z"),
+        ),
+        timeProvider = remember { FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0)) },
     )
+}
+
+// A budget's page for [budget] over [range], named [month], with [expenses] paid by [card] in
+// [categories], listed by day; on [timeProvider]'s clock.
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BudgetPageSample(
+    isDark: Boolean,
+    budget: Budget,
+    month: String,
+    range: ClosedTimeRange,
+    period: com.nivy.wallet.data.model.TimePeriod,
+    categories: List<Category>,
+    card: Account,
+    expenses: List<Expense>,
+    timeProvider: TimeProvider = remember { DeviceTimeProvider() },
+) {
     val history = expenses.groupBy { it.time.atZone(ZoneOffset.UTC).toLocalDate() }.flatMap { (date, ofDay) ->
         listOf<TransactionHistoryItem>(
             TransactionHistoryDateDivider(date = date, income = 0.0, expenses = ofDay.sumOf { it.value.amount.value }),
         ) + ofDay.map { TransactionHistoryEntry(it) }
     }
-    com.nivy.wallet.NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT) {
+    com.nivy.wallet.NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT, timeProvider = timeProvider) {
         UI(
             state = PieChartStatisticState(
                 transactionType = TransactionType.EXPENSE,
-                period = com.nivy.wallet.data.model.TimePeriod(month = Month.fromMonthValue(11), year = 2023),
+                period = period,
                 baseCurrency = "EUR",
-                totalAmount = 318.4,
-                categoryAmounts = persistentListOf(
-                    CategoryAmount(category = groceries, amount = 214.4),
-                    CategoryAmount(category = eatingOut, amount = 104.0),
-                ),
+                totalAmount = expenses.sumOf { it.value.amount.value },
+                categoryAmounts = categories.map { category ->
+                    CategoryAmount(
+                        category = category,
+                        amount = expenses.filter { it.category == category.id }.sumOf { it.value.amount.value },
+                    )
+                }.toPersistentList(),
                 selectedCategory = null,
                 accountIdFilterList = persistentListOf(),
                 showCloseButtonOnly = true,
                 choosePeriodModal = null,
-                budgetPage = BudgetPage(
-                    budget = Budget(
-                        id = BudgetId(UUID.randomUUID()),
-                        name = NotBlankTrimmedString.unsafe("Food"),
-                        amount = PositiveDouble.unsafe(limit),
-                        categories = listOf(groceries.id, eatingOut.id),
-                        accounts = emptyList(),
-                        orderNum = 0.0,
-                    ),
-                    month = "November 2023",
-                    range = ClosedTimeRange(
-                        from = Instant.parse("2023-11-01T00:00:00Z"),
-                        to = Instant.parse("2023-11-30T23:59:59Z"),
-                    ),
-                ),
+                budgetPage = BudgetPage(budget = budget, month = month, range = range),
                 history = history.toImmutableList(),
                 baseData = AppBaseData(
                     baseCurrency = "EUR",
                     accounts = persistentListOf(card),
-                    categories = persistentListOf(groceries, eatingOut),
+                    categories = categories.toPersistentList(),
                 ),
             )
         )
     }
 }
+
+private fun sampleBudget(amount: Double, vararg categories: Category) = Budget(
+    id = BudgetId(UUID.randomUUID()),
+    name = NotBlankTrimmedString.unsafe("Food"),
+    amount = PositiveDouble.unsafe(amount),
+    categories = categories.map { it.id },
+    accounts = emptyList(),
+    orderNum = 0.0,
+)
+
+private fun sampleCard() = Account(
+    id = AccountId(UUID.randomUUID()),
+    name = NotBlankTrimmedString.unsafe("Card"),
+    asset = AssetCode.unsafe("EUR"),
+    color = ColorInt(NivyDark.toArgb()),
+    icon = null,
+    includeInBalance = true,
+    type = AccountType.BANK,
+    archived = false,
+    orderNum = 0.0,
+)
 
 private fun sampleCategory(name: String, color: Color, icon: String) = Category(
     name = NotBlankTrimmedString.unsafe(name),

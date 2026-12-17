@@ -26,4 +26,13 @@ class BudgetPagePaparazziTest(
             BudgetPageUiTest(theme == PaparazziTheme.Dark, limit = 300.0)
         }
     }
+
+    // A 100.00 EUR budget from June 1 to November 30: 550.00 EUR spent of the six months' budgets,
+    // 600.00 EUR, with 50.00 EUR left.
+    @Test
+    fun `snapshot Budget Page over six months`() {
+        snapshot(theme) {
+            BudgetPageOverSixMonthsUiTest(theme == PaparazziTheme.Dark)
+        }
+    }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +50,6 @@ import com.nivy.design.utils.thenIf
 import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.navigation.rememberSwipeBack
 import com.nivy.navigation.swipeBack
-import com.nivy.wallet.ui.theme.components.ActionsRow
 import com.nivy.wallet.ui.theme.components.CloseButton
 import com.nivy.design.system.colors.gradientCutBackgroundTop
 import com.nivy.design.system.motion.AppearRiseFraction
@@ -233,7 +233,8 @@ private fun ModalActionsRow(
     primaryAction: @Composable () -> Unit
 ) {
     val screenSize = LocalScreenSize.current
-    ActionsRow(
+    // The × and the main action on the sheet's color, with no line drawn through them.
+    Row(
         modifier = Modifier
             .onSizeChanged {
                 onHeightChanged(it.height)
@@ -259,6 +260,8 @@ private fun ModalActionsRow(
             .padding(top = 8.dp, bottom = 12.dp)
             .padding(bottom = navBarPadding)
             .zIndex(1100f)
+            .fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(24.dp))
 

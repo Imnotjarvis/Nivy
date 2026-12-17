@@ -65,7 +65,6 @@ import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 import com.nivy.wallet.ui.theme.components.TabHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
-import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.navigation.navigation
@@ -130,10 +129,8 @@ internal fun BoxWithConstraintsScope.UI(
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        TabHeader(
-            title = stringResource(R.string.budgets),
-            subtitle = state.timeRange?.toDisplay(LocalTimeFormatter.current),
-        ) {
+        // The bar under it names the period, a month from another day than the 1st by its days.
+        TabHeader(title = stringResource(R.string.budgets)) {
             // The tab's own add, a new budget; the bar's + adds transactions.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircleButtonFilled(
@@ -172,21 +169,6 @@ internal fun BoxWithConstraintsScope.UI(
                 onBuckets = { bucketsSheet = UUID.randomUUID() },
                 onDelete = { deletingBudget = it },
             )
-        }
-
-        // With a salary set, the buckets fill the tab: no budgets is no more than an empty list. One
-        // taken from each month's income is set before any comes in.
-        val salary = state.split?.salary ?: state.range?.parts?.maxOfOrNull { it.salary } ?: 0.0
-        if (state.budgets.isEmpty() && salary <= 0 && !state.salaryFromIncome) {
-            Spacer(Modifier.weight(1f))
-
-            EmptyState(
-                icon = R.drawable.ic_budget_xl,
-                title = stringResource(R.string.no_budgets),
-                text = stringResource(R.string.no_budgets_text)
-            )
-
-            Spacer(Modifier.weight(1f))
         }
 
         Spacer(Modifier.height(150.dp)) // scroll hack
@@ -261,7 +243,8 @@ internal fun BoxWithConstraintsScope.UI(
 
 // What belongs to the month: its buckets, or the way to set them up, then the budgets' panel, with
 // what was spent in it. A budget's tap opens its page on this month. Another period has its range's
-// sections, without the budgets' panel.
+// sections, without the budgets' panel. With no budget and no salary, the way to set up the buckets
+// is the tab's one empty state, with the way to add a budget in it.
 @Composable
 private fun MonthContent(
     state: BudgetScreenState,
@@ -271,17 +254,24 @@ private fun MonthContent(
     modifier: Modifier = Modifier,
 ) {
     val nav = navigation()
-    val month = state.period?.toDisplayLong(
-        startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-        timeProvider = LocalTimeProvider.current,
-        timeConverter = LocalTimeConverter.current,
-        timeFormatter = LocalTimeFormatter.current,
-    ).orEmpty()
+    // What a budget's page names its period: a month as the bar does; a range by the first and last
+    // days it has, so that all time and the last N say which days they are too.
+    val month = if (state.range != null) {
+        state.timeRange?.toDisplay(LocalTimeFormatter.current)
+    } else {
+        state.period?.toDisplayLong(
+            startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
+            timeProvider = LocalTimeProvider.current,
+            timeConverter = LocalTimeConverter.current,
+            timeFormatter = LocalTimeFormatter.current,
+        )
+    }.orEmpty()
 
     Column(modifier = modifier.fillMaxWidth()) {
         val split = state.split
         val range = state.range
         val timeRange = state.timeRange?.toCloseTimeRange()
+        val onAddBudget = { onEvent(BudgetScreenEvent.OnNewBudget) }.takeIf { state.budgets.isEmpty() }
         when {
             range != null -> RangeSections(
                 range = range,
@@ -289,6 +279,7 @@ private fun MonthContent(
                 salaryFromIncome = state.salaryFromIncome,
                 onSetUp = onBuckets,
                 onBudget = { budget -> timeRange?.let { nav.navigateTo(budgetPage(budget, month, it)) } },
+                onAddBudget = onAddBudget,
             )
             split == null -> Unit
             split.salary > 0 || split.fromIncome -> BucketsSections(
@@ -299,7 +290,7 @@ private fun MonthContent(
                 splitShown = splitShown(split, state.earlierSalary, state.setAsideShare),
                 onChange = onBuckets,
             )
-            else -> SetUpBucketsPanel(onSetUp = onBuckets)
+            else -> SetUpBucketsPanel(onSetUp = onBuckets, onAddBudget = onAddBudget)
         }
 
         // A month's budgets only: over a range they're in its sections.

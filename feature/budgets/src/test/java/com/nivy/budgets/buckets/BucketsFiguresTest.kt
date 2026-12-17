@@ -159,6 +159,22 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `once the month is finished, the note says what it didn't spend, or how far it went over`() {
+        // given the sample with every day gone, 300 spent of its 740, and then 1,020 spent
+        val finished = lastDay.copy(current = false)
+        val over = finished.copy(spentByDay = List(30) { 34.0 }.toImmutableList())
+
+        // then: no pace any more, and how far it went over even with something set aside
+        paceNote(finished) shouldBe PaceNote.NotSpent(440.0)
+        (paceNote(over) as PaceNote.Over).amount shouldBe (280.0 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `on its last day, the running month still tells its pace`() {
+        paceNote(lastDay) shouldBe PaceNote.Ahead(440.0)
+    }
+
+    @Test
     fun `while days are left, the tiles show what's left a day`() {
         val tiles = tileFigures(month)!!
         tiles.ongoing shouldBe true
@@ -166,9 +182,6 @@ class BucketsFiguresTest {
         tiles.perDayDays shouldBe 15
         tiles.spent shouldBe (219.20 plusOrMinus Cent)
         tiles.spentShare!! shouldBe (0.2962 plusOrMinus 0.0001)
-        tiles.pace shouldBe (150.80 plusOrMinus Cent)
-        tiles.ahead shouldBe true
-        tiles.by shouldBe LocalDate.of(2026, 11, 15)
         tiles.putAway shouldBe 700.0
     }
 
@@ -178,19 +191,31 @@ class BucketsFiguresTest {
         tiles.ongoing shouldBe false
         tiles.perDay shouldBe (10.0 plusOrMinus Cent)
         tiles.perDayDays shouldBe 30
-        tiles.by shouldBe LocalDate.of(2026, 11, 30)
-    }
-
-    @Test
-    fun `behind an even pace, the tile says so`() {
-        val tiles = tileFigures(month.copy(spentByDay = persistentListOf(300.0, 200.0)))!!
-        tiles.ahead shouldBe false
-        tiles.pace shouldBe (450.67 plusOrMinus Cent)
     }
 
     @Test
     fun `nothing free, the tiles give no share of it`() {
         tileFigures(month.copy(setAside = 1140.0))!!.spentShare shouldBe null
+    }
+
+    @Test
+    fun `the tiles say what was spent a day on average, over the days gone, today with them`() {
+        // 219.20 over the 15 days to today
+        tileFigures(month)!!.spentADay shouldBe (14.61 plusOrMinus HalfCent)
+        tileFigures(month)!!.daysGone shouldBe 15
+        // on the last day, 300 over all 30
+        tileFigures(lastDay)!!.spentADay shouldBe (10.0 plusOrMinus Tiny)
+        tileFigures(lastDay)!!.daysGone shouldBe 30
+    }
+
+    @Test
+    fun `a share on its own is written to a tenth of a percent`() {
+        // the sample's 219.20 of 740.00: 29.6%
+        shareTenths(tileFigures(month)!!.spentShare!!) shouldBe 296
+        shareTenths(0.0) shouldBe 0
+        shareTenths(0.00049) shouldBe 0
+        shareTenths(0.0005) shouldBe 1
+        shareTenths(1.0) shouldBe 1000
     }
 
     @Test
@@ -211,12 +236,12 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `each step starts where the buckets before it end`() {
-        splitSteps(month).map { Triple(it.bucket, it.start, it.width) } shouldBe listOf(
-            Triple(Bucket.Bills, 0f, 0.28f),
-            Triple(Bucket.Investments, 0.28f, 0.15f),
-            Triple(Bucket.SetAside, 0.43f, 0.2f),
-            Triple(Bucket.SpendingMoney, 0.63f, 0.37f),
+    fun `the steps are the buckets in the order they come out of the salary`() {
+        splitSteps(month).map { it.bucket } shouldBe listOf(
+            Bucket.Bills,
+            Bucket.Investments,
+            Bucket.SetAside,
+            Bucket.SpendingMoney,
         )
         splitSteps(month).map { it.amount } shouldBe listOf(560.0, 300.0, 400.0, 740.0)
     }
@@ -301,11 +326,10 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `with no salary come in yet, the steps keep their amounts but have no share, and fill none of the track`() {
+    fun `with no salary come in yet, the steps keep their amounts but have no share`() {
         val steps = splitSteps(month.copy(salary = 0.0, fromIncome = true))
 
         steps.map { it.share } shouldBe listOf(null, null, null, null)
-        steps.map { it.start to it.width } shouldBe List(4) { 0f to 0f }
         steps.map { it.amount } shouldBe listOf(560.0, 300.0, 400.0, -1260.0)
     }
 
@@ -342,12 +366,8 @@ class BucketsFiguresTest {
     }
 
     @Test
-    fun `steps bigger than what's left of the salary stay on the track`() {
+    fun `a step bigger than what's left of the salary leaves the spending money below zero`() {
         val steps = splitSteps(month.copy(setAside = 1500.0))
-        steps[2].start shouldBe 0.43f
-        steps[2].width shouldBe 0.57f
-        steps[3].start shouldBe 1f
-        steps[3].width shouldBe 0f
         steps[3].amount shouldBe -360.0
     }
 
@@ -374,18 +394,6 @@ class BucketsFiguresTest {
         // The accounts it went into are still named, but nothing stayed in them.
         investmentsNote(month.copy(investments = Investments(0.0, 0.0, persistentListOf("Broker")))) shouldBe
             InvestmentsNote.NothingMoved
-    }
-
-    @Test
-    fun `a bucket comes out of the salary when there's something in it, and the spending money never does`() {
-        val steps = splitSteps(month.copy(investments = Investments(0.0, 0.0, persistentListOf())))
-
-        steps.map { it.bucket to it.comesOut } shouldBe listOf(
-            Bucket.Bills to true,
-            Bucket.Investments to false,
-            Bucket.SetAside to true,
-            Bucket.SpendingMoney to false,
-        )
     }
 
     @Test
@@ -537,6 +545,20 @@ class BucketsFiguresTest {
     }
 
     @Test
+    fun `on the running month's last day, the bar says what's left today, and what it was`() {
+        // 740 less the 300 spent
+        splitBar(lastDay, saved)!!.leftToday!! shouldBe (440.0 plusOrMinus Tiny)
+        splitBar(lastDay, saved)!!.wasLeftToday shouldBe null
+        // 100 more set aside
+        val edited = splitBar(lastDay, saved.copy(amount = 500.0))!!
+        edited.leftToday!! shouldBe (340.0 plusOrMinus Tiny)
+        edited.wasLeftToday!! shouldBe (440.0 plusOrMinus Tiny)
+        // A month over has no today, and a running one with days left says what's left a day.
+        splitBar(lastDay.copy(current = false), saved)!!.leftToday shouldBe null
+        splitBar(month, saved)!!.leftToday shouldBe null
+    }
+
+    @Test
     fun `without a salary, there's no bar`() {
         splitBar(month, saved.copy(salary = 0.0)) shouldBe null
         splitBar(month, saved.copy(fromIncome = true, income = 0.0)) shouldBe null
@@ -590,6 +612,38 @@ class BucketsFiguresTest {
         bar.savedEnd shouldBe (1260.0 / 2500.0 plusOrMinus Tiny)
         bar.aDay!! shouldBe ((1240.0 - 219.20) / 15 plusOrMinus Tiny)
         bar.wasADay!! shouldBe (34.72 plusOrMinus HalfCent)
+    }
+
+    @Test
+    fun `the Salary split's bar splits the salary as its rows do`() {
+        val bar = splitBarParts(month)
+
+        bar.parts.keys.toList() shouldBe Bucket.entries
+        bar.parts.values.toList() shouldBe listOf(560.0, 300.0, 400.0, 740.0)
+        bar.whole shouldBe 2000.0
+        bar.salaryEnd shouldBe 1.0
+    }
+
+    @Test
+    fun `with more taken than the salary, the spending money is nothing on the bar, and the salary ends first`() {
+        val bar = barParts(salary = 1000.0, bills = 560.0, investments = 300.0, setAside = 400.0)
+
+        bar.parts.getValue(Bucket.SpendingMoney) shouldBe 0.0
+        bar.whole shouldBe 1260.0
+        bar.salaryEnd shouldBe (1000.0 / 1260.0 plusOrMinus Tiny)
+        // Nothing at all: no salary to end anywhere but at the end.
+        barParts(salary = 0.0, bills = 0.0, investments = 0.0, setAside = 0.0).salaryEnd shouldBe 1.0
+    }
+
+    @Test
+    fun `each line the salary's split leaves out is a row named for what's left out`() {
+        leftOutRowName(LeftOutLine(R.string.left_out_income_amount, 10_000.0)) shouldBe R.string.buckets_income_left_out
+        leftOutRowName(LeftOutLine(R.string.left_out_bills_amount, 120.0)) shouldBe R.string.buckets_bills_left_out
+        leftOutRowName(LeftOutLine(R.string.left_out_invested_amount, 500.0)) shouldBe
+            R.string.buckets_invested_left_out
+        leftOutRowName(LeftOutLine(R.string.left_out_withdrawn_amount, 80.0)) shouldBe
+            R.string.buckets_withdrawn_left_out
+        leftOutRowName(LeftOutLine(R.string.left_out_amount, 50.0)) shouldBe R.string.left_out
     }
 
     @Test

@@ -113,6 +113,12 @@ class NivyTimeFormatterTest {
             today = LocalDate.of(2023, 8, 7),
             expectedFormatted = "Aug 29, 2024"
         ),
+        NO_WEEK_DAY__CURRENT_YEAR_WITH_ITS_YEAR(
+            date = LocalDateTime.of(2024, 8, 29, 0, 0),
+            style = Style.DateOnly(includeWeekDay = false, withYear = true),
+            today = LocalDate.of(2024, 8, 7),
+            expectedFormatted = "Aug 29, 2024"
+        ),
     }
 
     @Test

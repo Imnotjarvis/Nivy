@@ -77,6 +77,22 @@ class BucketsDraftTest {
     }
 
     @Test
+    fun `the sheet writes the buckets' shares with one decimal, coming to 100_0 percent`() {
+        // 560 of bills, 300 invested, 400 set aside and 740 of spending money, of 2,000
+        asAmount.shareTenths(bills = 560.0, investments = 300.0) shouldBe listOf(280, 150, 200, 370)
+        // a third of 1,500 each for the bills, what's set aside and the spending money: the tenth left
+        // over goes to the first of them
+        val thirds = BucketsDraft(salary = 1500.0, amount = 500.0, share = null)
+        thirds.shareTenths(bills = 500.0, investments = 0.0) shouldBe listOf(334, 0, 333, 333)
+    }
+
+    @Test
+    fun `without a salary, the sheet writes no shares`() {
+        val noSalary = BucketsDraft(salary = 0.0, amount = 400.0, share = null)
+        noSalary.shareTenths(bills = 560.0, investments = 300.0) shouldBe null
+    }
+
+    @Test
     fun `Save sends the month the spending money carries over from, or none with it off`() {
         asShare.copy(carrySince = YearMonth.of(2026, 6)).save() shouldBe BudgetScreenEvent.OnSaveBuckets(
             salary = 2000.0,

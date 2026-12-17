@@ -14,8 +14,6 @@
     <string name="current_balance">Current balance</string>
     <string name="balance_after_payments">Balance after planned payments</string>
     <string name="add_budget">Add budget</string>
-    <string name="no_budgets">No budgets</string>
-    <string name="no_budgets_text">You don\'t have any budgets set.\nAdd one with the + at the top.</string>
     <string name="budgets">Budgets</string>
     <string name="add_category">Add category</string>
     <string name="add_manual_exchange_rate">Add rate</string>
@@ -157,10 +155,13 @@
     </plurals>
     <string name="buckets_last_day">Last day</string>
     <string name="buckets_a_day">%1$s a day</string>
-    <string name="buckets_a_day_was">%1$s a day, was %2$s</string>
+    <string name="buckets_was_a_day">Was %1$s a day</string>
+    <string name="buckets_left_today">%1$s left today</string>
+    <string name="buckets_was_left_today">Was %1$s left today</string>
     <string name="buckets_would_go_below">Spending money would go %1$s below\u00A0zero</string>
     <string name="buckets_is_below">Spending money is %1$s below\u00A0zero</string>
     <string name="buckets_of_this_month">Of %1$s this month</string>
+    <string name="buckets_of_month">Of %1$s in %2$s</string>
     <string name="buckets_left_of_this_month">%1$s of %2$s left this\u00A0month</string>
     <string name="buckets_from_set_aside">%1$s comes out of what\'s set aside</string>
     <string name="buckets_ahead">%1$s ahead of an even pace</string>
@@ -181,17 +182,14 @@
         <item quantity="other">for %1$d days</item>
     </plurals>
     <string name="buckets_spent_a_day">Spent a day</string>
-    <plurals name="buckets_over_days">
-        <item quantity="one">over %1$d day</item>
-        <item quantity="other">over %1$d days</item>
+    <plurals name="buckets_on_average_days">
+        <item quantity="one">on average, %1$d\u00A0day</item>
+        <item quantity="other">on average, %1$d\u00A0days</item>
     </plurals>
     <string name="buckets_spent_so_far">Spent so far</string>
     <string name="buckets_spent">Spent</string>
     <string name="buckets_share_of">%1$s of %2$s</string>
-    <string name="buckets_ahead_of_pace">Ahead of the pace</string>
-    <string name="buckets_behind_pace">Behind the pace</string>
     <string name="buckets_over">%1$s over</string>
-    <string name="buckets_by">by %1$s</string>
     <string name="buckets_put_away">Put away</string>
     <string name="buckets_put_away_note">invested and kept</string>
     <string name="buckets_how_split">Salary split</string>
@@ -210,6 +208,10 @@
     <string name="buckets_nothing_moved">Nothing moved yet</string>
     <string name="buckets_set_aside">Set aside</string>
     <string name="buckets_kept_locked">Kept locked</string>
+    <string name="buckets_income_left_out">Income left out</string>
+    <string name="buckets_bills_left_out">Bills left out</string>
+    <string name="buckets_invested_left_out">Investments left out</string>
+    <string name="buckets_withdrawn_left_out">Withdrawals left out</string>
     <string name="buckets_spending_money">Spending money</string>
     <string name="buckets_left">%1$s left</string>
     <string name="buckets_left_on">Left on %1$s</string>
@@ -224,6 +226,8 @@
     <string name="buckets_split_salary">Split your salary</string>
     <string name="buckets_split_salary_text">Set your salary and what to keep locked. Bills and investments are counted for you, and the rest is your spending money.</string>
     <string name="buckets_set_up">Set up buckets</string>
+    <string name="buckets_or_add_a_budget">Or add a budget for a category</string>
+    <string name="buckets_add_a_budget">Add a budget</string>
     <string name="buckets_title">Buckets</string>
     <string name="buckets_caption">How each month\'s salary is split</string>
     <string name="buckets_salary">Salary</string>
@@ -232,7 +236,8 @@
     <string name="buckets_salary_from_income">Income</string>
     <string name="buckets_salary_fixed">Fixed</string>
     <string name="buckets_no_income_yet">Nothing has come in this month yet</string>
-    <string name="buckets_no_income">Nothing came in this month</string>
+    <string name="buckets_no_income_yet_in">Nothing has come in for %1$s yet</string>
+    <string name="buckets_no_income">Nothing came in during %1$s</string>
     <string name="buckets_no_income_note">Plan your salary as a payment to count it from the month\'s start</string>
     <string name="buckets_bills_note">From planned payments</string>
     <string name="buckets_investments_note">Transfers to investments</string>
@@ -240,17 +245,17 @@
     <string name="buckets_spending_money_note">The rest, free to spend</string>
     <!-- The Budget tab over a period that isn't a month, a month or a year at a time -->
     <string name="buckets_not_spent_amount">%1$s not\u00A0spent</string>
-    <plurals name="buckets_of_months_over">
-        <item quantity="one">of %1$s in the %2$d month that is over</item>
-        <item quantity="other">of %1$s in the %2$d months that are over</item>
+    <plurals name="buckets_of_finished_months">
+        <item quantity="one">of %1$s in the %2$d\u00A0finished\u00A0month</item>
+        <item quantity="other">of %1$s in the %2$d\u00A0finished\u00A0months</item>
     </plurals>
-    <plurals name="buckets_of_years_over">
-        <item quantity="one">of %1$s in the %2$d year that is over</item>
-        <item quantity="other">of %1$s in the %2$d years that are over</item>
+    <plurals name="buckets_of_finished_years">
+        <item quantity="one">of %1$s in the %2$d\u00A0finished\u00A0year</item>
+        <item quantity="other">of %1$s in the %2$d\u00A0finished\u00A0years</item>
     </plurals>
     <string name="buckets_of">of %1$s</string>
     <string name="buckets_over_legend">Over</string>
-    <string name="buckets_not_over_yet">Not over yet</string>
+    <string name="buckets_not_finished_yet">Not finished yet</string>
     <string name="buckets_part_of_the_month">Part of the month</string>
     <string name="buckets_part_of_the_year">Part of the year</string>
     <plurals name="buckets_within_months">
@@ -261,6 +266,9 @@
         <item quantity="one">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0year</item>
         <item quantity="other">Within your spending money in %1$d\u00A0of\u00A0%2$d\u00A0years</item>
     </plurals>
+    <string name="buckets_over_in_parts">Over in %1$s</string>
+    <string name="buckets_list_more">%1$s, %2$s</string>
+    <string name="buckets_list_last">%1$s and %2$s</string>
     <string name="buckets_spent_a_month">Spent a month</string>
     <string name="buckets_of_salary">%1$s of salary</string>
     <string name="buckets_best_month">Best month</string>
@@ -269,32 +277,42 @@
     <string name="buckets_tightest_year">Tightest year</string>
     <string name="buckets_bills_a_month">Bills a month</string>
     <string name="buckets_budgets_kept">Budgets kept</string>
-    <string name="buckets_kept_of">%1$d of %2$d</string>
-    <plurals name="buckets_months_of_budgets">
-        <item quantity="one">months, %1$d budget</item>
-        <item quantity="other">months, %1$d budgets</item>
+    <plurals name="buckets_kept_times">
+        <item quantity="one">%1$d\u00A0of\u00A0%2$d\u00A0time</item>
+        <item quantity="other">%1$d\u00A0of\u00A0%2$d\u00A0times</item>
     </plurals>
-    <plurals name="buckets_years_of_budgets">
-        <item quantity="one">years, %1$d budget</item>
-        <item quantity="other">years, %1$d budgets</item>
+    <string name="buckets_budgets_in_parts">%1$s in %2$s</string>
+    <plurals name="buckets_budgets_count">
+        <item quantity="one">%1$d\u00A0budget</item>
+        <item quantity="other">%1$d\u00A0budgets</item>
+    </plurals>
+    <plurals name="buckets_months_count">
+        <item quantity="one">%1$d\u00A0month</item>
+        <item quantity="other">%1$d\u00A0months</item>
+    </plurals>
+    <plurals name="buckets_years_count">
+        <item quantity="one">%1$d\u00A0year</item>
+        <item quantity="other">%1$d\u00A0years</item>
     </plurals>
     <string name="buckets_salary_went">Where the salary went</string>
     <string name="buckets_not_spent">Not spent</string>
     <string name="buckets_of_it_this_month">%1$s of it is this month\'s</string>
     <string name="buckets_of_it_this_year">%1$s of it is this year\'s</string>
-    <string name="buckets_of_it_months_not_over">%1$s of it is in months not\u00A0over\u00A0yet</string>
-    <string name="buckets_of_it_years_not_over">%1$s of it is in years not\u00A0over\u00A0yet</string>
+    <string name="buckets_of_it_months_not_finished">%1$s of it is in months not\u00A0finished\u00A0yet</string>
+    <string name="buckets_of_it_years_not_finished">%1$s of it is in years not\u00A0finished\u00A0yet</string>
     <string name="buckets_so_far">Buckets so far</string>
     <string name="buckets_not_spent_carried">Not spent, carried</string>
     <string name="buckets_over_from_set_aside">Over, taken from what\'s set aside</string>
     <string name="buckets_left_this_month">%1$s left this month</string>
     <string name="buckets_over_this_month">%1$s over this month</string>
     <string name="buckets_carries_over">What a month doesn\'t spend carries over</string>
-    <string name="buckets_over_takes_from_it">A month over takes from it</string>
+    <string name="buckets_over_takes_from_it">A month that goes over takes from it</string>
     <string name="buckets_carry_over">Carry over</string>
-    <string name="buckets_carry_over_note">What a month doesn\'t spend goes to the next, from the month picked</string>
+    <string name="buckets_carry_over_note">Unspent money moves to the next month</string>
     <string name="buckets_carry_off">Off</string>
-    <string name="buckets_carry_over_from">Carry over from</string>
+    <string name="buckets_carrying_over_from">Carrying over from %1$s</string>
+    <string name="buckets_carrying_over_off">Carrying over is off</string>
+    <string name="buckets_carry_months_to_come">Months still to come can\'t be picked</string>
     <string name="buckets_carry_year_earlier">A year earlier</string>
     <string name="buckets_carry_year_later">A year later</string>
     <string name="buckets_saved_from">%1$s saved from\u00A0%2$s</string>
@@ -302,21 +320,17 @@
     <string name="buckets_in_all">In all</string>
     <string name="buckets_over_in_all">Over in all</string>
     <string name="buckets_months_span">%1$s\u00A0-\u00A0%2$s</string>
-    <plurals name="buckets_budgets_kept_months">
-        <item quantity="one">kept in %1$d of %2$d month</item>
-        <item quantity="other">kept in %1$d of %2$d months</item>
-    </plurals>
-    <plurals name="buckets_budgets_kept_years">
-        <item quantity="one">kept in %1$d of %2$d year</item>
-        <item quantity="other">kept in %1$d of %2$d years</item>
+    <plurals name="buckets_budgets_kept_times">
+        <item quantity="one">kept %1$d\u00A0of\u00A0%2$d\u00A0time</item>
+        <item quantity="other">kept %1$d\u00A0of\u00A0%2$d\u00A0times</item>
     </plurals>
     <plurals name="buckets_budget_kept_months">
-        <item quantity="one">Kept in %1$d of %2$d month</item>
-        <item quantity="other">Kept in %1$d of %2$d months</item>
+        <item quantity="one">Kept in %1$d\u00A0of\u00A0%2$d\u00A0month</item>
+        <item quantity="other">Kept in %1$d\u00A0of\u00A0%2$d\u00A0months</item>
     </plurals>
     <plurals name="buckets_budget_kept_years">
-        <item quantity="one">Kept in %1$d of %2$d year</item>
-        <item quantity="other">Kept in %1$d of %2$d years</item>
+        <item quantity="one">Kept in %1$d\u00A0of\u00A0%2$d\u00A0year</item>
+        <item quantity="other">Kept in %1$d\u00A0of\u00A0%2$d\u00A0years</item>
     </plurals>
     <string name="budget_no_expenses">Nothing spent in this budget in %1$s</string>
     <!-- A budget's page: what it allows, under its bar -->

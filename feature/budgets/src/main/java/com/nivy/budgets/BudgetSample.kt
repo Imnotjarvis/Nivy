@@ -13,6 +13,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.system.colors.Palette
+import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
@@ -30,10 +31,14 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.UUID
 
-/** For screenshot testing: [state] on November 15, 2026, the sample's day. */
+/**
+ * For screenshot testing: [state] on November 15, 2026, the sample's day, with months starting on
+ * [startDayOfMonth].
+ */
 @Composable
-fun BudgetScreenUiTest(isDark: Boolean, state: BudgetScreenState = SampleBudgetState) {
+fun BudgetScreenUiTest(isDark: Boolean, state: BudgetScreenState = SampleBudgetState, startDayOfMonth: Int = 1) {
     NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT, timeProvider = SampleToday) {
+        LocalPeriodState.current.setStartDayOfMonth(startDayOfMonth)
         UI(state = state)
     }
 }

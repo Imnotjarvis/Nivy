@@ -3,8 +3,8 @@ package com.nivy.budgets
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.budgets.buckets.BucketsSheet
-import com.nivy.budgets.buckets.CarryOverPicker
 import com.nivy.budgets.buckets.carryChoices
+import com.nivy.ui.testing.rememberScrolledToEnd
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.YearMonth
 import java.util.UUID
@@ -13,15 +13,17 @@ import java.util.UUID
 internal val PickerFirstMonth: YearMonth = YearMonth.of(2025, 1)
 
 /**
- * The buckets' sheet carrying over [since] a month, or not, with the month picker open over it, as a
- * tap on the row opens it: on [year], or the year it opens on.
+ * The buckets' sheet carrying over [since] a month, or not, with the month picker open in place
+ * under its Carry over line, as a tap on the month opens it: on [year], or the year it opens on.
+ * Scrolled to its end, where the picker is, as the sheet follows the picker down when it opens.
  */
 @Composable
-internal fun BoxWithConstraintsScope.CarryOverPickerOverSheet(
+internal fun BoxWithConstraintsScope.SheetWithPickerOpen(
     since: YearMonth?,
     year: Int?,
     split: MonthSplit = SampleSplit,
 ) {
+    val choices = carryChoices(running = YearMonth.of(2026, 11), since = since, firstMonth = PickerFirstMonth)
     BucketsSheet(
         id = UUID(0, 1),
         split = split,
@@ -33,15 +35,7 @@ internal fun BoxWithConstraintsScope.CarryOverPickerOverSheet(
         currency = "EUR",
         dismiss = {},
         onSave = {},
-    )
-    val choices = carryChoices(running = YearMonth.of(2026, 11), since = since, firstMonth = PickerFirstMonth)
-    CarryOverPicker(
-        id = UUID(0, 2),
-        visible = true,
-        choices = choices,
-        picked = since,
-        dismiss = {},
-        onPick = {},
-        year = year ?: choices.openYear(since),
+        scrollState = rememberScrolledToEnd(),
+        pickerYear = year ?: choices.openYear(since),
     )
 }

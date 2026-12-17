@@ -14,9 +14,9 @@ internal data class SoFarBar(val invested: Double, val setAside: Double, val not
  * The buckets so far, worked out a month at a time whatever the range's parts: a bar a part, the
  * buckets at the end of its last started month, none for a part still to come; what was [invested],
  * and what that comes to [investedAMonth] over the started months, and [setAside], up to the last
- * started month, the months the range cuts too. What isn't spent counts whole months only: what the
- * months over [carried], and what the running month has [leftNow], when one is running and the range
- * doesn't cut it.
+ * started month, the months the range cuts too. What isn't spent counts the months the range doesn't
+ * cut: what the finished ones [carried], and what the running month has [leftNow], when one is
+ * running and the range doesn't cut it; [notSpent] is the two together, as the last bar has it.
  */
 internal data class SoFar(
     val bars: List<SoFarBar?>,
@@ -26,8 +26,11 @@ internal data class SoFar(
     val carried: Double,
     val leftNow: Double?,
 ) {
+    /** All that isn't spent so far, the running month's too: below zero once more went over than was kept. */
+    val notSpent: Double get() = carried + (leftNow ?: 0.0)
+
     /** All the buckets hold: what's invested, what's set aside and what isn't spent. */
-    val total: Double get() = invested + setAside + carried + (leftNow ?: 0.0)
+    val total: Double get() = invested + setAside + notSpent
 }
 
 /** Null until the range's first month starts. */

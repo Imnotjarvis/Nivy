@@ -1,7 +1,10 @@
 package com.nivy.wallet.data.model
 
+import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.ui.time.DateFormatState
+import com.nivy.ui.time.impl.NivyTimeFormatter
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -71,5 +74,51 @@ class TimePeriodTest {
         TimePeriod(month = Month.fromMonthValue(12)).directionFrom(november) shouldBe 0
     }
 
+    @Test
+    fun `a range whose first day has its year writes it at its last day too`() {
+        // given: today is November 15, 2026
+        val formatter = formatter(LocalDate.of(2026, 11, 15))
+
+        // when
+        val years = range("2017-01-01", "2026-12-31").toDisplay(formatter)
+        val thisYear = range("2026-06-01", "2026-11-30").toDisplay(formatter)
+        val intoNextYear = range("2026-12-25", "2027-01-24").toDisplay(formatter)
+
+        // then: a day of this year leaves its year out, unless it ends a range that started in another
+        years shouldBe "Jan 1, 2017 - Dec 31, 2026"
+        thisYear shouldBe "Jun 1 - Nov 30"
+        intoNextYear shouldBe "Dec 25 - Jan 24, 2027"
+    }
+
+    @Test
+    fun `a month from another day than the 1st, written by its days, has its year at both ends in another year`() {
+        // given: months start on the 25th, and today is November 15, 2026
+        val today = LocalDate.of(2026, 11, 15)
+        val time = timeProvider(today)
+        val formatter = formatter(today)
+
+        // when: as the month's bar writes them
+        val october = month(10, 2026).toRange(25, converter, time).toDisplay(formatter)
+        val lastDecember = month(12, 2025).toRange(25, converter, time).toDisplay(formatter)
+
+        // then
+        october shouldBe "Oct 25 - Nov 24"
+        lastDecember shouldBe "Dec 25, 2025 - Jan 24, 2026"
+    }
+
     private fun month(value: Int, year: Int) = TimePeriod(month = Month.fromMonthValue(value), year = year)
+
+    private fun range(first: String, last: String) = FromToTimeRange(
+        from = LocalDate.parse(first).atStartOfDay().toInstant(ZoneOffset.UTC),
+        to = LocalDate.parse(last).atTime(23, 59, 59).toInstant(ZoneOffset.UTC),
+    )
+
+    // The app's date formatter, its default format, on [today].
+    private fun formatter(today: LocalDate) = NivyTimeFormatter(
+        resourceProvider = TestResourceProvider(),
+        timeProvider = timeProvider(today),
+        converter = converter,
+        devicePreferences = mockk { every { is24HourFormat() } returns true },
+        dateFormatState = DateFormatState(),
+    )
 }

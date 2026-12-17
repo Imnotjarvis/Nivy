@@ -30,9 +30,12 @@ interface TimeFormatter {
 
         /**
          * @param includeWeekDay whether to include Yesterday/Today/Tomorrow/Mon/Tue/Wed/.../Sun
+         * @param withYear whether to write the year in the current year too, where the format leaves
+         * it out: as a range's last day, when its first day has its year
          */
         data class DateOnly(
             override val includeWeekDay: Boolean,
+            val withYear: Boolean = false,
         ) : Style
     }
 }

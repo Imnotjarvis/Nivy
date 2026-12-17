@@ -21,6 +21,9 @@ import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.domain.pure.data.PeriodMonth
+import com.nivy.wallet.domain.pure.data.monthOf
+import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.split.CategorySpend
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.withContext
@@ -70,11 +73,12 @@ class BudgetRangeUseCase @Inject constructor(
         val transactions = transactionRepository.findAllBetween(range.from(), range.to())
         val whereItWent = mutableListOf<List<CategorySpend>>()
         var leftOut = LeftOut()
-        val months = monthsOf(range, startDayOfMonth).map { month ->
-            val from = maxOf(month.from(), range.from())
-            val to = minOf(month.to(), range.to())
+        val months = periodMonths(range.from().localDate(), range.to().localDate(), startDayOfMonth).map { month ->
+            val bounds = monthPeriod(month.month).toRange(startDayOfMonth, timeConverter, timeProvider)
+            val from = maxOf(bounds.from(), range.from())
+            val to = minOf(bounds.to(), range.to())
             val paid = transactions.filter { it.time in from..to }
-            val part = part(month, first = from.localDate(), last = to.localDate())
+            val part = part(month)
             val split = monthSplitUseCase.split(
                 range = ClosedTimeRange(from, to),
                 paid = paid,
@@ -86,7 +90,7 @@ class BudgetRangeUseCase @Inject constructor(
             whereItWent += split.whereItWent
             leftOut += split.leftOut
             RangeMonth(
-                firstDay = month.from().localDate(),
+                firstDay = month.monthFirst,
                 part = part.copy(
                     salary = split.salary,
                     bills = split.bills.total,
@@ -180,30 +184,13 @@ class BudgetRangeUseCase @Inject constructor(
     // [month] as the Budget tab has its months, from the day they start on.
     private fun monthPeriod(month: YearMonth) = TimePeriod(Month.fromMonthValue(month.monthValue), month.year)
 
-    // The month [day] is in, by the day months start on, as TimePeriod.currentMonth picks a day's month.
-    private fun monthOf(day: LocalDate, startDayOfMonth: Int): YearMonth {
-        val started = day.dayOfMonth >= minOf(startDayOfMonth, day.lengthOfMonth())
-        return YearMonth.from(if (started) day else day.minusMonths(1))
-    }
-
-    // The months [range] touches, by the day they start on: from the one its first day is in to the
-    // last that starts in it.
-    private fun monthsOf(range: FromToTimeRange, startDayOfMonth: Int): List<FromToTimeRange> {
-        val firstMonth = monthOf(range.from().localDate(), startDayOfMonth).atDay(1)
-        return generateSequence(firstMonth) { it.plusMonths(1) }
-            .map { TimePeriod(Month.fromMonthValue(it.monthValue), it.year) }
-            .map { it.toRange(startDayOfMonth, timeConverter, timeProvider) }
-            .takeWhile { !it.from().isAfter(range.to()) }
-            .toList()
-    }
-
-    // The part of [month] from [first] to [last], before its amounts: how many months it is, how
-    // many of them are gone by today, whether today is in it, whether the range cuts it, and whether
-    // it's whole.
-    private fun part(month: FromToTimeRange, first: LocalDate, last: LocalDate): RangePart {
-        val monthFirst = month.from().localDate()
-        val monthLast = month.to().localDate()
-        val days = daysFrom(monthFirst, monthLast).toDouble()
+    // The part of the range in [month], before its amounts: how many months it is, as Budgets counts
+    // a period's months (periodMonths), how many of them are gone by today, whether today is in it,
+    // whether the range cuts it, and whether it's whole.
+    private fun part(month: PeriodMonth): RangePart {
+        val first = month.first
+        val last = month.last
+        val days = daysFrom(month.monthFirst, month.monthLast).toDouble()
         val today = timeProvider.localDateNow()
         val elapsed = when {
             today.isBefore(first) -> 0L
@@ -213,16 +200,16 @@ class BudgetRangeUseCase @Inject constructor(
         return RangePart(
             first = first,
             last = last,
-            months = daysFrom(first, last) / days,
+            months = month.months,
             elapsed = elapsed / days,
-            whole = first == monthFirst && last == monthLast && monthLast.isBefore(today),
+            whole = !month.cut && month.monthLast.isBefore(today),
             salary = 0.0,
             bills = 0.0,
             investments = 0.0,
             setAside = 0.0,
             spent = 0.0,
             running = !today.isBefore(first) && !today.isAfter(last),
-            cut = first != monthFirst || last != monthLast,
+            cut = month.cut,
         )
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.ColorMode
@@ -64,7 +66,6 @@ import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.likelyStroke
-import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
@@ -102,9 +103,13 @@ internal fun ColumnScope.BucketsSections(
     if (showsWhereItWent(split)) WhereItWentPanel(split, currency)
 }
 
-/** Before a salary is set: what the buckets are, and the way to set them up. */
+/**
+ * Before a salary is set: what the buckets are, and the way to set them up. With no budget either,
+ * the tab's one empty state: under it, a line that introduces the other way to start, and the way
+ * to add a budget, [onAddBudget], outlined as the second of the two.
+ */
 @Composable
-internal fun SetUpBucketsPanel(onSetUp: () -> Unit) {
+internal fun SetUpBucketsPanel(onSetUp: () -> Unit, onAddBudget: (() -> Unit)? = null) {
     ChartPanel(title = stringResource(R.string.buckets_split_salary), legend = {}) {
         Text(
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -121,6 +126,28 @@ internal fun SetUpBucketsPanel(onSetUp: () -> Unit) {
             solidBackground = true,
             onClick = onSetUp,
         )
+        if (onAddBudget != null) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                text = stringResource(R.string.buckets_or_add_a_budget),
+                style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
+            )
+            Spacer(Modifier.height(12.dp))
+            // Outlined in the color the button above is filled with, so the two read as a pair: as big
+            // as its fill, which the panel's color rims by the width of a border.
+            NivyOutlinedButton(
+                modifier = Modifier
+                    .padding(ButtonRim)
+                    .fillMaxWidth()
+                    .testTag("buckets_add_budget"),
+                text = stringResource(R.string.buckets_add_a_budget),
+                iconStart = R.drawable.ic_plus,
+                borderColor = MaterialTheme.colorScheme.surface,
+                padding = 12.dp - ButtonRim,
+                onClick = onAddBudget,
+            )
+        }
     }
 }
 
@@ -175,15 +202,21 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
         },
     ) {
         if (awaitsIncome(split)) {
-            PanelNote(stringResource(R.string.buckets_no_income_yet))
+            PanelNote(
+                if (split.current) {
+                    stringResource(R.string.buckets_no_income_yet)
+                } else {
+                    stringResource(R.string.buckets_no_income_yet_in, splitMonthName(split))
+                }
+            )
             Spacer(Modifier.height(4.dp))
             ContextNote(stringResource(R.string.buckets_no_income_note))
             return@ChartPanel
         }
-        // A month over that had no income doesn't wait for it any more: it says so once, here, with
-        // what it spent.
+        // A finished month that had no income doesn't wait for it any more: it says so once, here,
+        // with what it spent.
         if (noIncome(split)) {
-            PanelNote(stringResource(R.string.buckets_no_income))
+            PanelNote(stringResource(R.string.buckets_no_income, splitMonthName(split)))
             if (split.spent > 0) {
                 Spacer(Modifier.height(4.dp))
                 PanelNote(
@@ -216,7 +249,12 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             Spacer(Modifier.height(12.dp))
             LinesLegend(split)
             Spacer(Modifier.height(16.dp))
-            PanelNote(paceNoteText(paceNote(split), thisMonth = carry != null, currency))
+            val note = paceNote(split)
+            PanelNote(
+                text = paceNoteText(note, thisMonth = carry != null, currency),
+                // How far a finished month went over is adverse, as the range page's "over" is.
+                color = if (note is PaceNote.Over) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+            )
             chargedLaterOnChart(split)?.let {
                 Spacer(Modifier.height(4.dp))
                 ContextNote(stringResource(R.string.buckets_spent_charged_later, amountAndCode(it, currency)))
@@ -230,7 +268,8 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
 
 /**
  * How the month keeps to an even pace. While what earlier months carried leads the panel, [thisMonth],
- * it says the pace is this month's own, as the chart is.
+ * it says the pace is this month's own, as the chart is. Once the month is finished, what it didn't
+ * spend or how far it went over, in the range page's words.
  */
 @Composable
 @ReadOnlyComposable
@@ -244,6 +283,8 @@ internal fun paceNoteText(note: PaceNote, thisMonth: Boolean, currency: String):
         if (thisMonth) R.string.buckets_behind_this_month else R.string.buckets_behind,
         amountAndCode(note.amount, currency),
     )
+    is PaceNote.NotSpent -> stringResource(R.string.buckets_not_spent_amount, amountAndCode(note.amount, currency))
+    is PaceNote.Over -> stringResource(R.string.buckets_over, amountAndCode(note.amount, currency))
 }
 
 /**
@@ -331,48 +372,49 @@ private fun ChartLabels(split: MonthSplit) {
 }
 
 /**
- * The month's figures, as tiles. While what earlier months didn't spend carries over, [carry], "Left
- * a day" says what it counts of it. What was spent names the whole its share is of, this month's
- * spending money.
+ * The month's figures, as tiles: while days are left, what's left a day, what was spent so far, what
+ * was spent a day on average, and what was put away; once none is, the three last, the third the
+ * whole row. While what earlier months didn't spend carries over, [carry], "Left a day" says what it
+ * counts of it. What was spent names the whole its share is of, this month's spending money.
  */
 @Composable
 private fun BucketTiles(tiles: TileFigures, split: MonthSplit, carry: CarryLines?, currency: String) {
     val carried = carry?.let { carriedADay(split, it) }
+    val leftADay = when {
+        carried != null -> carriedADayStat(carried, currency)
+        tiles.ongoing -> Stat(
+            label = stringResource(R.string.buckets_left_a_day),
+            value = amountAndCode(tiles.perDay, currency),
+            note = pluralStringResource(R.plurals.buckets_for_days, tiles.perDayDays, tiles.perDayDays),
+        )
+        else -> null
+    }
     StatTiles(
-        listOf(
-            when {
-                carried != null -> carriedADayStat(carried, currency)
-                tiles.ongoing -> Stat(
-                    label = stringResource(R.string.buckets_left_a_day),
-                    value = amountAndCode(tiles.perDay, currency),
-                    note = pluralStringResource(R.plurals.buckets_for_days, tiles.perDayDays, tiles.perDayDays),
-                )
-                else -> Stat(
-                    label = stringResource(R.string.buckets_spent_a_day),
-                    value = amountAndCode(tiles.perDay, currency),
-                    note = pluralStringResource(R.plurals.buckets_over_days, tiles.perDayDays, tiles.perDayDays),
-                )
-            },
+        listOfNotNull(
+            leftADay,
             Stat(
                 label = stringResource(if (tiles.ongoing) R.string.buckets_spent_so_far else R.string.buckets_spent),
                 value = amountAndCode(tiles.spent, currency),
                 note = tiles.spentShare?.let {
-                    stringResource(R.string.buckets_share_of, percent(it), keptAmount(split.free, currency))
+                    stringResource(
+                        R.string.buckets_share_of,
+                        percentTenths(shareTenths(it)),
+                        keptAmount(split.free, currency),
+                    )
                 }.orEmpty(),
             ),
             Stat(
-                label = stringResource(
-                    if (tiles.ahead) R.string.buckets_ahead_of_pace else R.string.buckets_behind_pace
-                ),
-                value = amountAndCode(tiles.pace, currency),
-                note = stringResource(R.string.buckets_by, dayLabel(tiles.by)),
+                label = stringResource(R.string.buckets_spent_a_day),
+                value = amountAndCode(tiles.spentADay, currency),
+                note = pluralStringResource(R.plurals.buckets_on_average_days, tiles.daysGone, tiles.daysGone),
             ),
             Stat(
                 label = stringResource(R.string.buckets_put_away),
                 value = amountAndCode(tiles.putAway, currency),
                 note = stringResource(R.string.buckets_put_away_note),
             ),
-        )
+        ),
+        fillsRows = true,
     )
 }
 
@@ -394,8 +436,9 @@ private fun BillsDuePanel(split: MonthSplit, currency: String) {
     }
 }
 
+/** Where what was spent went, by category, and what the statistics leave out of it. */
 @Composable
-private fun WhereItWentPanel(split: MonthSplit, currency: String) {
+internal fun WhereItWentPanel(split: MonthSplit, currency: String) {
     ChartPanel(
         title = stringResource(R.string.buckets_where_it_went),
         legend = { LegendText(stringResource(R.string.buckets_spent_amount, amountAndCode(split.spent, currency))) },
@@ -438,21 +481,24 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
                 trailing = percentTenths(row.tenths),
             )
         } else {
+            // A long name goes on onto a second line, as the pie chart's rows do, never cut.
             InfoRow(
                 dot = spendColor(row),
                 title = title,
                 value = amountAndCode(row.amount, currency),
                 trailing = percentTenths(row.tenths),
+                wrapsTitle = true,
             )
         }
     }
 }
 
 /**
- * A row in a panel as a step of the split is, without its track: a [dot], the [title] beside its
- * [value], in [valueColor], and under them the [note], of up to [noteLines] lines, in [noteColor],
- * beside the [trailing] share. Each pair has a line of its own, so that on a narrow phone a long
- * name, a note and an amount in the thousands all keep their room.
+ * A row in a panel as a step of the split is: a [dot], the [title] beside its [value], in
+ * [valueColor], and under them the [note], of up to [noteLines] lines, in [noteColor], beside the
+ * [trailing] share. Each pair has a line of its own, so that on a narrow phone a long name, a note
+ * and an amount in the thousands all keep their room. A name too long for its line goes on onto
+ * more, never cut, and the row then lines up at its top, the dot beside the name's first line.
  */
 @Composable
 internal fun PairRow(
@@ -465,10 +511,19 @@ internal fun PairRow(
     noteLines: Int = 1,
     noteColor: Color = Gray,
 ) {
+    // Whether the name took a second line: set as it's laid out, and read only as the row places what
+    // it holds, so that the row lines up at its top on the very frame the name wraps in.
+    val wraps = remember { mutableStateOf(false) }
+    val alignment = remember {
+        Alignment.Vertical { size, space ->
+            (if (wraps.value) Alignment.Top else Alignment.CenterVertically).align(size, space)
+        }
+    }
     Column {
-        Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = alignment) {
             Box(
                 Modifier
+                    .offset { IntOffset(0, if (wraps.value) WrappedDotTop.roundToPx() else 0) }
                     .size(StepDot)
                     .background(dot, MaterialTheme.shapes.extraSmall)
             )
@@ -476,12 +531,11 @@ internal fun PairRow(
             Text(
                 modifier = Modifier.weight(1f),
                 text = title,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                 ),
+                onTextLayout = { wraps.value = it.lineCount > 1 },
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -527,6 +581,11 @@ private val Dash = 4.dp
 private val BucketTonesLight = listOf(Color(0xFF3F3F44), Color(0xFF636368), Color(0xFF86868B), Color(0xFF000000))
 private val BucketTonesDark = listOf(Color(0xFFC6C6C6), Color(0xFF9E9E9E), Color(0xFF7A7A7A), Color(0xFFFFFFFF))
 
-// A step's dot and its distance from the name, as a row's in a panel.
+// A step's dot and its distance from the name, as a row's in a panel; and how far down the dot sits
+// once the name wraps, beside its first line, as a panel's row puts it.
 private val StepDot = 10.dp
 private val StepDotGap = 10.dp
+private val WrappedDotTop = 6.dp
+
+// A filled button's border, in the panel's color: the outlined button beside it keeps this far in.
+private val ButtonRim = 2.dp

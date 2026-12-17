@@ -19,7 +19,7 @@ internal fun aMonth(amount: Double, months: Double): Double? = if (months > 0) a
  */
 internal data class Kept(val amount: Double, val of: Double, val parts: Int, val within: Int)
 
-/** Null without a whole part: nothing is over yet, or the range cuts every month it touches. */
+/** Null without a whole part: nothing is finished yet, or the range cuts every month it touches. */
 internal fun kept(range: BudgetRange): Kept? {
     val whole = range.parts.filter { it.whole }
     if (whole.isEmpty()) return null
@@ -31,6 +31,12 @@ internal fun kept(range: BudgetRange): Kept? {
     )
 }
 
+/**
+ * The whole parts that went over their spending money, in the range's order: those the panel's
+ * "Within your spending money" leaves out, named under it.
+ */
+internal fun wentOver(range: BudgetRange): List<RangePart> = range.parts.filter { it.whole && it.left < 0 }
+
 /** What the range has left of its spending money, all its parts together: below zero once over. */
 internal fun leftOverall(range: BudgetRange): Double = range.parts.sumOf { it.left }
 
@@ -40,8 +46,11 @@ internal fun freeOverall(range: BudgetRange): Double = range.parts.sumOf { it.fr
 /** A whole part and what it had left: below zero when it went over. */
 internal data class PartLeft(val part: RangePart, val left: Double)
 
-/** How many of the whole parts each budget was kept in, added up: [kept] [of] them, over [budgets]. */
-internal data class BudgetsKept(val kept: Int, val of: Int, val budgets: Int)
+/**
+ * How many times the budgets were kept, each budget in each whole part a time: [kept] [of] them,
+ * [budgets] over as many whole [parts].
+ */
+internal data class BudgetsKept(val kept: Int, val of: Int, val budgets: Int, val parts: Int)
 
 /**
  * The tiles' figures. What was spent a month so far, and what there is to spend a month; what was
@@ -81,7 +90,12 @@ internal fun rangeTiles(range: BudgetRange): RangeTiles {
         billsAMonth = aMonth(bills, months),
         billsTenths = tenths?.get(Bucket.Bills.ordinal),
         budgetsKept = figures.takeIf { budgets -> budgets.any { it.whole > 0 } }?.let { budgets ->
-            BudgetsKept(kept = budgets.sumOf { it.kept }, of = budgets.sumOf { it.whole }, budgets = budgets.size)
+            BudgetsKept(
+                kept = budgets.sumOf { it.kept },
+                of = budgets.sumOf { it.whole },
+                budgets = budgets.size,
+                parts = whole.size,
+            )
         },
     )
 }
@@ -121,13 +135,13 @@ internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
 /**
  * Of the range's salary, what no bucket took and wasn't spent: its [amount], below zero once more was
  * spent than there was, and its [share] of the salary, as far as it went either way. Above zero, what
- * the parts not over yet have left of it, [notOver], when that's above zero too and part of it: after
- * parts that went over, the running one can have more left than there is in all. [tenths] is the
- * share as it's written, in tenths of a percent ([salaryTenths]).
+ * the parts not finished yet have left of it, [notOver], when that's above zero too and part of it:
+ * after parts that went over, the running one can have more left than there is in all. [tenths] is
+ * the share as it's written, in tenths of a percent ([salaryTenths]).
  */
 internal data class NotSpent(val amount: Double, val share: Double?, val notOver: NotOver?, val tenths: Int? = null)
 
-/** What the parts not over yet have left: the running one's alone, or with parts still [toCome]. */
+/** What the parts not finished yet have left: the running one's alone, or with parts still [toCome]. */
 internal data class NotOver(val amount: Double, val toCome: Boolean)
 
 internal fun notSpent(range: BudgetRange): NotSpent {

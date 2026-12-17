@@ -54,7 +54,8 @@ class BudgetRangePaparazziTest {
 
     @Test
     fun `snapshot the range page on a narrow phone`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = phone(width = Narrow))
+        // Taller, as the page is on it: its lines wrap more, down to the budgets' last row.
+        paparazzi.unsafeUpdateConfig(deviceConfig = phone(width = Narrow, height = NarrowHeight))
         snapshot(SampleRangeState)
     }
 
@@ -119,10 +120,11 @@ class BudgetRangePaparazziTest {
     private companion object {
         const val Wide = 822
         const val Narrow = 720
+        const val NarrowHeight = 7000
 
-        fun phone(width: Int) = DeviceConfig.PIXEL_6_PRO.copy(
+        fun phone(width: Int, height: Int = 6400) = DeviceConfig.PIXEL_6_PRO.copy(
             screenWidth = width,
-            screenHeight = 6400,
+            screenHeight = height,
             xdpi = 320,
             ydpi = 320,
             density = Density.XHIGH,

@@ -18,21 +18,19 @@ import androidx.compose.ui.unit.dp
 val TabHeaderTop = 20.dp
 val TabHeaderHeight = 48.dp
 
-// The page's room from the screen's edges; the title's before the button, and above a subtitle.
+// The page's room from the screen's edges, and the title's before the button.
 private val PageMargin = 24.dp
 private val TitleGap = 16.dp
-private val SubtitleGap = 4.dp
 
 /**
  * A tab's header, [TabHeaderTop] below the status bar: its [title] at the start, centered on
  * [action], round buttons as tall as the row, at the end, each 24 dp from the screen's edge, as
- * Home's header row and its menu button are. A [subtitle] goes under the title without moving it.
+ * Home's header row and its menu button are.
  */
 @Composable
 fun TabHeader(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
     action: @Composable () -> Unit,
 ) {
     Layout(
@@ -49,15 +47,6 @@ fun TabHeader(
                 ),
             )
             action()
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
-            }
         },
     ) { measurables, constraints ->
         val row = TabHeaderHeight.roundToPx()
@@ -65,14 +54,9 @@ fun TabHeader(
         val button = measurables[1].measure(loose)
         val texts = loose.copy(maxWidth = (constraints.maxWidth - button.width - TitleGap.roundToPx()).coerceAtLeast(0))
         val titleText = measurables[0].measure(texts)
-        val subtitleText = measurables.getOrNull(2)?.measure(texts)
-        val titleY = (row - titleText.height) / 2
-        val subtitleY = titleY + titleText.height + SubtitleGap.roundToPx()
-        val height = maxOf(row, subtitleText?.let { subtitleY + it.height } ?: 0)
-        layout(constraints.maxWidth, height) {
-            titleText.place(0, titleY)
+        layout(constraints.maxWidth, row) {
+            titleText.place(0, (row - titleText.height) / 2)
             button.place(constraints.maxWidth - button.width, (row - button.height) / 2)
-            subtitleText?.place(0, subtitleY)
         }
     }
 }
