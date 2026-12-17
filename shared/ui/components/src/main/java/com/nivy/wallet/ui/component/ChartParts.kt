@@ -26,7 +26,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -209,27 +211,35 @@ data class ShareRow(val label: String, val note: String, val share: Double)
 
 /**
  * Each row's label, a bar of its share, the largest full, and the share in percent: the rows'
- * shares rounded together ([tenthsOfWhole]), so those of a whole come to 100.0%.
+ * shares rounded together ([tenthsOfWhole]), so those of a whole come to 100.0%. The labels and
+ * their notes take the width of the widest of them, and 12 dp more, 108 dp at least, so that the
+ * bars start level and no label or note is cut.
  */
 @Composable
 fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier, highlight: Int? = null) {
     val track = MaterialTheme.colorScheme.surface
     val max = rows.maxOfOrNull { it.share }?.takeIf { it > 0 } ?: 1.0
     val tenths = tenthsOfWhole(rows.map { it.share })
+    val label = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+    val labelStyles = rows.indices.map { index ->
+        label.copy(fontWeight = if (index == highlight) FontWeight.ExtraBold else FontWeight.Bold)
+    }
+    val noteStyle = MaterialTheme.typography.labelSmall.copy(color = Gray)
+    val measurer = rememberTextMeasurer()
+    val widest = rows.mapIndexed { index, row ->
+        maxOf(
+            measurer.measure(row.label, labelStyles[index]).size.width,
+            measurer.measure(row.note, noteStyle).size.width,
+        )
+    }.maxOrNull() ?: 0
+    val labelsWidth = maxOf(with(LocalDensity.current) { widest.toDp() } + ShareLabelGap, MinLabelsWidth)
     Column(modifier) {
         rows.forEachIndexed { index, row ->
             if (index > 0) Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.width(108.dp)) {
-                    Text(
-                        text = row.label,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (index == highlight) FontWeight.ExtraBold else FontWeight.Bold,
-                        ),
-                    )
-                    Text(text = row.note, maxLines = 1, style = MaterialTheme.typography.labelSmall.copy(color = Gray))
+                Column(modifier = Modifier.width(labelsWidth)) {
+                    Text(text = row.label, maxLines = 1, style = labelStyles[index])
+                    Text(text = row.note, maxLines = 1, style = noteStyle)
                 }
                 Canvas(
                     modifier = Modifier
@@ -486,6 +496,11 @@ private const val BarFraction = 0.5f
 // An optional label under a chart gives way where it would come nearer than this to one that stays.
 private val LabelsGap = 8.dp
 private const val EmptyAlpha = 0.25f
+
+// The least a share row's label and note take, so that short ones still line the bars up, and the
+// least room between the widest of them and the bars.
+private val MinLabelsWidth = 108.dp
+private val ShareLabelGap = 12.dp
 private val SlotRadius = 8.dp
 private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp

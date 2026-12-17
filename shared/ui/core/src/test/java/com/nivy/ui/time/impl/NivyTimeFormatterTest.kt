@@ -238,6 +238,31 @@ class NivyTimeFormatterTest {
         formatted shouldBe testCase.expectedFormatted
     }
 
+    enum class HourTestCase(val hour: Int, val is24HourFormat: Boolean, val expectedFormatted: String) {
+        H24_MIDNIGHT(hour = 0, is24HourFormat = true, expectedFormatted = "00:00"),
+        H24_MORNING(hour = 6, is24HourFormat = true, expectedFormatted = "06:00"),
+        H24_EVENING(hour = 18, is24HourFormat = true, expectedFormatted = "18:00"),
+        H24_DAY_END(hour = 24, is24HourFormat = true, expectedFormatted = "24:00"),
+        AM_MIDNIGHT(hour = 0, is24HourFormat = false, expectedFormatted = "12:00 AM"),
+        AM_MORNING(hour = 6, is24HourFormat = false, expectedFormatted = "6:00 AM"),
+        PM_NOON(hour = 12, is24HourFormat = false, expectedFormatted = "12:00 PM"),
+        AM_DAY_END(hour = 24, is24HourFormat = false, expectedFormatted = "12:00 AM"),
+    }
+
+    @Test
+    fun `an hour of the day is written as the phone's clock writes it, the day's end too`(
+        @TestParameter testCase: HourTestCase
+    ) {
+        // Given
+        every { devicePreferences.is24HourFormat() } returns testCase.is24HourFormat
+
+        // When
+        val formatted = formatter.formatHour(testCase.hour)
+
+        // Then
+        formatted shouldBe testCase.expectedFormatted
+    }
+
     @Test
     fun `validate Instant - formatLocal (date-only)`(
         @TestParameter testCase: DateOnlyTestCases

@@ -64,6 +64,14 @@ class NivyTimeFormatter @Inject constructor(
         DateTimeFormatter.ofPattern(localeTimeFormat(), Locale.ENGLISH)
     )
 
+    // A 24-hour clock ends the day at 24:00 rather than starting the next at 00:00; a 12-hour one has
+    // no such time, and ends it at midnight, 12:00 AM.
+    override fun formatHour(hour: Int): String = if (hour == HoursInDay && devicePreferences.is24HourFormat()) {
+        DayEnd
+    } else {
+        LocalTime.of(hour % HoursInDay, 0).format()
+    }
+
     private fun localeTimeFormat(): String = if (devicePreferences.is24HourFormat()) {
         "HH:mm"
     } else {
@@ -90,3 +98,8 @@ class NivyTimeFormatter @Inject constructor(
         Yesterday, Today, Tomorrow,
     }
 }
+
+private const val HoursInDay = 24
+
+// The day's end on a 24-hour clock.
+private const val DayEnd = "24:00"

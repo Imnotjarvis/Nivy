@@ -24,6 +24,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 
 @Stable
@@ -44,6 +45,7 @@ class BalanceViewModel @Inject constructor(
     private var currentBalance by mutableDoubleStateOf(0.0)
     private var plannedPaymentsAmount by mutableDoubleStateOf(0.0)
     private var balanceAfterPlannedPayments by mutableDoubleStateOf(0.0)
+    private var plannedBy by mutableStateOf<LocalDate?>(null)
     private var detail by mutableStateOf<MonthDetail?>(null)
     private var loadJob: Job? = null
 
@@ -64,6 +66,7 @@ class BalanceViewModel @Inject constructor(
             currentBalance = currentBalance,
             baseCurrencyCode = baseCurrencyCode,
             plannedPaymentsAmount = plannedPaymentsAmount,
+            plannedBy = plannedBy,
             detail = detail,
         )
     }
@@ -98,6 +101,7 @@ class BalanceViewModel @Inject constructor(
                     .toRange(startDay, timeConverter, timeProvider)
                 dueTransactionsUseCase.dueBalance(currentMonth.from(), end)
             } + chargesToCome(end)
+            plannedBy = with(timeConverter) { end.toLocalDate() }
             balanceAfterPlannedPayments =
                 currentBalance + plannedPaymentsAmount
 

@@ -25,6 +25,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 class BalanceViewModelTest {
@@ -76,6 +77,13 @@ class BalanceViewModelTest {
     }
 
     @Test
+    fun `the planned payments are counted to the period's last day, which the screen names`() {
+        viewModel.runTest {
+            plannedBy shouldBe LocalDate.of(2026, 11, 30)
+        }
+    }
+
+    @Test
     fun `a period chosen for the net worth screen is the one the app's screens show`() {
         val january = TimePeriod(month = Month.monthsList()[0], year = 2027)
 
@@ -98,6 +106,7 @@ class BalanceViewModelTest {
         viewModel.runTest(events = listOf(BalanceEvent.OnPreviousMonth)) {
             plannedPaymentsAmount shouldBe -100.0
             balanceAfterPlannedPayments shouldBe 900.0
+            plannedBy shouldBe LocalDate.of(2026, 10, 31)
         }
     }
 

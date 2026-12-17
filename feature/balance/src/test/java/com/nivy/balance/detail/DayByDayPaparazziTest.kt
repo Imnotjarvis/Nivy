@@ -23,8 +23,9 @@ import java.time.LocalDate
 /**
  * The month day by day without an outlook, before there's history enough for one: the balance,
  * what's planned, and the lowest point the planned payments take it to; and near its end, today's
- * balance level with the end's, the likely end's by it, today's figure giving way to theirs; and a
- * day held. In light and dark, in both color modes.
+ * balance level with the end's, the likely end's by it, today's figure giving way to theirs; a day
+ * held; and, with a salary late in the month, the likely lowest before it, said with its day. In
+ * light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
 class DayByDayPaparazziTest(
@@ -63,6 +64,11 @@ class DayByDayPaparazziTest(
     // A finger on November 18th, after today: the planned balance, read in the legend's place.
     @Test
     fun `snapshot a day held after today`() = panel(checkNotNull(BalanceSample.State.detail), held = 17)
+
+    // A salary on November 28th: the balance likely lowest before it, not at the month's end.
+    @Test
+    fun `snapshot the likely lowest point before the month's end`() =
+        panel(BalanceSample.salaryOn(LocalDate.of(2026, 11, 28), amount = 2_400.0))
 
     private fun panel(detail: MonthDetail, held: Int? = null) {
         val dark = theme == PaparazziTheme.Dark

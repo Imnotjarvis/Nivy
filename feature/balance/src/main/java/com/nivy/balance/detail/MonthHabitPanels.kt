@@ -3,25 +3,29 @@ package com.nivy.balance.detail
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LabeledBars
+import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ShareRow
@@ -32,6 +36,8 @@ import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.dayPartHours
+import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.tenthsOfWhole
@@ -113,48 +119,27 @@ private fun sinceName(since: YearMonth, day: LocalDate): String {
     return if (since.year == day.year) name else "$name ${since.year}"
 }
 
+/**
+ * The habits as tiles, two a row, filling their rows: what was saved, how many purchases and the
+ * typical one, the weekends against the weekdays, the days without spending, the top place and the
+ * most used account, those the period has. Under them, by Saved, what the income leaves out of the
+ * statistics, in grey at the page text's edge.
+ */
 @Composable
 internal fun HabitTiles(
     habits: Habits,
     currency: String,
-    lastDay: LocalDate?,
-    outlook: MonthOutlook? = null,
+    leftOut: LeftOut,
     // Whether the period is a month: its wording says so.
     month: Boolean = true,
 ) {
     StatTiles(
         modifier = Modifier.testTag("month_habit_tiles"),
+        fillsRows = true,
         stats = buildList {
-            add(
-                Stat(
-                    stringResource(R.string.month_spent_a_day),
-                    amountAndCode(habits.perDay, currency),
-                    pluralStringResource(R.plurals.month_on_average_days, habits.days, habits.days),
-                )
-            )
-            val likely = outlook?.spending?.lastOrNull()
-            if (lastDay != null && likely != null) {
-                add(
-                    Stat(
-                        stringResource(R.string.month_likely_spent),
-                        "${approxAmount(likely.likely)} $currency",
-                        stringResource(R.string.month_by_day, dayLabel(lastDay)),
-                    )
-                )
-            }
             habits.savedShare?.let {
                 val of = if (month) R.string.month_of_income else R.string.month_of_what_came_in
                 add(Stat(stringResource(R.string.month_saved), percent(it), stringResource(of)))
-            }
-            habits.biggest?.let {
-                val what = it.title ?: it.category?.name?.value ?: stringResource(R.string.unspecified)
-                add(
-                    Stat(
-                        stringResource(R.string.month_biggest_expense),
-                        amountAndCode(it.amount, currency),
-                        "$what, ${dayLabel(it.day)}"
-                    )
-                )
             }
             add(
                 Stat(
@@ -174,18 +159,6 @@ internal fun HabitTiles(
                     )
                 )
             }
-            habits.busiest?.let {
-                add(
-                    Stat(
-                        stringResource(R.string.month_busiest_day),
-                        weekdayName(it, TextStyle.FULL),
-                        stringResource(
-                            R.string.month_of_spending,
-                            percent(habits.byWeekday.max() / habits.chosenSpent),
-                        ),
-                    )
-                )
-            }
             habits.weekendRatio?.let {
                 add(
                     Stat(
@@ -200,18 +173,6 @@ internal fun HabitTiles(
                     stringResource(R.string.month_no_spend_days),
                     "${habits.noSpendDays}",
                     pluralStringResource(R.plurals.month_of_days_so_far, habits.trackedDays, habits.trackedDays),
-                )
-            )
-            add(
-                Stat(
-                    stringResource(R.string.month_small_purchases),
-                    stringResource(
-                        R.string.month_under,
-                        habits.small.count,
-                        wholeOrCents(habits.small.under),
-                        currency,
-                    ),
-                    stringResource(R.string.month_of_spending, percent(habits.small.share)),
                 )
             )
             habits.topPlace?.let {
@@ -241,8 +202,19 @@ internal fun HabitTiles(
             }
         },
     )
+    // Saved counts the income these figures count: what they leave out of it, said only with Saved.
+    val incomeLeftOut = leftOut.lines(income = true)
+    if (habits.savedShare != null && incomeLeftOut.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        // The note's own 8 dp in, and 16 more: 24 dp from the screen's edge, as the page's text is.
+        LeftOutNote(incomeLeftOut, currency, Modifier.padding(horizontal = 16.dp))
+    }
 }
 
+/**
+ * When the money goes: by weekday, the busiest standing out, its share of the spending said under
+ * the bars; then by time of day, each part's hours as the phone's clock writes them.
+ */
 @Composable
 internal fun WhenYouSpendPanel(habits: Habits) {
     // Money out, in the text's color: red means over or below zero.
@@ -255,22 +227,29 @@ internal fun WhenYouSpendPanel(habits: Habits) {
             color = spent,
             highlight = habits.busiest?.ordinal,
         )
+        habits.busiest?.let { busiest ->
+            Spacer(Modifier.height(12.dp))
+            PanelNote(
+                stringResource(
+                    R.string.month_of_spending_on,
+                    percentTenths(shareTenths(habits.byWeekday[busiest.ordinal] / habits.chosenSpent)),
+                    stringArrayResource(R.array.month_weekdays_plural)[busiest.ordinal],
+                )
+            )
+        }
         habits.timeOfDay?.let { shares ->
             Spacer(Modifier.height(20.dp))
             SubLabel(stringResource(R.string.month_by_time_of_day))
-            val parts = listOf(
-                R.string.month_morning to (6 to 12),
-                R.string.month_afternoon to (12 to 18),
-                R.string.month_evening to (18 to 24),
-                R.string.month_night to (0 to 6),
+            // The parts' names, in the order of their hours.
+            val names = listOf(
+                R.string.month_morning,
+                R.string.month_afternoon,
+                R.string.month_evening,
+                R.string.month_night,
             )
             ShareRows(
-                rows = parts.mapIndexed { index, (name, hours) ->
-                    ShareRow(
-                        stringResource(name),
-                        stringResource(R.string.month_hours, hours.first, hours.second),
-                        shares[index]
-                    )
+                rows = DayParts.mapIndexed { index, hours ->
+                    ShareRow(stringResource(names[index]), dayPartHours(hours), shares[index])
                 },
                 color = spent,
                 highlight = shares.indexOf(shares.max()),
@@ -279,6 +258,11 @@ internal fun WhenYouSpendPanel(habits: Habits) {
     }
 }
 
+/**
+ * How big the purchases were: a bar for each size of purchase, as high as its share of the
+ * spending, the share written under it, or None for a size with no purchases. Under the bars, the
+ * share of the small purchases, then how many they are.
+ */
 @Composable
 internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
     ChartPanel(
@@ -289,8 +273,10 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
             )
         },
     ) {
+        SubLabel(stringResource(R.string.month_share_of_spending))
+        val none = stringResource(R.string.month_none)
         LabeledBars(
-            values = habits.sizes.map { it.count.toDouble() },
+            values = habits.sizes.map { it.share },
             labels = habits.sizes.map { band ->
                 when (val to = band.to) {
                     null -> "${wholeOrCents(band.from)}+"
@@ -301,8 +287,11 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
                     }
                 }
             },
-            color = Nivy,
-            notes = sizeTenths(habits.sizes).map(::percentTenths),
+            // Shares of the spending: money out, in the text's color, as When you spend has it.
+            color = MaterialTheme.colorScheme.onSurface,
+            notes = habits.sizes.zip(sizeTenths(habits.sizes)) { band, tenths ->
+                if (band.count == 0) none else percentTenths(tenths)
+            },
             height = 88.dp,
         )
         // The share of spending the small purchases make first, then how many they are.

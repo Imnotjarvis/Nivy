@@ -91,7 +91,7 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, pe
             UnusualPanel(it, currency)
             Spacer(Modifier.height(16.dp))
         }
-        HabitTiles(habits, currency, detail.days.lastOrNull(), detail.outlook, month = month != null)
+        HabitTiles(habits, currency, detail.leftOut, month = month != null)
         Spacer(Modifier.height(16.dp))
         WhenYouSpendPanel(habits)
         Spacer(Modifier.height(16.dp))
@@ -182,9 +182,10 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                 )
             }
         }
+        // What's owned less what's owed: the current balance, named as at the top of the screen.
         Spacer(Modifier.height(20.dp))
         Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text(text = stringResource(R.string.net_worth), style = totalStyle())
+            Text(text = stringResource(R.string.current_balance), style = totalStyle())
             Spacer(Modifier.weight(1f))
             Text(text = amountAndCode(holdings.netWorth, currency), style = totalStyle())
         }

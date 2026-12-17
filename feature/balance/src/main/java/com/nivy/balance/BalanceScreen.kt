@@ -3,7 +3,6 @@ package com.nivy.balance
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,12 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,27 +34,23 @@ import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.detail.MonthSections
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.motion.rememberFadeThrough
-import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CloseButton
-import com.nivy.wallet.ui.theme.components.NivyDividerLine
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
-import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
+import java.time.LocalDate
 import kotlin.math.abs
 
 @Composable
@@ -154,27 +149,20 @@ private fun TopBar() {
     }
 }
 
+// The current balance leads, as Accounts' total does: its label over it, at the page's figure size
+// and the page text's edge.
 @Composable
-private fun ColumnScope.CurrentBalance(
+private fun CurrentBalance(
     currency: String,
     currentBalance: Double,
 ) {
-    Text(
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-        text = stringResource(R.string.current_balance),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = Gray,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        FigureLabel(stringResource(R.string.current_balance))
 
-    Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(4.dp))
 
-    BalanceRow(
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-        currency = currency,
-        balance = currentBalance
-    )
+        BalanceRow(currency = currency, balance = currentBalance)
+    }
 }
 
 // What belongs to the month: how the balance moved since it began, the balance after its planned
@@ -190,18 +178,11 @@ private fun MonthContent(
 
         Spacer(Modifier.height(24.dp))
 
-        NivyDividerLine(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-        )
-
-        Spacer(Modifier.height(24.dp))
-
         BalanceAfterPlannedPayments(
             currency = state.baseCurrencyCode,
-            currentBalance = state.currentBalance,
             plannedPaymentsAmount = state.plannedPaymentsAmount,
-            balanceAfterPlannedPayments = state.balanceAfterPlannedPayments
+            balanceAfterPlannedPayments = state.balanceAfterPlannedPayments,
+            plannedBy = state.plannedBy,
         )
 
         state.detail?.let { detail ->
@@ -210,9 +191,10 @@ private fun MonthContent(
     }
 }
 
-// How the balance moved since the month began, while it's the current month.
+// How the balance moved since the month began, while it's the current month: under the current
+// balance, at the page text's edge.
 @Composable
-private fun ColumnScope.SinceStart(
+private fun SinceStart(
     currency: String,
     detail: MonthDetail?,
 ) {
@@ -223,15 +205,13 @@ private fun ColumnScope.SinceStart(
         val page = MaterialTheme.colorScheme.background
         Text(
             modifier = Modifier
-                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 24.dp)
                 .testTag("balance_since_start"),
             text = stringResource(
                 R.string.month_since,
                 (if (change >= 0) "+" else "-") + abs(change).format(currency),
                 currency,
-                with(LocalTimeFormatter.current) {
-                    firstDay.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
-                },
+                dayLabel(firstDay),
             ),
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = if (change >= 0) incomeGreen(page) else expenseRed(page),
@@ -241,70 +221,65 @@ private fun ColumnScope.SinceStart(
     }
 }
 
+// The balance once the planned payments are made, a figure that follows from the current balance:
+// its label over it, smaller, and under it, in grey, what's planned by the period's last day,
+// [plannedBy], so that the sum reads.
 @Composable
-private fun ColumnScope.BalanceAfterPlannedPayments(
+internal fun BalanceAfterPlannedPayments(
     currency: String,
-    currentBalance: Double,
     plannedPaymentsAmount: Double,
-    balanceAfterPlannedPayments: Double
+    balanceAfterPlannedPayments: Double,
+    plannedBy: LocalDate?,
 ) {
-    Text(
-        modifier = Modifier
-            .padding(horizontal = 24.dp),
-        text = stringResource(R.string.balance_after_payments),
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = Orange,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
+    Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+        FigureLabel(stringResource(R.string.balance_after_payments))
 
-    Spacer(Modifier.height(8.dp))
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(24.dp))
+        Spacer(Modifier.height(4.dp))
 
         BalanceRow(
             currency = currency,
             balance = balanceAfterPlannedPayments,
-
             balanceFontSize = 24.sp,
-
         )
 
-        Spacer(Modifier.weight(1f))
-
-        Column(
-            horizontalAlignment = Alignment.End,
-        ) {
+        if (plannedBy != null) {
             Spacer(Modifier.height(4.dp))
 
             Text(
-                text = amountAndCode(currentBalance, currency),
-                style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            val plusSign = if (plannedPaymentsAmount >= 0) "+" else ""
-            Text(
-                text = plusSign + amountAndCode(plannedPaymentsAmount, currency),
-                style = MaterialTheme.typography.numberLabelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                text = plannedText(plannedPaymentsAmount, currency, plannedBy),
+                style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
             )
         }
-
-        Spacer(Modifier.width(24.dp))
     }
 }
+
+// What's planned by [day], what comes in less what goes out, with its sign: "-688.54 EUR planned by
+// Nov 30", a + when more comes in. An amount that would read as 0.00 is nothing planned.
+@Composable
+@ReadOnlyComposable
+private fun plannedText(amount: Double, currency: String, day: LocalDate): String =
+    if (abs(amount) < HalfACent) {
+        stringResource(R.string.balance_nothing_planned_by, dayLabel(day))
+    } else {
+        stringResource(
+            R.string.balance_planned_by,
+            (if (amount > 0) "+" else "-") + abs(amount).format(currency),
+            currency,
+            dayLabel(day),
+        )
+    }
+
+// A small grey label over a figure, in regular weight, so the figure leads.
+@Composable
+private fun FigureLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
+    )
+}
+
+// Less than this reads as 0.00.
+private const val HalfACent = 0.005
 
 @Preview
 @Composable
@@ -318,6 +293,7 @@ private fun Preview(theme: Theme = Theme.LIGHT) {
                 currentBalance = 9326.55,
                 balanceAfterPlannedPayments = 8426.0,
                 plannedPaymentsAmount = -900.55,
+                plannedBy = LocalDate.of(2026, 1, 31),
             )
         )
     }

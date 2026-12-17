@@ -339,8 +339,6 @@ class MonthDetailUseCaseTest {
         habits.purchases shouldBe 2
         habits.spent shouldBe (150.30 plusOrMinus Cent)
         habits.savedShare!! shouldBe ((1_650.0 - 450.30) / 1_650.0 plusOrMinus Cent)
-        habits.biggest!!.title shouldBe "Home goods"
-        habits.biggest.category shouldBe Shopping
         // Of the first nine days of October, 200 went on shopping.
         habits.categories.first { it.category == Shopping }.change!! shouldBe
             ((130.30 - 200.0) / 200.0 plusOrMinus Cent)

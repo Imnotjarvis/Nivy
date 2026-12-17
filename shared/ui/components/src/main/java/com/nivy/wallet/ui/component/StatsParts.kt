@@ -48,6 +48,16 @@ fun pointLabel(point: LocalDate, step: ChartStep, spansYears: Boolean): String =
     ChartStep.Year -> "${point.year}"
 }
 
+/**
+ * The [hours] of a part of the day, from the first to the end of the last, as the phone's clock
+ * writes times: "06:00–12:00", or "6:00 AM–12:00 PM" in 12-hour time.
+ */
+@Composable
+@ReadOnlyComposable
+fun dayPartHours(hours: IntRange): String = with(LocalTimeFormatter.current) {
+    stringResource(R.string.month_hours, formatHour(hours.first), formatHour(hours.last + 1))
+}
+
 /** A weekday's name in the app's language, read from the composition so a change of language redraws it. */
 @Composable
 @ReadOnlyComposable

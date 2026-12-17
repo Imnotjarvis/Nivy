@@ -18,8 +18,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Free to spend without a salary to spend from: what to set, and the way to Budgets. In light and
- * dark, in both color modes.
+ * Without a salary for the spending money to come from, Budgets' Split your salary: what to set, and
+ * the way to Budgets, a button as wide as the panel's content. In light and dark, in both color
+ * modes.
  */
 @RunWith(TestParameterInjector::class)
 class SetSalaryPaparazziTest(
