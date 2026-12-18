@@ -111,7 +111,7 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   opens the amount panel. A control that would do nothing, like search's × with nothing typed,
   isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
-  A block close inside another one's corners, 8 dp in like a switch's selected half or 4 dp like
+  A block close inside another one's corners, 8 dp in like a switch's selected half or
   the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
   concentric. Further in, like a card's chips and buttons, it keeps the whole radius: less a wider
   gap, its corners would come out nearly square. The home screen widgets take the radius too, from

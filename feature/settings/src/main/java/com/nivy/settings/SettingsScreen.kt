@@ -1,6 +1,5 @@
 package com.nivy.settings
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -48,7 +47,6 @@ import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.SettingsScreen() {
     val viewModel: SettingsViewModel = screenScopedViewModel()
@@ -144,7 +142,6 @@ fun BoxWithConstraintsScope.SettingsScreen() {
  * Settings: under the page's title, its sections, each a title and a panel (SettingsSections.kt),
  * and in it a row a setting, which opens its dialog or page, or is a switch.
  */
-@ExperimentalFoundationApi
 @Composable
 @Suppress("LongMethod")
 internal fun BoxWithConstraintsScope.UI(
@@ -207,7 +204,7 @@ internal fun BoxWithConstraintsScope.UI(
             .testTag("settings_lazy_column"),
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
     ) {
-        stickyHeader {
+        item {
             NivyToolbar(
                 modifier = Modifier.statusBarsPadding(),
                 onBack = { onBack() },
@@ -427,7 +424,6 @@ internal fun BoxWithConstraintsScope.UI(
     )
 }
 
-@ExperimentalFoundationApi
 @Preview
 @Composable
 private fun Preview(theme: Theme = Theme.LIGHT) {

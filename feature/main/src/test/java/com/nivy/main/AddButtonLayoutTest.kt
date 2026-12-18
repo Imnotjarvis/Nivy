@@ -34,10 +34,10 @@ import java.awt.image.BufferedImage
 import kotlin.math.sqrt
 
 /**
- * The + at the bar's end. On the pill, it's nested in the pill's end: a 56 dp button, 4 dp in from
- * the pill's top, bottom and end, so 29 dp from the screen's end and 12 dp from its bottom, its
- * corners the settings' radius less those 4 dp, concentric with the pill's: 4 dp at 8, 12 dp at 16
- * and 28 dp at 32, a circle. A tap anywhere in its slot, 68 by 64 dp from the tabs to the pill's
+ * The + at the bar's end. On the pill, it's nested in the pill's end: a 48 dp button, 8 dp in from
+ * the pill's top, bottom and end, so 33 dp from the screen's end and 12 dp from its bottom, its
+ * corners the settings' radius less 8 dp, down to a minimum of 4 dp. At 16 dp they are 8 dp
+ * and 24 dp at 32, a circle. A tap anywhere in its slot, 68 by 64 dp from the tabs to the pill's
  * end, takes it. On the classic bar, it's 64 dp, 16 dp from the screen's end and 8 dp from its
  * bottom, its corners the settings' radius, and takes the taps on it. Either way it stays as it is
  * as it opens the add menu, over the dim, only turning into an x. Measured on the dark theme, where
@@ -53,8 +53,8 @@ class AddButtonLayoutTest {
      */
     enum class Radius(val setting: Dp, val pill: Dp, val classic: Dp) {
         Small(8.dp, 4.dp, 8.dp),
-        Phone(16.dp, 12.dp, 16.dp),
-        Round(32.dp, 28.dp, 32.dp),
+        Phone(16.dp, 8.dp, 16.dp),
+        Round(32.dp, 24.dp, 32.dp),
     }
 
     private var root: RootForTest? = null
@@ -106,7 +106,7 @@ class AddButtonLayoutTest {
     }
 
     @Test
-    fun `the +'s corners are the settings' radius, less the 4 dp it's nested in the pill`(
+    fun `the +'s corners are the settings' radius, less the 8 dp it's nested in the pill`(
         @TestParameter style: BottomBarStyle,
         @TestParameter radius: Radius,
     ) {
@@ -213,26 +213,26 @@ class AddButtonLayoutTest {
     // The + in a style, in dp: its size, and its room to the screen's end and bottom.
     private class Plus(val size: Int, val end: Int, val bottom: Int)
 
-    // Nested in the pill, 25 dp from the screen's end and 8 dp from its bottom, 4 dp in from its end
+    // Nested in the pill, 25 dp from the screen's end and 4 dp from its bottom, 8 dp in from its end
     // and bottom; on the classic bar, 16 dp from the end and 8 dp from the bottom.
     private fun plusOf(style: BottomBarStyle) = when (style) {
-        BottomBarStyle.PILL -> Plus(size = 56, end = 29, bottom = 12)
+        BottomBarStyle.PILL -> Plus(size = 48, end = 33, bottom = 12)
         BottomBarStyle.CLASSIC -> Plus(size = 64, end = 16, bottom = 8)
     }
 
     // The +'s slot in a style, in dp: its size, and its room to the screen's end and bottom.
     private class Slot(val width: Double, val height: Double, val end: Double, val bottom: Double)
 
-    // On the pill, the 8 dp gap after the tabs, the button and the 4 dp to the pill's end, as tall
+    // On the pill, the 12 dp gap after the tabs, the button and the 8 dp to the pill's end, as tall
     // as the pill; on the classic bar, the button alone.
     private fun slotOf(style: BottomBarStyle) = when (style) {
-        BottomBarStyle.PILL -> Slot(width = 68.0, height = 64.0, end = 25.0, bottom = 8.0)
+        BottomBarStyle.PILL -> Slot(width = 68.0, height = 64.0, end = 25.0, bottom = 4.0)
         BottomBarStyle.CLASSIC -> Slot(width = 64.0, height = 64.0, end = 16.0, bottom = 8.0)
     }
 }
 
-// In dp: the +'s corner of the screen, from its end; the rows from 4 dp above the pill's top, and the
-// classic +'s, to the screen's bottom.
+// In dp: the +'s corner of the screen, from its end; the rows from 4 dp above the classic
+// button's top to the screen's bottom, covering both styles.
 private const val PlusRegion = 90
 private const val Band = 76
 

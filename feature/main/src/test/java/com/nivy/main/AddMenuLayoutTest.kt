@@ -51,7 +51,7 @@ import java.util.UUID
 import kotlin.math.ceil
 
 /**
- * The add menu the + opens: a panel standing on the bar's top, 8 dp above the pill or the classic
+ * The add menu the + opens: a panel standing on the bar's top, 12 dp above the pill or 8 dp above the classic
  * +, its end on the bar's, the pill's end or the classic +'s, mirrored right to left. Its rows, each
  * 48 dp tall and a button to TalkBack: Expense, Income, Transfer and Planned payment, which open
  * their editor; then the quick adds under their heading, whose Edit is 48 dp tall too. A tap on a
@@ -94,7 +94,7 @@ class AddMenuLayoutTest {
     }
 
     @Test
-    fun `the menu stands 8 dp above the bar, its end on the bar's`(
+    fun `the menu stands above the bar, its end on the bar's`(
         @TestParameter style: BottomBarStyle,
         @TestParameter direction: LayoutDirection,
     ) {
@@ -398,7 +398,7 @@ private const val Plus = "+"
 private const val Dim = "dim"
 
 // In dp: the bar's height, the menu's bottom from the screen's; the room above it where the panel
-// is looked for, clear of the pill's and the classic +'s tops, 8 dp above; the panel's edge; a
+// is looked for, clear of the pill's and the classic +'s tops; the panel's edge; a
 // row's height, and its end padding; Edit's end from the menu's, its text 16 dp in as the amounts'
 // under it; the menu's padding above its first row and under its last, and its top under the
 // status bar; the bar's side margins: the pill's, and the classic +'s.
@@ -413,10 +413,10 @@ private const val MenuTop = 16.0
 private const val PillMargin = 25.0
 private const val ClassicMargin = 16.0
 
-// In dp: the + in the pill, 56 dp and 4 dp from its slot's end; where its fill is looked at, inside
+// In dp: the + in the pill, 48 dp and 8 dp from its slot's end; where its fill is looked at, inside
 // its start, clear of the x; where the pill's is, in the gap between the tabs and the +.
-private const val PlusSize = 56.0
-private const val PlusInset = 4.0
+private const val PlusSize = 48.0
+private const val PlusInset = 8.0
 private const val InsideButton = 6.0
 private const val InsideGap = 4.0
 

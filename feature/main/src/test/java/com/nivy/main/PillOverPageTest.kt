@@ -54,8 +54,8 @@ class PillOverPageTest {
         val places = mapOf(
             "beside the pill, at the screen's start" to (px(PillMargin / 2) to middle),
             "beside the pill, at the screen's end" to (image.width - px(PillMargin / 2) to middle),
-            "above the tabs" to (tabsX to image.height - px(BarHeight - Inset / 2)),
-            "above the +" to (plusX to image.height - px(BarHeight - Inset / 2)),
+            "above the tabs" to (tabsX to image.height - px(BarHeight - TopInset / 2)),
+            "above the +" to (plusX to image.height - px(BarHeight - TopInset / 2)),
             "under the tabs, at the bottom edge" to (tabsX to image.height - 1),
             "under the +, at the bottom edge" to (plusX to image.height - 1),
             "at the screen's bottom corner" to (1 to image.height - 1),
@@ -91,8 +91,8 @@ class PillOverPageTest {
             assertNotNull("$theme: the pill's fill, the surface, over the card", fill)
             assertDp("$theme: the pill's fill's start", PillMargin + Edge, dp(fill!!.left))
             assertDp("$theme: its end, from the screen's", PillMargin + Edge, dp(image.width - (fill.right + 1)))
-            assertDp("$theme: its top, from the screen's bottom", BarHeight - Inset - Edge, dp(image.height - fill.top))
-            assertDp("$theme: its bottom, from the screen's", Inset + Edge, dp(image.height - (fill.bottom + 1)))
+            assertDp("$theme: top from screen bottom", BarHeight - TopInset - Edge, dp(image.height - fill.top))
+            assertDp("$theme: its bottom, from the screen's", BottomInset + Edge, dp(image.height - (fill.bottom + 1)))
         }
     }
 
@@ -147,14 +147,15 @@ private fun BufferedImage.bounds(xs: IntRange, ys: IntRange, inside: (Int) -> Bo
 private val Page = Color(0xFF2C5BD0)
 private const val CardHeight = 120
 
-// In dp: the bar's height; the pill 8 dp inside it and 25 dp from the screen's sides; the +, 56 dp,
-// 29 dp from the screen's end; over the tabs, between Home's icon and Accounts'; how far above the
+// In dp: the bar's height; the pill 25 dp from the screen's sides; the +, 48 dp,
+// 33 dp from the screen's end; over the tabs, between Home's icon and Accounts'; how far above the
 // bar the page used to fade into its band.
 private const val BarHeight = 80
-private const val Inset = 8
+private const val TopInset = 12
+private const val BottomInset = 4
 private const val PillMargin = 25
-private const val PlusEnd = 29
-private const val PlusSize = 56
+private const val PlusEnd = 33
+private const val PlusSize = 48
 private const val TabsMiddle = 100
 private const val Fade = 16
 

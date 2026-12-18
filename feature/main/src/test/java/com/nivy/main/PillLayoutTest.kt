@@ -26,8 +26,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * The pill: one, centered, 25 dp from each side of the screen, 64 dp tall and 8 dp inside the bar's
- * 80 dp, its corners the settings' radius. Its four tabs share its width before the +'s slot at its
+ * The pill: one, centered, 25 dp from each side of the screen, 64 dp tall and 4 dp above the
+ * navigation bar, its corners the settings' radius. Its four tabs share its width before the +'s slot at its
  * end, 68 dp, which ends on the pill's. In a window too narrow for them to keep 48 dp each at that,
  * as split screen can make one, its margins shrink alike so they do, but never under 8 dp: there,
  * the tabs get what's left. Measured on the bar as it's drawn, the pill by its 1 dp edge's pixels,
@@ -61,7 +61,7 @@ class PillLayoutTest {
     }
 
     @Test
-    fun `the pill is centered, as far from each side as the window allows, 64 dp tall and 8 dp inside the bar`(
+    fun `the pill is centered, as far from each side as the window allows, 64 dp tall and 4 dp above the bottom`(
         @TestParameter window: Window,
     ) {
         // when
@@ -160,11 +160,11 @@ class PillLayoutTest {
 // The main screen's tabs, start to end, by the tags their names give them.
 private val MainTabs = listOf("home", "accounts", "budgets", "trends")
 
-// In dp: the pill's top from the screen's bottom, 8 dp inside the bar's 80 dp, and its bottom; the
-// +'s slot, its 8 dp gap after the tabs, its 56 dp button and the 4 dp to the pill's end; the bar's
+// In dp: the pill's top and bottom distances from the bottom of the screen; the
+// +'s slot, its 12 dp gap after the tabs, its 48 dp button and the 8 dp to the pill's end; the bar's
 // 80 dp and a little, where the pill is looked for.
-private const val PillTop = 72.0
-private const val BarInset = 8.0
+private const val PillTop = 68.0
+private const val BarInset = 4.0
 private const val SlotWidth = 68.0
 private const val BarBand = 84.0
 
