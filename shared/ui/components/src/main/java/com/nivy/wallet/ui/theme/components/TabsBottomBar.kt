@@ -71,7 +71,7 @@ import com.nivy.wallet.data.model.MainTab
 // The pill and the classic bar's + are both 64 dp tall. The pill sits lower in the bar.
 internal val BarHeight = 80.dp
 internal val FabSize = 64.dp
-private val PillBottom = 4.dp
+private val PillBottom = 0.dp
 private val BottomBarStyle.addBottomMargin: Dp
     get() = if (this == BottomBarStyle.PILL) PillBottom else (BarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
@@ -121,7 +121,7 @@ internal fun pillSideMargin(width: Dp): Dp {
 /**
  * The bar along the bottom edge, above the phone's navigation bar, in the style chosen in the
  * settings ([AppBottomBar]). Pill: one pill floating over the page, which shows around it as it
- * scrolls, centered, [pillSideMargin] from each side of the screen and 4 dp above the bottom; its
+ * scrolls, centered, [pillSideMargin] from each side of the screen and flush with the navigation bar. Its
  * [tabs] share its width before its end, where [BottomBarFab] nests the + button. Classic: docked,
  * as wide as the screen and on down under the navigation bar, under a hairline, its tabs spaced
  * across its row to mirror the + ([ClassicIconTabs]). Taps on the pill or the classic bar don't

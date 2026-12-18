@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
@@ -48,14 +49,15 @@ class PillOverPageTest {
 
         // then
         val page = Page.toArgb()
-        val middle = image.height - px(BarHeight / 2)
+        val bottom = image.height - px(NavigationBar)
+        val middle = bottom - px(BarHeight / 2)
         val tabsX = px(TabsMiddle)
         val plusX = image.width - px(PlusEnd + PlusSize / 2)
         val places = mapOf(
             "beside the pill, at the screen's start" to (px(PillMargin / 2) to middle),
             "beside the pill, at the screen's end" to (image.width - px(PillMargin / 2) to middle),
-            "above the tabs" to (tabsX to image.height - px(BarHeight - TopInset / 2)),
-            "above the +" to (plusX to image.height - px(BarHeight - TopInset / 2)),
+            "above the tabs" to (tabsX to bottom - px(BarHeight - TopInset / 2)),
+            "above the +" to (plusX to bottom - px(BarHeight - TopInset / 2)),
             "under the tabs, at the bottom edge" to (tabsX to image.height - 1),
             "under the +, at the bottom edge" to (plusX to image.height - 1),
             "at the screen's bottom corner" to (1 to image.height - 1),
@@ -66,7 +68,7 @@ class PillOverPageTest {
             "",
             hidden.entries.joinToString { (place, at) -> "$place: ${image.getRGB(at.first, at.second).hex()}" },
         )
-        val bar = image.height - px(BarHeight)
+        val bar = bottom - px(BarHeight)
         val faded = (bar - px(Fade) until bar).flatMap { y -> (0 until image.width step Step).map { x -> x to y } }
             .count { (x, y) -> colorDistance(image.getRGB(x, y), page) > Shaded }
         assertEquals("pixels over the bar's top, $Fade dp up, that aren't the page", 0, faded)
@@ -86,25 +88,28 @@ class PillOverPageTest {
             }
 
             // then
-            val ys = image.height - px(BarHeight) until image.height
+            val bottom = image.height - px(NavigationBar)
+            val ys = bottom - px(BarHeight) until image.height
             val fill = image.bounds(0 until image.width, ys) { it == surface }
             assertNotNull("$theme: the pill's fill, the surface, over the card", fill)
             assertDp("$theme: the pill's fill's start", PillMargin + Edge, dp(fill!!.left))
             assertDp("$theme: its end, from the screen's", PillMargin + Edge, dp(image.width - (fill.right + 1)))
-            assertDp("$theme: top from screen bottom", BarHeight - TopInset - Edge, dp(image.height - fill.top))
-            assertDp("$theme: its bottom, from the screen's", BottomInset + Edge, dp(image.height - (fill.bottom + 1)))
+            assertDp("$theme: top above navigation", BarHeight - TopInset - Edge, dp(bottom - fill.top))
+            assertDp("$theme: bottom above navigation", Edge, dp(bottom - (fill.bottom + 1)))
         }
     }
 
     // Home's bar over [behind], the page.
     private fun render(theme: Theme, behind: @Composable BoxScope.() -> Unit): BufferedImage {
         paparazzi.snapshot {
-            NivyPreview(theme = theme) {
-                surface = MaterialTheme.colorScheme.surface.toArgb()
-                edge = MaterialTheme.colorScheme.surfaceVariant.toArgb()
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize(), content = behind)
-                    SampleBottomBar()
+            WithNavigationBar(NavigationBar.dp) {
+                NivyPreview(theme = theme) {
+                    surface = MaterialTheme.colorScheme.surface.toArgb()
+                    edge = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize(), content = behind)
+                        SampleBottomBar()
+                    }
                 }
             }
         }
@@ -151,8 +156,8 @@ private const val CardHeight = 120
 // 33 dp from the screen's end; over the tabs, between Home's icon and Accounts'; how far above the
 // bar the page used to fade into its band.
 private const val BarHeight = 80
-private const val TopInset = 12
-private const val BottomInset = 4
+private const val TopInset = 16
+private const val NavigationBar = 24
 private const val PillMargin = 25
 private const val PlusEnd = 33
 private const val PlusSize = 48

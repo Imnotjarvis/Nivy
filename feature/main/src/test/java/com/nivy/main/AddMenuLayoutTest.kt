@@ -51,7 +51,7 @@ import java.util.UUID
 import kotlin.math.ceil
 
 /**
- * The add menu the + opens: a panel standing on the bar's top, 12 dp above the pill or 8 dp above the classic
+ * The add menu the + opens: a panel standing on the bar's top, 16 dp above the pill or 8 dp above the classic
  * +, its end on the bar's, the pill's end or the classic +'s, mirrored right to left. Its rows, each
  * 48 dp tall and a button to TalkBack: Expense, Income, Transfer and Planned payment, which open
  * their editor; then the quick adds under their heading, whose Edit is 48 dp tall too. A tap on a

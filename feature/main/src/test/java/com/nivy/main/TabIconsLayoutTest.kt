@@ -59,7 +59,7 @@ class TabIconsLayoutTest(
         }
 
         // then
-        val icons = frame!!.icons()
+        val icons = frame!!.icons(style)
         assertEquals("$style: icons found on the bar", MainTab.entries.size, icons.size)
         val sizes = MainTab.entries.zip(icons) { tab, icon -> tab to icon.size }
         val sorted = sizes.map { it.second }.sorted()
@@ -78,11 +78,12 @@ private class Icon(val width: Double, val height: Double, val outline: Double) {
     val size get() = sqrt(outline * max(width, height))
 }
 
-// The tabs' icons, start to end: in a band across the middle of the bar, clear of its top edge
+// The tabs' icons, start to end: in a band across the middle of the tabs, clear of its top edge
 // and of the pill's corners, from the start of the tabs to before the +, the runs of columns with
 // ink, pixels far from the fill behind the tabs, joined where they're closer than an icon's gaps.
-private fun BufferedImage.icons(): List<Icon> {
-    val ys = height - px(BarHeight - BandTop) until height - px(BarHeight - BandBottom)
+private fun BufferedImage.icons(style: BottomBarStyle): List<Icon> {
+    val middle = height - px(if (style == BottomBarStyle.PILL) 32 else 40)
+    val ys = middle - px(HalfBand) until middle + px(HalfBand)
     val xs = px(TabsStart) until width - px(TabsEnd)
     val fill = getRGB(xs.first, (ys.first + ys.last) / 2)
     val columns = xs.mapNotNull { x ->
@@ -114,11 +115,8 @@ private fun BufferedImage.icons(): List<Icon> {
 
 private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
-// The bar's height, at the frame's bottom; the band searched for ink, from the bar's top: below the
-// pill's top corners, above its bottom ones, and taller than any icon.
-private const val BarHeight = 80
-private const val BandTop = 24
-private const val BandBottom = 56
+// A 32 dp band centered on the icons, clear of the pill's corners.
+private const val HalfBand = 16
 
 // From the screen's start, past the pill's start, 25 dp in, before the first icon; from its end,
 // past the +'s slot in the pill, 93 dp, and the classic +, 80 dp.

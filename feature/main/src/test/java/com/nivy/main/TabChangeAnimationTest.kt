@@ -250,16 +250,16 @@ private val Partly = 0.05..0.95
 private const val PopFrames = 20
 private const val MinPop = 1.1
 
-// The pill sits 4 dp above the bottom and 25 dp from the screen's sides, its
+// The pill sits at the bottom and 25 dp from the screen's sides, its
 // tabs sharing it but for the +'s 68 dp slot at its end; the +, 48 dp, 8 dp inside the pill's end
-// and bottom, so 33 dp from the screen's end and 12 dp from its bottom, looked at 14 dp inside its
+// and bottom, so 33 dp from the screen's end and 8 dp from its bottom, looked at 14 dp inside its
 // corner.
-private const val PillTop = 68.0
-private const val PillBottom = 4.0
+private const val PillTop = 64.0
+private const val PillBottom = 0.0
 private const val PillStart = 25.0
 private const val TabWidth = (1440 / PxPerDp - 2 * 25 - 68) / 4
 private const val PlusEnd = 33.0
-private const val PlusBottom = 12.0
+private const val PlusBottom = 8.0
 private const val PlusSize = 48.0
 private const val PlusInset = 14.0
 
