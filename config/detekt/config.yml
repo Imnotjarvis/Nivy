@@ -1075,7 +1075,7 @@ Compose:
   CompositionLocalAllowlist:
     active: true
     # App-wide state the screens read; keep in sync with lint.xml.
-    allowedCompositionLocals: LocalNavigation,LocalPeriodState,LocalMainScreenState,LocalTimeConverter,LocalTimeProvider,LocalTimeFormatter,LocalScreenSize
+    allowedCompositionLocals: LocalNavigation,LocalPeriodState,LocalMainScreenState,LocalTimeConverter,LocalTimeProvider,LocalTimeFormatter,LocalScreenSize,LocalHeaderDarkText
   ContentEmitterReturningValues:
     active: true
   DefaultsVisibility:
