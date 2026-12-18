@@ -125,9 +125,9 @@ internal fun BoxWithConstraintsScope.UI(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(rememberScrollState()),
+            .navigationBarsPadding(),
     ) {
         // The bar under it names the period, a month from another day than the 1st by its days.
         TabHeader(title = stringResource(R.string.budgets)) {

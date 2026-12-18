@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -79,13 +78,12 @@ internal fun BoxWithConstraintsScope.UI(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 16.dp)
                 .clip(ShapeTop)
                 .background(MaterialTheme.colorScheme.surface),
             state = listState,
         ) {
             item(key = "header") {
+                Spacer(Modifier.fillMaxWidth().background(itemColor).statusBarsPadding().height(16.dp))
                 if (state.loan != null) {
                     Header(
                         loan = state.loan,

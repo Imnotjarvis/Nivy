@@ -6,14 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -94,13 +96,10 @@ private fun ImportUI(
     onEvent: (CSVEvent) -> Unit,
 ) {
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding(),
-        contentPadding = PaddingValues(
-            horizontal = 8.dp,
-            vertical = 16.dp,
-        )
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = WindowInsets.systemBars
+            .add(WindowInsets(left = 8.dp, top = 16.dp, right = 8.dp, bottom = 16.dp))
+            .asPaddingValues()
     ) {
         item(key = "import_btn") {
             Spacer8()

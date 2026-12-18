@@ -86,8 +86,8 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .verticalScroll(scrollState),
+            .verticalScroll(scrollState)
+            .systemBarsPadding(),
     ) {
         NivyToolbar(backButtonType = BackButtonType.CLOSE, onBack = { nav.back() }) {
             Spacer(Modifier.weight(1f))

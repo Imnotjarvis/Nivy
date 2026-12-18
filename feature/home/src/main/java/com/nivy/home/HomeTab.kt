@@ -6,9 +6,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -107,7 +110,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .systemBarsPadding()
+            .statusBarsPadding()
     ) {
         val listState = rememberScrollPositionListState(key = "home_lazy_column")
 
@@ -271,6 +274,7 @@ private fun HomeLazyColumn(
             .fillMaxSize()
             .nestedScroll(nestedScrollConnection)
             .testTag("home_lazy_column"),
+        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
         state = listState
     ) {
         item {

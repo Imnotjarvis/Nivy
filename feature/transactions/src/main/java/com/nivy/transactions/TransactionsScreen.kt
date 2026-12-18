@@ -364,14 +364,13 @@ internal fun BoxWithConstraintsScope.UI(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(top = 16.dp)
                 .clip(ShapeTop)
                 .surfaceBelowHeader(listState, MaterialTheme.colorScheme.surface)
                 .testTag("item_stats_lazy_column"),
             state = listState,
         ) {
             item {
+                Spacer(Modifier.statusBarsPadding().height(16.dp))
                 Header(
                     screen = screen,
                     month = month,

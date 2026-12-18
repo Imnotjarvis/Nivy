@@ -3,7 +3,10 @@ package com.nivy.exchangerates
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -42,7 +45,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
 @Composable
@@ -81,12 +83,11 @@ private fun BoxWithConstraintsScope.UI(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
         Spacer(Modifier.height(16.dp))
         SearchField(onSearch = { onEvent(RatesEvent.Search(it)) })
         Spacer(Modifier.height(4.dp))
-        LazyColumn {
+        LazyColumn(contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             ratesSection(text = R.string.manual_rates)
             items(items = state.manual) { rate ->
                 Spacer(Modifier.height(4.dp))
