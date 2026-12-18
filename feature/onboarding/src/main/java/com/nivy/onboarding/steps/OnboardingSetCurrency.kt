@@ -23,6 +23,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.StatusBarDarkText
+import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Nivy
@@ -47,8 +48,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .statusBarsPadding(),
     ) {
         Spacer(Modifier.height(16.dp))
 
@@ -84,7 +84,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
             initialSelectedCurrency = null,
             preselectedCurrency = preselectedCurrency,
             includeKeyboardShownInsetSpacer = true,
-            lastItemSpacer = 120.dp,
+            lastItemSpacer = 120.dp + uncoveredNavigationBar(),
             onKeyboardShown = { keyboardShown ->
                 keyboardVisible = keyboardShown
             }

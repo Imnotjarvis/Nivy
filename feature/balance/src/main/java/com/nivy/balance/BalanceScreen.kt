@@ -87,9 +87,9 @@ internal fun BoxWithConstraintsScope.UI(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(scrollState)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(scrollState)
     ) {
         Spacer(Modifier.height(16.dp))
 

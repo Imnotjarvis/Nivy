@@ -79,9 +79,9 @@ internal fun TrendsUi(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(scrollState)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(scrollState),
+            .navigationBarsPadding(),
     ) {
         TabHeader(title = stringResource(R.string.trends)) {
             // Its icon is drawn on 24 dp, the reorder buttons' on 32: in more room, as big a circle.

@@ -8,12 +8,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * [content] in a window whose navigation bar is [height] tall, as one of three buttons is on a phone.
+ * [content] in a window with a navigation bar of [height] and an optional [statusBar] height.
  * The screenshot tests' window has no insets (PaparazziScreenshotTest), so what keeps clear of the
  * bar, as a dialog's row of buttons does, is drawn under the bar the test draws; here it's drawn
  * where a phone would show it.
@@ -27,15 +28,18 @@ import androidx.core.view.WindowInsetsCompat
  * phone, rather than a frame later, which the picture may not wait for when no test ran before it.
  */
 @Composable
-fun WithNavigationBar(height: Dp, content: @Composable () -> Unit) {
+fun WithNavigationBar(height: Dp, statusBar: Dp = 0.dp, content: @Composable () -> Unit) {
     // Read before the insets are sent, so Compose listens to its view by then.
     val navigationBars = WindowInsets.navigationBars
     val view = LocalView.current
+    val top = with(LocalDensity.current) { statusBar.roundToPx() }
     val bottom = with(LocalDensity.current) { height.roundToPx() }
-    DisposableEffect(view, bottom, navigationBars) {
+    DisposableEffect(view, top, bottom, navigationBars) {
         val parent = view.parent as View
         ViewCompat.setOnApplyWindowInsetsListener(parent) { _, insets ->
             WindowInsetsCompat.Builder(insets)
+                .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, top, 0, 0))
+                .setVisible(WindowInsetsCompat.Type.statusBars(), top > 0)
                 .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, bottom))
                 .setVisible(WindowInsetsCompat.Type.navigationBars(), true)
                 .build()

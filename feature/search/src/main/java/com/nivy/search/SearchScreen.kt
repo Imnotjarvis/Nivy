@@ -3,9 +3,14 @@ package com.nivy.search
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -25,7 +30,6 @@ import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.component.transaction.transactions
-import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.screenScopedViewModel
@@ -61,7 +65,7 @@ internal fun SearchUi(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .systemBarsPadding()
+            .statusBarsPadding()
     ) {
         Spacer(Modifier.height(24.dp))
 
@@ -97,8 +101,8 @@ internal fun SearchUi(
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
+            contentPadding = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues(),
             state = listState
-
         ) {
             // Nothing until something is typed and searched for: then its results, or that none
             // were found.
@@ -129,14 +133,6 @@ internal fun SearchUi(
                     shouldShowAccountSpecificColorInTransactions = uiState.shouldShowAccountSpecificColorInTransactions,
                     compact = uiState.compactTransactions,
                 )
-            }
-
-            item {
-                // Follows the keyboard as it opens and closes.
-                val keyboardShownInsetDp = keyboardHeight()
-
-                Spacer(Modifier.height(keyboardShownInsetDp))
-                // add keyboard height margin at bototm so the list can scroll to bottom
             }
         }
     }

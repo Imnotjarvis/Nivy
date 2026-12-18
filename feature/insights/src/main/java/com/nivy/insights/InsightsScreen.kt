@@ -73,9 +73,9 @@ internal fun BoxWithConstraintsScope.InsightsPage(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(scrollState)
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .verticalScroll(scrollState),
+            .navigationBarsPadding(),
     ) {
         Spacer(Modifier.height(32.dp))
         Text(
