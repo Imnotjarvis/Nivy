@@ -4,6 +4,7 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -26,7 +27,7 @@ import java.math.BigDecimal
 /**
  * Home's header and its quick access, the whole screen with the month's cash flow, as
  * HomePaparazziTest has it: the menu open, without Insights and with it; the list at its top, the
- * menu closed; the list scrolled, the header collapsed; on a phone 360 dp wide, the menu closed and
+ * menu closed; the list scrolled, the header gone; on a phone 360 dp wide, the menu closed and
  * open; and the menu open right to left. In light, dark and light minimal colors where the colors
  * matter, otherwise light.
  */
@@ -54,7 +55,6 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
     fun `snapshot Home at the list's top, its menu closed`(@TestParameter look: Look) =
         home(look, menuOpen = false)
 
-    // As when the list has scrolled: only the line under the header comes in.
     @Test
     fun `snapshot Home with its header collapsed`() =
         home(Look.Light, menuOpen = false, atTop = false)
@@ -90,8 +90,13 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
                     // corner from the box Home draws it in.
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         HomeUi(
-                            uiState = SampleHomeState.copy(stats = CashFlow, expanded = atTop, insights = insights),
+                            uiState = if (atTop) {
+                                SampleHomeState.copy(stats = CashFlow, insights = insights)
+                            } else {
+                                ScrollableHome
+                            },
                             onEvent = {},
+                            listState = rememberLazyListState(initialFirstVisibleItemIndex = if (atTop) 0 else 1),
                         )
                     }
                 }

@@ -63,7 +63,7 @@ val ShapeBottom: Shape
 
 /**
  * For a block set [inset] close inside another one, 8 dp in like the selected half of a two-option
- * switch, or 4 dp like the + in the pill bar: corners concentric with the outer block's, the app's
+ * switch or the + in the pill bar: corners concentric with the outer block's, the app's
  * radius less the inset, never under 4 dp. Further in, like a card's chips and buttons, a block
  * keeps the app's radius: less a wider inset, its corners would come out nearly square.
  */

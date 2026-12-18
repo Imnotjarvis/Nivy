@@ -276,11 +276,11 @@ private const val BarHeight = 80
 private val Past = mapOf(BottomBarStyle.PILL to 0, BottomBarStyle.CLASSIC to 1)
 
 // The +, looked at 14 dp inside its start, clear of its sign: its start from the screen's end, the
-// pill's 56 dp one 29 dp from it, the classic bar's 64 dp one 16 dp. The bar's and the message's
+// pill's 48 dp one 33 dp from it, the classic bar's 64 dp one 16 dp. The bar's and the message's
 // fills are looked at 30 dp from the screen's start, inside the pill or the classic bar, before
 // their tabs and text, the bar's top as the first of 8 px of its fill; the screen's lower part,
 // where they are, is its last 200 dp.
-private val PlusStart = mapOf(BottomBarStyle.PILL to 29 + 56, BottomBarStyle.CLASSIC to 16 + 64)
+private val PlusStart = mapOf(BottomBarStyle.PILL to 33 + 48, BottomBarStyle.CLASSIC to 16 + 64)
 private const val PlusInset = 14
 private const val FillColumn = 30
 private const val FillRun = 8

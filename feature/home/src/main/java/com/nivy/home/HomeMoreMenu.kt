@@ -62,8 +62,8 @@ import java.util.UUID
  * reaches, a row each, in the add menu's panel, over Home, which dims. Like a dialog, it comes and
  * goes in 200 ms: the panel grows down out of the button's corner, as the add menu grows up out of
  * the +'s, and the button turns a quarter turn, as the + turns into an x. The button stays where it
- * is, over the panel, and closes the menu from where it opened it, as the dim and Back do. Nothing
- * of it moves as Home's list scrolls.
+ * is, over the panel, and closes the menu from where it opened it, as the dim and Back do.
+ * The button and panel follow the header as Home scrolls.
  *
  * The button is drawn beside Home's content, not in it, to stay over the menu: [buttonModifier] is
  * the content's own, so that the button fades and grows with it as the main screen changes tabs.

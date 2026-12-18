@@ -4,6 +4,7 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalView
@@ -26,20 +27,23 @@ import java.time.LocalDateTime
 
 /**
  * Home's header: its menu button where the tabs' headers have theirs, but at the row's start; the
- * month at the row's end, 24 dp from the screen's edge, centered on the button; and nothing in the
- * row moves as the list scrolls and the header collapses. Measured on the button's pixels, the
- * month's node as laid out, and the row's pixels.
+ * month at the row's end, 24 dp from the screen's edge, centered on the button. Both scroll away.
  */
 @OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 class HomeHeaderLayoutTest {
     private var frame: BufferedImage? = null
     private var root: RootForTest? = null
+    private var menuTop: Double? = null
     private var month: Bounds? = null
 
     @get:Rule
     val paparazzi = measuringPaparazzi { image ->
         frame = image
-        month = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true)
+        val nodes = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true)
+        menuTop = nodes
+            ?.singleOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "home_more_menu_button" }
+            ?.let { it.positionInRoot.y / PxPerDp }
+        month = nodes
             ?.singleOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == Month } == true }
             ?.let { node ->
                 Bounds(
@@ -69,7 +73,7 @@ class HomeHeaderLayoutTest {
     @Test
     fun `the month sits at the row's end, centered on the button`() {
         // when
-        val image = home(expanded = true)
+        val image = home()
 
         // then
         val chip = checkNotNull(month) { "the month" }
@@ -80,25 +84,28 @@ class HomeHeaderLayoutTest {
     }
 
     @Test
-    fun `nothing in the header's row moves as the list scrolls`() {
-        // when: at the list's top, then scrolled, the header collapsed
-        val top = home(expanded = true)
-        val scrolled = home(expanded = false)
+    fun `the menu and month follow the list together and leave the screen`() {
+        home()
+        val button = checkNotNull(menuTop)
+        val chip = checkNotNull(month).top
 
-        // then
-        val rows = (HeaderTop + ButtonSize) * PxPerDp
-        val changed = (0 until rows.toInt()).filter { y ->
-            (0 until top.width).any { x -> top.getRGB(x, y) != scrolled.getRGB(x, y) }
-        }
-        assertEquals("rows of the header that change as the list scrolls", emptyList<Int>(), changed)
+        home(offset = (12 * PxPerDp).toInt())
+        assertEquals(button - 12, checkNotNull(menuTop), Tolerance)
+        assertEquals(chip - 12, checkNotNull(month).top, Tolerance)
+
+        home(index = 1)
+        assertTrue(menuTop == null && month == null)
     }
 
-    // Home in January 2023, its list at the top while [expanded], otherwise scrolled.
-    private fun home(expanded: Boolean): BufferedImage {
+    private fun home(index: Int = 0, offset: Int = 0): BufferedImage {
         paparazzi.snapshot {
             NivyPreview(theme = Theme.LIGHT, timeProvider = Today) {
                 root = LocalView.current as RootForTest
-                HomeUi(uiState = SampleHomeState.copy(expanded = expanded), onEvent = {})
+                HomeUi(
+                    uiState = ScrollableHome,
+                    onEvent = {},
+                    listState = rememberLazyListState(index, offset),
+                )
             }
         }
         return frame!!

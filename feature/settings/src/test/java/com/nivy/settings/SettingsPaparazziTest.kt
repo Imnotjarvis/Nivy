@@ -1,6 +1,5 @@
 package com.nivy.settings
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +33,6 @@ import java.time.LocalDateTime
  * the budgets' whole pages are: the whole page is one frame as tall as it, which scaled down to fit
  * would be too small to read.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class SettingsPaparazziTest(
     @TestParameter

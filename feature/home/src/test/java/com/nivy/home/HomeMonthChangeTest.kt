@@ -291,6 +291,13 @@ private val Earlier = January.copy(
     history = history(LocalDate.of(2022, 12, 30), "Groceries", 64.2, id = 3),
 )
 
+// The same account and month, with enough rows to scroll the header off the screen.
+internal val ScrollableHome = January.copy(
+    history = (24 downTo 17).flatMap { day ->
+        history(LocalDate.of(2023, 1, day), "Coffee", 3.8, id = day.toLong())
+    }.toImmutableList(),
+)
+
 // How much of the ink counts as part of it.
 private val Partly = 0.05..0.95
 

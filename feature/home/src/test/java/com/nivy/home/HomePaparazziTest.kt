@@ -80,7 +80,6 @@ class HomePaparazziTest(
                 }
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     HomeHeader(
-                        expanded = true,
                         period = TimePeriod(month = Month.monthsList().first(), year = 2023),
                         onShowMonthModal = {},
                         onSelectNextMonth = {},

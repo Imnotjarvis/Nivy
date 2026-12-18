@@ -1,6 +1,5 @@
 package com.nivy.settings
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -25,7 +24,6 @@ import kotlin.math.abs
  * square and a long shape about the same area. Measured on the whole screen as it's drawn, with
  * each of the theme row's icons, and with the lock's delay row showing.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class SettingsIconsLayoutTest(
     @TestParameter
