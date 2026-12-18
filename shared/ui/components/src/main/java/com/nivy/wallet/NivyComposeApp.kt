@@ -26,7 +26,7 @@ import com.nivy.base.time.impl.DeviceTimeProvider
 import com.nivy.base.time.impl.StandardTimeConverter
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.utils.LocalScreenSize
-import com.nivy.design.utils.StatusBarDarkText
+import com.nivy.design.utils.WithStatusBarShade
 import com.nivy.domain.RootScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
@@ -81,12 +81,11 @@ fun NivyTheme(
             isTrueBlack = theme == Theme.AMOLED_DARK,
             dark = dark,
         ) {
-            StatusBarDarkText(darkText = !dark)
             WrapWithSurface(includeSurface = includeSurface) {
                 BoxWithConstraints(modifier = modifier.fillMaxSize()) {
                     val screenSize = IntSize(constraints.maxWidth, constraints.maxHeight)
                     CompositionLocalProvider(LocalScreenSize provides screenSize) {
-                        content()
+                        WithStatusBarShade(darkText = !dark) { content() }
                     }
                 }
             }
