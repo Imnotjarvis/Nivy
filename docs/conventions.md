@@ -154,7 +154,7 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
   Away from this month, an outlined "This month" right under the bar goes back to it, opening and
   closing in place; a period has no ×, which reads as "close". The bar scrolls with its page.
-  Home's month chip, in its still header, is the one exception. The bar alone names the period:
+  Home uses a month chip instead, which also scrolls with the page. The bar alone names the period:
   nothing under the page's title repeats it, and a month that starts on another day than the 1st
   is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
@@ -311,8 +311,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   much more of its color as it needs, and a color itself too near the page goes on toward the
   page's text color.
 - **Home's header:** the menu button, three lines, at the start and the month at the end, each 24 dp
-  from the screen's edge, on the row the tabs' headers have their buttons on. Nothing in it moves
-  as the list scrolls; only the line under it comes in. The button opens quick access in the add
+  from the screen's edge, on the row the tabs' headers have their buttons on. Both scroll away
+  with the list and return at the top. The button opens quick access in the add
   menu's panel (`MenuPanel`), grown down out of the button's corner: its start the button's, its
   top 8 dp under it, as wide as its widest row but stopping 24 dp from the end edge, and 16 dp above
   the navigation bar, past which its rows scroll. As the + turns into an x, the button turns a

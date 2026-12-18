@@ -11,23 +11,23 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.data.model.Transaction
@@ -79,6 +79,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
     uiState: HomeState,
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberScrollPositionListState(key = "home_lazy_column"),
 ) {
     val mainScreenState = LocalMainScreenState.current
 
@@ -107,92 +108,88 @@ internal fun BoxWithConstraintsScope.HomeUi(
     )
     val shown = month.shown
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-    ) {
-        val listState = rememberScrollPositionListState(key = "home_lazy_column")
+    // A new list for each month shown: a list's first rows don't fade in one by one, so a month
+    // the fade through brings comes with its rows as visible as its totals, and rows added in it
+    // later fade in.
+    key(shown.contentPeriod) {
+        HomeLazyColumn(
+            modifier = modifier.nestedScroll(pullToSearch),
+            itemModifier = month.modifier,
+            hideBalance = shown.hideBalance,
+            hideIncome = shown.hideIncome,
+            header = {
+                HomeHeader(
+                    period = uiState.period,
 
-        HomeHeader(
-            expanded = uiState.expanded,
-            period = uiState.period,
-
-            onShowMonthModal = {
-                choosePeriodModal = ChoosePeriodModalData(
-                    period = uiState.period
+                    onShowMonthModal = {
+                        choosePeriodModal = ChoosePeriodModalData(
+                            period = uiState.period
+                        )
+                    },
+                    onSelectNextMonth = {
+                        onEvent(HomeEvent.SelectNextMonth)
+                    },
+                    onSelectPreviousMonth = {
+                        onEvent(HomeEvent.SelectPreviousMonth)
+                    },
+                    onSelectPeriod = { onEvent(HomeEvent.SetPeriod(it)) },
                 )
-            },
-            onSelectNextMonth = {
-                onEvent(HomeEvent.SelectNextMonth)
-            },
-            onSelectPreviousMonth = {
-                onEvent(HomeEvent.SelectPreviousMonth)
-            },
-            onSelectPeriod = { onEvent(HomeEvent.SetPeriod(it)) },
-        )
 
-        HomeSearchBar(pull = pullToSearch) {
-            nav.navigateTo(SearchScreen)
-        }
-
-        // A new list for each month shown: a list's first rows don't fade in one by one, so a month
-        // the fade through brings comes with its rows as visible as its totals, and rows added in it
-        // later fade in.
-        key(shown.contentPeriod) {
-            HomeLazyColumn(
-                modifier = month.modifier.nestedScroll(pullToSearch),
-                hideBalance = shown.hideBalance,
-                hideIncome = shown.hideIncome,
-                onSetExpand = {
-                    onEvent(HomeEvent.SetExpanded(it))
-                },
-                balance = shown.balance,
-                onBalanceClick = {
-                    onEvent(HomeEvent.BalanceClick)
-                },
-                onHiddenBalanceClick = {
-                    onEvent(HomeEvent.HiddenBalanceClick)
-                },
-                onHiddenIncomeClick = {
-                    onEvent(HomeEvent.HiddenIncomeClick)
-                },
-
-                listState = listState,
-
-                baseData = shown.baseData,
-
-                upcoming = shown.upcoming,
-                overdue = shown.overdue,
-
-                stats = shown.stats,
-                statsLoaded = shown.statsLoaded,
-                balanceLoaded = shown.balanceLoaded,
-                history = shown.history,
-                historyLoaded = shown.historyLoaded,
-
-                customerJourneyCards = shown.customerJourneyCards,
-                shouldShowAccountSpecificColorInTransactions = shown.shouldShowAccountSpecificColorInTransactions,
-                compactTransactions = shown.compactTransactions,
-
-                onPayOrGet = { onEvent(HomeEvent.PayOrGetPlanned(it)) },
-                onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
-                onSkipTransaction = { onEvent(HomeEvent.SkipPlanned(it)) },
-                setUpcomingExpanded = { onEvent(HomeEvent.SetUpcomingExpanded(it)) },
-                setOverdueExpanded = { onEvent(HomeEvent.SetOverdueExpanded(it)) },
-                onSkipAllTransactions = {
-                    skipAllModalVisible = true
+                HomeSearchBar(pull = pullToSearch) {
+                    nav.navigateTo(SearchScreen)
                 }
-            )
-        }
+            },
+            balance = shown.balance,
+            onBalanceClick = {
+                onEvent(HomeEvent.BalanceClick)
+            },
+            onHiddenBalanceClick = {
+                onEvent(HomeEvent.HiddenBalanceClick)
+            },
+            onHiddenIncomeClick = {
+                onEvent(HomeEvent.HiddenIncomeClick)
+            },
+
+            listState = listState,
+
+            baseData = shown.baseData,
+
+            upcoming = shown.upcoming,
+            overdue = shown.overdue,
+
+            stats = shown.stats,
+            statsLoaded = shown.statsLoaded,
+            balanceLoaded = shown.balanceLoaded,
+            history = shown.history,
+            historyLoaded = shown.historyLoaded,
+
+            customerJourneyCards = shown.customerJourneyCards,
+            shouldShowAccountSpecificColorInTransactions = shown.shouldShowAccountSpecificColorInTransactions,
+            compactTransactions = shown.compactTransactions,
+
+            onPayOrGet = { onEvent(HomeEvent.PayOrGetPlanned(it)) },
+            onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
+            onSkipTransaction = { onEvent(HomeEvent.SkipPlanned(it)) },
+            setUpcomingExpanded = { onEvent(HomeEvent.SetUpcomingExpanded(it)) },
+            setOverdueExpanded = { onEvent(HomeEvent.SetOverdueExpanded(it)) },
+            onSkipAllTransactions = {
+                skipAllModalVisible = true
+            }
+        )
     }
 
-    MoreMenu(
-        expanded = moreMenuExpanded,
-        setExpanded = setMoreMenuExpanded,
-        buttonModifier = modifier,
-        insights = uiState.insights,
-    )
+    // Quick access draws above the list, but its button and panel follow the first row.
+    val headerVisible by remember(listState) { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
+    if (headerVisible) {
+        val followHeader = Modifier.offset { IntOffset(0, -listState.firstVisibleItemScrollOffset) }
+        MoreMenu(
+            expanded = moreMenuExpanded,
+            setExpanded = setMoreMenuExpanded,
+            modifier = followHeader,
+            buttonModifier = modifier.then(followHeader),
+            insights = uiState.insights,
+        )
+    }
 
     ChoosePeriodModal(
         modal = choosePeriodModal,
@@ -221,7 +218,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
 private fun HomeLazyColumn(
     hideBalance: Boolean,
     hideIncome: Boolean,
-    onSetExpand: (Boolean) -> Unit,
+    header: @Composable () -> Unit,
     listState: LazyListState,
 
     baseData: AppBaseData,
@@ -250,21 +247,9 @@ private fun HomeLazyColumn(
     onSkipTransaction: (Transaction) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     modifier: Modifier = Modifier,
+    itemModifier: Modifier = Modifier,
     compactTransactions: Boolean = false,
 ) {
-    val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                onSetExpand(listState.firstVisibleItemScrollOffset == 0)
-                return super.onPostScroll(consumed, available, source)
-            }
-        }
-    }
-
     val emptyStateTitle = stringResource(R.string.no_transactions)
     // One step: the month is in the header already.
     val emptyStateText = stringResource(R.string.no_transactions_description)
@@ -272,13 +257,16 @@ private fun HomeLazyColumn(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(nestedScrollConnection)
             .testTag("home_lazy_column"),
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
         state = listState
     ) {
         item {
+            Column(Modifier.statusBarsPadding()) { header() }
+        }
+        item {
             CashFlowInfo(
+                modifier = itemModifier,
                 currency = baseData.baseCurrency,
                 balance = balance.toDouble(),
 
@@ -298,11 +286,12 @@ private fun HomeLazyColumn(
         item {
             Spacer(Modifier.height(16.dp))
 
-            TransactionsDividerLine()
+            TransactionsDividerLine(modifier = itemModifier)
         }
 
         item {
             CustomerJourney(
+                modifier = itemModifier,
                 customerJourneyCards = customerJourneyCards,
                 onDismiss = onDismiss
             )
@@ -312,6 +301,7 @@ private fun HomeLazyColumn(
         // they are; then they fade in.
         if (historyLoaded) {
             transactions(
+                itemModifier = itemModifier,
                 baseData = baseData,
                 upcoming = upcoming,
                 setUpcomingExpanded = setUpcomingExpanded,
@@ -387,6 +377,5 @@ internal val SampleHomeState = HomeState(
     contentPeriod = TimePeriod(month = Month.monthsList().first(), year = 2023),
     hideBalance = false,
     hideIncome = false,
-    expanded = false,
     shouldShowAccountSpecificColorInTransactions = false
 )

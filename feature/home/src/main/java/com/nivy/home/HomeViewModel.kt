@@ -137,7 +137,6 @@ class HomeViewModel @Inject constructor(
     mutableStateOf<ImmutableList<CustomerJourneyCardModel>>(persistentListOf())
     private var hideBalance by mutableStateOf(false)
     private var hideIncome by mutableStateOf(false)
-    private var expanded by mutableStateOf(true)
 
     @Composable
     override fun uiState(): HomeState {
@@ -167,7 +166,6 @@ class HomeViewModel @Inject constructor(
             overdue = overdue,
             customerJourneyCards = customerJourneyCards,
             hideBalance = hideBalance,
-            expanded = expanded,
             hideIncome = hideIncome,
             shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
@@ -195,7 +193,6 @@ class HomeViewModel @Inject constructor(
                 is HomeEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
                 is HomeEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
                 is HomeEvent.DismissCustomerJourneyCard -> dismissCustomerJourneyCard(event.card)
-                is HomeEvent.SetExpanded -> setExpanded(event.expanded)
             }
         }
     }
@@ -408,10 +405,5 @@ class HomeViewModel @Inject constructor(
     private suspend fun setPeriod(period: TimePeriod) {
         periodState.select(period)
         reload(period)
-    }
-
-    @JvmName("setExpandedMethod")
-    private fun setExpanded(expanded: Boolean) {
-        this.expanded = expanded
     }
 }

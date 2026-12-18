@@ -35,7 +35,6 @@ data class HomeState(
     val customerJourneyCards: ImmutableList<CustomerJourneyCardModel>,
     val hideBalance: Boolean,
     val hideIncome: Boolean,
-    val expanded: Boolean,
     val shouldShowAccountSpecificColorInTransactions: Boolean,
     val compactTransactions: Boolean = false,
     // Whether quick access has Insights: once an OpenRouter key has been added.
