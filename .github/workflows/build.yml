@@ -132,6 +132,9 @@ jobs:
       - name: Offline guard
         run: scripts/verifyOffline.sh
 
+      - name: Check that a missing emulator cannot stall crash log collection
+        run: scripts/testCheckInstrumentedTestsRan.sh
+
       # The configuration cache isn't kept between CI runs, so skipping it here costs nothing.
       - name: Detekt and module dependency rules
         run: ./gradlew :detekt :assertModuleGraph --continue --no-configuration-cache
@@ -525,6 +528,7 @@ jobs:
       # screen: the default AVD's, 320 by 640 dp, is smaller than any phone, and onboarding's
       # buttons were below its fold.
       - name: Smoke test and instrumented tests on an emulator
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ env.EMULATOR_API }}
@@ -536,7 +540,7 @@ jobs:
           disable-animations: true
           # The instrumented tests run even when the smoke test fails, whose result comes last.
           script: |
-            scripts/smokeTestApks.sh apks/app-debug.apk apks/app-demo.apk; echo $? > build/smoke-exit-code
+            timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk apks/app-demo.apk; echo $? > build/smoke-exit-code
             ./gradlew :shared:data:core:connectedDebugAndroidTest :shared:domain:connectedDebugAndroidTest --continue; echo $? > build/device-tests-exit-code
             scripts/checkInstrumentedTestsRan.sh shared/data/core shared/domain
             exit "$(( $(cat build/smoke-exit-code) | $(cat build/device-tests-exit-code) ))"

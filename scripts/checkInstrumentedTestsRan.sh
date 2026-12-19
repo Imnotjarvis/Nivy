@@ -42,7 +42,11 @@ done
 
 if [ "$fail" -ne 0 ] && command -v adb >/dev/null; then
     echo "Crash log:"
-    adb logcat -d -b crash | tail -80
+    # Even -d waits for a missing emulator. Keep the test failure and let CI upload its evidence.
+    timeout -k 2s 5s adb logcat -d -b crash | tail -80
+    if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+        echo "::warning::Could not read the crash log. Check the emulator connection."
+    fi
 fi
 
 exit $fail

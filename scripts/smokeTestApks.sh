@@ -20,6 +20,11 @@ OUT="build/smoke"
 mkdir -p "$OUT"
 fail=0
 
+# Keep warnings and crashes up to a disconnect, when logcat can no longer read the device.
+adb logcat -v threadtime '*:W' > "$OUT/logcat.txt" 2>&1 &
+logcat_pid=$!
+trap 'kill "$logcat_pid" 2>/dev/null || true' EXIT
+
 # Fails the APK if something landed in the crash log or, except after back (which may leave
 # the app), its process is gone.
 check() {
@@ -122,6 +127,10 @@ adb shell settings put global hide_error_dialogs 1
 echo "error dialogs hidden: $(adb shell settings get global hide_error_dialogs | tr -d '\r')"
 
 for apk in "$@"; do
+    if ! timeout 5s adb get-state | grep -qx device; then
+        echo "::error::Emulator unavailable before installing $apk"
+        exit 1
+    fi
     name=$(basename "$apk" .apk)
     echo "== $name"
     adb uninstall "$PACKAGE" >/dev/null 2>&1 || true
