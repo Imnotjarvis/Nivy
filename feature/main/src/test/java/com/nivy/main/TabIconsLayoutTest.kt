@@ -83,10 +83,10 @@ private class Icon(val width: Double, val height: Double, val outline: Double) {
 // ink, pixels far from the fill behind the tabs, joined where they're closer than an icon's gaps.
 private fun BufferedImage.icons(style: BottomBarStyle): List<Icon> {
     val pill = style == BottomBarStyle.PILL
-    val middle = height - px(if (pill) 28 else 40)
+    val middle = height - px(if (pill) 34 else 40)
     val ys = middle - px(HalfBand) until middle + px(HalfBand)
     val xs = if (pill) {
-        px(PhonePillMargin.toInt() + 10) until width - px(PhonePillMargin.toInt() + 60)
+        px(PhonePillMargin.toInt() + 10) until width - px(PhonePillMargin.toInt() + 62)
     } else {
         px(30) until width - px(96)
     }

@@ -39,7 +39,7 @@ import java.util.UUID
 /**
  * The main screen's bar, docked along the bottom: the tabs' icons alone, the selected one in its
  * palette color and nothing else marking it, the + in the accent at the bar's end. Pill-shaped, the
- * tabs and the + nested in one centered 268 dp pill; classic, from edge to edge under
+ * tabs and the + nested in one centered 282 dp pill; classic, from edge to edge under
  * a line, the icons mirroring the +. The pill-shaped bar over a list of cards: they show around the
  * pill, which stands apart from them. The add menu open on each, over the dim, its end on the
  * bar's, its quick adds under their heading, the heading's Edit 48 dp tall: the row right under it

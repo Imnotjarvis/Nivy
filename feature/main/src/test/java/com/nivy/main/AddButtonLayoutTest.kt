@@ -34,8 +34,8 @@ import java.awt.image.BufferedImage
 import kotlin.math.sqrt
 
 /**
- * The pill's 44 dp + sits 6 dp inside its top, bottom and end. Its corners follow the pill's,
- * less the inset, down to 4 dp. Its 60 by 56 dp slot takes taps. On the classic bar the + is
+ * The pill's 46 dp + sits 6.5 dp inside its top, bottom and end. Its corners follow the pill's,
+ * less the inset, down to 4 dp. Its 62 by 59 dp slot takes taps. On the classic bar the + is
  * 64 dp, 16 dp from the screen's end and 8 dp from its bottom, with the settings' corner radius.
  * Both stay in place as the add menu opens, over the dim, only turning into an x. Measured on
  * the dark theme, where
@@ -51,8 +51,8 @@ class AddButtonLayoutTest {
      */
     enum class Radius(val setting: Dp, val pill: Dp, val classic: Dp) {
         Small(8.dp, 4.dp, 8.dp),
-        Phone(16.dp, 10.dp, 16.dp),
-        Round(32.dp, 22.dp, 32.dp),
+        Phone(16.dp, 9.5.dp, 16.dp),
+        Round(32.dp, 23.dp, 32.dp),
     }
 
     private var root: RootForTest? = null
@@ -92,7 +92,7 @@ class AddButtonLayoutTest {
         val plus = plusOf(style)
         assertPx("$style: the +'s height (px)", plus.size, closed.size)
         assertPx("$style: its width (px)", plus.size, closed.width())
-        assertPx("$style: its room to the bottom (px)", plus.bottom, closed.bottomRoom())
+        assertEquals("$style: bottom (px)", plus.bottom * PxPerDp, closed.bottomRoom().toDouble(), Edge)
         assertEquals("$style: its room to the end (px)", plus.end * PxPerDp, closed.endRoom().toDouble(), Edge)
         assertEquals("$style: rows of the button", closed.size, open.size)
         closed.zip(open).forEachIndexed { row, (before, after) ->
@@ -104,7 +104,7 @@ class AddButtonLayoutTest {
     }
 
     @Test
-    fun `the +'s corners are the settings' radius, less the 6 dp it's nested in the pill`(
+    fun `the +'s corners are the settings' radius, less the inset in the pill`(
         @TestParameter style: BottomBarStyle,
         @TestParameter radius: Radius,
     ) {
@@ -210,20 +210,20 @@ class AddButtonLayoutTest {
     }
 
     // The + in a style, in dp: its size, and its room to the screen's end and bottom.
-    private class Plus(val size: Int, val end: Double, val bottom: Int)
+    private class Plus(val size: Int, val end: Double, val bottom: Double)
 
     private fun plusOf(style: BottomBarStyle) = when (style) {
-        BottomBarStyle.PILL -> Plus(size = 44, end = PhonePillMargin + 6, bottom = 6)
-        BottomBarStyle.CLASSIC -> Plus(size = 64, end = 16.0, bottom = 8)
+        BottomBarStyle.PILL -> Plus(size = 46, end = PhonePillMargin + 6.5, bottom = 10.5)
+        BottomBarStyle.CLASSIC -> Plus(size = 64, end = 16.0, bottom = 8.0)
     }
 
     // The +'s slot in a style, in dp: its size, and its room to the screen's end and bottom.
     private class Slot(val width: Double, val height: Double, val end: Double, val bottom: Double)
 
-    // On the pill, the 10 dp gap after the tabs, the button and the 6 dp to the pill's end, as tall
+    // On the pill, the 9.5 dp gap after the tabs, the button and the 6.5 dp to the pill's end, as tall
     // as the pill; on the classic bar, the button alone.
     private fun slotOf(style: BottomBarStyle) = when (style) {
-        BottomBarStyle.PILL -> Slot(width = 60.0, height = 56.0, end = PhonePillMargin, bottom = 0.0)
+        BottomBarStyle.PILL -> Slot(width = 62.0, height = 59.0, end = PhonePillMargin, bottom = 4.0)
         BottomBarStyle.CLASSIC -> Slot(width = 64.0, height = 64.0, end = 16.0, bottom = 8.0)
     }
 }

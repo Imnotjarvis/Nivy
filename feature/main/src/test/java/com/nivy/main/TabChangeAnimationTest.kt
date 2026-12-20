@@ -250,13 +250,13 @@ private val Partly = 0.05..0.95
 private const val PopFrames = 20
 private const val MinPop = 1.1
 
-// The 56 dp pill sits just above navigation, its 52 dp tabs followed by a 60 dp slot.
-private const val PillTop = 56.0
-private const val PillBottom = 0.0
-private const val TabWidth = 52.0
-private const val PlusEnd = PhonePillMargin + 6
-private const val PlusBottom = 6.0
-private const val PlusSize = 44.0
+// The 59 dp pill sits 4 dp above navigation, its 55 dp tabs followed by a 62 dp slot.
+private const val PillTop = 63.0
+private const val PillBottom = 4.0
+private const val TabWidth = 55.0
+private const val PlusEnd = PhonePillMargin + 6.5
+private const val PlusBottom = 10.5
+private const val PlusSize = 46.0
 private const val PlusInset = 14.0
 
 // Home's menu button: 48 dp, in the header's row 20 dp from the top, 24 dp from the screen's start.

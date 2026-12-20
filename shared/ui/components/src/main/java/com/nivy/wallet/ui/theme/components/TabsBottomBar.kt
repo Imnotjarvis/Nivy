@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -70,28 +71,29 @@ import com.nivy.wallet.data.model.MainTab
 // Both styles keep the same room above the system navigation bar.
 internal val BarHeight = 80.dp
 internal val FabSize = 64.dp
-private val PillHeight = 56.dp
+private val PillHeight = 59.dp
+private val PillBottom = 4.dp
 private val BottomBarStyle.addBottomMargin: Dp
-    get() = if (this == BottomBarStyle.PILL) 0.dp else (BarHeight - FabSize) / 2
+    get() = if (this == BottomBarStyle.PILL) PillBottom else (BarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
 
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
 // one white.
 internal val ClassicHairline = 1.dp
 
-// Four 52 dp tabs and the +. In split screen the tabs share the space left after the +.
-private val PillWidth = 268.dp
+// Four 55 dp tabs and the +. In split screen the tabs share the space left after the +.
+private val PillWidth = 282.dp
 private val PillMinSideMargin = 8.dp
 
-// The + nested in the pill's end: a button 6 dp in from the pill's top, bottom and end, its corners
+// The + nested in the pill's end: a button 6.5 dp in from the pill's top, bottom and end, its corners
 // the radius less that, concentric with the pill's, a gap after the tabs. The gap, the button and
 // its margin are its slot, which takes its taps.
-private val PillFabInset = 6.dp
+private val PillFabInset = 6.5.dp
 private val PillFabSize = PillHeight - PillFabInset * 2
-private val PillFabGap = 10.dp
+private val PillFabGap = 9.5.dp
 internal val PillFabSlot = PillFabGap + PillFabSize + PillFabInset
 
-// The + glyph's box in either button: 12 dp inside the classic one, 2 dp inside the pill's.
+// The + glyph's box in either button: 12 dp inside the classic one, 3 dp inside the pill's.
 private val FabIconSize = 40.dp
 
 // The screen's blocks' margin from its edges, which the message keeps.
@@ -109,7 +111,7 @@ internal fun pillSideMargin(width: Dp): Dp = ((width - PillWidth) / 2).coerceAtL
 /**
  * The bar along the bottom edge, above the phone's navigation bar, in the style chosen in the
  * settings ([AppBottomBar]). Pill: one pill floating over the page, which fades behind it as it
- * scrolls, centered, [pillSideMargin] from each side of the screen and flush with the navigation bar. Its
+ * scrolls, centered, [pillSideMargin] from each side of the screen and 4 dp above navigation. Its
  * [tabs] share its width before its end, where [BottomBarFab] nests the + button. Classic: docked,
  * as wide as the screen and on down under the navigation bar, under a hairline, its tabs spaced
  * across its row to mirror the + ([ClassicIconTabs]). Taps on the pill or the classic bar don't
@@ -137,7 +139,7 @@ fun BoxWithConstraintsScope.TabsBottomBar(
             .fillMaxWidth()
             .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
             .thenIf(style == BottomBarStyle.PILL) {
-                // Mirror the status bar shade, sliding with the pill over the navigation inset.
+                // Mirror the status bar shade over the navigation inset.
                 background(
                     Brush.verticalGradient(
                         0f to background.copy(alpha = 0f),
@@ -174,7 +176,7 @@ internal fun TabsBottomBarLayout(
         BottomBarStyle.PILL ->
             Modifier
                 .padding(horizontal = pillMargin)
-                .padding(top = BarHeight - PillHeight)
+                .padding(top = BarHeight - PillHeight - PillBottom, bottom = PillBottom)
                 .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
                 .border(FloatingBlockEdge, edge, MaterialTheme.shapes.medium)
                 .then(pillModifier)
@@ -259,7 +261,19 @@ fun RowScope.BottomBarTab(
     val interaction = if (onClick == null) {
         Modifier
     } else {
-        Modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick).testTag(name.lowercase())
+        // Center the press on the icon without cutting into the tab's tap area.
+        val indication = if (AppBottomBar.style == BottomBarStyle.PILL) {
+            ripple(bounded = false, radius = 22.dp)
+        } else {
+            LocalIndication.current
+        }
+        Modifier.selectable(
+            selected = selected,
+            interactionSource = null,
+            indication = indication,
+            role = Role.Tab,
+            onClick = onClick,
+        ).testTag(name.lowercase())
     }
     Box(
         modifier = modifier
@@ -305,7 +319,7 @@ private const val PopDamping = 0.5f
 
 /**
  * The + button at the end of [TabsBottomBar], which TalkBack reads as [contentDescription]. On the
- * pill, it's nested in the pill's end: a 44 dp button, 6 dp in from the pill's top, bottom and end,
+ * pill, it's nested in the pill's end: a 46 dp button, 6.5 dp in from the pill's top, bottom and end,
  * its corners following the pill's with the same inset, down to 4 dp. A tap anywhere
  * in its slot, from the tabs to the pill's end, takes it, and the button alone shows it. On the
  * classic bar, it's a 64 dp button with the blocks' corners, 16 dp from the screen's end. It stays
@@ -354,7 +368,7 @@ private fun BottomBarStyle.addEndMargin(pillMargin: Dp): Dp = when (this) {
 }
 
 // The + as the bar draws it in [style], [modifier] its slot's, which the caller places at the bar's
-// end: on the pill, 60 by 56 dp, the button 6 dp inside its top, bottom and end; on the classic bar,
+// end: on the pill, 62 by 59 dp, the button 6.5 dp inside its top, bottom and end; on the classic bar,
 // the button alone. The + is readable on [backgroundColor], turned by [iconRotation]. With
 // [interactions], the button shows a press on its slot; without, as in a sample of the bar, it's a
 // picture.
