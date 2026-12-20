@@ -40,16 +40,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -68,34 +67,31 @@ import com.nivy.wallet.data.model.MainTab
 // The main screen's bottom bar, its tabs and its + button. The menu the + opens over it is in
 // BottomBarMenu.kt.
 
-// The pill and the classic bar's + are both 64 dp tall. The pill sits lower in the bar.
+// Both styles keep the same room above the system navigation bar.
 internal val BarHeight = 80.dp
 internal val FabSize = 64.dp
-private val PillBottom = 0.dp
+private val PillHeight = 56.dp
 private val BottomBarStyle.addBottomMargin: Dp
-    get() = if (this == BottomBarStyle.PILL) PillBottom else (BarHeight - FabSize) / 2
+    get() = if (this == BottomBarStyle.PILL) 0.dp else (BarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
 
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
 // one white.
 internal val ClassicHairline = 1.dp
 
-// The pill's margin from each side of the screen. It's off the 4 dp grid on purpose: the pill is
-// centered and narrower than the panels, which keep 16 dp. In a window too narrow for it, it gives
-// way, so the main screen's tabs keep 48 dp, down to a floor ([pillSideMargin]).
-internal val PillSideMargin = 25.dp
+// Four 52 dp tabs and the +. In split screen the tabs share the space left after the +.
+private val PillWidth = 268.dp
 private val PillMinSideMargin = 8.dp
-private val PillMinTabWidth = 48.dp
 
-// The + nested in the pill's end: a button 8 dp in from the pill's top, bottom and end, its corners
+// The + nested in the pill's end: a button 6 dp in from the pill's top, bottom and end, its corners
 // the radius less that, concentric with the pill's, a gap after the tabs. The gap, the button and
 // its margin are its slot, which takes its taps.
-private val PillFabInset = 8.dp
-private val PillFabSize = FabSize - PillFabInset * 2
-private val PillFabGap = 12.dp
+private val PillFabInset = 6.dp
+private val PillFabSize = PillHeight - PillFabInset * 2
+private val PillFabGap = 10.dp
 internal val PillFabSlot = PillFabGap + PillFabSize + PillFabInset
 
-// The + glyph's box in either button: 12 dp inside the classic one, 4 dp inside the pill's.
+// The + glyph's box in either button: 12 dp inside the classic one, 2 dp inside the pill's.
 private val FabIconSize = 40.dp
 
 // The screen's blocks' margin from its edges, which the message keeps.
@@ -107,20 +103,12 @@ private const val FabZIndex = 200f
 // Above what the screen puts over its content, like a dim, and under the + button.
 internal const val MenuZIndex = 150f
 
-/**
- * The pill's margin from each side of a window [width] wide: 25 dp, or, in a window too narrow for
- * the main screen's four tabs to keep 48 dp beside the +'s slot at that, as split screen can make
- * it, as much as leaves them 48 dp, the two sides alike, but never under 8 dp. The pill, its + and
- * the add menu keep it.
- */
-internal fun pillSideMargin(width: Dp): Dp {
-    val tabsAndPlus = PillMinTabWidth * MainTab.entries.size + PillFabSlot
-    return ((width - tabsAndPlus) / 2).coerceIn(PillMinSideMargin, PillSideMargin)
-}
+// The pill, the + and the add menu share the same end edge.
+internal fun pillSideMargin(width: Dp): Dp = ((width - PillWidth) / 2).coerceAtLeast(PillMinSideMargin)
 
 /**
  * The bar along the bottom edge, above the phone's navigation bar, in the style chosen in the
- * settings ([AppBottomBar]). Pill: one pill floating over the page, which shows around it as it
+ * settings ([AppBottomBar]). Pill: one pill floating over the page, which fades behind it as it
  * scrolls, centered, [pillSideMargin] from each side of the screen and flush with the navigation bar. Its
  * [tabs] share its width before its end, where [BottomBarFab] nests the + button. Classic: docked,
  * as wide as the screen and on down under the navigation bar, under a hairline, its tabs spaced
@@ -148,6 +136,17 @@ fun BoxWithConstraintsScope.TabsBottomBar(
             .slideOff(hidingDistance(), hiddenFraction)
             .fillMaxWidth()
             .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
+            .thenIf(style == BottomBarStyle.PILL) {
+                // Mirror the status bar shade, sliding with the pill over the navigation inset.
+                background(
+                    Brush.verticalGradient(
+                        0f to background.copy(alpha = 0f),
+                        0.2f to background.copy(alpha = 0.14f),
+                        0.5f to background.copy(alpha = 0.64f),
+                        1f to background.copy(alpha = 0.76f),
+                    ),
+                )
+            }
             .navigationBarsPadding(),
         style = style,
         pillMargin = pillSideMargin(maxWidth),
@@ -175,8 +174,9 @@ internal fun TabsBottomBarLayout(
         BottomBarStyle.PILL ->
             Modifier
                 .padding(horizontal = pillMargin)
-                .padding(top = BarHeight - FabSize - PillBottom, bottom = PillBottom)
-                .floatingBlock(MaterialTheme.colorScheme.surface, edge, MaterialTheme.shapes.medium)
+                .padding(top = BarHeight - PillHeight)
+                .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
+                .border(FloatingBlockEdge, edge, MaterialTheme.shapes.medium)
                 .then(pillModifier)
                 .padding(end = PillFabSlot)
 
@@ -197,13 +197,6 @@ internal fun TabsBottomBarLayout(
         )
     }
 }
-
-// A block floating over the page, as the pill is: [fill] inside an [edge] a step from it, as the
-// cards' outline is, in [shape], with the message's shadow.
-private fun Modifier.floatingBlock(fill: Color, edge: Color, shape: Shape) =
-    shadow(MessageElevation, shape)
-        .background(fill, shape)
-        .border(FloatingBlockEdge, edge, shape)
 
 // The floating block's edge, a line around its fill: the pill's and the menus' panels'.
 internal val FloatingBlockEdge = 1.dp
@@ -312,7 +305,7 @@ private const val PopDamping = 0.5f
 
 /**
  * The + button at the end of [TabsBottomBar], which TalkBack reads as [contentDescription]. On the
- * pill, it's nested in the pill's end: a 48 dp button, 8 dp in from the pill's top, bottom and end,
+ * pill, it's nested in the pill's end: a 44 dp button, 6 dp in from the pill's top, bottom and end,
  * its corners following the pill's with the same inset, down to 4 dp. A tap anywhere
  * in its slot, from the tabs to the pill's end, takes it, and the button alone shows it. On the
  * classic bar, it's a 64 dp button with the blocks' corners, 16 dp from the screen's end. It stays
@@ -361,7 +354,7 @@ private fun BottomBarStyle.addEndMargin(pillMargin: Dp): Dp = when (this) {
 }
 
 // The + as the bar draws it in [style], [modifier] its slot's, which the caller places at the bar's
-// end: on the pill, 68 by 64 dp, the button 8 dp inside its top, bottom and end; on the classic bar,
+// end: on the pill, 60 by 56 dp, the button 6 dp inside its top, bottom and end; on the classic bar,
 // the button alone. The + is readable on [backgroundColor], turned by [iconRotation]. With
 // [interactions], the button shows a press on its slot; without, as in a sample of the bar, it's a
 // picture.
@@ -378,7 +371,7 @@ private fun AddButton(
     val shape = if (pill) nestedShape(PillFabInset) else MaterialTheme.shapes.medium
     val indication = LocalIndication.current
     Box(
-        modifier = modifier.size(width = if (pill) PillFabSlot else FabSize, height = FabSize),
+        modifier = if (pill) modifier.size(PillFabSlot, PillHeight) else modifier.size(FabSize),
         contentAlignment = Alignment.CenterEnd,
     ) {
         Box(

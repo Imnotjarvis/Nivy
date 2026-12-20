@@ -3,12 +3,16 @@ package com.nivy.main
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.data.model.QuickAdd
+import com.nivy.ui.testing.PxPerDp
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.ui.theme.components.BottomBarScroll
 import com.nivy.wallet.ui.theme.components.rememberBottomBarScroll
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+
+// Side margin of the centered 268 dp pill on Paparazzi's Pixel 6 Pro, in dp.
+internal const val PhonePillMargin = (1440 / PxPerDp - 268) / 2
 
 /**
  * The main screen's bar on [tab], its add menu open when [expanded], hidden as [scroll] has it:

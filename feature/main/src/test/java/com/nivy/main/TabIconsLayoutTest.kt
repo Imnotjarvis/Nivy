@@ -82,9 +82,14 @@ private class Icon(val width: Double, val height: Double, val outline: Double) {
 // and of the pill's corners, from the start of the tabs to before the +, the runs of columns with
 // ink, pixels far from the fill behind the tabs, joined where they're closer than an icon's gaps.
 private fun BufferedImage.icons(style: BottomBarStyle): List<Icon> {
-    val middle = height - px(if (style == BottomBarStyle.PILL) 32 else 40)
+    val pill = style == BottomBarStyle.PILL
+    val middle = height - px(if (pill) 28 else 40)
     val ys = middle - px(HalfBand) until middle + px(HalfBand)
-    val xs = px(TabsStart) until width - px(TabsEnd)
+    val xs = if (pill) {
+        px(PhonePillMargin.toInt() + 10) until width - px(PhonePillMargin.toInt() + 60)
+    } else {
+        px(30) until width - px(96)
+    }
     val fill = getRGB(xs.first, (ys.first + ys.last) / 2)
     val columns = xs.mapNotNull { x ->
         val ink = ys.filter { y -> colorDistance(getRGB(x, y), fill) > Ink }
@@ -117,11 +122,6 @@ private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
 // A 32 dp band centered on the icons, clear of the pill's corners.
 private const val HalfBand = 16
-
-// From the screen's start, past the pill's start, 25 dp in, before the first icon; from its end,
-// past the +'s slot in the pill, 93 dp, and the classic +, 80 dp.
-private const val TabsStart = 30
-private const val TabsEnd = 96
 
 // Columns of an icon closer than this, a drawing's gap, are one icon: the tabs' icons are far
 // further apart.

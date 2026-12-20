@@ -21,59 +21,40 @@ import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
 
-/**
- * The pill-shaped bar floats over the page: no band of the page's color behind it, nothing fading
- * above it. Around the pill, at the screen's sides, above it and under it to the screen's bottom
- * edge, the page shows. The pill stands on its own: the theme's surface inside a 1 dp edge, so a
- * card of the cards' grey passing behind it doesn't merge with it. Measured on the bar as it's
- * drawn over a page of a color of its own, and over a block of the cards' grey: the pill is its
- * fill's pixels inside its edge.
- */
 class PillOverPageTest {
     private var frame: BufferedImage? = null
     private var surface = 0
-    private var edge = 0
+    private var background = 0
 
     @get:Rule
     val paparazzi = measuringPaparazzi { frame = it }
 
     @Test
-    fun `the page shows around the pill, nothing fading above it`() {
-        // when
-        val image = render(Theme.LIGHT) { Box(Modifier.fillMaxSize().background(Page)) }
-
-        // then
-        val page = Page.toArgb()
-        val bottom = image.height - px(NavigationBar)
-        val middle = bottom - px(BarHeight / 2)
-        val tabsX = px(TabsMiddle)
-        val plusX = image.width - px(PlusEnd + PlusSize / 2)
-        val places = mapOf(
-            "beside the pill, at the screen's start" to (px(PillMargin / 2) to middle),
-            "beside the pill, at the screen's end" to (image.width - px(PillMargin / 2) to middle),
-            "above the tabs" to (tabsX to bottom - px(BarHeight - TopInset / 2)),
-            "above the +" to (plusX to bottom - px(BarHeight - TopInset / 2)),
-            "under the tabs, at the bottom edge" to (tabsX to image.height - 1),
-            "under the +, at the bottom edge" to (plusX to image.height - 1),
-            "at the screen's bottom corner" to (1 to image.height - 1),
-        )
-        val hidden = places.filter { (_, at) -> colorDistance(image.getRGB(at.first, at.second), page) > Shaded }
-        assertEquals(
-            "where the page doesn't show",
-            "",
-            hidden.entries.joinToString { (place, at) -> "$place: ${image.getRGB(at.first, at.second).hex()}" },
-        )
-        val bar = bottom - px(BarHeight)
-        val faded = (bar - px(Fade) until bar).flatMap { y -> (0 until image.width step Step).map { x -> x to y } }
-            .count { (x, y) -> colorDistance(image.getRGB(x, y), page) > Shaded }
-        assertEquals("pixels over the bar's top, $Fade dp up, that aren't the page", 0, faded)
-        val ring = image.getRGB(px(PillMargin) + 1, middle)
-        assertEquals("the pill's edge, ${ring.hex()}, is the cards' grey", true, colorDistance(ring, edge) < Near)
+    fun `the page fades across the screen behind the pill and the navigation bar`() {
+        listOf(Theme.LIGHT, Theme.DARK).forEach { theme ->
+            val image = render(theme) { Box(Modifier.fillMaxSize().background(Page)) }
+            val top = image.height - px(NavigationBar + BarHeight)
+            val full = colorDistance(Page.toArgb(), background)
+            val beside = image.height - px(NavigationBar) - px(PillHeight / 2)
+            val outside = (PhonePillMargin * PxPerDp).toInt() - px(2)
+            val difference = colorDistance(image.getRGB(1, beside), image.getRGB(outside, beside))
+            // The gradient can round one level each way per channel across a row.
+            assertTrue("$theme: no shadow beside the pill", difference <= 3)
+            listOf(1, image.width - 2).forEach { x ->
+                fun remaining(y: Int) = colorDistance(image.getRGB(x, y), background)
+                val above = remaining(top - 1)
+                val middle = remaining(top + px(BarHeight / 2))
+                val bottom = remaining(image.height - 1)
+                assertEquals("$theme: unchanged above the bar", full, above)
+                assertTrue("$theme: gradual fade beside the pill", middle in (bottom + 1) until above)
+                assertTrue("$theme: page still visible under navigation", bottom in 1 until full / 2)
+            }
+        }
     }
 
     @Test
@@ -89,13 +70,15 @@ class PillOverPageTest {
 
             // then
             val bottom = image.height - px(NavigationBar)
-            val ys = bottom - px(BarHeight) until image.height
-            val fill = image.bounds(0 until image.width, ys) { it == surface }
-            assertNotNull("$theme: the pill's fill, the surface, over the card", fill)
-            assertDp("$theme: the pill's fill's start", PillMargin + Edge, dp(fill!!.left))
-            assertDp("$theme: its end, from the screen's", PillMargin + Edge, dp(image.width - (fill.right + 1)))
-            assertDp("$theme: top above navigation", BarHeight - TopInset - Edge, dp(bottom - fill.top))
-            assertDp("$theme: bottom above navigation", Edge, dp(bottom - (fill.bottom + 1)))
+            // Measure the straight edges across the middle and between the two middle tabs.
+            val middle = bottom - px(PillHeight / 2)
+            val betweenTabs = image.width / 2 - px(30)
+            val xs = (0 until image.width).filter { image.getRGB(it, middle) == surface }
+            val ys = (bottom - px(BarHeight) until bottom).filter { image.getRGB(betweenTabs, it) == surface }
+            assertDp("$theme: the pill's fill's start", PhonePillMargin + Edge, dp(xs.first()))
+            assertDp("$theme: its end, from the screen's", PhonePillMargin + Edge, dp(image.width - (xs.last() + 1)))
+            assertDp("$theme: top above navigation", PillHeight - Edge, dp(bottom - ys.first()))
+            assertDp("$theme: bottom above navigation", Edge, dp(bottom - (ys.last() + 1)))
         }
     }
 
@@ -105,7 +88,7 @@ class PillOverPageTest {
             WithNavigationBar(NavigationBar.dp) {
                 NivyPreview(theme = theme) {
                     surface = MaterialTheme.colorScheme.surface.toArgb()
-                    edge = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+                    background = MaterialTheme.colorScheme.background.toArgb()
                     BoxWithConstraints(Modifier.fillMaxSize()) {
                         Box(Modifier.fillMaxSize(), content = behind)
                         SampleBottomBar()
@@ -119,61 +102,21 @@ class PillOverPageTest {
     private fun assertDp(message: String, expected: Double, actual: Double) =
         assertEquals("$message (dp)", expected, actual, Tolerance)
 
-    private fun Int.hex() = "#%06X".format(this and 0xFFFFFF)
-
     private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
     private fun dp(px: Int) = px / PxPerDp
-}
-
-// Pixels' bounds, inclusive.
-private class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int)
-
-// The bounds of the pixels in [xs] and [ys] that are [inside], or null if there are none.
-private fun BufferedImage.bounds(xs: IntRange, ys: IntRange, inside: (Int) -> Boolean): Bounds? {
-    var left = Int.MAX_VALUE
-    var right = Int.MIN_VALUE
-    var top = Int.MAX_VALUE
-    var bottom = Int.MIN_VALUE
-    for (y in ys) {
-        for (x in xs) {
-            if (inside(getRGB(x, y))) {
-                left = minOf(left, x)
-                right = maxOf(right, x)
-                top = minOf(top, y)
-                bottom = maxOf(bottom, y)
-            }
-        }
-    }
-    return if (left > right) null else Bounds(left, top, right, bottom)
 }
 
 // A page of a color of its own, far from the theme's; a block of the cards' grey, taller than the bar.
 private val Page = Color(0xFF2C5BD0)
 private const val CardHeight = 120
 
-// In dp: the bar's height; the pill 25 dp from the screen's sides; the +, 48 dp,
-// 33 dp from the screen's end; over the tabs, between Home's icon and Accounts'; how far above the
-// bar the page used to fade into its band.
 private const val BarHeight = 80
-private const val TopInset = 16
+private const val PillHeight = 56
 private const val NavigationBar = 24
-private const val PillMargin = 25
-private const val PlusEnd = 33
-private const val PlusSize = 48
-private const val TabsMiddle = 100
-private const val Fade = 16
 
 // The pill's edge, around its fill, in dp.
 private const val Edge = 1.0
 
-// How near the edge's pixels are to its color.
-private const val Near = 40
-
-// A channels' sum away from the page that its pixels can be in the pill's shadow: the band, the
-// theme's background, is several times as far.
-private const val Shaded = 120
-
-// Every fourth pixel along a row is measured; room on a measured edge, in dp, a pixel's blend.
-private const val Step = 4
+// Room on a measured edge, in dp, for a pixel's blend.
 private const val Tolerance = 0.5

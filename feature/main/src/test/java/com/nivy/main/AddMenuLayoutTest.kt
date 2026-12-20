@@ -317,7 +317,7 @@ class AddMenuLayoutTest {
 
     // The bar's side margin in this style: the pill's, or the classic +'s.
     private fun BottomBarStyle.margin() = when (this) {
-        BottomBarStyle.PILL -> PillMargin
+        BottomBarStyle.PILL -> PhonePillMargin
         BottomBarStyle.CLASSIC -> ClassicMargin
     }
 
@@ -410,13 +410,12 @@ private const val RowEndPadding = 16.0
 private const val EditEnd = 12.0
 private const val MenuPadding = 8.0
 private const val MenuTop = 16.0
-private const val PillMargin = 25.0
 private const val ClassicMargin = 16.0
 
-// In dp: the + in the pill, 48 dp and 8 dp from its slot's end; where its fill is looked at, inside
+// In dp: the + in the pill, 44 dp and 6 dp from its slot's end; where its fill is looked at, inside
 // its start, clear of the x; where the pill's is, in the gap between the tabs and the +.
-private const val PlusSize = 48.0
-private const val PlusInset = 8.0
+private const val PlusSize = 44.0
+private const val PlusInset = 6.0
 private const val InsideButton = 6.0
 private const val InsideGap = 4.0
 
