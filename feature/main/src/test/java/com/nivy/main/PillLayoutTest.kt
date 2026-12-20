@@ -26,8 +26,8 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * The 268 by 56 dp pill is centered and flush with the navigation bar. Its four tabs share the
- * space before the +'s 60 dp slot. In split screen the pill shrinks to keep 8 dp each side.
+ * The 282 by 59 dp pill is centered 4 dp above the navigation bar. Its four tabs share the
+ * space before the +'s 62 dp slot. In split screen the pill shrinks to keep 8 dp each side.
  * Measured on the bar as it's drawn, the pill by its 1 dp edge's pixels,
  * and on the tabs' and the +'s nodes, as laid out.
  */
@@ -38,10 +38,10 @@ class PillLayoutTest {
      * each tab is [tab] dp wide.
      */
     enum class Window(val width: Int, val margin: Double, val tab: Double) {
-        Phone(1440, PhonePillMargin, 52.0),
-        Small(1120, 26.0, 52.0),
-        Narrow(938, 8.0, 48.0),
-        Narrowest(910, 8.0, 46.0),
+        Phone(1440, PhonePillMargin, 55.0),
+        Small(1120, 19.0, 55.0),
+        Narrow(945, 8.0, 48.0),
+        Narrowest(910, 8.0, 45.5),
     }
 
     private var root: RootForTest? = null
@@ -56,7 +56,7 @@ class PillLayoutTest {
     }
 
     @Test
-    fun `the pill is centered, at most 268 dp wide, 56 dp tall and flush with the bottom`(
+    fun `the pill is centered, at most 282 dp wide, 59 dp tall and 4 dp above the bottom`(
         @TestParameter window: Window,
     ) {
         // when
@@ -156,11 +156,11 @@ class PillLayoutTest {
 private val MainTabs = listOf("home", "accounts", "budgets", "trends")
 
 // In dp: the pill's top and bottom distances from the bottom of the screen; the
-// +'s slot, its 10 dp gap after the tabs, its 44 dp button and the 6 dp to the pill's end; the bar's
+// +'s slot, its 9.5 dp gap after the tabs, its 46 dp button and the 6.5 dp to the pill's end; the bar's
 // 80 dp and a little, where the pill is looked for.
-private const val PillTop = 56.0
-private const val BarInset = 0.0
-private const val SlotWidth = 60.0
+private const val PillTop = 63.0
+private const val BarInset = 4.0
+private const val SlotWidth = 62.0
 private const val BarBand = 84.0
 
 // A radius a user can pick, over the phone's 16 dp.

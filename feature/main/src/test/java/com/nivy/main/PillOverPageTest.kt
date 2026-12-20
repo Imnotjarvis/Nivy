@@ -40,7 +40,7 @@ class PillOverPageTest {
             val image = render(theme) { Box(Modifier.fillMaxSize().background(Page)) }
             val top = image.height - px(NavigationBar + BarHeight)
             val full = colorDistance(Page.toArgb(), background)
-            val beside = image.height - px(NavigationBar) - px(PillHeight / 2)
+            val beside = image.height - px(NavigationBar + PillBottom) - px(PillHeight / 2)
             val outside = (PhonePillMargin * PxPerDp).toInt() - px(2)
             val difference = colorDistance(image.getRGB(1, beside), image.getRGB(outside, beside))
             // The gradient can round one level each way per channel across a row.
@@ -71,14 +71,14 @@ class PillOverPageTest {
             // then
             val bottom = image.height - px(NavigationBar)
             // Measure the straight edges across the middle and between the two middle tabs.
-            val middle = bottom - px(PillHeight / 2)
-            val betweenTabs = image.width / 2 - px(30)
+            val middle = bottom - px(PillBottom + PillHeight / 2)
+            val betweenTabs = image.width / 2 - px(31)
             val xs = (0 until image.width).filter { image.getRGB(it, middle) == surface }
             val ys = (bottom - px(BarHeight) until bottom).filter { image.getRGB(betweenTabs, it) == surface }
             assertDp("$theme: the pill's fill's start", PhonePillMargin + Edge, dp(xs.first()))
             assertDp("$theme: its end, from the screen's", PhonePillMargin + Edge, dp(image.width - (xs.last() + 1)))
-            assertDp("$theme: top above navigation", PillHeight - Edge, dp(bottom - ys.first()))
-            assertDp("$theme: bottom above navigation", Edge, dp(bottom - (ys.last() + 1)))
+            assertDp("$theme: top above navigation", PillBottom + PillHeight - Edge, dp(bottom - ys.first()))
+            assertDp("$theme: bottom above navigation", PillBottom + Edge, dp(bottom - (ys.last() + 1)))
         }
     }
 
@@ -112,7 +112,8 @@ private val Page = Color(0xFF2C5BD0)
 private const val CardHeight = 120
 
 private const val BarHeight = 80
-private const val PillHeight = 56
+private const val PillHeight = 59
+private const val PillBottom = 4
 private const val NavigationBar = 24
 
 // The pill's edge, around its fill, in dp.

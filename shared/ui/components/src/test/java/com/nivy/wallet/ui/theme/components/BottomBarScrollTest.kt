@@ -3,17 +3,18 @@ package com.nivy.wallet.ui.theme.components
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Density
+import com.nivy.base.model.BottomBarStyle
 import com.nivy.ui.testing.PxPerDp
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
 /**
- * The bar hides once the page has scrolled 24 dp down and comes back once it has scrolled 12 dp
+ * The classic bar hides once the page has scrolled 24 dp down and comes back once it has scrolled 12 dp
  * up, counted from where the page last turned; a pull past the top brings it back at once. Driven
  * through its connection as a page's scrolling reaches it, on a screen of 3.5 px a dp.
  */
 class BottomBarScrollTest {
-    private val bar = BottomBarScroll(Density(PxPerDp.toFloat()))
+    private val bar = BottomBarScroll(Density(PxPerDp.toFloat()), BottomBarStyle.CLASSIC)
 
     @Test
     fun `23 dp down the bar stays, 24 hide it`() {

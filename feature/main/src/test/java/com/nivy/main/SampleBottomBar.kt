@@ -11,8 +11,8 @@ import com.nivy.wallet.ui.theme.components.rememberBottomBarScroll
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
-// Side margin of the centered 268 dp pill on Paparazzi's Pixel 6 Pro, in dp.
-internal const val PhonePillMargin = (1440 / PxPerDp - 268) / 2
+// Side margin of the centered 282 dp pill on Paparazzi's Pixel 6 Pro, in dp.
+internal const val PhonePillMargin = (1440 / PxPerDp - 282) / 2
 
 /**
  * The main screen's bar on [tab], its add menu open when [expanded], hidden as [scroll] has it:

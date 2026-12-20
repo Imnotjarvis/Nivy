@@ -48,7 +48,7 @@ private val ShowAfter = 12.dp
  * ([BottomBarFab]) and the message above it ([BottomBarMessage]) to slide by.
  */
 @Stable
-class BottomBarScroll internal constructor(density: Density) {
+class BottomBarScroll internal constructor(density: Density, private val style: BottomBarStyle) {
     private val hideAfter = with(density) { HideAfter.toPx() }
     private val showAfter = with(density) { ShowAfter.toPx() }
 
@@ -103,7 +103,7 @@ class BottomBarScroll internal constructor(density: Density) {
     }
 
     private fun scrolled(consumed: Float, available: Float) {
-        if (keepShown || touchExploration) return
+        if (style == BottomBarStyle.PILL || keepShown || touchExploration) return
         if (consumed == 0f) {
             // Pulled down past the top, which the page can't scroll: the bar comes back.
             if (available > 0f) show()
@@ -127,14 +127,14 @@ class BottomBarScroll internal constructor(density: Density) {
 }
 
 /**
- * A [BottomBarScroll] for the screen it's remembered on: in its density, sliding the bar as it
- * hides and shows. While TalkBack explores by touch, as the system's accessibility settings say
- * and as they change, the bar doesn't hide.
+ * The pill stays fixed. Classic slides away on scroll unless TalkBack is exploring by touch.
  */
 @Composable
 fun rememberBottomBarScroll(): BottomBarScroll {
     val density = LocalDensity.current
-    val bar = remember(density) { BottomBarScroll(density) }
+    val style = AppBottomBar.style
+    val bar = remember(density, style) { BottomBarScroll(density, style) }
+    if (style == BottomBarStyle.PILL) return bar
     val context = LocalContext.current
     DisposableEffect(bar, context) {
         val accessibility = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager

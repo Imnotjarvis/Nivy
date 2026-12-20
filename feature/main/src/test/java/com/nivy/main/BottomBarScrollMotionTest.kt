@@ -35,7 +35,7 @@ import java.awt.image.BufferedImage
 import kotlin.math.roundToInt
 
 /**
- * Scrolled down, the bar slides off the screen's bottom edge in 200 ms, speeding away as Material's
+ * The pill stays fixed. Scrolled down, Classic slides offscreen in 200 ms, speeding away as Material's
  * accelerate easing does; scrolled up, it comes back in 200 ms, settling as its decelerate easing
  * does. The tabs' bar and the + slide together, and the message above them with them, keeping its
  * gap. Turned back midway, the bar goes back from where it is. In each style, measured on frames
@@ -66,9 +66,11 @@ class BottomBarScrollMotionTest(
     }
 
     @Test
-    fun `scrolled down the bar slides away, scrolled up it comes back`() {
+    fun `only Classic slides away on scroll and comes back`() {
         // when: 24 dp down once the first frame is drawn, then, the bar gone, 12 dp up
         record(message = false, script = hideThenShow)
+
+        if (style == BottomBarStyle.PILL) return assertFixed()
 
         // then: hiding, it speeds away, and 200 ms in it's off the screen
         val travel = travel()
@@ -87,7 +89,7 @@ class BottomBarScrollMotionTest(
     }
 
     @Test
-    fun `turned back midway, the bar goes back from where it is`() {
+    fun `reversing direction midway only moves Classic`() {
         // when: 24 dp down once the first frame is drawn, then 12 dp up as the bar is halfway
         // through sliding away
         record(message = false) {
@@ -96,6 +98,8 @@ class BottomBarScrollMotionTest(
             repeat(TurnFrames) { withFrameNanos {} }
             scrolled(ShowDp)
         }
+
+        if (style == BottomBarStyle.PILL) return assertFixed()
 
         // then: it turns where hiding had it, partway; the + stays on the screen
         val offsets = frames.map { it.plus!! - frames.first().plus!! }
@@ -123,9 +127,11 @@ class BottomBarScrollMotionTest(
     }
 
     @Test
-    fun `the message above the bar moves with it, keeping its gap`() {
+    fun `the message above the bar keeps its gap`() {
         // when
         record(message = true, script = hideThenShow)
+
+        if (style == BottomBarStyle.PILL) return assertFixed()
 
         // then: on every frame it's as far from its place as the + is from its
         val rest = frames.first()
@@ -148,6 +154,11 @@ class BottomBarScrollMotionTest(
             (hidden.message!! - rest.message!!).toDouble(),
             Edge,
         )
+    }
+
+    private fun assertFixed() {
+        assertTrue("The pill and + are visible", frames.first().bar != null && frames.first().plus != null)
+        assertTrue("The pill stays in place on every frame", frames.all { it.atRest })
     }
 
     // Home's bar, with a message above it if [message], the page's scrolling reaching them as
@@ -277,7 +288,7 @@ private val Past = mapOf(BottomBarStyle.PILL to 0, BottomBarStyle.CLASSIC to 1)
 
 // Sample the fill 14 dp inside the + and the bar's surface before its first tab icon.
 private val PlusStart = mapOf(
-    BottomBarStyle.PILL to PhonePillMargin.toInt() + 6 + 44,
+    BottomBarStyle.PILL to PhonePillMargin.toInt() + 7 + 46,
     BottomBarStyle.CLASSIC to 16 + 64,
 )
 private const val PlusInset = 14
