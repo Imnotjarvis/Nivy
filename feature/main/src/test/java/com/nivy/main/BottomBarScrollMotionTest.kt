@@ -177,7 +177,7 @@ class BottomBarScrollMotionTest(
 
     // A frame as measured: the tops, in px, of the +'s fill, the bar's and the message's, each null
     // while it's off the screen; whether the screen's lower part is the page alone, nothing of the
-    // bar left, not even its shadow; and whether it's drawn as the first frame, at rest.
+    // bar left, not even its fade; and whether it's drawn as the first frame, at rest.
     private class Frame(val plus: Int?, val bar: Int?, val message: Int?, val pageOnly: Boolean, val atRest: Boolean)
 
     private fun measure(image: BufferedImage): Frame {
@@ -187,10 +187,10 @@ class BottomBarScrollMotionTest(
         val page = first[0]
         val lower = image.height - px(Lower) until image.height
         val plusColumn = width - px(PlusStart.getValue(style) - PlusInset)
-        val fillColumn = px(FillColumn)
+        val fillColumn = px(if (style == BottomBarStyle.PILL) PhonePillMargin.toInt() + 10 else 30)
         fun at(x: Int, y: Int) = pixels[y * width + x]
 
-        // The first of a run of rows of the bar's fill: a shadow fading over the page passes through
+        // The first of a run of rows of the bar's fill: a fade over the page can pass through
         // that grey too, a row or two at a time.
         fun fillFrom(y: Int) =
             y + FillRun <= image.height && (y until y + FillRun).all { at(fillColumn, it) == surface }
@@ -275,14 +275,12 @@ private val Midway = 80..120
 private const val BarHeight = 80
 private val Past = mapOf(BottomBarStyle.PILL to 0, BottomBarStyle.CLASSIC to 1)
 
-// The +, looked at 14 dp inside its start, clear of its sign: its start from the screen's end, the
-// pill's 48 dp one 33 dp from it, the classic bar's 64 dp one 16 dp. The bar's and the message's
-// fills are looked at 30 dp from the screen's start, inside the pill or the classic bar, before
-// their tabs and text, the bar's top as the first of 8 px of its fill; the screen's lower part,
-// where they are, is its last 200 dp.
-private val PlusStart = mapOf(BottomBarStyle.PILL to 33 + 48, BottomBarStyle.CLASSIC to 16 + 64)
+// Sample the fill 14 dp inside the + and the bar's surface before its first tab icon.
+private val PlusStart = mapOf(
+    BottomBarStyle.PILL to PhonePillMargin.toInt() + 6 + 44,
+    BottomBarStyle.CLASSIC to 16 + 64,
+)
 private const val PlusInset = 14
-private const val FillColumn = 30
 private const val FillRun = 8
 private const val Lower = 200
 

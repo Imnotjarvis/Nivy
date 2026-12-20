@@ -26,11 +26,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * The pill: one, centered, 25 dp from each side of the screen, 64 dp tall and flush with the
- * navigation bar, its corners the settings' radius. Its four tabs share its width before the +'s slot at its
- * end, 68 dp, which ends on the pill's. In a window too narrow for them to keep 48 dp each at that,
- * as split screen can make one, its margins shrink alike so they do, but never under 8 dp: there,
- * the tabs get what's left. Measured on the bar as it's drawn, the pill by its 1 dp edge's pixels,
+ * The 268 by 56 dp pill is centered and flush with the navigation bar. Its four tabs share the
+ * space before the +'s 60 dp slot. In split screen the pill shrinks to keep 8 dp each side.
+ * Measured on the bar as it's drawn, the pill by its 1 dp edge's pixels,
  * and on the tabs' and the +'s nodes, as laid out.
  */
 @RunWith(TestParameterInjector::class)
@@ -40,13 +38,10 @@ class PillLayoutTest {
      * each tab is [tab] dp wide.
      */
     enum class Window(val width: Int, val margin: Double, val tab: Double) {
-        // A Pixel 6 Pro's 411 dp and a small phone's 320 dp: the pill's 25 dp, the tabs wider than 48 dp.
-        Phone(1440, 25.0, (1440 / PxPerDp - 2 * 25 - 68) / 4),
-        Small(1120, 25.0, 50.5),
-
-        // Split screen: the margins give way, so the tabs keep 48 dp, until they're down to 8 dp.
-        Narrow(1050, 20.0, 48.0),
-        Narrowest(910, 8.0, 44.0),
+        Phone(1440, PhonePillMargin, 52.0),
+        Small(1120, 26.0, 52.0),
+        Narrow(938, 8.0, 48.0),
+        Narrowest(910, 8.0, 46.0),
     }
 
     private var root: RootForTest? = null
@@ -61,7 +56,7 @@ class PillLayoutTest {
     }
 
     @Test
-    fun `the pill is centered, as far from each side as the window allows, 64 dp tall and flush with the bottom`(
+    fun `the pill is centered, at most 268 dp wide, 56 dp tall and flush with the bottom`(
         @TestParameter window: Window,
     ) {
         // when
@@ -161,11 +156,11 @@ class PillLayoutTest {
 private val MainTabs = listOf("home", "accounts", "budgets", "trends")
 
 // In dp: the pill's top and bottom distances from the bottom of the screen; the
-// +'s slot, its 12 dp gap after the tabs, its 48 dp button and the 8 dp to the pill's end; the bar's
+// +'s slot, its 10 dp gap after the tabs, its 44 dp button and the 6 dp to the pill's end; the bar's
 // 80 dp and a little, where the pill is looked for.
-private const val PillTop = 64.0
+private const val PillTop = 56.0
 private const val BarInset = 0.0
-private const val SlotWidth = 68.0
+private const val SlotWidth = 60.0
 private const val BarBand = 84.0
 
 // A radius a user can pick, over the phone's 16 dp.
