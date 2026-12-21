@@ -43,6 +43,13 @@ class CalcTest {
     }
 
     @Test
+    fun `a number may have its thousands' commas`() {
+        calc("1,000+1") shouldBe 1_001.0
+        calc("spending.avg-1,234,567.5") shouldBe (-1_232_740.72 plusOrMinus 1e-6)
+        listOf("1,2", "1,20", "1,2000", ",100", "1,,000", "1,000,00").forEach { calc(it).shouldBeNull() }
+    }
+
+    @Test
     fun `a sign goes before a number, an id or brackets`() {
         calc("-2*3") shouldBe -6.0
         calc("-(1+2)") shouldBe -3.0

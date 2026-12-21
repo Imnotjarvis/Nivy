@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
+import kotlinx.serialization.Serializable
 import java.util.UUID
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -109,8 +111,8 @@ internal fun RoomPanel(
     val explored = room.explored
     val under = room.under
     val own = ownValue(explored.whatIf)
-    val largest = remember(under) { under.largest(Share) }
-    val scale = remember(under, own, largest) { roomScale(under.underPast(MostUnder), own, largest, under.least) }
+    val largest = remember(under) { under.largestWithinLimit }
+    val scale = remember(under, own, largest) { roomScale(under, own, largest) }
     ChartPanel(
         title = stringResource(R.string.simulator_room_title),
         legend = { LegendText(roomLegend(explored)) },
@@ -123,13 +125,13 @@ internal fun RoomPanel(
             Spacer(Modifier.height(16.dp))
         }
         val value = held ?: own
-        RoomChart(under, scale, value, onHold)
-        val labels = scale.labels()
-        AxisLabels(
-            labels = labels.map { (place, amount) -> place to wholeAmount(amount) },
-            // From a down payment, a round amount close by gives way to it.
-            optional = if (scale.from > 0) labels.indices.drop(1).toSet() else emptySet(),
+        RoomChart(
+            risks = remember(under, scale) { scale.values.map { under.riskAt(it) } },
+            scale = scale,
+            marked = PricedRisk(value, under.riskAt(value)),
+            onHold = onHold,
         )
+        RoomAxis(scale)
         Spacer(Modifier.height(12.dp))
         RoomNotes(explored, under, largest, value, room.floor, currency)
         Spacer(Modifier.height(16.dp))
@@ -137,25 +139,40 @@ internal fun RoomPanel(
     }
 }
 
-// The risk of dipping below the floor at each value on the grid, exact, in the forecast's color up
-// to 10% and in the expenses' red past it; the 10% line, and the value [marked] on the line.
+/** The risk of dipping below the floor at a [price], or a repeating amount, in percent. */
+@Immutable
+internal data class PricedRisk(val price: Double, val risk: Double)
+
+/**
+ * The risk of dipping below the floor at each stop of [scale], [risks], in percent and exact: in the
+ * forecast's color up to 10% and in the expenses' red past it; the 10% line; and the one [marked], if any,
+ * on the line. With an [onHold], a finger on the chart tells it the value it holds, null once it's let go.
+ */
 @Composable
-private fun RoomChart(under: UnderFloor, scale: RoomScale, marked: Double, onHold: (Double?) -> Unit) {
+internal fun RoomChart(
+    risks: List<Double>,
+    scale: RoomScale,
+    marked: PricedRisk?,
+    onHold: ((Double?) -> Unit)? = null,
+) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val red = expenseRed(panel)
     val gray = Gray
     val measurer = rememberTextMeasurer()
     val limitStyle = MaterialTheme.typography.labelSmall.copy(color = gray)
     val limitLabel = stringResource(R.string.simulator_room_one_in_ten)
-    val values = remember(under, scale) { List(scale.stops + 1) { share(under.count(scale.at(it)), under.runs) } }
-    val shown = share(under.count(marked), under.runs)
     val current by rememberUpdatedState(scale)
     val currentOnHold by rememberUpdatedState(onHold)
+    val holds = if (onHold == null) {
+        Modifier
+    } else {
+        Modifier.holdPoints(scale.stops + 1, 0..scale.stops) { index -> currentOnHold?.invoke(index?.let(current::at)) }
+    }
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(140.dp)
-            .holdPoints(scale.stops + 1, 0..scale.stops) { index -> currentOnHold(index?.let(current::at)) }
+            .then(holds)
     ) {
         val inset = PlotInset.toPx()
         val plot = size.height - 2 * inset
@@ -166,7 +183,7 @@ private fun RoomChart(under: UnderFloor, scale: RoomScale, marked: Double, onHol
         val text = measurer.measure(limitLabel, limitStyle)
         val gap = LimitGap.toPx()
         val left = size.width - text.size.width
-        val past = values.drop(floor((left - gap) / size.width * scale.stops).toInt().coerceIn(0, scale.stops))
+        val past = risks.drop(floor((left - gap) / size.width * scale.stops).toInt().coerceIn(0, scale.stops))
         val lineTop = y(past.max()) - gap
         val lineBottom = y(past.min()) + gap
         val limit = y(Limit)
@@ -181,13 +198,26 @@ private fun RoomChart(under: UnderFloor, scale: RoomScale, marked: Double, onHol
         )
         drawText(text, topLeft = Offset(left, top))
 
-        val (low, high) = stepParts(values, Limit)
+        val (low, high) = stepParts(risks, Limit)
         val width = LineWidth
         if (low.size > 1) chartLine(low.map { (index, value) -> Offset(x(index), y(value)) }, Nivy, width)
         if (high.size > 1) chartLine(high.map { (index, value) -> Offset(x(index), y(value)) }, red, width)
-        val point = Offset(x((marked - scale.from) / scale.step), y(shown))
-        heldMarker(point, if (shown <= Limit) Nivy else red, panel, gray)
+        if (marked != null) {
+            val point = Offset(x((marked.price - scale.from) / scale.step), y(marked.risk))
+            heldMarker(point, if (marked.risk <= Limit) Nivy else red, panel, gray)
+        }
     }
+}
+
+/** The amounts under [RoomChart], where its [scale] has them. */
+@Composable
+internal fun RoomAxis(scale: RoomScale) {
+    val labels = scale.labels()
+    AxisLabels(
+        labels = labels.map { (place, amount) -> place to wholeAmount(amount) },
+        // From a down payment, a round amount close by gives way to it.
+        optional = if (scale.from > 0) labels.indices.drop(1).toSet() else emptySet(),
+    )
 }
 
 // The floor: its name over what it is, and the amount in a pill that opens its pad. The pill sits
@@ -283,11 +313,25 @@ internal fun BoxWithConstraintsScope.FloorPad(state: SimulatorState, onEvent: (S
     )
 }
 
+/** The largest value that keeps the risk of dipping below the floor to 10%; null when none does. */
+internal val UnderFloor.largestWithinLimit: Double? get() = largest(Share)
+
+/** The risk of dipping below the floor at [value], in percent and exact. */
+internal fun UnderFloor.riskAt(value: Double): Double = riskOf(count(value), runs)
+
+/** [count] of [runs] in percent, exactly: what's drawn and held to the limit, never the text's rounding. */
+internal fun riskOf(count: Int, runs: Int): Double = if (runs > 0) count * Hundred / runs else 0.0
+
 /**
  * The axis of values: from [from], nothing or a down payment, [stops] steps of [step] across;
  * labelled at [from] and every [labelStep] past it.
  */
+@Serializable
+@Immutable
 internal data class RoomScale(val from: Double, val step: Double, val stops: Int, val labelStep: Double) {
+    /** The value at each stop. */
+    val values: List<Double> get() = List(stops + 1, ::at)
+
     /** The value at the stop [index]. */
     fun at(index: Int): Double = from + index * step
 
@@ -298,6 +342,10 @@ internal data class RoomScale(val from: Double, val step: Double, val stops: Int
         return (listOf(from) + round).map { ((it - from) / span).toFloat() to it }
     }
 }
+
+/** The axis for the runs that go [under] the floor, an expense's [own] value and the [largest] within 10%. */
+internal fun roomScale(under: UnderFloor, own: Double, largest: Double?): RoomScale =
+    roomScale(under.underPast(MostUnder), own, largest, under.least)
 
 /**
  * The axis from [from] to a round amount a little past [mostUnderPast], where 99% of the runs go
@@ -336,9 +384,6 @@ private fun stepParts(values: List<Double>, limit: Double): Pair<List<Corner>, L
     val high = (if (climbs) listOf(past.toDouble() to limit) else emptyList()) + corners(past until values.size)
     return low to high
 }
-
-// [count] of [runs] in percent, exactly: what's drawn and held to the limit, never the text's rounding.
-private fun share(count: Int, runs: Int): Double = if (runs > 0) count * Hundred / runs else 0.0
 
 // A corner of a step line: its stop, and its value there.
 private typealias Corner = Pair<Double, Double>

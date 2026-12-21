@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,43 +21,34 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.navigation.MainScreen
-import com.nivy.wallet.LocalMainScreenState
-import com.nivy.wallet.data.model.MainTab
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.wallet.LocalMainScreenState
+import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
-import com.nivy.wallet.domain.pure.forecast.Band
-import com.nivy.wallet.ui.component.AxisLabels
-import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
-import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
-import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.dayLabel
-import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.format
-import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -215,60 +204,27 @@ internal fun DayByDayPanel(detail: MonthDetail, currency: String, held: Int? = n
             if (shown != null) {
                 HeldReading(detail.reading(shown), detail.step, spansYears, currency)
             } else {
-                LegendDot(color = Nivy, label = stringResource(R.string.month_balance), mark = LegendMark.Line)
-                if (planned) {
-                    Spacer(Modifier.width(12.dp))
-                    LegendDot(color = Orange, label = stringResource(R.string.month_planned), mark = LegendMark.Dashed)
-                }
-                if (detail.outlook != null) {
-                    Spacer(Modifier.width(12.dp))
-                    LegendDot(color = Nivy, label = stringResource(R.string.month_likely), mark = LegendMark.Dotted)
-                }
+                BalanceLegend(planned = planned, forecast = detail.outlook != null)
             }
         },
     ) {
-        MonthBalanceChart(detail, shown) { touched = it }
+        MonthBalanceChart(detail.balances, detail.actualPoints, detail.outlook?.balances, shown) { touched = it }
         val points = detail.points
         val last = points.lastIndex.coerceAtLeast(1)
-        val today = detail.todayPoint?.toFloat()?.div(last)
-        AxisLabels(
-            labels = buildList {
-                add(0f to pointLabel(points.first(), detail.step, spansYears))
-                if (today != null) add(today to stringResource(R.string.today))
-                add(1f to pointLabel(points.last(), detail.step, spansYears))
-            },
-            // Today stays, the current day; an end so near it that the labels would meet gives way.
-            optional = if (today != null) setOf(0, 2) else emptySet(),
+        BalanceAxis(
+            first = pointLabel(points.first(), detail.step, spansYears),
+            last = pointLabel(points.last(), detail.step, spansYears),
+            today = detail.todayPoint?.let { it.toFloat() / last to stringResource(R.string.today) },
         )
         // Where the balance is heading, or how low it goes before then, each saying what it's of.
         val likelyLowest = detail.outlook?.lowest
         if (likelyLowest != null) {
-            Spacer(Modifier.height(12.dp))
-            PanelNote(
-                stringResource(
-                    if (likelyLowest.day == detail.days.last()) {
-                        R.string.month_balance_heading_for
-                    } else {
-                        R.string.month_likely_lowest
-                    },
-                    approxAmount(likelyLowest.likely),
-                    currency,
-                    dayLabel(likelyLowest.day),
-                ),
+            LikelyLowestNotes(
+                finding = likelyLowestText(likelyLowest, detail.days.last(), currency),
+                above = staysAboveText(likelyLowest, currency),
             )
-            Spacer(Modifier.height(4.dp))
-            ContextNote(stringResource(R.string.month_stays_above, approxAmount(likelyLowest.low), currency))
-        }
-        detail.lowest?.takeIf { likelyLowest == null }?.let { lowest ->
-            Spacer(Modifier.height(12.dp))
-            PanelNote(
-                stringResource(
-                    R.string.month_lowest_ahead,
-                    lowest.amount.format(currency),
-                    currency,
-                    dayLabel(lowest.day)
-                ),
-            )
+        } else {
+            detail.lowest?.let { LowestAheadNote(it.day, it.amount, currency) }
         }
     }
 }
@@ -337,14 +293,7 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
  */
 @Composable
 internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
-    // The average a day, as much a month or a year when the bars are: none without spending so far.
-    val average = detail.habits?.perDay?.times(
-        when (detail.step) {
-            ChartStep.Day -> 1.0
-            ChartStep.Month -> DaysInYear / MonthsInYear
-            ChartStep.Year -> DaysInYear
-        }
-    )?.takeIf { it > 0 && detail.actualPoints > 0 }
+    val average = detail.averageSpent
     ChartPanel(
         title = stringResource(
             when (detail.step) {
@@ -353,35 +302,18 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
                 ChartStep.Year -> R.string.month_spent_each_year
             }
         ),
-        legend = {
-            // Money out, in the text's color as its bars are; gray in minimal colors, as they are.
-            LegendDot(
-                color = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface,
-                label = stringResource(R.string.month_spent)
-            )
-            if (average != null) {
-                Spacer(Modifier.width(12.dp))
-                LegendDot(color = Gray, label = stringResource(R.string.month_average), mark = LegendMark.Dashed)
-            }
-            if (detail.plannedDays.isNotEmpty()) {
-                Spacer(Modifier.width(12.dp))
-                LegendDot(color = Orange, label = stringResource(R.string.month_planned))
-            }
-        },
+        legend = { SpentLegend(average = average != null, planned = detail.plannedDays.isNotEmpty()) },
     ) {
-        DailyBars(detail, average)
-        val points = detail.points
-        AxisLabels(
-            barLabels(points, detail.step).map { (index, label) ->
-                val point = points[index]
-                (index + SlotMiddle) / points.size to when (label) {
-                    BarLabel.DayNumber -> "${point.dayOfMonth}"
-                    BarLabel.Date -> dayLabel(point)
-                    BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
-                    BarLabel.Year -> "${point.year}"
-                }
-            }
+        DailyBars(
+            spent = detail.spentByPoint,
+            actual = detail.actualPoints,
+            today = detail.todayPoint,
+            planned = detail.points.indices.filter { index ->
+                detail.plannedDays.any { it in detail.points[index]..detail.closingDay(index) }
+            }.toSet(),
+            average = average,
         )
+        SpentAxis(detail.points, detail.step)
         if (average != null) {
             Spacer(Modifier.height(12.dp))
             PanelNote(
@@ -396,17 +328,15 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
                 )
             )
         }
-        // What the period's spending leaves out of the statistics, said as spending.
-        val leftOut = detail.leftOut.lines(spending = true)
-            .map { it.copy(text = R.string.month_spending_left_out) }
-            .toImmutableList()
-        if (leftOut.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            LeftOutNote(leftOut, currency)
-        }
+        SpendingLeftOutNote(detail.leftOut, currency)
     }
 }
 
+/**
+ * The month's spending by each day, added up, over the whole month before's: with the [outlook] and
+ * the month's [days], likely to its end too. What was spent against the month before by the same day
+ * is the finding, or, past its last day, where the spending is heading.
+ */
 @Composable
 internal fun PacePanel(
     pace: Pace,
@@ -418,77 +348,19 @@ internal fun PacePanel(
     val previousName = pace.previousMonth?.displayName().orEmpty()
     ChartPanel(
         title = stringResource(R.string.month_compared_with, previousName),
-        legend = {
-            // This month's spending in the text's color, as its line is; the month before's gray.
-            LegendDot(
-                color = MaterialTheme.colorScheme.onSurface,
-                label = month?.displayName()?.take(ShortMonth).orEmpty(),
-                mark = LegendMark.Line,
-            )
-            Spacer(Modifier.width(12.dp))
-            LegendDot(color = Gray, label = previousName.take(ShortMonth), mark = LegendMark.Line)
-        },
+        legend = { PaceLegend(month?.displayName().orEmpty(), previousName) },
     ) {
         val ahead = outlook?.spending?.takeIf { days.isNotEmpty() }
-        PaceChart(pace, ahead, days.size)
-        val count = maxOf(pace.previous.size, pace.current.size, if (ahead != null) days.size else 0)
         val day = pace.current.lastIndex
-        AxisLabels(
-            buildList {
-                add(0f to "1")
-                val at = day / (count - 1f).coerceAtLeast(1f)
-                if (at > EdgeRoom && at < 1 - EdgeRoom) add(at to "${day + 1}")
-                add(1f to "$count")
-            }
+        PaceChart(pace.current, pace.previous, comparedAt = day, ahead)
+        PaceAxis(day, paceDays(pace.current, pace.previous, ahead))
+        PaceNotes(
+            spent = pace.current.last(),
+            before = pace.previous.getOrNull(day),
+            by = pace.comparedTo,
+            end = ahead?.lastOrNull(),
+            lastDay = days.lastOrNull(),
+            currency = currency,
         )
-        // One finding: what was spent against the month before by the same day. Under it, in grey,
-        // where the month's spending is heading, and the range it's 80% likely to end in, a line
-        // each. With nothing to compare, where it's heading is the finding.
-        val before = pace.previous.getOrNull(day)
-        val by = pace.comparedTo?.let { dayLabel(it) }
-        val compared = if (before != null && by != null) {
-            val difference = before - pace.current.last()
-            if (difference >= 0) {
-                stringResource(R.string.month_spent_less_than_by, difference.format(currency), currency, by)
-            } else {
-                stringResource(R.string.month_spent_more_than_by, (-difference).format(currency), currency, by)
-            }
-        } else {
-            null
-        }
-        val end = ahead?.lastOrNull()
-        val heading = end?.let {
-            stringResource(
-                R.string.month_spending_heading_for,
-                approxAmount(it.likely),
-                currency,
-                dayLabel(days.last()),
-            )
-        }
-        val finding = compared ?: heading
-        if (finding != null) {
-            Spacer(Modifier.height(12.dp))
-            PanelNote(finding)
-            if (compared != null && heading != null) {
-                Spacer(Modifier.height(4.dp))
-                ContextNote(heading)
-            }
-            if (end != null) {
-                Spacer(Modifier.height(4.dp))
-                ContextNote(rangeText(end, currency))
-            }
-        }
     }
 }
-
-// 80% likely between the band's edges.
-@Composable
-@ReadOnlyComposable
-private fun rangeText(band: Band, currency: String): String =
-    stringResource(R.string.month_likely_range, approxAmount(band.low), approxAmount(band.high), currency)
-
-private const val EdgeRoom = 0.12f
-private const val SlotMiddle = 0.5f
-private const val DaysInYear = 365.25
-private const val MonthsInYear = 12
-private const val ShortMonth = 3

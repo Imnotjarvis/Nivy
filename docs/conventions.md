@@ -97,53 +97,95 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   number in a fact's words is allowed only when the question holds it.
 - **Formulas check what they measure:** each value in one is an amount, a share or a count
   (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
-  plain number any value; two of a kind divide into a share, and an amount over a count is an
-  amount each. A `calc` has to come out as an amount and a `calcPct` as a share. Its plain numbers
-  are those the question holds, as typed or as a percent's fraction (0.4 for 40%), and 12, the
-  months in a year, which only scales an amount or a count. A count added to money, or a number
-  the model made up, can't be worked out, and its fact is dropped.
-- **The sample answer is read, never typed:** the pictures' answer goes through the reader from
-  facts as a model writes them, over the sample payload, and a test checks its figures against
+  plain number any value; two of a kind divide into a share, and an amount over a count is an amount
+  each. A `calc` has to come out as an amount and a `calcPct` as a share. Its plain numbers are
+  those the question holds, as typed or as a percent's fraction (0.4 for 40%), and 12, the months in
+  a year, which only scales an amount or a count. A count added to money, or a number the model made
+  up, can't be worked out, and its fact is dropped. A number typed in the question counts as an
+  amount by itself only where a panel Nivy fills takes one, the change in spending or the price it
+  tries and the floor it keeps to (`{calc:250}`, `{calc:-1200/12}`), and never when it was typed as
+  a percent.
+- **Sample answers are read, never typed:** the pictures' answers go through the reader from facts
+  and panels as a model writes them, over a sample payload, and a test checks their figures against
   ones worked out by hand, so a calculation that goes wrong can't move its own expected result.
 - **Facts only:** a fact with a placeholder the phone can't work out, a number it didn't write, or
   a word of advice ("should", "consider", "try to", "you could") is dropped, with its notes; a
   note is dropped alone. Emoji, exclamation marks and final periods are taken out. With no fact
   and no panel left, the page says the answer couldn't be read, never shows the model's text.
 - **Panels:** an answer can hold panels too: Nivy's own charts and rows, each of a kind in
-  `PanelKind`, 32 in all, the shared components' 8 first. Every kind has the same slots (a title, a
-  finding and notes, then series, items, a highlight, a value set against, a month, a rate and a
-  change), and those its kind doesn't use stay empty. The app offers only the kinds it draws. A
-  panel is left out for a kind not offered, a slot its kind doesn't use, a reference the payload
-  sent doesn't hold, a value of the wrong measure, a bucket or a month that isn't one, a rate the
-  question doesn't hold, or more than its kind allows. Its words are held to the facts' rules, and
-  each value, one placeholder, to a fact's 200 characters; a split with a share asked holds no words
-  of the model's, whatever it wrote, as Nivy writes all of them. An answer keeps 10 panels at most,
-  and one `finding` at most. A saved panel keeps its names and its values as written, never an id,
-  so it reads the same after categories change rank; an answer saved before panels reads as it did.
-- **What the page draws:** a request offers a kind only with the data for it: a finding, tiles
-  and rows always; bars over 2 to 12 buckets, or over 2 categories or more; shares when the
-  period's spending is above zero, with 2 categories or more or with habits; budgets with a
-  budget; the split and progress only with this month's split, which holds progress's goals.
-  With panels the model is asked for 4 facts at most, and the facts come first; then each panel,
-  in the answer's order: its title, its chart, its finding, its notes. Tiles sit under their
-  panel, as Budgets has them. A month cut short or still running is drawn as Budgets draws it,
-  with its key, and is never a point of a tile's line. Bars never go below zero: a panel with a
-  value below it is left out, and so is a series of fewer than 2 values. Rows never cut a name,
-  an amount or a note, at any text size: a value too wide to sit beside its name goes under it.
-  The split with a share asked has a slider, which starts at that share and stops every 5% from 0%
-  to 50%, or to the next 10% up from a share asked or today's above that, and at those two; the
-  second bar, the rows and the sentence under them follow it, all in the phone's words. It changes
-  only what the panel shows: nothing is asked or saved.
-- **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and
-  the names of accounts, loans and budgets (a budget goes by its categories' names, or as All
-  spending). Categories go by their names. Nothing from before tracking started is sent. What's
-  sent lists exactly what goes, built from the same payload object that's sent. The key, the
-  payload, the question and the answer are never logged; the OpenRouter client is its own
-  `HttpClient`, with no logging.
+  `PanelKind`: first those the model fills, by references to the payload that was sent, then those
+  Nivy fills, from what's on the phone. Every kind has the same slots (a title, a finding and notes,
+  then series, items, a highlight, a value set against, a month, a rate and a change), and those its
+  kind doesn't use stay empty. A panel the model fills is left out for a kind not offered, a slot
+  its kind doesn't use, a reference the payload sent doesn't hold, a value of the wrong measure, a
+  bucket that isn't one, a rate the question doesn't hold, or more than its kind allows. Its words
+  are held to the facts' rules, and each value, one placeholder, to a fact's 200 characters; a split
+  with a share asked holds no words of the model's, whatever it wrote, as Nivy writes all of them.
+  An answer keeps 10 panels at most, and one `finding` at most. A saved panel keeps its names and
+  its values as written, never an id, so it reads the same after categories change rank; an answer
+  saved before panels reads as it did.
+- **Panels Nivy fills:** a screen lends its own (`ScreenPanels`, in `shared:ui:components`, bound
+  into Hilt's set): Trends, the net worth screen, What if, Budgets and the account page. Each says,
+  before the model is asked, which of its panels have something to show (`ReadyPanel`), and only
+  those are offered. The model gives the kind and at most a month, or the change, the price and the
+  floor to try; whatever else it writes there isn't read. The screen works the panel out from the
+  phone's own rows with its page's code, and draws it with its page's chart, key and words, standing
+  still, saying what it's of without the page around it. The answer keeps all it shows, as the
+  screen's own data (`SavedPanel.data`), so it reads the same later, with "Today" as a date from the
+  next day on; data that doesn't read, as another version's may not, leaves only that panel out. A
+  panel with nothing to show for what the model gave, or the same as one before it, is dropped, and
+  a screen that fails lends nothing: the answer, paid for by then, shows without it. The account
+  page's panels are of one account each, never an archived one.
+- **What the page draws:** a request offers a kind only with the data for it: a finding, tiles and
+  rows always; bars over 2 to 37 buckets, or over 2 categories or more; shares when the period's
+  spending is above zero, with 2 categories or more or with habits; budgets with a budget; the split
+  and progress only with this month's split, which holds progress's goals; income beside spending,
+  and what was saved, over 2 to 37 months or years with some of either, and the share of it saved
+  with 3 whole ones that have a share; stacked spending over 2 to 37 buckets, with fixed or chosen
+  spending or 2 categories or more; a budget's months over 2 to 37 of them; and income and spending
+  added up over 2 buckets or more. With panels the model is asked for 4 facts at most, and the facts
+  come first; then each panel, in the answer's order: its title, its chart, its finding, its notes.
+  Tiles sit under their panel, as Budgets has them. A month cut short or still running is drawn as
+  Budgets draws it, with its key, and is never a point of a line: a tile's, or the saved share's. A
+  budget's month cut short is set against the share of its amount for its days, and this month
+  against all of it, as on Budgets. Only what was saved, and its share, go below zero: a bars panel
+  with a value below it is left out, and so is one with fewer than 2 values. Rows never cut a name,
+  an amount or a note, at any text size: a value too wide to sit beside its name goes under it. The
+  split with a share asked has a slider, which starts at that share and stops every 5% from 0% to
+  50%, or to the next 10% up from a share asked or today's above that, and at those two; the second
+  bar, the rows and the sentence under them follow it, all in the phone's words. It changes only
+  what the panel shows: nothing is asked or saved.
+- **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and the
+  names of accounts, loans and budgets (a budget goes by its categories' names, or as All spending).
+  Categories go by their names. Nothing from before tracking started is sent. What's sent lists
+  exactly what goes, built from the same payload object that's sent. Of a panel Nivy fills, the
+  request says only that there's something to show, never what: the kinds it offers are in its
+  instructions, beside the payload. The key, the payload, the question and the answer are never
+  logged; the OpenRouter client is its own `HttpClient`, with no logging.
 - **The key:** the person's own OpenRouter key, kept on the phone only, sealed by a Keystore key
   (AES/GCM) in the app's DataStore. Backups leave it out, with the model and the last answer, and
   Delete everything removes all three. Settings says only whether a key is added, never any part
   of it; a key that no longer opens, as on a new phone, is removed, to be added again.
+
+### Adding a panel to answers
+
+- **Its kind:** an entry in `PanelKind`, with its key, who fills it and the slots it uses, after the
+  others of the same filler; and a line in `kindRules` (`InsightsPrompt.kt`) that tells the model
+  what it shows and how to write its slots. The schema and the reader's checks of its slots follow
+  from these.
+- **One Nivy fills, from what's on the phone:** a `ScreenPanel` in its screen's `ScreenPanels`, made
+  of a serializable class of all it draws and the composable that draws it; and, in `ready`, the
+  function that takes that class from the page's own figures, null with nothing to show. The page
+  and the answer share the chart, so a change to one is a change to both. A screen that lends none
+  yet binds its `ScreenPanels` into the set, and joins `ScreenPanelsTest`, in `app`, which holds
+  that each kind Nivy fills is lent by one screen.
+- **One the model fills, from what's sent:** when it's offered (`hasDataFor`), how it's read into a
+  `SavedPanel` (`PanelReader`, or `BucketPanelReader` for one over the buckets), and how it's drawn
+  (`AnswerPanels.kt`, or `BucketPanels.kt`). A chart that a screen has already moves to
+  `shared:ui:components`, for both.
+- **Its tests:** what it shows against the page's own figures or ones worked out by hand, when it's
+  offered and when it's left out, what's kept read back, and its pictures in light, dark and minimal
+  colors.
 
 ## Layout and copy
 

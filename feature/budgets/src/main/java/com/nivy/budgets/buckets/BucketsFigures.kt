@@ -1,16 +1,20 @@
 package com.nivy.budgets.buckets
 
+import androidx.compose.runtime.Immutable
+import com.nivy.base.kotlinxserilzation.KSerializerLocalDate
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.LeftOutLine
-import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.component.lines
+import com.nivy.wallet.ui.component.tenthsOfWhole
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlinx.collections.immutable.ImmutableList
 
 // What the Budget tab's buckets show of a month's split, worked out apart from how it's drawn.
 
@@ -20,11 +24,11 @@ internal sealed interface DaysLegend {
     data object LastDay : DaysLegend
 }
 
-internal fun daysLegend(split: MonthSplit): DaysLegend? = when {
-    !split.current -> null
-    split.daysLeft > 0 -> DaysLegend.Left(split.daysLeft)
-    else -> DaysLegend.LastDay
-}
+internal fun daysLegend(split: MonthSplit): DaysLegend? = if (split.current) daysLegend(split.daysLeft) else null
+
+/** The current month's legend, with [daysLeft] still to come after today. */
+internal fun daysLegend(daysLeft: Int): DaysLegend =
+    if (daysLeft > 0) DaysLegend.Left(daysLeft) else DaysLegend.LastDay
 
 /**
  * Whether the month has no income: its salary is what comes in, and nothing has, nor is planned.
@@ -72,24 +76,82 @@ internal fun chargedLaterOnChart(split: MonthSplit): Double? =
  * The chart's scale: from [low] at its bottom, 0 unless a line goes below it, to [high] at its
  * top, all that's free, where the line and the even pace start.
  */
+@Serializable
+@Immutable
 internal data class ChartScale(val low: Double, val high: Double)
 
 internal fun chartScale(split: MonthSplit): ChartScale =
     ChartScale(low = minOf(0.0, (leftAfterEachDay(split) + leftAsChargesCome(split)).min()), high = split.free)
 
 /** Where [day] ends across the chart, from 0 at the month's start to 1 at its end. */
-internal fun dayEnd(split: MonthSplit, day: Int): Float = day.toFloat() / split.days
+internal fun dayEnd(split: MonthSplit, day: Int): Float = dayEnd(split.days, day)
+
+/** Where [day] ends across the chart of a month of [days]. */
+internal fun dayEnd(days: Int, day: Int): Float = day.toFloat() / days
+
+/**
+ * What the chart of what's left draws, of a month of [days] from its [firstDay] on: the spending money
+ * [left] before the first day, then after each day so far; the line past today, [later], while
+ * something is charged later; and the [scale] of both. In the [current] month, the last day so far is
+ * today, which it marks.
+ */
+@Serializable
+@Immutable
+internal data class LeftByDay(
+    @Serializable(with = KSerializerLocalDate::class) val firstDay: LocalDate,
+    val days: Int,
+    val left: List<Double>,
+    val scale: ChartScale,
+    val later: List<Double> = emptyList(),
+    val current: Boolean = true,
+) {
+    init {
+        require(days > 0 && left.isNotEmpty()) { "The chart starts with all that's free, over the month's days" }
+    }
+
+    /** The days so far, today among them. */
+    val elapsed: Int get() = left.lastIndex
+
+    /** The last of the days so far. */
+    val lastSoFar: LocalDate get() = firstDay.plusDays(elapsed - 1L)
+}
+
+/** What the chart draws of the month [split] splits. */
+internal fun leftByDay(split: MonthSplit): LeftByDay = LeftByDay(
+    firstDay = split.firstDay,
+    days = split.days,
+    left = leftAfterEachDay(split),
+    scale = chartScale(split),
+    later = leftAsChargesCome(split),
+    current = split.current,
+)
 
 /**
  * The note under the chart, the month's finding: while it runs, what pace it spends at, or what of
  * the set aside it uses; once it's [finished], what it didn't spend, or how far it went over, as a
  * range's months say it.
  */
+@Serializable
+@Immutable
 internal sealed interface PaceNote {
+    @Serializable
+    @SerialName("fromSetAside")
     data class FromSetAside(val amount: Double) : PaceNote
+
+    @Serializable
+    @SerialName("ahead")
     data class Ahead(val amount: Double) : PaceNote
+
+    @Serializable
+    @SerialName("behind")
     data class Behind(val amount: Double) : PaceNote
+
+    @Serializable
+    @SerialName("notSpent")
     data class NotSpent(val amount: Double) : PaceNote
+
+    @Serializable
+    @SerialName("over")
     data class Over(val amount: Double) : PaceNote
 }
 
@@ -396,5 +458,5 @@ internal fun splitBar(split: MonthSplit, draft: BucketsDraft): SplitBarFigures? 
 private const val BiggestCategories = 5
 private const val Thousand = 1000
 
-// Two amounts a day closer than this read the same, written to the cent.
-private const val HalfCent = 0.005
+/** Two amounts closer than this read the same, written to the cent. */
+internal const val HalfCent = 0.005

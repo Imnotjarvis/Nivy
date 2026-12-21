@@ -1,10 +1,11 @@
 package com.nivy.insights
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,13 +38,17 @@ import java.time.ZoneOffset
  * split with its slider on the 40% asked and what's saved against it, the answer to a question
  * about spending with a panel of each other kind (spending month by month, July cut and December
  * running, rows of what changed, shares of November's spending, tiles with lines over whole months,
- * the budgets in November and a finding on its own), the salary split's panel alone with its slider
- * on today's 10%, on 25% and on its top, 50%, and What's sent over the page, also with every account
- * in the balance, amounts with no exchange rate and a budget with accounts picked, and, over days
- * chosen from Jul 10 with 6 full months tracked before December, with the changes over the months,
- * in light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a
- * Pixel 6 Pro, as Settings is, the answers, the split's panel and What's sent each in a frame as
- * tall as they are, all above a navigation bar of three buttons.
+ * the budgets in November and a finding on its own), the answer to a question about the months with a
+ * panel of each kind drawn over them (income beside spending, what was saved, the share of it, fixed
+ * and flexible spending, groceries against their budget, and income and spending added up), panels
+ * alone (over the 13 months the last 12 touch, last December cut and March below zero, spending by
+ * category, and December added up day by day), the salary split's panel alone with its slider on
+ * today's 10%, on 25% and on its top, 50%, and What's sent over the page, also with every account in
+ * the balance, amounts with no exchange rate and a budget with accounts picked, and, over days chosen
+ * from Jul 10 with 6 full months tracked before December, with the changes over the months, in light
+ * and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a Pixel 6 Pro,
+ * as Settings is, the answers, the panels alone and What's sent each in a frame as tall as they are,
+ * all above a navigation bar of three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class InsightsPaparazziTest(
@@ -79,6 +84,17 @@ class InsightsPaparazziTest(
         state(shows = InsightsShows.Answer(InsightsSample.SpendingAnswer)),
         height = SpendingPage,
     )
+
+    @Test
+    fun `snapshot the answer to a question about the months`() = page(
+        state(shows = InsightsShows.Answer(InsightsSample.MonthsAnswer)),
+        height = MonthsPage,
+    )
+
+    @Test
+    fun `snapshot panels over 13 months`() = alone(height = YearPanels) {
+        AnswerPanels(YearSample.Panels, YearSample.Payload.currency, lentBy())
+    }
 
     @Test
     fun `snapshot the split's slider at today's share`() = splitSlider(share = 0.1, height = SliderAtToday)
@@ -125,25 +141,32 @@ class InsightsPaparazziTest(
         val split = checkNotNull(panel.split)
         val today = split.now.setAside.value / split.now.salary.value
         val stops = shareStops(asked = checkNotNull(panel.rate), today = today)
+        alone(height) {
+            Spacer(Modifier.height(16.dp))
+            SplitSliderPanel(
+                split = split,
+                stops = stops,
+                stop = stops.indexOf(share),
+                currency = InsightsSample.Payload.currency,
+                onStop = {},
+            )
+        }
+    }
+
+    // Panels alone, one under the other from the top of a frame [height] pixels tall.
+    private fun alone(height: Int, panels: @Composable () -> Unit) {
         paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
                 timeProvider = FixedTime,
             ) {
-                Box(
+                Column(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 16.dp),
+                        .background(MaterialTheme.colorScheme.background),
                 ) {
-                    SplitSliderPanel(
-                        split = split,
-                        stops = stops,
-                        stop = stops.indexOf(share),
-                        currency = InsightsSample.Payload.currency,
-                        onStop = {},
-                    )
+                    panels()
                 }
             }
         }
@@ -151,7 +174,7 @@ class InsightsPaparazziTest(
 
     @Composable
     private fun BoxWithConstraintsScope.Insights(state: InsightsState) {
-        InsightsUi(state = state, onEvent = {}, bottomInset = NavigationBar)
+        InsightsUi(state = state, lent = lentBy(), onEvent = {}, bottomInset = NavigationBar)
     }
 
     private fun state(
@@ -190,6 +213,12 @@ class InsightsPaparazziTest(
 
         // 2,395.5 dp: the page with the whole answer about spending.
         const val SpendingPage = 4_791
+
+        // 2,655 dp: the page with the whole answer about the months.
+        const val MonthsPage = 5_310
+
+        // 2,702 dp: the panels over 13 months, by category and day by day, 16 dp over the navigation bar.
+        const val YearPanels = 5_404
 
         // 2,996 dp: the page with all of What's sent over it.
         const val WhatsSentPage = 5_992

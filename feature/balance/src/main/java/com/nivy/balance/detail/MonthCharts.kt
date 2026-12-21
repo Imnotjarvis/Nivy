@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,18 +46,20 @@ import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.wholeAmount
 
 /**
- * The period's balance, a point a step: as it was up to today, then, dashed, as planned payments
- * will take it. Today and the period's last point are marked, with their balances. With an outlook,
- * the balance ahead is also drawn as likely, less the everyday spending to come, in a band that 8
- * runs in 10 stay within. Where today's balance would crowd the end's figures, only the end's and
- * the likely end's are written, the legend naming the lines. The [held] point is marked; a finger
- * on the chart tells [onHold] which it holds.
+ * The period's [balances], a point a step: the first [actual] as they were up to today, then, dashed,
+ * as planned payments will take them. Today and the period's last point are marked, with their
+ * balances. With the [likely] ones, from today on, the balance ahead is also drawn as likely, less the
+ * everyday spending to come, in a band that 8 runs in 10 stay within. Where today's balance would
+ * crowd the end's figures, only the end's and the likely end's are written, the legend naming the
+ * lines. The [held] point is marked; with an [onHold], a finger on the chart tells it which it holds.
  */
 @Composable
 internal fun MonthBalanceChart(
-    detail: MonthDetail,
+    balances: List<Double>,
+    actual: Int,
+    likely: List<Band>? = null,
     held: Int? = null,
-    onHold: (Int?) -> Unit = {},
+    onHold: ((Int?) -> Unit)? = null,
 ) {
     val line = Nivy
     val planned = Orange
@@ -68,24 +70,20 @@ internal fun MonthBalanceChart(
         color = MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.ExtraBold,
     )
-    val balances = detail.balances
-    val actual = detail.actualPoints
-    // Only while the month runs: it has days so far and days ahead.
-    val outlook = detail.outlook
     // Today's balance and the end's whole, as the likely end's is, so that the labels stay short.
     val todayText = balances.getOrNull(actual - 1)?.let { measurer.measure(wholeAmount(it), label) }
     val endText = if (actual < balances.size) measurer.measure(wholeAmount(balances.last()), label) else null
-    val likelyText = outlook?.balances?.lastOrNull()?.let { measurer.measure(approxAmount(it.likely), label) }
-    val hold by rememberUpdatedState(onHold)
+    val likelyText = likely?.lastOrNull()?.let { measurer.measure(approxAmount(it.likely), label) }
+    val hold = rememberUpdatedState(onHold)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (outlook != null) 184.dp else 160.dp)
+            .height(if (likely != null) 184.dp else 160.dp)
             .testTag("month_balance_chart")
-            .holdPoints(balances.size, balances.indices) { hold(it) }
+            .holds(balances.size, hold)
     ) {
         if (balances.size < 2) return@Canvas
-        val values = balances + outlook?.balances?.flatMap { listOf(it.low, it.high) }.orEmpty()
+        val values = balances + likely?.flatMap { listOf(it.low, it.high) }.orEmpty()
         val margin = (values.max() - values.min()).coerceAtLeast(1.0) * ChartMargin
         val min = values.min() - margin
         val max = values.max() + margin
@@ -99,7 +97,7 @@ internal fun MonthBalanceChart(
             drawn += (0 until actual).map { Offset(x(it), y(balances[it])) }
             lineOverArea(drawn.last(), line, top, bottom)
         }
-        if (outlook != null) drawn += likelyAhead(outlook.balances, actual - 1, ::x, ::y, line, ring)
+        if (likely != null) drawn += likelyAhead(likely, actual - 1, ::x, ::y, line, ring)
         if (actual < balances.size) {
             drawn += plannedAhead(balances, (actual - 1).coerceAtLeast(0), ::x, ::y, planned, ring)
         }
@@ -119,7 +117,7 @@ internal fun MonthBalanceChart(
             point(today, line, ring)
         }
         val end = Offset(x(balances.lastIndex), y(balances.last()))
-        val likelyEnd = outlook?.balances?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
+        val likelyEnd = likely?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
         balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
         // After today, on the planned line.
         held?.takeIf { it in balances.indices }?.let { index ->
@@ -127,6 +125,10 @@ internal fun MonthBalanceChart(
         }
     }
 }
+
+// The one of [points] a finger on the chart holds goes to the latest [onHold]; no gesture without one.
+private fun Modifier.holds(points: Int, onHold: State<((Int?) -> Unit)?>): Modifier =
+    if (onHold.value == null) this else holdPoints(points, 0 until points) { onHold.value?.invoke(it) }
 
 // Today's balance and the end's over their points, the likely end's under its own: [labels] in
 // that order, those with no text or point left out, apart and off the [lines]. Where today's, by
@@ -169,62 +171,59 @@ private fun crowds(label: ChartLabel, other: ChartLabel, room: LabelRoom): Boole
     optionalInRuns(listOf(label, other), values = listOf(0.0, 1.0), chosen = null, room = room).first().optional
 
 /**
- * What was spent each step of the period, a bar a point: today's slot stands out, the points ahead
- * are stubs with a dot where an expense is planned, and a dashed line marks the [average] so far,
- * when there's one, from the first bar to today's: the legend names it, and the finding says it.
+ * What was [spent] each step of the period, a bar a point: the slot of [today], when it's one of them,
+ * stands out, the points past the first [actual], still ahead, are stubs, a dot under the [planned]
+ * ones, with an expense planned, and a dashed line marks the [average] so far, when there's one, from
+ * the first bar to today's: the legend names it, and the finding says it.
  */
 @Composable
-internal fun DailyBars(detail: MonthDetail, average: Double?) {
+internal fun DailyBars(spent: List<Double>, actual: Int, today: Int?, planned: Set<Int>, average: Double?) {
     // Money out, in the text's color: red means over or below zero. In minimal colors the planned
     // days' dots are already the text's color, so the bars are gray there.
-    val spent = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface
+    val filled = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface
     val highlight = MaterialTheme.colorScheme.surface
     val idle = Gray.copy(alpha = IdleAlpha)
-    val planned = Orange
+    val dot = Orange
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
             .testTag("month_daily_bars")
     ) {
-        val points = detail.points
-        if (points.isEmpty()) return@Canvas
-        val slot = size.width / points.size
+        if (spent.isEmpty()) return@Canvas
+        val slot = size.width / spent.size
         val bar = minOf(slot * DayBarFraction, MaxBarWidth.toPx())
         val bottom = size.height - DotSpace.toPx()
-        val max = (detail.spentByPoint.maxOrNull() ?: 0.0).takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
+        val max = spent.max().takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
         fun height(amount: Double) = (amount / max).toFloat() * (bottom - BarTop.toPx())
-        val todayIndex = detail.todayPoint
-        if (todayIndex != null) {
+        if (today != null) {
             drawRoundRect(
                 highlight,
-                topLeft = Offset(todayIndex * slot, 0f),
+                topLeft = Offset(today * slot, 0f),
                 size = Size(slot, size.height),
                 cornerRadius = CornerRadius(SlotRadius.toPx()),
             )
         }
-        points.forEachIndexed { index, point ->
+        spent.forEachIndexed { index, amount ->
             val left = index * slot + (slot - bar) / 2
-            val amount = detail.spentByPoint[index]
-            val happened = index < detail.actualPoints
+            val happened = index < actual
             val h = if (happened) height(amount).coerceAtLeast(Stub.toPx()) else Stub.toPx()
             drawRoundRect(
-                if (happened && amount > 0) spent else idle,
+                if (happened && amount > 0) filled else idle,
                 topLeft = Offset(left, bottom - h),
                 size = Size(bar, h),
                 cornerRadius = CornerRadius(bar / 2),
             )
-            val closing = detail.closingDay(index)
-            if (detail.plannedDays.any { it in point..closing }) {
-                drawCircle(planned, PlannedDot.toPx(), Offset(left + bar / 2, size.height - PlannedDot.toPx()))
+            if (index in planned) {
+                drawCircle(dot, PlannedDot.toPx(), Offset(left + bar / 2, size.height - PlannedDot.toPx()))
             }
         }
-        if (average != null && detail.actualPoints > 0) {
+        if (average != null && actual > 0) {
             val y = bottom - height(average)
             drawLine(
                 Gray,
                 Offset(0f, y),
-                Offset(detail.actualPoints * slot, y),
+                Offset(actual * slot, y),
                 strokeWidth = AverageWidth.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx() * 0.8f, Dash.toPx() * 0.8f)),
             )
@@ -233,11 +232,12 @@ internal fun DailyBars(detail: MonthDetail, average: Double?) {
 }
 
 /**
- * What was spent by each day, added up: this month so far over the whole month before. With the
- * [ahead] bands, from today to the month's [days], the month's likely spending to its end too.
+ * What was spent by each day, added up: the [current] month's so far over the whole month before's,
+ * the [previous], marked where it was on the day it's compared at, [comparedAt]. With the [ahead]
+ * bands, from today to the month's last day, the month's likely spending to its end too.
  */
 @Composable
-internal fun PaceChart(pace: Pace, ahead: List<Band>? = null, days: Int = 0) {
+internal fun PaceChart(current: List<Double>, previous: List<Double>, comparedAt: Int?, ahead: List<Band>? = null) {
     // This month's spending in the text's color, the month before's gray under it.
     val now = MaterialTheme.colorScheme.onSurface
     val before = Gray
@@ -248,23 +248,32 @@ internal fun PaceChart(pace: Pace, ahead: List<Band>? = null, days: Int = 0) {
             .height(110.dp)
             .testTag("month_pace_chart")
     ) {
-        val count = maxOf(pace.previous.size, pace.current.size, if (ahead != null) days else 0)
+        val count = paceDays(current, previous, ahead)
         if (count < 2) return@Canvas
-        val highest = maxOf(pace.previous.lastOrNull() ?: 0.0, pace.current.last(), ahead?.lastOrNull()?.high ?: 0.0)
+        val highest = maxOf(previous.lastOrNull() ?: 0.0, current.last(), ahead?.lastOrNull()?.high ?: 0.0)
         val max = highest.takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
         val top = ChartPointRing.toPx()
         val bottom = size.height - ChartPointRing.toPx()
         fun x(index: Int) = index / (count - 1f) * size.width
         fun y(value: Double) = bottom - (value / max).toFloat() * (bottom - top)
         fun points(values: List<Double>) = values.indices.map { Offset(x(it), y(values[it])) }
-        if (pace.previous.size > 1) chartLine(points(pace.previous), before, PlannedWidth)
-        val day = pace.current.lastIndex
+        if (previous.size > 1) chartLine(points(previous), before, PlannedWidth)
+        val day = current.lastIndex
         if (ahead != null && ahead.size > 1) likelyAhead(ahead, day, ::x, ::y, now, ring, small = true)
-        if (pace.current.size > 1) chartLine(points(pace.current), now)
-        pace.previous.getOrNull(day)?.let { point(Offset(x(day), y(it)), before, ring, small = true) }
-        point(Offset(x(day), y(pace.current.last())), now, ring)
+        if (current.size > 1) chartLine(points(current), now)
+        if (comparedAt != null) {
+            previous.getOrNull(comparedAt)?.let { point(Offset(x(comparedAt), y(it)), before, ring, small = true) }
+        }
+        point(Offset(x(day), y(current.last())), now, ring)
     }
 }
+
+/**
+ * The days across [PaceChart]: the longer month's, the [current] one's to its end when the [ahead]
+ * bands take it there, today's the first of them.
+ */
+internal fun paceDays(current: List<Double>, previous: List<Double>, ahead: List<Band>?): Int =
+    maxOf(previous.size, current.size, if (ahead != null) current.lastIndex + ahead.size else 0)
 
 /**
  * The [balances] from the step [from] on, as planned: each holds until a planned payment's day, then

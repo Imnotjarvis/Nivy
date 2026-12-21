@@ -38,10 +38,11 @@ internal data class Quantity(val value: Double, val measure: Measure)
 /**
  * Works out a placeholder's formula, "spending.avg*12" in {calc:spending.avg*12}: + - * / and
  * brackets over figure ids, whose value [valueOf] knows, and plain numbers, which count only as
- * [numberOf] says. Each step checks what its values measure, as [Measure] says they go together: an
- * amount and a count don't add up. Null when it can't be worked out: an id [valueOf] doesn't know,
- * a number [numberOf] doesn't allow, values that don't go together, a division by zero, or anything
- * else that isn't arithmetic.
+ * [numberOf] says, and may have their thousands' commas, "1,200", as the person may have typed them.
+ * Each step checks what its values measure, as [Measure] says they go together: an amount and a count
+ * don't add up. Null when it can't be worked out: an id [valueOf] doesn't know, a number [numberOf]
+ * doesn't allow, values that don't go together, a division by zero, or anything else that isn't
+ * arithmetic.
  *
  * An id starts with a letter and runs on over letters, digits, dots, dashes and underscores. As a
  * dash is also a minus, a run is read as the longest id it starts with that's followed by a dash or
@@ -49,7 +50,7 @@ internal data class Quantity(val value: Double, val measure: Measure)
  */
 internal fun calc(expression: String, valueOf: (String) -> Quantity?, numberOf: (Double) -> Measure?): Quantity? =
     try {
-        Calc(expression, valueOf, numberOf).value().takeIf { it.value.isFinite() }
+        Calc(expression.replace(ThousandsComma, ""), valueOf, numberOf).value().takeIf { it.value.isFinite() }
     } catch (_: Unworkable) {
         null
     }
@@ -194,6 +195,9 @@ private class Calc(
 
     private fun fail(): Nothing = throw Unworkable()
 }
+
+// A comma before a number's last three digits, or before three and another comma.
+private val ThousandsComma = Regex("""(?<=\d),(?=\d{3}(?!\d))""")
 
 private fun Char.isAsciiDigit(): Boolean = this in '0'..'9'
 

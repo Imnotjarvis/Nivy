@@ -21,9 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.AxisLabels
@@ -32,7 +30,10 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.PairedBars
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.RateLine
+import com.nivy.wallet.ui.component.SavedBars
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.utils.amountAndCode
@@ -60,23 +61,15 @@ internal fun NetWorthPanel(
             // Under the others, as beside them it doesn't fit on smaller phones.
             Column(horizontalAlignment = Alignment.End) {
                 Row {
-                    LegendDot(color = Nivy, label = stringResource(R.string.trends_actual), mark = LegendMark.Line)
+                    ActualKey()
                     if (outlook != null) {
                         Spacer(Modifier.width(12.dp))
-                        LegendDot(
-                            color = Nivy,
-                            label = stringResource(R.string.trends_likely),
-                            mark = LegendMark.Dotted,
-                        )
+                        ForecastKey()
                     }
                 }
                 if (adjusted != null) {
                     Spacer(Modifier.height(4.dp))
-                    LegendDot(
-                        color = AdjustedColor,
-                        label = stringResource(R.string.trends_adjusted),
-                        mark = LegendMark.Line,
-                    )
+                    AdjustedKey()
                 }
             }
         },
@@ -164,6 +157,24 @@ internal fun NetWorthPanel(
     }
 }
 
+/** The legend's key to the net worth's line. */
+@Composable
+internal fun ActualKey() {
+    LegendDot(color = Nivy, label = stringResource(R.string.trends_actual), mark = LegendMark.Line)
+}
+
+/** The legend's key to the months ahead as likely. */
+@Composable
+internal fun ForecastKey() {
+    LegendDot(color = Nivy, label = stringResource(R.string.trends_likely), mark = LegendMark.Dotted)
+}
+
+/** The legend's key to the net worth adjusted for inflation. */
+@Composable
+internal fun AdjustedKey() {
+    LegendDot(color = AdjustedColor, label = stringResource(R.string.trends_adjusted), mark = LegendMark.Line)
+}
+
 @Composable
 @ReadOnlyComposable
 private fun yearMonthName(month: YearMonth): String =
@@ -183,52 +194,71 @@ internal fun AccountsPanel(
     currency: String,
     onSelect: (Int) -> Unit,
 ) {
-    fun color(series: AccountSeries) =
-        partColor(series.account?.color?.value?.toComposeColor()?.asMark(), other = series.account == null)
-    val colors = accounts.map(::color)
-    val owedColors = owed.map(::color)
-    val unlisted = owed.filter { series -> accounts.none { it.account == series.account } }
+    val sides = remember(accounts, owed) { accountSides(accounts, owed) }
     ChartPanel(
         title = stringResource(R.string.trends_by_account),
         legend = {
             if (owed.isNotEmpty()) {
-                val reading = sidesReading(
-                    owned = accounts.sumOf { it.values[selected] },
-                    owed = owed.sumOf { it.values[selected] },
+                // As a held point's reading.
+                Text(
+                    text = sidesText(sides, selected, currency),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.ExtraBold,
+                    ),
                 )
-                SidesText(reading, currency)
             }
         },
     ) {
-        StackedArea(accounts.map { it.values }, colors, owed.map { it.values }, owedColors, selected, onSelect)
+        AccountsArea(sides, selected, onSelect)
         val count = (accounts + owed).first().values.size
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == count })
         Spacer(Modifier.height(12.dp))
-        LegendRows(
-            (accounts + unlisted).map { series ->
-                color(series) to (series.account?.name?.value ?: stringResource(R.string.trends_others))
-            } + if (owed.isEmpty()) emptyList() else listOf(Nivy to stringResource(R.string.net_worth))
-        )
+        LegendRows(accountKeys(sides))
     }
 }
 
-// The chosen month's sides in the legend's place, as a held point's reading: it wraps between its
-// parts where the row is too narrow.
+/** The [StackedArea] of the accounts' [sides], each band in its account's color. */
 @Composable
-private fun SidesText(reading: SidesReading, currency: String) {
+internal fun AccountsArea(sides: AccountSides, selected: Int?, onSelect: ((Int) -> Unit)? = null) {
+    StackedArea(
+        owned = sides.owned.map { it.values },
+        ownedColors = sides.owned.map { it.color() },
+        owed = sides.owed.map { it.values },
+        owedColors = sides.owed.map { it.color() },
+        selected = selected,
+        onSelect = onSelect,
+    )
+}
+
+/**
+ * The colors and names under the [AccountsArea] of [sides]: each account's, one on both sides once, and
+ * with something owed the net worth's line.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun accountKeys(sides: AccountSides): List<Pair<Color, String>> =
+    (sides.owned + sides.owed.filterNot { it.ownedToo }).map { side ->
+        side.color() to (side.account?.name ?: stringResource(R.string.trends_others))
+    } + if (sides.owed.isEmpty()) emptyList() else listOf(Nivy to stringResource(R.string.net_worth))
+
+/**
+ * The month at [index] of the accounts' [sides], in the legend's place: what they held in all, what they
+ * owed, and the net. It wraps between its parts where the row is too narrow.
+ */
+@Composable
+internal fun sidesText(sides: AccountSides, index: Int, currency: String): String {
     val whole = remember { DecimalFormat("#,##0") }
-    Text(
-        text = stringResource(
-            R.string.trends_accounts_reading,
-            whole.format(reading.owned),
-            whole.format(reading.owed),
-            whole.format(reading.net),
-            currency,
-        ),
-        style = MaterialTheme.typography.labelMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
+    val reading = sidesReading(
+        owned = sides.owned.sumOf { it.values[index] },
+        owed = sides.owed.sumOf { it.values[index] },
+    )
+    return stringResource(
+        R.string.trends_accounts_reading,
+        whole.format(reading.owned),
+        whole.format(reading.owed),
+        whole.format(reading.net),
+        currency,
     )
 }
 
@@ -251,7 +281,7 @@ internal fun IncomeExpensesPanel(
             LegendDot(color = MaterialTheme.colorScheme.onSurface, label = stringResource(R.string.expenses))
         },
     ) {
-        PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect)
+        PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect = onSelect)
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
@@ -302,7 +332,7 @@ internal fun SavedPanel(
         title = stringResource(R.string.trends_saved_each_month),
         legend = { LegendText(stringResource(R.string.month_average_short, amountAndCode(average, currency))) },
     ) {
-        SavedBars(months.map { it.saved }, average, selected, onSelect)
+        SavedBars(months.map { it.saved }, average, selected, onSelect = onSelect)
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
     }
 }
@@ -319,9 +349,7 @@ internal fun SavingsRatePanel(
         title = stringResource(R.string.trends_savings_rate),
         legend = { average?.let { LegendText(stringResource(R.string.month_average_short, percent(it))) } },
     ) {
-        RateLine(months.map { it.savingsRate }, average, selected, onSelect)
+        RateLine(months.map { it.savingsRate }, average, selected, onSelect = onSelect)
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
     }
 }
-
-private const val NoBreak = '\u00A0'

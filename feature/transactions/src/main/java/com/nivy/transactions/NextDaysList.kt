@@ -73,10 +73,10 @@ internal fun ScheduledDays(nextDays: NextDays, modifier: Modifier = Modifier) {
     }
 }
 
-/** What an entry goes by: its title, else what kind of transaction it is. */
+/** What a payment goes by: its [title], else what kind of transaction it is, its [type]. */
 @Composable
 @ReadOnlyComposable
-internal fun entryTitle(entry: NextDayEntry): String = entry.title ?: stringResource(entry.type.label())
+internal fun paymentTitle(title: String?, type: TransactionType): String = title ?: stringResource(type.label())
 
 // A day's label and its close at the right, then what moves it that day; a day below zero has a
 // red bar along the block's left edge.
@@ -134,7 +134,7 @@ private fun EntryRow(entry: NextDayEntry, currency: String, note: String) {
     val green = incomeGreen(MaterialTheme.colorScheme.surfaceVariant)
     val amount = amountAndCode(entry.amount, currency)
     InfoRow(
-        title = entryTitle(entry),
+        title = paymentTitle(entry.title, entry.type),
         value = if (entry.amount > 0) "+$amount" else amount,
         note = note,
         valueColor = if (entry.type == TransactionType.INCOME) green else MaterialTheme.colorScheme.onSurface,

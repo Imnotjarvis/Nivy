@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
@@ -39,6 +40,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.pointInRing
+import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -60,36 +62,65 @@ internal fun SavingsPanel(
     val years = months.size / MonthsPerYear
     ChartPanel(
         title = pluralStringResource(R.plurals.simulator_savings_over, years, years),
-        legend = {
-            LegendDot(Nivy, stringResource(R.string.simulator_with_it), mark = LegendMark.Line)
-            if (planned) {
-                Spacer(Modifier.width(12.dp))
-                LegendDot(Gray, stringResource(R.string.simulator_without), mark = LegendMark.Dashed)
-            }
-        },
+        legend = { SavingsLegend(without = planned) },
     ) {
-        SavingsChart(projection, planned, guide)
-        AxisLabels(monthAxis(months.map { it.month }))
-        Spacer(Modifier.height(16.dp))
-        val lowest = savings.lowest
-        PanelNote(
-            stringResource(R.string.simulator_lowest, approxAmount(lowest.likely), currency, monthYear(lowest.month))
+        SavingsChart(
+            with = savings.with,
+            without = savings.without.takeIf { planned },
+            lowest = months.indexOfFirst { it.month == savings.lowest.month }.coerceAtLeast(0),
+            guide = guide,
         )
-        Spacer(Modifier.height(12.dp))
-        SavingsRow(busierRow(projection, currency))
-        if (planned) {
-            Spacer(Modifier.height(12.dp))
-            SavingsRow(withoutRow(projection, currency))
-        }
-        savings.backBy?.let { back ->
-            Spacer(Modifier.height(12.dp))
-            PanelNote(
-                text = stringResource(R.string.simulator_back_by, approxAmount(start), currency, monthYear(back)),
-                fontWeight = FontWeight.Normal,
-            )
-        }
+        AxisLabels(monthAxis(months.map { it.month }))
+        SavingsNotes(
+            lowest = lowestText(savings.lowest.likely, savings.lowest.month, currency),
+            rows = listOfNotNull(
+                busierRow(projection, currency),
+                if (planned) withoutRow(projection, currency) else null,
+            ),
+            back = savings.backBy?.let { backByText(start, it, currency) },
+        )
     }
 }
+
+/** The legend of the savings with the simulation and, where the chart has them, [without] it. */
+@Composable
+internal fun SavingsLegend(without: Boolean) {
+    LegendDot(Nivy, stringResource(R.string.simulator_with_it), mark = LegendMark.Line)
+    if (without) {
+        Spacer(Modifier.width(12.dp))
+        LegendDot(Gray, stringResource(R.string.simulator_without), mark = LegendMark.Dashed)
+    }
+}
+
+/**
+ * What the savings' chart comes to: their [lowest] point, the finding, the [rows] under it, and when
+ * they're [back] where they start, if they are.
+ */
+@Composable
+internal fun SavingsNotes(lowest: String, rows: List<SavingsRowText>, back: String?) {
+    Spacer(Modifier.height(16.dp))
+    PanelNote(lowest)
+    rows.forEach { row ->
+        Spacer(Modifier.height(12.dp))
+        SavingsRow(row)
+    }
+    if (back != null) {
+        Spacer(Modifier.height(12.dp))
+        PanelNote(text = back, fontWeight = FontWeight.Normal)
+    }
+}
+
+/** The lowest the savings go: about [likely], in [month]. */
+@Composable
+@ReadOnlyComposable
+internal fun lowestText(likely: Double, month: YearMonth, currency: String): String =
+    stringResource(R.string.simulator_lowest, approxAmount(likely), currency, monthYear(month))
+
+/** The [month] the savings are back at what they [start] from. */
+@Composable
+@ReadOnlyComposable
+internal fun backByText(start: Double, month: YearMonth, currency: String): String =
+    stringResource(R.string.simulator_back_by, approxAmount(start), currency, monthYear(month))
 
 /** A row under the savings' headline: its [name], its [figure] at the end, and a [note] under the name. */
 @Immutable
@@ -124,9 +155,14 @@ private fun SavingsRow(row: SavingsRowText) {
 @Composable
 @ReadOnlyComposable
 internal fun busierRow(projection: Projection, currency: String): SavingsRowText {
-    val low = projection.savings.lowest.low
     val most = projection.most.month
-    val spending = most.usual.spending + most.spent
+    return busierRow(projection.savings.lowest.low, spending = most.usual.spending + most.spent, currency = currency)
+}
+
+/** The same row for savings as [low] as that, with [spending] going out most months. */
+@Composable
+@ReadOnlyComposable
+internal fun busierRow(low: Double, spending: Double, currency: String): SavingsRowText {
     val months = if (low > 0 && spending > 0) (low / spending).roundToInt() else null
     return SavingsRowText(
         name = stringResource(R.string.simulator_busier_month),
@@ -142,11 +178,18 @@ internal fun busierRow(projection: Projection, currency: String): SavingsRowText
 /** Where the savings end without the simulation, by the last month, and how much more or less that is. */
 @Composable
 @ReadOnlyComposable
-internal fun withoutRow(projection: Projection, currency: String): SavingsRowText {
-    val with = projection.savings.with.last().likely
-    val without = projection.savings.without.last()
-    val last = projection.months.last().month
-    return SavingsRowText(
+internal fun withoutRow(projection: Projection, currency: String): SavingsRowText = withoutRow(
+    with = projection.savings.with.last().likely,
+    without = projection.savings.without.last(),
+    last = projection.months.last().month,
+    currency = currency,
+)
+
+/** The same row for savings that end the [last] month at [without], and at [with] with the simulation. */
+@Composable
+@ReadOnlyComposable
+internal fun withoutRow(with: Double, without: Double, last: YearMonth, currency: String): SavingsRowText =
+    SavingsRowText(
         // The month short, "Nov 2027", for the name to keep to a line beside the figure; on a
         // narrow phone it wraps before "by", not inside the date.
         name = stringResource(
@@ -161,11 +204,19 @@ internal fun withoutRow(projection: Projection, currency: String): SavingsRowTex
             currency,
         ),
     )
-}
 
+/**
+ * The savings a month's end each: [with] the simulation, likely and in their band, the [lowest] of them, by
+ * its index, marked with its amount, and, where there are, [without] it. The [guide] is a month to point
+ * out, by its index, and its label.
+ */
 @Composable
-private fun SavingsChart(projection: Projection, planned: Boolean, guide: Pair<Int, String>?) {
-    val savings = projection.savings
+internal fun SavingsChart(
+    with: List<Band>,
+    without: List<Double>?,
+    lowest: Int,
+    guide: Pair<Int, String>? = null,
+) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val measurer = rememberTextMeasurer()
     val pointStyle = MaterialTheme.typography.labelSmall.copy(
@@ -173,14 +224,13 @@ private fun SavingsChart(projection: Projection, planned: Boolean, guide: Pair<I
         fontWeight = FontWeight.ExtraBold,
     )
     val guideStyle = MaterialTheme.typography.labelSmall.copy(color = Gray)
-    val lowestIndex = projection.months.indexOfFirst { it.month == savings.lowest.month }.coerceAtLeast(0)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(160.dp)
     ) {
-        val count = savings.with.size
-        val values = savings.with.flatMap { listOf(it.low, it.high) } + if (planned) savings.without else emptyList()
+        val count = with.size
+        val values = with.flatMap { listOf(it.low, it.high) } + without.orEmpty()
         val top = values.max()
         val bottom = values.min()
         val pad = ((top - bottom) * ChartPadding).takeIf { it > 0 } ?: 1.0
@@ -206,19 +256,19 @@ private fun SavingsChart(projection: Projection, planned: Boolean, guide: Pair<I
             drawText(text, topLeft = Offset(if (fits) left else x(index) - 6.dp.toPx() - text.size.width, 0f))
         }
         val band = Path().apply {
-            moveTo(x(0), y(savings.with[0].high))
-            for (index in 1 until count) lineTo(x(index), y(savings.with[index].high))
-            for (index in count - 1 downTo 0) lineTo(x(index), y(savings.with[index].low))
+            moveTo(x(0), y(with[0].high))
+            for (index in 1 until count) lineTo(x(index), y(with[index].high))
+            for (index in count - 1 downTo 0) lineTo(x(index), y(with[index].low))
             close()
         }
         drawPath(band, Nivy.copy(alpha = LikelyBandAlpha))
-        if (planned) {
-            val without = Path().apply {
-                moveTo(x(0), y(savings.without[0]))
-                for (index in 1 until count) lineTo(x(index), y(savings.without[index]))
+        if (without != null) {
+            val line = Path().apply {
+                moveTo(x(0), y(without[0]))
+                for (index in 1 until count) lineTo(x(index), y(without[index]))
             }
             drawPath(
-                without,
+                line,
                 Gray,
                 style = Stroke(
                     2.dp.toPx(),
@@ -228,10 +278,10 @@ private fun SavingsChart(projection: Projection, planned: Boolean, guide: Pair<I
                 ),
             )
         }
-        chartLine(savings.with.indices.map { Offset(x(it), y(savings.with[it].likely)) }, Nivy)
-        val point = Offset(x(lowestIndex), y(savings.with[lowestIndex].likely))
+        chartLine(with.indices.map { Offset(x(it), y(with[it].likely)) }, Nivy)
+        val point = Offset(x(lowest), y(with[lowest].likely))
         pointInRing(point, Nivy, panel)
-        val text = measurer.measure(approxAmount(savings.lowest.likely), pointStyle)
+        val text = measurer.measure(approxAmount(with[lowest].likely), pointStyle)
         val below = point.y + 10.dp.toPx()
         drawText(
             text,

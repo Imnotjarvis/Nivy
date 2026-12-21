@@ -1,6 +1,7 @@
 package com.nivy.data.insights
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // A panel of an answer as the phone keeps it: what it shows, worked out and written when the answer
 // was read, never an id. Ids are the payload's own, for one request (categories go by rank), so a
@@ -13,19 +14,23 @@ import kotlinx.serialization.Serializable
  *
  * @property kind its kind's key ([PanelKind.key]); a string, so a kind this version doesn't know
  * still reads.
- * @property title its title; empty only for a finding, and for a split with a [rate], whose words
- * are all Nivy's.
+ * @property title its title; empty only for a finding, and where the words are all Nivy's: a split
+ * with a [rate], and a kind Nivy fills.
  * @property buckets the buckets it's drawn over, oldest first, for its [series] or what's picked
  * out.
  * @property series the series it draws, a value a bucket.
  * @property items its figures, in order.
  * @property highlight what's picked out: a bucket's index in [buckets], or an item's in [items].
- * @property against the value its items are set against: the whole of shares, or a goal.
+ * @property against the value it's set against: the whole of shares, a goal, the average of what was
+ * saved, or the floor a purchase keeps to.
  * @property split the salary split, now and as asked.
  * @property budgets the budgets, each what it spent against its limit.
  * @property rate the share set aside the question asked about, 0.4 for 40%.
  * @property month a month, YYYY-MM.
- * @property change what a What if adds a month.
+ * @property change what a What if tries: what it adds to a month's spending, below zero for less, or a
+ * purchase's price.
+ * @property data what a kind Nivy fills shows, all of it, as the screen that lends the panel keeps it
+ * (`ScreenPanel`); null for any other kind.
  */
 @Serializable
 data class SavedPanel(
@@ -43,23 +48,29 @@ data class SavedPanel(
     val rate: Double? = null,
     val month: String? = null,
     val change: SavedValue? = null,
+    val data: JsonElement? = null,
 )
 
 /**
- * A bucket a panel is drawn over: its [key] ("2026-11") and its [name] as the page wrote it,
- * [finished] once its last day is gone, and [whole] when the period has all its days. A bucket kept
- * by an earlier version, without them, reads as finished and whole.
+ * A bucket a panel is drawn over: its [key] ("2026-11") and its [name] as the page wrote it, empty
+ * for one still to come, [finished] once its last day is gone, and [whole] when the period has all its
+ * days. A bucket kept by an earlier version, without them, reads as finished and whole.
  */
 @Serializable
 data class SavedBucket(val key: String, val name: String, val finished: Boolean = true, val whole: Boolean = true)
 
 /**
  * A series a panel draws: its [name], a category's or a budget's, or the series' own id for the
- * others ("spending"), what its values [measure], and its [values], one a bucket, null where it had
- * none.
+ * others ("spending"), what its values [measure], its [values], one a bucket, null where it had none,
+ * and its [color], a category's as it was, null for the others.
  */
 @Serializable
-data class SavedSeries(val name: String, val measure: SavedMeasure, val values: List<Double?>)
+data class SavedSeries(
+    val name: String,
+    val measure: SavedMeasure,
+    val values: List<Double?>,
+    val color: Int? = null,
+)
 
 /**
  * A figure of a panel: its [label], its [value], its [note], empty without one, and, for a tile, the

@@ -1486,6 +1486,39 @@
     <!-- The slider, as TalkBack reads it: its name, and the share it's on, "40% of the salary" -->
     <string name="insights_set_aside_slider">Share of the salary set aside</string>
     <string name="insights_set_aside_slider_state">%1$s of the salary</string>
+    <!-- Panels the screens lend an answer, which stand without their screen, so their titles say all
+         of what they show: the net worth over the months, or "Net worth since June 2024" -->
+    <string name="insights_net_worth_three_months">Net worth over 3 months</string>
+    <string name="insights_net_worth_six_months">Net worth over 6 months</string>
+    <string name="insights_net_worth_year">Net worth over the year</string>
+    <string name="insights_net_worth_since">Net worth since %1$s</string>
+    <string name="insights_net_worth_by_account">Net worth by account</string>
+    <!-- "Main Bank holds the most, 7,386.34 EUR" -->
+    <string name="insights_holds_the_most">%1$s holds the most, %2$s</string>
+    <string name="insights_net_worth_ahead">Net worth, three months ahead</string>
+    <string name="insights_balance_day_by_day">Balance day by day</string>
+    <!-- A finished month's: "39.21 EUR a day on average in October" -->
+    <string name="insights_average_a_day_in">%1$s a day on average in %2$s</string>
+    <!-- "Spending against October", the month before -->
+    <string name="insights_spending_against">Spending against %1$s</string>
+    <!-- "5,016.60 EUR built up since June" -->
+    <string name="insights_built_up_since">%1$s built up since %2$s</string>
+    <!-- "816.60 EUR of 12,000.00 EUR not spent so far", or "120.00 EUR over the salary so far" -->
+    <string name="insights_salary_not_spent">%1$s of %2$s not spent so far</string>
+    <string name="insights_salary_over">%1$s over the salary so far</string>
+    <!-- An investment: its worth against the money put in, then "7,820.00 EUR now, 7,000.00 EUR put in" -->
+    <string name="insights_worth_more">Worth %1$s more than the money invested</string>
+    <string name="insights_worth_less">Worth %1$s less than the money invested</string>
+    <string name="insights_worth_the_same">Worth the same as the money invested</string>
+    <string name="insights_now_and_put_in">%1$s now, %2$s put in</string>
+    <!-- An account's next 30 days, read once the first of them is past: its page has "counted today" -->
+    <string name="insights_overdue_counted_that_day">%1$s, %2$s %3$s, is overdue: counted that day</string>
+    <string name="insights_savings_over_the_year">Savings over the year</string>
+    <!-- What a What if tries, from next month on: "Spending 250.00 EUR more a month" -->
+    <string name="insights_what_if_more">Spending %1$s more a month</string>
+    <string name="insights_what_if_less">Spending %1$s less a month</string>
+    <!-- How much it can cost is of one purchase: "One purchase, December 2026" -->
+    <string name="insights_one_purchase">One purchase, %1$s</string>
     <!-- Settings' Insights: the OpenRouter key and the model it asks -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>

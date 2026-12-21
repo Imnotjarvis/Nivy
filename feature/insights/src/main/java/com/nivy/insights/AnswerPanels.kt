@@ -1,11 +1,9 @@
 package com.nivy.insights
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -15,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -25,8 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
-import com.nivy.data.insights.SavedBucket
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplit
@@ -37,16 +35,11 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
-import com.nivy.wallet.domain.pure.chart.ChartStep
-import com.nivy.wallet.ui.component.BarLabel
-import com.nivy.wallet.ui.component.BarLook
 import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.LabeledBars
-import com.nivy.wallet.ui.component.LegendDot
-import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
@@ -55,15 +48,8 @@ import com.nivy.wallet.ui.component.ShareRows
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
-import com.nivy.wallet.ui.component.barLabels
-import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.percentTenths
-import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.formatDecimals
-import java.time.LocalDate
-import java.time.Year
-import java.time.YearMonth
-import java.time.format.DateTimeParseException
 import kotlin.math.roundToInt
 
 // An answer's panels, each drawn as its kind is: the title, with a legend beside it where the kind
@@ -71,32 +57,50 @@ import kotlin.math.roundToInt
 // answer was read; only a budget's spent, left or over is written here, in the answer's currency.
 
 /**
- * The answer's [panels], in its order, each 16 dp under the one above. A kind this version doesn't
- * draw, or a panel without what its kind draws, is skipped. A budget's amounts are in [currency].
+ * The answer's [panels], in its order, each 16 dp under the one above. One of a kind a screen lends
+ * is drawn by the screen's own, of those [lent], from what the answer kept of it. A kind this version
+ * doesn't draw, or a panel without what its kind draws, is skipped. The amounts written here are in
+ * the [currency].
  */
 @Composable
-internal fun AnswerPanels(panels: List<SavedPanel>, currency: String) {
+internal fun AnswerPanels(panels: List<SavedPanel>, currency: String, lent: LentPanels) {
     panels.forEach { panel ->
         val kind = PanelKind.of(panel.kind)
-        if (kind != null && drawn(kind, panel)) {
+        if (kind?.filledBy == PanelFiller.Nivy) {
+            val drawing = remember(panel, lent) { lent.drawing(panel) }
+            if (drawing != null) {
+                Spacer(Modifier.height(16.dp))
+                drawing()
+            }
+        } else if (kind != null && drawn(kind, panel)) {
             Spacer(Modifier.height(16.dp))
             KindPanel(kind, panel, currency)
         }
     }
 }
 
-// Whether a panel of [kind] has what the kind draws: as the reader keeps it, always.
+// Whether a panel of [kind], one the model fills, has what the kind draws: as the reader keeps it,
+// always.
 private fun drawn(kind: PanelKind, panel: SavedPanel): Boolean = when (kind) {
     PanelKind.Finding -> true
     PanelKind.Tiles, PanelKind.Rows -> panel.items.isNotEmpty()
-    PanelKind.Bars -> panel.series.isEmpty() && panel.items.isNotEmpty() ||
-        panel.series.singleOrNull()?.values?.size?.let { it == panel.buckets.size && it > 0 } == true
+    PanelKind.Bars -> (panel.series.isEmpty() && panel.items.isNotEmpty()) || overBuckets(panel, series = 1)
     PanelKind.Shares -> panel.items.isNotEmpty() && (panel.against?.value ?: 0.0) > 0
     PanelKind.Split -> panel.split != null
     PanelKind.Budgets -> panel.budgets.isNotEmpty()
     PanelKind.Progress -> panel.items.size == 1 && (panel.against?.value ?: 0.0) > 0
+    PanelKind.SavedBars, PanelKind.RateLine -> overBuckets(panel, series = 1)
+    PanelKind.PairedBars, PanelKind.BudgetTrack -> overBuckets(panel, series = 2)
+    PanelKind.StackedBars -> panel.series.isNotEmpty() && overBuckets(panel, series = panel.series.size)
+    // Each line goes on from the first bucket to the last one gone by.
+    PanelKind.AddedUp -> overBuckets(panel, series = 2) && panel.series.all { it.values.first() != null }
     else -> false
 }
+
+// Whether the panel has that many [series], each over all of its buckets.
+private fun overBuckets(panel: SavedPanel, series: Int): Boolean =
+    panel.buckets.isNotEmpty() && panel.series.size == series &&
+        panel.series.all { it.values.size == panel.buckets.size }
 
 @Composable
 private fun KindPanel(kind: PanelKind, panel: SavedPanel, currency: String) {
@@ -118,13 +122,19 @@ private fun KindPanel(kind: PanelKind, panel: SavedPanel, currency: String) {
         }
         PanelKind.Budgets -> BudgetsPanel(panel, currency)
         PanelKind.Progress -> panel.against?.let { ProgressPanel(panel, panel.items.single(), it) }
+        PanelKind.PairedBars -> PairedBarsPanel(panel)
+        PanelKind.SavedBars -> SavedBarsPanel(panel)
+        PanelKind.RateLine -> RateLinePanel(panel)
+        PanelKind.StackedBars -> StackedBarsPanel(panel)
+        PanelKind.BudgetTrack -> BudgetTrackPanel(panel)
+        PanelKind.AddedUp -> AddedUpPanel(panel, currency)
         else -> Unit
     }
 }
 
-// The finding, bold, and its grey notes, 4 dp apart, [top] under what's above.
+/** The [panel]'s finding, bold, and its grey notes, 4 dp apart, [top] under what's above. */
 @Composable
-private fun Finding(panel: SavedPanel, top: Dp) {
+internal fun Finding(panel: SavedPanel, top: Dp) {
     Spacer(Modifier.height(top))
     PanelNote(panel.finding)
     panel.notes.forEach { note ->
@@ -150,114 +160,6 @@ private fun TilesPanel(panel: SavedPanel) {
         },
         fillsRows = true,
     )
-}
-
-// A series over the buckets, in the text's color, the bucket picked out standing out: a month
-// still running light-filled and one the period has only part of outlined, as Budgets draws them,
-// with a key of each look drawn 12 dp under the labels.
-@Composable
-private fun BucketBarsPanel(panel: SavedPanel) {
-    val looks = panel.buckets.map { it.look() }
-    val labels = bucketLabels(panel.buckets, panel.highlight)
-    ChartPanel(title = panel.title, legend = {}) {
-        LabeledBars(
-            // A bucket without a value is drawn as nothing, as a bucket of nothing is.
-            values = panel.series.single().values.map { it ?: 0.0 },
-            labels = labels,
-            color = MaterialTheme.colorScheme.onSurface,
-            highlight = panel.highlight,
-            looks = looks,
-            optionalLabels = labels.indices.toSet() - staying(labels, panel.highlight),
-        )
-        LooksKey(looks, years = panel.buckets.first().key.length == YearKey)
-        Finding(panel, top = 12.dp)
-    }
-}
-
-private fun SavedBucket.look(): BarLook = when {
-    !finished -> BarLook.NotFinishedYet
-    !whole -> BarLook.PartOf
-    else -> BarLook.Whole
-}
-
-// The labels under bars over the [buckets]: up to 6, each one's month's short name ("Nov"), day's
-// number or year; more, only those Trends names (barLabels) and the [highlight]ed one, the others
-// empty. Their names where a key isn't a day's, a month's or a year's.
-@Composable
-@ReadOnlyComposable
-private fun bucketLabels(buckets: List<SavedBucket>, highlight: Int?): List<String> {
-    val (points, step) = pointsOf(buckets) ?: return buckets.map { it.name }
-    val alone = when (step) {
-        ChartStep.Day -> BarLabel.DayNumber
-        ChartStep.Month -> BarLabel.MonthName
-        ChartStep.Year -> BarLabel.Year
-    }
-    val named = if (points.size <= AllNamed) {
-        points.indices.associateWith { alone }
-    } else {
-        barLabels(points, step).toMap()
-    }
-    // The highlighted bucket is named as the others are.
-    val picked = named.values.firstOrNull() ?: alone
-    return points.mapIndexed { index, point ->
-        (named[index] ?: picked.takeIf { index == highlight })?.let { barLabel(point, it) }.orEmpty()
-    }
-}
-
-/**
- * The labels under bars that always show, by index: the [highlight]ed one, or the first, and every
- * other one named on each side of it, two names apart. Each of the others gives way where it would
- * come near one of these, as large text can bring it, rather than meet it.
- */
-internal fun staying(labels: List<String>, highlight: Int?): Set<Int> {
-    val named = labels.indices.filter { labels[it].isNotEmpty() }
-    val from = highlight?.let(named::indexOf)?.coerceAtLeast(0) ?: 0
-    return named.filterIndexed { position, _ -> (position - from) % 2 == 0 }.toSet()
-}
-
-@Composable
-@ReadOnlyComposable
-private fun barLabel(point: LocalDate, label: BarLabel): String = when (label) {
-    BarLabel.DayNumber -> "${point.dayOfMonth}"
-    BarLabel.Date -> dayLabel(point)
-    BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
-    BarLabel.Year -> "${point.year}"
-}
-
-// The [buckets]' first days and the step between them, by their keys: days' ("2026-11-28"),
-// months' ("2026-11") or years' ("2026"). Null where a key is none of them.
-private fun pointsOf(buckets: List<SavedBucket>): Pair<List<LocalDate>, ChartStep>? = try {
-    when (buckets.first().key.length) {
-        DayKey -> buckets.map { LocalDate.parse(it.key) } to ChartStep.Day
-        MonthKey -> buckets.map { YearMonth.parse(it.key).atDay(1) } to ChartStep.Month
-        YearKey -> buckets.map { Year.parse(it.key).atDay(1) } to ChartStep.Year
-        else -> null
-    }
-} catch (_: DateTimeParseException) {
-    null
-}
-
-// A key of each look the bars have besides filled, as Budgets' range has them, going on onto more
-// lines where large text needs it.
-@Composable
-private fun LooksKey(looks: List<BarLook>, years: Boolean) {
-    val notFinished = BarLook.NotFinishedYet in looks
-    val partOf = BarLook.PartOf in looks
-    if (!notFinished && !partOf) return
-    Spacer(Modifier.height(12.dp))
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (notFinished) {
-            LegendDot(Gray, stringResource(R.string.buckets_not_finished_yet), mark = LegendMark.LightFilled)
-        }
-        if (partOf) {
-            val part = if (years) R.string.buckets_part_of_the_year else R.string.buckets_part_of_the_month
-            LegendDot(Gray, stringResource(part), mark = LegendMark.Outlined)
-        }
-    }
 }
 
 // Figures as bars in the text's color, each one's label under its bar and its value under the
@@ -496,13 +398,6 @@ private fun DottedTitle(title: String, style: TextStyle, dot: Color?) {
         Text(text = title, style = style)
     }
 }
-
-private const val YearKey = 4
-private const val MonthKey = 7
-private const val DayKey = 10
-
-// Up to this many buckets, every one is named under its bar.
-private const val AllNamed = 6
 
 private const val Ten = 10
 private const val Hundred = 100

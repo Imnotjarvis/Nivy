@@ -1,6 +1,5 @@
 package com.nivy.insights.answer
 
-import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.insights.SavedBucket
 import com.nivy.data.insights.SavedBudget
@@ -38,7 +37,7 @@ class PanelReaderTest {
     }
 
     private fun read(vararg panels: JsonObject, question: String? = null): List<SavedPanel> =
-        readPanels(answerWith(*panels), payload, question, PanelKind.InSharedComponents)
+        readPanels(answerWith(*panels), payload, question, ModelsKinds)
 
     @Test
     fun `a finding is its words alone, and may go without a title`() {
@@ -156,8 +155,8 @@ class PanelReaderTest {
         )
 
         // when
-        val overTwo = readPanels(answerWith(tiles), cut, null, PanelKind.InSharedComponents).single()
-        val withNone = readPanels(answerWith(tiles), noneInSeptember, null, PanelKind.InSharedComponents).single()
+        val overTwo = readPanels(answerWith(tiles), cut, null, ModelsKinds).single()
+        val withNone = readPanels(answerWith(tiles), noneInSeptember, null, ModelsKinds).single()
 
         // then
         overTwo.items.map { it.trend } shouldBe listOf(null, null)
@@ -224,7 +223,7 @@ class PanelReaderTest {
         )
 
         // when
-        val panels = readPanels(answerWith(saved, figures), lessIncome, null, PanelKind.InSharedComponents)
+        val panels = readPanels(answerWith(saved, figures), lessIncome, null, ModelsKinds)
 
         // then
         panels shouldBe emptyList()
@@ -249,8 +248,8 @@ class PanelReaderTest {
         )
 
         // then
-        readPanels(answerWith(bars), one, null, PanelKind.InSharedComponents) shouldBe emptyList()
-        readPanels(answerWith(bars), two, null, PanelKind.InSharedComponents).single().series.single().values shouldBe
+        readPanels(answerWith(bars), one, null, ModelsKinds) shouldBe emptyList()
+        readPanels(answerWith(bars), two, null, ModelsKinds).single().series.single().values shouldBe
             listOf(null, null, null, 14.2, 16.5, null)
     }
 
@@ -550,7 +549,7 @@ class PanelReaderTest {
             ),
             panel("bars", title = "By month", finding = "It was {c.1.2026-11} in {2026-11}", series = listOf("c.1")),
         )
-        val panels = readPanels(content, payload, question = null, offered = PanelKind.InSharedComponents)
+        val panels = readPanels(content, payload, question = null, offered = ModelsKinds)
         val saved = InsightsSample.Answer.copy(panels = panels)
         val kept = format.encodeToString(SavedAnswer.serializer(), saved)
 
@@ -562,7 +561,7 @@ class PanelReaderTest {
                 CategorySpending("c.3", "Rent", listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
             ),
         )
-        val readAgain = readPanels(content, reranked, null, PanelKind.InSharedComponents)
+        val readAgain = readPanels(content, reranked, null, ModelsKinds)
         val reopened = format.decodeFromString(SavedAnswer.serializer(), kept)
 
         // then: read again, the same ids name another category, with its figures

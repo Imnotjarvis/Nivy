@@ -1,6 +1,7 @@
 package com.nivy.balance.detail
 
 import androidx.compose.runtime.Immutable
+import com.nivy.base.kotlinxserilzation.KSerializerLocalDate
 import com.nivy.data.model.Category
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.band
@@ -10,6 +11,7 @@ import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.median
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
@@ -35,8 +37,13 @@ data class MonthOutlook(
 )
 
 /** The lowest balance ahead: [likely] around [day], and as low as [low] in a busier month. */
+@Serializable
 @Immutable
-data class LikelyLowest(val day: LocalDate, val likely: Double, val low: Double)
+data class LikelyLowest(
+    @Serializable(with = KSerializerLocalDate::class) val day: LocalDate,
+    val likely: Double,
+    val low: Double,
+)
 
 /**
  * The month's outlook from today, the last of its [actualDays]: [balances] as planned, the

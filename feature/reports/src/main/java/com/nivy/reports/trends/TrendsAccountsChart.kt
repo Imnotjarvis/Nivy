@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,11 +18,13 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.heldMarker
+import com.nivy.wallet.ui.component.pickedSlot
 
 /**
  * What the accounts held at each month's end, [owned], stacked up from the bottom in [ownedColors].
  * With something [owed], that is stacked down from a zero line in [owedColors], the net worth's line
- * runs across, and the chosen month is marked on it.
+ * runs across, and the chosen month, when one is, is marked on it. With an [onSelect], a tap or a
+ * drag across chooses one.
  */
 @Composable
 internal fun StackedArea(
@@ -31,19 +32,19 @@ internal fun StackedArea(
     ownedColors: List<Color>,
     owed: List<List<Double>>,
     owedColors: List<Color>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
+    selected: Int?,
+    onSelect: ((Int) -> Unit)? = null,
 ) {
     val highlight = MaterialTheme.colorScheme.surface
     val ring = MaterialTheme.colorScheme.surfaceVariant
     val count = (owned.firstOrNull() ?: owed.firstOrNull())?.size ?: 0
-    val select by rememberUpdatedState(onSelect)
+    val select = rememberUpdatedState(onSelect)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (owed.isEmpty()) AreaHeight else OwedAreaHeight)
             .testTag("trends_accounts_chart")
-            .monthSlots(count) { select(it) }
+            .selects(count, select)
     ) {
         if (count < 2) return@Canvas
         val width = size.width / count
@@ -51,7 +52,7 @@ internal fun StackedArea(
         if (owed.isEmpty()) {
             val totals = (0 until count).map { month -> owned.sumOf { it[month] } }
             val max = (totals.maxOrNull() ?: 0.0).takeIf { it > 0 }?.times(Headroom) ?: 1.0
-            slot(selected, count, highlight)
+            if (selected != null) pickedSlot(selected, count, highlight)
             bands(owned, ownedColors, count, ::x) { size.height - (it / max).toFloat() * size.height }
             return@Canvas
         }
@@ -65,7 +66,7 @@ internal fun StackedArea(
         val top = ChartPointRing.toPx()
         fun y(value: Double) = top + ((max - value) / span).toFloat() * (size.height - top)
 
-        slot(selected, count, highlight)
+        if (selected != null) pickedSlot(selected, count, highlight)
         bands(owned, ownedColors, count, ::x) { y(it) }
         bands(owed, owedColors, count, ::x) { y(-it) }
         drawLine(Gray, Offset(0f, y(0.0)), Offset(size.width, y(0.0)), ZeroWidth.toPx())
@@ -73,7 +74,7 @@ internal fun StackedArea(
         // The panel's color along the line, so it reads over a band of a color near its own.
         chartLine(points, ring, NetWidth + NetEdge * 2)
         chartLine(points, Nivy, NetWidth)
-        heldMarker(points[selected], Nivy, ring, Gray)
+        if (selected != null) heldMarker(points[selected], Nivy, ring, Gray)
     }
 }
 

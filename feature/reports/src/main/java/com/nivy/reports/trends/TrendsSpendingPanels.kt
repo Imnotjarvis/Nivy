@@ -34,6 +34,7 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.StackedBars
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.percent
@@ -56,8 +57,8 @@ internal fun CategoriesPanel(
             series = categories.map { it.values },
             colors = colors,
             selected = selected,
-            height = CategoryBarsHeight,
             tag = "trends_categories_chart",
+            height = CategoryBarsHeight,
             onSelect = onSelect,
         )
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == categories.first().values.size })
@@ -101,9 +102,10 @@ internal fun ChangesPanel(changes: List<CategoryShift>, currency: String) {
 /**
  * The categories whose spending shifted over the range's full months: to a new level from a
  * month on, or steadily, each over its months, the level it moved from and the one it's at.
+ * [whole], as an answer's panel is, it never cuts a name or a note, nor parts an amount and its code.
  */
 @Composable
-internal fun ShiftsPanel(shifts: List<HabitShift>, currency: String) {
+internal fun ShiftsPanel(shifts: List<ShiftRow>, currency: String, whole: Boolean = false) {
     ChartPanel(
         modifier = Modifier.testTag("trends_habit_shifts"),
         title = stringResource(R.string.trends_habit_shifts),
@@ -112,27 +114,29 @@ internal fun ShiftsPanel(shifts: List<HabitShift>, currency: String) {
         Column {
             shifts.forEachIndexed { index, item ->
                 if (index > 0) Spacer(Modifier.height(20.dp))
-                val shift = item.shift
+                val shift = item.shift()
                 val up = shift.after > shift.before
-                val color = categoryColor(item.category)
+                val color = item.category?.mark() ?: Gray
+                val note = when (shift) {
+                    is Shift.Step -> stringResource(
+                        if (up) R.string.trends_up_since else R.string.trends_down_since,
+                        monthName(item.from.plusMonths(shift.at.toLong()).period()),
+                        approxAmount(shift.before),
+                        approxAmount(shift.after),
+                        currency,
+                    )
+                    is Shift.Drift -> stringResource(
+                        if (up) R.string.trends_rising else R.string.trends_falling,
+                        approxAmount(abs(shift.perMonth)),
+                        currency,
+                    )
+                }
                 InfoRow(
                     dot = color,
-                    title = item.category?.name?.value ?: stringResource(R.string.unspecified),
-                    noteLines = 2,
-                    note = when (shift) {
-                        is Shift.Step -> stringResource(
-                            if (up) R.string.trends_up_since else R.string.trends_down_since,
-                            monthName(item.periods[shift.at]),
-                            approxAmount(shift.before),
-                            approxAmount(shift.after),
-                            currency,
-                        )
-                        is Shift.Drift -> stringResource(
-                            if (up) R.string.trends_rising else R.string.trends_falling,
-                            approxAmount(abs(shift.perMonth)),
-                            currency,
-                        )
-                    },
+                    title = item.category?.name ?: stringResource(R.string.unspecified),
+                    wrapsTitle = whole,
+                    noteLines = if (whole) Int.MAX_VALUE else 2,
+                    note = if (whole) note.amountsUnbroken(currency) else note,
                     value = "${approxAmount(shift.after)} $currency",
                     trailing = signedPercent((shift.after - shift.before) / shift.before),
                     // Up or down, a finding in the text's color.
@@ -220,7 +224,6 @@ internal fun FixedFlexiblePanel(
             series = listOf(months.map { it.fixed }, months.map { it.flexible }),
             colors = listOf(fixedColor, flexibleColor),
             selected = selected,
-            height = BarsHeight,
             tag = "trends_fixed_chart",
             onSelect = onSelect,
         )

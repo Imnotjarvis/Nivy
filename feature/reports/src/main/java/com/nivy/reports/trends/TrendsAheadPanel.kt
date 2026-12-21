@@ -8,8 +8,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -22,6 +24,7 @@ import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Band
+import com.nivy.wallet.domain.pure.forecast.Curve
 import com.nivy.wallet.domain.pure.forecast.ForecastRuns
 import com.nivy.wallet.domain.pure.forecast.below
 import com.nivy.wallet.ui.component.AxisLabels
@@ -73,7 +76,8 @@ internal fun AheadPanel(
     val view = rememberFadeThrough(target = picked, contentKey = { it ?: RidgesKey })
     val nearest = outlook.months.first().likely
     val targetLabel = stringResource(R.string.trends_ahead_amount, approxAmount(target), currency)
-    val runs = stringResource(R.string.trends_ahead_runs, NumberFormat.getIntegerInstance().format(ForecastRuns))
+    val runs = simulationsText(ForecastRuns)
+    val curves = remember(spread) { spread.map { it.together } }
     ChartPanel(
         title = stringResource(R.string.trends_ahead_title),
         legend = {
@@ -90,14 +94,14 @@ internal fun AheadPanel(
             when (val shown = view.shown) {
                 null -> {
                     RidgesChart(
-                        spread = spread,
+                        curves = curves,
                         names = ahead.map { monthName(it).take(ShortMonth) },
                         target = target,
                         targetLabel = targetLabel,
                         onPick = onPick,
                     )
                     Spacer(Modifier.height(4.dp))
-                    RidgesAxis(spread)
+                    RidgesAxis(curves)
                 }
                 else -> {
                     FaceChart(
@@ -173,15 +177,27 @@ internal fun AheadPanel(
     }
 }
 
-// Round amounts under the front ridge, where they fall along its floor.
+/** How many [runs] the months ahead are simulated by, said in the legend's place: "2,000 simulations". */
 @Composable
-private fun RidgesAxis(spread: List<MonthSpread>) {
-    val line = spread.first().together.line
+@ReadOnlyComposable
+internal fun simulationsText(runs: Int): String =
+    stringResource(R.string.trends_ahead_runs, NumberFormat.getIntegerInstance().format(runs))
+
+/**
+ * Round amounts under the front one of the ridges of [curves], where they fall along its floor, drawn
+ * by [labels].
+ */
+@Composable
+internal fun RidgesAxis(
+    curves: List<Curve>,
+    labels: @Composable (List<Pair<Float, String>>) -> Unit = { AxisLabels(it) },
+) {
+    val line = curves.first().line
     BoxWithConstraints {
         val width = maxWidth
-        val span = (width - NameRoom - RidgeStepX * (spread.size - 1)) / width
+        val span = (width - NameRoom - RidgeStepX * (curves.size - 1)) / width
         val left = NameRoom / width
-        AxisLabels(
+        labels(
             amountTicks(line, AxisAmounts).map { amount ->
                 (left + span * ((amount - line.lo) / (line.hi - line.lo)).toFloat()) to approxAmount(amount)
             }
@@ -218,9 +234,11 @@ private fun MonthReading(month: TimePeriod, modifier: Modifier = Modifier) {
     )
 }
 
-// About this many amounts under the ridges; a month's name in three letters.
+// About this many amounts under the ridges.
 private const val AxisAmounts = 4
-private const val ShortMonth = 3
+
+/** A month's name in three letters, beside its ridge. */
+internal const val ShortMonth = 3
 
 // The ridges' key in the fade through, no month's index.
 private const val RidgesKey = -1

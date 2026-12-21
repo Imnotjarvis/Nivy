@@ -130,8 +130,12 @@ private fun changeNote(change: Double?, phrase: String): String =
         stringResource(R.string.trends_change_over, signedPercent(change), phrase)
     }
 
+/**
+ * What's spent on average on each weekday in each part of the day, [cells] having a row a weekday, and
+ * the busiest of them all. [whole], as an answer's panel is, it never parts an amount and its code.
+ */
 @Composable
-internal fun WhenPanel(cells: List<List<Double>>, currency: String) {
+internal fun WhenPanel(cells: List<List<Double>>, currency: String, whole: Boolean = false) {
     val busiest = cells.indices.flatMap { row -> cells[row].indices.map { column -> row to column } }
         .maxBy { (row, column) -> cells[row][column] }
     val weekdays = DayOfWeek.entries
@@ -160,20 +164,23 @@ internal fun WhenPanel(cells: List<List<Double>>, currency: String) {
         )
         Spacer(Modifier.height(12.dp))
         val (row, column) = busiest
-        PanelNote(
-            text = stringResource(
-                R.string.trends_most_on,
-                weekdayName(weekdays[row], TextStyle.FULL),
-                stringResource(parts[column]),
-                cells[row][column].format(currency),
-                currency,
-            ),
+        val most = stringResource(
+            R.string.trends_most_on,
+            weekdayName(weekdays[row], TextStyle.FULL),
+            stringResource(parts[column]),
+            cells[row][column].format(currency),
+            currency,
         )
+        PanelNote(if (whole) most.amountsUnbroken(currency) else most)
     }
 }
 
+/**
+ * What was spent on each day of the last weeks, by the [calendar]'s shades, and the day that cost the
+ * most. [whole], as an answer's panel is, it never parts an amount and its code.
+ */
 @Composable
-internal fun CalendarPanel(calendar: SpendingCalendar, currency: String) {
+internal fun CalendarPanel(calendar: SpendingCalendar, currency: String, whole: Boolean = false) {
     // Money out, in gray: the day that cost the most is outlined in the text's color.
     val shades = listOf(MaterialTheme.colorScheme.surface) +
         (1..CalendarShades).map { Gray.copy(alpha = shadeAlpha(it)) }
@@ -200,14 +207,13 @@ internal fun CalendarPanel(calendar: SpendingCalendar, currency: String) {
         }
         calendar.top?.let { top ->
             Spacer(Modifier.height(12.dp))
-            PanelNote(
-                text = stringResource(
-                    R.string.trends_most_spent_day,
-                    weekdayDate(top.day),
-                    top.amount.format(currency),
-                    currency
-                ),
+            val most = stringResource(
+                R.string.trends_most_spent_day,
+                weekdayDate(top.day),
+                top.amount.format(currency),
+                currency
             )
+            PanelNote(if (whole) most.amountsUnbroken(currency) else most)
         }
     }
 }

@@ -45,12 +45,15 @@ import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
+import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.optionalInRuns
+import com.nivy.wallet.ui.component.outlined
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pressureName
+import com.nivy.wallet.ui.component.roundBar
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
 import java.time.YearMonth
@@ -70,11 +73,7 @@ internal fun PressurePanel(
 ) {
     ChartPanel(
         title = stringResource(R.string.simulator_pressure),
-        legend = {
-            LegendDot(Gray, stringResource(R.string.simulator_usual))
-            Spacer(Modifier.width(12.dp))
-            LegendDot(Orange, stringResource(R.string.simulator_what_if))
-        },
+        legend = { PressureLegend() },
     ) {
         PressureBars(months, selected, onSelect)
         val axis = monthAxis(months.map { it.month })
@@ -84,8 +83,33 @@ internal fun PressurePanel(
     }
 }
 
+/**
+ * The legend of [PressureBars]: the usual spending, and what the simulation adds to it or, spending
+ * [less], takes off it, outlined as in the bars.
+ */
 @Composable
-private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: (Int) -> Unit) {
+internal fun PressureLegend(less: Boolean = false) {
+    LegendDot(Gray, stringResource(R.string.simulator_usual))
+    Spacer(Modifier.width(12.dp))
+    LegendDot(
+        color = Orange,
+        label = stringResource(R.string.simulator_what_if),
+        mark = if (less) LegendMark.Outlined else LegendMark.Dot,
+    )
+}
+
+/**
+ * Each of [months]' spending as a share of its money in, a bar a month: the usual part and, over it, what
+ * the simulation adds. Where it takes some off, the usual part is what's still spent, and the part taken
+ * off is over it, up to the usual share, outlined as it isn't spent. The [selected] month's slot stands
+ * out; with an [onSelect], a tap tells it the month it's on.
+ */
+@Composable
+internal fun PressureBars(
+    months: List<SimulatedMonth>,
+    selected: Int? = null,
+    onSelect: ((Int) -> Unit)? = null,
+) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val slotColor = MaterialTheme.colorScheme.surface
     val measurer = rememberTextMeasurer()
@@ -99,9 +123,7 @@ private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: 
             .fillMaxWidth()
             .height(168.dp)
             .testTag("simulator_pressure_bars")
-            .pointerInput(months.size) {
-                detectTapGestures { onSelect((it.x / size.width * months.size).toInt().coerceIn(0, months.lastIndex)) }
-            }
+            .then(if (onSelect != null) Modifier.selects(months.size, onSelect) else Modifier)
     ) {
         val headroom = 18.dp.toPx()
         val chart = size.height - headroom
@@ -109,12 +131,14 @@ private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: 
         val bar = slot * BarWidth
         val gap = MeterGap.toPx()
         fun y(share: Double) = size.height - (share.coerceAtMost(Cap) / Cap).toFloat() * chart
-        drawRoundRect(
-            slotColor,
-            topLeft = Offset(selected * slot, 0f),
-            size = Size(slot, size.height),
-            cornerRadius = CornerRadius(8.dp.toPx()),
-        )
+        if (selected != null) {
+            drawRoundRect(
+                slotColor,
+                topLeft = Offset(selected * slot, 0f),
+                size = Size(slot, size.height),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+            )
+        }
         drawLine(Gray, Offset(0f, y(1.0)), Offset(size.width, y(1.0)), 1.dp.toPx())
         drawLine(
             Gray,
@@ -129,8 +153,11 @@ private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: 
             val moneyIn = month.usual.moneyIn + month.received
             val usualShare = if (moneyIn > 0) month.usual.spending / moneyIn else Cap
             val usualTop = y(usualShare)
-            roundBar(Gray, left, bar, usualTop, size.height)
-            if (month.spent > 0) roundBar(Orange, left, bar, y(month.share), usualTop - gap)
+            val top = y(month.share)
+            val less = month.spent < 0
+            fillBar(Gray, left, bar, if (less) top else usualTop, size.height)
+            if (month.spent > 0) fillBar(Orange, left, bar, top, usualTop - gap)
+            if (less) outlineBar(Orange, left, bar, usualTop, top - gap)
             if (month.share > Cap) over += index to measurer.measure(sharePercent(month.share), overStyle)
         }
         // Over the bars past the cap, their share; where they'd meet, the chosen month's and the highest.
@@ -154,10 +181,22 @@ private fun PressureBars(months: List<SimulatedMonth>, selected: Int, onSelect: 
     }
 }
 
-private fun DrawScope.roundBar(color: Color, left: Float, width: Float, top: Float, bottom: Float) {
+// Tells [onSelect] which of the [months] across the chart is tapped.
+private fun Modifier.selects(months: Int, onSelect: (Int) -> Unit): Modifier = pointerInput(months) {
+    detectTapGestures { onSelect((it.x / size.width * months).toInt().coerceIn(0, months - 1)) }
+}
+
+private fun DrawScope.fillBar(color: Color, left: Float, width: Float, top: Float, bottom: Float) {
     val height = bottom - top
     if (height <= 0f) return
     drawRoundRect(color, Offset(left, top), Size(width, height), CornerRadius(minOf(width / 2, height / 2)))
+}
+
+// The edge alone of the bar [fillBar] would fill.
+private fun DrawScope.outlineBar(color: Color, left: Float, width: Float, top: Float, bottom: Float) {
+    val height = bottom - top
+    if (height <= 0f) return
+    outlined(roundBar(Offset(left, top), Size(width, height), radius = width / 2), color)
 }
 
 // A month in detail: its level, what comes in, the usual spending, what's entered ahead or charged

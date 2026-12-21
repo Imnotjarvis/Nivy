@@ -232,10 +232,17 @@ class InsightsPayloadUseCase @Inject constructor(
             }
         }
         val categorySpending = byCategory.entries
-            .map { (id, values) -> (id?.let(categories::get)?.name?.value ?: Unspecified) to values.map(::cents) }
+            .map { (id, values) -> id?.let(categories::get) to values.map(::cents) }
             .filter { (_, values) -> values.sum() > 0 }
             .sortedByDescending { (_, values) -> values.sum() }
-            .mapIndexed { i, (name, values) -> CategorySpending(id = "c.${i + 1}", name = name, values = values) }
+            .mapIndexed { i, (category, values) ->
+                CategorySpending(
+                    id = "c.${i + 1}",
+                    name = category?.name?.value ?: Unspecified,
+                    values = values,
+                    color = category?.color,
+                )
+            }
         return Sums(income.map(::cents), spending.map(::cents), categorySpending)
     }
 

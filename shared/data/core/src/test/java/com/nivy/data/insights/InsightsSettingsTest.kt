@@ -7,6 +7,10 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Test
 
 class InsightsSettingsTest {
@@ -265,7 +269,8 @@ class InsightsSettingsTest {
         private fun amount(value: Double, written: String) = SavedValue(value, SavedMeasure.Amount, written)
 
         // [Answer] with a panel of each shape: buckets and series, figures with a trend, the split as
-        // asked, budgets, a goal, and a kind with a month and a change.
+        // asked, budgets, a goal, categories in their colors, a kind with a month and a change, and one
+        // of Nivy's own, with all it shows.
         val WithPanels = Answer.copy(
             panels = listOf(
                 SavedPanel(
@@ -333,6 +338,28 @@ class InsightsSettingsTest {
                     notes = emptyList(),
                     items = listOf(SavedItem("Spent", Spent, note = "")),
                     against = amount(1_160.0, "1,160.00\u00A0EUR"),
+                ),
+                SavedPanel(
+                    kind = "stackedBars",
+                    title = "Where it goes",
+                    finding = "Groceries were 1,686.70\u00A0EUR in all",
+                    notes = emptyList(),
+                    buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
+                    series = listOf(
+                        SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0), color = -9_868_084),
+                        SavedSeries("Groceries", SavedMeasure.Amount, listOf(402.1, 377.8), color = -13_594_260),
+                    ),
+                ),
+                SavedPanel(
+                    kind = "spendingLeft",
+                    title = "",
+                    finding = "",
+                    notes = emptyList(),
+                    data = buildJsonObject {
+                        put("left", 520.8)
+                        put("currency", "EUR")
+                        put("days", buildJsonArray { listOf(740.0, 702.5, 520.8).forEach { add(it) } })
+                    },
                 ),
                 SavedPanel(
                     kind = "pace",

@@ -15,13 +15,17 @@ class SystemPromptTest {
     @Test
     fun `with kinds offered, the facts' prompt comes first as it is, then the rules for panels`() {
         // when
-        val prompt = systemPrompt(PanelKind.InSharedComponents)
+        val prompt = systemPrompt(ModelsKinds)
 
         // then
         prompt shouldStartWith "$SystemPrompt\n\nPanels\n- Besides the facts, return panels"
         prompt shouldContain "With panels, the facts are the answer in words, up to 4"
         prompt shouldContain "A value is exactly one placeholder, {id}, {calc:...} or {calcPct:...}, and nothing else."
-        kindsIn(prompt) shouldBe listOf("finding", "tiles", "bars", "shares", "rows", "split", "budgets", "progress")
+        kindsIn(prompt) shouldBe listOf(
+            "finding", "tiles", "bars", "shares", "rows", "split", "budgets", "progress",
+            "pairedBars", "savedBars", "rateLine", "stackedBars", "budgetTrack", "addedUp",
+        )
+        prompt shouldNotContain NivysOwn
     }
 
     @Test
@@ -35,9 +39,25 @@ class SystemPromptTest {
     }
 
     @Test
+    fun `the kinds Nivy fills come after the model's, under rules of their own`() {
+        // when
+        val prompt = systemPrompt(PanelKind.entries.toSet())
+
+        // then
+        val (models, nivys) = prompt.split("\n$NivysOwn", limit = 2)
+        models shouldBe systemPrompt(ModelsKinds)
+        nivys shouldContain "never say what one shows, in a fact or in another panel"
+        nivys.substringAfter("\nThe kinds:\n").lines().map(::keyIn) shouldBe listOf(
+            "line", "stackedArea", "shift", "punchCard", "calendar", "outlook", "monthBalance", "dailyBars", "pace",
+            "spendingLeft", "salaryBars", "bucketsHeld", "nextDays", "accountValue", "whatIfSavings", "pressure",
+            "room",
+        )
+    }
+
+    @Test
     fun `each kind's rules say what it holds, bars and shares never below zero`() {
         // when
-        val prompt = systemPrompt(PanelKind.InSharedComponents)
+        val prompt = systemPrompt(PanelKind.entries.toSet())
 
         // then
         prompt shouldContain """- finding: a finding and its notes, no chart; its title may be ""."""
@@ -52,18 +72,41 @@ class SystemPromptTest {
         prompt shouldContain "- progress: one item, what's built up, against a goal of the same measure in " +
             "against, such as saved a month on average against {calc:split.salary*0.4}; never spending against " +
             "a limit, which is budgets."
+        prompt shouldContain "- pairedBars: income beside spending in each bucket. Nivy takes both series: series " +
+            "stays []."
+        prompt shouldContain "- stackedBars: each bucket's spending in parts: series [fixed, chosen], which Nivy " +
+            "names Fixed and Flexible, or 2 to 6 categories' ids ([c.1, c.2])."
+        prompt shouldContain "- budgetTrack: one budget's spending each month against its amount a month, red " +
+            "where it went over; a month the period cuts short is set against the share of it for its days, and " +
+            "this month against all of it. series: [its id] ([budget.1])."
     }
 
     @Test
-    fun `a kind Insights doesn't draw is never listed, even when asked for`() {
+    fun `a kind Nivy fills says what it shows, and how to write the month or the amounts it takes`() {
         // when
-        val prompt = systemPrompt(setOf(PanelKind.Finding, PanelKind.Room, PanelKind.Pace))
+        val prompt = systemPrompt(PanelKind.entries.toSet())
 
         // then
-        kindsIn(prompt) shouldBe listOf("finding")
+        prompt shouldContain """month: its key (2026-11), or "" for the period's last."""
+        prompt shouldContain "- In these kinds' change and against, and nowhere else, a number the person typed " +
+            "counts as an amount: {calc:250}."
+        prompt shouldContain "change: what it adds to each month's spending, as the person typed it ({calc:250}), " +
+            "below zero for less ({calc:-250}), a month's part of an amount a year ({calc:-1200/12}), or worked " +
+            "out ({calc:split.salary*0.1}); never a change in income."
+        prompt shouldContain """against: the floor as the person typed it ({calc:3000}), or "" for zero; """ +
+            """change: the price they typed ({calc:1400}), or ""."""
     }
 
-    // The keys of the kinds the prompt lists, in its order.
+    // The keys of the kinds the prompt lists for the model to fill, in its order.
     private fun kindsIn(prompt: String): List<String> =
-        prompt.substringAfter("\nThe kinds:\n").lines().map { it.removePrefix("- ").substringBefore(":") }
+        prompt.substringAfter("\nThe kinds:\n").substringBefore("\n$NivysOwn").lines().map(::keyIn)
+
+    private fun keyIn(line: String): String = line.removePrefix("- ").substringBefore(":")
+
+    private companion object {
+        val ModelsKinds = PanelKind.entries.filterTo(LinkedHashSet()) { it.filledBy == PanelFiller.Model }
+
+        // How the rules of the kinds Nivy fills start.
+        const val NivysOwn = "The kinds Nivy fills\n"
+    }
 }

@@ -1,7 +1,11 @@
 package com.nivy.insights
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.model.primitive.ColorInt
+import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.BalanceAhead
@@ -82,9 +86,9 @@ object InsightsSample {
             chosen = listOf(370.4, 1_072.32, 842.57, 919.56, 1_232.66, 573.16),
         ),
         categories = listOf(
-            CategorySpending("c.1", "Rent", listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
-            CategorySpending("c.2", "Groceries", listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0)),
-            CategorySpending("c.3", "Shopping", listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
+            category("c.1", "Rent", Palette.Blue2Dark, listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
+            category("c.2", "Groceries", Palette.Green2, listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0)),
+            category("c.3", "Shopping", Palette.Orange2, listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
         ),
         habits = Habits(
             purchases = 301,
@@ -190,17 +194,7 @@ object InsightsSample {
      * and what's saved a month against 40% of the salary. `AnswerReaderTest` and `PanelReaderTest`
      * check them against figures worked out by hand.
      */
-    val Answer: SavedAnswer
-        get() = SavedAnswer(
-            facts = checkNotNull(readAnswer(AnswerJson, Payload, Question)) { "The sample answer can't be read" },
-            question = Question,
-            period = "Last 12 months",
-            grouping = InsightsGrouping.Month.key,
-            askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
-            model = InsightsSettings.DefaultModel,
-            panels = readPanels(AnswerJson, Payload, Question, offeredKinds(Payload)),
-            currency = Payload.currency,
-        )
+    val Answer: SavedAnswer get() = answered(Question, AnswerJson)
 
     /** The question [SpendingAnswer] answers. */
     const val SpendingQuestion = "Why did spending rise in November?"
@@ -210,17 +204,29 @@ object InsightsSample {
      * what changed, where November's spending went, purchases by choice in tiles, the budgets in
      * November, and the biggest purchase, a finding on its own.
      */
-    val SpendingAnswer: SavedAnswer
-        get() = SavedAnswer(
-            facts = checkNotNull(readAnswer(SpendingJson, Payload, SpendingQuestion)) { "The answer can't be read" },
-            question = SpendingQuestion,
-            period = "Last 12 months",
-            grouping = InsightsGrouping.Month.key,
-            askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
-            model = InsightsSettings.DefaultModel,
-            panels = readPanels(SpendingJson, Payload, SpendingQuestion, offeredKinds(Payload)),
-            currency = Payload.currency,
-        )
+    val SpendingAnswer: SavedAnswer get() = answered(SpendingQuestion, SpendingJson)
+
+    /** The question [MonthsAnswer] answers. */
+    const val MonthsQuestion = "How did this year go?"
+
+    /**
+     * The answer to [MonthsQuestion], read as [Answer] is: 2 facts, then a panel of each kind drawn
+     * over the months from their own figures, income beside spending, what was saved, the share of it,
+     * fixed and flexible spending, groceries against their budget, and income and spending added up.
+     */
+    val MonthsAnswer: SavedAnswer get() = answered(MonthsQuestion, MonthsJson)
+
+    // The answer to a [question], as the page keeps it: the [json] a model writes, read over [Payload].
+    private fun answered(question: String, json: String) = SavedAnswer(
+        facts = checkNotNull(readAnswer(json, Payload, question)) { "The sample answer can't be read" },
+        question = question,
+        period = "Last 12 months",
+        grouping = InsightsGrouping.Month.key,
+        askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
+        model = InsightsSettings.DefaultModel,
+        panels = readPanels(json, Payload, question, offeredKinds(Payload)),
+        currency = Payload.currency,
+    )
 
     // The answer to [SpendingQuestion], as a model writes it: 3 facts, then a panel of each kind it
     // shows, the finding's without a title.
@@ -304,6 +310,64 @@ object InsightsSample {
             ),
         )
 
+    // The answer to [MonthsQuestion], as a model writes it: 2 facts, then the 6 kinds over the months.
+    private val MonthsJson: String
+        get() = buildJsonObject {
+            putJsonArray("facts") {
+                add(
+                    fact(
+                        "You saved {savedShare.total} of your income since {2026-07}",
+                        "{income.total} came in and {spending.total} was spent",
+                    ),
+                )
+                add(fact("Spending came to {spending.avg} a month", "Over the {buckets.finished} finished months"))
+            }
+            put("panels", JsonArray(MonthsPanels))
+        }.toString()
+
+    private val MonthsPanels: List<JsonObject>
+        get() = listOf(
+            panel(
+                kind = "pairedBars",
+                title = "Income and expenses by month",
+                finding = "{2026-09} left the most, {saved.2026-09}",
+                notes = listOf("{income.2026-09} in, {spending.2026-09} out"),
+                highlight = "2026-09",
+            ),
+            panel(
+                kind = "savedBars",
+                title = "Saved each month",
+                finding = "{2026-11} saved the least, {saved.2026-11}",
+                notes = listOf("{savedShare.2026-11} of its income"),
+                highlight = "2026-11",
+            ),
+            panel(
+                kind = "rateLine",
+                title = "Share of income saved",
+                finding = "{savedShare.2026-09} of {2026-09}'s income was saved",
+                highlight = "2026-09",
+            ),
+            panel(
+                kind = "stackedBars",
+                title = "Fixed and flexible",
+                finding = "Flexible spending was highest in {2026-11}, {chosen.2026-11}",
+                series = listOf("fixed", "chosen"),
+                highlight = "2026-11",
+            ),
+            panel(
+                kind = "budgetTrack",
+                title = "Groceries against their budget",
+                finding = "Over {budget.1.amount} in {budget.1.overMonths} of the {budgets.months} finished months",
+                notes = listOf("{budget.1.2026-10} in {2026-10}, the most"),
+                series = listOf("budget.1"),
+            ),
+            panel(
+                kind = "addedUp",
+                title = "Added up since {2026-07}",
+                finding = "{saved.total} more in than out so far",
+            ),
+        )
+
     // A fact as a model writes it, and its notes.
     private fun fact(text: String, vararg notes: String): JsonObject = buildJsonObject {
         put("text", text)
@@ -335,6 +399,9 @@ object InsightsSample {
            "highlight": "", "against": "{calc:split.salary*0.4}", "month": "", "rate": null, "change": ""}
         ]}
     """.trimIndent()
+
+    private fun category(id: String, name: String, color: Color, values: List<Double>) =
+        CategorySpending(id, name, values, ColorInt(color.toArgb()))
 
     // A category's spending a month before and after, and the change, a share of before, where there was any.
     private fun shift(name: String, before: Double, after: Double) =

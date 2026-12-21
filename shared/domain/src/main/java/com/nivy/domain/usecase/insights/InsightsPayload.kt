@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.insights
 
+import com.nivy.data.model.primitive.ColorInt
 import com.nivy.wallet.domain.pure.spending.ListedChanges
 import com.nivy.wallet.domain.pure.spending.Runway
 import kotlinx.serialization.json.JsonArray
@@ -174,8 +175,16 @@ data class InsightsPayload(
     }
 }
 
-/** A category's spending: its [id] in the payload ("c.1"), its [name], and a total a bucket. */
-data class CategorySpending(val id: String, val name: String, val values: List<Double>)
+/**
+ * A category's spending: its [id] in the payload ("c.1"), its [name], and a total a bucket. Its
+ * [color] is for the phone to draw it in, null without a category, and is never sent.
+ */
+data class CategorySpending(
+    val id: String,
+    val name: String,
+    val values: List<Double>,
+    val color: ColorInt? = null,
+)
 
 /**
  * Each bucket's habits, as Trends counts a month's and Balance's habit tiles count them

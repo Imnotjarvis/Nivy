@@ -116,6 +116,24 @@ class BudgetRangeUseCase @Inject constructor(
     }
 
     /**
+     * The [range] of the whole months from [first] to [last], without the budgets: from the day the
+     * first one starts to the last one's end, so that it cuts neither.
+     */
+    suspend fun wholeMonths(
+        first: YearMonth,
+        last: YearMonth,
+        startDayOfMonth: Int,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): BudgetRange {
+        val start = monthPeriod(first).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val end = monthPeriod(last).toRange(startDayOfMonth, timeConverter, timeProvider)
+        val months = TimePeriod(fromToRange = FromToTimeRange(from = start.from, to = end.to))
+        return range(months, startDayOfMonth, accounts, categories, budgets = emptyList(), baseCurrency)
+    }
+
+    /**
      * What the months from [since] up to [until], [until] left out, didn't spend of their spending
      * money, each split as [range] splits a month: their left added up, below zero once they went
      * over by more than the others kept. Never from before the first recorded month: with what was
@@ -131,10 +149,7 @@ class BudgetRangeUseCase @Inject constructor(
         baseCurrency: String,
     ): Carried? {
         val from = firstMonth(startDayOfMonth)?.let { maxOf(since, it) }?.takeIf { it < until } ?: return null
-        val first = monthPeriod(from).toRange(startDayOfMonth, timeConverter, timeProvider)
-        val last = monthPeriod(until.minusMonths(1)).toRange(startDayOfMonth, timeConverter, timeProvider)
-        val months = TimePeriod(fromToRange = FromToTimeRange(from = first.from, to = last.to))
-        val range = range(months, startDayOfMonth, accounts, categories, budgets = emptyList(), baseCurrency)
+        val range = wholeMonths(from, until.minusMonths(1), startDayOfMonth, accounts, categories, baseCurrency)
         return Carried(amount = range.months.sumOf { it.left }, first = from)
     }
 

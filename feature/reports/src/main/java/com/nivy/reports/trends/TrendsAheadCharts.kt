@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -41,19 +42,19 @@ import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.placeLabels
 
 /**
- * The months ahead as ridges, one behind the other: across, the net worth a run ends the month at;
- * up, how many runs end there. What's under the [target] is red, its amount, [targetLabel], over
- * the line it draws across the months' floors. [names] are the months'. A tap picks the month
- * [RidgeLayout.pick] finds, to [onPick].
+ * The months ahead as ridges, one behind the other, a curve each along the line they share: across,
+ * the net worth a run ends the month at; up, how many runs end there. What's under the [target] is
+ * red, its amount, [targetLabel], over the line it draws across the months' floors. [names] are the
+ * months'. With an [onPick], a tap picks the month [RidgeLayout.pick] finds.
  */
 @Composable
 internal fun RidgesChart(
-    spread: List<MonthSpread>,
+    curves: List<Curve>,
     names: List<String>,
     target: Double,
     targetLabel: String,
-    onPick: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onPick: ((Int) -> Unit)? = null,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val forecast = Nivy
@@ -64,18 +65,12 @@ internal fun RidgesChart(
     val targetStyle = MaterialTheme.typography.labelSmall.copy(color = text, fontWeight = FontWeight.ExtraBold)
     val nameTexts = names.map { measurer.measure(it, nameStyle) }
     val targetText = measurer.measure(targetLabel, targetStyle)
-    val curves = spread.map { it.together }
-    val pick by rememberUpdatedState(onPick)
+    val pick = rememberUpdatedState(onPick)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(AheadChartHeight)
-            .pointerInput(curves) {
-                detectTapGestures {
-                    val layout = ridgeLayout(size.width.toFloat(), size.height.toFloat(), curves)
-                    pick(layout.pick(it.x, it.y))
-                }
-            }
+            .picks(curves, pick)
     ) {
         val layout = ridgeLayout(size.width, size.height, curves)
         val back = curves.lastIndex
@@ -96,6 +91,19 @@ internal fun RidgesChart(
         }
     }
 }
+
+// The month under a tap on the ridges of [curves] goes to the latest [onPick]; no gesture without one.
+private fun Modifier.picks(curves: List<Curve>, onPick: State<((Int) -> Unit)?>): Modifier =
+    if (onPick.value == null) {
+        this
+    } else {
+        pointerInput(curves) {
+            detectTapGestures {
+                val layout = ridgeLayout(size.width.toFloat(), size.height.toFloat(), curves)
+                onPick.value?.invoke(layout.pick(it.x, it.y))
+            }
+        }
+    }
 
 // The ridges' layout on a canvas of [width] by [height] px.
 private fun Density.ridgeLayout(width: Float, height: Float, curves: List<Curve>) = RidgeLayout(

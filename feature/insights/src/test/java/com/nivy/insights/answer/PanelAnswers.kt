@@ -1,5 +1,7 @@
 package com.nivy.insights.answer
 
+import com.nivy.data.insights.PanelFiller
+import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedValue
 import kotlinx.serialization.json.JsonArray
@@ -10,6 +12,10 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
 // Panels as a model writes them, for the panel reader's tests, and the values they're kept as.
+
+/** The kinds the model fills, all of them. */
+internal val ModelsKinds: Set<PanelKind> =
+    PanelKind.entries.filterTo(LinkedHashSet()) { it.filledBy == PanelFiller.Model }
 
 /** A panel as a model writes it: every field there, whatever its kind, those not given empty. */
 internal fun panel(

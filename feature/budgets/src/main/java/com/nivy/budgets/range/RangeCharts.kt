@@ -1,47 +1,37 @@
 package com.nivy.budgets.range
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.bucketColor
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
-import com.nivy.ui.R
-import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.BarLabel
-import com.nivy.wallet.ui.component.LegendDot
-import com.nivy.wallet.ui.component.LegendMark
+import com.nivy.wallet.ui.component.BarLook
+import com.nivy.wallet.ui.component.BarsHeadroom
+import com.nivy.wallet.ui.component.LooksLegend
+import com.nivy.wallet.ui.component.TrackBars
 import com.nivy.wallet.ui.component.barLabels
+import com.nivy.wallet.ui.component.barsTop
 import com.nivy.wallet.ui.component.dayLabel
-import com.nivy.wallet.ui.component.lightFilled
-import com.nivy.wallet.ui.component.outlined
+import com.nivy.wallet.ui.component.eachBar
+import com.nivy.wallet.ui.component.lookBar
 import com.nivy.wallet.ui.component.pointLabel
-import com.nivy.wallet.ui.component.roundBar
 import java.time.LocalDate
 
 // A range's bar charts: a bar a part, labelled under it by month or year, light-filled or outlined
@@ -50,13 +40,13 @@ import java.time.LocalDate
 /** The labels under a range's bars, and which of them, if any, is the part still running. */
 internal class PartLabels(val labels: List<Pair<Float, String>>, val running: Int?)
 
+/** The labels under the bars of [times]: as many of their months or years as fit. */
 @Composable
 @ReadOnlyComposable
-internal fun partLabels(range: BudgetRange): PartLabels {
-    val startDay = LocalPeriodState.current.startDayOfMonth
-    val points = range.parts.map { partPoint(it, range.step, startDay) }
-    val running = range.parts.indexOfFirst { it.running }
-    val shown = barLabels(points, range.step)
+internal fun partLabels(times: RangeTimes): PartLabels {
+    val points = times.parts.map { it.month.atDay(1) }
+    val running = times.parts.indexOfFirst { it.running }
+    val shown = barLabels(points, times.step)
     return PartLabels(
         labels = shown.map { (index, label) ->
             val point = points[index]
@@ -85,16 +75,12 @@ internal fun partPoint(part: RangePart, step: ChartStep, startDayOfMonth: Int): 
     return if (step == ChartStep.Year) LocalDate.of(month.year, 1, 1) else month.atDay(1)
 }
 
-/** How high a range's bars may go, over the highest of the [amounts]: 1 when there's nothing to draw. */
-internal fun barsTop(amounts: List<Double>): Double =
-    amounts.maxOrNull()?.takeIf { it > 0 }?.times(BarsHeadroom) ?: 1.0
-
 /**
- * A bar a part: the buckets stacked in the order they come out of its salary, as each part's look
- * has them (see [PartLook]), under the salary's line, dashed across its slot.
+ * A bar a part of [times]: the buckets stacked in the order they come out of its salary, as each
+ * part's look has them (see [BarLook]), under the salary's line, dashed across its slot.
  */
 @Composable
-internal fun SalaryBars(parts: List<RangePart>) {
+internal fun SalaryBars(times: RangeTimes, bars: List<SalaryBar>) {
     val buckets = Bucket.entries.map { bucketColor(it) }
     Canvas(
         modifier = Modifier
@@ -102,29 +88,29 @@ internal fun SalaryBars(parts: List<RangePart>) {
             .padding(horizontal = 8.dp)
             .height(168.dp)
     ) {
-        val stacks = parts.map { it.salaryStack() }
-        val top = barsTop(parts.indices.map { maxOf(parts[it].salary, stacks[it].sum()) })
+        val top = barsTop(bars.map { maxOf(it.salary, it.stack.sum()) })
         fun h(amount: Double) = (amount.coerceAtLeast(0.0) / top).toFloat() * size.height
         val gap = StackGap.toPx()
-        eachBar(parts.size) { index, left, bar ->
+        eachBar(bars.size) { index, left, bar ->
+            val look = times.parts[index].look
             val radius = minOf(bar / 2, SmallRadius.toPx())
             var bottom = size.height
-            stacks[index].forEachIndexed { bucket, amount ->
+            bars[index].stack.forEachIndexed { bucket, amount ->
                 val height = h(amount)
                 if (height > gap) {
                     val topLeft = Offset(left, bottom - height + gap)
-                    partBar(parts[index].look, buckets[bucket], topLeft, Size(bar, height - gap), radius)
+                    lookBar(look, buckets[bucket], topLeft, Size(bar, height - gap), radius)
                 }
                 bottom -= height
             }
         }
         // Each part's salary, dashed across its slot: what's under it and not stacked wasn't spent,
         // what's over it was spent beyond the salary.
-        val slot = size.width / parts.size
+        val slot = size.width / bars.size
         val line = Path()
-        parts.forEachIndexed { index, part ->
+        bars.forEachIndexed { index, part ->
             val y = size.height - h(part.salary)
-            if (index == 0 || part.salary != parts[index - 1].salary) line.moveTo(index * slot, y)
+            if (index == 0 || part.salary != bars[index - 1].salary) line.moveTo(index * slot, y)
             line.lineTo((index + 1) * slot, y)
         }
         drawPath(
@@ -135,50 +121,6 @@ internal fun SalaryBars(parts: List<RangePart>) {
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
             ),
         )
-    }
-}
-
-/**
- * A bar a part of what it spent, its [fills], as its look has it (see [PartLook]), red past what it
- * had, its [tracks]: a grey tick where that ends, or, once past it, a gap in the bar.
- */
-@Composable
-internal fun TrackBars(parts: List<RangePart>, tracks: List<Double>, fills: List<Double>, color: Color, height: Dp) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
-    val red = expenseRed(panel)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .height(height)
-    ) {
-        val top = barsTop(tracks + fills)
-        fun h(amount: Double) = (amount.coerceAtLeast(0.0) / top).toFloat() * size.height
-        eachBar(parts.size) { index, left, bar ->
-            val radius = minOf(bar / 2, BarRadius.toPx())
-            val over = fills[index] > tracks[index]
-            val had = h(tracks[index])
-            val spent = h(fills[index])
-            val fill = if (over) red else color
-            partBar(parts[index].look, fill, Offset(left, size.height - spent), Size(bar, spent), radius)
-            if (had > 0) {
-                val y = size.height - had
-                if (over) {
-                    // Where the part's money ended.
-                    drawLine(panel, Offset(left, y), Offset(left + bar, y), strokeWidth = OverMark.toPx())
-                } else {
-                    // What the part had: a grey tick, a little wider than the bar.
-                    val past = TickPast.toPx()
-                    drawLine(
-                        Gray,
-                        Offset(left - past, y),
-                        Offset(left + bar + past, y),
-                        strokeWidth = TickWidth.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -199,13 +141,13 @@ internal fun spendingSeries(tracks: List<Double>, fills: List<Double>): List<Spe
 }
 
 /**
- * A bar a part of what the buckets hold at its end, from the range's first part on: what's invested,
- * what's set aside and what isn't spent, stacked from a baseline in that order, each in its bucket's
- * color; what isn't spent below zero hangs under the baseline in red. A part still to come keeps its
- * place, empty. Each part's bar is as its look has it (see [PartLook]).
+ * A bar a part of [times] of what the buckets hold at its end, from the range's first part on: what's
+ * invested, what's set aside and what isn't spent, stacked from a baseline in that order, each in its
+ * bucket's color; what isn't spent below zero hangs under the baseline in red. A part still to come
+ * keeps its place, empty. Each part's bar is as its look has it (see [BarLook]).
  */
 @Composable
-internal fun SoFarBars(parts: List<RangePart>, bars: List<SoFarBar?>) {
+internal fun SoFarBars(times: RangeTimes, bars: List<SoFarBar?>) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val colors = listOf(Bucket.Investments, Bucket.SetAside, Bucket.SpendingMoney).map { bucketColor(it) }
     Canvas(
@@ -222,21 +164,21 @@ internal fun SoFarBars(parts: List<RangePart>, bars: List<SoFarBar?>) {
             val y = scale.baseline + gap / 2
             drawLine(Gray, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
         }
-        eachBar(parts.size) { index, left, bar ->
+        eachBar(bars.size) { index, left, bar ->
             val totals = bars[index] ?: return@eachBar
-            val look = parts[index].look
+            val look = times.parts[index].look
             val radius = minOf(bar / 2, SmallRadius.toPx())
             val stacked = listOf(totals.invested, totals.setAside, totals.notSpent.coerceAtLeast(0.0))
             var bottom = scale.baseline
             stackHeights(stacked, scale.perAmount, least, room = scale.baseline).forEachIndexed { bucket, height ->
                 if (height > 0) {
-                    partBar(look, colors[bucket], Offset(left, bottom - height + gap), Size(bar, height - gap), radius)
+                    lookBar(look, colors[bucket], Offset(left, bottom - height + gap), Size(bar, height - gap), radius)
                 }
                 bottom -= height
             }
             val under = stackHeights(listOf(-totals.notSpent), scale.perAmount, least, size.height - scale.baseline)
                 .single()
-            if (under > 0) partBar(look, red, Offset(left, scale.baseline + gap), Size(bar, under - gap), radius)
+            if (under > 0) lookBar(look, red, Offset(left, scale.baseline + gap), Size(bar, under - gap), radius)
         }
     }
 }
@@ -287,77 +229,46 @@ internal fun stackHeights(amounts: List<Double>, perAmount: Float, least: Float,
  * finished yet, running or still to come, as its key says; outlined when it's finished but the range
  * has only part of it.
  */
-internal enum class PartLook { Whole, NotFinishedYet, PartOf }
-
-internal val RangePart.look: PartLook
+internal val RangePart.look: BarLook
     get() = when {
-        whole -> PartLook.Whole
-        !over -> PartLook.NotFinishedYet
-        else -> PartLook.PartOf
+        whole -> BarLook.Whole
+        !over -> BarLook.NotFinishedYet
+        else -> BarLook.PartOf
     }
 
 /** What a part's salary went to, in the order it comes out of it, as [SalaryBars] stacks it. */
 internal fun RangePart.salaryStack(): List<Double> = listOf(bills, investments, setAside, spent)
 
-// A bar, or a piece of a stacked one, [size] big at [topLeft], as its [look] draws it.
-private fun DrawScope.partBar(look: PartLook, color: Color, topLeft: Offset, size: Size, radius: Float) {
-    if (size.width <= 0f || size.height <= 0f) return
-    when (look) {
-        PartLook.Whole -> drawRoundRect(color, topLeft, size, CornerRadius(radius))
-        PartLook.NotFinishedYet -> lightFilled(roundBar(topLeft, size, radius), color)
-        PartLook.PartOf -> outlined(roundBar(topLeft, size, radius), color)
-    }
-}
-
 /**
  * The looks besides filled that a chart's bars take, in the order their keys show: those of the
  * [parts] it [draws] a bar for.
  */
-internal fun partLookKeys(parts: List<RangePart>, draws: (Int) -> Boolean): List<PartLook> {
-    val drawn = parts.indices.filter(draws).map { parts[it].look }.toSet()
-    return listOf(PartLook.NotFinishedYet, PartLook.PartOf).filter { it in drawn }
+internal fun partLookKeys(parts: List<RangePart>, draws: (Int) -> Boolean): List<BarLook> =
+    lookKeys(parts.map { it.look }, draws)
+
+// The same, from each part's look alone.
+private fun lookKeys(looks: List<BarLook>, draws: (Int) -> Boolean): List<BarLook> {
+    val drawn = looks.filterIndexed { index, _ -> draws(index) }.toSet()
+    return listOf(BarLook.NotFinishedYet, BarLook.PartOf).filter { it in drawn }
 }
 
-/**
- * The keys under a chart of the looks its bars take besides filled ([partLookKeys]), in grey, as a
- * look is the same in each color.
- */
+/** The keys under a chart of the looks its bars take besides filled ([partLookKeys]). */
 @Composable
 internal fun PartLooksLegend(parts: List<RangePart>, years: Boolean, draws: (Int) -> Boolean) {
-    val keys = partLookKeys(parts, draws)
-    if (keys.isEmpty()) return
-    Spacer(Modifier.height(12.dp))
-    Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (PartLook.NotFinishedYet in keys) {
-            LegendDot(Gray, stringResource(R.string.buckets_not_finished_yet), mark = LegendMark.LightFilled)
-        }
-        if (keys.size > 1) Spacer(Modifier.width(12.dp))
-        if (PartLook.PartOf in keys) {
-            val partOf = if (years) R.string.buckets_part_of_the_year else R.string.buckets_part_of_the_month
-            LegendDot(Gray, stringResource(partOf), mark = LegendMark.Outlined)
-        }
-    }
+    LooksLegend(partLookKeys(parts, draws), years)
 }
 
-// Each of [count] bars, centered on its slot: half of it, and no wider than a bar reads well.
-private inline fun DrawScope.eachBar(count: Int, draw: (index: Int, left: Float, width: Float) -> Unit) {
-    val slot = size.width / count
-    val bar = minOf(slot * BarFraction, MaxBar.toPx())
-    repeat(count) { draw(it, it * slot + (slot - bar) / 2, bar) }
+/** The keys under a chart of the looks its bars take besides filled: those of [times] it [draws] a bar for. */
+@Composable
+internal fun PartLooksLegend(times: RangeTimes, draws: (Int) -> Boolean) {
+    LooksLegend(lookKeys(times.parts.map { it.look }, draws), times.years)
 }
 
 private const val SlotMiddle = 0.5f
-private const val BarFraction = 0.5f
-private const val BarsHeadroom = 1.08
 
-private val MaxBar = 28.dp
-private val BarRadius = 6.dp
 private val SmallRadius = 4.dp
 private val StackGap = 2.dp
 
 // A stacked part with something in it is a sliver at least.
 private val MinPart = 2.dp
-private val OverMark = 2.dp
 private val Dash = 4.dp
-private val TickWidth = 2.dp
-private val TickPast = 2.dp

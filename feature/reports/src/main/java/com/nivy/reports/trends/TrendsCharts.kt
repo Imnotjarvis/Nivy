@@ -1,8 +1,6 @@
 package com.nivy.reports.trends
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,7 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -18,18 +16,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
@@ -39,58 +32,28 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.wallet.domain.pure.forecast.Band
-import com.nivy.wallet.ui.component.ChartLabel
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.chartLine
-import com.nivy.wallet.ui.component.drawLabel
-import com.nivy.wallet.ui.component.labelRoom
+import com.nivy.wallet.ui.component.chartSlots
 import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.lineOverArea
-import com.nivy.wallet.ui.component.percent
-import com.nivy.wallet.ui.component.placeLabels
+import com.nivy.wallet.ui.component.pickedSlot
 import com.nivy.wallet.ui.component.pointInRing
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * The slot under a tap, or a drag across, a chart of [count] equal slots goes to [onSelect]. The
- * gestures keep the first [onSelect] for as long as [count] holds, so it should read the latest
- * callback, as one from rememberUpdatedState does: a new one would end a drag.
- */
-internal fun Modifier.monthSlots(count: Int, onSelect: (Int) -> Unit): Modifier {
-    fun slot(x: Float, width: Int) = (x / width * count).toInt().coerceIn(0, count - 1)
-    return this
-        .pointerInput(count) { detectTapGestures { onSelect(slot(it.x, size.width)) } }
-        .pointerInput(count) {
-            detectHorizontalDragGestures(onDragStart = { onSelect(slot(it.x, size.width)) }) { change, _ ->
-                onSelect(slot(change.position.x, size.width))
-            }
-        }
-}
-
-// The chosen month's slot, in the panel's lighter or darker shade.
-internal fun DrawScope.slot(index: Int, count: Int, color: Color) {
-    val width = size.width / count
-    drawRoundRect(
-        color,
-        topLeft = Offset(index * width, 0f),
-        size = Size(width, size.height),
-        cornerRadius = CornerRadius(SlotRadius.toPx()),
-    )
-}
-
-/**
  * The net worth month by month and, with an [outlook], the months ahead as likely, in a band that
- * 8 runs in 10 stay within. Over the chosen month, a bubble tells its net worth and how it moved in
- * that month: [bubble] gives its lines.
+ * 8 runs in 10 stay within. Over the chosen month, when one is, a bubble tells its net worth and how
+ * it moved in that month: [bubble] gives its lines. With an [onSelect], a tap or a drag across
+ * chooses one.
  */
 @Composable
 internal fun NetWorthChart(
     values: List<Double>,
-    selected: Int,
-    bubble: List<Pair<String, BubbleLine>>,
-    onSelect: (Int) -> Unit,
+    selected: Int?,
+    bubble: List<Pair<String, BubbleLine>> = emptyList(),
+    onSelect: ((Int) -> Unit)? = null,
     outlook: List<Band>? = null,
     adjusted: List<Double>? = null,
 ) {
@@ -116,13 +79,13 @@ internal fun NetWorthChart(
     )
     val texts = bubble.map { (text, kind) -> measurer.measure(text, styles.getValue(kind)) }
     val count = values.size + (outlook?.size ?: 0)
-    val select by rememberUpdatedState(onSelect)
+    val select = rememberUpdatedState(onSelect)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(NetWorthHeight)
             .testTag("trends_net_worth_chart")
-            .monthSlots(count) { select(it.coerceAtMost(values.lastIndex)) }
+            .selects(count, select, last = values.lastIndex)
     ) {
         if (values.isEmpty()) return@Canvas
         val bubbleHeight = texts.sumOf { it.size.height } + 2 * BubblePaddingY.toPx()
@@ -136,7 +99,7 @@ internal fun NetWorthChart(
         fun x(index: Int) = index * width + width / 2
         fun y(value: Double) = top + ((max - value) / (max - min)).toFloat() * (bottom - top)
 
-        slot(selected, count, highlight)
+        if (selected != null) pickedSlot(selected, count, highlight)
         // Under the net worth's line, which it starts from.
         if (adjusted != null && adjusted.size > 1) {
             chartLine(adjusted.indices.map { Offset(x(it), y(adjusted[it])) }, adjustedLine, AdjustedWidth)
@@ -163,17 +126,31 @@ internal fun NetWorthChart(
         values.forEachIndexed { index, value ->
             if (index != selected) drawCircle(line, SmallPoint.toPx(), Offset(x(index), y(value)))
         }
-        val point = Offset(x(selected), y(values[selected]))
-        drawLine(
-            line.copy(alpha = GuideAlpha),
-            Offset(point.x, bubbleHeight + GuideGap.toPx()),
-            Offset(point.x, bottom),
-            GuideWidth.toPx()
-        )
-        pointInRing(point, line, ring)
-        bubble(texts, point.x, highlight)
+        if (selected != null) {
+            val point = Offset(x(selected), y(values[selected]))
+            drawLine(
+                line.copy(alpha = GuideAlpha),
+                Offset(point.x, bubbleHeight + GuideGap.toPx()),
+                Offset(point.x, bottom),
+                GuideWidth.toPx()
+            )
+            pointInRing(point, line, ring)
+            bubble(texts, point.x, highlight)
+        }
     }
 }
+
+/**
+ * The slot under a tap, or a drag across, a chart of [count] equal slots goes to the latest
+ * [onSelect], those after the [last] that can be chosen as that one. A chart without an [onSelect]
+ * takes no gestures.
+ */
+internal fun Modifier.selects(count: Int, onSelect: State<((Int) -> Unit)?>, last: Int = count - 1): Modifier =
+    if (onSelect.value == null || count == 0) {
+        this
+    } else {
+        chartSlots(count) { onSelect.value?.invoke(it.coerceAtMost(last)) }
+    }
 
 /**
  * The net worth adjusted for inflation: in the text's color beside the net worth's accent, as it's
@@ -207,232 +184,6 @@ private fun DrawScope.bubble(texts: List<TextLayoutResult>, x: Float, color: Col
     texts.forEach { text ->
         drawText(text, topLeft = Offset(left + paddingX, top))
         top += text.size.height
-    }
-}
-
-/** Each month's income beside its expenses, in green and in the text's color as on Home's cards. */
-@Composable
-internal fun PairedBars(income: List<Double>, expenses: List<Double>, selected: Int, onSelect: (Int) -> Unit) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
-    val incomeColor = incomeGreen(panel)
-    val expenseColor = MaterialTheme.colorScheme.onSurface
-    val highlight = MaterialTheme.colorScheme.surface
-    val select by rememberUpdatedState(onSelect)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(BarsHeight)
-            .testTag("trends_income_expense_chart")
-            .monthSlots(income.size) { select(it) }
-    ) {
-        if (income.isEmpty()) return@Canvas
-        val width = size.width / income.size
-        val bar = width * PairedBarFraction
-        val gap = BarGap.toPx()
-        val max = maxOf(income.max(), expenses.max()).takeIf { it > 0 }?.times(Headroom) ?: 1.0
-        slot(selected, income.size, highlight)
-        income.indices.forEach { index ->
-            val left = index * width + (width - 2 * bar - gap) / 2
-            bar(incomeColor, left, bar, (income[index] / max).toFloat() * size.height)
-            bar(expenseColor, left + bar + gap, bar, (expenses[index] / max).toFloat() * size.height)
-        }
-    }
-}
-
-// A bar standing on the chart's bottom, [height] tall.
-private fun DrawScope.bar(color: Color, left: Float, width: Float, height: Float) {
-    if (height <= 0) return
-    drawRoundRect(
-        color,
-        Offset(left, size.height - height),
-        Size(width, height),
-        CornerRadius(minOf(width / 2, height / 2))
-    )
-}
-
-/** What each month saved, up in green or, when more went out, down in red, and their average dashed. */
-@Composable
-internal fun SavedBars(saved: List<Double>, average: Double?, selected: Int, onSelect: (Int) -> Unit) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
-    val up = incomeGreen(panel)
-    val down = expenseRed(panel)
-    val highlight = MaterialTheme.colorScheme.surface
-    val select by rememberUpdatedState(onSelect)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(BarsHeight)
-            .testTag("trends_saved_chart")
-            .monthSlots(saved.size) { select(it) }
-    ) {
-        if (saved.isEmpty()) return@Canvas
-        val width = size.width / saved.size
-        val bar = width * BarFraction
-        val highest = saved.max().coerceAtLeast(0.0)
-        val lowest = -saved.min().coerceAtMost(0.0)
-        val span = (highest + lowest).takeIf { it > 0 } ?: 1.0
-        val zero = (highest / span).toFloat() * size.height
-        slot(selected, saved.size, highlight)
-        saved.forEachIndexed { index, amount ->
-            val height = (abs(amount) / span).toFloat() * size.height
-            if (height > 0) {
-                drawRoundRect(
-                    if (amount >= 0) up else down,
-                    topLeft = Offset(index * width + (width - bar) / 2, if (amount >= 0) zero - height else zero),
-                    size = Size(bar, height),
-                    cornerRadius = CornerRadius(minOf(bar / 2, height / 2)),
-                )
-            }
-        }
-        drawLine(Gray.copy(alpha = GuideAlpha), Offset(0f, zero), Offset(size.width, zero), GuideWidth.toPx())
-        if (average != null) {
-            val y = zero - (average / span).toFloat() * size.height
-            dashed(Offset(0f, y), Offset(size.width, y))
-        }
-    }
-}
-
-// A grey dashed line, as averages are drawn.
-private fun DrawScope.dashed(from: Offset, to: Offset) {
-    drawLine(
-        Gray,
-        from,
-        to,
-        strokeWidth = AverageWidth.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
-    )
-}
-
-/**
- * Each month's share of its income saved, a gap where nothing came in, red points below nothing
- * saved; the [average] dashed, and the chosen month's share over its point.
- */
-@Composable
-internal fun RateLine(rates: List<Double?>, average: Double?, selected: Int, onSelect: (Int) -> Unit) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
-    val line = incomeGreen(panel)
-    val below = expenseRed(panel)
-    val highlight = MaterialTheme.colorScheme.surface
-    val measurer = rememberTextMeasurer()
-    val label = MaterialTheme.typography.labelSmall.copy(
-        color = MaterialTheme.colorScheme.onSurface,
-        fontWeight = FontWeight.ExtraBold,
-    )
-    val chosen = rates.getOrNull(selected)?.let { measurer.measure(percent(it), label) }
-    val select by rememberUpdatedState(onSelect)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(RateHeight)
-            .testTag("trends_rate_chart")
-            .monthSlots(rates.size) { select(it) }
-    ) {
-        val known = rates.filterNotNull()
-        if (known.isEmpty()) return@Canvas
-        val top = (chosen?.size?.height ?: 0) + LabelGap.toPx() + ChartPointRing.toPx()
-        val bottom = size.height - ChartPointRing.toPx()
-        val max = maxOf(known.max(), 0.0) + RateMargin
-        val min = minOf(known.min(), 0.0) - RateMargin
-        val width = size.width / rates.size
-        fun x(index: Int) = index * width + width / 2
-        fun y(rate: Double) = top + ((max - rate) / (max - min)).toFloat() * (bottom - top)
-
-        slot(selected, rates.size, highlight)
-        val across = listOf(listOf(Offset(0f, y(0.0)), Offset(size.width, y(0.0)))) +
-            listOfNotNull(average?.let { listOf(Offset(0f, y(it)), Offset(size.width, y(it))) })
-        drawLine(Gray.copy(alpha = GuideAlpha), across[0][0], across[0][1], GuideWidth.toPx())
-        across.getOrNull(1)?.let { dashed(it[0], it[1]) }
-        // The line runs through the months with income, broken where a month has none.
-        val stroke = Stroke(RateWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val runs = rateRuns(rates).map { run -> run.map { Offset(x(it), y(checkNotNull(rates[it]))) } }
-        runs.forEach { run ->
-            drawPath(
-                Path().apply {
-                    moveTo(run[0].x, run[0].y)
-                    run.forEach { lineTo(it.x, it.y) }
-                },
-                line,
-                style = stroke,
-            )
-        }
-        rates.forEachIndexed { index, rate ->
-            if (rate == null) return@forEachIndexed
-            val color = if (rate < 0) below else line
-            val center = Offset(x(index), y(rate))
-            if (index == selected) {
-                pointInRing(center, color, panel)
-            } else {
-                drawCircle(color, SmallPoint.toPx(), center)
-            }
-        }
-        val rate = rates.getOrNull(selected)
-        if (chosen != null && rate != null) {
-            // Over its point, off the line and the zero and average across: on the chosen month's slot.
-            val label = ChartLabel(
-                Offset(x(selected), y(rate)),
-                chosen.size.width.toFloat(),
-                chosen.size.height.toFloat(),
-                gapAbove = LabelGap.toPx(),
-                gapBelow = LabelGap.toPx(),
-            )
-            drawLabel(chosen, placeLabels(listOf(label), runs + across, labelRoom()).single(), highlight)
-        }
-    }
-}
-
-// The runs of months with a rate, by index: the rate's line breaks where a month has none.
-private fun rateRuns(rates: List<Double?>): List<List<Int>> =
-    rates.indices.fold(listOf(emptyList<Int>())) { runs, index ->
-        when {
-            rates[index] != null -> runs.dropLast(1) + listOf(runs.last() + index)
-            runs.last().isEmpty() -> runs
-            else -> runs + listOf(emptyList())
-        }
-    }.filter { it.isNotEmpty() }
-
-/** Each month's bar of [series] stacked from the bottom, in [colors], parted by thin gaps. */
-@Composable
-internal fun StackedBars(
-    series: List<List<Double>>,
-    colors: List<Color>,
-    selected: Int,
-    height: Dp,
-    tag: String,
-    onSelect: (Int) -> Unit,
-) {
-    val gap = MaterialTheme.colorScheme.surfaceVariant
-    val highlight = MaterialTheme.colorScheme.surface
-    val count = series.firstOrNull()?.size ?: 0
-    val select by rememberUpdatedState(onSelect)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(height)
-            .testTag(tag)
-            .monthSlots(count) { select(it) }
-    ) {
-        if (count == 0) return@Canvas
-        val width = size.width / count
-        val bar = width * BarFraction
-        val highest = (0 until count).maxOf { month -> series.sumOf { it[month] } }
-        val max = highest.takeIf { it > 0 }?.times(Headroom) ?: 1.0
-        slot(selected, count, highlight)
-        for (month in 0 until count) {
-            val left = month * width + (width - bar) / 2
-            var bottom = size.height
-            series.forEachIndexed { index, values ->
-                val h = (values[month] / max).toFloat() * size.height
-                if (h <= 0) return@forEachIndexed
-                drawRoundRect(
-                    colors[index],
-                    Offset(left, bottom - h),
-                    Size(bar, h),
-                    CornerRadius(minOf(StackRadius.toPx(), bar / 2))
-                )
-                drawLine(gap, Offset(left, bottom - h), Offset(left + bar, bottom - h), StackGap.toPx())
-                bottom -= h
-            }
-        }
     }
 }
 
@@ -519,30 +270,19 @@ private const val ChartMargin = 0.1
 internal const val Headroom = 1.08
 private const val GuideAlpha = 0.5f
 internal const val BandAlpha = 0.9f
-private const val BarFraction = 0.55f
-private const val PairedBarFraction = 0.28f
-private const val RateMargin = 0.05
 private const val MinDotAlpha = 0.3f
 private val NetWorthHeight = 210.dp
 internal val AreaHeight = 140.dp
-private val RateHeight = 130.dp
 private val PunchHeight = 200.dp
 private val MaxCell = 20.dp
-private val SlotRadius = 8.dp
-private val RateWidth = 2.5.dp
 private val AdjustedWidth = 2.dp
 private val GuideWidth = 1.dp
-private val AverageWidth = 1.5.dp
-private val Dash = 4.dp
 private val SmallPoint = 3.dp
 private val BubblePaddingX = 16.dp
 private val BubblePaddingY = 12.dp
 private val BubbleGap = 12.dp
 private val GuideGap = 4.dp
 private val LabelGap = 8.dp
-private val BarGap = 2.dp
-private val StackRadius = 4.dp
-private val StackGap = 2.dp
 private val DotInset = 2.dp
 private val CellGap = 3.dp
 private val CellRadius = 3.dp

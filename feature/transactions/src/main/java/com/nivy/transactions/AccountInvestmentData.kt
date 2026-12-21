@@ -1,5 +1,7 @@
 package com.nivy.transactions
 
+import androidx.compose.runtime.Immutable
+import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
@@ -10,13 +12,15 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.PeriodState
+import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.serialization.Serializable
+import java.time.YearMonth
 import javax.inject.Inject
 
 /** An investment account's money in, gain, values and value chart, as its page shows them. */
@@ -49,7 +53,9 @@ class AccountInvestmentData @Inject constructor(
             )
         }
         return InvestmentData(
-            chart = valueChart(account, firstValue = values.lastOrNull()?.value),
+            chart = valueChart(account, values.lastOrNull()?.value, periodState.startDayOfMonth)
+                .map { ValuePoint(Month.fromMonthValue(it.month.monthValue), it.value, it.invested) }
+                .toImmutableList(),
             invested = invested(balance, gain, cash),
             gain = gain,
             cash = cash,
@@ -61,28 +67,46 @@ class AccountInvestmentData @Inject constructor(
         )
     }
 
-    // The value and the money invested at the end of each of the last months, as the balance has them
-    // then: from the month of the first value, before which there's no value to show.
-    private suspend fun valueChart(account: Account, firstValue: AccountValue?): ImmutableList<ValuePoint> {
-        val startDay = periodState.startDayOfMonth
-        val current = TimePeriod.currentMonth(startDayOfMonth = startDay, timeProvider = timeProvider)
-        val month = current.month
-        val year = current.year
-        if (firstValue == null || month == null || year == null) return persistentListOf()
+    /**
+     * The [account]'s value and the money invested at the end of each of its last months, as its balance has
+     * them then: from the month of its first value, before which there's no value to show, to the running
+     * one, as it is now. Months start on [startDayOfMonth].
+     */
+    suspend fun valueChart(account: Account, startDayOfMonth: Int): List<MonthValue> =
+        valueChart(account, accountValueRepository.findByAccount(account.id).firstOrNull(), startDayOfMonth)
+
+    // The chart of an account whose first value is read already.
+    private suspend fun valueChart(
+        account: Account,
+        firstValue: AccountValue?,
+        startDayOfMonth: Int,
+    ): List<MonthValue> {
+        if (firstValue == null) return emptyList()
+        val running = monthOf(timeProvider.localDateNow(), startDayOfMonth)
         val now = timeProvider.utcNow()
-        return (ChartMonths - 1 downTo 0).mapNotNull { monthsAgo ->
-            val period = month.incrementMonthPeriod(-monthsAgo.toLong(), year)
-            val end = minOf(period.toRange(startDay, timeConverter, timeProvider).toCloseTimeRange().to, now)
+        return (ChartMonths - 1 downTo 0L).mapNotNull { monthsAgo ->
+            val month = running.minusMonths(monthsAgo)
+            val period = TimePeriod(month = Month.fromMonthValue(month.monthValue), year = month.year)
+            val end = minOf(period.toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange().to, now)
             if (end < firstValue.time) return@mapNotNull null
             val output = accountBalanceUseCase.balance(account = account, range = ClosedTimeRange.to(end))
             val value = output.balance.toDouble()
-            ValuePoint(
-                month = period.month,
+            MonthValue(
+                month = month,
                 value = value,
                 invested = invested(value, output.gain?.toDouble(), output.cash?.toDouble()),
             )
-        }.toImmutableList()
+        }
     }
 }
 
-private const val ChartMonths = 12
+/** An account's [value] at the end of a [month], or now in the running one, and the money [invested] then. */
+@Serializable
+@Immutable
+data class MonthValue(
+    @Serializable(with = KSerializerYearMonth::class) val month: YearMonth,
+    val value: Double,
+    val invested: Double,
+)
+
+private const val ChartMonths = 12L

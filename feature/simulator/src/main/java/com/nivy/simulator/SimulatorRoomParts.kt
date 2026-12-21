@@ -134,27 +134,10 @@ internal fun RoomNotes(
 ) {
     val whatIf = explored.whatIf
     val each = eachPhrase(whatIf)
-    val below = if (floor == 0.0) {
-        stringResource(R.string.simulator_room_zero)
-    } else {
-        stringResource(R.string.simulator_room_amount, wholeAmount(floor), currency)
-    }
-    PanelNote(
-        when {
-            largest == null -> stringResource(R.string.simulator_room_none, below)
-            each == null -> stringResource(R.string.simulator_room_up_to, wholeAmount(largest), currency, below)
-            else -> stringResource(R.string.simulator_room_up_to_each, wholeAmount(largest), currency, each, below)
-        }
-    )
+    PanelNote(upToText(largest, floor, currency, each))
     Spacer(Modifier.height(4.dp))
-    // The risk ends the line: kept whole, as "under 1%", where a narrow phone wraps it.
-    val risk = likelihood(under.count(value), under.runs).replace(' ', NoBreak)
     PanelNote(
-        text = if (each == null) {
-            stringResource(R.string.simulator_room_at, wholeAmount(value), currency, risk)
-        } else {
-            stringResource(R.string.simulator_room_at_each, wholeAmount(value), currency, each, risk)
-        },
+        text = riskText(value, under.count(value), under.runs, currency, each),
         fontWeight = FontWeight.Normal,
     )
     if (whatIf is WhatIf.Financed && largest != null) {
@@ -177,6 +160,41 @@ internal fun RoomNotes(
             if (whatIf is WhatIf.Repeating) R.string.simulator_room_hold_amount else R.string.simulator_room_hold
         )
     )
+}
+
+/**
+ * The [largest] value that keeps the risk of dipping below the [floor] under 10%, or that none does; a
+ * repeating amount with how often it comes out, [each].
+ */
+@Composable
+@ReadOnlyComposable
+internal fun upToText(largest: Double?, floor: Double, currency: String, each: String? = null): String {
+    val below = if (floor == 0.0) {
+        stringResource(R.string.simulator_room_zero)
+    } else {
+        stringResource(R.string.simulator_room_amount, wholeAmount(floor), currency)
+    }
+    return when {
+        largest == null -> stringResource(R.string.simulator_room_none, below)
+        each == null -> stringResource(R.string.simulator_room_up_to, wholeAmount(largest), currency, below)
+        else -> stringResource(R.string.simulator_room_up_to_each, wholeAmount(largest), currency, each, below)
+    }
+}
+
+/**
+ * The risk at [value], [count] of the [runs] going under the floor; a repeating amount with how often it
+ * comes out, [each].
+ */
+@Composable
+@ReadOnlyComposable
+internal fun riskText(value: Double, count: Int, runs: Int, currency: String, each: String? = null): String {
+    // The risk ends the line: kept whole, as "under 1%", where a narrow phone wraps it.
+    val risk = likelihood(count, runs).replace(' ', NoBreak)
+    return if (each == null) {
+        stringResource(R.string.simulator_room_at, wholeAmount(value), currency, risk)
+    } else {
+        stringResource(R.string.simulator_room_at_each, wholeAmount(value), currency, each, risk)
+    }
 }
 
 // Out past the panel's padding, [padding] on each side: as wide as the panel, so that what scrolls in

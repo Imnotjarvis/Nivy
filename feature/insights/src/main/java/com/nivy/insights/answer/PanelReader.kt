@@ -1,8 +1,8 @@
 package com.nivy.insights.answer
 
+import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.PanelSlot
-import com.nivy.data.insights.SavedBucket
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedMeasure
@@ -18,12 +18,13 @@ import kotlinx.serialization.json.JsonElement
 
 /**
  * The panels of the model's answer, [content], the text [readAnswer] reads, that pass, in order:
- * each of a kind [offered] that this reader reads, its words held to the facts' rules and its data
- * checked against the [payload] that was sent with the [question], never another, and kept as it
- * shows, worked out and written, without an id. A split with a rate keeps none of the model's
- * words, as Nivy writes them. A panel that doesn't pass is left out, and the rest are read on; of
- * the findings, only the first that passes is kept. None when the answer has no panels to read. It
- * never throws.
+ * each of a kind [offered], its words held to the facts' rules and its data checked against the
+ * [payload] that was sent with the [question], never another, and kept as it shows, worked out and
+ * written, without an id. A split with a rate keeps none of the model's words, as Nivy writes them.
+ * Of a kind Nivy fills only the month and the amounts the model gives for it are read, and kept:
+ * its words and what it shows are those of the screen that lends it. A panel that doesn't pass is
+ * left out, and the rest are read on; of the findings, only the first that passes is kept. None when
+ * the answer has no panels to read. It never throws.
  */
 internal fun readPanels(
     content: String,
@@ -43,21 +44,45 @@ internal class LeftOut : Exception("A panel the phone leaves out")
 /** Leaves out the panel being read. */
 internal fun leftOut(): Nothing = throw LeftOut()
 
-// Reads a panel as any kind's, its words and every slot it fills against the [payload], then holds
-// it to its own kind's rules: how many figures or series, of what measure, and what's picked out.
+// Reads a panel of the kinds [offered], one the model fills or one Nivy does.
 private class PanelReader(
     private val payload: InsightsPayload,
     private val slots: PanelSlots,
     private val offered: Set<PanelKind>,
 ) {
+    private val overBuckets = BucketPanelReader(payload, slots)
+
     fun read(element: JsonElement): SavedPanel? = try {
-        panel(element.rawPanel())
+        val raw = element.rawPanel()
+        val kind = PanelKind.of(raw.kind)?.takeIf { it in offered } ?: leftOut()
+        when (kind.filledBy) {
+            PanelFiller.Model -> filledByModel(kind, raw)
+            PanelFiller.Nivy -> filledByNivy(kind, raw)
+        }
     } catch (_: LeftOut) {
         null
     }
 
-    private fun panel(raw: RawPanel): SavedPanel {
-        val kind = PanelKind.of(raw.kind)?.takeIf { it in offered && it in Readable } ?: leftOut()
+    // A kind Nivy fills: the month and the amounts the model gives where the kind takes them, null
+    // where it left them empty. Whatever else it wrote, words or a slot the kind doesn't use, isn't
+    // read: there's nothing for it to say there.
+    private fun filledByNivy(kind: PanelKind, raw: RawPanel): SavedPanel {
+        fun <T : Any> given(slot: PanelSlot, text: () -> String, read: (String) -> T?): T? =
+            if (slot in kind.slots) text().ifFilled { read(it) ?: leftOut() } else null
+        return SavedPanel(
+            kind = kind.key,
+            title = "",
+            finding = "",
+            notes = emptyList(),
+            against = given(PanelSlot.Against, raw::against, slots::amount),
+            month = given(PanelSlot.Month, raw::month, slots::month),
+            change = given(PanelSlot.Change, raw::change, slots::amount),
+        )
+    }
+
+    // A kind the model fills: its words and every slot it fills, against the [payload], then held to its
+    // own kind's rules: how many figures or series, of what measure, and what's picked out.
+    private fun filledByModel(kind: PanelKind, raw: RawPanel): SavedPanel {
         if (PanelSlot.entries.any { it !in kind.slots && raw.fills(it) }) leftOut()
         // A split with a rate holds none of the model's words, whatever it wrote, even words that
         // wouldn't pass: Nivy writes them all, for each share the person tries on it.
@@ -72,8 +97,6 @@ private class PanelReader(
             items = raw.items.map(::item),
             against = raw.against.ifFilled(::value),
             rate = raw.rate?.let { slots.rate(it) ?: leftOut() },
-            month = raw.month.ifFilled { slots.month(it) ?: leftOut() },
-            change = raw.change.ifFilled { slots.change(it) ?: leftOut() },
         )
         return when (kind) {
             PanelKind.Finding -> panel
@@ -84,7 +107,7 @@ private class PanelReader(
             PanelKind.Split -> split(panel)
             PanelKind.Budgets -> budgets(raw, panel)
             PanelKind.Progress -> progress(panel)
-            else -> leftOut()
+            else -> overBuckets.read(kind, raw, panel)
         }
     }
 
@@ -101,12 +124,12 @@ private class PanelReader(
     private fun bars(raw: RawPanel, panel: SavedPanel): SavedPanel {
         val values = panel.series.flatMap { it.values }.filterNotNull() + panel.items.map { it.value.value }
         val bars = panel.series.singleOrNull()?.values?.count { it != null } ?: 0
-        val overBuckets = panel.items.isEmpty() && bars >= MinBars && payload.buckets.size <= MaxBars
+        val ofSeries = panel.items.isEmpty() && bars >= MinBars && payload.buckets.size <= MaxBuckets
         val ofItems = panel.series.isEmpty() && panel.items.size in MinBars..MaxBars &&
             panel.items.map { it.value.measure }.distinct().size == 1
         return when {
             values.any { it < 0 } -> leftOut()
-            overBuckets -> panel.copy(buckets = buckets(), highlight = pickedBucket(raw))
+            ofSeries -> panel.copy(buckets = overBuckets.buckets(), highlight = overBuckets.picked(raw))
             ofItems -> panel.copy(highlight = pickedItem(raw))
             else -> leftOut()
         }
@@ -134,11 +157,11 @@ private class PanelReader(
     // buckets are months, that month's against its amount a month: by name, never by id.
     private fun budgets(raw: RawPanel, panel: SavedPanel): SavedPanel {
         val budgets = raw.series.map { id -> payload.budgets?.items?.firstOrNull { it.id == id.trim() } ?: leftOut() }
-        val month = pickedBucket(raw)
+        val month = overBuckets.picked(raw)
         if (budgets.size !in 1..MaxBudgets || (month != null && payload.grouping != InsightsGrouping.Month)) leftOut()
         return panel.copy(
             series = emptyList(),
-            buckets = if (month == null) emptyList() else buckets(),
+            buckets = if (month == null) emptyList() else overBuckets.buckets(),
             highlight = month,
             budgets = budgets.map { budget -> if (month == null) overPeriod(budget) else inMonth(budget, month) },
         )
@@ -156,17 +179,11 @@ private class PanelReader(
     private fun item(raw: RawItem): SavedItem =
         SavedItem(label = words(raw.label), value = value(raw.value), note = slots.words(raw.note).orEmpty())
 
-    // The bucket picked out, by its index in the payload's; none for an empty highlight.
-    private fun pickedBucket(raw: RawPanel): Int? = raw.highlight.ifFilled { slots.bucket(it) ?: leftOut() }
-
     // The item picked out, by its index: the one whose value is written as the highlight is; none
     // for an empty highlight.
     private fun pickedItem(raw: RawPanel): Int? = raw.highlight.ifFilled { picked ->
         raw.items.indexOfFirst { it.value.trim() == picked }.takeIf { it >= 0 } ?: leftOut()
     }
-
-    private fun buckets(): List<SavedBucket> =
-        payload.buckets.map { SavedBucket(it.key, it.name, finished = it.finished, whole = it.whole) }
 
     private fun parts(split: SalarySplit) = SavedSplitParts(
         salary = amount(split.salary),
@@ -193,17 +210,11 @@ private class PanelReader(
     private fun value(text: String): SavedValue = slots.value(text) ?: leftOut()
 }
 
-// [read] of the string, trimmed, when there's more than spaces in it; null when there isn't.
-private inline fun <T : Any> String.ifFilled(read: (String) -> T): T? = trim().takeIf { it.isNotEmpty() }?.let(read)
-
-// The kinds this reader reads: those the shared components draw. Any other is left out, offered or not.
-private val Readable = PanelKind.InSharedComponents
-
 /** The fewest bars a bars panel draws: buckets with a value, or figures. */
 internal const val MinBars = 2
 
-/** The most bars a bars panel draws: buckets, or figures. */
-internal const val MaxBars = 12
+// The most figures a bars panel draws, each with its label and its value under its bar.
+private const val MaxBars = 12
 
 /** The fewest parts a shares panel splits its whole into. */
 internal const val MinShares = 2

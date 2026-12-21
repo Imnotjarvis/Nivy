@@ -8,6 +8,7 @@ import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.MediumBlack
 import com.nivy.design.system.colors.MediumWhite
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.ui.component.BarLook
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldBeUnique
 import io.kotest.matchers.doubles.shouldBeGreaterThan
@@ -54,13 +55,6 @@ class RangeChartsTest {
         // January 5th, with months from the 10th, is December's: the year before.
         partPoint(part(LocalDate.of(2024, 1, 5)), ChartStep.Year, startDayOfMonth = 10) shouldBe
             LocalDate.of(2023, 1, 1)
-    }
-
-    @Test
-    fun `the bars reach a little under the top, and nothing to draw still has a scale`() {
-        barsTop(listOf(500.0, 800.0, 200.0)) shouldBeGreaterThan 800.0
-        barsTop(listOf(0.0, -40.0)) shouldBe 1.0
-        barsTop(emptyList()) shouldBe 1.0
     }
 
     @Test
@@ -126,7 +120,7 @@ class RangeChartsTest {
         val look = WholeMonth.look
 
         // then
-        look shouldBe PartLook.Whole
+        look shouldBe BarLook.Whole
     }
 
     @Test
@@ -143,7 +137,7 @@ class RangeChartsTest {
         val looks = parts.map { it.look }
 
         // then
-        looks shouldBe List(parts.size) { PartLook.NotFinishedYet }
+        looks shouldBe List(parts.size) { BarLook.NotFinishedYet }
     }
 
     @Test
@@ -152,7 +146,7 @@ class RangeChartsTest {
         val look = CutMonthOver.look
 
         // then
-        look shouldBe PartLook.PartOf
+        look shouldBe BarLook.PartOf
     }
 
     @Test
@@ -164,7 +158,7 @@ class RangeChartsTest {
         val keys = partLookKeys(parts) { true }
 
         // then
-        keys shouldBe listOf(PartLook.NotFinishedYet, PartLook.PartOf)
+        keys shouldBe listOf(BarLook.NotFinishedYet, BarLook.PartOf)
     }
 
     @Test
