@@ -53,6 +53,7 @@ import com.nivy.wallet.ui.theme.components.NivySwitch
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
+import java.time.YearMonth
 import kotlin.math.abs
 
 /** The ranges to look ahead over, in a track, the chosen one filled. */
@@ -82,8 +83,6 @@ internal fun RangeTrack(range: SimulatorRange, onSelect: (SimulatorRange) -> Uni
 @Composable
 internal fun PressureHeadline(projection: Projection, planned: Boolean, currency: String) {
     val most = projection.most.month
-    val share = most.share
-    val before = projection.most.shareBefore
     Column(Modifier.padding(horizontal = 24.dp)) {
         Text(
             text = stringResource(R.string.simulator_money_pressure),
@@ -101,15 +100,7 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = when {
-                !share.isFinite() -> stringResource(R.string.simulator_most_months_no_income)
-                !planned -> stringResource(R.string.simulator_most_months_now, sharePercent(share))
-                sharePercent(share) == sharePercent(before) ->
-                    stringResource(R.string.simulator_most_months_same, sharePercent(share))
-                share > before ->
-                    stringResource(R.string.simulator_most_months_up, sharePercent(share), sharePercent(before))
-                else -> stringResource(R.string.simulator_most_months_down, sharePercent(share), sharePercent(before))
-            },
+            text = mostMonthsText(most.share, projection.most.shareBefore, planned),
             style = MaterialTheme.typography.bodyMedium.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
@@ -128,6 +119,21 @@ internal fun PressureHeadline(projection: Projection, planned: Boolean, currency
     }
 }
 
+/**
+ * The [share] of the income going out most months and, when something of the simulation is [planned],
+ * whether that's more, less or as much as [before] it, to the percent.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun mostMonthsText(share: Double, before: Double, planned: Boolean = true): String = when {
+    !share.isFinite() -> stringResource(R.string.simulator_most_months_no_income)
+    !planned -> stringResource(R.string.simulator_most_months_now, sharePercent(share))
+    sharePercent(share) == sharePercent(before) ->
+        stringResource(R.string.simulator_most_months_same, sharePercent(share))
+    share > before -> stringResource(R.string.simulator_most_months_up, sharePercent(share), sharePercent(before))
+    else -> stringResource(R.string.simulator_most_months_down, sharePercent(share), sharePercent(before))
+}
+
 /** What a usual month saves or takes from the savings, the [fact], and a [note] of when they run out. */
 @Immutable
 internal data class SavingsSummary(val fact: String, val note: String? = null)
@@ -138,17 +144,25 @@ internal data class SavingsSummary(val fact: String, val note: String? = null)
  */
 @Composable
 @ReadOnlyComposable
-internal fun savingsSummary(projection: Projection, currency: String): SavingsSummary {
-    val change = projection.most.month.change
+internal fun savingsSummary(projection: Projection, currency: String): SavingsSummary =
+    savingsSummary(projection.most.month.change, projection.runsOut, currency)
+
+/** The same for a usual month that adds [change] to the savings, which first likely run out in [runsOut]. */
+@Composable
+@ReadOnlyComposable
+internal fun savingsSummary(change: Double, runsOut: YearMonth?, currency: String): SavingsSummary {
     if (change >= 0) {
         return SavingsSummary(stringResource(R.string.simulator_saving, formatAmount(change, currency), currency))
     }
-    val runsOut = projection.savings.with.indexOfFirst { it.likely < 0 }.takeIf { it >= 0 }
     return SavingsSummary(
         fact = stringResource(R.string.simulator_from_savings, formatAmount(-change, currency), currency),
-        note = runsOut?.let { stringResource(R.string.simulator_runs_out, monthYear(projection.months[it].month)) },
+        note = runsOut?.let { stringResource(R.string.simulator_runs_out, monthYear(it)) },
     )
 }
+
+/** The first month the savings likely end below zero with the simulation, if they do within its months. */
+internal val Projection.runsOut: YearMonth?
+    get() = savings.with.indexOfFirst { it.likely < 0 }.takeIf { it >= 0 }?.let { months[it].month }
 
 /**
  * A usual month, the one most months are like: its usual spending, what the simulation adds to it
