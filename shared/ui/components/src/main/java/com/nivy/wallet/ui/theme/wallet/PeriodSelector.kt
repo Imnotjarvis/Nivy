@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.nivy.design.utils.thenIf
@@ -158,8 +159,11 @@ private fun PeriodBar(
 @Composable
 fun backToThisMonth(period: TimePeriod, select: (TimePeriod) -> Unit): (() -> Unit)? {
     val thisMonth = TimePeriod.currentMonth(LocalPeriodState.current.startDayOfMonth, LocalTimeProvider.current)
-    if (period == thisMonth) return null
-    return { select(thisMonth) }
+    // Remembered whatever the period, in this function's own group. @ReadOnlyComposable, which lint
+    // asked for while the compiler remembered the lambda out of sight, takes the group away: going
+    // back to this month then dropped a slot from the caller's state (the crash in Insights).
+    val back = remember(thisMonth, select) { { select(thisMonth) } }
+    return if (period == thisMonth) null else back
 }
 
 @Preview
