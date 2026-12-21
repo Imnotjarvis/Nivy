@@ -1,16 +1,8 @@
 package com.nivy.wallet.ui.component
 
-import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
-import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
-import com.nivy.ui.testing.runComposeTest
-import com.nivy.ui.time.DateFormatState
-import com.nivy.ui.time.DevicePreferences
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.ui.time.impl.NivyTimeFormatter
+import com.nivy.ui.testing.wordsOn
 import io.kotest.matchers.shouldBe
 import org.junit.Before
 import org.junit.Rule
@@ -37,26 +29,6 @@ class TodayLabelTest {
     }
 
     // What the label says [at] this time.
-    private fun read(at: LocalDateTime): String {
-        val now = FixedTimeProvider(at)
-        val formatter = NivyTimeFormatter(
-            resourceProvider = TestResourceProvider(),
-            timeProvider = now,
-            converter = TestTimeConverter(),
-            devicePreferences = object : DevicePreferences {
-                override fun is24HourFormat() = true
-            },
-            dateFormatState = DateFormatState(),
-        )
-        var said = ""
-        runComposeTest(
-            present = {
-                withCompositionLocals(LocalTimeProvider provides now, LocalTimeFormatter provides formatter) {
-                    todayLabel(LocalDate.of(2026, 11, 15))
-                }
-            },
-            context = paparazzi.context,
-        ) { said = this }
-        return said
-    }
+    private fun read(at: LocalDateTime): String =
+        wordsOn(FixedTimeProvider(at), paparazzi.context) { todayLabel(LocalDate.of(2026, 11, 15)) }
 }

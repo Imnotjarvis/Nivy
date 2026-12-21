@@ -25,7 +25,6 @@ import com.nivy.simulator.backByText
 import com.nivy.simulator.busierRow
 import com.nivy.simulator.lowestText
 import com.nivy.simulator.monthAxis
-import com.nivy.simulator.monthYear
 import com.nivy.simulator.mostMonthsText
 import com.nivy.simulator.riskOf
 import com.nivy.simulator.riskText
@@ -38,7 +37,9 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.ui.component.monthYear
+import com.nivy.wallet.utils.amountsUnbroken
+import com.nivy.wallet.utils.keptAmount
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
@@ -59,12 +60,12 @@ internal fun LentWhatIfSavings(shown: WhatIfSavingsShown) {
         AxisLabels(monthAxis(months))
         val without = withoutRow(shown.with.last().likely, shown.without.last(), months.last(), currency)
         SavingsNotes(
-            lowest = lowestText(shown.with[lowest].likely, shown.lowestIn, currency).bound(currency),
+            lowest = lowestText(shown.with[lowest].likely, shown.lowestIn, currency).amountsUnbroken(currency),
             rows = listOf(
                 busierRow(shown.low, shown.spending, currency),
-                without.copy(note = without.note?.bound(currency)),
+                without.copy(note = without.note?.amountsUnbroken(currency)),
             ),
-            back = shown.backBy?.let { backByText(shown.start, it, currency).bound(currency) },
+            back = shown.backBy?.let { backByText(shown.start, it, currency).amountsUnbroken(currency) },
         )
     }
 }
@@ -85,7 +86,7 @@ internal fun LentPressure(shown: PressureShown) {
         PanelNote(mostMonthsText(shown.share, shown.shareBefore))
         val summary = savingsSummary(shown.saved, shown.runsOut, shown.currency)
         Spacer(Modifier.height(4.dp))
-        ContextNote(summary.fact.bound(shown.currency))
+        ContextNote(summary.fact.amountsUnbroken(shown.currency))
         summary.note?.let {
             Spacer(Modifier.height(4.dp))
             ContextNote(it)
@@ -112,11 +113,11 @@ internal fun LentRoom(shown: RoomShown) {
         )
         RoomAxis(shown.scale)
         Spacer(Modifier.height(12.dp))
-        PanelNote(upToText(shown.largest, shown.floor, currency).bound(currency))
+        PanelNote(upToText(shown.largest, shown.floor, currency).amountsUnbroken(currency))
         if (asked != null) {
             Spacer(Modifier.height(4.dp))
             PanelNote(
-                text = riskText(asked.price, asked.under, shown.runs, currency).bound(currency),
+                text = riskText(asked.price, asked.under, shown.runs, currency).amountsUnbroken(currency),
                 fontWeight = FontWeight.Normal,
             )
         }
@@ -131,15 +132,10 @@ private fun Tried(change: Double, currency: String, marks: @Composable RowScope.
         LegendText(
             stringResource(
                 if (change > 0) R.string.insights_what_if_more else R.string.insights_what_if_less,
-                amountAndCode(abs(change), currency).bound(currency),
+                keptAmount(abs(change), currency),
             )
         )
         Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.CenterVertically, content = marks)
     }
 }
-
-// This text with each amount kept on a line with its [currency].
-private fun String.bound(currency: String): String = replace(" $currency", "$NoBreak$currency")
-
-private const val NoBreak = '\u00A0'

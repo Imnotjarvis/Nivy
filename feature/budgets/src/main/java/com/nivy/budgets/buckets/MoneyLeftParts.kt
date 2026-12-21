@@ -16,8 +16,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -35,10 +33,11 @@ import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
-import com.nivy.wallet.ui.component.likelyStroke
+import com.nivy.wallet.ui.component.likelyLine
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.utils.amountAndCode
@@ -110,21 +109,9 @@ internal fun LeftChart(byDay: LeftByDay, held: Int? = null, onHold: ((Int?) -> U
         fun x(day: Int) = dayEnd(byDay.days, day) * size.width
         fun y(amount: Double) = top + ((scale.high - amount) / (scale.high - scale.low)).toFloat() * (bottom - top)
 
-        val evenPace = Path().apply {
-            moveTo(x(0), y(scale.high))
-            lineTo(x(byDay.days), y(0.0))
-        }
-        drawPath(evenPace, pace, style = likelyStroke())
+        likelyLine(listOf(Offset(x(0), y(scale.high)), Offset(x(byDay.days), y(0.0))), pace)
         val today = Offset(x(byDay.elapsed), y(left.last()))
-        if (byDay.current) {
-            drawLine(
-                pace,
-                Offset(today.x, 0f),
-                Offset(today.x, size.height),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
-            )
-        }
+        if (byDay.current) dashedLine(pace, Offset(today.x, 0f), Offset(today.x, size.height))
         if (byDay.later.isNotEmpty()) {
             plannedLine(byDay.later.mapIndexed { index, amount -> Offset(x(byDay.elapsed + index), y(amount)) }, color)
         }
@@ -214,5 +201,3 @@ private fun LinesLegend(chargedLater: Boolean) {
         }
     }
 }
-
-private val Dash = 4.dp

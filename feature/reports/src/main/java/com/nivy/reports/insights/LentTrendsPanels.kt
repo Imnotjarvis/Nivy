@@ -30,7 +30,6 @@ import com.nivy.reports.trends.RidgesChart
 import com.nivy.reports.trends.ShortMonth
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.trends.accountKeys
-import com.nivy.reports.trends.amountsUnbroken
 import com.nivy.reports.trends.monthAxis
 import com.nivy.reports.trends.monthName
 import com.nivy.reports.trends.monthYear
@@ -48,7 +47,8 @@ import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountsUnbroken
+import com.nivy.wallet.utils.keptAmount
 import java.time.YearMonth
 
 // The panels Trends lends an answer that say more, or do less, than its own: its charts, labels and
@@ -133,8 +133,7 @@ internal fun LentAccounts(shown: AccountsShown) {
         Keys(accountKeys(sides))
         shown.most?.let { (name, amount) ->
             Spacer(Modifier.height(12.dp))
-            val held = amountAndCode(amount, shown.currency).amountsUnbroken(shown.currency)
-            PanelNote(stringResource(R.string.insights_holds_the_most, name, held))
+            PanelNote(stringResource(R.string.insights_holds_the_most, name, keptAmount(amount, shown.currency)))
         }
     }
 }

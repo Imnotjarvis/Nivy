@@ -20,7 +20,8 @@ import java.util.UUID
 
 /**
  * What the account page lends an answer to a question asked on December 9, 2026, at noon: Main Bank's
- * next days, as they are and as they might be, and Broker's value since June.
+ * next days, as they are and as they might be, and Broker's value since June. The page's own tests read
+ * them too.
  */
 internal object LentSample {
     /** December 9, 2026, noon, in UTC: when it's asked. */
@@ -32,8 +33,8 @@ internal object LentSample {
     /** A payment in, planned for a week ago and not made. */
     val Refund = planned(dec(2), "Refund", 60.0, TransactionType.INCOME)
 
-    // What's scheduled on Main Bank: Visa charges four purchases on the 15th.
-    private val Scheduled = listOf(
+    /** What's scheduled on Main Bank: Visa charges four purchases on the 15th. */
+    val Scheduled = listOf(
         planned(dec(10), "Electricity", -80.0),
         planned(dec(12), "Salary", 1_800.0, TransactionType.INCOME),
         NextDayEntry(dec(15), -340.0, "Visa", TransactionType.EXPENSE, NextDayKind.Card(4)),

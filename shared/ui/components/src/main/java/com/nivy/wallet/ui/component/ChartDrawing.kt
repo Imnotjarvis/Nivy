@@ -54,7 +54,7 @@ fun DrawScope.chartLine(points: List<Offset>, color: Color, width: Dp = ChartLin
 }
 
 /** The stroke of what's likely ahead, dotted: apart from what's planned, dashed, in minimal colors too. */
-fun DrawScope.likelyStroke(): Stroke = Stroke(
+internal fun DrawScope.likelyStroke(): Stroke = Stroke(
     LikelyWidth.toPx(),
     cap = StrokeCap.Round,
     join = StrokeJoin.Round,
@@ -69,9 +69,25 @@ internal fun DrawScope.plannedStroke(): Stroke = Stroke(
     pathEffect = PathEffect.dashPathEffect(floatArrayOf(PlannedDash.toPx(), PlannedDash.toPx())),
 )
 
+/** A line through [points] in [color], dotted, as what's likely ahead is drawn. */
+fun DrawScope.likelyLine(points: List<Offset>, color: Color) {
+    drawPath(linePath(points), color, style = likelyStroke())
+}
+
 /** A line through [points] in [color], dashed, as what's planned or known ahead is drawn. */
 fun DrawScope.plannedLine(points: List<Offset>, color: Color) {
     if (points.size > 1) drawPath(linePath(points), color, style = plannedStroke())
+}
+
+/** A thin line in [color], dashed: an average, a limit, today. The dashes are [dash] long, and as far apart. */
+fun DrawScope.dashedLine(color: Color, from: Offset, to: Offset, width: Dp = 1.dp, dash: Dp = 4.dp) {
+    drawLine(
+        color,
+        from,
+        to,
+        width.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash.toPx(), dash.toPx())),
+    )
 }
 
 /**

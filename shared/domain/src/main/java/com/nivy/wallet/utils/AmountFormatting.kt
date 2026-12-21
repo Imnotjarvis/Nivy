@@ -85,6 +85,17 @@ fun formatAmount(amount: Double, currency: String, shorten: Boolean = false): St
 fun amountAndCode(amount: Double, currency: String, shorten: Boolean = false): String =
     "${formatAmount(amount, currency, shorten)} $currency"
 
+/** [amount] and its code as [amountAndCode] writes them, never on two lines where a text wraps. */
+fun keptAmount(amount: Double, currency: String): String = amountAndCode(amount, currency).unbroken()
+
+/** This text kept on one line inside a longer one that wraps: its spaces don't break. */
+fun String.unbroken(): String = replace(' ', NoBreakSpace)
+
+/** This text with each amount in it kept on one line with [currency]'s code after it. */
+fun String.amountsUnbroken(currency: String): String = replace(" $currency", "$NoBreakSpace$currency")
+
+private const val NoBreakSpace = '\u00A0'
+
 fun Double.format(currencyCode: String): String {
     return this.format(NivyCurrency.fromCode(currencyCode))
 }

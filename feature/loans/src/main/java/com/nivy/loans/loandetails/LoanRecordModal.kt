@@ -53,7 +53,8 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
 import java.time.Instant
 import java.util.UUID
 
@@ -470,10 +471,10 @@ internal fun BoxWithConstraintsScope.PaymentDeleteModal(
             // The amount and the date each kept on one line.
             stringResource(
                 R.string.loan_delete_payment,
-                amountAndCode(record.amount.value, currency).replace(' ', '\u00A0'),
+                keptAmount(record.amount.value, currency),
                 with(timeFormatter) {
                     record.dateTime.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
-                }.replace(' ', '\u00A0')
+                }.unbroken()
             )
         } else {
             ""

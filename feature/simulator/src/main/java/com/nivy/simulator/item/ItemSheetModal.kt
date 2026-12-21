@@ -37,11 +37,11 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.SimulatorEvent
-import com.nivy.simulator.monthName
-import com.nivy.simulator.monthYear
 import com.nivy.simulator.ratePercent
 import com.nivy.simulator.sharePercent
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import com.nivy.wallet.ui.theme.modal.ModalAdd

@@ -15,8 +15,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.ContextNote
@@ -24,10 +22,12 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.pointLabel
-import com.nivy.wallet.ui.theme.modal.monthButtonText
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
 import java.time.YearMonth
 import kotlin.math.abs
 
@@ -69,11 +69,7 @@ internal fun ofTheMonthText(split: MonthSplit, currency: String): String = if (s
 /** The month [split] splits by its name, as its pill writes it: "December", another year's "December 2025". */
 @Composable
 @ReadOnlyComposable
-internal fun splitMonthName(split: MonthSplit): String = monthButtonText(
-    month = Month.fromMonthValue(split.firstDay.monthValue),
-    year = split.firstDay.year,
-    currentYear = LocalTimeProvider.current.localDateNow().year,
-)
+internal fun splitMonthName(split: MonthSplit): String = monthLabel(YearMonth.from(split.firstDay))
 
 /**
  * The spending money left while what months don't spend carries over, [carry]. All there is in all
@@ -188,13 +184,7 @@ internal fun carriedADayStat(carried: CarriedADay, currency: String): Stat = Sta
 @ReadOnlyComposable
 internal fun monthsSpan(first: YearMonth, last: YearMonth): String {
     val years = first.year != last.year
-    val from = pointLabel(first.atDay(1), ChartStep.Month, spansYears = years).replace(' ', NoBreak)
-    val to = pointLabel(last.atDay(1), ChartStep.Month, spansYears = years).replace(' ', NoBreak)
+    val from = pointLabel(first.atDay(1), ChartStep.Month, spansYears = years).unbroken()
+    val to = pointLabel(last.atDay(1), ChartStep.Month, spansYears = years).unbroken()
     return if (first == last) from else stringResource(R.string.buckets_months_span, from, to)
 }
-
-/** [amount] and its code, kept on one line where a note wraps: "740.00 EUR". */
-internal fun keptAmount(amount: Double, currency: String): String =
-    amountAndCode(amount, currency).replace(' ', NoBreak)
-
-private const val NoBreak = '\u00A0'

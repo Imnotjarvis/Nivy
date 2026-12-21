@@ -13,11 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -34,14 +30,16 @@ import com.nivy.wallet.ui.component.LabelRoom
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.labelRoom
-import com.nivy.wallet.ui.component.likelyStroke
+import com.nivy.wallet.ui.component.likelyLine
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
+import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.wholeAmount
 
@@ -106,13 +104,7 @@ internal fun MonthBalanceChart(
             if (actual < balances.size) {
                 // From the "Today" under the chart up to today's point, clear of the balance over it.
                 drawn += listOf(today, Offset(today.x, bottom))
-                drawLine(
-                    guide.copy(alpha = GuideAlpha),
-                    today,
-                    Offset(today.x, bottom),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dot.toPx(), Dot.toPx())),
-                )
+                dashedLine(guide.copy(alpha = GuideAlpha), today, Offset(today.x, bottom), dash = 2.dp)
             }
             point(today, line, ring)
         }
@@ -220,13 +212,7 @@ internal fun DailyBars(spent: List<Double>, actual: Int, today: Int?, planned: S
         }
         if (average != null && actual > 0) {
             val y = bottom - height(average)
-            drawLine(
-                Gray,
-                Offset(0f, y),
-                Offset(actual * slot, y),
-                strokeWidth = AverageWidth.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx() * 0.8f, Dash.toPx() * 0.8f)),
-            )
+            dashedLine(Gray, Offset(0f, y), Offset(actual * slot, y), width = 1.5.dp, dash = 3.2.dp)
         }
     }
 }
@@ -257,7 +243,7 @@ internal fun PaceChart(current: List<Double>, previous: List<Double>, comparedAt
         fun x(index: Int) = index / (count - 1f) * size.width
         fun y(value: Double) = bottom - (value / max).toFloat() * (bottom - top)
         fun points(values: List<Double>) = values.indices.map { Offset(x(it), y(values[it])) }
-        if (previous.size > 1) chartLine(points(previous), before, PlannedWidth)
+        if (previous.size > 1) chartLine(points(previous), before, BeforeWidth)
         val day = current.lastIndex
         if (ahead != null && ahead.size > 1) likelyAhead(ahead, day, ::x, ::y, now, ring, small = true)
         if (current.size > 1) chartLine(points(current), now)
@@ -290,20 +276,7 @@ private fun DrawScope.plannedAhead(
     val steps = listOf(Offset(x(from), y(balances[from]))) + (from + 1 until balances.size).flatMap { index ->
         listOf(Offset(x(index), y(balances[index - 1])), Offset(x(index), y(balances[index])))
     }
-    val path = Path().apply {
-        moveTo(steps.first().x, steps.first().y)
-        steps.drop(1).forEach { lineTo(it.x, it.y) }
-    }
-    drawPath(
-        path,
-        color,
-        style = Stroke(
-            PlannedWidth.toPx(),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
-        ),
-    )
+    plannedLine(steps, color)
     point(steps.last(), color, ring)
     return steps
 }
@@ -329,11 +302,7 @@ private fun DrawScope.likelyAhead(
     }
     drawPath(band, color.copy(alpha = LikelyBandAlpha))
     val points = bands.indices.map { step -> Offset(x(from + step), y(bands[step].likely)) }
-    val likely = Path().apply {
-        moveTo(points.first().x, points.first().y)
-        points.drop(1).forEach { lineTo(it.x, it.y) }
-    }
-    drawPath(likely, color, style = likelyStroke())
+    likelyLine(points, color)
     point(points.last(), color, ring, small)
     return points
 }
@@ -350,10 +319,7 @@ private const val DayBarFraction = 0.6f
 private const val BarHeadroom = 1.1
 private val LabelSpace = 28.dp
 private val LabelGap = 8.dp
-private val PlannedWidth = 2.5.dp
-private val AverageWidth = 1.5.dp
-private val Dash = 4.dp
-private val Dot = 2.dp
+private val BeforeWidth = 2.5.dp
 private val SmallRing = 6.dp
 private val SmallPoint = 3.5.dp
 private val SlotRadius = 6.dp

@@ -15,7 +15,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -37,8 +36,10 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.StackedBars
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
+import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
 import kotlin.math.abs
 
@@ -178,16 +179,11 @@ private fun ShiftChart(values: List<Double>, shift: Shift, color: Color) {
         val stroke = ShiftLineWidth.toPx()
         when (shift) {
             is Shift.Step -> {
-                val at = shift.at * slot
-                drawLine(color, Offset(0f, y(shift.before)), Offset(at, y(shift.before)), stroke, StrokeCap.Round)
-                drawLine(
-                    color,
-                    Offset(at, y(shift.before)),
-                    Offset(at, y(shift.after)),
-                    stroke / 2,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(ShiftDash.toPx(), ShiftDash.toPx())),
-                )
-                drawLine(color, Offset(at, y(shift.after)), Offset(size.width, y(shift.after)), stroke, StrokeCap.Round)
+                val before = Offset(shift.at * slot, y(shift.before))
+                val after = before.copy(y = y(shift.after))
+                drawLine(color, before.copy(x = 0f), before, stroke, StrokeCap.Round)
+                dashedLine(color, before, after, ShiftLineWidth / 2, ShiftDash)
+                drawLine(color, after, after.copy(x = size.width), stroke, StrokeCap.Round)
             }
             is Shift.Drift -> drawLine(
                 color,

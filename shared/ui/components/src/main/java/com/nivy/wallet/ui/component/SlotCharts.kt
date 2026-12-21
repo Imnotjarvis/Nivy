@@ -14,7 +14,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -32,17 +31,21 @@ import kotlin.math.abs
 // the panel; with an onSelect, a tap or a drag across picks one.
 
 /**
- * The slot under a tap, or a drag across, a chart of [count] equal slots goes to [onSelect]. The
- * gestures keep the first [onSelect] for as long as [count] holds, so it should read the latest
- * callback, as one from rememberUpdatedState does: a new one would end a drag.
+ * The slot under a tap, or a drag across, a chart of [count] equal slots goes to [onSelect], those after
+ * the [last] that can be chosen as that one. The latest callback is read each time, as gestures started
+ * anew for each would end a drag; a chart without one takes no gestures.
  */
-fun Modifier.chartSlots(count: Int, onSelect: (Int) -> Unit): Modifier {
-    fun slot(x: Float, width: Int) = (x / width * count).toInt().coerceIn(0, count - 1)
+fun Modifier.selects(count: Int, onSelect: State<((Int) -> Unit)?>, last: Int = count - 1): Modifier {
+    if (onSelect.value == null || count == 0) return this
+    fun select(x: Float, width: Int) {
+        val slot = (x / width * count).toInt().coerceIn(0, count - 1)
+        onSelect.value?.invoke(slot.coerceAtMost(last))
+    }
     return this
-        .pointerInput(count) { detectTapGestures { onSelect(slot(it.x, size.width)) } }
-        .pointerInput(count) {
-            detectHorizontalDragGestures(onDragStart = { onSelect(slot(it.x, size.width)) }) { change, _ ->
-                onSelect(slot(change.position.x, size.width))
+        .pointerInput(count, last) { detectTapGestures { select(it.x, size.width) } }
+        .pointerInput(count, last) {
+            detectHorizontalDragGestures(onDragStart = { select(it.x, size.width) }) { change, _ ->
+                select(change.position.x, size.width)
             }
         }
 }
@@ -149,7 +152,7 @@ fun SavedBars(
         drawLine(Gray.copy(alpha = ZeroAlpha), Offset(0f, zero), Offset(size.width, zero), ZeroWidth.toPx())
         if (average != null) {
             val y = zero - (average / span).toFloat() * size.height
-            dashed(Offset(0f, y), Offset(size.width, y))
+            dashedLine(Gray, Offset(0f, y), Offset(size.width, y), AverageWidth)
         }
     }
 }
@@ -202,7 +205,7 @@ fun RateLine(
         val across = listOf(listOf(Offset(0f, y(0.0)), Offset(size.width, y(0.0)))) +
             listOfNotNull(average?.let { listOf(Offset(0f, y(it)), Offset(size.width, y(it))) })
         drawLine(Gray.copy(alpha = ZeroAlpha), across[0][0], across[0][1], ZeroWidth.toPx())
-        across.getOrNull(1)?.let { dashed(it[0], it[1]) }
+        across.getOrNull(1)?.let { dashedLine(Gray, it[0], it[1], AverageWidth) }
         // The line runs through the slots with income, broken where one has none.
         val runs = rateRuns(rates).map { run -> run.map { Offset(x(it), y(checkNotNull(rates[it]))) } }
         runs.forEach { run -> chartLine(run, line, RateWidth) }
@@ -296,21 +299,6 @@ fun StackedBars(
     }
 }
 
-// The slot under a tap or a drag, of [count], goes to the latest [onSelect]; no gestures without one.
-private fun Modifier.selects(count: Int, onSelect: State<((Int) -> Unit)?>): Modifier =
-    if (onSelect.value == null || count == 0) this else chartSlots(count) { onSelect.value?.invoke(it) }
-
-// A grey dashed line, as averages are drawn.
-private fun DrawScope.dashed(from: Offset, to: Offset) {
-    drawLine(
-        Gray,
-        from,
-        to,
-        strokeWidth = AverageWidth.toPx(),
-        pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
-    )
-}
-
 private const val Headroom = 1.08
 private const val ZeroAlpha = 0.5f
 private const val SlotBarFraction = 0.55f
@@ -323,7 +311,6 @@ private val RateWidth = 2.5.dp
 private val RatePoint = 3.dp
 private val ZeroWidth = 1.dp
 private val AverageWidth = 1.5.dp
-private val Dash = 4.dp
 private val LabelGap = 8.dp
 private val BarGap = 2.dp
 private val StackRadius = 4.dp

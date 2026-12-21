@@ -36,8 +36,8 @@ import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
-import com.nivy.simulator.monthName
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle

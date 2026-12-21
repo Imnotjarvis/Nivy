@@ -1,11 +1,10 @@
 package com.nivy.piechart
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.design.system.NivyMaterial3Theme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -22,13 +21,7 @@ import java.util.Locale
 class PieChartNarrowPaparazziTest {
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 720,
-            screenHeight = 1600,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        ),
+        deviceConfig = phoneAt2x(width = 720, height = 1600),
         showSystemUi = false,
         useDeviceResolution = true,
         maxPercentDifference = 0.005,

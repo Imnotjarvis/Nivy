@@ -1,22 +1,14 @@
 package com.nivy.budgets.insights
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
-import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.SampleRange
 import com.nivy.budgets.SampleToday
 import com.nivy.budgets.SummerAwayRange
 import com.nivy.budgets.range.SalaryLeft
 import com.nivy.budgets.range.SoFar
-import com.nivy.ui.testing.runComposeTest
-import com.nivy.ui.time.DateFormatState
-import com.nivy.ui.time.DevicePreferences
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.ui.time.impl.NivyTimeFormatter
+import com.nivy.ui.testing.wordsOn
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -82,25 +74,8 @@ class LentBudgetsPanelsTest {
         Went.copy(went = Went.went.copy(notSpent = SalaryLeft(amount, notOver = null, tenths = 0)))
 
     // What [text] says, read in the app's resources and dates [on] a day, the sample's unless given.
-    private fun words(on: FixedTimeProvider = SampleToday, text: @Composable () -> String?): String? {
-        val formatter = NivyTimeFormatter(
-            resourceProvider = TestResourceProvider(),
-            timeProvider = on,
-            converter = TestTimeConverter(),
-            devicePreferences = object : DevicePreferences {
-                override fun is24HourFormat() = true
-            },
-            dateFormatState = DateFormatState(),
-        )
-        var said: String? = null
-        runComposeTest(
-            present = {
-                withCompositionLocals(LocalTimeProvider provides on, LocalTimeFormatter provides formatter) { text() }
-            },
-            context = paparazzi.context,
-        ) { said = this }
-        return said
-    }
+    private fun words(on: FixedTimeProvider = SampleToday, text: @Composable () -> String?): String? =
+        wordsOn(on, paparazzi.context, text)
 
     private companion object {
         val NextYear = FixedTimeProvider(LocalDateTime.of(2027, 1, 3, 9, 0))

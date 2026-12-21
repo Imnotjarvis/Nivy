@@ -1,13 +1,10 @@
 package com.nivy.insights.answer
 
 import com.nivy.data.insights.SavedAnswer
-import com.nivy.data.insights.SavedBucket
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedFact
 import com.nivy.data.insights.SavedItem
-import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedPanel
-import com.nivy.data.insights.SavedSeries
 import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
 import com.nivy.domain.usecase.insights.CategorySpending
@@ -179,9 +176,9 @@ class PanelReaderTest {
                 title = "Shopping by month",
                 finding = "Shopping was highest in November, at 425.00\u00A0EUR",
                 notes = emptyList(),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(
-                    SavedSeries("Shopping", SavedMeasure.Amount, listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
+                    amounts("Shopping", 60.0, 230.0, 145.75, 281.0, 425.0, 120.0),
                 ),
                 highlight = 4,
             ),
@@ -485,7 +482,7 @@ class PanelReaderTest {
                 title = "Budgets in November",
                 finding = "Groceries came to 332.50\u00A0EUR in November",
                 notes = emptyList(),
-                buckets = Months,
+                buckets = SampleMonths,
                 highlight = 4,
                 budgets = listOf(
                     SavedBudget("Groceries", spent = eur(332.5, "332.50"), limit = eur(300.0, "300.00")),
@@ -572,22 +569,7 @@ class PanelReaderTest {
         reopened shouldBe saved
         reopened.panels[0].finding shouldBe "The first category was 45.4% of spending"
         reopened.panels[0].items.map { it.value } shouldBe listOf(eur(4_500.0, "4,500.00"), eur(1_686.7, "1,686.70"))
-        reopened.panels[1].series shouldBe listOf(
-            SavedSeries("Rent", SavedMeasure.Amount, listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
-        )
+        reopened.panels[1].series shouldBe listOf(amounts("Rent", 750.0, 750.0, 750.0, 750.0, 750.0, 750.0))
         reopened.panels[1].finding shouldBe "It was 750.00\u00A0EUR in November"
-    }
-
-    private companion object {
-        // The sample's months, as bars and budgets keep them: July cut short, as the period starts
-        // on Jul 10, and December still running.
-        val Months = listOf(
-            SavedBucket("2026-07", "July", finished = true, whole = false),
-            SavedBucket("2026-08", "August", finished = true, whole = true),
-            SavedBucket("2026-09", "September", finished = true, whole = true),
-            SavedBucket("2026-10", "October", finished = true, whole = true),
-            SavedBucket("2026-11", "November", finished = true, whole = true),
-            SavedBucket("2026-12", "December", finished = false, whole = false),
-        )
     }
 }

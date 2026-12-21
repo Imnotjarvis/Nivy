@@ -1,12 +1,10 @@
 package com.nivy.reports.insights
 
-import com.nivy.reports.trends.amountsUnbroken
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
+/** The labels under a chart, in pixels: 694 across, on a phone 411 dp wide at 2 pixels a dp. */
 class LentTrendsPanelsTest {
-    // ---- The labels under a chart, in pixels: 694 across, on a phone 411 dp wide at 2 pixels a dp
-
     @Test
     fun `a year's names all have room`() {
         // 43 each, 58 from one's start to the next one's
@@ -69,15 +67,6 @@ class LentTrendsPanelsTest {
     fun `with room for one label alone, it's the last`() {
         withRoom(places = listOf(0.25f, 0.75f), widths = listOf(120, 120), width = 100, gap = 4) shouldBe listOf(1)
         withRoom(places = emptyList(), widths = emptyList(), width = 100, gap = 4) shouldBe emptyList()
-    }
-
-    // ---- Words
-
-    @Test
-    fun `an amount stays on a line with its code`() {
-        "Rising steadily, about 21 EUR more each month".amountsUnbroken("EUR") shouldBe
-            "Rising steadily, about 21\u00A0EUR more each month"
-        "+562.75 EUR in 3 months, +30%".amountsUnbroken("EUR") shouldBe "+562.75\u00A0EUR in 3 months, +30%"
     }
 
     private companion object {

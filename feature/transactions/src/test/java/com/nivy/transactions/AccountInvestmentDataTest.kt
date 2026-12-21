@@ -16,6 +16,7 @@ import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
+import com.nivy.transactions.insights.LentSample
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import io.kotest.matchers.shouldBe
@@ -154,14 +155,7 @@ class AccountInvestmentDataTest {
         valuedSinceJune()
 
         // then
-        investmentData.valueChart(Broker, startDayOfMonth = 1) shouldBe listOf(
-            MonthValue(YearMonth.of(2026, 6), value = 5_000.0, invested = 5_000.0),
-            MonthValue(YearMonth.of(2026, 7), value = 5_240.0, invested = 5_000.0),
-            MonthValue(YearMonth.of(2026, 8), value = 6_180.0, invested = 6_000.0),
-            MonthValue(YearMonth.of(2026, 9), value = 5_910.0, invested = 6_000.0),
-            MonthValue(YearMonth.of(2026, 10), value = 7_350.0, invested = 7_000.0),
-            MonthValue(YearMonth.of(2026, 11), value = 7_820.0, invested = 7_000.0),
-        )
+        investmentData.valueChart(Broker, startDayOfMonth = 1) shouldBe LentSample.BrokerMonths
 
         // given: valued since last year
         values = listOf(value(4_000.0, "2025-03-10")) + values

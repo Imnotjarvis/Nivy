@@ -31,6 +31,7 @@ import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
 import com.nivy.wallet.ui.component.wholeOrCents
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
 import java.time.DayOfWeek
 import java.time.format.TextStyle

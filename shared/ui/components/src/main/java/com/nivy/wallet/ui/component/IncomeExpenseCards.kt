@@ -48,6 +48,7 @@ import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatGainPercent
+import com.nivy.wallet.utils.unbroken
 
 /**
  * The income and expense tiles, as Home has them: each one's glyph and label in grey, its total
@@ -177,7 +178,7 @@ fun InvestmentCards(
                     grey = grey,
                 )
             } else {
-                greyText("$transfersIn ${stringResource(R.string.transfers_in)}".keptWhole(), grey)
+                greyText("$transfersIn ${stringResource(R.string.transfers_in)}".unbroken(), grey)
             },
             addButtonText = stringResource(R.string.add_transfer),
             tileColor = tileColor,
@@ -238,7 +239,7 @@ fun TotalsTiles(
                 label = tile.label,
                 figure = figureAndCode(tile.total.format(tile.currency), tile.currency),
                 figureColor = readableOn(tileColor),
-                detail = greyText(tile.count.keptWhole(), grey),
+                detail = greyText(tile.count.unbroken(), grey),
                 addButtonText = null,
                 tileColor = tileColor,
                 onClick = null,
@@ -292,7 +293,7 @@ private val TilesGap = 12.dp
 @Composable
 @ReadOnlyComposable
 private fun countText(count: Int): String =
-    "$count ${pluralStringResource(R.plurals.transactions, count)}".keptWhole()
+    "$count ${pluralStringResource(R.plurals.transactions, count)}".unbroken()
 
 // A figure with its code after it, the number bold and the code not, as a tile's amount is drawn:
 // where the two don't fit on a line, the code goes on the next, the figure never smaller.
@@ -310,11 +311,8 @@ private fun greyText(text: String, grey: Color): AnnotatedString = buildAnnotate
 private fun figureThenWords(figure: String, figureColor: Color, words: String, grey: Color) = buildAnnotatedString {
     withStyle(SpanStyle(color = figureColor)) { append(figure) }
     append(" ")
-    withStyle(SpanStyle(color = grey)) { append(words.keptWhole()) }
+    withStyle(SpanStyle(color = grey)) { append(words.unbroken()) }
 }
-
-// Words that stay on one line together: their spaces don't break.
-private fun String.keptWhole(): String = replace(' ', '\u00A0')
 
 /**
  * A tile: its [glyph], when there's one, and its [label] in grey; its [figure] in [figureColor]; its

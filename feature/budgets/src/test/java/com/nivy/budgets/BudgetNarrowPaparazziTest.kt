@@ -2,14 +2,13 @@ package com.nivy.budgets
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
-import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import com.android.resources.Density
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.range.Carried
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.ui.testing.releaseComposeMainDispatcher
 import com.nivy.ui.testing.rememberScrolledToEnd
 import com.nivy.wallet.NivyPreview
@@ -179,11 +178,5 @@ class BudgetNarrowPaparazziTest {
         }
     }
 
-    private fun narrowPhone(height: Int, width: Int = 720) = DeviceConfig.PIXEL_6_PRO.copy(
-        screenWidth = width,
-        screenHeight = height,
-        xdpi = 320,
-        ydpi = 320,
-        density = Density.XHIGH,
-    )
+    private fun narrowPhone(height: Int, width: Int = 720) = phoneAt2x(width = width, height = height)
 }

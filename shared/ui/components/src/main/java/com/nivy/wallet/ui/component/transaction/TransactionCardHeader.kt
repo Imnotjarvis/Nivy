@@ -31,6 +31,7 @@ import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.design.system.colors.tagBlue
 import com.nivy.wallet.utils.capitalizeLocal
+import com.nivy.wallet.utils.unbroken
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
@@ -54,15 +55,13 @@ import com.nivy.design.system.colors.accountColor
 internal fun TransactionTags(tags: ImmutableList<Tag>, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier,
-        text = tags.joinToString(" ") { "#" + it.name.value.replace(' ', NoBreak) },
+        text = tags.joinToString(" ") { "#" + it.name.value.unbroken() },
         style = MaterialTheme.typography.labelMedium.copy(
             color = tagBlue(MaterialTheme.colorScheme.surfaceVariant),
             fontWeight = FontWeight.Normal
         )
     )
 }
-
-private const val NoBreak = '\u00A0'
 
 /**
  * A row's chips, 8 dp apart on as many lines as they take: its [category]'s, its account's when

@@ -291,15 +291,10 @@ internal fun signed(amount: Double, currency: String) = (if (amount >= 0) "+" el
 
 internal fun signedPercent(share: Double) = (if (share >= 0) "+" else "-") + percent(abs(share))
 
-/** This text with each amount on one line with the [currency]'s code after it, a no-break space between them. */
-internal fun String.amountsUnbroken(currency: String): String = replace(" $currency", "$NoBreak$currency")
-
 internal fun shadeAlpha(level: Int) = ShadeBase + ShadeStep * level
 
 internal const val DaysInWeek = 7
 
-/** A space that a line doesn't break at. */
-internal const val NoBreak = '\u00A0'
 private const val ShortNamesUpTo = 12
 private const val InitialsUpTo = 15
 private const val ShortName = 3

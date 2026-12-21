@@ -21,17 +21,15 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.ui.component.AxisLabels
-import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.BarLook
 import com.nivy.wallet.ui.component.BarsHeadroom
 import com.nivy.wallet.ui.component.LooksLegend
 import com.nivy.wallet.ui.component.TrackBars
+import com.nivy.wallet.ui.component.barLabelText
 import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.barsTop
-import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.eachBar
 import com.nivy.wallet.ui.component.lookBar
-import com.nivy.wallet.ui.component.pointLabel
 import java.time.LocalDate
 
 // A range's bar charts: a bar a part, labelled under it by month or year, light-filled or outlined
@@ -49,13 +47,7 @@ internal fun partLabels(times: RangeTimes): PartLabels {
     val shown = barLabels(points, times.step)
     return PartLabels(
         labels = shown.map { (index, label) ->
-            val point = points[index]
-            (index + SlotMiddle) / points.size to when (label) {
-                BarLabel.DayNumber -> "${point.dayOfMonth}"
-                BarLabel.Date -> dayLabel(point)
-                BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
-                BarLabel.Year -> "${point.year}"
-            }
+            (index + SlotMiddle) / points.size to barLabelText(points[index], label)
         },
         running = shown.indexOfFirst { it.first == running }.takeIf { it >= 0 },
     )

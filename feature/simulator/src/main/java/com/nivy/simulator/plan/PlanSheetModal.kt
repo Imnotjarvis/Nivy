@@ -24,10 +24,10 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.design.system.colors.Gray
 import com.nivy.simulator.SimulatorEvent
-import com.nivy.simulator.monthYear
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.ui.component.InfoRow
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalTitle

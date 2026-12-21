@@ -20,7 +20,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -47,10 +46,14 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.labelRoom
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.outlined
+import com.nivy.wallet.ui.component.pickedSlot
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.pressureName
 import com.nivy.wallet.ui.component.roundBar
@@ -131,22 +134,9 @@ internal fun PressureBars(
         val bar = slot * BarWidth
         val gap = MeterGap.toPx()
         fun y(share: Double) = size.height - (share.coerceAtMost(Cap) / Cap).toFloat() * chart
-        if (selected != null) {
-            drawRoundRect(
-                slotColor,
-                topLeft = Offset(selected * slot, 0f),
-                size = Size(slot, size.height),
-                cornerRadius = CornerRadius(8.dp.toPx()),
-            )
-        }
+        if (selected != null) pickedSlot(selected, months.size, slotColor)
         drawLine(Gray, Offset(0f, y(1.0)), Offset(size.width, y(1.0)), 1.dp.toPx())
-        drawLine(
-            Gray,
-            Offset(0f, y(LowShare)),
-            Offset(size.width, y(LowShare)),
-            1.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
-        )
+        dashedLine(Gray, Offset(0f, y(LowShare)), Offset(size.width, y(LowShare)))
         val over = mutableListOf<Pair<Int, TextLayoutResult>>()
         months.forEachIndexed { index, month ->
             val left = index * slot + (slot - bar) / 2

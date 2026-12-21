@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -35,11 +34,11 @@ import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.chartLine
-import com.nivy.wallet.ui.component.chartSlots
-import com.nivy.wallet.ui.component.likelyStroke
+import com.nivy.wallet.ui.component.likelyLine
 import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.pickedSlot
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.component.selects
 import kotlin.math.sqrt
 
 /**
@@ -116,12 +115,10 @@ internal fun NetWorthChart(
                 close()
             }
             drawPath(band, line.copy(alpha = LikelyBandAlpha))
-            val likely = Path().apply {
-                moveTo(x(last), y(values.last()))
-                outlook.forEachIndexed { index, month -> lineTo(x(values.size + index), y(month.likely)) }
-            }
-            drawPath(likely, line, style = likelyStroke())
-            drawCircle(line, SmallPoint.toPx(), Offset(x(values.size + outlook.lastIndex), y(outlook.last().likely)))
+            val likely = listOf(Offset(x(last), y(values.last()))) +
+                outlook.mapIndexed { index, month -> Offset(x(values.size + index), y(month.likely)) }
+            likelyLine(likely, line)
+            drawCircle(line, SmallPoint.toPx(), likely.last())
         }
         values.forEachIndexed { index, value ->
             if (index != selected) drawCircle(line, SmallPoint.toPx(), Offset(x(index), y(value)))
@@ -139,18 +136,6 @@ internal fun NetWorthChart(
         }
     }
 }
-
-/**
- * The slot under a tap, or a drag across, a chart of [count] equal slots goes to the latest
- * [onSelect], those after the [last] that can be chosen as that one. A chart without an [onSelect]
- * takes no gestures.
- */
-internal fun Modifier.selects(count: Int, onSelect: State<((Int) -> Unit)?>, last: Int = count - 1): Modifier =
-    if (onSelect.value == null || count == 0) {
-        this
-    } else {
-        chartSlots(count) { onSelect.value?.invoke(it.coerceAtMost(last)) }
-    }
 
 /**
  * The net worth adjusted for inflation: in the text's color beside the net worth's accent, as it's

@@ -1,13 +1,12 @@
 package com.nivy.budgets.buckets
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
 import com.nivy.budgets.SampleSplit
 import com.nivy.budgets.SampleToday
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.ui.testing.runComposeTest
-import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.ui.testing.wordsOn
 import com.nivy.wallet.ui.component.Stat
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -142,14 +141,7 @@ class CarryOverLinesTest {
     }
 
     // What [text] says, read in the app's resources, on the sample's November 15th.
-    private fun words(text: @Composable () -> String): String {
-        var said = ""
-        runComposeTest(
-            present = { withCompositionLocals(LocalTimeProvider provides SampleToday) { text() } },
-            context = paparazzi.context,
-        ) { said = this }
-        return said
-    }
+    private fun words(text: @Composable () -> String): String = wordsOn(SampleToday, paparazzi.context, text)
 
     // The tile [tile] makes, read in the app's resources and theme.
     private fun stat(tile: @Composable () -> Stat): Stat {

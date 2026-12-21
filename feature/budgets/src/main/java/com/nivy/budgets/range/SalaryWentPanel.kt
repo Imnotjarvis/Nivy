@@ -14,7 +14,6 @@ import com.nivy.budgets.buckets.LeftOutRows
 import com.nivy.budgets.buckets.PairRow
 import com.nivy.budgets.buckets.bucketColor
 import com.nivy.budgets.buckets.bucketName
-import com.nivy.budgets.buckets.keptAmount
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
@@ -22,6 +21,7 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.keptAmount
 import kotlin.math.abs
 
 /**

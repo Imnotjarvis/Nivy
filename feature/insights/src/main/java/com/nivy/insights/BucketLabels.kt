@@ -13,8 +13,8 @@ import com.nivy.data.insights.SavedBucket
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.BarLabel
+import com.nivy.wallet.ui.component.barLabelText
 import com.nivy.wallet.ui.component.barLabels
-import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.pointLabel
 import java.time.LocalDate
@@ -86,17 +86,8 @@ internal fun bucketLabels(buckets: List<SavedBucket>, highlight: Int?): List<Str
     // The highlighted bucket is named as the others are.
     val picked = named.values.firstOrNull() ?: alone
     return points.mapIndexed { index, point ->
-        (named[index] ?: picked.takeIf { index == highlight })?.let { barLabel(point, it) }.orEmpty()
+        (named[index] ?: picked.takeIf { index == highlight })?.let { barLabelText(point, it) }.orEmpty()
     }
-}
-
-@Composable
-@ReadOnlyComposable
-private fun barLabel(point: LocalDate, label: BarLabel): String = when (label) {
-    BarLabel.DayNumber -> "${point.dayOfMonth}"
-    BarLabel.Date -> dayLabel(point)
-    BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
-    BarLabel.Year -> "${point.year}"
 }
 
 /**

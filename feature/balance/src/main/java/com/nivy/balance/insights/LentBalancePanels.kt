@@ -3,7 +3,6 @@ package com.nivy.balance.insights
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -25,16 +24,18 @@ import com.nivy.balance.detail.likelyLowestText
 import com.nivy.balance.detail.paceDays
 import com.nivy.balance.detail.staysAboveText
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.monthLabel
+import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.todayLabel
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -65,10 +66,13 @@ internal fun LentMonthBalance(shown: MonthBalanceShown) {
         val likely = shown.likelyLowest
         val lowest = shown.lowest
         when {
-            likely != null -> LikelyLowestNotes(
-                finding = likelyLowestText(likely, lastDay, shown.currency).whole(dayLabel(likely.day)),
-                above = staysAboveText(likely, shown.currency).whole(" ${shown.currency}"),
-            )
+            likely != null -> {
+                val day = dayLabel(likely.day)
+                LikelyLowestNotes(
+                    finding = likelyLowestText(likely, lastDay, shown.currency).replace(day, day.unbroken()),
+                    above = staysAboveText(likely, shown.currency).amountsUnbroken(shown.currency),
+                )
+            }
             lowest == null -> Unit
             shown.today != null && lowest.day > shown.today ->
                 LowestAheadNote(lowest.day, lowest.amount, shown.currency)
@@ -80,11 +84,11 @@ internal fun LentMonthBalance(shown: MonthBalanceShown) {
 // The lowest the balance has been, and the day it was: "Lowest point: 1,204.50 EUR on Nov 6".
 @Composable
 private fun LowestPointNote(lowest: LowestPoint, currency: String) {
-    val day = dayLabel(lowest.day)
+    val day = dayLabel(lowest.day).unbroken()
     Spacer(Modifier.height(12.dp))
     PanelNote(
         stringResource(R.string.month_lowest_point, lowest.amount.format(currency), currency, day)
-            .whole(" $currency", day)
+            .amountsUnbroken(currency)
     )
 }
 
@@ -117,8 +121,8 @@ internal fun LentDailyBars(shown: DailyBarsShown) {
             } else {
                 stringResource(
                     R.string.insights_average_a_day_in,
-                    amountAndCode(shown.average, shown.currency).whole(" ${shown.currency}"),
-                    monthNamed(YearMonth.from(shown.firstDay)),
+                    keptAmount(shown.average, shown.currency),
+                    monthLabel(YearMonth.from(shown.firstDay)),
                 )
             }
         )
@@ -153,29 +157,5 @@ internal fun LentPace(shown: PaceShown) {
     }
 }
 
-// [month]'s whole name in the app's language: "October".
-@Composable
-@ReadOnlyComposable
-private fun monthName(month: YearMonth): String = Month.fromMonthValue(month.monthValue).displayName()
-
-// [month]'s name, with its year when it isn't this year's, as dates have it: "October 2025".
-@Composable
-@ReadOnlyComposable
-private fun monthNamed(month: YearMonth): String {
-    val name = monthName(month)
-    return if (month.year == LocalTimeProvider.current.localDateNow().year) {
-        name
-    } else {
-        stringResource(R.string.trends_month_year, name, month.year)
-    }
-}
-
-// This text with none of the [phrases] in it to be broken between two lines: a date, or a currency's code
-// with the space before it.
-private fun String.whole(vararg phrases: String): String =
-    phrases.fold(this) { text, phrase -> text.replace(phrase, phrase.replace(' ', NoBreak)) }
-
 // The days from this one to [day]: its place among a month's days, counted from the first.
 private fun LocalDate.daysTo(day: LocalDate): Int = ChronoUnit.DAYS.between(this, day).toInt()
-
-private const val NoBreak = '\u00A0'

@@ -56,7 +56,7 @@ import java.util.UUID
 /**
  * The panels the account page lends Insights' answers, asked for on December 9, 2026, at noon: which are
  * ready, and of which account, worked out by the page's own loaders from the database's rows, with
- * accounts in euros and in dollars.
+ * accounts in euros and in dollars. The rules by which one account is picked are [AccountShownTest]'s.
  */
 class AccountScreenPanelsTest {
     private var accounts = listOf(MainBank, Dollars, Broker, Fund)
@@ -248,25 +248,6 @@ class AccountScreenPanelsTest {
     }
 
     @Test
-    fun `the next days are the first account's to close below zero, in its own currency`() = runTest {
-        // given: Main Bank does on the 12th, by 750 EUR, and Dollars the day before, by 5 USD
-        rows = listOf(
-            income(MainBank, 50.0, "2026-12-01"),
-            bill(MainBank, 800.0, "2026-12-12"),
-            income(Dollars, 10.0, "2026-12-01"),
-            bill(Dollars, 15.0, "2026-12-11"),
-        )
-
-        // when
-        val ahead = panels.ready(asked()).nextDays().shouldNotBeNull()
-
-        // then
-        ahead.account shouldBe "Dollars"
-        ahead.days.currency shouldBe "USD"
-        ahead.days.closes.take(4) shouldBe listOf(10.0, 10.0, -5.0, -5.0)
-    }
-
-    @Test
     fun `of two below zero from the same day, they're those of the one that goes lowest in euros`() = runTest {
         // given: 30 EUR below in one, 50 USD below in the other
         rows = listOf(
@@ -278,25 +259,10 @@ class AccountScreenPanelsTest {
         // then: those are 25 EUR, 45 EUR, or can't be told
         panels.ready(asked()).nextDays()?.account shouldBe "Main Bank"
         dollar = 0.9
-        panels.ready(asked()).nextDays()?.account shouldBe "Dollars"
+        val ahead = panels.ready(asked()).nextDays().shouldNotBeNull()
+        ahead.account shouldBe "Dollars"
+        ahead.days.currency shouldBe "USD"
         dollar = null
-        panels.ready(asked()).nextDays()?.account shouldBe "Main Bank"
-    }
-
-    @Test
-    fun `while none goes below zero, they're those of the one with the most scheduled, else of the first`() = runTest {
-        // given: one bill in Main Bank, two in Dollars, and money for them
-        val first = listOf(
-            income(MainBank, 500.0, "2026-12-01"),
-            bill(MainBank, 80.0, "2026-12-10"),
-            income(Dollars, 900.0, "2026-12-01"),
-            bill(Dollars, 15.0, "2026-12-11"),
-        )
-        rows = first + bill(Dollars, 15.0, "2026-12-30")
-
-        // then
-        panels.ready(asked()).nextDays()?.account shouldBe "Dollars"
-        rows = first
         panels.ready(asked()).nextDays()?.account shouldBe "Main Bank"
     }
 
@@ -318,19 +284,6 @@ class AccountScreenPanelsTest {
         // Without a rate it can't be compared, however many dollars it has.
         dollar = null
         panels.ready(asked()).accountValue()?.account shouldBe "Broker"
-    }
-
-    @Test
-    fun `without a rate for any of the investments, it's the largest by its own amount`() = runTest {
-        // given: 10,000 USD and 90,000 JPY
-        val yen = account("Yen fund", currency = "JPY", type = AccountType.INVESTMENT)
-        accounts = listOf(Fund, yen)
-        dollar = null
-        rows = listOf(income(Fund, 8_000.0, "2026-10-05"), income(yen, 90_000.0, "2026-10-05"))
-        values = listOf(value(Fund, 10_000.0, "2026-10-20"), value(yen, 90_000.0, "2026-10-20"))
-
-        // then
-        panels.ready(asked()).accountValue()?.account shouldBe "Yen fund"
     }
 
     @Test

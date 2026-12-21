@@ -1,16 +1,6 @@
 package com.nivy.balance.insights
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import app.cash.paparazzi.DeviceConfig
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.balance.BalanceSample
@@ -22,8 +12,10 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.ui.testing.PanelsFrame
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.insights.PanelInput
@@ -93,36 +85,19 @@ class BalanceScreenPanelsPaparazziTest(
 
     // [drawn] under each other, 16 dp apart, in a frame [height] pixels tall, on the day the answer is [readOn].
     private fun panels(drawn: List<@Composable () -> Unit>, height: Int, readOn: TimeProvider) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(height = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
                 timeProvider = readOn,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    drawn.forEach { panel -> panel() }
-                }
+                PanelsFrame(drawn)
             }
         }
     }
 
     private companion object {
         val November: MonthDetail = checkNotNull(BalanceSample.State.detail)
-
-        // A Pixel 6 Pro's screen, 411 dp wide, at 2 pixels a dp.
-        val Phone = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 822,
-            screenHeight = 1_782,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        )
 
         // 1,068 dp: the running month's three panels, 16 dp under the frame's top and 16 dp over the
         // navigation bar.

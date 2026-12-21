@@ -11,8 +11,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.cash.paparazzi.DeviceConfig
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.IntervalType
@@ -20,6 +18,7 @@ import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.PeriodState
@@ -104,13 +103,7 @@ class PeriodSelectorPaparazziTest : PaparazziScreenshotTest(showSystemUi = false
             to = Instant.parse("2026-11-30T23:59:59Z"),
         )
 
-        fun narrowPhone(height: Int, textSize: Float = 1f) = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 720,
-            screenHeight = height,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-            fontScale = textSize,
-        )
+        fun narrowPhone(height: Int, textSize: Float = 1f) =
+            phoneAt2x(width = 720, height = height).copy(fontScale = textSize)
     }
 }
