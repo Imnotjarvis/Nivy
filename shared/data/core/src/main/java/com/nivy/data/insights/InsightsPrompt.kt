@@ -74,6 +74,7 @@ The kinds:"""
 private const val NivysPanelsPrompt = """The kinds Nivy fills
 - Nivy fills these kinds itself, words and numbers, from what's on the phone, as of today. What they show isn't in the payload: never say what one shows, in a fact or in another panel.
 - Return one when what it shows helps answer the question, or adds to an overview, with its kind and only the fields its line names: its title and finding stay "" and its notes [].
+- In these kinds' change and against, and nowhere else, a number the person typed counts as an amount: {calc:250}.
 The kinds:"""
 
 // What a panel of [kind] holds: what the model fills of it, or, of Nivy's own, what it shows.
@@ -115,8 +116,9 @@ private fun kindRules(kind: PanelKind): String = when (kind) {
         "each bucket's spending in parts: series [fixed, chosen], which Nivy names Fixed and Flexible, or 2 to " +
             "6 categories' ids ([c.1, c.2]). One bucket picked out with highlight or none."
     PanelKind.BudgetTrack ->
-        "one budget's spending each month against its amount a month, red where it went over: series [its id] " +
-            "([budget.1])."
+        "one budget's spending each month against its amount a month, red where it went over; a month the " +
+            "period cuts short is set against the share of it for its days, and this month against all of it. " +
+            "series: [its id] ([budget.1])."
     PanelKind.AddedUp -> "income and spending added up through the period, bucket by bucket, to what each came to."
     PanelKind.Line ->
         "net worth month by month up to this one, over the last 3, 6 or 12 months or all of them, whichever " +
@@ -140,12 +142,15 @@ private fun kindRules(kind: PanelKind): String = when (kind) {
             "what wasn't spent."
     PanelKind.BucketsHeld ->
         "what the salary's buckets built up over the same months as salaryBars: invested, set aside and not spent."
-    PanelKind.NextDays -> "the next 30 days of the account closest to going below zero, with what's scheduled."
+    PanelKind.NextDays ->
+        "the next 30 days of one account, the first to go below zero or, when none does, the one with the most " +
+            "scheduled: the days something is due, whether the balance covers it, and the largest payment."
     PanelKind.AccountValue -> "the largest investment's value month by month, against the money put in."
     PanelKind.WhatIfSavings ->
         "savings over the next 12 months, with and without a change in spending. change: what it adds to each " +
-            "month's spending, as the person typed it ({calc:250}), below zero for less ({calc:-250}), or worked " +
-            "out ({calc:split.salary*0.1}); never a change in income."
+            "month's spending, as the person typed it ({calc:250}), below zero for less ({calc:-250}), a month's " +
+            "part of an amount a year ({calc:-1200/12}), or worked out ({calc:split.salary*0.1}); never a change " +
+            "in income."
     PanelKind.Pressure ->
         "how much of the income goes out each month over the next 12, with a change in spending. change: as for " +
             "whatIfSavings."

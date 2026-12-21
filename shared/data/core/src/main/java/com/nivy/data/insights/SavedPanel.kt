@@ -52,9 +52,9 @@ data class SavedPanel(
 )
 
 /**
- * A bucket a panel is drawn over: its [key] ("2026-11") and its [name] as the page wrote it,
- * [finished] once its last day is gone, and [whole] when the period has all its days. A bucket kept
- * by an earlier version, without them, reads as finished and whole.
+ * A bucket a panel is drawn over: its [key] ("2026-11") and its [name] as the page wrote it, empty
+ * for one still to come, [finished] once its last day is gone, and [whole] when the period has all its
+ * days. A bucket kept by an earlier version, without them, reads as finished and whole.
  */
 @Serializable
 data class SavedBucket(val key: String, val name: String, val finished: Boolean = true, val whole: Boolean = true)

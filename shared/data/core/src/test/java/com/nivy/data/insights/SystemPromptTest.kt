@@ -76,6 +76,9 @@ class SystemPromptTest {
             "stays []."
         prompt shouldContain "- stackedBars: each bucket's spending in parts: series [fixed, chosen], which Nivy " +
             "names Fixed and Flexible, or 2 to 6 categories' ids ([c.1, c.2])."
+        prompt shouldContain "- budgetTrack: one budget's spending each month against its amount a month, red " +
+            "where it went over; a month the period cuts short is set against the share of it for its days, and " +
+            "this month against all of it. series: [its id] ([budget.1])."
     }
 
     @Test
@@ -85,8 +88,11 @@ class SystemPromptTest {
 
         // then
         prompt shouldContain """month: its key (2026-11), or "" for the period's last."""
+        prompt shouldContain "- In these kinds' change and against, and nowhere else, a number the person typed " +
+            "counts as an amount: {calc:250}."
         prompt shouldContain "change: what it adds to each month's spending, as the person typed it ({calc:250}), " +
-            "below zero for less ({calc:-250}), or worked out ({calc:split.salary*0.1}); never a change in income."
+            "below zero for less ({calc:-250}), a month's part of an amount a year ({calc:-1200/12}), or worked " +
+            "out ({calc:split.salary*0.1}); never a change in income."
         prompt shouldContain """against: the floor as the person typed it ({calc:3000}), or "" for zero; """ +
             """change: the price they typed ({calc:1400}), or ""."""
     }
