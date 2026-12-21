@@ -65,6 +65,19 @@ data class MonthDetail(
     /** The point today is in, when it's one of [days]. */
     val todayPoint: Int? get() = today?.let { day -> points.indexOfLast { it <= day } }?.takeIf { it >= 0 }
 
+    /**
+     * What was spent a day on average so far, or, when the points are months or years, what that comes
+     * to in one: none without spending so far.
+     */
+    val averageSpent: Double?
+        get() = habits?.perDay?.times(
+            when (step) {
+                ChartStep.Day -> 1.0
+                ChartStep.Month -> DaysInYear / MonthsInYear
+                ChartStep.Year -> DaysInYear
+            }
+        )?.takeIf { it > 0 && actualPoints > 0 }
+
     /** The last day of the point at [index]: the day before the next one, or the period's last. */
     fun closingDay(index: Int): LocalDate = points.getOrNull(index + 1)?.minusDays(1) ?: days.last()
 
@@ -200,3 +213,6 @@ data class Holdings(
 
 @Immutable
 data class Holding(val account: Account, val amount: Double)
+
+private const val DaysInYear = 365.25
+private const val MonthsInYear = 12

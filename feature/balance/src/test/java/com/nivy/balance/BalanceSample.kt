@@ -35,6 +35,7 @@ import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
 import com.nivy.wallet.ui.previewCategory
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import java.time.DayOfWeek
@@ -252,6 +253,36 @@ internal object BalanceSample {
         plannedBy = Days.last(),
         detail = Detail,
     )
+
+    /** October as the screen has it on November 9th, over: its 31 days, and its pace after September's 30. */
+    val FinishedOctober: MonthDetail = run {
+        val days = October.indices.map { LocalDate.of(2026, 10, it + 1) }
+        val spends = Past.filter { it.day in days }
+        val september = (1..30).map { day ->
+            Past.filter { it.day == LocalDate.of(2026, 9, day) }.sumOf { it.amount }
+        }
+        range(days.first(), days.last()).copy(
+            today = null,
+            plannedDays = persistentSetOf(),
+            pace = Pace(
+                current = October.runningReduce(Double::plus).toImmutableList(),
+                previous = september.runningReduce(Double::plus).toImmutableList(),
+                previousMonth = Month.fromMonthValue(9),
+                // September has no 31st.
+                comparedTo = null,
+            ),
+            habits = habits(
+                spends = spends,
+                elapsed = days,
+                trackedSince = null,
+                income = Income,
+                outgoing = spends.sumOf { it.amount },
+                plannedFixed = emptyList(),
+                previous = emptyMap(),
+                edges = SizeEdgesInEuros,
+            ),
+        )
+    }
 
     /**
      * The detail of the days from [first] to [last], a range with November 9th in it, a step at a
