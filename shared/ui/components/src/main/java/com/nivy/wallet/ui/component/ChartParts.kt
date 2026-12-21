@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -164,7 +165,9 @@ fun barLabels(points: List<LocalDate>, step: ChartStep): List<Pair<Int, BarLabel
 
 /**
  * A bar for each of [values] over its label; [notes], when given, under the labels. The
- * [highlight]ed slot stands out on the panel, as a chosen month does on Trends.
+ * [highlight]ed slot stands out on the panel, as a chosen month does on Trends. Each bar is drawn as
+ * its [looks] has it, filled without one. The [optionalLabels], by index, give way where they'd come
+ * near a label that stays, as [AxisLabels]' optional ones do; the highlighted one always stays.
  */
 @Composable
 fun LabeledBars(
@@ -175,6 +178,8 @@ fun LabeledBars(
     highlight: Int? = null,
     notes: List<String>? = null,
     height: Dp = 96.dp,
+    looks: List<BarLook>? = null,
+    optionalLabels: Set<Int> = emptySet(),
 ) {
     val slotColor = MaterialTheme.colorScheme.surface
     Canvas(
@@ -196,16 +201,34 @@ fun LabeledBars(
         values.forEachIndexed { index, value ->
             val barHeight = ((value / max).toFloat() * (size.height - BarTopSpace.toPx()))
                 .coerceAtLeast(MinBarHeight.toPx())
-            drawRoundRect(
-                if (value == 0.0) color.copy(alpha = EmptyAlpha) else color,
-                topLeft = Offset(index * slot + (slot - bar) / 2, size.height - barHeight),
-                size = Size(bar, barHeight),
-                cornerRadius = CornerRadius(minOf(bar / 2, BarRadius.toPx())),
-            )
+            val topLeft = Offset(index * slot + (slot - bar) / 2, size.height - barHeight)
+            val radius = minOf(bar / 2, BarRadius.toPx())
+            when (looks?.getOrNull(index) ?: BarLook.Whole) {
+                BarLook.Whole -> drawRoundRect(
+                    if (value == 0.0) color.copy(alpha = EmptyAlpha) else color,
+                    topLeft = topLeft,
+                    size = Size(bar, barHeight),
+                    cornerRadius = CornerRadius(radius),
+                )
+                BarLook.NotFinishedYet -> lightFilled(roundBar(topLeft, Size(bar, barHeight), radius), color)
+                BarLook.PartOf -> outlined(roundBar(topLeft, Size(bar, barHeight), radius), color)
+            }
         }
     }
-    AxisLabels(evenly(labels), selectedIndex = highlight)
+    AxisLabels(evenly(labels), selectedIndex = highlight, optional = optionalLabels)
     if (notes != null) AxisLabels(evenly(notes))
+}
+
+/** How [LabeledBars] draws a bar's time, as Budgets' range bars draw a month's. */
+enum class BarLook {
+    /** Filled: a time that's over, all of it in the chart. */
+    Whole,
+
+    /** Light-filled ([lightFilled]): a time still running, its amount not final yet. */
+    NotFinishedYet,
+
+    /** Outlined ([outlined]): a time that's over, only part of it in the chart. */
+    PartOf,
 }
 
 /** A row of [ShareRows]: its [label] over a [note], and its [share] of the whole, from 0 to 1. */
@@ -216,7 +239,9 @@ data class ShareRow(val label: String, val note: String, val share: Double)
  * Each row's label, a bar of its share, the largest full, and the share in percent: the rows'
  * shares rounded together ([tenthsOfWhole]), so those of a whole come to 100.0%. The labels and
  * their notes take the width of the widest of them, and 12 dp more, 108 dp at least, so that the
- * bars start level and no label or note is cut.
+ * bars start level, but no more than half the row: a label or note wider than that goes on onto
+ * more lines, never cut. The shares take the width of the widest of them, and 8 dp more, 60 dp at
+ * least, so large text never cuts one either.
  */
 @Composable
 fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier, highlight: Int? = null) {
@@ -236,13 +261,19 @@ fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier,
         )
     }.maxOrNull() ?: 0
     val labelsWidth = maxOf(with(LocalDensity.current) { widest.toDp() } + ShareLabelGap, MinLabelsWidth)
+    val percentStyle = MaterialTheme.typography.bodyMedium.copy(
+        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.Bold,
+    )
+    val widestPercent = tenths.maxOfOrNull { measurer.measure(percentTenths(it), percentStyle).size.width } ?: 0
+    val percentWidth = maxOf(with(LocalDensity.current) { widestPercent.toDp() } + PercentGap, PercentWidth)
     Column(modifier) {
         rows.forEachIndexed { index, row ->
             if (index > 0) Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.width(labelsWidth)) {
-                    Text(text = row.label, maxLines = 1, style = labelStyles[index])
-                    Text(text = row.note, maxLines = 1, style = noteStyle)
+                Column(modifier = Modifier.widthUpToHalf(labelsWidth)) {
+                    Text(text = row.label, style = labelStyles[index])
+                    Text(text = row.note, style = noteStyle)
                 }
                 Canvas(
                     modifier = Modifier
@@ -257,18 +288,22 @@ fun ShareRows(rows: List<ShareRow>, color: Color, modifier: Modifier = Modifier,
                     )
                 }
                 Text(
-                    modifier = Modifier.width(60.dp),
+                    modifier = Modifier.width(percentWidth),
                     text = percentTenths(tenths[index]),
                     maxLines = 1,
                     textAlign = TextAlign.End,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold,
-                    ),
+                    style = percentStyle,
                 )
             }
         }
     }
+}
+
+// [width], but no more than half the room there is, what's in it going on onto more lines.
+private fun Modifier.widthUpToHalf(width: Dp): Modifier = layout { measurable, constraints ->
+    val side = minOf(width.roundToPx(), constraints.maxWidth / 2)
+    val placeable = measurable.measure(constraints.copy(minWidth = side, maxWidth = side))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /** One bar split into [parts], each its amount's share of the bar, in its color. */
@@ -504,6 +539,10 @@ private const val EmptyAlpha = 0.25f
 // least room between the widest of them and the bars.
 private val MinLabelsWidth = 108.dp
 private val ShareLabelGap = 12.dp
+
+// The least a share row's percent takes, and the least room between the widest of them and the bars.
+private val PercentWidth = 60.dp
+private val PercentGap = 8.dp
 private val SlotRadius = 8.dp
 private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp

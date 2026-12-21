@@ -145,7 +145,10 @@ internal fun QuestionField(question: String, onChange: (String) -> Unit) {
     )
 }
 
-/** What shows under the question: nothing asked yet, the wait, the answer, or why there's none. */
+/**
+ * What shows under the question: nothing asked yet, the wait, the answer, its facts and then its
+ * panels, or why there's none.
+ */
 @Composable
 internal fun UnderQuestion(shows: InsightsShows) {
     when (shows) {
@@ -164,6 +167,7 @@ internal fun UnderQuestion(shows: InsightsShows) {
         is InsightsShows.Answer -> {
             Spacer(Modifier.height(24.dp))
             AnswerPanel(shows.answer)
+            AnswerPanels(shows.answer.panels, shows.answer.currency)
         }
     }
 }

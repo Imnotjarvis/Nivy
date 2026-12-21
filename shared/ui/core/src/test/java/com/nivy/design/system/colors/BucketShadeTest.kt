@@ -27,6 +27,7 @@ class BucketShadeTest {
         ColorMode.palette = ColorPalette.NIVY
         ColorMode.wallpaper = null
         ColorMode.dark = false
+        ColorMode.minimal = false
     }
 
     @Test
@@ -85,6 +86,30 @@ class BucketShadeTest {
 
         // then
         setAside.luminance() shouldBeGreaterThan investments.luminance()
+    }
+
+    @Test
+    fun `as drawn, a bucket is its shade, whatever the palette`() = everyPaletteAndTheme {
+        BucketShade.entries.forEach { it.shown shouldBe it.tone }
+    }
+
+    @Test
+    fun `in minimal colors, each bucket is a gray of its own, the ones Budgets has, 3 to 1 from the panel`() {
+        val themes = listOf(Triple(false, MediumWhite, MinimalLight), Triple(true, CardDark, MinimalDark))
+        for ((dark, panel, grays) in themes) {
+            // given
+            ColorMode.minimal = true
+            ColorMode.dark = dark
+
+            // when
+            val shown = BucketShade.entries.map { it.shown }
+
+            // then
+            withClue(if (dark) "dark" else "light") {
+                shown shouldBe grays
+                shown.forEach { contrast(it, panel) shouldBeGreaterThanOrEqual GraphicsContrast }
+            }
+        }
     }
 
     @Test
@@ -152,6 +177,10 @@ class BucketShadeTest {
             BucketShade.SetAside to Color(0xFFA1A5FF),
             BucketShade.SpendingMoney to Color(0xFF6866D4),
         )
+
+        // Budgets' grays in minimal colors, Bills to Spending money, light and dark.
+        val MinimalLight = listOf(Color(0xFF3F3F44), Color(0xFF636368), Color(0xFF86868B), Color(0xFF000000))
+        val MinimalDark = listOf(Color(0xFFC6C6C6), Color(0xFF9E9E9E), Color(0xFF7A7A7A), Color(0xFFFFFFFF))
 
         // Wallpapers' colors as Android could give them: their primary tones, light and dark.
         val Wallpapers = mapOf(

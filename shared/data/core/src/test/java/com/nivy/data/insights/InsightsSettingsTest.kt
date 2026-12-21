@@ -128,6 +128,64 @@ class InsightsSettingsTest {
     }
 
     @Test
+    fun `an answer kept by the version before reads its buckets as finished and whole, and no currency`() =
+        runTest {
+            // given: as the version before kept it, its buckets without finished or whole, and no currency
+            val before = BeforePanels.dropLast(1) + """,
+                "panels": [{"kind": "bars", "title": "Shopping by month", "finding": "Highest in November",
+                "notes": [], "buckets": [{"key": "2026-10", "name": "October"}, {"key": "2026-11", "name": "November"}],
+                "series": [{"name": "Shopping", "measure": "Amount", "values": [281.0, 425.0]}], "highlight": 1}]}"""
+            dataStore.updateData { prefs ->
+                prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = before }
+            }
+
+            // when
+            val answer = settings.lastAnswer.first()
+
+            // then
+            answer?.currency shouldBe ""
+            answer?.panels?.single()?.buckets shouldBe listOf(
+                SavedBucket(key = "2026-10", name = "October", finished = true, whole = true),
+                SavedBucket(key = "2026-11", name = "November", finished = true, whole = true),
+            )
+            answer shouldBe Before.copy(
+                panels = listOf(
+                    SavedPanel(
+                        kind = "bars",
+                        title = "Shopping by month",
+                        finding = "Highest in November",
+                        notes = emptyList(),
+                        buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
+                        series = listOf(SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0))),
+                        highlight = 1,
+                    ),
+                ),
+            )
+        }
+
+    @Test
+    fun `an answer's currency and its buckets cut short or still running are kept as they were`() = runTest {
+        // given
+        val answer = WithPanels.copy(
+            currency = "EUR",
+            panels = listOf(
+                WithPanels.panels.first().copy(
+                    buckets = listOf(
+                        SavedBucket("2026-07", "July", finished = true, whole = false),
+                        SavedBucket("2026-12", "December", finished = false, whole = false),
+                    ),
+                ),
+            ),
+        )
+
+        // when
+        settings.saveAnswer(answer)
+
+        // then
+        settings.lastAnswer.first() shouldBe answer
+    }
+
+    @Test
     fun `a panel kept by a later version reads with what this version knows of it`() = runTest {
         // given: a kind and a field this version doesn't know
         val later = BeforePanels.dropLast(1) + """,

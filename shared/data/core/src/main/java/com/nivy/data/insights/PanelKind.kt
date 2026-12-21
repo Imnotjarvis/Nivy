@@ -53,12 +53,15 @@ enum class PanelKind(val key: String, vararg uses: PanelSlot) {
     /** Parts of a whole, each to a tenth of a percent. Drawn today by the shared `ShareRows`. */
     Shares("shares", PanelSlot.Items, PanelSlot.Highlight, PanelSlot.Against),
 
-    /** Named values, each with a note. Drawn today by the shared `InfoRow`. */
+    /**
+     * Named values, each with a note. Drawn by Insights' `AnswerRow`: the name whole, the value
+     * beside it or under it, the note under them, nothing cut at any text size.
+     */
     Rows("rows", PanelSlot.Items),
 
     /**
-     * The salary split now, and at a share set aside as asked. Drawn today by the shared `SplitBar`
-     * and rows with a dot.
+     * The salary split now, and at a share set aside as asked. Drawn by the shared `SplitBar` and
+     * Insights' `AnswerRow`, a row for each bucket with its dot.
      */
     Split("split", PanelSlot.Rate),
 

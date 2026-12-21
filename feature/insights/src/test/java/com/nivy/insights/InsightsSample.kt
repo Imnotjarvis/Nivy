@@ -24,8 +24,18 @@ import com.nivy.domain.usecase.insights.ShiftFigures
 import com.nivy.domain.usecase.insights.ShiftMonths
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
+import com.nivy.insights.answer.item
+import com.nivy.insights.answer.offeredKinds
+import com.nivy.insights.answer.panel
 import com.nivy.insights.answer.readAnswer
+import com.nivy.insights.answer.readPanels
 import com.nivy.wallet.domain.pure.spending.runway
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -174,9 +184,10 @@ object InsightsSample {
     const val Question = "What if I set aside 40% of my salary?"
 
     /**
-     * The answer to [Question], as the page keeps it: facts as a model writes them, each number a
-     * placeholder, read as the page reads an answer, so each figure is the one [Payload] works out
-     * to. `AnswerReaderTest` checks them against figures worked out by hand.
+     * The answer to [Question], as the page keeps it: facts and panels as a model writes them, each
+     * number a placeholder, read as the page reads an answer, so each figure is the one [Payload]
+     * works out to: the salary split with 40% set aside, and what's saved a month against 40% of the
+     * salary. `AnswerReaderTest` and `PanelReaderTest` check them against figures worked out by hand.
      */
     val Answer: SavedAnswer
         get() = SavedAnswer(
@@ -186,7 +197,117 @@ object InsightsSample {
             grouping = InsightsGrouping.Month.key,
             askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
             model = InsightsSettings.DefaultModel,
+            panels = readPanels(AnswerJson, Payload, Question, offeredKinds(Payload)),
+            currency = Payload.currency,
         )
+
+    /** The question [SpendingAnswer] answers. */
+    const val SpendingQuestion = "Why did spending rise in November?"
+
+    /**
+     * The answer to [SpendingQuestion], read as [Answer] is: 3 facts, then spending month by month,
+     * what changed, where November's spending went, purchases by choice in tiles, the budgets in
+     * November, and the biggest purchase, a finding on its own.
+     */
+    val SpendingAnswer: SavedAnswer
+        get() = SavedAnswer(
+            facts = checkNotNull(readAnswer(SpendingJson, Payload, SpendingQuestion)) { "The answer can't be read" },
+            question = SpendingQuestion,
+            period = "Last 12 months",
+            grouping = InsightsGrouping.Month.key,
+            askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
+            model = InsightsSettings.DefaultModel,
+            panels = readPanels(SpendingJson, Payload, SpendingQuestion, offeredKinds(Payload)),
+            currency = Payload.currency,
+        )
+
+    // The answer to [SpendingQuestion], as a model writes it: 3 facts, then a panel of each kind it
+    // shows, the finding's without a title.
+    private val SpendingJson: String
+        get() = buildJsonObject {
+            putJsonArray("facts") {
+                add(
+                    fact(
+                        "Spending rose by {calc:spending.2026-11-spending.2026-10} from {2026-10} to {2026-11}",
+                        "{spending.2026-11} in {2026-11}",
+                    ),
+                )
+                add(fact("All of the rise was spending by choice", "Fixed spending stayed at {fixed.2026-11}"))
+                add(
+                    fact(
+                        "{change.1.name} made up {change.1.share} of the rise in spending",
+                        "{calcPct:c.3.2026-11/spending.2026-11} of spending in {2026-11}",
+                    ),
+                )
+            }
+            put("panels", JsonArray(SpendingPanels))
+        }.toString()
+
+    private val SpendingPanels: List<JsonObject>
+        get() = listOf(
+            panel(
+                kind = "bars",
+                title = "Spending by month",
+                finding = "Spending was highest in {2026-11}, at {spending.2026-11}",
+                notes = listOf("{spending.avg} a month on average over the {buckets.finished} finished months"),
+                series = listOf("spending"),
+                highlight = "2026-11",
+            ),
+            panel(
+                kind = "rows",
+                title = "What changed from {2026-10} to {2026-11}",
+                finding = "Spending by choice rose as much as spending did",
+                items = listOf(
+                    item("Spending by choice", "{calc:chosen.2026-11-chosen.2026-10}", "{chosen.2026-11} in {2026-11}"),
+                    item(
+                        "{change.1.name}",
+                        "{calc:change.1.now-change.1.was}",
+                        "{change.1.share} of the rise in spending",
+                    ),
+                    item("Fixed spending", "{calc:fixed.2026-11-fixed.2026-10}", "{fixed.2026-11} in {2026-11}"),
+                ),
+            ),
+            panel(
+                kind = "shares",
+                title = "Where {2026-11}'s spending went",
+                finding = "{change.1.name} took {calcPct:c.3.2026-11/spending.2026-11} of spending in {2026-11}",
+                items = listOf(
+                    item("Rent", "{c.1.2026-11}"),
+                    item("Shopping", "{c.3.2026-11}"),
+                    item("Groceries", "{c.2.2026-11}"),
+                ),
+                highlight = "{c.3.2026-11}",
+                against = "{spending.2026-11}",
+            ),
+            panel(
+                kind = "tiles",
+                title = "Purchases by choice in {2026-11}",
+                finding = "The typical purchase rose from {typical.2026-10} to {typical.2026-11}",
+                items = listOf(
+                    item("Purchases", "{purchases.2026-11}", "{purchases.2026-10} in {2026-10}"),
+                    item("Typical purchase", "{typical.2026-11}", "{typical.2026-10} in {2026-10}"),
+                ),
+            ),
+            panel(
+                kind = "budgets",
+                title = "Budgets",
+                finding = "Both budgets went over in {2026-11}",
+                notes = listOf("Groceries went over in {budget.1.overMonths} of the {budgets.months} finished months"),
+                series = listOf("budget.1", "budget.2"),
+                highlight = "2026-11",
+            ),
+            panel(
+                kind = "finding",
+                finding = "The biggest purchase by choice was {habits.biggest}, on {habits.biggest.day}",
+                notes = listOf("In {habits.biggest.category}"),
+            ),
+        )
+
+    // A fact as a model writes it, and its notes.
+    private fun fact(text: String, vararg notes: String): JsonObject = buildJsonObject {
+        put("text", text)
+        putJsonArray("notes") { notes.forEach { add(it) } }
+    }
 
     // The spending money 40% set aside leaves: the salary less bills, investments and the 40%.
     private const val SpendingMoney = "split.salary-split.bills-split.investments-split.salary*0.4"
@@ -202,6 +323,17 @@ object InsightsSample {
            "notes": ["{calc:c.2.avg+c.3.avg-($SpendingMoney)} more than {calc:$SpendingMoney}"]},
           {"text": "You saved {saved.avg} a month on average",
            "notes": ["{savedShare.avg} of your income"]}
+        ],
+        "panels": [
+          {"kind": "split", "title": "Salary split with 40% set aside",
+           "finding": "Setting aside 40% leaves {calc:$SpendingMoney} of spending money this month",
+           "notes": ["{split.spent} already spent by choice this month"], "series": [], "items": [],
+           "highlight": "", "against": "", "month": "", "rate": 0.4, "change": ""},
+          {"kind": "progress", "title": "Saved against 40% of the salary",
+           "finding": "You saved {calcPct:saved.avg/(split.salary*0.4)} of what 40% of your salary comes to",
+           "notes": ["On average over the {buckets.finished} finished months"], "series": [],
+           "items": [{"label": "Saved a month on average", "value": "{saved.avg}", "note": ""}],
+           "highlight": "", "against": "{calc:split.salary*0.4}", "month": "", "rate": null, "change": ""}
         ]}
     """.trimIndent()
 

@@ -12,13 +12,16 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.OpenRouterAnswer
 import com.nivy.data.insights.OpenRouterDataSource
+import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
+import com.nivy.insights.answer.offeredKinds
 import com.nivy.insights.answer.readAnswer
+import com.nivy.insights.answer.readPanels
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.TimePeriod
@@ -35,8 +38,10 @@ import javax.inject.Inject
 /**
  * Insights' page. Its period is its own, the last 12 months at first, and the app's shared one
  * never changes with it. The payload of the period is put together as the period changes, and
- * What's sent lists that same object, which Get insights sends. The answer's facts are written by
- * the phone ([readAnswer]) and kept, to show the next time the page opens.
+ * What's sent lists that same object, which Get insights sends, offering the panel kinds it has the
+ * data for ([offeredKinds]). The answer's facts and panels are written by the phone ([readAnswer],
+ * [readPanels]) and kept, with the payload's currency, to show the next time the page opens; an
+ * answer with neither can't be read.
  */
 @Stable
 @HiltViewModel
@@ -150,21 +155,9 @@ class InsightsViewModel @Inject constructor(
 
     private suspend fun answer(sent: InsightsPayload, asked: Asked): InsightsShows {
         val key = settings.key() ?: return InsightsShows.Failed(InsightsFailure.NoKey)
-        return when (val answer = openRouter.ask(key, asked.model, sent.toJson(), asked.question)) {
-            is OpenRouterAnswer.Answered -> readAnswer(answer.content, sent, asked.question)
-                ?.let { facts ->
-                    val saved = SavedAnswer(
-                        facts = facts,
-                        question = asked.question,
-                        period = asked.periodWords,
-                        grouping = sent.grouping.key,
-                        askedAt = asked.at.toEpochMilli(),
-                        model = asked.model,
-                    )
-                    settings.saveAnswer(saved)
-                    InsightsShows.Answer(saved)
-                }
-                ?: InsightsShows.Failed(InsightsFailure.Unreadable)
+        val offered = offeredKinds(sent)
+        return when (val answer = openRouter.ask(key, asked.model, sent.toJson(), asked.question, offered)) {
+            is OpenRouterAnswer.Answered -> read(answer.content, sent, asked, offered)
             OpenRouterAnswer.Unreachable -> InsightsShows.Failed(InsightsFailure.Unreachable)
             OpenRouterAnswer.TimedOut -> InsightsShows.Failed(InsightsFailure.TimedOut)
             OpenRouterAnswer.KeyRefused -> InsightsShows.Failed(InsightsFailure.KeyRefused)
@@ -173,6 +166,30 @@ class InsightsViewModel @Inject constructor(
             OpenRouterAnswer.Failed -> InsightsShows.Failed(InsightsFailure.Failed)
             OpenRouterAnswer.Unreadable -> InsightsShows.Failed(InsightsFailure.Unreadable)
         }
+    }
+
+    // The answer's facts and panels, kept to show again; unreadable with neither.
+    private suspend fun read(
+        content: String,
+        sent: InsightsPayload,
+        asked: Asked,
+        offered: Set<PanelKind>,
+    ): InsightsShows {
+        val facts = readAnswer(content, sent, asked.question).orEmpty()
+        val panels = readPanels(content, sent, asked.question, offered)
+        if (facts.isEmpty() && panels.isEmpty()) return InsightsShows.Failed(InsightsFailure.Unreadable)
+        val saved = SavedAnswer(
+            facts = facts,
+            question = asked.question,
+            period = asked.periodWords,
+            grouping = sent.grouping.key,
+            askedAt = asked.at.toEpochMilli(),
+            model = asked.model,
+            panels = panels,
+            currency = sent.currency,
+        )
+        settings.saveAnswer(saved)
+        return InsightsShows.Answer(saved)
     }
 
     private data class Setup(val currency: String, val startDayOfMonth: Int)

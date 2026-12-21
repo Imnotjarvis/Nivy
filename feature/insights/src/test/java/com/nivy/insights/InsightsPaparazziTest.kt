@@ -26,12 +26,16 @@ import java.time.ZoneOffset
 
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
- * the answer, unable to reach OpenRouter, the answer to a question, and What's sent over the page,
- * also with every account in the balance, amounts with no exchange rate and a budget with accounts
- * picked, and, over days chosen from Jul 10 with 6 full months tracked before December, with the
- * changes over the months, in light and dark, in both color modes. Drawn at twice the size of a dp
- * on a phone as wide as a Pixel 6 Pro, as Settings is, the answer and What's sent each in a frame as
- * tall as they are, all above a navigation bar of three buttons.
+ * the answer, unable to reach OpenRouter, the answer to a question with its panels, the salary
+ * split with 40% set aside and what's saved against it, the answer to a question about spending
+ * with a panel of each other kind (spending month by month, July cut and December running, rows of
+ * what changed, shares of November's spending, tiles with lines over whole months, the budgets in
+ * November and a finding on its own), and What's sent over the page, also with every account in the
+ * balance, amounts with no exchange rate and a budget with accounts picked, and, over days chosen
+ * from Jul 10 with 6 full months tracked before December, with the changes over the months, in
+ * light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a
+ * Pixel 6 Pro, as Settings is, the answers and What's sent each in a frame as tall as they are, all
+ * above a navigation bar of three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class InsightsPaparazziTest(
@@ -60,6 +64,12 @@ class InsightsPaparazziTest(
     fun `snapshot the answer to a question`() = page(
         state(shows = InsightsShows.Answer(InsightsSample.Answer)),
         height = AnswerPage,
+    )
+
+    @Test
+    fun `snapshot the answer to a question about spending`() = page(
+        state(shows = InsightsShows.Answer(InsightsSample.SpendingAnswer)),
+        height = SpendingPage,
     )
 
     @Test
@@ -122,8 +132,11 @@ class InsightsPaparazziTest(
             density = Density.XHIGH,
         )
 
-        // 1,100 dp: the page with the whole answer under the question.
-        const val AnswerPage = 2_200
+        // 1,622.5 dp: the page with the whole answer under the question, its panels too.
+        const val AnswerPage = 3_245
+
+        // 2,395.5 dp: the page with the whole answer about spending.
+        const val SpendingPage = 4_791
 
         // 2,996 dp: the page with all of What's sent over it.
         const val WhatsSentPage = 5_992

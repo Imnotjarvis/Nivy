@@ -14,6 +14,8 @@ import kotlinx.serialization.Serializable
  * @property model the OpenRouter model that answered, its whole id.
  * @property panels the panels it showed, in order, their values written as its facts' are; none for
  * an answer saved before panels.
+ * @property currency the currency of every amount the payload held, for what the page writes itself
+ * (a budget's spent, left or over); "" for an answer kept by an earlier version.
  */
 @Serializable
 data class SavedAnswer(
@@ -24,6 +26,7 @@ data class SavedAnswer(
     val askedAt: Long,
     val model: String,
     val panels: List<SavedPanel> = emptyList(),
+    val currency: String = "",
 )
 
 /** A fact of an answer, and its grey [notes]. */

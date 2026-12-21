@@ -72,6 +72,53 @@ class OpenRouterDataSourceTest {
     }
 
     @Test
+    fun `without kinds, the request is the one for facts alone, as before panels`() {
+        chatRequest(model = "acme/fast-model", payload = Payload, question = "Why?") shouldBe ChatRequest(
+            model = "acme/fast-model",
+            messages = listOf(
+                ChatMessage(role = "system", content = SystemPrompt),
+                ChatMessage(role = "user", content = "$Payload\n\nThe person asks: Why?"),
+            ),
+            responseFormat = ResponseFormat(
+                type = "json_schema",
+                jsonSchema = JsonSchemaFormat(name = "nivy_insights", strict = true, schema = AnswerSchema),
+            ),
+            provider = ProviderPreferences(zdr = true, dataCollection = "deny", requireParameters = true),
+            maxTokens = 8_000,
+        )
+    }
+
+    @Test
+    fun `with kinds offered, the request carries their rules and a panel's schema with those kinds only`() =
+        runTest {
+            // when
+            source.ask(
+                key = "sk",
+                model = "acme/fast-model",
+                payload = Payload,
+                question = "Why?",
+                kinds = linkedSetOf(PanelKind.Split, PanelKind.Finding, PanelKind.Progress),
+            )
+
+            // then
+            val body = Json.parseToJsonElement(requests.single().body.toByteArray().decodeToString()).jsonObject
+            val messages = body.getValue("messages").jsonArray.map { it.jsonObject["content"]?.jsonPrimitive?.content }
+            val system = messages[0].orEmpty()
+            system shouldStartWith "$SystemPrompt\n\nPanels\n"
+            system.substringAfter("\nThe kinds:\n").lines().map { it.substringBefore(":") } shouldBe
+                listOf("- finding", "- split", "- progress")
+            messages[1] shouldBe "$Payload\n\nThe person asks: Why?"
+            val schema = body.getValue("response_format").jsonObject.getValue("json_schema").jsonObject
+            schema["name"]?.jsonPrimitive?.content shouldBe "nivy_insights"
+            val answer = schema.getValue("schema").jsonObject
+            answer.getValue("required").jsonArray.map { it.jsonPrimitive.content } shouldBe listOf("facts", "panels")
+            val panel = answer.getValue("properties").jsonObject.getValue("panels").jsonObject
+                .getValue("items").jsonObject.getValue("properties").jsonObject
+            panel.getValue("kind").jsonObject.getValue("enum").jsonArray.map { it.jsonPrimitive.content } shouldBe
+                listOf("finding", "split", "progress")
+        }
+
+    @Test
     fun `without a question, the model is asked for an overview`() = runTest {
         // when
         source.ask(key = "sk", model = "acme/fast-model", payload = Payload, question = " ")

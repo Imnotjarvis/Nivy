@@ -6,14 +6,21 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.OpenRouterAnswer
 import com.nivy.data.insights.OpenRouterDataSource
+import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.insights.SavedFact
+import com.nivy.data.insights.SavedItem
+import com.nivy.data.insights.SavedPanel
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.InsightsPeriod
+import com.nivy.insights.answer.answerWith
+import com.nivy.insights.answer.eur
+import com.nivy.insights.answer.item
+import com.nivy.insights.answer.panel
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
@@ -55,7 +62,7 @@ class InsightsViewModelTest {
         coEvery { saveAnswer(capture(saved)) } just Runs
     }
     private val openRouter = mockk<OpenRouterDataSource> {
-        coEvery { ask(any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(Answer)
+        coEvery { ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(Answer)
     }
 
     private val viewModel = InsightsViewModel(
@@ -102,7 +109,7 @@ class InsightsViewModelTest {
             InsightsEvent.ChangeQuestion("  Where did it go?  "),
             InsightsEvent.GetInsights(periodWords = "Last 12 months"),
         ) {
-            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?") }
+            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?", SharedKinds) }
             val answer = SavedAnswer(
                 facts = listOf(
                     SavedFact(
@@ -115,24 +122,81 @@ class InsightsViewModelTest {
                 grouping = "month",
                 askedAt = now.toEpochMilli(),
                 model = Model,
+                currency = "EUR",
             )
             shows shouldBe InsightsShows.Answer(answer)
             saved.captured shouldBe answer
         }
 
     @Test
+    fun `no split or progress is offered without a split, and no budgets without a budget`() {
+        coEvery { payloadUseCase.payload(any(), any(), any(), any()) } returns
+            InsightsSample.Payload.copy(split = null, budgets = null)
+        test(InsightsEvent.GetInsights("Last 12 months")) {
+            coVerify {
+                openRouter.ask(
+                    Key,
+                    Model,
+                    any(),
+                    null,
+                    setOf(PanelKind.Finding, PanelKind.Tiles, PanelKind.Bars, PanelKind.Shares, PanelKind.Rows),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `an answer with panels keeps them, with the currency every amount is in`() {
+        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns
+            OpenRouterAnswer.Answered(answerWith(RentRows))
+        test(InsightsEvent.GetInsights("Last 12 months")) {
+            val answer = (shows as InsightsShows.Answer).answer
+            answer.facts shouldBe listOf(SavedFact("Rent was 750.00\u00A0EUR a month", emptyList()))
+            answer.panels shouldBe listOf(Rent)
+            answer.currency shouldBe "EUR"
+            saved.captured shouldBe answer
+        }
+    }
+
+    @Test
+    fun `panels without a fact that passes still show, and are kept`() {
+        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(
+            """{"facts":[{"text":"You should spend less","notes":[]}],"panels":[$RentRows]}""",
+        )
+        test(InsightsEvent.GetInsights("Last 12 months")) {
+            val answer = (shows as InsightsShows.Answer).answer
+            answer.facts shouldBe emptyList()
+            answer.panels shouldBe listOf(Rent)
+            saved.captured shouldBe answer
+        }
+    }
+
+    @Test
+    fun `an answer with neither a fact nor a panel that passes can't be read, and nothing is kept`() {
+        // A fact of advice, and a kind that isn't offered
+        val pace = panel("pace", title = "Pace", finding = "Spending ran ahead", month = "2026-11")
+        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(
+            """{"facts":[{"text":"You should spend less","notes":[]}],"panels":[$pace]}""",
+        )
+        test(InsightsEvent.GetInsights("Last 12 months")) {
+            shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
+        }
+        coVerify(exactly = 0) { settings.saveAnswer(any()) }
+    }
+
+    @Test
     fun `without a question an overview is asked for`() = test(InsightsEvent.GetInsights("Last 12 months")) {
-        coVerify { openRouter.ask(Key, Model, any(), null) }
+        coVerify { openRouter.ask(Key, Model, any(), null, any()) }
         (shows as InsightsShows.Answer).answer.question shouldBe null
     }
 
     @Test
     fun `while the answer is on its way the page waits, and asks only once`() {
         val answer = CompletableDeferred<OpenRouterAnswer>()
-        coEvery { openRouter.ask(any(), any(), any(), any()) } coAnswers { answer.await() }
+        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } coAnswers { answer.await() }
         test(InsightsEvent.GetInsights("Last 12 months"), InsightsEvent.GetInsights("Last 12 months")) {
             shows shouldBe InsightsShows.Waiting("fast-model")
-            coVerify(exactly = 1) { openRouter.ask(any(), any(), any(), any()) }
+            coVerify(exactly = 1) { openRouter.ask(any(), any(), any(), any(), any()) }
         }
     }
 
@@ -149,7 +213,7 @@ class InsightsViewModelTest {
             OpenRouterAnswer.Answered("""{"facts":[{"text":"You should save 500 more","notes":[]}]}""") to
                 InsightsFailure.Unreadable,
         ).forEach { (answer, failure) ->
-            coEvery { openRouter.ask(any(), any(), any(), any()) } returns answer
+            coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns answer
             test(InsightsEvent.GetInsights("Last 12 months")) {
                 shows shouldBe InsightsShows.Failed(failure)
             }
@@ -159,7 +223,7 @@ class InsightsViewModelTest {
 
     @Test
     fun `try again asks once more`() {
-        coEvery { openRouter.ask(any(), any(), any(), any()) } returns OpenRouterAnswer.TimedOut andThen
+        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.TimedOut andThen
             OpenRouterAnswer.Answered(Answer)
         test(InsightsEvent.GetInsights("Last 12 months"), InsightsEvent.GetInsights("Last 12 months")) {
             (shows as InsightsShows.Answer).answer.facts.size shouldBe 1
@@ -172,7 +236,7 @@ class InsightsViewModelTest {
         test(InsightsEvent.GetInsights("Last 12 months")) {
             shows shouldBe InsightsShows.Failed(InsightsFailure.NoKey)
         }
-        coVerify(exactly = 0) { openRouter.ask(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -233,6 +297,33 @@ class InsightsViewModelTest {
     private companion object {
         const val Key = "sk-or-test"
         const val Model = "acme/fast-model"
+
+        // The kinds Insights draws, every one of which the sample has the data for.
+        val SharedKinds = setOf(
+            PanelKind.Finding,
+            PanelKind.Tiles,
+            PanelKind.Bars,
+            PanelKind.Shares,
+            PanelKind.Rows,
+            PanelKind.Split,
+            PanelKind.Budgets,
+            PanelKind.Progress,
+        )
+
+        // Rows of November's rent, as a model writes them and as they're kept.
+        val RentRows = panel(
+            "rows",
+            title = "Rent",
+            finding = "Rent was {c.1.2026-11} in {2026-11}",
+            items = listOf(item("November", "{c.1.2026-11}", "As in {2026-10}")),
+        )
+        val Rent = SavedPanel(
+            kind = "rows",
+            title = "Rent",
+            finding = "Rent was 750.00\u00A0EUR in November",
+            notes = emptyList(),
+            items = listOf(SavedItem("November", eur(750.0, "750.00"), "As in October")),
+        )
 
         val Answer = """
             {"facts":[{"text":"Spending was highest in {2026-11}, at {spending.2026-11}.","notes":["Rent was {c.1.avg}"]}]}
