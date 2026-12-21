@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.pure.forecast
 
 import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.percentile
+import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.PI
@@ -16,8 +17,9 @@ import kotlin.random.Random
 
 /**
  * A forecast: its [likely] value, the middle of its outcomes, and the [low] and [high] edges that
- * 8 outcomes in 10 fall between.
+ * 8 outcomes in 10 fall between. Insights' answers keep it, by these names.
  */
+@Serializable
 data class Band(val low: Double, val likely: Double, val high: Double) {
     operator fun plus(amount: Double): Band = Band(low + amount, likely + amount, high + amount)
 

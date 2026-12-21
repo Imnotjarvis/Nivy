@@ -11,6 +11,7 @@ import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
@@ -32,6 +33,12 @@ import kotlin.math.roundToInt
 fun dayLabel(day: LocalDate): String = with(LocalTimeFormatter.current) {
     day.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
 }
+
+/** The [day] an answer's figures are of: "Today" on it, and its date from the next on, as an answer is kept. */
+@Composable
+@ReadOnlyComposable
+fun todayLabel(day: LocalDate): String =
+    if (day == LocalTimeProvider.current.localDateNow()) stringResource(R.string.today) else dayLabel(day)
 
 /**
  * A chart's point by its [step]: a day's date; a month's short name, with its year when the chart
