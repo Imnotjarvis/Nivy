@@ -5,6 +5,7 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.utils.amountAndCode
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -37,13 +38,18 @@ internal fun pieces(line: String): List<Piece>? {
 /**
  * Writes the placeholders of an answer from the [payload]: an id's value as the app writes it, an
  * amount with its currency's code after it, a share as a percent to its tenth, a count whole, words
- * as they are; a calc as an amount, a calcPct as a share.
+ * as they are; a calc as an amount and a calcPct as a share, each only when its formula works out
+ * to one. A formula's plain numbers are those [FormulaNumbers] allows for the numbers the person
+ * [typed] in the question.
  */
-internal class PlaceholderWriter(private val payload: InsightsPayload) {
+internal class PlaceholderWriter(private val payload: InsightsPayload, typed: Set<String>) {
+    private val numbers = FormulaNumbers(typed)
+
     /** What [inside] stands for, written; null when it can't be. */
     fun write(inside: String): String? = when {
-        inside.startsWith(CalcPrefix) -> calc(inside.removePrefix(CalcPrefix), ::number)?.let(::amount)
-        inside.startsWith(CalcPctPrefix) -> calc(inside.removePrefix(CalcPctPrefix), ::number)?.let(::writtenShare)
+        inside.startsWith(CalcPrefix) -> worked(inside.removePrefix(CalcPrefix), Measure.Amount)?.let(::amount)
+        inside.startsWith(CalcPctPrefix) ->
+            worked(inside.removePrefix(CalcPctPrefix), Measure.Share)?.let(::writtenShare)
         else -> when (val value = payload.lookup(inside.trim())) {
             is FigureValue.Amount -> amount(value.value)
             is FigureValue.Share -> writtenShare(value.value)
@@ -53,11 +59,15 @@ internal class PlaceholderWriter(private val payload: InsightsPayload) {
         }
     }
 
-    // A figure's number, for an expression to work with; words are none.
-    private fun number(id: String): Double? = when (val value = payload.lookup(id)) {
-        is FigureValue.Amount -> value.value
-        is FigureValue.Share -> value.value
-        is FigureValue.Count -> value.value
+    // A formula's value, when it works out to the [measure] its placeholder writes.
+    private fun worked(formula: String, measure: Measure): Double? =
+        calc(formula, ::quantity, numbers::measureOf)?.takeIf { it.measure == measure }?.value
+
+    // A figure's value and what it measures, for a formula to work with; words are none.
+    private fun quantity(id: String): Quantity? = when (val value = payload.lookup(id)) {
+        is FigureValue.Amount -> Quantity(value.value, Measure.Amount)
+        is FigureValue.Share -> Quantity(value.value, Measure.Share)
+        is FigureValue.Count -> Quantity(value.value, Measure.Count)
         is FigureValue.Text, null -> null
     }
 
@@ -66,6 +76,30 @@ internal class PlaceholderWriter(private val payload: InsightsPayload) {
     private companion object {
         const val CalcPrefix = "calc:"
         const val CalcPctPrefix = "calcPct:"
+    }
+}
+
+/**
+ * The plain numbers a formula may hold: those the person [typed] in the question, as typed or as a
+ * percent's fraction, 0.4 for "40%", and 12, the months in a year, as a factor. Any other number
+ * is one the model came up with, and the formula can't be worked out.
+ */
+internal class FormulaNumbers(typed: Set<String>) {
+    private val typed = typed.mapNotNull { it.toDoubleOrNull() }.flatMap { listOf(it, it / PercentWhole) }
+
+    /** What [number] counts as in a formula; null when it can't be in one. */
+    fun measureOf(number: Double): Measure? = when {
+        typed.any { abs(it - number) <= Closeness * maxOf(1.0, abs(it)) } -> Measure.Typed
+        number == MonthsInYear -> Measure.Factor
+        else -> null
+    }
+
+    private companion object {
+        const val PercentWhole = 100.0
+        const val MonthsInYear = 12.0
+
+        // How close a number has to be to a typed one to be it, for the fraction's rounding.
+        const val Closeness = 1e-9
     }
 }
 

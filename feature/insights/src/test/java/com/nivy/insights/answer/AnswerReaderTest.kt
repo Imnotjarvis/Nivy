@@ -76,6 +76,67 @@ class AnswerReaderTest {
     }
 
     @Test
+    fun `a formula's number is one the question holds, as typed or as a percent's fraction, or 12 for a year`() {
+        read(fact("Spending was {calc:9999}")).shouldBeNull()
+        read(fact("Set aside {calc:split.salary*0.4}")).shouldBeNull()
+        val setAside = "What if I set aside 40%?"
+        read(fact("Set aside {calc:split.salary*0.4}"), question = setAside)?.single()?.text shouldBe
+            "Set aside 960.00\u00A0EUR"
+        read(fact("Set aside {calc:split.salary*0.5}"), question = setAside).shouldBeNull()
+        read(fact("Groceries would be {calc:c.2.avg+150}"), question = "And with 150 more on groceries?")
+            ?.single()?.text shouldBe "Groceries would be 471.55\u00A0EUR"
+        read(fact("A year of spending is {calc:spending.avg*12}"))?.single()?.text shouldBe
+            "A year of spending is 21,921.36\u00A0EUR"
+        read(fact("Spending was {calc:spending.avg+12}")).shouldBeNull()
+    }
+
+    @Test
+    fun `a formula works only with values that go together, and comes out as its placeholder writes`() {
+        listOf(
+            "Spending was {calc:habits.purchases+split.salary}",
+            "Spending was {calc:split.salary*spending.avg}",
+            "Purchases came to {calc:habits.purchases}",
+            "Set aside {calc:split.setAsideShare}",
+            "The salary was {calcPct:split.salary}",
+            "The salary was {calcPct:split.salary*3} of it",
+        ).forEach { text -> read(fact(text), question = "3 times?").shouldBeNull() }
+        read(
+            fact("Spending rose by {calc:spending.2026-11-spending.2026-10} in {2026-11}"),
+            fact("Shopping was {calcPct:(c.3.2026-11-c.3.2026-10)/(spending.2026-11-spending.2026-10)} of the rise"),
+            fact("Shopping was {calcPct:c.3.2026-11/spending.2026-11} of it"),
+            fact("A purchase by choice was {calc:habits.chosen/habits.purchases} on average"),
+            fact("That's {calcPct:0.15-split.setAsideShare} more of the salary than now"),
+            question = "What if I set aside 15%?",
+        ) shouldBe listOf(
+            SavedFact("Spending rose by 313.10\u00A0EUR in November", emptyList()),
+            SavedFact("Shopping was 46.0% of the rise", emptyList()),
+            SavedFact("Shopping was 20.8% of it", emptyList()),
+            SavedFact("A purchase by choice was 16.65\u00A0EUR on average", emptyList()),
+            SavedFact("That's 5.0% more of the salary than now", emptyList()),
+        )
+    }
+
+    @Test
+    fun `the sample answer holds the figures its payload works out to`() {
+        // By hand from the sample: 40% of 2,400.00 is 960.00, leaving 2,400.00 less 900.00 of bills,
+        // 100.00 of investments and the 960.00, 440.00. Groceries and shopping over the 4 finished
+        // months, August to November: 321.55 and 270.44 a month, 591.99. Saved: 2,462.50 of income
+        // less 1,826.78 of spending, 635.72 a month, 25.8% of the income.
+        InsightsSample.Answer.facts shouldBe listOf(
+            SavedFact(
+                "Setting aside 40% of your salary is 960.00\u00A0EUR a month",
+                listOf("240.00\u00A0EUR a month now, 10.0%"),
+            ),
+            SavedFact("That leaves 440.00\u00A0EUR of spending money a month", listOf("1,160.00\u00A0EUR a month now")),
+            SavedFact(
+                "Groceries and shopping came to 591.99\u00A0EUR a month on average",
+                listOf("151.99\u00A0EUR more than 440.00\u00A0EUR"),
+            ),
+            SavedFact("You saved 635.72\u00A0EUR a month on average", listOf("25.8% of your income")),
+        )
+    }
+
+    @Test
     fun `a share, a count and words are written as they are kept`() {
         val line = "{habits.weekendShare} on weekends, {habits.noSpendDays} days without, " +
             "busiest on {habits.busiestWeekday}"
@@ -104,7 +165,7 @@ class AnswerReaderTest {
     fun `a number typed outside a placeholder goes, unless the question has it`() {
         val facts = arrayOf(
             fact("Spending rose by 18% in {2026-11}"),
-            fact("Setting aside 40% leaves {calc:split.salary*0.6}"),
+            fact("Setting aside 40% leaves {calc:split.salary-split.salary*0.4}"),
             fact("Over 1,000 a month went to rent and groceries"),
             fact("Rent was {c.1.avg} a month", "About 3 times groceries"),
         )

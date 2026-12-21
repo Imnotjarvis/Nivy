@@ -28,8 +28,8 @@ internal data class RawFact(val text: String, val notes: List<String>)
  * is left, or the answer isn't one.
  */
 internal fun readAnswer(content: String, payload: InsightsPayload, question: String?): List<SavedFact>? {
-    val writer = PlaceholderWriter(payload)
     val typed = numbersIn(question.orEmpty())
+    val writer = PlaceholderWriter(payload, typed)
     return rawFacts(content)
         ?.mapNotNull { fact ->
             line(fact.text, writer, typed)?.let { text ->
