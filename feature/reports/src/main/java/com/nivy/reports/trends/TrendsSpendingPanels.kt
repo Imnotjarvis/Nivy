@@ -34,6 +34,7 @@ import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.StackedBars
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.percent
@@ -56,8 +57,8 @@ internal fun CategoriesPanel(
             series = categories.map { it.values },
             colors = colors,
             selected = selected,
-            height = CategoryBarsHeight,
             tag = "trends_categories_chart",
+            height = CategoryBarsHeight,
             onSelect = onSelect,
         )
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == categories.first().values.size })
@@ -220,7 +221,6 @@ internal fun FixedFlexiblePanel(
             series = listOf(months.map { it.fixed }, months.map { it.flexible }),
             colors = listOf(fixedColor, flexibleColor),
             selected = selected,
-            height = BarsHeight,
             tag = "trends_fixed_chart",
             onSelect = onSelect,
         )

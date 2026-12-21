@@ -1,11 +1,9 @@
 package com.nivy.insights
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -45,9 +43,8 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.LabeledBars
-import com.nivy.wallet.ui.component.LegendDot
-import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.LooksLegend
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.ShareRow
@@ -169,7 +166,7 @@ private fun BucketBarsPanel(panel: SavedPanel) {
             looks = looks,
             optionalLabels = labels.indices.toSet() - staying(labels, panel.highlight),
         )
-        LooksKey(looks, years = panel.buckets.first().key.length == YearKey)
+        LooksLegend(looks, years = panel.buckets.first().key.length == YearKey)
         Finding(panel, top = 12.dp)
     }
 }
@@ -235,29 +232,6 @@ private fun pointsOf(buckets: List<SavedBucket>): Pair<List<LocalDate>, ChartSte
     }
 } catch (_: DateTimeParseException) {
     null
-}
-
-// A key of each look the bars have besides filled, as Budgets' range has them, going on onto more
-// lines where large text needs it.
-@Composable
-private fun LooksKey(looks: List<BarLook>, years: Boolean) {
-    val notFinished = BarLook.NotFinishedYet in looks
-    val partOf = BarLook.PartOf in looks
-    if (!notFinished && !partOf) return
-    Spacer(Modifier.height(12.dp))
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (notFinished) {
-            LegendDot(Gray, stringResource(R.string.buckets_not_finished_yet), mark = LegendMark.LightFilled)
-        }
-        if (partOf) {
-            val part = if (years) R.string.buckets_part_of_the_year else R.string.buckets_part_of_the_month
-            LegendDot(Gray, stringResource(part), mark = LegendMark.Outlined)
-        }
-    }
 }
 
 // Figures as bars in the text's color, each one's label under its bar and its value under the

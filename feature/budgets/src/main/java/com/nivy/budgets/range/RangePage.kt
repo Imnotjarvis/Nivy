@@ -48,6 +48,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
+import com.nivy.wallet.ui.component.TrackBars
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountAndCode
@@ -165,7 +166,7 @@ private fun SpendingMoneyPanel(range: BudgetRange, currency: String, labels: Par
             },
         )
         Spacer(Modifier.height(20.dp))
-        TrackBars(parts = range.parts, tracks = tracks, fills = fills, color = color, height = 132.dp)
+        TrackBars(tracks, fills, looks = range.parts.map { it.look }, color = color, height = 132.dp)
         RangeAxisLabels(labels)
         PartLooksLegend(range.parts, years) { fills[it] > 0 }
         if (kept != null) {
@@ -392,9 +393,9 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
                 )
                 Spacer(Modifier.height(12.dp))
                 TrackBars(
-                    parts = range.parts,
                     tracks = figure.limits,
                     fills = figure.spent,
+                    looks = range.parts.map { it.look },
                     color = Nivy,
                     height = 56.dp,
                 )

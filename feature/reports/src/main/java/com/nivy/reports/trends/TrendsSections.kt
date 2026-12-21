@@ -294,5 +294,3 @@ private const val LegendsInRow = 3
 private const val ShadeBase = 0.2f
 private const val ShadeStep = 0.2f
 private const val OthersAlpha = 0.45f
-
-internal val BarsHeight = 130.dp

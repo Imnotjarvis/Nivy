@@ -190,45 +190,19 @@ fun LabeledBars(
         val slot = size.width / values.size
         val bar = slot * BarFraction
         val max = values.maxOrNull()?.takeIf { it > 0 } ?: 1.0
-        if (highlight != null) {
-            drawRoundRect(
-                slotColor,
-                topLeft = Offset(highlight * slot, 0f),
-                size = Size(slot, size.height),
-                cornerRadius = CornerRadius(SlotRadius.toPx()),
-            )
-        }
+        if (highlight != null) pickedSlot(highlight, values.size, slotColor)
         values.forEachIndexed { index, value ->
             val barHeight = ((value / max).toFloat() * (size.height - BarTopSpace.toPx()))
                 .coerceAtLeast(MinBarHeight.toPx())
             val topLeft = Offset(index * slot + (slot - bar) / 2, size.height - barHeight)
             val radius = minOf(bar / 2, BarRadius.toPx())
-            when (looks?.getOrNull(index) ?: BarLook.Whole) {
-                BarLook.Whole -> drawRoundRect(
-                    if (value == 0.0) color.copy(alpha = EmptyAlpha) else color,
-                    topLeft = topLeft,
-                    size = Size(bar, barHeight),
-                    cornerRadius = CornerRadius(radius),
-                )
-                BarLook.NotFinishedYet -> lightFilled(roundBar(topLeft, Size(bar, barHeight), radius), color)
-                BarLook.PartOf -> outlined(roundBar(topLeft, Size(bar, barHeight), radius), color)
-            }
+            val look = looks?.getOrNull(index) ?: BarLook.Whole
+            val fill = if (look == BarLook.Whole && value == 0.0) color.copy(alpha = EmptyAlpha) else color
+            lookBar(look, fill, topLeft, Size(bar, barHeight), radius)
         }
     }
     AxisLabels(evenly(labels), selectedIndex = highlight, optional = optionalLabels)
     if (notes != null) AxisLabels(evenly(notes))
-}
-
-/** How [LabeledBars] draws a bar's time, as Budgets' range bars draw a month's. */
-enum class BarLook {
-    /** Filled: a time that's over, all of it in the chart. */
-    Whole,
-
-    /** Light-filled ([lightFilled]): a time still running, its amount not final yet. */
-    NotFinishedYet,
-
-    /** Outlined ([outlined]): a time that's over, only part of it in the chart. */
-    PartOf,
 }
 
 /** A row of [ShareRows]: its [label] over a [note], and its [share] of the whole, from 0 to 1. */
@@ -543,7 +517,6 @@ private val ShareLabelGap = 12.dp
 // The least a share row's percent takes, and the least room between the widest of them and the bars.
 private val PercentWidth = 60.dp
 private val PercentGap = 8.dp
-private val SlotRadius = 8.dp
 private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp
 private val MinBarHeight = 2.dp

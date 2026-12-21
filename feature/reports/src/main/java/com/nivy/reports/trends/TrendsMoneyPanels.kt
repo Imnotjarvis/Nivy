@@ -32,7 +32,10 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.PairedBars
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.RateLine
+import com.nivy.wallet.ui.component.SavedBars
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.utils.amountAndCode
@@ -251,7 +254,7 @@ internal fun IncomeExpensesPanel(
             LegendDot(color = MaterialTheme.colorScheme.onSurface, label = stringResource(R.string.expenses))
         },
     ) {
-        PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect)
+        PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect = onSelect)
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
@@ -302,7 +305,7 @@ internal fun SavedPanel(
         title = stringResource(R.string.trends_saved_each_month),
         legend = { LegendText(stringResource(R.string.month_average_short, amountAndCode(average, currency))) },
     ) {
-        SavedBars(months.map { it.saved }, average, selected, onSelect)
+        SavedBars(months.map { it.saved }, average, selected, onSelect = onSelect)
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
     }
 }
@@ -319,7 +322,7 @@ internal fun SavingsRatePanel(
         title = stringResource(R.string.trends_savings_rate),
         legend = { average?.let { LegendText(stringResource(R.string.month_average_short, percent(it))) } },
     ) {
-        RateLine(months.map { it.savingsRate }, average, selected, onSelect)
+        RateLine(months.map { it.savingsRate }, average, selected, onSelect = onSelect)
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
     }
 }
