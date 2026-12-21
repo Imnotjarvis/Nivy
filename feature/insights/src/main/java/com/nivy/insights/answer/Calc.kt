@@ -1,62 +1,146 @@
 package com.nivy.insights.answer
 
 /**
- * Works out a placeholder's expression, "spending.avg*12" in {calc:spending.avg*12}: + - * / and
- * brackets over plain numbers and figure ids, which [valueOf] knows the value of. Null when it can't
- * be: an id [valueOf] doesn't know, a division by zero, or anything else that isn't arithmetic.
+ * What a value in a formula measures, which says what it can be worked out with: an amount, a
+ * share, a count, or a plain number, which only scales them, or stands for one as the person typed
+ * it.
+ */
+internal enum class Measure {
+    /** Money, in the payload's currency. */
+    Amount,
+
+    /** A share of a whole: 0.4 for 40%. */
+    Share,
+
+    /** How many of something: purchases, days, months. */
+    Count,
+
+    /**
+     * A number the person typed in the question: it scales a value, or is added to or taken from
+     * one as the same kind of value, as 150 more on groceries is an amount.
+     */
+    Typed,
+
+    /** A fixed factor, 12 for the months in a year: it scales an amount or a count, nothing else. */
+    Factor,
+    ;
+
+    /** Whether it's a value of the payload's kind, an amount, a share or a count. */
+    val ofPayload: Boolean get() = this == Amount || this == Share || this == Count
+
+    /** Whether it's a plain number, which scales a value. */
+    val scales: Boolean get() = this == Typed || this == Factor
+}
+
+/** A value in a formula: a number and what it [measure]s. */
+internal data class Quantity(val value: Double, val measure: Measure)
+
+/**
+ * Works out a placeholder's formula, "spending.avg*12" in {calc:spending.avg*12}: + - * / and
+ * brackets over figure ids, whose value [valueOf] knows, and plain numbers, which count only as
+ * [numberOf] says. Each step checks what its values measure, as [Measure] says they go together: an
+ * amount and a count don't add up. Null when it can't be worked out: an id [valueOf] doesn't know,
+ * a number [numberOf] doesn't allow, values that don't go together, a division by zero, or anything
+ * else that isn't arithmetic.
  *
  * An id starts with a letter and runs on over letters, digits, dots, dashes and underscores. As a
  * dash is also a minus, a run is read as the longest id it starts with that's followed by a dash or
  * nothing: "spending.2026-11-spending.2026-10" is one point less another.
  */
-internal fun calc(expression: String, valueOf: (String) -> Double?): Double? = try {
-    Calc(expression, valueOf).value().takeIf { it.isFinite() }
-} catch (_: Unworkable) {
-    null
+internal fun calc(expression: String, valueOf: (String) -> Quantity?, numberOf: (Double) -> Measure?): Quantity? =
+    try {
+        Calc(expression, valueOf, numberOf).value().takeIf { it.value.isFinite() }
+    } catch (_: Unworkable) {
+        null
+    }
+
+/**
+ * What [a] and [b] add up to, or one less the other: two of a kind, or one of them a number the
+ * person typed, which counts as the other's kind; null when they don't go together.
+ */
+internal fun sumOf(a: Measure, b: Measure): Measure? = when {
+    a == b && a != Measure.Factor -> a
+    a == Measure.Typed && b.ofPayload -> b
+    b == Measure.Typed && a.ofPayload -> a
+    else -> null
+}
+
+/**
+ * What [a] times [b] measures: a value scaled by a plain number, an amount by a share, or a share
+ * by a share; null when they don't go together, as an amount times an amount.
+ */
+internal fun productOf(a: Measure, b: Measure): Measure? = scaled(a, b) ?: scaled(b, a) ?: when {
+    a == Measure.Share && b == Measure.Share -> Measure.Share
+    setOf(a, b) == setOf(Measure.Amount, Measure.Share) -> Measure.Amount
+    else -> null
+}
+
+/**
+ * What [a] over [b] measures: a value scaled down by a plain number, two of a kind compared as a
+ * share, or an amount over a count, an amount each; null when they don't go together.
+ */
+internal fun quotientOf(a: Measure, b: Measure): Measure? = scaled(a, b) ?: when {
+    a == b && a.ofPayload -> Measure.Share
+    a == Measure.Amount && b == Measure.Count -> Measure.Amount
+    else -> null
+}
+
+// [value] scaled by [by], when it's a plain number: anything by a number the person typed, an
+// amount or a count by a factor. Two numbers are typed only when both are.
+private fun scaled(value: Measure, by: Measure): Measure? = when {
+    !by.scales -> null
+    value.scales -> if (value == Measure.Typed && by == Measure.Typed) Measure.Typed else Measure.Factor
+    by == Measure.Typed -> value
+    value == Measure.Amount || value == Measure.Count -> value
+    else -> null
 }
 
 // What can't be worked out, as the reading stops at it.
-private class Unworkable : Exception("Not an expression the phone works out")
+private class Unworkable : Exception("Not a formula the phone works out")
 
-// A recursive descent over the expression: sums of products of signed operands.
-private class Calc(private val text: String, private val valueOf: (String) -> Double?) {
+// A recursive descent over the formula: sums of products of signed operands.
+private class Calc(
+    private val text: String,
+    private val valueOf: (String) -> Quantity?,
+    private val numberOf: (Double) -> Measure?,
+) {
     private var at = 0
 
-    fun value(): Double {
+    fun value(): Quantity {
         val value = sum()
         if (next() != null) fail()
         return value
     }
 
-    private fun sum(): Double {
+    private fun sum(): Quantity {
         var value = product()
         while (true) {
-            when (next()) {
-                '+' -> value += after { product() }
-                '-' -> value -= after { product() }
+            value = when (next()) {
+                '+' -> added(value, after { product() })
+                '-' -> added(value, negative(after { product() }))
                 else -> return value
             }
         }
     }
 
-    private fun product(): Double {
+    private fun product(): Quantity {
         var value = signed()
         while (true) {
-            when (next()) {
-                '*' -> value *= after { signed() }
-                '/' -> value /= after { signed() }.takeIf { it != 0.0 } ?: fail()
+            value = when (next()) {
+                '*' -> multiplied(value, after { signed() })
+                '/' -> divided(value, after { signed() })
                 else -> return value
             }
         }
     }
 
-    private fun signed(): Double = when (next()) {
-        '-' -> -after { signed() }
+    private fun signed(): Quantity = when (next()) {
+        '-' -> negative(after { signed() })
         '+' -> after { signed() }
         else -> operand()
     }
 
-    private fun operand(): Double {
+    private fun operand(): Quantity {
         val char = next() ?: fail()
         return when {
             char == '(' -> after { sum() }.also { if (next() == ')') at++ else fail() }
@@ -66,13 +150,14 @@ private class Calc(private val text: String, private val valueOf: (String) -> Do
         }
     }
 
-    private fun number(): Double {
+    private fun number(): Quantity {
         val start = at
         while (at < text.length && (text[at].isAsciiDigit() || text[at] == '.')) at++
-        return text.substring(start, at).toDoubleOrNull() ?: fail()
+        val number = text.substring(start, at).toDoubleOrNull() ?: fail()
+        return Quantity(number, numberOf(number) ?: fail())
     }
 
-    private fun id(): Double {
+    private fun id(): Quantity {
         val start = at
         while (at < text.length && text[at].isIdChar()) at++
         val run = text.substring(start, at)
@@ -83,8 +168,20 @@ private class Calc(private val text: String, private val valueOf: (String) -> Do
         return value
     }
 
+    private fun added(a: Quantity, b: Quantity) = Quantity(a.value + b.value, sumOf(a.measure, b.measure) ?: fail())
+
+    private fun multiplied(a: Quantity, b: Quantity) =
+        Quantity(a.value * b.value, productOf(a.measure, b.measure) ?: fail())
+
+    private fun divided(a: Quantity, b: Quantity): Quantity {
+        if (b.value == 0.0) fail()
+        return Quantity(a.value / b.value, quotientOf(a.measure, b.measure) ?: fail())
+    }
+
+    private fun negative(a: Quantity) = a.copy(value = -a.value)
+
     // Steps over the operator under the cursor, then reads what follows it.
-    private inline fun after(read: () -> Double): Double {
+    private inline fun after(read: () -> Quantity): Quantity {
         at++
         return read()
     }

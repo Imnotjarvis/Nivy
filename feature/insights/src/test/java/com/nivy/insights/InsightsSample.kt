@@ -2,7 +2,6 @@ package com.nivy.insights
 
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
-import com.nivy.data.insights.SavedFact
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.BiggestPurchase
 import com.nivy.domain.usecase.insights.BudgetFigures
@@ -16,6 +15,7 @@ import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
+import com.nivy.insights.answer.readAnswer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -86,29 +86,40 @@ object InsightsSample {
         balance = Balance(now = 8_450.0, monthlySpending = 1_826.78),
     )
 
-    /** An answer to a question, as the page keeps it. */
-    val Answer = SavedAnswer(
-        facts = listOf(
-            SavedFact(
-                text = "Setting aside 40% of your salary is 960.00\u00A0EUR a month",
-                notes = listOf("240.00\u00A0EUR a month now, 10.0%"),
-            ),
-            SavedFact(
-                text = "That leaves 440.00\u00A0EUR of spending money a month",
-                notes = listOf("1,160.00\u00A0EUR a month now"),
-            ),
-            SavedFact(
-                text = "Groceries and shopping came to 559.62\u00A0EUR a month on average",
-                notes = listOf("119.62\u00A0EUR more than 440.00\u00A0EUR"),
-            ),
-            SavedFact(text = "You saved 640.53\u00A0EUR a month on average", notes = listOf("28.4% of your income")),
-        ),
-        question = "What if I set aside 40% of my salary?",
-        period = "Last 12 months",
-        grouping = InsightsGrouping.Month.key,
-        askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
-        model = InsightsSettings.DefaultModel,
-    )
+    /** The question [Answer] answers. */
+    const val Question = "What if I set aside 40% of my salary?"
+
+    /**
+     * The answer to [Question], as the page keeps it: facts as a model writes them, each number a
+     * placeholder, read as the page reads an answer, so each figure is the one [Payload] works out
+     * to. `AnswerReaderTest` checks them against figures worked out by hand.
+     */
+    val Answer: SavedAnswer
+        get() = SavedAnswer(
+            facts = checkNotNull(readAnswer(AnswerJson, Payload, Question)) { "The sample answer can't be read" },
+            question = Question,
+            period = "Last 12 months",
+            grouping = InsightsGrouping.Month.key,
+            askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
+            model = InsightsSettings.DefaultModel,
+        )
+
+    // The spending money 40% set aside leaves: the salary less bills, investments and the 40%.
+    private const val SpendingMoney = "split.salary-split.bills-split.investments-split.salary*0.4"
+
+    // The answer to the question, as a model writes it.
+    private val AnswerJson = """
+        {"facts": [
+          {"text": "Setting aside 40% of your salary is {calc:split.salary*0.4} a month",
+           "notes": ["{split.setAside} a month now, {split.setAsideShare}"]},
+          {"text": "That leaves {calc:$SpendingMoney} of spending money a month",
+           "notes": ["{split.spendingMoney} a month now"]},
+          {"text": "Groceries and shopping came to {calc:c.2.avg+c.3.avg} a month on average",
+           "notes": ["{calc:c.2.avg+c.3.avg-($SpendingMoney)} more than {calc:$SpendingMoney}"]},
+          {"text": "You saved {saved.avg} a month on average",
+           "notes": ["{savedShare.avg} of your income"]}
+        ]}
+    """.trimIndent()
 
     private fun bucket(month: Int, name: String, first: Int = 1, last: Int? = null, finished: Boolean): InsightsBucket {
         val start = LocalDate.of(2026, month, 1)

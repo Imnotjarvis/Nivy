@@ -79,6 +79,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   phone works each one out (`calc`, a parser of + - * / and brackets, never an evaluator of code)
   and writes it as the app writes numbers, an amount with `amountAndCode`, its code after it. A
   number in a fact's words is allowed only when the question holds it.
+- **Formulas check what they measure:** each value in one is an amount, a share or a count
+  (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
+  plain number any value; two of a kind divide into a share, and an amount over a count is an
+  amount each. A `calc` has to come out as an amount and a `calcPct` as a share. Its plain numbers
+  are those the question holds, as typed or as a percent's fraction (0.4 for 40%), and 12, the
+  months in a year, which only scales an amount or a count. A count added to money, or a number
+  the model made up, can't be worked out, and its fact is dropped.
+- **The sample answer is read, never typed:** the pictures' answer goes through the reader from
+  facts as a model writes them, over the sample payload, and a test checks its figures against
+  ones worked out by hand, so a calculation that goes wrong can't move its own expected result.
 - **Facts only:** a fact with a placeholder the phone can't work out, a number it didn't write, or
   a word of advice ("should", "consider", "try to", "you could") is dropped, with its notes; a
   note is dropped alone. Emoji, exclamation marks and final periods are taken out. With no fact

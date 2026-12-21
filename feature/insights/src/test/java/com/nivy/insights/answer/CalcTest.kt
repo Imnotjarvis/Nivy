@@ -1,5 +1,10 @@
 package com.nivy.insights.answer
 
+import com.nivy.insights.answer.Measure.Amount
+import com.nivy.insights.answer.Measure.Count
+import com.nivy.insights.answer.Measure.Factor
+import com.nivy.insights.answer.Measure.Share
+import com.nivy.insights.answer.Measure.Typed
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -7,17 +12,25 @@ import org.junit.Test
 
 class CalcTest {
     private val figures = mapOf(
-        "spending.avg" to 1_826.78,
-        "income.avg" to 2_462.5,
-        "split.salary" to 2_400.0,
-        "spending.2026-11" to 2_042.66,
-        "spending.2026-10" to 1_729.56,
-        "c.1.total" to 4_500.0,
-        "spending.total" to 9_920.67,
-        "habits.purchases" to 301.0,
+        "spending.avg" to Quantity(1_826.78, Amount),
+        "income.avg" to Quantity(2_462.5, Amount),
+        "split.salary" to Quantity(2_400.0, Amount),
+        "spending.2026-11" to Quantity(2_042.66, Amount),
+        "spending.2026-10" to Quantity(1_729.56, Amount),
+        "c.1.total" to Quantity(4_500.0, Amount),
+        "spending.total" to Quantity(9_920.67, Amount),
+        "habits.purchases" to Quantity(301.0, Count),
+        "split.setAsideShare" to Quantity(0.1, Share),
+        "savedShare.avg" to Quantity(0.258, Share),
     )
 
-    private fun calc(expression: String): Double? = calc(expression, figures::get)
+    // Every plain number as one the person typed, for the arithmetic: FormulaNumbers says which are.
+    private fun calc(expression: String): Double? = worked(expression)?.value
+
+    private fun measure(expression: String): Measure? = worked(expression)?.measure
+
+    private fun worked(expression: String, numberOf: (Double) -> Measure? = { Typed }): Quantity? =
+        calc(expression, figures::get, numberOf)
 
     @Test
     fun `numbers add, take away, multiply and divide, products first`() {
@@ -76,5 +89,65 @@ class CalcTest {
     @Test
     fun `brackets nest`() {
         calc("((1+2)*(3+4))/7") shouldBe 3.0
+    }
+
+    @Test
+    fun `a value keeps what it measures`() {
+        measure("-spending.avg") shouldBe Amount
+        measure("spending.2026-11-spending.2026-10") shouldBe Amount
+        measure("split.salary*split.setAsideShare") shouldBe Amount
+        measure("spending.total/habits.purchases") shouldBe Amount
+        measure("c.1.total/spending.total") shouldBe Share
+        measure("split.setAsideShare*savedShare.avg") shouldBe Share
+        measure("habits.purchases/habits.purchases") shouldBe Share
+        measure("habits.purchases/4") shouldBe Count
+        measure("1+2*3") shouldBe Typed
+    }
+
+    @Test
+    fun `a typed number adds to a value as one of its kind`() {
+        measure("spending.avg+150") shouldBe Amount
+        measure("0.4-split.setAsideShare") shouldBe Share
+        measure("habits.purchases-1") shouldBe Count
+    }
+
+    @Test
+    fun `values of different kinds don't add up`() {
+        calc("habits.purchases+split.salary").shouldBeNull()
+        calc("split.salary-split.setAsideShare").shouldBeNull()
+        calc("savedShare.avg+habits.purchases").shouldBeNull()
+    }
+
+    @Test
+    fun `a product scales a value by a number, or an amount by a share`() {
+        calc("split.salary*spending.avg").shouldBeNull()
+        calc("split.salary*habits.purchases").shouldBeNull()
+        calc("habits.purchases*split.setAsideShare").shouldBeNull()
+        calc("habits.purchases*habits.purchases").shouldBeNull()
+    }
+
+    @Test
+    fun `a division compares two of a kind, or shares an amount out over a count`() {
+        calc("split.salary/split.setAsideShare").shouldBeNull()
+        calc("habits.purchases/split.salary").shouldBeNull()
+        calc("2/split.salary").shouldBeNull()
+        calc("2/habits.purchases").shouldBeNull()
+    }
+
+    @Test
+    fun `a factor scales an amount or a count, and adds to nothing`() {
+        val twelve: (Double) -> Measure? = { if (it == 12.0) Factor else null }
+        worked("spending.avg*12", twelve)?.measure shouldBe Amount
+        worked("spending.total/12", twelve)?.measure shouldBe Amount
+        worked("habits.purchases*12", twelve)?.measure shouldBe Count
+        worked("12", twelve)?.measure shouldBe Factor
+        worked("split.setAsideShare*12", twelve).shouldBeNull()
+        worked("spending.avg+12", twelve).shouldBeNull()
+    }
+
+    @Test
+    fun `a number numberOf doesn't allow can't be worked out`() {
+        worked("spending.avg*12") { null }.shouldBeNull()
+        worked("9999") { null }.shouldBeNull()
     }
 }

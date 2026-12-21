@@ -20,7 +20,9 @@ The payload
 Numbers
 - Use only what the payload holds. Never type an amount, a share, a count, a date or a year: write a placeholder the app fills in.
 - {id} for a figure, a series point (the series id, a dot and the bucket's key: {spending.2026-11}) or a bucket's name (its key: {2026-11}). The app writes an amount with its currency, a share as a percent, a count as a whole number and a name as it is.
-- {calc:expression} for an amount the payload doesn't hold, and {calcPct:expression} for a share as a percent: + - * / and brackets over ids and plain numbers, such as {calc:spending.avg*12} or {calcPct:c.1.total/spending.total}.
+- {calc:expression} for an amount the payload doesn't hold, and {calcPct:expression} for a share as a percent: + - * / and brackets over ids, such as {calc:spending.2026-11-spending.2026-10} or {calcPct:c.1.total/spending.total}. A calc has to work out to an amount, and a calcPct to a share.
+- Work only with values that go together: add or take away two amounts, two shares or two counts; scale an amount by a share ({calc:split.salary*split.setAsideShare}); divide two of a kind for a share, or an amount by a count for an amount each ({calc:habits.chosen/habits.purchases}). Never add a count to an amount.
+- A plain number goes in an expression only when the person typed it in the question, as they typed it or, for a percent, as its fraction ({calc:split.salary*0.4} for 40%), or as 12, the months in a year ({calc:spending.avg*12}). The app leaves out a fact with any other number.
 - A number the person typed in the question may be written as they typed it.
 
 What to write
