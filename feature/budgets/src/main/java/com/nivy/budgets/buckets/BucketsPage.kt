@@ -1,6 +1,5 @@
 package com.nivy.budgets.buckets
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,14 +19,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,35 +34,23 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.asMark
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.toComposeColor
-import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.split.MonthSplit
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
-import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LeftOutLine
 import com.nivy.wallet.ui.component.LeftOutNote
-import com.nivy.wallet.ui.component.LegendDot
-import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
-import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.dayLabel
-import com.nivy.wallet.ui.component.heldMarker
-import com.nivy.wallet.ui.component.holdPoints
-import com.nivy.wallet.ui.component.likelyStroke
 import com.nivy.wallet.ui.component.percentTenths
-import com.nivy.wallet.ui.component.plannedLine
-import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
@@ -180,21 +163,12 @@ internal fun bucketName(bucket: Bucket): String = stringResource(
  */
 @Composable
 internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: CarryLines?, held: Int? = null) {
-    val panel = MaterialTheme.colorScheme.surfaceVariant
     var touched by remember(split) { mutableStateOf<Int?>(null) }
     val reading = (held ?: touched)?.let { leftReading(split, it) }
     ChartPanel(
         modifier = Modifier.testTag("buckets_left"),
         title = stringResource(R.string.buckets_spending_money_left),
-        legend = {
-            when (val legend = daysLegend(split)) {
-                is DaysLegend.Left -> LegendText(
-                    pluralStringResource(R.plurals.buckets_days_left, legend.days, legend.days)
-                )
-                DaysLegend.LastDay -> LegendText(stringResource(R.string.buckets_last_day))
-                null -> Unit
-            }
-        },
+        legend = { daysLegend(split)?.let { DaysLeftText(it) } },
     ) {
         if (awaitsIncome(split)) {
             PanelNote(
@@ -224,36 +198,17 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
         if (carry != null) {
             InAllLeft(split, carry, reading, currency)
         } else {
-            val left = reading?.left ?: split.left
-            Text(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                text = amountAndCode(left, currency),
-                style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                    color = if (left < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
+            LeftAmount(reading?.left ?: split.left, currency)
             Spacer(Modifier.height(4.dp))
             LeftLines(split, reading, currency)
         }
         // A month that hasn't started has nothing to chart or say yet.
         if (showsChart(split)) {
+            val byDay = remember(split) { leftByDay(split) }
             Spacer(Modifier.height(20.dp))
-            LeftChart(split, bucketColor(Bucket.SpendingMoney), held ?: touched) { touched = it }
-            ChartLabels(split)
-            Spacer(Modifier.height(12.dp))
-            LinesLegend(split)
-            Spacer(Modifier.height(16.dp))
-            val note = paceNote(split)
-            PanelNote(
-                text = paceNoteText(note, thisMonth = carry != null, currency),
-                // How far a finished month went over is adverse, as the range page's "over" is.
-                color = if (note is PaceNote.Over) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
-            )
-            chargedLaterOnChart(split)?.let {
-                Spacer(Modifier.height(4.dp))
-                ContextNote(stringResource(R.string.buckets_spent_charged_later, amountAndCode(it, currency)))
-            }
+            LeftChart(byDay, held ?: touched) { touched = it }
+            LeftLabels(byDay, todayLabel(split))
+            LeftNotes(paceNote(split), chargedLaterOnChart(split), currency, thisMonth = carry != null)
         } else if (split.elapsed > 0) {
             Spacer(Modifier.height(16.dp))
             PanelNote(stringResource(R.string.buckets_nothing_left))
@@ -261,109 +216,12 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
     }
 }
 
-/**
- * How the month keeps to an even pace. While what earlier months carried leads the panel, [thisMonth],
- * it says the pace is this month's own, as the chart is. Once the month is finished, what it didn't
- * spend or how far it went over, in the range page's words.
- */
+// Today's label under the chart, in the current month, unless it's so near an end that the labels would meet.
 @Composable
 @ReadOnlyComposable
-internal fun paceNoteText(note: PaceNote, thisMonth: Boolean, currency: String): String = when (note) {
-    is PaceNote.FromSetAside -> stringResource(R.string.buckets_from_set_aside, amountAndCode(note.amount, currency))
-    is PaceNote.Ahead -> stringResource(
-        if (thisMonth) R.string.buckets_ahead_this_month else R.string.buckets_ahead,
-        amountAndCode(note.amount, currency),
-    )
-    is PaceNote.Behind -> stringResource(
-        if (thisMonth) R.string.buckets_behind_this_month else R.string.buckets_behind,
-        amountAndCode(note.amount, currency),
-    )
-    is PaceNote.NotSpent -> stringResource(R.string.buckets_not_spent_amount, amountAndCode(note.amount, currency))
-    is PaceNote.Over -> stringResource(R.string.buckets_over, amountAndCode(note.amount, currency))
-}
-
-/**
- * The spending money left after each day so far, in its bucket's color, over the even pace,
- * dotted, which spends the same every day: from all that's free to nothing by the month's end. In
- * the current month today is marked. What's charged later continues the line past it, dashed. Its
- * legend and notes say in words what it draws, for screen readers. The [held] day, after its start,
- * is marked; a finger on the chart, up to today, tells [onHold] which it holds.
- */
-@Composable
-private fun LeftChart(split: MonthSplit, color: Color, held: Int?, onHold: (Int?) -> Unit) {
-    val pace = Gray
-    val ring = MaterialTheme.colorScheme.surfaceVariant
-    val hold by rememberUpdatedState(onHold)
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .height(140.dp)
-            .testTag("buckets_left_chart")
-            .holdPoints(split.days + 1, 1..split.elapsed) { hold(it) }
-    ) {
-        val left = leftAfterEachDay(split)
-        val scale = chartScale(split)
-        // Room for today's point at the top and bottom.
-        val top = ChartPointRing.toPx()
-        val bottom = size.height - ChartPointRing.toPx()
-        fun x(day: Int) = dayEnd(split, day) * size.width
-        fun y(amount: Double) = top + ((scale.high - amount) / (scale.high - scale.low)).toFloat() * (bottom - top)
-
-        val evenPace = Path().apply {
-            moveTo(x(0), y(scale.high))
-            lineTo(x(split.days), y(0.0))
-        }
-        drawPath(evenPace, pace, style = likelyStroke())
-        val today = Offset(x(split.elapsed), y(left.last()))
-        if (split.current) {
-            drawLine(
-                pace,
-                Offset(today.x, 0f),
-                Offset(today.x, size.height),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
-            )
-        }
-        val later = leftAsChargesCome(split)
-        if (later.isNotEmpty()) {
-            val points = later.indices.map { Offset(x(split.elapsed + it), y(later[it])) }
-            plannedLine(points, color)
-        }
-        chartLine(left.indices.map { Offset(x(it), y(left[it])) }, color)
-        if (split.current) pointInRing(today, color, ring)
-        held?.takeIf { it in left.indices }?.let { heldMarker(Offset(x(it), y(left[it])), color, ring, pace) }
-    }
-}
-
-// The chart's lines as it draws them: the even pace and, while something is charged later, its
-// dashed line.
-@Composable
-private fun LinesLegend(split: MonthSplit) {
-    Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        LegendDot(Gray, stringResource(R.string.buckets_even_pace), mark = LegendMark.Dotted)
-        if (chargedLaterOnChart(split) != null) {
-            Spacer(Modifier.width(12.dp))
-            LegendDot(
-                color = bucketColor(Bucket.SpendingMoney),
-                label = stringResource(R.string.buckets_charged_later_line),
-                mark = LegendMark.Dashed,
-            )
-        }
-    }
-}
-
-// The month's first and last days under the chart, and today between them in the current month,
-// unless it's so near an end that the labels would meet.
-@Composable
-private fun ChartLabels(split: MonthSplit) {
-    val today = dayEnd(split, split.elapsed).takeIf { split.current && it > EdgeRoom && it < 1 - EdgeRoom }
-    val labels = buildList {
-        add(0f to dayLabel(split.firstDay))
-        if (today != null) add(today to stringResource(R.string.today))
-        add(1f to dayLabel(split.firstDay.plusDays(split.days - 1L)))
-    }
-    AxisLabels(labels, selectedIndex = if (today != null) 1 else null)
+private fun todayLabel(split: MonthSplit): String? {
+    val today = dayEnd(split, split.elapsed)
+    return stringResource(R.string.today).takeIf { split.current && today > EdgeRoom && today < 1 - EdgeRoom }
 }
 
 /**
@@ -569,7 +427,6 @@ internal fun PairRow(
 private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor()?.asMark() ?: Gray
 
 private const val EdgeRoom = 0.12f
-private val Dash = 4.dp
 
 // A step's dot and its distance from the name, as a row's in a panel; and how far down the dot sits
 // once the name wraps, beside its first line, as a panel's row puts it.

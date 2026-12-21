@@ -11,22 +11,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.Bucket
-import com.nivy.budgets.buckets.LeftOutRows
-import com.nivy.budgets.buckets.PairRow
 import com.nivy.budgets.buckets.PanelLeftOut
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.WhereItWentRows
 import com.nivy.budgets.buckets.bucketColor
-import com.nivy.budgets.buckets.bucketName
 import com.nivy.budgets.buckets.keptAmount
-import com.nivy.budgets.buckets.salaryLeftOut
 import com.nivy.budgets.buckets.whereItWentLeftOut
 import com.nivy.data.model.Budget
 import com.nivy.design.system.colors.Nivy
@@ -42,7 +37,6 @@ import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow
-import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
@@ -52,7 +46,6 @@ import com.nivy.wallet.ui.component.TrackBars
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountAndCode
-import kotlin.math.abs
 
 /**
  * The Budget tab over a period that isn't a month, a bar a month or a year of it: the spending money
@@ -70,7 +63,8 @@ internal fun ColumnScope.RangeSections(
     onBudget: (Budget) -> Unit,
     onAddBudget: (() -> Unit)? = null,
 ) {
-    val labels = partLabels(range)
+    val times = rangeTimes(range, LocalPeriodState.current.startDayOfMonth)
+    val labels = partLabels(times)
     val spent = whereItWent(range)
     val spentLeftOut = whereItWentLeftOut(range.leftOut)
     // Everything spent may have been left out of the statistics: the panel then only says so.
@@ -81,10 +75,10 @@ internal fun ColumnScope.RangeSections(
         RangeStatTiles(range, currency)
         Spacer(Modifier.height(16.dp))
         soFar(range)?.let {
-            SoFarPanel(it, range, currency, labels)
+            SoFarPanel(it, times, currency) { CarriesOverNotes() }
             Spacer(Modifier.height(16.dp))
         }
-        SalaryWentPanel(range, currency, labels, salaryFromIncome)
+        SalaryWentPanel(salaryWent(range, salaryFromIncome), times, currency)
         if (showsSpent || range.budgets.isNotEmpty()) {
             GroupTitle(stringResource(R.string.buckets_from_spending_money))
         }
@@ -299,68 +293,6 @@ private fun partName(part: RangePart, step: ChartStep, spansYears: Boolean): Str
         else -> Month.fromMonthValue(point.monthValue).displayName()
     }
 }
-
-/**
- * Where the salary went: a bar a part, the buckets stacked in the order they come out of the
- * salary, under the salary's line, dashed across; then a row a bucket, and what no bucket took and
- * wasn't spent, with what of it the parts not finished yet have; or, in red, how far the spending
- * went over the salary. Under them, a row each as the month's Salary split has them ([LeftOutRows]),
- * what was left out of the statistics: the income while the salary is taken from it
- * ([salaryFromIncome]), the bills, and what was moved to investments and taken out of them.
- */
-@Composable
-private fun SalaryWentPanel(range: BudgetRange, currency: String, labels: PartLabels, salaryFromIncome: Boolean) {
-    val parts = range.parts
-    val notSpent = notSpent(range)
-    val over = notSpent.amount < 0
-    val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
-    ChartPanel(
-        title = stringResource(R.string.buckets_salary_went),
-        legend = { LegendText(amountAndCode(parts.sumOf { it.salary }, currency)) },
-    ) {
-        SalaryBars(parts)
-        RangeAxisLabels(labels)
-        PartLooksLegend(parts, range.step == ChartStep.Year) { part -> parts[part].salaryStack().any { it > 0 } }
-        Spacer(Modifier.height(20.dp))
-        InfoRows(bucketTotals(range)) { total ->
-            PairRow(
-                dot = bucketColor(total.bucket),
-                title = bucketName(total.bucket),
-                value = amountAndCode(total.amount, currency),
-                note = total.aMonth?.let { stringResource(R.string.buckets_a_month, keptAmount(it, currency)) },
-                trailing = total.tenths?.let { percentTenths(it) },
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        // Not spent is the room left under the salary's line, which nothing is drawn in: no mark.
-        PairRow(
-            dot = if (over) red else Color.Transparent,
-            title = stringResource(if (over) R.string.buckets_over_legend else R.string.buckets_not_spent),
-            // How far it went over, as "X over" says it.
-            value = amountAndCode(abs(notSpent.amount), currency),
-            note = notSpent.notOver?.let { notOverText(it, range.step == ChartStep.Year, currency) },
-            trailing = notSpent.tenths?.let { percentTenths(it) },
-            valueColor = if (over) red else MaterialTheme.colorScheme.onSurface,
-            // The longer note, with an amount in the thousands, takes two lines rather than being cut.
-            noteLines = 2,
-        )
-        LeftOutRows(salaryLeftOut(range.leftOut, salaryFromIncome), currency)
-    }
-}
-
-// What of the not spent the parts not finished yet have: the running one's, or with parts still to
-// come.
-@Composable
-@ReadOnlyComposable
-private fun notOverText(notOver: NotOver, years: Boolean, currency: String): String = stringResource(
-    when {
-        notOver.toCome && years -> R.string.buckets_of_it_years_not_finished
-        notOver.toCome -> R.string.buckets_of_it_months_not_finished
-        years -> R.string.buckets_of_it_this_year
-        else -> R.string.buckets_of_it_this_month
-    },
-    keptAmount(notOver.amount, currency),
-)
 
 /**
  * Each budget over the range: what it allows a month, a bar a part against what the part allows,

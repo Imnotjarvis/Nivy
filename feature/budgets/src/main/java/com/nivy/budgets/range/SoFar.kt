@@ -1,13 +1,18 @@
 package com.nivy.budgets.range
 
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
+
 // The buckets built up over a range, part after part up to the running one: what the period's
-// "Buckets so far" shows, worked out apart from how it's drawn.
+// "Buckets so far" shows, worked out apart from how it's drawn. An answer keeps it as it is.
 
 /**
  * What the buckets hold at a started month's end, from the range's first month on: what was
  * [invested] and [setAside], and of the spending money what's [notSpent], the left of each month the
  * range doesn't cut added up: below zero once the months went over by more than the others kept.
  */
+@Serializable
+@Immutable
 internal data class SoFarBar(val invested: Double, val setAside: Double, val notSpent: Double)
 
 /**
@@ -18,6 +23,8 @@ internal data class SoFarBar(val invested: Double, val setAside: Double, val not
  * cut: what the finished ones [carried], and what the running month has [leftNow], when one is
  * running and the range doesn't cut it; [notSpent] is the two together, as the last bar has it.
  */
+@Serializable
+@Immutable
 internal data class SoFar(
     val bars: List<SoFarBar?>,
     val invested: Double,

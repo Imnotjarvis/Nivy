@@ -1,10 +1,12 @@
 package com.nivy.budgets.range
 
+import androidx.compose.runtime.Immutable
 import com.nivy.budgets.buckets.Bucket
 import com.nivy.budgets.buckets.SpendRow
 import com.nivy.budgets.buckets.withTenths
 import com.nivy.data.model.Budget
 import com.nivy.wallet.ui.component.tenthsOfWhole
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 
 // What the Budget tab shows of a range, worked out apart from how it's drawn. "A month" is an
@@ -142,6 +144,8 @@ internal fun bucketTotals(range: BudgetRange): List<BucketTotal> {
 internal data class NotSpent(val amount: Double, val share: Double?, val notOver: NotOver?, val tenths: Int? = null)
 
 /** What the parts not finished yet have left: the running one's alone, or with parts still [toCome]. */
+@Serializable
+@Immutable
 internal data class NotOver(val amount: Double, val toCome: Boolean)
 
 internal fun notSpent(range: BudgetRange): NotSpent {
