@@ -4,6 +4,7 @@ import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
+import com.nivy.domain.usecase.insights.BalanceAhead
 import com.nivy.domain.usecase.insights.BiggestPurchase
 import com.nivy.domain.usecase.insights.BucketHabits
 import com.nivy.domain.usecase.insights.BudgetFigures
@@ -14,6 +15,7 @@ import com.nivy.domain.usecase.insights.InsightsBucket
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPeriod
+import com.nivy.domain.usecase.insights.LowestBalance
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
@@ -31,9 +33,10 @@ import java.time.ZoneOffset
 /**
  * Insights' figures for tests: the last 12 months on Dec 17, 2026, tracked since Jul 10, a total a
  * month, July only partly in the period, December running, months starting on the 1st. 3 of the 4
- * accounts are in the balance, and every amount has an exchange rate. A month's spending is its
- * fixed spending and its spending by choice, and in December a loan's 110.00 paid back too.
- * Without 6 full months tracked before December, there are no changes over the months.
+ * accounts are in the balance, the other one spent nothing, and every amount has an exchange rate.
+ * A month's spending is its fixed spending and its spending by choice, and in December a loan's
+ * 110.00 paid back too. Nothing is charged later. Without 6 full months tracked before December,
+ * there are no changes over the months.
  */
 object InsightsSample {
     val Today: LocalDate = LocalDate.of(2026, 12, 17)
@@ -85,11 +88,31 @@ object InsightsSample {
             chosen = 5_010.67,
             biggest = BiggestPurchase(amount = 289.0, category = "Shopping", day = "Nov 28"),
         ),
+        // Groceries' spending each month is its category's, all spending's is the spending. Each
+        // budget allows its amount a month for the period's 4 full months, 22 days of July's 31 and
+        // 17 of December's: 1,577.42 and 9,464.52. Groceries went over in August, October and
+        // November, all spending in August and November.
         budgets = Budgets(
             months = 4,
             items = listOf(
-                BudgetFigures("budget.1", "Groceries", limit = 1_600.0, spent = 1_686.7, overMonths = 3),
-                BudgetFigures("budget.2", "All spending", limit = 9_600.0, spent = 9_920.67, overMonths = 2),
+                BudgetFigures(
+                    id = "budget.1",
+                    name = "Groceries",
+                    amount = 300.0,
+                    limit = 1_577.42,
+                    spent = 1_686.7,
+                    overMonths = 3,
+                    byBucket = listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
+                ),
+                BudgetFigures(
+                    id = "budget.2",
+                    name = "All spending",
+                    amount = 1_800.0,
+                    limit = 9_464.52,
+                    spent = 9_920.67,
+                    overMonths = 2,
+                    byBucket = listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
+                ),
             ),
         ),
         accounts = AccountCounts(inBalance = 3, all = 4),
@@ -107,6 +130,8 @@ object InsightsSample {
             ),
         ),
         shifts = null,
+        // December's bills are the 810.00 paid and a 90.00 bill still due; what's spent of the
+        // spending money is its spending by choice, which leaves 41.92 a day for the 14 days left.
         split = SalarySplit(
             month = "December",
             salary = 2_400.0,
@@ -114,8 +139,16 @@ object InsightsSample {
             setAside = 240.0,
             investments = 100.0,
             spendingMoney = 1_160.0,
+            spent = 573.16,
+            chargedLater = 0.0,
+            left = 586.84,
+            daysLeft = 14,
+            leftADay = 41.92,
         ),
+        // The 90.00 bill, due on Dec 20, and a 725.99 loan repayment, due on Dec 28, which isn't a bill.
         planned = Planned(until = "Dec 31", outCount = 2, outTotal = 815.99, inCount = 0, inTotal = 0.0),
+        // The balance less the bill from Dec 20 and the repayment from Dec 28, the lowest it goes.
+        ahead = BalanceAhead(until = "Dec 31", end = 7_634.01, lowest = LowestBalance(7_634.01, "Dec 28")),
         loans = OpenLoans(owe = 3_200.0, oweCount = 1, owed = 0.0, owedCount = 0),
         // How long the balance lasts at November's, October's and September's spending.
         balance = Balance(now = 8_450.0, runway = runway(8_450.0, listOf(2_042.66, 1_729.56, 1_652.57))),

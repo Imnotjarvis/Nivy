@@ -1414,9 +1414,22 @@
         <item quantity="one">Of %1$s, over in %2$d of %3$d finished month</item>
         <item quantity="other">Of %1$s, over in %2$d of %3$d finished months</item>
     </plurals>
+    <string name="insights_budgets_by_bucket">Each budget\'s spending by %1$s goes too, and its amount a month</string>
     <string name="insights_this_month">This month, %1$s</string>
     <string name="insights_of_salary">%1$s of the salary</string>
+    <!-- What's spent of the split's spending money this month, and what's left of it -->
+    <string name="insights_spent_by_choice">Spent by choice</string>
+    <string name="insights_of_it_charged_later">%1$s of it charged later</string>
+    <string name="insights_left">Left</string>
+    <plurals name="insights_a_day_for_days_left">
+        <item quantity="one">%1$s a day for the %2$d\u00A0day left</item>
+        <item quantity="other">%1$s a day for the %2$d\u00A0days left</item>
+    </plurals>
     <string name="insights_from_tomorrow_to">From tomorrow to %1$s</string>
+    <!-- The balance on the month's last day, counting only what's planned and charged later -->
+    <string name="insights_balance_on">Balance on %1$s</string>
+    <string name="insights_before_other_spending">Before any other spending</string>
+    <string name="insights_lowest_ahead">Lowest ahead</string>
     <plurals name="insights_loans_count">
         <item quantity="one">%d loan</item>
         <item quantity="other">%d loans</item>

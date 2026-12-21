@@ -155,6 +155,25 @@ class AnswerReaderTest {
     }
 
     @Test
+    fun `what a share set aside leaves, less what's spent of it, is written below zero with its minus`() {
+        // By hand: 2,400.00 of salary less 900.00 of bills, 100.00 of investments and the 960.00 40%
+        // sets aside leaves 440.00 of spending money; 520.00 spent of it is 80.00 more than that.
+        val split = checkNotNull(payload.split).copy(spent = 520.0, left = 640.0, leftADay = 45.71)
+        val leaves = "split.salary-split.bills-split.investments-split.salary*0.4"
+        readAnswer(
+            answer(
+                fact("Setting aside 40% leaves {calc:$leaves} of spending money"),
+                fact("Less what's spent of it, that's {calc:$leaves-split.spent}"),
+            ),
+            payload.copy(split = split),
+            question = "What if I set aside 40% of my salary?",
+        ) shouldBe listOf(
+            SavedFact("Setting aside 40% leaves 440.00\u00A0EUR of spending money", emptyList()),
+            SavedFact("Less what's spent of it, that's -80.00\u00A0EUR", emptyList()),
+        )
+    }
+
+    @Test
     fun `a share, a count and words are written as they are kept`() {
         val line = "{habits.weekendShare} on weekends, {habits.noSpendDays} days without, " +
             "busiest on {habits.busiestWeekday}"

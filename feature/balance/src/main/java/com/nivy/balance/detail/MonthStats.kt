@@ -1,7 +1,6 @@
 package com.nivy.balance.detail
 
 import com.nivy.data.model.Category
-import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.Weekend
@@ -156,11 +155,4 @@ internal fun MonthSplit.freeToSpend(): FreeToSpend? {
     val perDay = leftADay ?: return null
     if (!current || salary <= 0) return null
     return FreeToSpend(perDay = perDay, daysLeft = daysLeft, spent = spent, left = left)
-}
-
-/** The lowest of the [balances] planned after the [actualDays], when it's below the last actual one. */
-internal fun lowestAhead(days: List<LocalDate>, balances: List<Double>, actualDays: Int): DayAmount? {
-    if (actualDays == 0 || actualDays >= balances.size) return null
-    val lowest = (actualDays until balances.size).minBy { balances[it] }
-    return if (balances[lowest] < balances[actualDays - 1]) DayAmount(days[lowest], balances[lowest]) else null
 }

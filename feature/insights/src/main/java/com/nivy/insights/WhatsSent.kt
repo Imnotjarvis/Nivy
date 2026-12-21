@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
+import com.nivy.domain.usecase.insights.BalanceAhead
 import com.nivy.domain.usecase.insights.Budgets
 import com.nivy.domain.usecase.insights.CategoryChanges
 import com.nivy.domain.usecase.insights.Habits
@@ -45,9 +46,9 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.time.LocalDate
 import java.util.UUID
 
-/** A group of What's sent: its [title], a grey [line] under it where it needs one, and its [rows]. */
+/** A group of What's sent: its [title], the grey [lines] under it where it needs any, and its [rows]. */
 @Immutable
-internal data class SentGroup(val title: String, val line: String?, val rows: List<SentRow>)
+internal data class SentGroup(val title: String, val lines: List<String>, val rows: List<SentRow>)
 
 /** A row of What's sent: what it is, its value as the phone writes it, and a grey [note]. */
 @Immutable
@@ -110,14 +111,15 @@ private fun periodGroups(payload: InsightsPayload): List<SentGroup> {
         categoriesGroup(payload, unit),
         payload.changes?.let { changesGroup(it, payload.currency) },
         payload.habits?.let { habitsGroup(it, payload.currency, unit) },
-        payload.budgets?.let { budgetsGroup(it, payload.currency) },
+        payload.budgets?.let { budgetsGroup(it, payload.currency, unit) },
     )
 }
 
 /**
  * Today's groups, the same whatever the period, in the order they go: this month so far, the
- * categories' changes over the months before it, its salary split, planned payments, loans and the
- * balance. A group with nothing to list is left out.
+ * categories' changes over the months before it, its salary split, planned payments and the
+ * balance they lead to by the month's last day, loans and the balance. A group with nothing to list
+ * is left out.
  */
 @Composable
 @ReadOnlyComposable
@@ -125,20 +127,21 @@ private fun todayGroups(payload: InsightsPayload): List<SentGroup> = listOfNotNu
     soFarGroup(payload.soFar, payload.currency),
     payload.shifts?.let { shiftsGroup(it, payload.currency) },
     payload.split?.let { splitGroup(it, payload.currency) },
-    payload.planned?.let { plannedGroup(it, payload.currency) },
+    plannedGroup(payload.planned, payload.ahead, payload.currency),
     payload.loans?.let { loansGroup(it, payload.currency) },
     balanceGroup(payload.balance, payload.currency),
 )
 
 // A group: its title, 32 dp under what's above it or [top] under a line that leads it, its grey
-// line, and its rows.
+// lines, 4 dp apart, and its rows.
 @Composable
 private fun Group(group: SentGroup, top: Dp = 32.dp) {
     GroupTitle(group.title, top = top)
-    group.line?.let {
-        SheetLine(it)
-        Spacer(Modifier.height(12.dp))
+    group.lines.forEachIndexed { i, line ->
+        if (i > 0) Spacer(Modifier.height(4.dp))
+        SheetLine(line)
     }
+    if (group.lines.isNotEmpty()) Spacer(Modifier.height(12.dp))
     InfoRows(group.rows, Modifier.padding(horizontal = 16.dp)) { row ->
         InfoRow(title = row.title, value = row.value, note = row.note)
     }
@@ -200,7 +203,7 @@ private fun bucketsGroup(title: String, payload: InsightsPayload, values: List<D
             },
         )
     }
-    return SentGroup(title = title, line = null, rows = rows).takeIf { rows.isNotEmpty() }
+    return SentGroup(title = title, lines = emptyList(), rows = rows).takeIf { rows.isNotEmpty() }
 }
 
 // Each category's average a bucket, or its total without a finished bucket; each bucket's goes too.
@@ -214,9 +217,11 @@ private fun categoriesGroup(payload: InsightsPayload, unit: String): SentGroup? 
     }
     return SentGroup(
         title = stringResource(R.string.insights_spending_by_category),
-        line = stringResource(
-            if (averages) R.string.insights_on_average_and_each else R.string.insights_in_all_and_each,
-            unit,
+        lines = listOf(
+            stringResource(
+                if (averages) R.string.insights_on_average_and_each else R.string.insights_in_all_and_each,
+                unit,
+            ),
         ),
         rows = rows,
     ).takeIf { rows.isNotEmpty() }
@@ -228,7 +233,7 @@ private fun categoriesGroup(payload: InsightsPayload, unit: String): SentGroup? 
 @ReadOnlyComposable
 private fun changesGroup(changes: CategoryChanges, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.insights_changes_by_category),
-    line = stringResource(R.string.insights_changes_line, changes.to.name, changes.from.name),
+    lines = listOf(stringResource(R.string.insights_changes_line, changes.to.name, changes.from.name)),
     rows = changes.items.map { change ->
         val was = writtenAmount(change.was, currency)
         SentRow(
@@ -246,7 +251,7 @@ private fun changesGroup(changes: CategoryChanges, currency: String): SentGroup 
 @ReadOnlyComposable
 private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGroup = SentGroup(
     title = stringResource(R.string.insights_habits),
-    line = stringResource(R.string.insights_habits_by_bucket, unit),
+    lines = listOf(stringResource(R.string.insights_habits_by_bucket, unit)),
     rows = listOfNotNull(
         SentRow(
             title = stringResource(R.string.insights_purchases_by_choice),
@@ -278,17 +283,21 @@ private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGro
 )
 
 // Each budget by its categories' names: what it spent, of what it allows over the period, and in
-// how many of the finished months it went over. A line names those with accounts picked, which
-// count only those, where there are any.
+// how many of the finished months it went over. A line says each one's spending a bucket at a time
+// goes too, with its amount a month; another names those with accounts picked, which count only
+// those, where there are any.
 @Composable
 @ReadOnlyComposable
-private fun budgetsGroup(budgets: Budgets, currency: String): SentGroup {
+private fun budgetsGroup(budgets: Budgets, currency: String, unit: String): SentGroup {
     val picked = budgets.items.filter { !it.everyAccount }.map { it.name }
     return SentGroup(
         title = stringResource(R.string.budgets),
-        line = picked.takeIf { it.isNotEmpty() }?.let {
-            pluralStringResource(R.plurals.insights_budget_accounts_picked, it.size, inWords(it))
-        },
+        lines = listOfNotNull(
+            stringResource(R.string.insights_budgets_by_bucket, unit),
+            picked.takeIf { it.isNotEmpty() }?.let {
+                pluralStringResource(R.plurals.insights_budget_accounts_picked, it.size, inWords(it))
+            },
+        ),
         rows = budgets.items.map { budget ->
             val limit = writtenAmount(budget.limit, currency)
             SentRow(
@@ -317,7 +326,7 @@ private fun budgetsGroup(budgets: Budgets, currency: String): SentGroup {
 @ReadOnlyComposable
 private fun soFarGroup(soFar: SoFar, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.insights_so_far),
-    line = stringResource(R.string.insights_so_far_purchases),
+    lines = listOf(stringResource(R.string.insights_so_far_purchases)),
     rows = listOfNotNull(
         SentRow(
             title = stringResource(R.string.month_spent),
@@ -340,7 +349,7 @@ private fun soFarGroup(soFar: SoFar, currency: String): SentGroup = SentGroup(
 @ReadOnlyComposable
 private fun shiftsGroup(shifts: Shifts, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.insights_shifts),
-    line = stringResource(R.string.insights_shifts_line, shifts.after.name, shifts.before.name),
+    lines = listOf(stringResource(R.string.insights_shifts_line, shifts.after.name, shifts.before.name)),
     rows = shifts.items.map { shift ->
         val before = writtenAmount(shift.before, currency)
         SentRow(
@@ -353,11 +362,14 @@ private fun shiftsGroup(shifts: Shifts, currency: String): SentGroup = SentGroup
     },
 )
 
+// This month's split of the salary, then what's been spent by choice of its spending money, what a
+// card charges later in it, and what's left, below zero when more was spent: a day for each day
+// left, or the month's last day.
 @Composable
 @ReadOnlyComposable
 private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.buckets_how_split),
-    line = stringResource(R.string.insights_this_month, split.month),
+    lines = listOf(stringResource(R.string.insights_this_month, split.month)),
     rows = listOf(
         SentRow(stringResource(R.string.buckets_salary), writtenAmount(split.salary, currency)),
         SentRow(stringResource(R.string.buckets_bills), writtenAmount(split.bills, currency)),
@@ -368,34 +380,76 @@ private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGr
         ),
         SentRow(stringResource(R.string.buckets_investments), writtenAmount(split.investments, currency)),
         SentRow(stringResource(R.string.buckets_spending_money), writtenAmount(split.spendingMoney, currency)),
+        SentRow(
+            title = stringResource(R.string.insights_spent_by_choice),
+            value = writtenAmount(split.spent, currency),
+            note = split.chargedLater.takeIf { it > 0 }?.let {
+                stringResource(R.string.insights_of_it_charged_later, writtenAmount(it, currency))
+            },
+        ),
+        SentRow(
+            title = stringResource(R.string.insights_left),
+            value = writtenAmount(split.left, currency),
+            note = split.leftADay?.let {
+                pluralStringResource(
+                    R.plurals.insights_a_day_for_days_left,
+                    split.daysLeft,
+                    writtenAmount(it, currency),
+                    split.daysLeft,
+                )
+            } ?: stringResource(R.string.buckets_last_day),
+        ),
     ),
 )
 
-// What's planned from tomorrow to the month's end: going out, and coming in, each how many.
+// What's planned from tomorrow to the month's end: going out, and coming in, each how many; then
+// the balance on its last day, counting only what's planned and what's charged later, and the
+// lowest it goes before then, on its day, where it dips below today's. Nothing when neither goes.
 @Composable
 @ReadOnlyComposable
-private fun plannedGroup(planned: Planned, currency: String): SentGroup = SentGroup(
-    title = stringResource(R.string.planned_payments_inline),
-    line = stringResource(R.string.insights_from_tomorrow_to, planned.until),
-    rows = listOfNotNull(
-        SentRow(
-            title = stringResource(R.string.expenses),
-            value = writtenAmount(planned.outTotal, currency),
-            note = pluralStringResource(R.plurals.month_planned_payments, planned.outCount, planned.outCount),
-        ).takeIf { planned.outCount > 0 },
-        SentRow(
-            title = stringResource(R.string.income),
-            value = writtenAmount(planned.inTotal, currency),
-            note = pluralStringResource(R.plurals.month_planned_payments, planned.inCount, planned.inCount),
-        ).takeIf { planned.inCount > 0 },
-    ),
-)
+private fun plannedGroup(planned: Planned?, ahead: BalanceAhead?, currency: String): SentGroup? {
+    val until = planned?.until ?: ahead?.until ?: return null
+    return SentGroup(
+        title = stringResource(R.string.planned_payments_inline),
+        lines = listOf(stringResource(R.string.insights_from_tomorrow_to, until)),
+        rows = listOfNotNull(
+            planned?.takeIf { it.outCount > 0 }?.let {
+                SentRow(
+                    title = stringResource(R.string.expenses),
+                    value = writtenAmount(it.outTotal, currency),
+                    note = pluralStringResource(R.plurals.month_planned_payments, it.outCount, it.outCount),
+                )
+            },
+            planned?.takeIf { it.inCount > 0 }?.let {
+                SentRow(
+                    title = stringResource(R.string.income),
+                    value = writtenAmount(it.inTotal, currency),
+                    note = pluralStringResource(R.plurals.month_planned_payments, it.inCount, it.inCount),
+                )
+            },
+            ahead?.let {
+                SentRow(
+                    title = stringResource(R.string.insights_balance_on, it.until),
+                    value = writtenAmount(it.end, currency),
+                    note = stringResource(R.string.insights_before_other_spending),
+                )
+            },
+            ahead?.lowest?.let {
+                SentRow(
+                    title = stringResource(R.string.insights_lowest_ahead),
+                    value = writtenAmount(it.amount, currency),
+                    note = it.day,
+                )
+            },
+        ),
+    )
+}
 
 @Composable
 @ReadOnlyComposable
 private fun loansGroup(loans: OpenLoans, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.loans),
-    line = null,
+    lines = emptyList(),
     rows = listOfNotNull(
         SentRow(
             title = stringResource(R.string.loans_you_owe),
@@ -416,7 +470,7 @@ private fun loansGroup(loans: OpenLoans, currency: String): SentGroup = SentGrou
 @ReadOnlyComposable
 private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.month_balance),
-    line = null,
+    lines = emptyList(),
     rows = listOfNotNull(
         SentRow(stringResource(R.string.insights_accounts_in_balance), writtenAmount(balance.now, currency)),
         balance.runway?.let {

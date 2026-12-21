@@ -110,13 +110,22 @@ abstract class InsightsPayloadFixture {
         return entity.id
     }
 
-    protected suspend fun budget(name: String, amount: Double, categories: List<UUID>, order: Double) {
+    // A budget of [amount] a month for its [categories], every one when none, of the [accounts] it's
+    // set to, or of every account.
+    protected suspend fun budget(
+        name: String,
+        amount: Double,
+        categories: List<UUID>,
+        order: Double,
+        accounts: List<Account> = emptyList(),
+    ) {
         budgetDao.save(
             BudgetEntity(
                 name = name,
                 amount = amount,
                 categoryIdsSerialized = categories.joinToString(","),
-                accountIdsSerialized = null,
+                accountIdsSerialized = accounts.takeIf { it.isNotEmpty() }
+                    ?.joinToString(",") { it.id.value.toString() },
                 orderId = order,
             )
         )

@@ -125,14 +125,14 @@ class InsightsPaparazziTest(
         // 1,100 dp: the page with the whole answer under the question.
         const val AnswerPage = 2_200
 
-        // 2,778 dp: the page with all of What's sent over it.
-        const val WhatsSentPage = 5_556
+        // 2,996 dp: the page with all of What's sent over it.
+        const val WhatsSentPage = 5_992
 
-        // 2,830 dp: the same with its lines on what's left out.
-        const val LeftOutPage = 5_660
+        // 3,040 dp: the same with its lines on what's left out.
+        const val LeftOutPage = 6_080
 
-        // 3,115 dp: the same with the changes over the months.
-        const val SixFullMonthsPage = 6_230
+        // 3,333 dp: the same with the changes over the months.
+        const val SixFullMonthsPage = 6_666
 
         val NavigationBar = 48.dp
 

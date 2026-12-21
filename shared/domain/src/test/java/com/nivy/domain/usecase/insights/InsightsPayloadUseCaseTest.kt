@@ -351,12 +351,29 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
         // when
         val payload = payload(from = at("2026-10-01"), to = at("2026-11-30"))
 
-        // then: October finished, November running
+        // then: October finished, November running; a total a day, each budget's on its days
+        fun onDays(vararg spent: Pair<String, Double>) = payload.buckets.map { spent.toMap()[it.key] ?: 0.0 }
         payload.budgets shouldBe Budgets(
             months = 1,
             items = listOf(
-                BudgetFigures("budget.1", "Groceries", limit = 200.0, spent = 190.0, overMonths = 1),
-                BudgetFigures("budget.2", "All spending", limit = 2_000.0, spent = 690.0, overMonths = 0),
+                BudgetFigures(
+                    "budget.1",
+                    "Groceries",
+                    amount = 100.0,
+                    limit = 200.0,
+                    spent = 190.0,
+                    overMonths = 1,
+                    byBucket = onDays("2026-10-05" to 150.0, "2026-11-05" to 40.0),
+                ),
+                BudgetFigures(
+                    "budget.2",
+                    "All spending",
+                    amount = 1_000.0,
+                    limit = 2_000.0,
+                    spent = 690.0,
+                    overMonths = 0,
+                    byBucket = onDays("2026-10-03" to 500.0, "2026-10-05" to 150.0, "2026-11-05" to 40.0),
+                ),
             ),
         )
         payload.lookup("budget.1.left") shouldBe FigureValue.Amount(10.0)
@@ -380,7 +397,8 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
         val json = Json.parseToJsonElement(payload.toJson()).jsonObject
         json.getValue("accounts").jsonPrimitive.content shouldBe "2 of the 3 accounts are in the balance. " +
             "The series and their averages and totals, habits, soFar, split and balance count only the accounts " +
-            "in the balance; budgets count every account unless set to some, and planned and loans count every " +
+            "in the balance; budgets, their series too, count every account unless set to some; planned and " +
+            "loans count every account; ahead counts the accounts in the balance and what's planned of every " +
             "account."
         listOf("Bank", "Savings").forEach { payload.toJson() shouldNotContain it }
     }
@@ -441,7 +459,7 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
         }
 
     @Test
-    fun `version 3 sends the period's figures apart from today's, with the cut buckets' days`() =
+    fun `version 4 sends the period's figures apart from today's, with the cut buckets' days`() =
         runTest {
             // given: a salary, a payment planned, a loan, and spending since July 10th
             val bank = numbers.account("Bank")
@@ -457,7 +475,7 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
             val json = Json.parseToJsonElement(payload.toJson()).jsonObject
 
             // then
-            json.getValue("version").jsonPrimitive.content shouldBe "3"
+            json.getValue("version").jsonPrimitive.content shouldBe "4"
             json.getValue("monthStartDay").jsonPrimitive.content shouldBe "1"
             json.getValue("bucketDays") shouldBe Json.parseToJsonElement(
                 """
@@ -470,14 +488,16 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
             val now = json.getValue("now").jsonObject
             now.getValue("asOf").jsonPrimitive.content shouldBe "2026-11-15"
             val today = now.getValue("figures").jsonObject.keys
-            val todays = listOf("soFar.", "split.", "planned.", "loans.", "balance.")
+            val todays = listOf("soFar.", "split.", "planned.", "ahead.", "loans.", "balance.")
             todays.forEach { group -> today.any { it.startsWith(group) } shouldBe true }
             today.all { id -> todays.any { id.startsWith(it) } } shouldBe true
             json.getValue("figures").jsonObject.keys.none { id -> todays.any { id.startsWith(it) } } shouldBe true
             json.getValue("figures").jsonObject.keys shouldContain "spending.avg"
             // Every figure is still looked up by its id, wherever it's sent.
             payload.lookup("split.salary") shouldBe FigureValue.Amount(3_000.0)
+            payload.lookup("split.spent") shouldBe FigureValue.Amount(40.0)
             payload.lookup("planned.out.total") shouldBe FigureValue.Amount(100.0)
+            payload.lookup("ahead.end") shouldBe FigureValue.Amount(2_360.0)
             payload.lookup("loans.owe") shouldBe FigureValue.Amount(1_000.0)
             payload.lookup("soFar.spent") shouldBe FigureValue.Amount(40.0)
             payload.lookup("balance.now") shouldBe FigureValue.Amount(2_460.0)
