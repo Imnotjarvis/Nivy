@@ -19,12 +19,14 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.Budgets
+import com.nivy.domain.usecase.insights.CategoryChanges
 import com.nivy.domain.usecase.insights.Habits
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
+import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.domain.usecase.insights.monthsText
 import com.nivy.insights.answer.NoBreakSpace
@@ -94,8 +96,9 @@ internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String
 }
 
 /**
- * The period's groups, in the order they go: spending and income by bucket, spending by category,
- * habits and budgets. A group with nothing to list is left out.
+ * The period's groups, in the order they go: spending and income by bucket, spending by category
+ * and its changes from the bucket before the last finished one, habits and budgets. A group with
+ * nothing to list is left out.
  */
 @Composable
 @ReadOnlyComposable
@@ -105,19 +108,22 @@ private fun periodGroups(payload: InsightsPayload): List<SentGroup> {
         bucketsGroup(stringResource(R.string.insights_spending_by, unit), payload, payload.spending),
         bucketsGroup(stringResource(R.string.insights_income_by, unit), payload, payload.income),
         categoriesGroup(payload, unit),
+        payload.changes?.let { changesGroup(it, payload.currency) },
         payload.habits?.let { habitsGroup(it, payload.currency, unit) },
         payload.budgets?.let { budgetsGroup(it, payload.currency) },
     )
 }
 
 /**
- * Today's groups, the same whatever the period, in the order they go: this month so far, its salary
- * split, planned payments, loans and the balance. A group with nothing to list is left out.
+ * Today's groups, the same whatever the period, in the order they go: this month so far, the
+ * categories' changes over the months before it, its salary split, planned payments, loans and the
+ * balance. A group with nothing to list is left out.
  */
 @Composable
 @ReadOnlyComposable
 private fun todayGroups(payload: InsightsPayload): List<SentGroup> = listOfNotNull(
     soFarGroup(payload.soFar, payload.currency),
+    payload.shifts?.let { shiftsGroup(it, payload.currency) },
     payload.split?.let { splitGroup(it, payload.currency) },
     payload.planned?.let { plannedGroup(it, payload.currency) },
     payload.loans?.let { loansGroup(it, payload.currency) },
@@ -216,11 +222,31 @@ private fun categoriesGroup(payload: InsightsPayload, unit: String): SentGroup? 
     ).takeIf { rows.isNotEmpty() }
 }
 
+// Each category's spending in the last finished bucket all in the period, from the one before, with
+// its share of the change in spending, where spending changed.
+@Composable
+@ReadOnlyComposable
+private fun changesGroup(changes: CategoryChanges, currency: String): SentGroup = SentGroup(
+    title = stringResource(R.string.insights_changes_by_category),
+    line = stringResource(R.string.insights_changes_line, changes.to.name, changes.from.name),
+    rows = changes.items.map { change ->
+        val was = writtenAmount(change.was, currency)
+        SentRow(
+            title = change.name,
+            value = writtenAmount(change.now, currency),
+            note = change.share?.let { stringResource(R.string.insights_change_from_share, was, writtenShare(it)) }
+                ?: stringResource(R.string.insights_change_from, was),
+        )
+    },
+)
+
+// The period's habits; a line says each bucket's purchases, typical purchase, fixed spending and
+// spending by choice go too.
 @Composable
 @ReadOnlyComposable
 private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGroup = SentGroup(
     title = stringResource(R.string.insights_habits),
-    line = null,
+    line = stringResource(R.string.insights_habits_by_bucket, unit),
     rows = listOfNotNull(
         SentRow(
             title = stringResource(R.string.insights_purchases_by_choice),
@@ -306,6 +332,25 @@ private fun soFarGroup(soFar: SoFar, currency: String): SentGroup = SentGroup(
             )
         },
     ),
+)
+
+// The categories whose spending changed the most, a month on average over the last 3 full months
+// against the 3 before, each from what it was and by how much, or new where it had none before.
+@Composable
+@ReadOnlyComposable
+private fun shiftsGroup(shifts: Shifts, currency: String): SentGroup = SentGroup(
+    title = stringResource(R.string.insights_shifts),
+    line = stringResource(R.string.insights_shifts_line, shifts.after.name, shifts.before.name),
+    rows = shifts.items.map { shift ->
+        val before = writtenAmount(shift.before, currency)
+        SentRow(
+            title = shift.name,
+            value = writtenAmount(shift.after, currency),
+            // A category with nothing before is new, as Trends says.
+            note = shift.change?.let { stringResource(R.string.insights_shift_from_change, before, signedShare(it)) }
+                ?: stringResource(R.string.insights_shift_new),
+        )
+    },
 )
 
 @Composable
@@ -400,6 +445,9 @@ private fun daysOf(first: LocalDate, last: LocalDate): String {
     }
     return range.toDisplay(LocalTimeFormatter.current)
 }
+
+// A change as a percent to its tenth, with its sign: "+51.2%", "-6.5%".
+private fun signedShare(change: Double): String = if (change > 0) "+${writtenShare(change)}" else writtenShare(change)
 
 // Names in words, each kept whole: "October and November", or the first three and how many more,
 // "Nov 4, Nov 6, Nov 9 and 2 more".

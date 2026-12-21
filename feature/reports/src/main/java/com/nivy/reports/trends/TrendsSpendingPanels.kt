@@ -26,6 +26,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.forecast.Shift
+import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow

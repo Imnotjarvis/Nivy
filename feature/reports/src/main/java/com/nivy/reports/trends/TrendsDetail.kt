@@ -5,6 +5,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
+import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDate
@@ -112,13 +113,6 @@ data class AccountSeries(val account: Account?, val values: ImmutableList<Double
 /** What a category took each month; [other] for the other categories together. */
 @Immutable
 data class CategorySeries(val category: Category?, val other: Boolean, val values: ImmutableList<Double>)
-
-/**
- * A category's monthly average of the last 3 months, the 3 before's, and the change from it; null
- * when it's new.
- */
-@Immutable
-data class CategoryShift(val category: Category?, val average: Double, val before: Double, val change: Double?)
 
 /** The range's habits as a whole. */
 @Immutable

@@ -1391,6 +1391,7 @@
     <string name="insights_on_average_and_each">A %1$s on average, and each %1$s\'s</string>
     <string name="insights_in_all_and_each">In all, and each %1$s\'s</string>
     <string name="insights_habits">Habits</string>
+    <string name="insights_habits_by_bucket">Each %1$s\'s purchases, typical purchase, fixed and by choice go too</string>
     <string name="insights_purchases_by_choice">Purchases by choice</string>
     <string name="insights_on_average">A %1$s on average</string>
     <string name="insights_in_all">In all</string>
@@ -1402,6 +1403,12 @@
     <string name="insights_fixed">Fixed spending</string>
     <string name="insights_by_choice">Spending by choice</string>
     <string name="insights_day_and_category">%1$s, %2$s</string>
+    <!-- Each category's spending in the last finished bucket against the one before: "November
+         against October" -->
+    <string name="insights_changes_by_category">Changes by category</string>
+    <string name="insights_changes_line">%1$s against %2$s; each one\'s share of the change in spending</string>
+    <string name="insights_change_from">From %1$s</string>
+    <string name="insights_change_from_share">From %1$s, %2$s of the change</string>
     <string name="insights_budget_of">Of %1$s</string>
     <plurals name="insights_budget_over">
         <item quantity="one">Of %1$s, over in %2$d of %3$d finished month</item>
@@ -1443,6 +1450,12 @@
     <string name="insights_so_far">This month so far</string>
     <string name="insights_so_far_purchases">Purchases, without loan money</string>
     <string name="insights_last_month_by_same_day">Last month by the same day</string>
+    <!-- The categories that changed the most, the last 3 full months against the 3 before:
+         "September to November against June to August" -->
+    <string name="insights_shifts">Changes over 3 months</string>
+    <string name="insights_shifts_line">%1$s against %2$s, a month on average</string>
+    <string name="insights_shift_new">New</string>
+    <string name="insights_shift_from_change">From %1$s a month, %2$s</string>
     <string name="insights_accounts_in_balance">Accounts in the balance</string>
     <string name="insights_spending_a_month">Spending a month</string>
     <string name="insights_months">%1$s\u00A0months</string>

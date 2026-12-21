@@ -128,13 +128,14 @@ abstract class InsightsPayloadFixture {
         return entity.id
     }
 
-    // An expense a planned payment paid, a bill, or a loan's money.
+    // An expense a planned payment paid, a bill, or a loan's money, in a [category] or none.
     protected suspend fun save(
         account: Account,
         amount: Double,
         on: Instant,
         recurring: Boolean = false,
         loan: Boolean = false,
+        category: UUID? = null,
     ) {
         numbers.transactionDao.save(
             TransactionEntity(
@@ -142,6 +143,7 @@ abstract class InsightsPayloadFixture {
                 type = TransactionType.EXPENSE,
                 amount = amount,
                 dateTime = on,
+                categoryId = category,
                 recurringRuleId = if (recurring) UUID.randomUUID() else null,
                 loanId = if (loan) UUID.randomUUID() else null,
             )

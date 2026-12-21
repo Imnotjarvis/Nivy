@@ -5,17 +5,22 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.wallet.domain.pure.spending.Runway
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
 
 /**
  * What a payload holds as of today, whatever its period, on [InsightsPayloadFixture]: the salary
- * split, planned payments, loans, the balance and how long it lasts, and this month so far.
+ * split, planned payments, loans, the balance and how long it lasts, this month so far, and the
+ * categories' changes over the months before it.
  */
 class InsightsPayloadTodayTest : InsightsPayloadFixture() {
     @Test
@@ -266,5 +271,92 @@ class InsightsPayloadTodayTest : InsightsPayloadFixture() {
         payload.lookup("soFar.spent") shouldBe FigureValue.Amount(0.0)
         payload.lookup("soFar.days") shouldBe FigureValue.Count(15.0)
         payload.missingRates.shouldBeNull()
+    }
+
+    @Test
+    fun `shifts set the last 3 full months' spending by category against the 3 before, as Trends does`() = runTest {
+        // given: tracked from May 1st, the first of the 6 full months before November; a bill among
+        // the purchases, and a loan's money and a purchase out of the balance, which don't count
+        val bank = numbers.account("Bank")
+        val hidden = numbers.account("Hidden", included = false)
+        val groceries = category("Groceries")
+        val eatingOut = category("Eating out")
+        val transport = category("Transport")
+        numbers.income(bank, 9_000.0, on = at("2026-05-01"))
+        // Groceries: 100.00 a month from May to July, 120.00 from August to October
+        numbers.expense(bank, 300.0, on = at("2026-05-10"), category = groceries)
+        numbers.expense(bank, 360.0, on = at("2026-09-10"), category = groceries)
+        // Eating out: new, 30.00 a month
+        numbers.expense(bank, 90.0, on = at("2026-10-10"), category = eatingOut)
+        // Transport, a bill: 300.00 a month, then 150.00
+        save(bank, 900.0, at("2026-06-10"), recurring = true, category = transport)
+        save(bank, 450.0, at("2026-08-10"), recurring = true, category = transport)
+        save(bank, 2_000.0, at("2026-09-15"), loan = true)
+        numbers.expense(hidden, 500.0, on = at("2026-09-20"), category = groceries)
+        // This month's purchases are none of it
+        numbers.expense(bank, 40.0, on = at("2026-11-03"), category = groceries)
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then: the biggest moves first, a new category without a change
+        payload.shifts shouldBe Shifts(
+            before = ShiftMonths(day("2026-05-01"), day("2026-07-31"), "May to July"),
+            after = ShiftMonths(day("2026-08-01"), day("2026-10-31"), "August to October"),
+            items = listOf(
+                ShiftFigures("Transport", before = 300.0, after = 150.0, change = -0.5),
+                ShiftFigures("Eating out", before = 0.0, after = 30.0, change = null),
+                ShiftFigures("Groceries", before = 100.0, after = 120.0, change = 0.2),
+            ),
+        )
+        payload.lookup("shift.1.name") shouldBe FigureValue.Text("Transport")
+        payload.lookup("shift.1.before") shouldBe FigureValue.Amount(300.0)
+        payload.lookup("shift.1.after") shouldBe FigureValue.Amount(150.0)
+        payload.lookup("shift.1.change") shouldBe FigureValue.Share(-0.5)
+        payload.lookup("shift.2.after") shouldBe FigureValue.Amount(30.0)
+        payload.lookup("shift.2.change").shouldBeNull()
+        // Each says which months it's of, and goes with today's figures
+        payload.figures.getValue("shift.1.before").what shouldContain "2026-05-01 to 2026-07-31"
+        payload.figures.getValue("shift.1.after").what shouldContain "2026-08-01 to 2026-10-31"
+        val now = Json.parseToJsonElement(payload.toJson()).jsonObject.getValue("now").jsonObject
+        now.getValue("figures").jsonObject.keys shouldContain "shift.1.change"
+        // whatever the period
+        payload(from = at("2026-06-01"), to = at("2026-06-30")).shifts shouldBe payload.shifts
+    }
+
+    @Test
+    fun `there are no shifts without 6 full months tracked before this one`() = runTest {
+        // given: tracked from May 2nd, after May's first day
+        val bank = numbers.account("Bank")
+        val groceries = category("Groceries")
+        numbers.expense(bank, 300.0, on = at("2026-05-02"), category = groceries)
+        numbers.expense(bank, 360.0, on = at("2026-09-10"), category = groceries)
+
+        // when
+        val payload = payload(from = at("2026-05-01"), to = at("2026-11-30"))
+
+        // then
+        payload.shifts.shouldBeNull()
+        payload.lookup("shift.1.name").shouldBeNull()
+    }
+
+    @Test
+    fun `with months starting on the 27th, the shifts' months run from the 27th, named by their days`() = runTest {
+        // given: tracked from April 27th; this month started on October 27th
+        val bank = numbers.account("Bank")
+        val groceries = category("Groceries")
+        numbers.expense(bank, 300.0, on = at("2026-04-27"), category = groceries)
+        numbers.expense(bank, 90.0, on = at("2026-10-26"), category = groceries)
+        numbers.expense(bank, 50.0, on = at("2026-10-27"), category = groceries)
+
+        // when
+        val shifts = payload(from = at("2026-10-27"), to = at("2026-11-26"), startDayOfMonth = 27).shifts
+
+        // then
+        shifts shouldBe Shifts(
+            before = ShiftMonths(day("2026-04-27"), day("2026-07-26"), "Apr 27 - Jul 26"),
+            after = ShiftMonths(day("2026-07-27"), day("2026-10-26"), "Jul 27 - Oct 26"),
+            items = listOf(ShiftFigures("Groceries", before = 100.0, after = 30.0, change = -0.7)),
+        )
     }
 }

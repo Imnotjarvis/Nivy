@@ -9,6 +9,8 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Category
+import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -22,6 +24,8 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.data.repository.ConsumerPrices
+import com.nivy.data.repository.ConsumerPricesRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
@@ -30,8 +34,11 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
+import com.nivy.domain.usecase.insights.cents
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.reports.trends.TrendsRange
+import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.spending.Runway
@@ -45,6 +52,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.TextStyle
@@ -54,11 +62,13 @@ import java.util.UUID
 /**
  * Insights sends a month's totals and habits under the names the net worth screen's month shows
  * them by, and this month so far and how long the balance lasts as the screen counts them. Insights'
- * payload is built in the shared domain and the month on the net worth screen is a feature's,
- * neither calling the other, so this is where the same months are put through both, as Insights'
- * page puts a period through: what came in, what went out, the share of it saved, and the habit
- * tiles' purchases and days, are the same in what's sent as on the screen; so are the running
- * month's pace against the month before and the runway.
+ * payload is built in the shared domain and the month on the net worth screen is a feature's, as
+ * Trends is, none calling another, so this is where the same months are put through them, as
+ * Insights' page puts a period through: what came in, what went out, the share of it saved, and the
+ * habit tiles' purchases and days, are the same in what's sent as on the screen; so are the running
+ * month's pace against the month before and the runway. Each month's purchases by choice, the
+ * typical one, its fixed spending and its spending by choice are the screen's and Trends' months',
+ * and the categories' changes over 3 months are Trends' biggest changes.
  */
 class InsightsAndMonthAgreeTest {
     // October 2026, tracked from the 3rd: what's bought by choice, a bill and a subscription that
@@ -97,6 +107,27 @@ class InsightsAndMonthAgreeTest {
         expense(day = 15, amount = 1_000.0, month = 11, hour = 18),
     )
 
+    // From May 1st, six full months before November: Groceries up from 100 a month to 120, Transport
+    // down from May's one 300 to 50 a month, Eating out new at 30 a month, and 45 a month without a
+    // category all along; a loan's money, a purchase out of the balance and November's own aside.
+    private val sinceMay = listOf(
+        income(day = 1, amount = 2_000.0, month = 5),
+        expense(day = 2, amount = 300.0, month = 5, category = Transport),
+        expense(day = 10, amount = 200.0, month = 8, loan = true, category = Transport),
+        expense(day = 21, amount = 99.0, month = 9, account = Hidden, category = Groceries),
+        expense(day = 2, amount = 500.0, month = 11, category = Groceries),
+    ) + (5..10).flatMap { month ->
+        listOf(
+            expense(day = 4, amount = if (month < 8) 100.0 else 120.0, month = month, category = Groceries),
+            expense(day = 6, amount = 45.0, month = month),
+        )
+    } + (8..10).flatMap { month ->
+        listOf(
+            expense(day = 8, amount = 50.0, month = month, category = Transport),
+            expense(day = 9, amount = 30.0, month = month, category = EatingOut),
+        )
+    }
+
     private var transactions = october
 
     // What the bank, the one account in the balance, holds: nothing, but where the runway is compared.
@@ -109,12 +140,15 @@ class InsightsAndMonthAgreeTest {
         }
         coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
         coEvery { findFirstPaidTime() } answers { transactions.minOf { it.time } }
+        // What the purchase dated later today moves the accounts by, which Trends' outlook reads:
+        // not what's compared here.
+        coEvery { balance(any(), any(), any()) } returns 0.0
     }
     private val accountRepository = mockk<AccountRepository> {
         coEvery { findAll() } returns listOf(Bank, Hidden)
     }
     private val categoryRepository = mockk<CategoryRepository> {
-        coEvery { findAll() } returns emptyList()
+        coEvery { findAll() } returns listOf(Groceries, Transport, EatingOut)
     }
     private val budgetRepository = mockk<BudgetRepository> {
         coEvery { findAll() } returns emptyList()
@@ -123,6 +157,11 @@ class InsightsAndMonthAgreeTest {
     // The balance is the bank's, as the wallet's balance and the screen's holdings both have it.
     private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
         coEvery { balance(any(), any()) } answers { held }
+    }
+    private val accountBalanceUseCase = mockk<AccountBalanceUseCase> {
+        coEvery { balance(any(), any()) } answers {
+            AccountBalanceDetails(firstArg(), if (firstArg<Account>() == Bank) held else BigDecimal.ZERO)
+        }
     }
     private val exchangeUseCase = mockk<ExchangeUseCase> {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
@@ -138,11 +177,7 @@ class InsightsAndMonthAgreeTest {
         categoryRepository = categoryRepository,
         budgetRepository = budgetRepository,
         walletBalanceUseCase = walletBalanceUseCase,
-        accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers {
-                AccountBalanceDetails(firstArg(), if (firstArg<Account>() == Bank) held else BigDecimal.ZERO)
-            }
-        },
+        accountBalanceUseCase = accountBalanceUseCase,
         monthSplitUseCase = balanceSplit,
         exchangeUseCase = exchangeUseCase,
         timeProvider = FixedTime,
@@ -160,6 +195,19 @@ class InsightsAndMonthAgreeTest {
         monthSplitUseCase = mockk<MonthSplitUseCase>(relaxed = true),
         exchangeUseCase = exchangeUseCase,
         appPreferences = mockk<AppPreferences> { every { dateFormat } returns flowOf(DateDisplayFormat.Default) },
+        timeProvider = FixedTime,
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
+    private val trends = TrendsUseCase(
+        transactionRepository = transactionRepository,
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        accountBalanceUseCase = accountBalanceUseCase,
+        exchangeUseCase = exchangeUseCase,
+        consumerPricesRepository = mockk<ConsumerPricesRepository> {
+            coEvery { prices() } returns ConsumerPrices(emptyMap())
+        },
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
@@ -234,15 +282,103 @@ class InsightsAndMonthAgreeTest {
             onMonth.runway shouldBe Runway(months = 4_500.0 / 993.75, monthly = 993.75, over = 2)
         }
 
+    @Test
+    fun `each month's habits are the same in what Insights sends as on the net worth screen and on Trends`() =
+        runTest {
+            // given: from August 1st to today, November 15th
+            transactions = sinceAugust
+
+            // when: Insights' page sends the months since August, a month at a time, and Trends shows
+            // the last 6 months
+            val period = insights.period(on(day = 1, month = 8, hour = 0), null)
+            val grouping = InsightsGrouping.of(period.days)
+            val sent = insights.payload(period, grouping, startDayOfMonth = 1, baseCurrency = "EUR")
+            val onTrends = trends.trends(TrendsRange.SixMonths, startDayOfMonth = 1, baseCurrency = Eur).months
+
+            // then each month's purchases by choice, the typical one, its fixed spending and its
+            // spending by choice are Trends' month's: November's so far, to now
+            Months.forEach { (key, shown) ->
+                val trend = onTrends.single { it.period == shown }
+                sent.lookup("purchases.$key") shouldBe FigureValue.Count(trend.habits.purchases.toDouble())
+                sent.lookup("typical.$key") shouldBe trend.habits.typical?.let { FigureValue.Amount(cents(it)) }
+                sent.lookup("fixed.$key") shouldBe FigureValue.Amount(cents(trend.fixed))
+                sent.lookup("chosen.$key") shouldBe FigureValue.Amount(cents(trend.habits.spent))
+            }
+            // and a finished month's are the net worth screen's: August's and October's. September
+            // had no spending, so the screen shows it no habits; the running month's fixed spending
+            // there counts the bills still due as well, so November is set against Trends' alone.
+            listOf("2026-08" to August, "2026-10" to October).forEach { (key, shown) ->
+                val onMonth = month.detail(shown, startDayOfMonth = 1, baseCurrency = "EUR").habits!!
+                sent.lookup("purchases.$key") shouldBe FigureValue.Count(onMonth.purchases.toDouble())
+                sent.lookup("typical.$key") shouldBe onMonth.median?.let { FigureValue.Amount(cents(it)) }
+                sent.lookup("fixed.$key") shouldBe FigureValue.Amount(cents(onMonth.fixed.amount))
+                sent.lookup("chosen.$key") shouldBe FigureValue.Amount(cents(onMonth.flexible.amount))
+            }
+            month.detail(September, startDayOfMonth = 1, baseCurrency = "EUR").habits shouldBe null
+            // By choice: August's one purchase, none in September, October's 12, 80, 45.50 and 300,
+            // and November's 25, 33.30 and 9.99 so far, the one dated later today not yet
+            grouping shouldBe InsightsGrouping.Month
+            sent.bucketHabits.purchases shouldBe listOf(1, 0, 4, 3)
+            sent.bucketHabits.typical shouldBe listOf(800.0, null, 62.75, 25.0)
+            sent.bucketHabits.chosen shouldBe listOf(800.0, 0.0, 437.5, 68.29)
+            // Fixed: October's bill and November's; the loans' repayments are in spending alone, and
+            // the savings box's purchase is nowhere
+            sent.bucketHabits.fixed shouldBe listOf(0.0, 0.0, 550.0, 60.0)
+            sent.lookup("spending.2026-10") shouldBe FigureValue.Amount(550.0 + 437.5 + 200.0)
+        }
+
+    @Test
+    fun `the categories' changes over 3 months are the same in what Insights sends as on Trends`() = runTest {
+        // given: tracked from May 1st
+        transactions = sinceMay
+
+        // when: whatever period Insights' page sends, and Trends
+        val range = October.toRange(1, TestTimeConverter(), FixedTime)
+        val period = insights.period(range.from, range.to)
+        val sent = insights.payload(period, InsightsGrouping.of(period.days), startDayOfMonth = 1, baseCurrency = "EUR")
+        val onTrends = trends.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur).changes
+
+        // then August to October against May to July, a month on average
+        val shifts = sent.shifts!!
+        shifts.before.first shouldBe LocalDate.of(2026, 5, 1)
+        shifts.before.last shouldBe LocalDate.of(2026, 7, 31)
+        shifts.after.first shouldBe LocalDate.of(2026, 8, 1)
+        shifts.after.last shouldBe LocalDate.of(2026, 10, 31)
+        // the categories that changed the most first, as Trends lists them
+        shifts.items.map { it.name } shouldBe onTrends.map { it.category?.name?.value ?: "Unspecified" }
+        shifts.items.map { it.name } shouldBe listOf("Transport", "Eating out", "Groceries", "Unspecified")
+        shifts.items.zip(onTrends).forEach { (shift, shown) ->
+            shift.before shouldBe cents(shown.before)
+            shift.after shouldBe cents(shown.average)
+            shift.change shouldBe shown.change
+        }
+        // Transport from 100 a month to 50, Eating out new, Groceries from 100 to 120: the loan's
+        // money, the savings box's purchase and November's left out
+        shifts.items.map { it.before } shouldBe listOf(100.0, 0.0, 100.0, 45.0)
+        shifts.items.map { it.after } shouldBe listOf(50.0, 30.0, 120.0, 45.0)
+        shifts.items[0].change shouldBe (-0.5 plusOrMinus Tiny)
+        shifts.items[1].change shouldBe null
+        shifts.items[2].change shouldBe (0.2 plusOrMinus Tiny)
+    }
+
     private companion object {
         const val Tiny = 1e-9
         const val HalfCent = 0.005
         val Eur = AssetCode.unsafe("EUR")
+        val August = TimePeriod(month = Month.fromMonthValue(8), year = 2026)
+        val September = TimePeriod(month = Month.fromMonthValue(9), year = 2026)
         val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
 
+        // The months since August by their buckets' keys.
+        val Months = listOf("2026-08" to August, "2026-09" to September, "2026-10" to October, "2026-11" to November)
+
         val Bank = account("Bank", n = 1, inBalance = true)
         val Hidden = account("Savings box", n = 2, inBalance = false)
+
+        val Groceries = category("Groceries", n = 1)
+        val Transport = category("Transport", n = 2)
+        val EatingOut = category("Eating out", n = 3)
 
         /** November 15, 2026, noon, in UTC: October is over. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))
@@ -259,6 +395,14 @@ class InsightsAndMonthAgreeTest {
             orderNum = n.toDouble(),
         )
 
+        fun category(name: String, n: Long) = Category(
+            id = CategoryId(UUID(2L, n)),
+            name = NotBlankTrimmedString.unsafe(name),
+            color = ColorInt(0),
+            icon = null,
+            orderNum = n.toDouble(),
+        )
+
         // The [day] of 2026's [month], October unless another, at 1 PM unless another [hour], in UTC.
         fun on(day: Int, month: Int = 10, hour: Int = 13): Instant =
             LocalDateTime.of(2026, month, day, hour, 0).toInstant(ZoneOffset.UTC)
@@ -272,11 +416,12 @@ class InsightsAndMonthAgreeTest {
             month: Int = 10,
             hour: Int = 13,
             leftOut: Boolean = false,
+            category: Category? = null,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
-            category = null,
+            category = category?.id,
             time = on(day, month, hour),
             settled = true,
             metadata = Metadata.copy(

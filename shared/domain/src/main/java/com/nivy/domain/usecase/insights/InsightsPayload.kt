@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.insights
 
+import com.nivy.wallet.domain.pure.spending.ListedChanges
 import com.nivy.wallet.domain.pure.spending.Runway
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -12,6 +13,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /**
  * What Insights sends a model: a period's totals by bucket and figures over the period, then
@@ -22,12 +24,15 @@ import java.time.temporal.ChronoUnit
  * @property monthStartDay the day of the month months start on.
  * @property period the days the totals are of, [buckets] those of them gone by today.
  * @property income what came in, a total a bucket.
- * @property spending what went out, a total a bucket.
+ * @property spending what went out, a total a bucket: the fixed and chosen spending of
+ * [bucketHabits], and a loan's money.
+ * @property bucketHabits each bucket's purchases by choice and fixed spending, which go with the
+ * period's [habits].
  * @property categories each category's spending, a total a bucket, the biggest first.
  * @property accounts how many accounts there are, and how many of them the totals count.
  * @property missingRates what was left out for want of an exchange rate, when anything was.
- * @property soFar this month so far, as of today, as are the [split], [planned], [loans] and
- * [balance], whatever the period.
+ * @property soFar this month so far, as of today, as are the [shifts], [split], [planned], [loans]
+ * and [balance], whatever the period.
  */
 data class InsightsPayload(
     val today: LocalDate,
@@ -38,12 +43,14 @@ data class InsightsPayload(
     val buckets: List<InsightsBucket>,
     val income: List<Double>,
     val spending: List<Double>,
+    val bucketHabits: BucketHabits,
     val categories: List<CategorySpending>,
     val habits: Habits?,
     val budgets: Budgets?,
     val accounts: AccountCounts,
     val missingRates: MissingRates?,
     val soFar: SoFar,
+    val shifts: Shifts?,
     val split: SalarySplit?,
     val planned: Planned?,
     val loans: OpenLoans?,
@@ -64,6 +71,13 @@ data class InsightsPayload(
 
     /** Income less spending, a bucket at a time. */
     val saved: List<Double> get() = income.indices.map { cents(income[it] - spending[it]) }
+
+    /**
+     * How each category's spending changed from one bucket to the next, the last two [counted]
+     * ones: the categories that changed, the most first, at most [ListedChanges]. Null without two
+     * such buckets, or without a category that changed.
+     */
+    val changes: CategoryChanges? by lazy { categoryChanges() }
 
     // The period's figures, by id, and today's, which [toJson] sends apart, under now.
     private val periodFigures: Map<String, Figure> by lazy { PayloadFigures(this).ofPeriod() }
@@ -115,27 +129,83 @@ data class InsightsPayload(
         put("ids", Ids)
     }.toString()
 
-    // A series' value in a bucket: "spending.2026-11", the series' id and the bucket's key.
+    // A series' value in a bucket, of the series' kind: "spending.2026-11", the series' id and the
+    // bucket's key.
     private fun point(id: String): FigureValue? {
         val values = series[id.substringBeforeLast('.', missingDelimiterValue = "")] ?: return null
         val value = values.values.getOrNull(buckets.indexOfFirst { it.key == id.substringAfterLast('.') })
-        return when {
-            value == null -> null
-            values.share -> FigureValue.Share(value)
-            else -> FigureValue.Amount(value)
+            ?: return null
+        return when (values.kind) {
+            SeriesKind.Amount -> FigureValue.Amount(value)
+            SeriesKind.Share -> FigureValue.Share(value)
+            SeriesKind.Count -> FigureValue.Count(value)
         }
     }
 
+    // Each category's spending in the last two counted buckets, the categories that changed, by how
+    // much, each change a share of the change in spending, where spending changed.
+    private fun categoryChanges(): CategoryChanges? {
+        val (from, to) = buckets.indices.filter { buckets[it].counted }.takeLast(2).takeIf { it.size == 2 }
+            ?: return null
+        val spendingChange = cents(spending[to] - spending[from])
+        val items = categories
+            .map { category ->
+                val change = cents(category.values[to] - category.values[from])
+                val share = if (spendingChange == 0.0) null else change / spendingChange
+                CategoryChange(category.id, category.name, category.values[from], category.values[to], share)
+            }
+            .filter { it.now != it.was }
+            .sortedByDescending { abs(it.now - it.was) }
+            .take(ListedChanges)
+        return CategoryChanges(buckets[from], buckets[to], spending = spendingChange, items = items)
+            .takeIf { items.isNotEmpty() }
+    }
+
     private companion object {
-        const val Version = 2
+        const val Version = 3
         const val Ids = "A figure's id is its key, under figures or under now's figures. " +
-            "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11. " +
-            "A bucket's key alone is its name."
+            "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11, and it's " +
+            "of the series' kind: an amount, unless the series says share or count. " +
+            "A bucket's key alone is its name. change.N and shift.N are categories by how much their spending " +
+            "changed, change.1 and shift.1 the most."
     }
 }
 
 /** A category's spending: its [id] in the payload ("c.1"), its [name], and a total a bucket. */
 data class CategorySpending(val id: String, val name: String, val values: List<Double>)
+
+/**
+ * Each bucket's habits, as Trends counts a month's and Balance's habit tiles count them
+ * (Spending.kt): how many [purchases] were made by choice, the [typical] one, the median, null in a
+ * bucket without one, and what they came to, [chosen]; and the [fixed] spending, the bills and
+ * subscriptions planned payments paid. A bucket's spending is its fixed and chosen spending and a
+ * loan's money.
+ */
+data class BucketHabits(
+    val purchases: List<Int>,
+    val typical: List<Double?>,
+    val fixed: List<Double>,
+    val chosen: List<Double>,
+)
+
+/**
+ * How each category's spending changed from the bucket [from] to the next, [to], the categories that
+ * changed, the most first. [spending] is how much the spending changed, which each change's share is
+ * of.
+ */
+data class CategoryChanges(
+    val from: InsightsBucket,
+    val to: InsightsBucket,
+    val spending: Double,
+    val items: List<CategoryChange>,
+)
+
+/**
+ * A category's spending in the two buckets, by its [id] in the payload ("c.1"), [was] and [now],
+ * and its change as a [share] of the change in spending: below 0 or over 1 where categories moved
+ * apart, null where spending didn't change.
+ */
+data class CategoryChange(val id: String, val name: String, val was: Double, val now: Double, val share: Double?)
 
 /**
  * The period's habits, counted as Balance's habit tiles count them (Spending.kt): the purchases
@@ -216,6 +286,27 @@ data class SoFar(val first: LocalDate, val last: LocalDate, val spent: Double, v
  */
 data class SameDayLastMonth(val first: LocalDate, val day: LocalDate, val dayName: String, val spent: Double)
 
+/**
+ * The categories whose spending changed the most, as Trends counts its biggest changes: a month on
+ * average over the last 3 full months before this one, [after], against the 3 before those,
+ * [before]. Every purchase out of the accounts in the balance counts, bills and subscriptions
+ * included, not a loan's money. Only when tracking had started by the first of the 6.
+ */
+data class Shifts(val before: ShiftMonths, val after: ShiftMonths, val items: List<ShiftFigures>)
+
+/**
+ * Months that follow each other, from the [first] day of the first to the [last] of the last, and
+ * their [name] as the app writes them: "June to August", or their days where months start on
+ * another day than the 1st, "May 27 - Aug 26".
+ */
+data class ShiftMonths(val first: LocalDate, val last: LocalDate, val name: String)
+
+/**
+ * A category's spending a month on average, [before] and [after], and the [change] as a share of
+ * what it was, as Trends counts it: null when it was nothing.
+ */
+data class ShiftFigures(val name: String, val before: Double, val after: Double, val change: Double?)
+
 /** This [month]'s salary split, as Budgets splits it. */
 data class SalarySplit(
     val month: String,
@@ -257,8 +348,15 @@ data class Balance(val now: Double, val runway: Runway?) {
 /** A figure: [what] it is, in words for the model, and its [value]. */
 data class Figure(val what: String, val value: FigureValue)
 
-/** A series: [what] it is, a value a bucket, and whether they're [share]s rather than amounts. */
-data class Series(val what: String, val values: List<Double?>, val share: Boolean = false)
+/** A series: [what] it is, a value a bucket, and what [kind] of value they are. */
+data class Series(val what: String, val values: List<Double?>, val kind: SeriesKind = SeriesKind.Amount)
+
+/** What a series' values are, which its points are as figures: amounts, shares or counts. */
+enum class SeriesKind {
+    Amount,
+    Share,
+    Count,
+}
 
 /** A figure's value, as the phone writes it. */
 sealed interface FigureValue {
@@ -295,10 +393,20 @@ private fun MissingRates.toJson(): JsonObject = buildJsonObject {
     put("buckets", strings(buckets))
 }
 
+// A series as it goes: amounts are what a series is unless it says it's of shares or counts.
 private fun Series.toJson(): JsonObject = buildJsonObject {
     put("what", what)
-    if (share) put("kind", "share")
-    put("values", buildJsonArray { values.forEach { add(number(it, if (share) ShareDecimals else 2)) } })
+    when (kind) {
+        SeriesKind.Amount -> Unit
+        SeriesKind.Share -> put("kind", "share")
+        SeriesKind.Count -> put("kind", "count")
+    }
+    val decimals = when (kind) {
+        SeriesKind.Amount -> 2
+        SeriesKind.Share -> ShareDecimals
+        SeriesKind.Count -> CountDecimals
+    }
+    put("values", buildJsonArray { values.forEach { add(number(it, decimals)) } })
 }
 
 private fun Figure.toJson(): JsonObject = buildJsonObject {

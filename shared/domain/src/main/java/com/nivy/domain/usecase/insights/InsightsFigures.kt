@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.insights
 
+import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import java.util.Locale
 
@@ -12,29 +13,38 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     private val counted = payload.counted
     private val overCounted = "over the $counted finished ${if (counted == 1) unit else "${unit}s"}"
 
+    /**
+     * The series: income, spending, saved and its share of income, each bucket's habits where there
+     * are the period's, and each category's spending. Spending is every expense: the fixed and
+     * chosen spending, and a loan's money, which neither counts.
+     */
     fun series(): Map<String, Series> = buildMap {
         put(Income, Series("Income by $unit", payload.income))
-        put(Spending, Series("Spending by $unit", payload.spending))
+        val spending = "Spending by $unit: every expense, fixed + chosen + a loan's money going out"
+        put(Spending, Series(spending, payload.spending))
         put(Saved, Series("Saved by $unit: income less spending", payload.saved))
         val shares = payload.income.indices.map { share(payload.saved[it], payload.income[it]) }
-        put(SavedShare, Series("Share of income saved, by $unit", shares, share = true))
+        put(SavedShare, Series("Share of income saved, by $unit", shares, SeriesKind.Share))
+        if (payload.habits != null) bucketHabits()
         payload.categories.forEach { put(it.id, Series("${it.name}, spending by $unit", it.values)) }
     }
 
-    /** The period's figures: averages a bucket, totals, habits and budgets. */
+    /** The period's figures: averages a bucket, totals, the categories' changes, habits and budgets. */
     fun ofPeriod(): Map<String, Figure> = buildMap {
         averages()
         totals()
+        changes()
         habits()
         budgets()
     }
 
     /**
-     * Today's figures, the same whatever the period: this month so far, its salary split, what's
-     * planned to its end, loans and the balance.
+     * Today's figures, the same whatever the period: this month so far, the categories' changes over
+     * the months before it, its salary split, what's planned to its end, loans and the balance.
      */
     fun ofToday(): Map<String, Figure> = buildMap {
         soFar()
+        shifts()
         split()
         planned()
         loans()
@@ -63,6 +73,18 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         }
     }
 
+    // Each bucket's habits, as the period's count them: they go with those.
+    private fun MutableMap<String, Series>.bucketHabits() {
+        val habits = payload.bucketHabits
+        val purchases = habits.purchases.map { it.toDouble() }
+        val counted = "Purchases made by choice by $unit: how many went into chosen"
+        put(Purchases, Series(counted, purchases, SeriesKind.Count))
+        val typical = "Typical purchase made by choice by $unit: the median, null in a $unit without one"
+        put(Typical, Series(typical, habits.typical))
+        put(Fixed, Series("Fixed spending by $unit: bills and subscriptions planned payments paid", habits.fixed))
+        put(Chosen, Series("Spending by choice by $unit: purchases neither fixed nor a loan's money", habits.chosen))
+    }
+
     private fun MutableMap<String, Figure>.averages() {
         count("buckets.finished", "Finished ${unit}s, all of them in the period: the averages are over them", counted)
         val income = payload.averageOf(payload.income) ?: return
@@ -88,6 +110,28 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         payload.categories.forEach { category ->
             val total = payload.totalOf(category.values)
             amount("${category.id}.total", "${category.name}, spending over the period", total)
+        }
+    }
+
+    // Each category's spending in the last two finished buckets all in the period, those that changed,
+    // the most first, each change a share of the change in spending.
+    private fun MutableMap<String, Figure>.changes() {
+        val changes = payload.changes ?: return
+        val (from, to) = changes.from.key to changes.to.key
+        val first = "The $unit the category changes are from: $from, the one before change.to"
+        text("change.from", first, changes.from.name)
+        val last = "The $unit the category changes are to: $to, the last finished $unit all in the period"
+        text("change.to", last, changes.to.name)
+        changes.items.forEachIndexed { i, change ->
+            val id = "change.${i + 1}"
+            val category = change.id
+            val ranked = "$category, ranked ${i + 1} by how much its spending changed from $from to $to"
+            text("$id.name", ranked, change.name)
+            amount("$id.was", "$category's spending in $from, set against $to's", change.was)
+            amount("$id.now", "$category's spending in $to, set against $from's", change.now)
+            val ofChange = "$category's change from $from to $to as a share of the change in spending: below 0 " +
+                "or over 100% where other categories moved the other way; not a share of spending"
+            share("$id.share", ofChange, change.share)
         }
     }
 
@@ -156,6 +200,23 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         text("soFar.lastMonthDay", day, lastMonth.dayName)
     }
 
+    // The categories whose spending changed the most, as Trends counts its biggest changes.
+    private fun MutableMap<String, Figure>.shifts() {
+        val shifts = payload.shifts ?: return
+        val before = "${shifts.before.first} to ${shifts.before.last}"
+        val after = "${shifts.after.first} to ${shifts.after.last}"
+        shifts.items.forEachIndexed { i, shift ->
+            val id = "shift.${i + 1}"
+            val name = "Category ranked ${i + 1} by how much its spending a month changed, the $ChangeMonths full " +
+                "months from $after against the $ChangeMonths before, from $before, as the Trends screen counts it"
+            text("$id.name", name, shift.name)
+            amount("$id.before", "${shift.name}, spending a month on average from $before", shift.before)
+            amount("$id.after", "${shift.name}, spending a month on average from $after", shift.after)
+            val ofBefore = "${shift.name}, the change from $id.before to $id.after, a share of $id.before"
+            share("$id.change", ofBefore, shift.change)
+        }
+    }
+
     private fun MutableMap<String, Figure>.split() {
         val split = payload.split ?: return
         val month = "this month, ${split.month}"
@@ -213,6 +274,10 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         const val Spending = "spending"
         const val Saved = "saved"
         const val SavedShare = "savedShare"
+        const val Purchases = "purchases"
+        const val Typical = "typical"
+        const val Fixed = "fixed"
+        const val Chosen = "chosen"
     }
 }
 

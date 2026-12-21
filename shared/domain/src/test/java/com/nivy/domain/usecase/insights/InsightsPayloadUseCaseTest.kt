@@ -6,6 +6,7 @@ import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -13,10 +14,12 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
+import java.time.Instant
 
 /**
  * What a payload holds of its period, and how it goes, on [InsightsPayloadFixture]: income and
- * spending by bucket, categories, averages, habits and budgets, and the payload as it's sent.
+ * spending by bucket, categories, averages, habits over the period and by bucket, the categories'
+ * changes, budgets, and the payload as it's sent.
  */
 class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
     @Test
@@ -150,6 +153,189 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
     }
 
     @Test
+    fun `each bucket's habits count its purchases by choice and its fixed spending, its spending a loan's money too`() =
+        runTest {
+            // given: tracked from July 10th; two purchases by choice in July, a bill alone in August,
+            // nothing in September, three purchases by choice, a bill and a loan's money in October,
+            // and one purchase by choice in November so far
+            val bank = numbers.account("Bank")
+            numbers.income(bank, 3_000.0, on = at("2026-07-10"))
+            numbers.expense(bank, 20.0, on = at("2026-07-12"))
+            numbers.expense(bank, 40.0, on = at("2026-07-20"))
+            save(bank, 100.0, at("2026-08-05"), recurring = true)
+            numbers.expense(bank, 10.0, on = at("2026-10-02"))
+            save(bank, 100.0, at("2026-10-05"), recurring = true)
+            numbers.expense(bank, 50.0, on = at("2026-10-09"))
+            numbers.expense(bank, 30.0, on = at("2026-10-16"))
+            save(bank, 500.0, at("2026-10-20"), loan = true)
+            numbers.expense(bank, 25.0, on = at("2026-11-03"))
+
+            // when: July, cut at the 10th, to November, running, a total a month
+            val payload = payload(from = at("2026-07-01"), to = at("2026-11-30"))
+
+            // then
+            payload.buckets.map { it.key } shouldBe listOf("2026-07", "2026-08", "2026-09", "2026-10", "2026-11")
+            payload.bucketHabits shouldBe BucketHabits(
+                purchases = listOf(2, 0, 0, 3, 1),
+                typical = listOf(30.0, null, null, 30.0, 25.0),
+                fixed = listOf(0.0, 100.0, 0.0, 100.0, 0.0),
+                chosen = listOf(60.0, 0.0, 0.0, 90.0, 25.0),
+            )
+            // October's spending is its fixed spending, its spending by choice and the loan's money
+            payload.lookup("spending.2026-10") shouldBe FigureValue.Amount(690.0)
+            payload.lookup("fixed.2026-10") shouldBe FigureValue.Amount(100.0)
+            payload.lookup("chosen.2026-10") shouldBe FigureValue.Amount(90.0)
+            payload.lookup("purchases.2026-10") shouldBe FigureValue.Count(3.0)
+            payload.lookup("typical.2026-10") shouldBe FigureValue.Amount(30.0)
+            // A bill alone, or nothing, has no typical purchase
+            payload.lookup("typical.2026-08").shouldBeNull()
+            payload.lookup("typical.2026-09").shouldBeNull()
+            payload.lookup("purchases.2026-09") shouldBe FigureValue.Count(0.0)
+            payload.lookup("spending.2026-09") shouldBe FigureValue.Amount(0.0)
+            // The period's habits are its buckets' together
+            payload.habits?.purchases shouldBe 6
+            payload.habits?.fixed shouldBe 200.0
+            payload.habits?.chosen shouldBe 175.0
+            // A series says what kind of value it is, unless it's of amounts
+            val series = Json.parseToJsonElement(payload.toJson()).jsonObject.getValue("series").jsonObject
+            fun field(id: String, key: String) = series.getValue(id).jsonObject[key]
+            field("purchases", "kind")?.jsonPrimitive?.content shouldBe "count"
+            field("purchases", "values") shouldBe Json.parseToJsonElement("[2, 0, 0, 3, 1]")
+            field("typical", "kind").shouldBeNull()
+            field("typical", "values") shouldBe Json.parseToJsonElement("[30, null, null, 30, 25]")
+            field("savedShare", "kind")?.jsonPrimitive?.content shouldBe "share"
+            field("spending", "what")?.jsonPrimitive?.content shouldBe
+                "Spending by month: every expense, fixed + chosen + a loan's money going out"
+        }
+
+    @Test
+    fun `without the period's habits, no bucket's habits go either`() = runTest {
+        // given: nothing went out but a loan's money
+        val bank = numbers.account("Bank")
+        numbers.income(bank, 3_000.0, on = at("2026-11-01"))
+        save(bank, 500.0, at("2026-11-04"), loan = true)
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.habits.shouldBeNull()
+        payload.lookup("spending.2026-11-04") shouldBe FigureValue.Amount(500.0)
+        listOf("purchases", "typical", "fixed", "chosen").forEach { payload.series[it].shouldBeNull() }
+    }
+
+    @Test
+    fun `changes set the last finished bucket's categories against the one before, the biggest change first`() =
+        runTest {
+            // given: tracked from August 1st, a month at a time to November, running. October's spending
+            // was 200.00 more than September's: Travel, new, more than all of it, Shopping less
+            val bank = numbers.account("Bank")
+            numbers.income(bank, 3_000.0, on = at("2026-08-01"))
+            listOf(
+                Triple("Rent", 500.0, 500.0),
+                Triple("Shopping", 250.0, 100.0),
+                Triple("Groceries", 100.0, 140.0),
+                Triple("Fun", 30.0, 42.0),
+                Triple("Books", 9.0, 3.0),
+                Triple("Coffee", 10.0, 14.0),
+                Triple("Travel", 0.0, 300.0),
+            ).forEach { (name, september, october) ->
+                val category = category(name)
+                if (september > 0) numbers.expense(bank, september, on = at("2026-09-10"), category = category)
+                numbers.expense(bank, october, on = at("2026-10-10"), category = category)
+            }
+
+            // when
+            val payload = payload(from = at("2026-08-01"), to = at("2026-11-30"))
+
+            // then: by how much each changed, a fall too, at most 5, Rent the same and left out, and
+            // each a share of the 200.00, over 100% and below 0 where they moved apart
+            val changes = payload.changes!!
+            changes.from.key shouldBe "2026-09"
+            changes.to.key shouldBe "2026-10"
+            changes.spending shouldBe 200.0
+            changes.items.map { it.name to it.share } shouldBe listOf(
+                "Travel" to 1.5,
+                "Shopping" to -0.75,
+                "Groceries" to 0.2,
+                "Fun" to 0.06,
+                "Books" to -0.03,
+            )
+            payload.lookup("change.from") shouldBe FigureValue.Text("September")
+            payload.lookup("change.to") shouldBe FigureValue.Text("October")
+            payload.lookup("change.1.name") shouldBe FigureValue.Text("Travel")
+            payload.lookup("change.1.was") shouldBe FigureValue.Amount(0.0)
+            payload.lookup("change.1.now") shouldBe FigureValue.Amount(300.0)
+            payload.lookup("change.1.share") shouldBe FigureValue.Share(1.5)
+            payload.lookup("change.2.was") shouldBe FigureValue.Amount(250.0)
+            payload.lookup("change.2.now") shouldBe FigureValue.Amount(100.0)
+            payload.lookup("change.2.share") shouldBe FigureValue.Share(-0.75)
+            payload.lookup("change.6.name").shouldBeNull()
+            // Each names its category's id, and both months by their keys
+            val travel = payload.categories.single { it.name == "Travel" }.id
+            listOf("change.1.name", "change.1.share").forEach { id ->
+                val what = payload.figures.getValue(id).what
+                listOf(travel, "2026-09", "2026-10").forEach { what shouldContain it }
+            }
+            payload.figures.getValue("change.1.was").what shouldContain "$travel's spending in 2026-09"
+            payload.figures.getValue("change.1.now").what shouldContain "$travel's spending in 2026-10"
+        }
+
+    @Test
+    fun `when spending didn't change, the categories' changes have no share of it`() = runTest {
+        // given: in October, 50.00 more on groceries than in September, 30.00 less on shopping, 20.00
+        // less on fun
+        val bank = numbers.account("Bank")
+        numbers.income(bank, 3_000.0, on = at("2026-08-01"))
+        listOf(Triple("Groceries", 100.0, 150.0), Triple("Shopping", 200.0, 170.0), Triple("Fun", 60.0, 40.0))
+            .forEach { (name, september, october) ->
+                val category = category(name)
+                numbers.expense(bank, september, on = at("2026-09-10"), category = category)
+                numbers.expense(bank, october, on = at("2026-10-10"), category = category)
+            }
+
+        // when
+        val payload = payload(from = at("2026-08-01"), to = at("2026-11-30"))
+
+        // then
+        payload.changes?.spending shouldBe 0.0
+        payload.changes?.items?.map { Triple(it.name, it.now, it.share) } shouldBe listOf(
+            Triple("Groceries", 150.0, null),
+            Triple("Shopping", 170.0, null),
+            Triple("Fun", 40.0, null),
+        )
+        payload.lookup("change.1.now") shouldBe FigureValue.Amount(150.0)
+        payload.lookup("change.1.share").shouldBeNull()
+    }
+
+    @Test
+    fun `there are changes only with two finished buckets all in the period, whatever the grouping`() = runTest {
+        // given: tracked from yesterday, the 14th
+        val bank = numbers.account("Bank")
+        val groceries = category("Groceries")
+        numbers.expense(bank, 40.0, on = at("2026-11-14"), category = groceries)
+        numbers.expense(bank, 25.0, on = Instant.parse("2026-11-15T08:00:00Z"), category = groceries)
+
+        // when
+        val fromYesterday = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then: today isn't finished, so there's one finished day
+        fromYesterday.counted shouldBe 1
+        fromYesterday.changes.shouldBeNull()
+        fromYesterday.lookup("change.from").shouldBeNull()
+
+        // when: tracked from the 13th
+        numbers.expense(bank, 10.0, on = at("2026-11-13"), category = groceries)
+        val fromThe13th = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then: the 14th is set against the 13th, all of the change in spending
+        fromThe13th.lookup("change.from") shouldBe FigureValue.Text("Nov 13")
+        fromThe13th.lookup("change.to") shouldBe FigureValue.Text("Nov 14")
+        fromThe13th.lookup("change.1.name") shouldBe FigureValue.Text("Groceries")
+        fromThe13th.lookup("change.1.share") shouldBe FigureValue.Share(1.0)
+    }
+
+    @Test
     fun `budgets count over the period's months, each named by its categories, never by its own name`() = runTest {
         // given
         val bank = numbers.account("Bank")
@@ -255,7 +441,7 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
         }
 
     @Test
-    fun `version 2 sends the period's figures apart from today's, with the cut buckets' days`() =
+    fun `version 3 sends the period's figures apart from today's, with the cut buckets' days`() =
         runTest {
             // given: a salary, a payment planned, a loan, and spending since July 10th
             val bank = numbers.account("Bank")
@@ -271,7 +457,7 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
             val json = Json.parseToJsonElement(payload.toJson()).jsonObject
 
             // then
-            json.getValue("version").jsonPrimitive.content shouldBe "2"
+            json.getValue("version").jsonPrimitive.content shouldBe "3"
             json.getValue("monthStartDay").jsonPrimitive.content shouldBe "1"
             json.getValue("bucketDays") shouldBe Json.parseToJsonElement(
                 """
