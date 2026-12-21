@@ -15,8 +15,8 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
 
     /**
      * The series: income, spending, saved and its share of income, each bucket's habits where there
-     * are the period's, and each category's spending. Spending is every expense: the fixed and
-     * chosen spending, and a loan's money, which neither counts.
+     * are the period's, each category's spending, and what each budget spent. Spending is every
+     * expense: the fixed and chosen spending, and a loan's money, which neither counts.
      */
     fun series(): Map<String, Series> = buildMap {
         put(Income, Series("Income by $unit", payload.income))
@@ -27,6 +27,10 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         put(SavedShare, Series("Share of income saved, by $unit", shares, SeriesKind.Share))
         if (payload.habits != null) bucketHabits()
         payload.categories.forEach { put(it.id, Series("${it.name}, spending by $unit", it.values)) }
+        payload.budgets?.items?.forEach { budget ->
+            val spent = "${budget.name} budget, spent by $unit as the Budgets screen counts it, ${budget.of}"
+            put(budget.id, Series(spent, budget.byBucket))
+        }
     }
 
     /** The period's figures: averages a bucket, totals, the categories' changes, habits and budgets. */
@@ -40,13 +44,15 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
 
     /**
      * Today's figures, the same whatever the period: this month so far, the categories' changes over
-     * the months before it, its salary split, what's planned to its end, loans and the balance.
+     * the months before it, its salary split, what's planned to its end and the balance then, loans
+     * and the balance.
      */
     fun ofToday(): Map<String, Figure> = buildMap {
         soFar()
         shifts()
         split()
         planned()
+        ahead()
         loans()
         balance()
     }
@@ -54,8 +60,9 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     /**
      * Which accounts the figures count, in words, with how many there are, never their names: the
      * series and what's worked out from them, habits, so far, the salary split and the balance
-     * count those in the balance; budgets count every account unless set to some, as Budgets does,
-     * and planned payments and loans count every account.
+     * count those in the balance; budgets, their series too, count every account unless set to
+     * some, as Budgets does; planned payments and loans count every account; and the balance ahead
+     * counts those in the balance with what's planned of every account, as Balance does.
      */
     fun accounts(): String {
         val (inBalance, all) = payload.accounts
@@ -68,8 +75,9 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
             else ->
                 "$inBalance of the $all accounts ${if (inBalance == 1) "is" else "are"} in the balance. " +
                     "The series and their averages and totals, habits, soFar, split and balance count only the " +
-                    "accounts in the balance; budgets count every account unless set to some, and planned and " +
-                    "loans count every account."
+                    "accounts in the balance; budgets, their series too, count every account unless set to " +
+                    "some; planned and loans count every account; ahead counts the accounts in the balance " +
+                    "and what's planned of every account."
         }
     }
 
@@ -166,9 +174,11 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         }
         budgets.items.forEach { budget ->
             val name = "${budget.name} budget"
-            // As Budgets counts them: the expenses of every account, in the balance or not, or of those
-            // the budget is set to.
-            val of = if (budget.everyAccount) "of every account" else "of the accounts it's set to"
+            val of = budget.of
+            // Only today's amount is kept: a month gone by is set against it, as a budget's page does.
+            val amount = "$name's amount a month, as it's set today. The app keeps only today's amount, so " +
+                "earlier months are set against today's amount, as the Budget page does"
+            amount("${budget.id}.amount", amount, budget.amount)
             val limit = "$name for the period: its amount a month, a month partly in it its share"
             amount("${budget.id}.limit", limit, budget.limit)
             amount("${budget.id}.spent", "$name, spent over the period, $of", budget.spent)
@@ -217,6 +227,8 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         }
     }
 
+    // This month's salary split, and what's spent and left of its spending money, as the Budgets
+    // screen counts them.
     private fun MutableMap<String, Figure>.split() {
         val split = payload.split ?: return
         val month = "this month, ${split.month}"
@@ -227,6 +239,22 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         amount("split.investments", "Moved to investments $month", split.investments)
         val spendingMoney = "Spending money $month: the salary less bills, set aside and investments"
         amount("split.spendingMoney", spendingMoney, split.spendingMoney)
+        val spent = "Spent by choice $month, of the spending money, as the Budgets screen counts it: purchases " +
+            "out of the accounts in the balance that aren't bills, subscriptions or a loan's money, so far and " +
+            "charged later in the month: split.chargedLater is already in it. Not soFar.spent, which counts " +
+            "bills and subscriptions too, and nothing charged later"
+        amount("split.spent", spent, split.spent)
+        if (split.chargedLater > 0) {
+            val later = "Of split.spent, what's already spent but charged later $month, as a card charges it"
+            amount("split.chargedLater", later, split.chargedLater)
+        }
+        val left = "Spending money left $month: split.spendingMoney less split.spent, below zero when more was spent"
+        amount("split.left", left, split.left)
+        count("split.daysLeft", "Days left $month, after today", split.daysLeft)
+        split.leftADay?.let {
+            val aDay = "split.left for each of the split.daysLeft days, as the Budgets screen's Left a day"
+            amount("split.leftADay", aDay, it)
+        }
     }
 
     private fun MutableMap<String, Figure>.planned() {
@@ -240,6 +268,23 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
             count("planned.in.count", "Planned income $time", planned.inCount)
             amount("planned.in.total", "Planned income $time, in all", planned.inTotal)
         }
+    }
+
+    // The balance to the month's last day, as the Balance screen's month counts each day ahead.
+    private fun MutableMap<String, Figure>.ahead() {
+        val ahead = payload.ahead ?: return
+        val counts = "counting only the planned payments of every account due by then, those overdue this month " +
+            "too, and what's already spent but charged on a later day, as a card's purchase is: before any other " +
+            "spending to come"
+        text("ahead.until", "The month's last day, where the balance ahead ends", ahead.until)
+        val end = "Balance of the accounts in the balance on ${ahead.until}, the month's last day, as the Balance " +
+            "screen's month counts it: balance.now, $counts"
+        amount("ahead.end", end, ahead.end)
+        val lowest = ahead.lowest ?: return
+        val low = "Lowest the balance goes after today, by ${ahead.until}, below balance.now: counted as ahead.end " +
+            "is, $counts"
+        amount("ahead.lowest", low, lowest.amount)
+        text("ahead.lowestDay", "The day the balance first goes down to ahead.lowest", lowest.day)
     }
 
     private fun MutableMap<String, Figure>.loans() {
@@ -283,6 +328,11 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
 
 /** A number of months to their tenth: "4.7". */
 fun monthsText(months: Double): String = String.format(Locale.ENGLISH, "%.1f", months)
+
+// Which accounts a budget counts, as Budgets counts them: the expenses of every account, in the
+// balance or not, or of those the budget is set to.
+private val BudgetFigures.of: String
+    get() = if (everyAccount) "of every account" else "of the accounts it's set to"
 
 private fun MutableMap<String, Figure>.amount(id: String, what: String, value: Double) {
     put(id, Figure(what, FigureValue.Amount(cents(value))))

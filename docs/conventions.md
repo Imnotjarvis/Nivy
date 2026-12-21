@@ -67,17 +67,20 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
-  counts a month's, budgets by `monthsIn`, the salary split by `MonthSplitUseCase`, loans by
-  `Loan.progress`, how long the balance lasts by `runway`, and the categories that changed the most
-  over the 6 full months before this one by Trends' `categoryShifts`. What came in and went out is
-  what the net worth screen's month counts for Saved, a bucket's spending its fixed and chosen
-  spending and a loan's money, and this month so far is its pace, against the month before by the
-  same day; `InsightsAndMonthAgreeTest`, in `app`, puts the same months through Insights, the net
-  worth screen and Trends. It takes a range of days and a grouping, never a `TimePeriod`: the page
-  turns its period into days with the app's range code, as every screen does. The period's figures
-  go under `figures`, with each category's change from the second to last finished bucket to the
-  last as a share of the change in spending; this month so far, the categories' changes over the
-  months before it, the split, planned payments, loans and the balance, the same whatever the
+  counts a month's, budgets by `monthsIn`, and each one's spending a bucket at a time as Budgets
+  counts it, the salary split by `MonthSplitUseCase`, with what's spent of its spending money and
+  what's left as Budgets shows them, loans by `Loan.progress`, how long the balance lasts by
+  `runway`, the balance ahead to the month's last day as the net worth screen's month counts it,
+  with its lowest by Balance's `lowestAhead`, and the categories that changed the most over the 6
+  full months before this one by Trends' `categoryShifts`. What came in and went out is what the net
+  worth screen's month counts for Saved, a bucket's spending its fixed and chosen spending and a
+  loan's money, and this month so far is its pace, against the month before by the same day;
+  `InsightsAndMonthAgreeTest`, in `app`, puts the same months through Insights, the net worth screen
+  and Trends. It takes a range of days and a grouping, never a `TimePeriod`: the page turns its
+  period into days with the app's range code, as every screen does. The period's figures go under
+  `figures`, with each category's change from the second to last finished bucket to the last as a
+  share of the change in spending; this month so far, the categories' changes over the months before
+  it, the split, planned payments, the balance ahead, loans and the balance, the same whatever the
   period, go under `now`, with the day they're as of. A series says when its values are shares or
   counts, and a point is of its series' kind. It says how many accounts the totals count, and which
   currencies had no rate and counted as nothing (`BaseCurrencyRates.missing`).

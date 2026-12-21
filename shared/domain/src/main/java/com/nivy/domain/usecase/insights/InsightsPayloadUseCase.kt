@@ -32,6 +32,7 @@ import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.PeriodMonth
 import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.domain.pure.data.periodMonths
+import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -59,12 +60,13 @@ import javax.inject.Inject
  * Income and spending by bucket as Balance's month counts them (paid, of the accounts in the
  * balance, none left out of the statistics, in the base currency through [BaseCurrencyRates]);
  * habits by Spending.kt's rules, as Balance's habit tiles and Trends' months, over the period and
- * by bucket; budgets as Budgets counts them over a period. Then, as of today whatever the period:
- * this month so far as Balance's pace counts it; the categories that changed the most over the
- * months before it, by Trends' [categoryShifts]; its salary split from [MonthSplitUseCase]; the
- * balance from [WalletBalanceUseCase], and how long it lasts by Balance's [runway]; loans by
- * `Loan.progress`. An amount without a rate counts as nothing, and the payload says which currencies
- * have none and what of the period they left out.
+ * by bucket; budgets as Budgets counts them over a period, and by bucket. Then, as of today whatever
+ * the period: this month so far as Balance's pace counts it; the categories that changed the most
+ * over the months before it, by Trends' [categoryShifts]; its salary split from [MonthSplitUseCase],
+ * with what's spent and left of its spending money; the balance from [WalletBalanceUseCase], how long
+ * it lasts by Balance's [runway], and each day of it to the month's end as Balance's month counts it,
+ * with its [lowestAhead]; loans by `Loan.progress`. An amount without a rate counts as nothing, and
+ * the payload says which currencies have none and what of the period they left out.
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -137,13 +139,14 @@ class InsightsPayloadUseCase @Inject constructor(
             bucketHabits = bucketHabits(purchases, buckets, grouping, startDayOfMonth),
             categories = sums.categories,
             habits = habits(purchases, buckets, tracked, grouping, context),
-            budgets = context.budgets(period, wholeMonths),
+            budgets = context.budgets(period, wholeMonths, buckets, grouping),
             accounts = AccountCounts(inBalance = context.inBalance.size, all = accounts.size),
             missingRates = null,
             soFar = context.soFar(trackedFrom),
             shifts = context.shifts(trackedFrom),
             split = context.split(),
             planned = context.planned(),
+            ahead = context.ahead(now = netWorth),
             loans = context.loans(),
             balance = Balance(now = cents(netWorth), runway = runway(netWorth, context.monthlySpending())),
         )
@@ -239,13 +242,22 @@ class InsightsPayloadUseCase @Inject constructor(
     /**
      * The budgets over the [period], as Budgets counts them: the expenses of every account, each
      * budget allowing its amount for each of the period's months; over in the [wholeMonths]
-     * finished, when they spent more than its amount.
+     * finished, when they spent more than its amount. What each spent in each of the [buckets] is
+     * counted the same way. What a card charges on a day after today, which the period can reach,
+     * counts in the bucket that day falls in, the running month's or year's, as Budgets counts it;
+     * a day after today has no bucket of its own.
      */
-    private suspend fun Context.budgets(period: InsightsPeriod, wholeMonths: List<PeriodMonth>): Budgets? {
+    private suspend fun Context.budgets(
+        period: InsightsPeriod,
+        wholeMonths: List<PeriodMonth>,
+        buckets: List<InsightsBucket>,
+        grouping: InsightsGrouping,
+    ): Budgets? {
         val budgets = budgetRepository.findAll().sortedBy { it.orderNum }
         if (budgets.isEmpty() || period.days == 0L) return null
         val expenses = transactionRepository.findAllBetween(startOf(period.first), endOf(period.last))
             .filter { it.settled }
+        val inBuckets = expenses.groupBy { bucketKey(it.time.localDate(), grouping, startDayOfMonth) }
         val months = monthsIn(period.first, period.last, startDayOfMonth)
         return Budgets(
             months = wholeMonths.size,
@@ -255,11 +267,13 @@ class InsightsPayloadUseCase @Inject constructor(
                 BudgetFigures(
                     id = "budget.${i + 1}",
                     name = categoryNames(budget) ?: AllSpending,
+                    amount = cents(budget.amount.value),
                     limit = cents(budget.amount.value * months),
                     spent = cents(spent(expenses)),
                     overMonths = wholeMonths.count { month ->
                         spent(expenses.filter { it.time.localDate() in month.first..month.last }) > budget.amount.value
                     },
+                    byBucket = buckets.map { cents(spent(inBuckets[it.key].orEmpty())) },
                     everyAccount = budget.accounts.isEmpty(),
                 )
             },
@@ -271,7 +285,10 @@ class InsightsPayloadUseCase @Inject constructor(
     private fun Context.categoryNames(budget: Budget): String? =
         budget.categories.mapNotNull { categories[it]?.name?.value }.takeIf { it.isNotEmpty() }?.let(::inWords)
 
-    /** This month's salary split, as Budgets splits it; none without a salary. */
+    /**
+     * This month's salary split, as Budgets splits it, and what's spent and left of its spending
+     * money, as the Budgets tab and the Balance screen's month count them; none without a salary.
+     */
     private suspend fun Context.split(): SalarySplit? {
         val month = thisMonth()
         val range = ClosedTimeRange(startOf(month.monthFirst), endOf(month.monthLast))
@@ -291,6 +308,11 @@ class InsightsPayloadUseCase @Inject constructor(
             setAside = cents(split.setAside),
             investments = cents(split.investments.total),
             spendingMoney = cents(split.free),
+            spent = cents(split.spent),
+            chargedLater = cents(split.chargedLater),
+            left = cents(split.left),
+            daysLeft = split.daysLeft,
+            leftADay = split.leftADay?.let(::cents),
         )
     }
 
@@ -313,6 +335,44 @@ class InsightsPayloadUseCase @Inject constructor(
             null
         } else {
             Planned(names.day(until), out.size, cents(out.sum()), coming.size, cents(coming.sum()))
+        }
+    }
+
+    /**
+     * The balance from today to this month's last day, as the Balance screen's month counts it:
+     * today's is the wallet [now], and each day after it the one [balancesAhead] has. The lowest of
+     * the days after today, by Balance's [lowestAhead]. None on the month's last day, or when no day
+     * ahead differs from today.
+     */
+    private suspend fun Context.ahead(now: Double): BalanceAhead? {
+        val month = thisMonth()
+        val days = generateSequence(today) { it.plusDays(1) }.takeWhile { !it.isAfter(month.monthLast) }.toList()
+        val balances = listOf(now) + balancesAhead(days.drop(1), month)
+        // On the month's last day nothing's ahead of today, so nothing differs from it.
+        if (balances.all { cents(it) == cents(now) }) return null
+        val lowest = lowestAhead(days, balances, actualDays = 1)
+        return BalanceAhead(
+            until = names.day(month.monthLast),
+            end = cents(balances.last()),
+            lowest = lowest?.let { LowestBalance(cents(it.amount), names.day(it.day)) },
+        )
+    }
+
+    /**
+     * Each of the [days] ahead's balance at its end, as the Balance screen's month counts a day
+     * ahead: the wallet then, which holds what's paid but charged on a later day, with every planned
+     * payment still due from the [month]'s first day to then, those overdue too, income up and
+     * expenses down.
+     */
+    private suspend fun Context.balancesAhead(days: List<LocalDate>, month: PeriodMonth): List<Double> {
+        if (days.isEmpty()) return emptyList()
+        val due = transactionRepository.findAllDueToBetween(startOf(month.monthFirst), endOf(month.monthLast))
+            .filter { !it.settled }
+            .map { it.time to rates.signed(it) }
+        return days.map { day ->
+            val end = endOf(day)
+            walletBalanceUseCase.balance(baseCurrency, ClosedTimeRange.to(end)).toDouble() +
+                due.filter { (time, _) -> !time.isAfter(end) }.sumOf { (_, amount) -> amount }
         }
     }
 

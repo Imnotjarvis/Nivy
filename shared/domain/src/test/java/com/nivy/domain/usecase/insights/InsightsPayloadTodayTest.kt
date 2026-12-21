@@ -13,14 +13,15 @@ import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
 
 /**
  * What a payload holds as of today, whatever its period, on [InsightsPayloadFixture]: the salary
- * split, planned payments, loans, the balance and how long it lasts, this month so far, and the
- * categories' changes over the months before it.
+ * split, with what's spent and left of its spending money, planned payments, loans, the balance and
+ * how long it lasts, this month so far, and the categories' changes over the months before it.
  */
 class InsightsPayloadTodayTest : InsightsPayloadFixture() {
     @Test
@@ -37,6 +38,108 @@ class InsightsPayloadTodayTest : InsightsPayloadFixture() {
         split?.month shouldBe "November"
         split?.salary shouldBe 3_000.0
         split?.spendingMoney shouldBe 3_000.0
+    }
+
+    @Test
+    fun `what's spent of the spending money counts the purchases by choice, those charged later too`() = runTest {
+        // given: a salary of 3,000.00, and 700.00 of bills, one paid and one still due
+        val bank = numbers.account("Bank")
+        val hidden = numbers.account("Hidden", included = false)
+        salary = 3_000.0
+        numbers.income(bank, 3_000.0, on = at("2026-11-01"))
+        save(bank, 500.0, at("2026-11-02"), recurring = true)
+        numbers.planned(bank, TransactionType.EXPENSE, 200.0, due = at("2026-11-20"))
+        // Purchases by choice: two so far, and a card's charged on the 25th
+        numbers.expense(bank, 100.0, on = at("2026-11-03"))
+        numbers.expense(bank, 50.0, on = at("2026-11-10"))
+        numbers.expense(bank, 150.0, on = at("2026-11-25"))
+        // A loan's money, a purchase out of the balance and one left out of the statistics don't count
+        save(bank, 300.0, at("2026-11-04"), loan = true)
+        numbers.expense(hidden, 70.0, on = at("2026-11-05"))
+        numbers.expense(bank, 1_000.0, on = at("2026-11-06"), leftOut = true)
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then: of the 2,300.00 of spending money, 300.00 spent, 150.00 of it charged later; what's
+        // left, for each of the 15 days after today, the 15th
+        val split = payload.split!!
+        split.spendingMoney shouldBe 2_300.0
+        split.spent shouldBe 300.0
+        split.chargedLater shouldBe 150.0
+        split.left shouldBe 2_000.0
+        split.daysLeft shouldBe 15
+        split.leftADay shouldBe 133.33
+        payload.lookup("split.spent") shouldBe FigureValue.Amount(300.0)
+        payload.lookup("split.chargedLater") shouldBe FigureValue.Amount(150.0)
+        payload.lookup("split.left") shouldBe FigureValue.Amount(2_000.0)
+        payload.lookup("split.daysLeft") shouldBe FigureValue.Count(15.0)
+        payload.lookup("split.leftADay") shouldBe FigureValue.Amount(133.33)
+        // Not this month so far, which counts the bill and not the card's purchase: 500, 100 and 50
+        payload.lookup("soFar.spent") shouldBe FigureValue.Amount(650.0)
+        payload.figures.getValue("split.spent").what shouldContain "split.chargedLater is already in it"
+        payload.figures.getValue("split.spent").what shouldContain "Not soFar.spent"
+    }
+
+    @Test
+    fun `spent beyond the spending money, what's left is below zero, and so is what's left a day`() = runTest {
+        // given: 1,000.00 of spending money, and 1,300.00 spent by choice
+        val bank = numbers.account("Bank")
+        salary = 1_000.0
+        numbers.income(bank, 2_000.0, on = at("2026-11-01"))
+        numbers.expense(bank, 1_300.0, on = at("2026-11-08"))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then: 300.00 over, 20.00 a day for the 15 days left, with nothing charged later
+        payload.split?.left shouldBe -300.0
+        payload.split?.leftADay shouldBe -20.0
+        payload.lookup("split.left") shouldBe FigureValue.Amount(-300.0)
+        payload.lookup("split.leftADay") shouldBe FigureValue.Amount(-20.0)
+        payload.lookup("split.chargedLater").shouldBeNull()
+        // and it goes with its minus
+        val now = Json.parseToJsonElement(payload.toJson()).jsonObject.getValue("now").jsonObject
+        val left = now.getValue("figures").jsonObject.getValue("split.left").jsonObject
+        left.getValue("amount").jsonPrimitive.content shouldBe "-300"
+    }
+
+    @Test
+    fun `on the month's last day no day is left, and nothing goes a day`() = runTest {
+        // given
+        val bank = numbers.account("Bank")
+        salary = 2_000.0
+        numbers.income(bank, 2_000.0, on = at("2026-11-01"))
+        numbers.expense(bank, 500.0, on = at("2026-11-12"))
+        val november30 = useCase(FixedTimeProvider(LocalDateTime.of(2026, 11, 30, 12, 0)))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"), useCase = november30)
+
+        // then
+        payload.split?.left shouldBe 1_500.0
+        payload.split?.daysLeft shouldBe 0
+        payload.split?.leftADay.shouldBeNull()
+        payload.lookup("split.daysLeft") shouldBe FigureValue.Count(0.0)
+        payload.lookup("split.leftADay").shouldBeNull()
+    }
+
+    @Test
+    fun `without a salary, nothing goes of the spending money`() = runTest {
+        // given: purchases, but no salary set
+        val bank = numbers.account("Bank")
+        numbers.income(bank, 2_000.0, on = at("2026-11-01"))
+        numbers.expense(bank, 80.0, on = at("2026-11-03"))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.split.shouldBeNull()
+        listOf("split.spent", "split.chargedLater", "split.left", "split.daysLeft", "split.leftADay").forEach {
+            payload.lookup(it).shouldBeNull()
+        }
+        payload.lookup("soFar.spent") shouldBe FigureValue.Amount(80.0)
     }
 
     @Test

@@ -12,7 +12,6 @@ import com.nivy.balance.detail.Unusual
 import com.nivy.balance.detail.Upcoming
 import com.nivy.balance.detail.freeToSpend
 import com.nivy.balance.detail.habits
-import com.nivy.balance.detail.lowestAhead
 import com.nivy.balance.detail.monthOutlook
 import com.nivy.balance.detail.unusual
 import com.nivy.base.model.TransactionType
@@ -51,6 +50,7 @@ import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
+import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.chosen

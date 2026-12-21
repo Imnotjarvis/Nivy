@@ -29,10 +29,11 @@ import kotlin.math.abs
  * @property bucketHabits each bucket's purchases by choice and fixed spending, which go with the
  * period's [habits].
  * @property categories each category's spending, a total a bucket, the biggest first.
+ * @property budgets the budgets over the period, each with what it spent in each bucket.
  * @property accounts how many accounts there are, and how many of them the totals count.
  * @property missingRates what was left out for want of an exchange rate, when anything was.
- * @property soFar this month so far, as of today, as are the [shifts], [split], [planned], [loans]
- * and [balance], whatever the period.
+ * @property soFar this month so far, as of today, as are the [shifts], [split], [planned], [ahead],
+ * [loans] and [balance], whatever the period.
  */
 data class InsightsPayload(
     val today: LocalDate,
@@ -53,6 +54,7 @@ data class InsightsPayload(
     val shifts: Shifts?,
     val split: SalarySplit?,
     val planned: Planned?,
+    val ahead: BalanceAhead?,
     val loans: OpenLoans?,
     val balance: Balance,
 ) {
@@ -162,12 +164,13 @@ data class InsightsPayload(
     }
 
     private companion object {
-        const val Version = 3
+        const val Version = 4
         const val Ids = "A figure's id is its key, under figures or under now's figures. " +
-            "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11, and it's " +
-            "of the series' kind: an amount, unless the series says share or count. " +
+            "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11 or " +
+            "budget.1.2026-11, and it's of the series' kind: an amount, unless the series says share or count. " +
             "A bucket's key alone is its name. change.N and shift.N are categories by how much their spending " +
-            "changed, change.1 and shift.1 the most."
+            "changed, change.1 and shift.1 the most. budget.N is a budget's series, what it spent in each " +
+            "bucket, and budget.N.amount, budget.N.limit and the others its figures."
     }
 }
 
@@ -239,16 +242,19 @@ data class Budgets(val months: Int, val items: List<BudgetFigures>)
 
 /**
  * A budget over the period: its [id] in the payload ("budget.1"), its [name], its categories'
- * names, the [limit] it allows for the period's months, what was [spent], and in how many of the
- * finished months it went over. It counts the expenses of [everyAccount], as Budgets does, or of
- * the accounts it's set to.
+ * names, its [amount] a month as it's set today, the [limit] it allows for the period's months, what
+ * was [spent], and in how many of the finished months it went over; and what it spent in each
+ * bucket, [byBucket], counted as [spent] is. It counts the expenses of [everyAccount], as Budgets
+ * does, or of the accounts it's set to.
  */
 data class BudgetFigures(
     val id: String,
     val name: String,
+    val amount: Double,
     val limit: Double,
     val spent: Double,
     val overMonths: Int,
+    val byBucket: List<Double>,
     val everyAccount: Boolean = true,
 ) {
     /** What's left of the limit; below zero when it went over. */
@@ -307,7 +313,18 @@ data class ShiftMonths(val first: LocalDate, val last: LocalDate, val name: Stri
  */
 data class ShiftFigures(val name: String, val before: Double, val after: Double, val change: Double?)
 
-/** This [month]'s salary split, as Budgets splits it. */
+/**
+ * This [month]'s salary split, as Budgets splits it, and what's been spent of its [spendingMoney],
+ * as the Budgets tab and the Balance screen's month count it.
+ *
+ * @property spent what was spent by choice: the purchases out of the accounts in the balance that
+ * aren't bills, subscriptions or a loan's money, so far and charged later in the month.
+ * @property chargedLater of [spent], what's already spent but charged later in the month, as a card
+ * charges it.
+ * @property left the [spendingMoney] less what was [spent]: below zero when more was spent.
+ * @property daysLeft the month's days after today.
+ * @property leftADay what's [left] for each of the [daysLeft]; null on the month's last day.
+ */
 data class SalarySplit(
     val month: String,
     val salary: Double,
@@ -315,6 +332,11 @@ data class SalarySplit(
     val setAside: Double,
     val investments: Double,
     val spendingMoney: Double,
+    val spent: Double,
+    val chargedLater: Double,
+    val left: Double,
+    val daysLeft: Int,
+    val leftADay: Double?,
 ) {
     /** What's set aside, as a share of the salary. */
     val setAsideShare: Double get() = share(setAside, salary) ?: 0.0
@@ -325,6 +347,18 @@ data class SalarySplit(
  * by then: the payments out and in, each how many and their total.
  */
 data class Planned(val until: String, val outCount: Int, val outTotal: Double, val inCount: Int, val inTotal: Double)
+
+/**
+ * The balance of the accounts in it from today to the month's last day, [until], written, as the
+ * Balance screen's month counts each day ahead: the balance at the day's end, which holds what's
+ * already paid but charged on a later day, with the planned payments of every account due by then,
+ * those overdue this month too. Nothing else that's still to be spent counts. [end] is the balance
+ * on the month's last day, and [lowest] the lowest it goes after today, when that's below today's.
+ */
+data class BalanceAhead(val until: String, val end: Double, val lowest: LowestBalance?)
+
+/** The lowest the balance goes ahead: its [amount], and the [day] it's at it first, written. */
+data class LowestBalance(val amount: Double, val day: String)
 
 /** What's left of the open loans, borrowed ([owe]) and lent ([owed]), each with how many. */
 data class OpenLoans(val owe: Double, val oweCount: Int, val owed: Double, val owedCount: Int)
