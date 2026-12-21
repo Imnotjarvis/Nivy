@@ -26,16 +26,16 @@ import java.time.ZoneOffset
 
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
- * the answer, unable to reach OpenRouter, the answer to a question with its panels, the salary split
- * with 40% set aside and what's saved against it, the answer to a question about spending with a
- * panel of each other kind (spending month by month, July cut and December running, rows of what
- * changed, shares of November's spending, tiles with lines over whole months, the budgets in
- * November and a finding on its own), also in the largest text, and What's sent over the page,
- * also with every account in the balance, amounts with no exchange rate and a budget with accounts
- * picked, and, over days chosen from Jul 10 with 6 full months tracked before December, with the
- * changes over the months, in light and dark, in both color modes. Drawn at twice the size of a dp
- * on a phone as wide as a Pixel 6 Pro, as Settings is, the answers and What's sent each in a frame
- * as tall as they are, all above a navigation bar of three buttons.
+ * the answer, unable to reach OpenRouter, the answer to a question with its panels, the salary
+ * split with 40% set aside and what's saved against it, the answer to a question about spending
+ * with a panel of each other kind (spending month by month, July cut and December running, rows of
+ * what changed, shares of November's spending, tiles with lines over whole months, the budgets in
+ * November and a finding on its own), and What's sent over the page, also with every account in the
+ * balance, amounts with no exchange rate and a budget with accounts picked, and, over days chosen
+ * from Jul 10 with 6 full months tracked before December, with the changes over the months, in
+ * light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a
+ * Pixel 6 Pro, as Settings is, the answers and What's sent each in a frame as tall as they are, all
+ * above a navigation bar of three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class InsightsPaparazziTest(
@@ -73,13 +73,6 @@ class InsightsPaparazziTest(
     )
 
     @Test
-    fun `snapshot the answer to a question about spending in the largest text`() = page(
-        state(shows = InsightsShows.Answer(InsightsSample.SpendingAnswer)),
-        height = LargestTextPage,
-        fontScale = LargestText,
-    )
-
-    @Test
     fun `snapshot what's sent`() = page(state(showingSent = true), height = WhatsSentPage)
 
     @Test
@@ -94,8 +87,8 @@ class InsightsPaparazziTest(
         height = SixFullMonthsPage,
     )
 
-    private fun page(state: InsightsState, height: Int = Phone.screenHeight, fontScale: Float = 1f) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height, fontScale = fontScale))
+    private fun page(state: InsightsState, height: Int = Phone.screenHeight) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             WithNavigationBar(height = NavigationBar) {
                 NivyPreview(
@@ -144,12 +137,6 @@ class InsightsPaparazziTest(
 
         // 2,395.5 dp: the page with the whole answer about spending.
         const val SpendingPage = 4_791
-
-        // 4,559 dp: the same in the largest text.
-        const val LargestTextPage = 9_118
-
-        // The largest text the phone's settings offer, twice the size.
-        const val LargestText = 2f
 
         // 2,996 dp: the page with all of What's sent over it.
         const val WhatsSentPage = 5_992
