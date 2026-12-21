@@ -1,0 +1,66 @@
+package com.nivy.insights.answer
+
+import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedValue
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+
+// Panels as a model writes them, for the panel reader's tests, and the values they're kept as.
+
+/** A panel as a model writes it: every field there, whatever its kind, those not given empty. */
+internal fun panel(
+    kind: String,
+    title: String = "",
+    finding: String = "",
+    notes: List<String> = emptyList(),
+    series: List<String> = emptyList(),
+    items: List<JsonObject> = emptyList(),
+    highlight: String = "",
+    against: String = "",
+    month: String = "",
+    rate: Double? = null,
+    change: String = "",
+): JsonObject = buildJsonObject {
+    put("kind", kind)
+    put("title", title)
+    put("finding", finding)
+    putJsonArray("notes") { notes.forEach { add(it) } }
+    putJsonArray("series") { series.forEach { add(it) } }
+    put("items", JsonArray(items))
+    put("highlight", highlight)
+    put("against", against)
+    put("month", month)
+    put("rate", rate)
+    put("change", change)
+}
+
+/** A panel's figure as a model writes it. */
+internal fun item(label: String, value: String, note: String = ""): JsonObject = buildJsonObject {
+    put("label", label)
+    put("value", value)
+    put("note", note)
+}
+
+/** An answer as a model writes it: a fact, then its [panels]. */
+internal fun answerWith(vararg panels: JsonObject): String = buildJsonObject {
+    put("facts", JsonArray(listOf(Fact)))
+    put("panels", JsonArray(panels.toList()))
+}.toString()
+
+/** An amount in euros, [written] with its code after it. */
+internal fun eur(value: Double, written: String) = SavedValue(value, SavedMeasure.Amount, "$written\u00A0EUR")
+
+/** A share, as a fraction, and as it's [written]. */
+internal fun share(value: Double, written: String) = SavedValue(value, SavedMeasure.Share, written)
+
+/** A count, and as it's [written]. */
+internal fun count(value: Double, written: String) = SavedValue(value, SavedMeasure.Count, written)
+
+private val Fact = buildJsonObject {
+    put("text", "Rent was {c.1.avg} a month")
+    putJsonArray("notes") {}
+}

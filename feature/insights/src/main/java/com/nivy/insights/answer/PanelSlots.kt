@@ -1,0 +1,195 @@
+package com.nivy.insights.answer
+
+import com.nivy.data.insights.PanelSlot
+import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedSeries
+import com.nivy.data.insights.SavedValue
+import com.nivy.domain.usecase.insights.InsightsPayload
+import com.nivy.domain.usecase.insights.SeriesKind
+import com.nivy.wallet.domain.pure.data.monthOf
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import java.time.YearMonth
+
+/** Most panels an answer shows. */
+internal const val MaxPanels = 10
+
+/**
+ * A panel as the model wrote it, its placeholders not written yet: each field as it came, a string
+ * or a list missing from it empty, and no [rate] where it's missing or null.
+ */
+internal data class RawPanel(
+    val kind: String,
+    val title: String,
+    val finding: String,
+    val notes: List<String>,
+    val series: List<String>,
+    val items: List<RawItem>,
+    val highlight: String,
+    val against: String,
+    val month: String,
+    val rate: Double?,
+    val change: String,
+) {
+    /** Whether it fills [slot]: a list with something in it, a string with more than spaces, a rate. */
+    fun fills(slot: PanelSlot): Boolean = when (slot) {
+        PanelSlot.Series -> series.isNotEmpty()
+        PanelSlot.Items -> items.isNotEmpty()
+        PanelSlot.Highlight -> highlight.isNotBlank()
+        PanelSlot.Against -> against.isNotBlank()
+        PanelSlot.Month -> month.isNotBlank()
+        PanelSlot.Rate -> rate != null
+        PanelSlot.Change -> change.isNotBlank()
+    }
+}
+
+/** A figure of a panel as the model wrote it: its [label], its [value], a placeholder, and its [note]. */
+internal data class RawItem(val label: String, val value: String, val note: String)
+
+/**
+ * The panels of [content], the model's answer, as it wrote them: the first [MaxPanels] of its list
+ * of panels, whatever they hold; the rest are left out. None when it isn't JSON with a list of
+ * panels.
+ */
+internal fun panelsIn(content: String): List<JsonElement> {
+    val json = try {
+        Json.parseToJsonElement(content.withoutFence())
+    } catch (_: SerializationException) {
+        return emptyList()
+    }
+    val panels = (json as? JsonObject)?.get("panels") as? JsonArray
+    return panels.orEmpty().take(MaxPanels)
+}
+
+/**
+ * The panel this is, as the model wrote it: its fields, each of its JSON type, a string, a list of
+ * strings, the items' objects of strings, and a number or null for the rate. A field missing reads as
+ * empty, and one this doesn't know is ignored. [leftOut] when it isn't an object, or a field of it
+ * is of another type.
+ */
+internal fun JsonElement.rawPanel(): RawPanel {
+    val fields = this as? JsonObject ?: leftOut()
+    return RawPanel(
+        kind = fields.text("kind"),
+        title = fields.text("title"),
+        finding = fields.text("finding"),
+        notes = fields.list("notes").map { it.text() },
+        series = fields.list("series").map { it.text() },
+        items = fields.list("items").map { it.rawItem() },
+        highlight = fields.text("highlight"),
+        against = fields.text("against"),
+        month = fields.text("month"),
+        rate = fields.number("rate"),
+        change = fields.text("change"),
+    )
+}
+
+/**
+ * A panel's slots, read against the [payload] that was sent with the [question], never another:
+ * words held to the facts' rules, values worked out and written as a fact's are, and series,
+ * buckets, months and rates as the payload and the question hold them. Each is null when it doesn't
+ * pass.
+ */
+internal class PanelSlots(private val payload: InsightsPayload, question: String?) {
+    private val typed = numbersIn(question.orEmpty())
+    private val writer = PlaceholderWriter(payload, typed)
+    private val numbers = FormulaNumbers(typed)
+
+    /**
+     * [text], a title, a finding, a note or a label, as the page shows it, by [line]'s rules, when
+     * it's [MaxChars] long at most as written; null when it isn't, doesn't pass, or nothing's left.
+     */
+    fun words(text: String): String? = text.takeIf { it.length <= MaxChars }?.let { line(it, writer, typed) }
+
+    /**
+     * The value [text] stands for, when it's [MaxChars] long at most as written, as a fact is, and
+     * one placeholder with nothing but spaces around it that works out to an amount, a share or a
+     * count, as [PlaceholderWriter] works it out; null otherwise, as for words, a bucket's name or two
+     * placeholders.
+     */
+    fun value(text: String): SavedValue? =
+        text.takeIf { it.length <= MaxChars }?.let(::placeholderIn)?.let(writer::valueOf)
+
+    /** What a What if kind adds a month, [text]: one [value] that's an amount; null otherwise. */
+    fun change(text: String): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
+
+    /**
+     * The trend of a tile whose [value] is a plain {id}: the values of the series it's of, the one
+     * named by the id less its last part ("spending" for {spending.avg} and {spending.2026-11}, "c.2"
+     * for {c.2.total}). Null for a formula, or an id under no series.
+     */
+    fun trend(value: String): List<Double?>? = placeholderIn(value)?.trim()
+        ?.takeUnless { writer.isFormula(it) }
+        ?.let { id -> payload.series[id.substringBeforeLast('.', missingDelimiterValue = "")]?.values }
+
+    /**
+     * The series [id] names, as the payload has it: its values, what they measure, and its name, a
+     * category's or a budget's, or its own id for the others ("spending"). Null when the payload has
+     * no such series.
+     */
+    fun series(id: String): SavedSeries? = payload.series[id]?.let { series ->
+        SavedSeries(name = nameOf(id), measure = series.kind.measure, values = series.values)
+    }
+
+    /** The index of the bucket [key] is the key of; null when the payload has no such bucket. */
+    fun bucket(key: String): Int? = payload.buckets.indexOfFirst { it.key == key }.takeIf { it >= 0 }
+
+    /**
+     * [text] as a month, YYYY-MM, when it's a real one and not after today's, as months start on the
+     * payload's day; null otherwise.
+     */
+    fun month(text: String): String? = text.takeIf { MonthPattern.matches(it) }
+        ?.takeUnless { YearMonth.parse(it).isAfter(monthOf(payload.today, payload.monthStartDay)) }
+
+    /**
+     * [rate], a share as a fraction, when it's above 0 and 1 at most, and one the question holds, as
+     * typed or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
+     */
+    fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && numbers.measureOf(it) == Measure.Typed }
+
+    // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it.
+    private fun placeholderIn(text: String): String? =
+        (pieces(text)?.filterNot { it is Piece.Words && it.text.isBlank() }?.singleOrNull() as? Piece.Placeholder)
+            ?.inside
+
+    // A series' name: its category's or its budget's, as the payload has them, or its own id.
+    private fun nameOf(id: String): String = payload.categories.firstOrNull { it.id == id }?.name
+        ?: payload.budgets?.items?.firstOrNull { it.id == id }?.name
+        ?: id
+}
+
+private val SeriesKind.measure: SavedMeasure
+    get() = when (this) {
+        SeriesKind.Amount -> SavedMeasure.Amount
+        SeriesKind.Share -> SavedMeasure.Share
+        SeriesKind.Count -> SavedMeasure.Count
+    }
+
+private fun JsonObject.text(name: String): String = get(name)?.text().orEmpty()
+
+private fun JsonObject.list(name: String): List<JsonElement> = when (val field = get(name)) {
+    null -> emptyList()
+    is JsonArray -> field
+    else -> leftOut()
+}
+
+private fun JsonObject.number(name: String): Double? = when (val field = get(name)) {
+    null, JsonNull -> null
+    is JsonPrimitive -> field.takeUnless { it.isString }?.doubleOrNull ?: leftOut()
+    else -> leftOut()
+}
+
+private fun JsonElement.text(): String = (this as? JsonPrimitive)?.takeIf { it.isString }?.content ?: leftOut()
+
+private fun JsonElement.rawItem(): RawItem {
+    val fields = this as? JsonObject ?: leftOut()
+    return RawItem(label = fields.text("label"), value = fields.text("value"), note = fields.text("note"))
+}
+
+private val MonthPattern = Regex("""\d{4}-(0[1-9]|1[0-2])""")

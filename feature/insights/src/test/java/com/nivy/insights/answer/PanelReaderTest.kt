@@ -1,0 +1,450 @@
+package com.nivy.insights.answer
+
+import com.nivy.data.insights.PanelKind
+import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedBucket
+import com.nivy.data.insights.SavedBudget
+import com.nivy.data.insights.SavedFact
+import com.nivy.data.insights.SavedItem
+import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedPanel
+import com.nivy.data.insights.SavedSeries
+import com.nivy.data.insights.SavedSplit
+import com.nivy.data.insights.SavedSplitParts
+import com.nivy.domain.usecase.insights.CategorySpending
+import com.nivy.insights.InsightsSample
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import org.junit.Before
+import org.junit.Test
+import java.util.Locale
+
+/**
+ * The panels the reader keeps, over [InsightsSample]'s payload: each figure checked against one
+ * worked out by hand from the sample.
+ */
+class PanelReaderTest {
+    private val payload = InsightsSample.Payload
+
+    // Saved answers as the settings keep them.
+    private val format = Json { ignoreUnknownKeys = true }
+
+    @Before
+    fun setUp() {
+        // Amounts and shares as the app writes them in English.
+        Locale.setDefault(Locale.US)
+    }
+
+    private fun read(vararg panels: JsonObject, question: String? = null): List<SavedPanel> =
+        readPanels(answerWith(*panels), payload, question, PanelKind.InSharedComponents)
+
+    @Test
+    fun `a finding is its words alone, and may go without a title`() {
+        read(
+            panel(
+                "finding",
+                finding = "Spending was highest in {2026-11}, at {spending.2026-11}",
+                notes = listOf("{spending.avg} a month on average"),
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "finding",
+                title = "",
+                finding = "Spending was highest in November, at 2,042.66\u00A0EUR",
+                notes = listOf("1,826.78\u00A0EUR a month on average"),
+            ),
+        )
+    }
+
+    @Test
+    fun `tiles are figures, a plain id's with the trend of its series, a formula's without one`() {
+        read(
+            panel(
+                "tiles",
+                title = "Over the period",
+                finding = "You spent {spending.avg} a month on average",
+                items = listOf(
+                    item("Spending", "{spending.avg}", "A month on average"),
+                    item("Groceries", "{c.2.total}"),
+                    item("Purchases", "{habits.purchases}", "By choice"),
+                    item("Set aside", "{calc:split.salary*0.4}", "At 40%"),
+                ),
+            ),
+            question = InsightsSample.Question,
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "tiles",
+                title = "Over the period",
+                finding = "You spent 1,826.78\u00A0EUR a month on average",
+                notes = emptyList(),
+                items = listOf(
+                    SavedItem(
+                        "Spending",
+                        eur(1_826.78, "1,826.78"),
+                        "A month on average",
+                        trend = listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
+                    ),
+                    SavedItem(
+                        "Groceries",
+                        eur(1_686.7, "1,686.70"),
+                        "",
+                        trend = listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
+                    ),
+                    // No series is under habits, nor under a formula.
+                    SavedItem("Purchases", count(301.0, "301"), "By choice"),
+                    SavedItem("Set aside", eur(960.0, "960.00"), "At 40%"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `a tile's trend is the series its id is under, the id less its last part`() {
+        // when
+        val tiles = read(
+            panel(
+                "tiles",
+                title = "November",
+                finding = "Spending came to {spending.2026-11}",
+                items = listOf(
+                    item("Spending", "{spending.2026-11}"),
+                    item("Groceries budget", "{budget.1.spent}"),
+                    item("Purchases", "{purchases.2026-11}"),
+                    item("Set aside", "{split.setAsideShare}"),
+                ),
+            ),
+        ).single()
+
+        // then
+        tiles.items.map { it.value to it.trend } shouldBe listOf(
+            eur(2_042.66, "2,042.66") to listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
+            eur(1_686.7, "1,686.70") to listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
+            count(62.0, "62") to listOf(30.0, 68.0, 58.0, 59.0, 62.0, 24.0),
+            share(0.1, "10.0%") to null,
+        )
+    }
+
+    @Test
+    fun `bars over a series keep the buckets, the series by its name, and the bucket picked out`() {
+        read(
+            panel(
+                "bars",
+                title = "Shopping by month",
+                finding = "Shopping was highest in {2026-11}, at {c.3.2026-11}",
+                series = listOf("c.3"),
+                highlight = "2026-11",
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "bars",
+                title = "Shopping by month",
+                finding = "Shopping was highest in November, at 425.00\u00A0EUR",
+                notes = emptyList(),
+                buckets = listOf(
+                    SavedBucket("2026-07", "July"),
+                    SavedBucket("2026-08", "August"),
+                    SavedBucket("2026-09", "September"),
+                    SavedBucket("2026-10", "October"),
+                    SavedBucket("2026-11", "November"),
+                    SavedBucket("2026-12", "December"),
+                ),
+                series = listOf(
+                    SavedSeries("Shopping", SavedMeasure.Amount, listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
+                ),
+                highlight = 4,
+            ),
+        )
+    }
+
+    @Test
+    fun `bars of figures pick one out by its value as written`() {
+        read(
+            panel(
+                "bars",
+                title = "November by category",
+                finding = "Rent was the most in {2026-11}",
+                items = listOf(
+                    item("Rent", "{c.1.2026-11}"),
+                    item("Groceries", "{c.2.2026-11}"),
+                    item("Shopping", "{c.3.2026-11}"),
+                ),
+                highlight = " {c.3.2026-11} ",
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "bars",
+                title = "November by category",
+                finding = "Rent was the most in November",
+                notes = emptyList(),
+                items = listOf(
+                    SavedItem("Rent", eur(750.0, "750.00"), ""),
+                    SavedItem("Groceries", eur(332.5, "332.50"), ""),
+                    SavedItem("Shopping", eur(425.0, "425.00"), ""),
+                ),
+                highlight = 2,
+            ),
+        )
+    }
+
+    @Test
+    fun `shares are amounts of a whole, one picked out`() {
+        // By hand: 4,500.00 of rent over 9,920.67 of spending is 45.4%.
+        read(
+            panel(
+                "shares",
+                title = "Where spending went",
+                finding = "Rent was {calcPct:c.1.total/spending.total} of spending",
+                items = listOf(
+                    item("Rent", "{c.1.total}"),
+                    item("Groceries", "{c.2.total}"),
+                    item("Shopping", "{c.3.total}"),
+                ),
+                against = "{spending.total}",
+                highlight = "{c.2.total}",
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "shares",
+                title = "Where spending went",
+                finding = "Rent was 45.4% of spending",
+                notes = emptyList(),
+                items = listOf(
+                    SavedItem("Rent", eur(4_500.0, "4,500.00"), ""),
+                    SavedItem("Groceries", eur(1_686.7, "1,686.70"), ""),
+                    SavedItem("Shopping", eur(1_261.75, "1,261.75"), ""),
+                ),
+                highlight = 1,
+                against = eur(9_920.67, "9,920.67"),
+            ),
+        )
+    }
+
+    @Test
+    fun `rows are named figures of any measure, each with its note`() {
+        read(
+            panel(
+                "rows",
+                title = "Your habits",
+                finding = "{habits.busiestWeekday} was the busiest day",
+                items = listOf(
+                    item("Typical purchase", "{habits.typicalPurchase}", "The median"),
+                    item("Weekends", "{habits.weekendShare}", "Of spending by choice"),
+                    item("No-spend days", "{habits.noSpendDays}", "Of {habits.trackedDays} days"),
+                ),
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "rows",
+                title = "Your habits",
+                finding = "Saturday was the busiest day",
+                notes = emptyList(),
+                items = listOf(
+                    SavedItem("Typical purchase", eur(14.5, "14.50"), "The median"),
+                    SavedItem("Weekends", share(0.4123, "41.2%"), "Of spending by choice"),
+                    SavedItem("No-spend days", count(23.0, "23"), "Of 161 days"),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `the split is the payload's now, and with the share the question asked about set aside`() {
+        // By hand: 40% of 2,400.00 is 960.00, which leaves 2,400.00 less 900.00 of bills, 100.00 of
+        // investments and the 960.00, 440.00, and that less the 573.16 spent, 133.16 below zero.
+        read(
+            panel(
+                "split",
+                title = "Your salary split",
+                finding = "Setting aside 40% is {calc:split.salary*0.4} a month",
+                rate = 0.4,
+            ),
+            question = InsightsSample.Question,
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "split",
+                title = "Your salary split",
+                finding = "Setting aside 40% is 960.00\u00A0EUR a month",
+                notes = emptyList(),
+                split = SavedSplit(
+                    now = SavedSplitParts(
+                        salary = eur(2_400.0, "2,400.00"),
+                        bills = eur(900.0, "900.00"),
+                        investments = eur(100.0, "100.00"),
+                        setAside = eur(240.0, "240.00"),
+                        spendingMoney = eur(1_160.0, "1,160.00"),
+                        left = eur(586.84, "586.84"),
+                    ),
+                    asked = SavedSplitParts(
+                        salary = eur(2_400.0, "2,400.00"),
+                        bills = eur(900.0, "900.00"),
+                        investments = eur(100.0, "100.00"),
+                        setAside = eur(960.0, "960.00"),
+                        spendingMoney = eur(440.0, "440.00"),
+                        left = eur(-133.16, "-133.16"),
+                    ),
+                ),
+                rate = 0.4,
+            ),
+        )
+    }
+
+    @Test
+    fun `the split without a rate is the payload's alone`() {
+        // when
+        val panel = read(panel("split", title = "Your split", finding = "{split.setAside} is set aside")).single()
+
+        // then
+        panel.rate shouldBe null
+        panel.split shouldBe SavedSplit(
+            now = SavedSplitParts(
+                salary = eur(2_400.0, "2,400.00"),
+                bills = eur(900.0, "900.00"),
+                investments = eur(100.0, "100.00"),
+                setAside = eur(240.0, "240.00"),
+                spendingMoney = eur(1_160.0, "1,160.00"),
+                left = eur(586.84, "586.84"),
+            ),
+        )
+    }
+
+    @Test
+    fun `budgets are kept by name, each what it spent over the period against its limit`() {
+        read(
+            panel(
+                "budgets",
+                title = "Budgets",
+                finding = "Groceries went over in {budget.1.overMonths} of {budgets.months} months",
+                series = listOf("budget.1", "budget.2"),
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "budgets",
+                title = "Budgets",
+                finding = "Groceries went over in 3 of 4 months",
+                notes = emptyList(),
+                budgets = listOf(
+                    SavedBudget("Groceries", spent = eur(1_686.7, "1,686.70"), limit = eur(1_577.42, "1,577.42")),
+                    SavedBudget("All spending", spent = eur(9_920.67, "9,920.67"), limit = eur(9_464.52, "9,464.52")),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `budgets in a month picked out are what each spent in it against its amount a month`() {
+        read(
+            panel(
+                "budgets",
+                title = "Budgets in November",
+                finding = "Groceries came to {budget.1.2026-11} in {2026-11}",
+                series = listOf("budget.1", "budget.2"),
+                highlight = "2026-11",
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "budgets",
+                title = "Budgets in November",
+                finding = "Groceries came to 332.50\u00A0EUR in November",
+                notes = emptyList(),
+                buckets = listOf(
+                    SavedBucket("2026-07", "July"),
+                    SavedBucket("2026-08", "August"),
+                    SavedBucket("2026-09", "September"),
+                    SavedBucket("2026-10", "October"),
+                    SavedBucket("2026-11", "November"),
+                    SavedBucket("2026-12", "December"),
+                ),
+                highlight = 4,
+                budgets = listOf(
+                    SavedBudget("Groceries", spent = eur(332.5, "332.50"), limit = eur(300.0, "300.00")),
+                    SavedBudget("All spending", spent = eur(2_042.66, "2,042.66"), limit = eur(1_800.0, "1,800.00")),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `progress is one figure against a goal of its measure`() {
+        read(
+            panel(
+                "progress",
+                title = "Spending money this month",
+                finding = "{split.left} of it is left",
+                items = listOf(item("Spent", "{split.spent}", "By choice")),
+                against = "{split.spendingMoney}",
+            ),
+        ) shouldBe listOf(
+            SavedPanel(
+                kind = "progress",
+                title = "Spending money this month",
+                finding = "586.84\u00A0EUR of it is left",
+                notes = emptyList(),
+                items = listOf(SavedItem("Spent", eur(573.16, "573.16"), "By choice")),
+                against = eur(1_160.0, "1,160.00"),
+            ),
+        )
+    }
+
+    @Test
+    fun `with no kind offered, as the app is today, an answer's panels are none and its facts as they were`() {
+        // given
+        val panels = arrayOf(
+            panel("finding", finding = "Rent was {c.1.avg} a month"),
+            panel("rows", title = "Rent", finding = "It was {c.1.avg}", items = listOf(item("Rent", "{c.1.avg}"))),
+            panel("bars", title = "Shopping", finding = "Shopping peaked in {2026-11}", series = listOf("c.3")),
+        )
+        val withPanels = answerWith(*panels)
+        val without = """{"facts":[{"text":"Rent was {c.1.avg} a month","notes":[]}]}"""
+
+        // then
+        readPanels(withPanels, payload, question = null, offered = emptySet()) shouldBe emptyList()
+        readAnswer(withPanels, payload, question = null) shouldBe listOf(
+            SavedFact("Rent was 750.00\u00A0EUR a month", emptyList()),
+        )
+        readAnswer(withPanels, payload, question = null) shouldBe readAnswer(without, payload, question = null)
+    }
+
+    @Test
+    fun `a panel kept reads the same once categories change rank, as it holds no id`() {
+        // given: the answer, read over the sample and kept as the page keeps it
+        val content = answerWith(
+            panel(
+                "shares",
+                title = "Where spending went",
+                finding = "The first category was {calcPct:c.1.total/spending.total} of spending",
+                items = listOf(item("First", "{c.1.total}"), item("Second", "{c.2.total}")),
+                against = "{spending.total}",
+            ),
+            panel("bars", title = "By month", finding = "It was {c.1.2026-11} in {2026-11}", series = listOf("c.1")),
+        )
+        val panels = readPanels(content, payload, question = null, offered = PanelKind.InSharedComponents)
+        val saved = InsightsSample.Answer.copy(panels = panels)
+        val kept = format.encodeToString(SavedAnswer.serializer(), saved)
+
+        // when: the categories are ranked otherwise, as in a later request
+        val reranked = payload.copy(
+            categories = listOf(
+                CategorySpending("c.1", "Groceries", listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0)),
+                CategorySpending("c.2", "Shopping", listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
+                CategorySpending("c.3", "Rent", listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
+            ),
+        )
+        val readAgain = readPanels(content, reranked, null, PanelKind.InSharedComponents)
+        val reopened = format.decodeFromString(SavedAnswer.serializer(), kept)
+
+        // then: read again, the same ids name another category, with its figures
+        readAgain.map { panel -> panel.series.map { it.name } } shouldBe listOf(emptyList(), listOf("Groceries"))
+        readAgain[0].items.map { it.value } shouldBe listOf(eur(1_686.7, "1,686.70"), eur(1_261.75, "1,261.75"))
+        // and the answer kept names the first category it was read with, with its figures
+        kept shouldNotContain "c.1"
+        reopened shouldBe saved
+        reopened.panels[0].finding shouldBe "The first category was 45.4% of spending"
+        reopened.panels[0].items.map { it.value } shouldBe listOf(eur(4_500.0, "4,500.00"), eur(1_686.7, "1,686.70"))
+        reopened.panels[1].series shouldBe listOf(
+            SavedSeries("Rent", SavedMeasure.Amount, listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
+        )
+        reopened.panels[1].finding shouldBe "It was 750.00\u00A0EUR in November"
+    }
+}

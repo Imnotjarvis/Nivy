@@ -1,8 +1,11 @@
 package com.nivy.data.insights
 
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 // What Insights tells the model, in one place: the system prompt, the question's wording and the
 // schema of the answer. The app checks the answer against the same rules (feature:insights).
@@ -53,29 +56,64 @@ internal fun userMessage(payload: String, question: String?): String {
 }
 
 /** The answer's shape, held to strictly: facts, each a text and its notes, nothing else. */
-internal val AnswerSchema: JsonObject = Json.parseToJsonElement(
-    """
-    {
-      "type": "object",
-      "properties": {
-        "facts": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "text": { "type": "string" },
-              "notes": { "type": "array", "items": { "type": "string" } }
-            },
-            "required": ["text", "notes"],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": ["facts"],
-      "additionalProperties": false
-    }
-    """
-).jsonObject
+internal val AnswerSchema: JsonObject = answerSchema(emptySet())
+
+/**
+ * The answer's shape with the panel [kinds] offered, held to strictly: its facts, each a text and
+ * its notes, and its panels, each with every field whatever its kind, a field its kind doesn't use
+ * empty. The fields are the same whatever the kinds: only the list of kinds changes, in the
+ * catalog's order. Without kinds it's the facts alone, [AnswerSchema].
+ */
+internal fun answerSchema(kinds: Set<PanelKind>): JsonObject = strictObject(
+    buildMap {
+        put("facts", arraySchema(strictObject(mapOf("text" to textSchema(), "notes" to textsSchema()))))
+        if (kinds.isNotEmpty()) put("panels", arraySchema(panelSchema(kinds)))
+    },
+)
 
 /** The schema's name, as the request gives it. */
 internal const val AnswerSchemaName = "nivy_insights"
+
+// A panel: its kind, one of those offered, its words, and the slots of data any kind may fill.
+private fun panelSchema(kinds: Set<PanelKind>): JsonObject = strictObject(
+    mapOf(
+        "kind" to buildJsonObject {
+            put("type", "string")
+            putJsonArray("enum") { PanelKind.entries.filter { it in kinds }.forEach { add(it.key) } }
+        },
+        "title" to textSchema(),
+        "finding" to textSchema(),
+        "notes" to textsSchema(),
+        "series" to textsSchema(),
+        "items" to arraySchema(
+            strictObject(mapOf("label" to textSchema(), "value" to textSchema(), "note" to textSchema())),
+        ),
+        "highlight" to textSchema(),
+        "against" to textSchema(),
+        "month" to textSchema(),
+        "rate" to buildJsonObject {
+            putJsonArray("type") {
+                add("number")
+                add("null")
+            }
+        },
+        "change" to textSchema(),
+    ),
+)
+
+// An object of exactly its [properties], each one required.
+private fun strictObject(properties: Map<String, JsonElement>): JsonObject = buildJsonObject {
+    put("type", "object")
+    put("properties", JsonObject(properties))
+    putJsonArray("required") { properties.keys.forEach { add(it) } }
+    put("additionalProperties", false)
+}
+
+private fun arraySchema(items: JsonElement): JsonObject = buildJsonObject {
+    put("type", "array")
+    put("items", items)
+}
+
+private fun textSchema(): JsonObject = buildJsonObject { put("type", "string") }
+
+private fun textsSchema(): JsonObject = arraySchema(textSchema())

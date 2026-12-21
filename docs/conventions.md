@@ -106,6 +106,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   a word of advice ("should", "consider", "try to", "you could") is dropped, with its notes; a
   note is dropped alone. Emoji, exclamation marks and final periods are taken out. With no fact
   left, the page says the answer couldn't be read, never shows the model's text.
+- **Panels:** an answer can hold panels too: Nivy's own charts and rows, each of a kind in
+  `PanelKind`, 32 in all, the shared components' 8 first. Every kind has the same slots (a title, a
+  finding and notes, then series, items, a highlight, a value set against, a month, a rate and a
+  change), and those its kind doesn't use stay empty. The app offers only the kinds it draws. A
+  panel is left out for a kind not offered, a slot its kind doesn't use, a reference the payload
+  sent doesn't hold, a value of the wrong measure, a bucket or a month that isn't one, a rate the
+  question doesn't hold, or more than its kind allows. Its words are held to the facts' rules, and
+  each value, one placeholder, to a fact's 200 characters. An answer keeps 10 panels at most, and
+  one `finding` at most. A saved panel keeps its names and its values as written, never an id, so
+  it reads the same after categories change rank; an answer saved before panels reads as it did.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and
   the names of accounts, loans and budgets (a budget goes by its categories' names, or as All
   spending). Categories go by their names. Nothing from before tracking started is sent. What's

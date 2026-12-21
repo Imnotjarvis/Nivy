@@ -340,6 +340,24 @@ data class SalarySplit(
 ) {
     /** What's set aside, as a share of the salary. */
     val setAsideShare: Double get() = share(setAside, salary) ?: 0.0
+
+    /**
+     * The split with [share] of the salary set aside, 0.4 for 40%, and the rest as it is: the
+     * spending money what's left of the salary after bills, investments and what's set aside, and
+     * what's left of that after what was [spent], for each of the [daysLeft] too. Below zero stays
+     * below zero.
+     */
+    fun atSetAsideShare(share: Double): SalarySplit {
+        val setAside = cents(salary * share)
+        val spendingMoney = cents(salary - bills - investments - setAside)
+        val left = cents(spendingMoney - spent)
+        return copy(
+            setAside = setAside,
+            spendingMoney = spendingMoney,
+            left = left,
+            leftADay = if (daysLeft > 0) cents(left / daysLeft) else null,
+        )
+    }
 }
 
 /**
