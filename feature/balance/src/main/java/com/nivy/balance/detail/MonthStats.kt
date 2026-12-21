@@ -164,11 +164,3 @@ internal fun lowestAhead(days: List<LocalDate>, balances: List<Double>, actualDa
     val lowest = (actualDays until balances.size).minBy { balances[it] }
     return if (balances[lowest] < balances[actualDays - 1]) DayAmount(days[lowest], balances[lowest]) else null
 }
-
-/** How long [netWorth] lasts at the average of the months that had spending, or null. */
-internal fun runway(netWorth: Double, monthlySpending: List<Double>): Runway? {
-    val months = monthlySpending.filter { it > 0 }
-    if (netWorth <= 0 || months.isEmpty()) return null
-    val monthly = months.average()
-    return Runway(months = netWorth / monthly, monthly = monthly, over = months.size)
-}

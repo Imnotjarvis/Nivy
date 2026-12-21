@@ -13,7 +13,6 @@ import com.nivy.balance.detail.Upcoming
 import com.nivy.balance.detail.habits
 import com.nivy.balance.detail.lowestAhead
 import com.nivy.balance.detail.monthOutlook
-import com.nivy.balance.detail.runway
 import com.nivy.balance.detail.unusual
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
@@ -32,6 +31,7 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.util.SizeEdgesInEuros
 import com.nivy.wallet.ui.previewCategory
 import kotlinx.collections.immutable.persistentListOf

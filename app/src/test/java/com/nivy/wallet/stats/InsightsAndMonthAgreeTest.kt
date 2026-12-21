@@ -34,6 +34,7 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -52,15 +53,17 @@ import java.util.UUID
 
 /**
  * Insights sends a month's totals and habits under the names the net worth screen's month shows
- * them by. Insights' payload is built in the shared domain and the month on the net worth screen
- * is a feature's, neither calling the other, so this is where the same month is put through both,
- * as Insights' page puts a period through: what came in, what went out, the share of it saved, and
- * the habit tiles' purchases and days, are the same in what's sent as on the screen.
+ * them by, and this month so far and how long the balance lasts as the screen counts them. Insights'
+ * payload is built in the shared domain and the month on the net worth screen is a feature's,
+ * neither calling the other, so this is where the same months are put through both, as Insights'
+ * page puts a period through: what came in, what went out, the share of it saved, and the habit
+ * tiles' purchases and days, are the same in what's sent as on the screen; so are the running
+ * month's pace against the month before and the runway.
  */
 class InsightsAndMonthAgreeTest {
     // October 2026, tracked from the 3rd: what's bought by choice, a bill and a subscription that
     // planned payments paid, a loan's repayment, and a purchase in an account kept out of the balance.
-    private val transactions = listOf(
+    private val october = listOf(
         income(day = 3, amount = 2_000.0),
         expense(day = 3, amount = 12.0),
         expense(day = 5, amount = 550.0, recurring = true),
@@ -72,13 +75,40 @@ class InsightsAndMonthAgreeTest {
         expense(day = 21, amount = 99.0, account = Hidden),
     )
 
+    // From August 1st to November 15th, today: spending in August, none in September but what's left
+    // out of the statistics, then October's and November's so far, a bill, a loan's money and a
+    // purchase out of the balance among them, and one dated later today.
+    private val sinceAugust = listOf(
+        income(day = 1, amount = 3_000.0, month = 8),
+        expense(day = 10, amount = 800.0, month = 8),
+        expense(day = 7, amount = 120.0, month = 9, leftOut = true),
+        expense(day = 3, amount = 12.0),
+        expense(day = 5, amount = 550.0, recurring = true),
+        expense(day = 10, amount = 200.0, loan = true),
+        expense(day = 12, amount = 80.0),
+        expense(day = 15, amount = 45.5),
+        expense(day = 20, amount = 300.0),
+        expense(day = 21, amount = 99.0, account = Hidden),
+        expense(day = 2, amount = 25.0, month = 11),
+        expense(day = 7, amount = 60.0, month = 11, recurring = true),
+        expense(day = 9, amount = 150.0, month = 11, loan = true),
+        expense(day = 14, amount = 33.3, month = 11),
+        expense(day = 15, amount = 9.99, month = 11, hour = 8),
+        expense(day = 15, amount = 1_000.0, month = 11, hour = 18),
+    )
+
+    private var transactions = october
+
+    // What the bank, the one account in the balance, holds: nothing, but where the runway is compared.
+    private var held = BigDecimal.ZERO
+
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllBetween(any(), any()) } answers {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             transactions.filter { it.time in from..to }
         }
         coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
-        coEvery { findFirstPaidTime() } returns transactions.minOf { it.time }
+        coEvery { findFirstPaidTime() } answers { transactions.minOf { it.time } }
     }
     private val accountRepository = mockk<AccountRepository> {
         coEvery { findAll() } returns listOf(Bank, Hidden)
@@ -90,13 +120,17 @@ class InsightsAndMonthAgreeTest {
         coEvery { findAll() } returns emptyList()
     }
 
-    // The balances aren't what's compared: every account holds nothing.
+    // The balance is the bank's, as the wallet's balance and the screen's holdings both have it.
     private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balance(any(), any()) } returns BigDecimal.ZERO
+        coEvery { balance(any(), any()) } answers { held }
     }
     private val exchangeUseCase = mockk<ExchangeUseCase> {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
     }
+
+    // October is over: there's no Free to spend to work out from its split. November runs, and a test
+    // of it says what its split is.
+    private val balanceSplit = mockk<MonthSplitUseCase>()
 
     private val month = MonthDetailUseCase(
         transactionRepository = transactionRepository,
@@ -105,10 +139,11 @@ class InsightsAndMonthAgreeTest {
         budgetRepository = budgetRepository,
         walletBalanceUseCase = walletBalanceUseCase,
         accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.ZERO) }
+            coEvery { balance(any(), any()) } answers {
+                AccountBalanceDetails(firstArg(), if (firstArg<Account>() == Bank) held else BigDecimal.ZERO)
+            }
         },
-        // October is over: there's no Free to spend to work out from its split.
-        monthSplitUseCase = mockk<MonthSplitUseCase>(),
+        monthSplitUseCase = balanceSplit,
         exchangeUseCase = exchangeUseCase,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
@@ -167,10 +202,44 @@ class InsightsAndMonthAgreeTest {
         habits.busiest shouldBe onMonth.busiest?.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
     }
 
+    @Test
+    fun `this month so far and how long the balance lasts are the same in what Insights sends as on the screen`() =
+        runTest {
+            // given: no salary is set, so November's split leaves the screen no Free to spend
+            transactions = sinceAugust
+            held = BigDecimal("4500.00")
+            coEvery { balanceSplit.split(any(), any(), any(), any(), any(), any()) } returns mockk(relaxed = true)
+
+            // when: November, as the net worth screen shows it, and whatever period Insights' page sends
+            val onMonth = month.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+            val pace = onMonth.pace!!
+            val range = October.toRange(1, TestTimeConverter(), FixedTime)
+            val period = insights.period(range.from, range.to)
+            val grouping = InsightsGrouping.of(period.days)
+            val sent = insights.payload(period, grouping, startDayOfMonth = 1, baseCurrency = "EUR")
+
+            // then so far: the purchases of November's first 15 days, today's to now, the bill in and
+            // the loan's money out, 25, 60, 33.30 and 9.99
+            sent.soFar.days shouldBe pace.current.size
+            sent.soFar.spent shouldBe (pace.current.last() plusOrMinus HalfCent)
+            sent.soFar.spent shouldBe 128.29
+            // set against October's by the 15th: 12, 550, 80 and 45.50
+            val sameDay = sent.soFar.lastMonth!!
+            sameDay.day shouldBe pace.comparedTo
+            sameDay.spent shouldBe (pace.previous[pace.current.lastIndex] plusOrMinus HalfCent)
+            sameDay.spent shouldBe 687.5
+            // How long the balance lasts: at the average of October's 1,187.50 and August's 800, every
+            // expense counted and September having none
+            sent.balance.runway shouldBe onMonth.runway
+            onMonth.runway shouldBe Runway(months = 4_500.0 / 993.75, monthly = 993.75, over = 2)
+        }
+
     private companion object {
         const val Tiny = 1e-9
+        const val HalfCent = 0.005
         val Eur = AssetCode.unsafe("EUR")
         val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
+        val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
 
         val Bank = account("Bank", n = 1, inBalance = true)
         val Hidden = account("Savings box", n = 2, inBalance = false)
@@ -190,7 +259,9 @@ class InsightsAndMonthAgreeTest {
             orderNum = n.toDouble(),
         )
 
-        fun october(day: Int): Instant = LocalDateTime.of(2026, 10, day, 13, 0).toInstant(ZoneOffset.UTC)
+        // The [day] of 2026's [month], October unless another, at 1 PM unless another [hour], in UTC.
+        fun on(day: Int, month: Int = 10, hour: Int = 13): Instant =
+            LocalDateTime.of(2026, month, day, hour, 0).toInstant(ZoneOffset.UTC)
 
         fun expense(
             day: Int,
@@ -198,27 +269,31 @@ class InsightsAndMonthAgreeTest {
             account: Account = Bank,
             recurring: Boolean = false,
             loan: Boolean = false,
+            month: Int = 10,
+            hour: Int = 13,
+            leftOut: Boolean = false,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
             category = null,
-            time = october(day),
+            time = on(day, month, hour),
             settled = true,
             metadata = Metadata.copy(
                 recurringRuleId = if (recurring) UUID(8L, 8L) else null,
                 loanId = if (loan) UUID(7L, 7L) else null,
+                leftOut = leftOut,
             ),
             value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
             account = account.id,
         )
 
-        fun income(day: Int, amount: Double) = Income(
+        fun income(day: Int, amount: Double, month: Int = 10) = Income(
             id = TransactionId(UUID.randomUUID()),
             title = null,
             description = null,
             category = null,
-            time = october(day),
+            time = on(day, month),
             settled = true,
             metadata = Metadata,
             value = PositiveValue(PositiveDouble.unsafe(amount), Eur),

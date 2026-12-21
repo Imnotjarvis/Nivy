@@ -5,6 +5,7 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
+import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
@@ -13,6 +14,7 @@ import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.countedInStats
 import com.nivy.data.model.expensesIn
+import com.nivy.data.model.getFromValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
@@ -28,24 +30,26 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.PeriodMonth
-import com.nivy.wallet.domain.pure.data.monthOf
 import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.Weekend
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.median
 import com.nivy.wallet.domain.pure.spending.noSpendDays
+import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.spending.trackedSince
+import com.nivy.wallet.utils.withDayOfMonthSafe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /**
@@ -53,8 +57,10 @@ import javax.inject.Inject
  * Income and spending by bucket as Balance's month counts them (paid, of the accounts in the
  * balance, none left out of the statistics, in the base currency through [BaseCurrencyRates]);
  * habits by Spending.kt's rules, as Balance's habit tiles; budgets as Budgets counts them over a
- * period; this month's salary split from [MonthSplitUseCase]; the balance from
- * [WalletBalanceUseCase]; loans by `Loan.progress`. An amount without a rate counts as nothing.
+ * period. Then, as of today whatever the period: this month so far as Balance's pace counts it;
+ * its salary split from [MonthSplitUseCase]; the balance from [WalletBalanceUseCase], and how long
+ * it lasts by Balance's [runway]; loans by `Loan.progress`. An amount without a rate counts as
+ * nothing, and the payload says which currencies have none and what of the period they left out.
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -97,32 +103,28 @@ class InsightsPayloadUseCase @Inject constructor(
         val names = BucketNames(today, dateFormat)
         val last = minOf(period.last, today)
         val buckets = insightsBuckets(period.first, last, grouping, startDayOfMonth, today, dateFormat)
+        val accounts = accountRepository.findAll()
         val context = Context(
             baseCurrency = baseCurrency,
             rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency)),
-            accounts = accountRepository.findAll(),
+            accounts = accounts,
             categories = categoryRepository.findAll().associateBy { it.id },
             startDayOfMonth = startDayOfMonth,
             today = today,
             names = names,
         )
-        val paid = if (buckets.isEmpty()) {
-            emptyList()
-        } else {
-            val inBalance = context.accounts.filter { it.includeInBalance }.map { it.id }.toSet()
-            val to = minOf(endOf(last), timeProvider.utcNow())
-            transactionRepository.paidBetween(startOf(period.first), to, inBalance)
-        }
+        val paid = if (buckets.isEmpty()) emptyList() else context.paidBetween(period.first, last)
         val sums = context.sums(paid, buckets, grouping)
-        val purchases = paid.mapNotNull {
-            it.toFlow(context.rates, timeConverter, context.categories, context.accounts.associateBy { a -> a.id })
-        }.filter { it.purchase }
+        val purchases = context.purchases(paid)
         val days = generateSequence(period.first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }.toList()
-        val tracked = days.trackedSince(transactionRepository.findFirstPaidTime()?.localDate())
+        val trackedFrom = transactionRepository.findFirstPaidTime()?.localDate()
+        val tracked = days.trackedSince(trackedFrom)
         val wholeMonths = periodMonths(period.first, last, startDayOfMonth).filter { !it.cut && it.monthLast < today }
-        InsightsPayload(
+        val netWorth = walletBalanceUseCase.balance(baseCurrency).toDouble()
+        val payload = InsightsPayload(
             today = today,
             currency = baseCurrency,
+            monthStartDay = startDayOfMonth,
             period = period,
             grouping = grouping,
             buckets = buckets,
@@ -131,16 +133,16 @@ class InsightsPayloadUseCase @Inject constructor(
             categories = sums.categories,
             habits = habits(purchases, buckets, tracked, grouping, context),
             budgets = context.budgets(period, wholeMonths),
+            accounts = AccountCounts(inBalance = context.inBalance.size, all = accounts.size),
+            missingRates = null,
+            soFar = context.soFar(trackedFrom),
             split = context.split(),
             planned = context.planned(),
             loans = context.loans(),
-            balance = Balance(
-                now = cents(walletBalanceUseCase.balance(baseCurrency).toDouble()),
-                monthlySpending = wholeMonths.takeIf { it.isNotEmpty() }?.let { months ->
-                    cents(months.sumOf { month -> sums.spendingIn(month) } / months.size)
-                },
-            ),
+            balance = Balance(now = cents(netWorth), runway = runway(netWorth, context.monthlySpending())),
         )
+        // What had no rate, once every amount is counted.
+        payload.copy(missingRates = context.missingRates(paid, buckets, grouping))
     }
 
     /**
@@ -188,18 +190,14 @@ class InsightsPayloadUseCase @Inject constructor(
         val income = DoubleArray(buckets.size)
         val spending = DoubleArray(buckets.size)
         val byCategory = mutableMapOf<CategoryId?, DoubleArray>()
-        val byMonth = mutableMapOf<YearMonth, Double>()
         paid.forEach { transaction ->
-            val day = transaction.time.localDate()
-            val i = index[bucketKey(day, grouping, startDayOfMonth)] ?: return@forEach
+            val i = index[bucketKey(transaction.time.localDate(), grouping, startDayOfMonth)] ?: return@forEach
             when (transaction) {
                 is Income -> income[i] += rates.inBase(transaction.value)
                 is Expense -> {
                     val amount = rates.inBase(transaction.value)
                     spending[i] += amount
                     byCategory.getOrPut(transaction.category) { DoubleArray(buckets.size) }[i] += amount
-                    val month = monthOf(day, startDayOfMonth)
-                    byMonth[month] = (byMonth[month] ?: 0.0) + amount
                 }
                 else -> Unit
             }
@@ -209,7 +207,7 @@ class InsightsPayloadUseCase @Inject constructor(
             .filter { (_, values) -> values.sum() > 0 }
             .sortedByDescending { (_, values) -> values.sum() }
             .mapIndexed { i, (name, values) -> CategorySpending(id = "c.${i + 1}", name = name, values = values) }
-        return Sums(income.map(::cents), spending.map(::cents), categorySpending, byMonth)
+        return Sums(income.map(::cents), spending.map(::cents), categorySpending)
     }
 
     /**
@@ -236,6 +234,7 @@ class InsightsPayloadUseCase @Inject constructor(
                     overMonths = wholeMonths.count { month ->
                         spent(expenses.filter { it.time.localDate() in month.first..month.last }) > budget.amount.value
                     },
+                    everyAccount = budget.accounts.isEmpty(),
                 )
             },
         )
@@ -291,6 +290,68 @@ class InsightsPayloadUseCase @Inject constructor(
         }
     }
 
+    /**
+     * This month so far, as Balance's pace counts it: the purchases out of the accounts in the
+     * balance from the month's first day to now, and the month before's to the same day of it, when
+     * it has as many days and was tracked from its first, tracking having started on [trackedFrom].
+     */
+    private suspend fun Context.soFar(trackedFrom: LocalDate?): SoFar {
+        val month = thisMonth()
+        val before = monthsBefore(1).single()
+        val sameDay = before.monthFirst.plusDays(ChronoUnit.DAYS.between(month.monthFirst, today))
+        val tracked = trackedFrom != null && !trackedFrom.isAfter(before.monthFirst)
+        return SoFar(
+            first = month.monthFirst,
+            last = today,
+            spent = cents(spentBetween(month.monthFirst, today)),
+            lastMonth = sameDay.takeIf { tracked && !it.isAfter(before.monthLast) }?.let { day ->
+                SameDayLastMonth(before.monthFirst, day, names.day(day), cents(spentBetween(before.monthFirst, day)))
+            },
+        )
+    }
+
+    // What the purchases out of the accounts in the balance came to from [first] to [last], to now at most.
+    private suspend fun Context.spentBetween(first: LocalDate, last: LocalDate): Double =
+        purchases(paidBetween(first, last)).sumOf { it.amount }
+
+    /**
+     * What went out of the accounts in the balance in each of the [RunwayMonths] full months before
+     * this one, the latest first, as Balance's runway counts it: every expense, in the base currency.
+     */
+    private suspend fun Context.monthlySpending(): List<Double> {
+        val months = monthsBefore(RunwayMonths)
+        val expenses = paidBetween(months.first().monthFirst, months.last().monthLast).filterIsInstance<Expense>()
+        return months.reversed().map { month ->
+            expenses.filter { it.time.localDate() in month.monthFirst..month.monthLast }
+                .sumOf { rates.inBase(it.value) }
+        }
+    }
+
+    /**
+     * The currencies without a rate among all the payload counted, the accounts in the balance's
+     * too, and how many of the [paid] income and expenses in the [buckets] were in them, and where;
+     * none when every currency has a rate.
+     */
+    private suspend fun Context.missingRates(
+        paid: List<Transaction>,
+        buckets: List<InsightsBucket>,
+        grouping: InsightsGrouping,
+    ): MissingRates? {
+        accounts.filter { it.includeInBalance }.forEach { rates.factor(it.asset) }
+        val missing = rates.missing
+        if (missing.isEmpty()) return null
+        val keys = buckets.map { it.key }.toSet()
+        val leftOut = paid.filter { it is Income || it is Expense }
+            .filter { it.getFromValue().asset in missing }
+            .map { bucketKey(it.time.localDate(), grouping, startDayOfMonth) }
+            .filter { it in keys }
+        return MissingRates(
+            currencies = missing.map { it.code }.sorted(),
+            leftOut = leftOut.size,
+            buckets = buckets.map { it.key }.filter { it in leftOut },
+        )
+    }
+
     /** What's left of the open loans, in the base currency, as Loans' tiles count them. */
     private suspend fun Context.loans(): OpenLoans? {
         var loans = OpenLoans(owe = 0.0, oweCount = 0, owed = 0.0, owedCount = 0)
@@ -311,6 +372,22 @@ class InsightsPayloadUseCase @Inject constructor(
 
     private fun Context.thisMonth(): PeriodMonth = periodMonths(today, today, startDayOfMonth).single()
 
+    // The [count] full months before this one, oldest first.
+    private fun Context.monthsBefore(count: Int): List<PeriodMonth> {
+        val month = thisMonth()
+        val first = month.month.minusMonths(count.toLong()).atDay(1).withDayOfMonthSafe(startDayOfMonth)
+        return periodMonths(first, month.monthFirst.minusDays(1), startDayOfMonth)
+    }
+
+    // The paid transactions of the accounts in the balance, as the stats screens count them, from
+    // [first] to [last], to now at most.
+    private suspend fun Context.paidBetween(first: LocalDate, last: LocalDate): List<Transaction> =
+        transactionRepository.paidBetween(startOf(first), minOf(endOf(last), timeProvider.utcNow()), inBalance)
+
+    // The purchases among the [transactions], as flows in the base currency.
+    private suspend fun Context.purchases(transactions: List<Transaction>): List<Flow> =
+        transactions.mapNotNull { it.toFlow(rates, timeConverter, categories, byId) }.filter { it.purchase }
+
     // A month's name, as a bucket of it is named.
     private fun Context.monthName(month: PeriodMonth): String = if (startDayOfMonth == 1) {
         names.month(month.monthFirst)
@@ -324,7 +401,7 @@ class InsightsPayloadUseCase @Inject constructor(
 
     private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 
-    /** What a payload is made with, read once. */
+    /** What a payload is made with, read once: the accounts, by id, and those [inBalance]. */
     private class Context(
         val baseCurrency: String,
         val rates: BaseCurrencyRates,
@@ -333,17 +410,13 @@ class InsightsPayloadUseCase @Inject constructor(
         val startDayOfMonth: Int,
         val today: LocalDate,
         val names: BucketNames,
-    )
-
-    /** The sums by bucket, each category's, and the spending in each month. */
-    private class Sums(
-        val income: List<Double>,
-        val spending: List<Double>,
-        val categories: List<CategorySpending>,
-        private val byMonth: Map<YearMonth, Double>,
     ) {
-        fun spendingIn(month: PeriodMonth): Double = byMonth[month.month] ?: 0.0
+        val byId: Map<AccountId, Account> = accounts.associateBy { it.id }
+        val inBalance: Set<AccountId> = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
     }
+
+    /** The sums by bucket, and each category's. */
+    private class Sums(val income: List<Double>, val spending: List<Double>, val categories: List<CategorySpending>)
 
     private companion object {
         // What the app calls spending without a category.

@@ -2,6 +2,7 @@ package com.nivy.insights
 
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
+import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.BiggestPurchase
 import com.nivy.domain.usecase.insights.BudgetFigures
@@ -15,14 +16,18 @@ import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
+import com.nivy.domain.usecase.insights.SameDayLastMonth
+import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.insights.answer.readAnswer
+import com.nivy.wallet.domain.pure.spending.runway
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 /**
  * Insights' figures for tests: the last 12 months on Dec 17, 2026, tracked since Jul 10, a total a
- * month, July only partly in the period, December running.
+ * month, July only partly in the period, December running, months starting on the 1st. 3 of the 4
+ * accounts are in the balance, and every amount has an exchange rate.
  */
 object InsightsSample {
     val Today: LocalDate = LocalDate.of(2026, 12, 17)
@@ -44,6 +49,7 @@ object InsightsSample {
     val Payload = InsightsPayload(
         today = Today,
         currency = "EUR",
+        monthStartDay = 1,
         period = Period,
         grouping = InsightsGrouping.Month,
         buckets = Months,
@@ -73,6 +79,20 @@ object InsightsSample {
                 BudgetFigures("budget.2", "All spending", limit = 9_600.0, spent = 9_920.67, overMonths = 2),
             ),
         ),
+        accounts = AccountCounts(inBalance = 3, all = 4),
+        missingRates = null,
+        // December's purchases by the 17th, its spending less a loan's repayment, against November's.
+        soFar = SoFar(
+            first = LocalDate.of(2026, 12, 1),
+            last = Today,
+            spent = 1_383.16,
+            lastMonth = SameDayLastMonth(
+                first = LocalDate.of(2026, 11, 1),
+                day = LocalDate.of(2026, 11, 17),
+                dayName = "Nov 17",
+                spent = 1_268.4,
+            ),
+        ),
         split = SalarySplit(
             month = "December",
             salary = 2_400.0,
@@ -83,7 +103,8 @@ object InsightsSample {
         ),
         planned = Planned(until = "Dec 31", outCount = 2, outTotal = 815.99, inCount = 0, inTotal = 0.0),
         loans = OpenLoans(owe = 3_200.0, oweCount = 1, owed = 0.0, owedCount = 0),
-        balance = Balance(now = 8_450.0, monthlySpending = 1_826.78),
+        // How long the balance lasts at November's, October's and September's spending.
+        balance = Balance(now = 8_450.0, runway = runway(8_450.0, listOf(2_042.66, 1_729.56, 1_652.57))),
     )
 
     /** The question [Answer] answers. */

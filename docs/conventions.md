@@ -67,10 +67,15 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, budgets by `monthsIn`, the salary split by
-  `MonthSplitUseCase`, loans by `Loan.progress`. What came in and went out is what the net worth
-  screen's month counts for Saved; `InsightsAndMonthAgreeTest`, in `app`, puts one month through
-  both. It takes a range of days and a grouping, never a `TimePeriod`: the page turns its period
-  into days with the app's range code, as every screen does.
+  `MonthSplitUseCase`, loans by `Loan.progress`, how long the balance lasts by `runway`. What came
+  in and went out is what the net worth screen's month counts for Saved, and this month so far is
+  its pace, against the month before by the same day; `InsightsAndMonthAgreeTest`, in `app`, puts
+  the same months through both. It takes a range of days and a grouping, never a
+  `TimePeriod`: the page turns its period into days with the app's range code, as every screen
+  does. The period's figures go under `figures`; this month so far, the split, planned payments,
+  loans and the balance, the same whatever the period, go under `now`, with the day they're as of.
+  It says how many accounts the totals count, and which currencies had no rate and counted as
+  nothing (`BaseCurrencyRates.missing`).
 
 ## Insights
 
