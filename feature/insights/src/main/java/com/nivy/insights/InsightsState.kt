@@ -58,7 +58,7 @@ enum class InsightsFailure {
     /** OpenRouter couldn't answer, for another reason. */
     Failed,
 
-    /** An answer came, but no fact of it could be shown. */
+    /** An answer came, but no fact or panel of it could be shown. */
     Unreadable,
 
     /** The key kept couldn't be opened, as on a phone the app moved to, and was removed. */

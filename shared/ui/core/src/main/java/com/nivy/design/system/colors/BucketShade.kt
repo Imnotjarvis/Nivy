@@ -12,7 +12,8 @@ import kotlin.math.ln
  * Balance and Trends, take Bills' and Spending money's shades, so the two differ by lightness, not
  * hue. Set aside and Investments go where all four stay as far apart as they can, between the two
  * or beyond, Set aside the lighter. Each shade keeps the accent's hue, and 3:1 or more against the
- * panels. Outside minimal colors: there the buckets keep grays of their own.
+ * panels. Outside minimal colors: there the buckets keep grays of their own ([shown]). The one place
+ * a bucket's color comes from, wherever it's drawn.
  */
 enum class BucketShade {
     Bills,
@@ -23,7 +24,22 @@ enum class BucketShade {
 
     /** As the theme drawing it has it, from the palette's accent. */
     val tone: Color get() = appColors.bucketShades(ColorMode.dark).getValue(this)
+
+    /**
+     * As drawn: its [tone], or in minimal colors a gray of its own, four of them, as a range's bars
+     * stack all four, each 3:1 or more against the panels' gray: Spending money black on the light
+     * theme and white on the dark one, as a hue is.
+     */
+    val shown: Color get() = if (ColorMode.minimal) {
+        (if (ColorMode.dark) MinimalDark else MinimalLight)[ordinal]
+    } else {
+        tone
+    }
 }
+
+// The buckets' grays in minimal colors, in the buckets' order, as the minimal tones are but four.
+private val MinimalLight = listOf(Color(0xFF3F3F44), Color(0xFF636368), Color(0xFF86868B), Color(0xFF000000))
+private val MinimalDark = listOf(Color(0xFFC6C6C6), Color(0xFF9E9E9E), Color(0xFF7A7A7A), Color(0xFFFFFFFF))
 
 /**
  * The buckets' shades of [accent], the accent's tone on the [dark] theme or the light one, against

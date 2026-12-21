@@ -45,6 +45,57 @@ What to write
 - Up to 10 facts, the most telling first. A fact is one sentence that names what it's of ("Spending was highest in {2026-11}, at {spending.2026-11}"). A note is a short line of grey context under its fact, one fact of its own; 2 notes at most.
 - Sentence case, plain words, no emoji or exclamation marks, and no period at the end of a fact or a note."""
 
+/**
+ * The system prompt of a request that offers the panel [kinds]: [SystemPrompt], then, with kinds, a
+ * blank line and the rules for panels, with those of each kind offered, in the catalog's order. A
+ * kind with no rules here, one Insights doesn't draw, isn't listed: the app never offers one.
+ * Without kinds it's [SystemPrompt] alone, as before panels.
+ */
+internal fun systemPrompt(kinds: Set<PanelKind>): String {
+    if (kinds.isEmpty()) return SystemPrompt
+    val offered = PanelKind.entries.filter { it in kinds }.mapNotNull { kind ->
+        kindRules(kind)?.let { "- ${kind.key}: $it" }
+    }
+    return "$SystemPrompt\n\n$PanelsPrompt\n${offered.joinToString("\n")}"
+}
+
+// What every panel holds and how panels go with the facts, then the heading of the kinds' rules.
+private const val PanelsPrompt = """Panels
+- Besides the facts, return panels: charts and rows Nivy draws from the references you give, in the order to show them, the most telling first, up to 10. With panels, the facts are the answer in words, up to 4; a panel's finding says what its chart shows and isn't repeated as a fact.
+- Every panel has every field: kind, title, finding, notes, series, items, highlight, against, month, rate and change. Fill only those its kind uses below and leave the others empty: "" for text, [] for a list, null for rate.
+- title: what the panel shows, in a few words ("Spending by month"). finding: one sentence on what it shows, as a fact is written. notes: up to 2 grey lines, each a fact of its own. All three take placeholders as facts do.
+- items: each a label, a value and a note. A value is exactly one placeholder, {id}, {calc:...} or {calcPct:...}, and nothing else. A label is a few words or a bucket's name ({2026-11}); a note is a short grey line, or "".
+- highlight: a bucket's key (2026-11) or, among items, one item's value written exactly as in that item.
+- Show each finding with the kind that shows it best and, where two fit, one not used yet. A finding panel only for what no chart shows, once at most.
+The kinds:"""
+
+// What a panel of [kind] holds; null for a kind Insights doesn't draw.
+private fun kindRules(kind: PanelKind): String? = when (kind) {
+    PanelKind.Finding -> """a finding and its notes, no chart; its title may be ""."""
+    PanelKind.Tiles ->
+        "1 to 4 items, figures side by side; an item whose value is a plain {id} of a series gets a small line " +
+            "of that series."
+    PanelKind.Bars ->
+        "one series over the buckets (series: [its id]), one bucket picked out with highlight or none; or 2 to " +
+            "12 items of one measure, one picked out by its value or none. No value below zero."
+    PanelKind.Shares ->
+        "2 to 8 items, amounts none below zero, the parts of the amount in against, which they add up to no " +
+            """more than; one picked out by its value or none. The app writes each part's amount and share: """ +
+            """leave the items' notes ""."""
+    PanelKind.Rows -> "1 to 8 items, each a label and a value, with a note."
+    PanelKind.Split ->
+        "this month's salary split; with rate, the share of the salary the person typed to set aside, as a " +
+            "fraction (0.4 for 40%), it shows the split with that share set aside beside the split now."
+    PanelKind.Budgets ->
+        "1 to 8 budgets, series: their ids (budget.1), each what it spent against its limit over the period; " +
+            "with highlight a month's key, only when buckets are months, each that month's spending against its " +
+            "amount a month."
+    PanelKind.Progress ->
+        "one item, what's built up, against a goal of the same measure in against, such as saved a month on " +
+            "average against {calc:split.salary*0.4}; never spending against a limit, which is budgets."
+    else -> null
+}
+
 /** The person's message: the [payload], then their [question], or, without one, a request for an overview. */
 internal fun userMessage(payload: String, question: String?): String {
     val ask = question?.trim()?.takeIf { it.isNotEmpty() }

@@ -91,13 +91,17 @@ private class PanelReader(
         return panel.copy(items = items)
     }
 
-    // One series over the payload's buckets, a bucket picked out or none; or figures of one measure,
-    // one picked out or none.
+    // One series over the payload's buckets, with values in 2 of them or more, a bucket picked out or
+    // none; or figures of one measure, one picked out or none. Never a value below 0: a bar can't go
+    // below nothing, and a bucket without a value has no bar, never one that reads as a low bucket.
     private fun bars(raw: RawPanel, panel: SavedPanel): SavedPanel {
-        val overBuckets = panel.series.size == 1 && panel.items.isEmpty() && payload.buckets.size <= MaxBars
+        val values = panel.series.flatMap { it.values }.filterNotNull() + panel.items.map { it.value.value }
+        val bars = panel.series.singleOrNull()?.values?.count { it != null } ?: 0
+        val overBuckets = panel.items.isEmpty() && bars >= MinBars && payload.buckets.size <= MaxBars
         val ofItems = panel.series.isEmpty() && panel.items.size in MinBars..MaxBars &&
             panel.items.map { it.value.measure }.distinct().size == 1
         return when {
+            values.any { it < 0 } -> leftOut()
             overBuckets -> panel.copy(buckets = buckets(), highlight = pickedBucket(raw))
             ofItems -> panel.copy(highlight = pickedItem(raw))
             else -> leftOut()
@@ -157,7 +161,8 @@ private class PanelReader(
         raw.items.indexOfFirst { it.value.trim() == picked }.takeIf { it >= 0 } ?: leftOut()
     }
 
-    private fun buckets(): List<SavedBucket> = payload.buckets.map { SavedBucket(it.key, it.name) }
+    private fun buckets(): List<SavedBucket> =
+        payload.buckets.map { SavedBucket(it.key, it.name, finished = it.finished, whole = it.whole) }
 
     private fun parts(split: SalarySplit) = SavedSplitParts(
         salary = amount(split.salary),
@@ -190,10 +195,16 @@ private inline fun <T : Any> String.ifFilled(read: (String) -> T): T? = trim().t
 // The kinds this reader reads: those the shared components draw. Any other is left out, offered or not.
 private val Readable = PanelKind.InSharedComponents
 
+/** The fewest bars a bars panel draws: buckets with a value, or figures. */
+internal const val MinBars = 2
+
+/** The most bars a bars panel draws: buckets, or figures. */
+internal const val MaxBars = 12
+
+/** The fewest parts a shares panel splits its whole into. */
+internal const val MinShares = 2
+
 private const val MaxTiles = 4
-private const val MinBars = 2
-private const val MaxBars = 12
-private const val MinShares = 2
 private const val MaxShares = 8
 private const val MaxRows = 8
 private const val MaxBudgets = 8

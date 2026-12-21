@@ -43,10 +43,17 @@ class OpenRouterDataSource internal constructor(private val client: HttpClient) 
 
     /**
      * Sends the [payload], the person's totals in JSON, and their [question], or none for an
-     * overview, to [model] with [key], and reads the answer: the model's JSON as it wrote it.
+     * overview, to [model] with [key], offering the panel [kinds], none for facts alone, and reads
+     * the answer: the model's JSON as it wrote it.
      */
-    suspend fun ask(key: String, model: String, payload: String, question: String?): OpenRouterAnswer {
-        val request = Format.encodeToString(ChatRequest.serializer(), chatRequest(model, payload, question))
+    suspend fun ask(
+        key: String,
+        model: String,
+        payload: String,
+        question: String?,
+        kinds: Set<PanelKind> = emptySet(),
+    ): OpenRouterAnswer {
+        val request = Format.encodeToString(ChatRequest.serializer(), chatRequest(model, payload, question, kinds))
         return try {
             val response = client.post(CompletionsUrl) {
                 header(HttpHeaders.Authorization, "Bearer $key")
@@ -99,15 +106,25 @@ internal fun openRouterClient(engine: HttpClientEngine): HttpClient = HttpClient
     }
 }
 
-internal fun chatRequest(model: String, payload: String, question: String?) = ChatRequest(
+/**
+ * The request that asks [model] about the [payload] and the [question], offering the panel [kinds]:
+ * the system prompt and the answer's schema with the rules and fields of those kinds. Without kinds
+ * it's the request for facts alone, as before panels.
+ */
+internal fun chatRequest(
+    model: String,
+    payload: String,
+    question: String?,
+    kinds: Set<PanelKind> = emptySet(),
+) = ChatRequest(
     model = model,
     messages = listOf(
-        ChatMessage(role = "system", content = SystemPrompt),
+        ChatMessage(role = "system", content = systemPrompt(kinds)),
         ChatMessage(role = "user", content = userMessage(payload, question)),
     ),
     responseFormat = ResponseFormat(
         type = "json_schema",
-        jsonSchema = JsonSchemaFormat(name = AnswerSchemaName, strict = true, schema = AnswerSchema),
+        jsonSchema = JsonSchemaFormat(name = AnswerSchemaName, strict = true, schema = answerSchema(kinds)),
     ),
     // Only providers that keep no data and don't train on it, and that can hold to the schema.
     provider = ProviderPreferences(zdr = true, dataCollection = "deny", requireParameters = true),

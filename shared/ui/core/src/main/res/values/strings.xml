@@ -1472,6 +1472,12 @@
     <string name="insights_accounts_in_balance">Accounts in the balance</string>
     <string name="insights_spending_a_month">Spending a month</string>
     <string name="insights_months">%1$s\u00A0months</string>
+    <!-- An answer's salary split: the split now, then as asked, "40% set aside"; under each
+         bucket's amount as asked, what it is now, "240.00 EUR now" -->
+    <string name="insights_now">Now</string>
+    <string name="insights_set_aside_share">%1$s set aside</string>
+    <string name="insights_now_amount">%1$s now</string>
+    <string name="insights_left_this_month">Left this month</string>
     <!-- Settings' Insights: the OpenRouter key and the model it asks -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>

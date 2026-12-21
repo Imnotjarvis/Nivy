@@ -105,7 +105,7 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Facts only:** a fact with a placeholder the phone can't work out, a number it didn't write, or
   a word of advice ("should", "consider", "try to", "you could") is dropped, with its notes; a
   note is dropped alone. Emoji, exclamation marks and final periods are taken out. With no fact
-  left, the page says the answer couldn't be read, never shows the model's text.
+  and no panel left, the page says the answer couldn't be read, never shows the model's text.
 - **Panels:** an answer can hold panels too: Nivy's own charts and rows, each of a kind in
   `PanelKind`, 32 in all, the shared components' 8 first. Every kind has the same slots (a title, a
   finding and notes, then series, items, a highlight, a value set against, a month, a rate and a
@@ -116,6 +116,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   each value, one placeholder, to a fact's 200 characters. An answer keeps 10 panels at most, and
   one `finding` at most. A saved panel keeps its names and its values as written, never an id, so
   it reads the same after categories change rank; an answer saved before panels reads as it did.
+- **What the page draws:** a request offers a kind only with the data for it: a finding, tiles
+  and rows always; bars over 2 to 12 buckets, or over 2 categories or more; shares when the
+  period's spending is above zero, with 2 categories or more or with habits; budgets with a
+  budget; the split and progress only with this month's split, which holds progress's goals.
+  With panels the model is asked for 4 facts at most, and the facts come first; then each panel,
+  in the answer's order: its title, its chart, its finding, its notes. Tiles sit under their
+  panel, as Budgets has them. A month cut short or still running is drawn as Budgets draws it,
+  with its key, and is never a point of a tile's line. Bars never go below zero: a panel with a
+  value below it is left out, and so is a series of fewer than 2 values. Rows never cut a name,
+  an amount or a note, at any text size: a value too wide to sit beside its name goes under it.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and
   the names of accounts, loans and budgets (a budget goes by its categories' names, or as All
   spending). Categories go by their names. Nothing from before tracking started is sent. What's

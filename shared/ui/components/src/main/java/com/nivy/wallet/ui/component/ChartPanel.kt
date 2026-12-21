@@ -52,7 +52,8 @@ import com.nivy.wallet.utils.springBounce
  * for what's under the panel that would move on its own, as a list's rows, to hold still meanwhile
  * and follow the panel's edge. A legend that changes, as from one of the panel's views to another,
  * is laid out for the [widestLegend] it can be, measured but never drawn: beside the title or under
- * it whichever shows, so the panel stays as tall.
+ * it whichever shows, so the panel stays as tall. A panel that doesn't fold may go without a title,
+ * an empty one: it's then its content alone, with no legend either, as a finding on its own.
  */
 @Composable
 fun ChartPanel(
@@ -74,7 +75,7 @@ fun ChartPanel(
             .padding(horizontal = 16.dp, vertical = 20.dp),
     ) {
         if (onExpandedChange == null) {
-            TitleAndLegend(title, legend, widestLegend)
+            if (title.isNotEmpty()) TitleAndLegend(title, legend, widestLegend)
         } else {
             Row(
                 modifier = Modifier
@@ -91,7 +92,7 @@ fun ChartPanel(
         }
         if (onExpandedChange == null) {
             if (expanded) {
-                Spacer(Modifier.height(16.dp))
+                if (title.isNotEmpty()) Spacer(Modifier.height(16.dp))
                 content()
             }
         } else {

@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.BucketShade
-import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
@@ -152,20 +151,16 @@ internal fun SetUpBucketsPanel(onSetUp: () -> Unit, onAddBudget: (() -> Unit)? =
 }
 
 /**
- * A bucket's color, the same wherever it's drawn: a shade of the accent ([BucketShade]); in minimal
- * colors a gray of its own, four of them, as a range's bars stack all four: the spending money the
- * theme's text color, as a hue is.
+ * A bucket's color, the same wherever it's drawn, Insights too ([BucketShade.shown]): a shade of the
+ * accent; in minimal colors a gray of its own, four of them, as a range's bars stack all four: the
+ * spending money the theme's text color, as a hue is.
  */
-internal fun bucketColor(bucket: Bucket): Color = if (ColorMode.minimal) {
-    (if (ColorMode.dark) BucketTonesDark else BucketTonesLight)[bucket.ordinal]
-} else {
-    when (bucket) {
-        Bucket.Bills -> BucketShade.Bills
-        Bucket.Investments -> BucketShade.Investments
-        Bucket.SetAside -> BucketShade.SetAside
-        Bucket.SpendingMoney -> BucketShade.SpendingMoney
-    }.tone
-}
+internal fun bucketColor(bucket: Bucket): Color = when (bucket) {
+    Bucket.Bills -> BucketShade.Bills
+    Bucket.Investments -> BucketShade.Investments
+    Bucket.SetAside -> BucketShade.SetAside
+    Bucket.SpendingMoney -> BucketShade.SpendingMoney
+}.shown
 
 @Composable
 @ReadOnlyComposable
@@ -575,11 +570,6 @@ private fun spendColor(row: SpendRow): Color = row.color?.value?.toComposeColor(
 
 private const val EdgeRoom = 0.12f
 private val Dash = 4.dp
-
-// The buckets' greys in minimal colors, each at 3:1 or more against the panels' grey, as the
-// minimal tones are, but four of them.
-private val BucketTonesLight = listOf(Color(0xFF3F3F44), Color(0xFF636368), Color(0xFF86868B), Color(0xFF000000))
-private val BucketTonesDark = listOf(Color(0xFFC6C6C6), Color(0xFF9E9E9E), Color(0xFF7A7A7A), Color(0xFFFFFFFF))
 
 // A step's dot and its distance from the name, as a row's in a panel; and how far down the dot sits
 // once the name wraps, beside its first line, as a panel's row puts it.

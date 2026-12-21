@@ -80,18 +80,14 @@ class PanelReaderTest {
                 finding = "You spent 1,826.78\u00A0EUR a month on average",
                 notes = emptyList(),
                 items = listOf(
+                    // Each line over the months the averages count, August to November.
                     SavedItem(
                         "Spending",
                         eur(1_826.78, "1,826.78"),
                         "A month on average",
-                        trend = listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
+                        trend = listOf(1_882.32, 1_652.57, 1_729.56, 2_042.66),
                     ),
-                    SavedItem(
-                        "Groceries",
-                        eur(1_686.7, "1,686.70"),
-                        "",
-                        trend = listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
-                    ),
+                    SavedItem("Groceries", eur(1_686.7, "1,686.70"), "", trend = listOf(321.4, 298.1, 334.2, 332.5)),
                     // No series is under habits, nor under a formula.
                     SavedItem("Purchases", count(301.0, "301"), "By choice"),
                     SavedItem("Set aside", eur(960.0, "960.00"), "At 40%"),
@@ -117,13 +113,55 @@ class PanelReaderTest {
             ),
         ).single()
 
-        // then
+        // then: each over August to November
         tiles.items.map { it.value to it.trend } shouldBe listOf(
-            eur(2_042.66, "2,042.66") to listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
-            eur(1_686.7, "1,686.70") to listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
-            count(62.0, "62") to listOf(30.0, 68.0, 58.0, 59.0, 62.0, 24.0),
+            eur(2_042.66, "2,042.66") to listOf(1_882.32, 1_652.57, 1_729.56, 2_042.66),
+            eur(1_686.7, "1,686.70") to listOf(321.4, 298.1, 334.2, 332.5),
+            count(62.0, "62") to listOf(68.0, 58.0, 59.0, 62.0),
             share(0.1, "10.0%") to null,
         )
+    }
+
+    @Test
+    fun `a tile's line is only of the months the averages count, never July cut short or December running`() {
+        // when
+        val tile = read(
+            panel(
+                "tiles",
+                title = "Shopping",
+                finding = "Shopping came to {c.3.2026-12} in {2026-12} so far",
+                items = listOf(item("Shopping", "{c.3.2026-12}")),
+            ),
+        ).single().items.single()
+
+        // then: August to November, without July's 60.00 or December's 120.00
+        tile.trend shouldBe listOf(230.0, 145.75, 281.0, 425.0)
+    }
+
+    @Test
+    fun `a tile has no line over fewer than 3 whole months, or with a month among them without a value`() {
+        // given: August and September cut short, as from a period starting on Sep 10; and no
+        // purchase by choice in September, so no typical one
+        val cut = payload.copy(
+            buckets = payload.buckets.map { if (it.key <= "2026-09") it.copy(whole = false) else it },
+        )
+        val noneInSeptember = payload.copy(
+            bucketHabits = payload.bucketHabits.copy(typical = listOf(12.8, 14.9, null, 14.2, 16.5, 14.1)),
+        )
+        val tiles = panel(
+            "tiles",
+            title = "November",
+            finding = "Spending came to {spending.2026-11}",
+            items = listOf(item("Spending", "{spending.2026-11}"), item("Typical purchase", "{typical.2026-11}")),
+        )
+
+        // when
+        val overTwo = readPanels(answerWith(tiles), cut, null, PanelKind.InSharedComponents).single()
+        val withNone = readPanels(answerWith(tiles), noneInSeptember, null, PanelKind.InSharedComponents).single()
+
+        // then
+        overTwo.items.map { it.trend } shouldBe listOf(null, null)
+        withNone.items.map { it.trend } shouldBe listOf(listOf(1_882.32, 1_652.57, 1_729.56, 2_042.66), null)
     }
 
     @Test
@@ -142,20 +180,78 @@ class PanelReaderTest {
                 title = "Shopping by month",
                 finding = "Shopping was highest in November, at 425.00\u00A0EUR",
                 notes = emptyList(),
-                buckets = listOf(
-                    SavedBucket("2026-07", "July"),
-                    SavedBucket("2026-08", "August"),
-                    SavedBucket("2026-09", "September"),
-                    SavedBucket("2026-10", "October"),
-                    SavedBucket("2026-11", "November"),
-                    SavedBucket("2026-12", "December"),
-                ),
+                buckets = Months,
                 series = listOf(
                     SavedSeries("Shopping", SavedMeasure.Amount, listOf(60.0, 230.0, 145.75, 281.0, 425.0, 120.0)),
                 ),
                 highlight = 4,
             ),
         )
+    }
+
+    @Test
+    fun `buckets keep July cut short and December still running, as bars and budgets draw them`() {
+        // when
+        val buckets = read(
+            panel("bars", title = "Spending by month", finding = "It rose in {2026-11}", series = listOf("spending")),
+        ).single().buckets
+
+        // then
+        buckets.map { Triple(it.name, it.finished, it.whole) } shouldBe listOf(
+            Triple("July", true, false),
+            Triple("August", true, true),
+            Triple("September", true, true),
+            Triple("October", true, true),
+            Triple("November", true, true),
+            Triple("December", false, false),
+        )
+    }
+
+    @Test
+    fun `bars never go below zero, so a panel with a value below it, a series' or a figure's, is left out`() {
+        // given: November's income 2,000.00, less its 2,042.66 of spending, 42.66 below zero
+        val lessIncome = payload.copy(income = listOf(1_600.0, 2_400.0, 2_650.0, 2_400.0, 2_000.0, 2_400.0))
+        val saved = panel("bars", title = "Saved", finding = "You saved least in {2026-11}", series = listOf("saved"))
+        // Groceries less shopping: 332.50 less 425.00 in November, 92.50 below zero
+        val figures = panel(
+            "bars",
+            title = "Groceries against shopping",
+            finding = "Shopping came to more than groceries in {2026-11}",
+            items = listOf(
+                item("October", "{calc:c.2.2026-10-c.3.2026-10}"),
+                item("November", "{calc:c.2.2026-11-c.3.2026-11}"),
+            ),
+        )
+
+        // when
+        val panels = readPanels(answerWith(saved, figures), lessIncome, null, PanelKind.InSharedComponents)
+
+        // then
+        panels shouldBe emptyList()
+        // and the same bars are kept where every month saved something
+        read(saved).single().series.single().values shouldBe listOf(479.6, 517.68, 997.43, 670.44, 357.34, 906.84)
+    }
+
+    @Test
+    fun `bars of a series with fewer than 2 values are left out, as a bar of nothing reads as a low month`() {
+        // given: a typical purchase only in November, then in October and November too
+        val one = payload.copy(
+            bucketHabits = payload.bucketHabits.copy(typical = listOf(null, null, null, null, 16.5, null)),
+        )
+        val two = payload.copy(
+            bucketHabits = payload.bucketHabits.copy(typical = listOf(null, null, null, 14.2, 16.5, null)),
+        )
+        val bars = panel(
+            "bars",
+            title = "Typical purchase",
+            finding = "It was {typical.2026-11} in {2026-11}",
+            series = listOf("typical"),
+        )
+
+        // then
+        readPanels(answerWith(bars), one, null, PanelKind.InSharedComponents) shouldBe emptyList()
+        readPanels(answerWith(bars), two, null, PanelKind.InSharedComponents).single().series.single().values shouldBe
+            listOf(null, null, null, 14.2, 16.5, null)
     }
 
     @Test
@@ -348,14 +444,7 @@ class PanelReaderTest {
                 title = "Budgets in November",
                 finding = "Groceries came to 332.50\u00A0EUR in November",
                 notes = emptyList(),
-                buckets = listOf(
-                    SavedBucket("2026-07", "July"),
-                    SavedBucket("2026-08", "August"),
-                    SavedBucket("2026-09", "September"),
-                    SavedBucket("2026-10", "October"),
-                    SavedBucket("2026-11", "November"),
-                    SavedBucket("2026-12", "December"),
-                ),
+                buckets = Months,
                 highlight = 4,
                 budgets = listOf(
                     SavedBudget("Groceries", spent = eur(332.5, "332.50"), limit = eur(300.0, "300.00")),
@@ -446,5 +535,18 @@ class PanelReaderTest {
             SavedSeries("Rent", SavedMeasure.Amount, listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
         )
         reopened.panels[1].finding shouldBe "It was 750.00\u00A0EUR in November"
+    }
+
+    private companion object {
+        // The sample's months, as bars and budgets keep them: July cut short, as the period starts
+        // on Jul 10, and December still running.
+        val Months = listOf(
+            SavedBucket("2026-07", "July", finished = true, whole = false),
+            SavedBucket("2026-08", "August", finished = true, whole = true),
+            SavedBucket("2026-09", "September", finished = true, whole = true),
+            SavedBucket("2026-10", "October", finished = true, whole = true),
+            SavedBucket("2026-11", "November", finished = true, whole = true),
+            SavedBucket("2026-12", "December", finished = false, whole = false),
+        )
     }
 }

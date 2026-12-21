@@ -122,11 +122,15 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
     /**
      * The trend of a tile whose [value] is a plain {id}: the values of the series it's of, the one
      * named by the id less its last part ("spending" for {spending.avg} and {spending.2026-11}, "c.2"
-     * for {c.2.total}). Null for a formula, or an id under no series.
+     * for {c.2.total}), in the buckets the averages count, finished and whole, only: a bucket still
+     * running or cut short is never a point of the line. Null for a formula, an id under no series,
+     * fewer than 3 such buckets, or one of them without a value.
      */
     fun trend(value: String): List<Double?>? = placeholderIn(value)?.trim()
         ?.takeUnless { writer.isFormula(it) }
         ?.let { id -> payload.series[id.substringBeforeLast('.', missingDelimiterValue = "")]?.values }
+        ?.filterIndexed { index, _ -> payload.buckets.getOrNull(index)?.counted == true }
+        ?.takeIf { values -> values.size >= MinTrend && values.none { it == null } }
 
     /**
      * The series [id] names, as the payload has it: its values, what they measure, and its name, a
@@ -191,5 +195,8 @@ private fun JsonElement.rawItem(): RawItem {
     val fields = this as? JsonObject ?: leftOut()
     return RawItem(label = fields.text("label"), value = fields.text("value"), note = fields.text("note"))
 }
+
+// The fewest points a tile's line is drawn with: fewer don't make a trend.
+private const val MinTrend = 3
 
 private val MonthPattern = Regex("""\d{4}-(0[1-9]|1[0-2])""")
