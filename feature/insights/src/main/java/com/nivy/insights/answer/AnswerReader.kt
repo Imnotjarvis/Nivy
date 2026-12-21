@@ -119,8 +119,8 @@ private fun Int.isEmoji(): Boolean = EmojiRanges.any { this in it }
 
 private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
-// An answer some providers wrap in a Markdown code fence, despite the schema.
-private fun String.withoutFence(): String = trim().removePrefix("```json").removePrefix("```").removeSuffix("```")
+/** The answer without the Markdown code fence some providers wrap it in, despite the schema. */
+internal fun String.withoutFence(): String = trim().removePrefix("```json").removePrefix("```").removeSuffix("```")
 
 private val NumberPattern = Regex("""\d+(?:[.,]\d+)*""")
 

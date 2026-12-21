@@ -1,5 +1,7 @@
 package com.nivy.insights.answer
 
+import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.cents
@@ -46,22 +48,38 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, typed: Se
     private val numbers = FormulaNumbers(typed)
 
     /** What [inside] stands for, written; null when it can't be. */
-    fun write(inside: String): String? = when {
-        inside.startsWith(CalcPrefix) -> worked(inside.removePrefix(CalcPrefix), Measure.Amount)?.let(::amount)
-        inside.startsWith(CalcPctPrefix) ->
-            worked(inside.removePrefix(CalcPctPrefix), Measure.Share)?.let(::writtenShare)
-        else -> when (val value = payload.lookup(inside.trim())) {
-            is FigureValue.Amount -> amount(value.value)
-            is FigureValue.Share -> writtenShare(value.value)
-            is FigureValue.Count -> writtenCount(value.value)
-            is FigureValue.Text -> value.value
-            null -> null
+    fun write(inside: String): String? = valueOf(inside)?.written ?: wordsOf(inside)
+
+    /**
+     * The value [inside] stands for, as it's written: a figure's or a series point's, by its id, a
+     * calc's amount or a calcPct's share, an amount to the cent. Null for words, as a bucket's name
+     * is, and for what can't be worked out.
+     */
+    fun valueOf(inside: String): SavedValue? {
+        val quantity = when {
+            inside.startsWith(CalcPrefix) -> worked(inside.removePrefix(CalcPrefix), Measure.Amount)
+            inside.startsWith(CalcPctPrefix) -> worked(inside.removePrefix(CalcPctPrefix), Measure.Share)
+            else -> quantity(inside.trim())
+        } ?: return null
+        return when (quantity.measure) {
+            Measure.Amount -> savedAmount(quantity.value, payload.currency)
+            Measure.Share -> SavedValue(quantity.value, SavedMeasure.Share, writtenShare(quantity.value))
+            Measure.Count -> SavedValue(quantity.value, SavedMeasure.Count, writtenCount(quantity.value))
+            // A plain number is no value of the payload's.
+            Measure.Typed, Measure.Factor -> null
         }
     }
 
+    /** Whether [inside] is a formula, a calc or a calcPct, rather than an id. */
+    fun isFormula(inside: String): Boolean = inside.startsWith(CalcPrefix) || inside.startsWith(CalcPctPrefix)
+
+    // The words an id stands for, as a bucket's name or a weekday; null for a formula or a value.
+    private fun wordsOf(inside: String): String? =
+        if (isFormula(inside)) null else (payload.lookup(inside.trim()) as? FigureValue.Text)?.value
+
     // A formula's value, when it works out to the [measure] its placeholder writes.
-    private fun worked(formula: String, measure: Measure): Double? =
-        calc(formula, ::quantity, numbers::measureOf)?.takeIf { it.measure == measure }?.value
+    private fun worked(formula: String, measure: Measure): Quantity? =
+        calc(formula, ::quantity, numbers::measureOf)?.takeIf { it.measure == measure }
 
     // A figure's value and what it measures, for a formula to work with; words are none.
     private fun quantity(id: String): Quantity? = when (val value = payload.lookup(id)) {
@@ -70,8 +88,6 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, typed: Se
         is FigureValue.Count -> Quantity(value.value, Measure.Count)
         is FigureValue.Text, null -> null
     }
-
-    private fun amount(value: Double): String = writtenAmount(value, payload.currency)
 
     private companion object {
         const val CalcPrefix = "calc:"
@@ -109,6 +125,10 @@ internal class FormulaNumbers(typed: Set<String>) {
  */
 internal fun writtenAmount(value: Double, currency: String): String =
     amountAndCode(cents(value) + 0.0, currency).replace(' ', NoBreakSpace)
+
+/** An amount as Insights keeps it: to the cent, and written as [writtenAmount] writes it. */
+internal fun savedAmount(value: Double, currency: String): SavedValue =
+    cents(value).let { SavedValue(it, SavedMeasure.Amount, writtenAmount(it, currency)) }
 
 /** A share, 0.267, as a percent to its tenth: "26.7%". */
 internal fun writtenShare(value: Double): String = percentTenths((value * TenthsInWhole).roundToInt())

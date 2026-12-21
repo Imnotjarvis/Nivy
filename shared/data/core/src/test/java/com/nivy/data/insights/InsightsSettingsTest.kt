@@ -104,6 +104,53 @@ class InsightsSettingsTest {
     }
 
     @Test
+    fun `an answer kept before panels reads with its facts as they were, and no panels`() = runTest {
+        // given: as the version before panels kept it
+        dataStore.updateData { prefs ->
+            prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = BeforePanels }
+        }
+
+        // when
+        val answer = settings.lastAnswer.first()
+
+        // then
+        answer shouldBe Before
+        answer?.panels shouldBe emptyList()
+    }
+
+    @Test
+    fun `an answer with panels is kept and read back as it was`() = runTest {
+        // when
+        settings.saveAnswer(WithPanels)
+
+        // then
+        settings.lastAnswer.first() shouldBe WithPanels
+    }
+
+    @Test
+    fun `a panel kept by a later version reads with what this version knows of it`() = runTest {
+        // given: a kind and a field this version doesn't know
+        val later = BeforePanels.dropLast(1) + """,
+            "panels": [{"kind": "heatmap", "title": "Spending by day", "finding": "Most on Saturdays",
+            "notes": [], "shading": "days"}]}"""
+        dataStore.updateData { prefs ->
+            prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = later }
+        }
+
+        // then
+        settings.lastAnswer.first() shouldBe Before.copy(
+            panels = listOf(
+                SavedPanel(
+                    kind = "heatmap",
+                    title = "Spending by day",
+                    finding = "Most on Saturdays",
+                    notes = emptyList(),
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun `an answer kept in a form that no longer reads is none`() = runTest {
         // given
         dataStore.updateData { prefs ->
@@ -145,6 +192,99 @@ class InsightsSettingsTest {
             grouping = "Month",
             askedAt = 1_797_433_500_000L,
             model = "~anthropic/claude-opus-latest",
+        )
+
+        // An answer from before panels, as it reads now.
+        val Before = Answer.copy(model = "acme/fast-model")
+
+        // [Before] as the version before panels kept it.
+        const val BeforePanels = """{"facts":[{"text":"Spending was highest in November, at 2,042.66\u00A0EUR",""" +
+            """"notes":["1,795.80\u00A0EUR a month"]}],"question":null,"period":"Last 12 months",""" +
+            """"grouping":"Month","askedAt":1797433500000,"model":"acme/fast-model"}"""
+
+        private val Spent = SavedValue(573.16, SavedMeasure.Amount, "573.16\u00A0EUR")
+
+        private fun amount(value: Double, written: String) = SavedValue(value, SavedMeasure.Amount, written)
+
+        // [Answer] with a panel of each shape: buckets and series, figures with a trend, the split as
+        // asked, budgets, a goal, and a kind with a month and a change.
+        val WithPanels = Answer.copy(
+            panels = listOf(
+                SavedPanel(
+                    kind = "bars",
+                    title = "Shopping by month",
+                    finding = "Shopping was highest in November, at 425.00\u00A0EUR",
+                    notes = listOf("270.44\u00A0EUR a month on average"),
+                    buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
+                    series = listOf(SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0))),
+                    highlight = 1,
+                ),
+                SavedPanel(
+                    kind = "tiles",
+                    title = "This month",
+                    finding = "573.16\u00A0EUR spent by choice",
+                    notes = emptyList(),
+                    items = listOf(
+                        SavedItem("Spent", Spent, note = "By choice", trend = listOf(null, 1_232.66, 573.16)),
+                        SavedItem("Weekends", SavedValue(0.4123, SavedMeasure.Share, "41.2%"), note = ""),
+                        SavedItem("Purchases", SavedValue(62.0, SavedMeasure.Count, "62"), note = ""),
+                    ),
+                ),
+                SavedPanel(
+                    kind = "split",
+                    title = "Your salary split",
+                    finding = "Setting aside 40% leaves 440.00\u00A0EUR of spending money",
+                    notes = emptyList(),
+                    split = SavedSplit(
+                        now = SavedSplitParts(
+                            salary = amount(2_400.0, "2,400.00\u00A0EUR"),
+                            bills = amount(900.0, "900.00\u00A0EUR"),
+                            investments = amount(100.0, "100.00\u00A0EUR"),
+                            setAside = amount(240.0, "240.00\u00A0EUR"),
+                            spendingMoney = amount(1_160.0, "1,160.00\u00A0EUR"),
+                            left = amount(586.84, "586.84\u00A0EUR"),
+                        ),
+                        asked = SavedSplitParts(
+                            salary = amount(2_400.0, "2,400.00\u00A0EUR"),
+                            bills = amount(900.0, "900.00\u00A0EUR"),
+                            investments = amount(100.0, "100.00\u00A0EUR"),
+                            setAside = amount(960.0, "960.00\u00A0EUR"),
+                            spendingMoney = amount(440.0, "440.00\u00A0EUR"),
+                            left = amount(-133.16, "-133.16\u00A0EUR"),
+                        ),
+                    ),
+                    rate = 0.4,
+                ),
+                SavedPanel(
+                    kind = "budgets",
+                    title = "Budgets",
+                    finding = "Groceries went over in 3 of 4 months",
+                    notes = emptyList(),
+                    budgets = listOf(
+                        SavedBudget(
+                            name = "Groceries",
+                            spent = amount(1_686.7, "1,686.70\u00A0EUR"),
+                            limit = amount(1_577.42, "1,577.42\u00A0EUR"),
+                        ),
+                    ),
+                ),
+                SavedPanel(
+                    kind = "progress",
+                    title = "Spending money",
+                    finding = "586.84\u00A0EUR of it is left",
+                    notes = emptyList(),
+                    items = listOf(SavedItem("Spent", Spent, note = "")),
+                    against = amount(1_160.0, "1,160.00\u00A0EUR"),
+                ),
+                SavedPanel(
+                    kind = "pace",
+                    title = "November's pace",
+                    finding = "Spending ran ahead of October's",
+                    notes = emptyList(),
+                    month = "2026-11",
+                    change = amount(150.0, "150.00\u00A0EUR"),
+                ),
+            ),
         )
     }
 }

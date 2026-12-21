@@ -1,0 +1,106 @@
+package com.nivy.data.insights
+
+import kotlinx.serialization.Serializable
+
+// A panel of an answer as the phone keeps it: what it shows, worked out and written when the answer
+// was read, never an id. Ids are the payload's own, for one request (categories go by rank), so a
+// panel kept by them would read differently once the ranks change. Every field but a panel's words
+// has a default, so an answer kept by any version reads.
+
+/**
+ * A panel of an answer, as it was shown: its [kind], its [title], its [finding] and its grey
+ * [notes], and the data its kind draws; what its kind doesn't use is empty.
+ *
+ * @property kind its kind's key ([PanelKind.key]); a string, so a kind this version doesn't know
+ * still reads.
+ * @property title its title; empty only for a finding.
+ * @property buckets the buckets it's drawn over, oldest first, for its [series] or what's picked
+ * out.
+ * @property series the series it draws, a value a bucket.
+ * @property items its figures, in order.
+ * @property highlight what's picked out: a bucket's index in [buckets], or an item's in [items].
+ * @property against the value its items are set against: the whole of shares, or a goal.
+ * @property split the salary split, now and as asked.
+ * @property budgets the budgets, each what it spent against its limit.
+ * @property rate the share set aside the question asked about, 0.4 for 40%.
+ * @property month a month, YYYY-MM.
+ * @property change what a What if adds a month.
+ */
+@Serializable
+data class SavedPanel(
+    val kind: String,
+    val title: String,
+    val finding: String,
+    val notes: List<String>,
+    val buckets: List<SavedBucket> = emptyList(),
+    val series: List<SavedSeries> = emptyList(),
+    val items: List<SavedItem> = emptyList(),
+    val highlight: Int? = null,
+    val against: SavedValue? = null,
+    val split: SavedSplit? = null,
+    val budgets: List<SavedBudget> = emptyList(),
+    val rate: Double? = null,
+    val month: String? = null,
+    val change: SavedValue? = null,
+)
+
+/** A bucket a panel is drawn over: its [key] ("2026-11") and its [name] as the page wrote it. */
+@Serializable
+data class SavedBucket(val key: String, val name: String)
+
+/**
+ * A series a panel draws: its [name], a category's or a budget's, or the series' own id for the
+ * others ("spending"), what its values [measure], and its [values], one a bucket, null where it had
+ * none.
+ */
+@Serializable
+data class SavedSeries(val name: String, val measure: SavedMeasure, val values: List<Double?>)
+
+/**
+ * A figure of a panel: its [label], its [value], its [note], empty without one, and, for a tile, the
+ * [trend] of the series it's of, a value a bucket.
+ */
+@Serializable
+data class SavedItem(val label: String, val value: SavedValue, val note: String, val trend: List<Double?>? = null)
+
+/**
+ * A value as it was worked out: the number, an amount to the cent or a share as a fraction, what it
+ * [measure]s, and as it was [written] ("2,042.66 EUR", "41.2%", "301").
+ */
+@Serializable
+data class SavedValue(val value: Double, val measure: SavedMeasure, val written: String)
+
+/** What a value is: an amount in the payload's currency, a share of a whole, or a count. */
+@Serializable
+enum class SavedMeasure {
+    Amount,
+    Share,
+    Count,
+}
+
+/** The salary split, [now], and [asked], with the share the question asked about set aside. */
+@Serializable
+data class SavedSplit(val now: SavedSplitParts, val asked: SavedSplitParts? = null)
+
+/**
+ * A salary split's amounts: the [salary], the [bills], what's moved to [investments] and [setAside],
+ * the [spendingMoney] that leaves, and what's [left] of it after what was spent, below zero when
+ * more was.
+ */
+@Serializable
+data class SavedSplitParts(
+    val salary: SavedValue,
+    val bills: SavedValue,
+    val investments: SavedValue,
+    val setAside: SavedValue,
+    val spendingMoney: SavedValue,
+    val left: SavedValue,
+)
+
+/**
+ * A budget, by its [name] as the payload had it, its categories' names or All spending: what it
+ * [spent] against its [limit], over the period, or in the month picked out against its amount a
+ * month.
+ */
+@Serializable
+data class SavedBudget(val name: String, val spent: SavedValue, val limit: SavedValue)
