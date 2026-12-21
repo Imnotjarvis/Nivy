@@ -97,6 +97,26 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
     }
 
     @Test
+    fun `a category's color stays on the phone, for its bars`() = runTest {
+        // given
+        val bank = numbers.account("Bank")
+        val rent = category("Rent", color = -7_654_321)
+        numbers.expense(bank, 500.0, on = at("2026-11-03"), category = rent)
+        numbers.expense(bank, 20.0, on = at("2026-11-06"))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.categories.map { it.name to it.color?.value } shouldBe listOf(
+            "Rent" to -7_654_321,
+            "Unspecified" to null,
+        )
+        payload.toJson() shouldNotContain "7654321"
+        payload.toJson() shouldNotContain "color"
+    }
+
+    @Test
     fun `averages are over the finished buckets all in the period, the running one apart`() = runTest {
         // given: six months of income and spending, November's running
         val bank = numbers.account("Bank")

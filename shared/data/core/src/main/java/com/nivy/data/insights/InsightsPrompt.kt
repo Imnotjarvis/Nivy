@@ -119,7 +119,8 @@ private fun kindRules(kind: PanelKind): String = when (kind) {
             "([budget.1])."
     PanelKind.AddedUp -> "income and spending added up through the period, bucket by bucket, to what each came to."
     PanelKind.Line ->
-        "net worth month by month up to this one, from the period's start or before it, and where it's heading."
+        "net worth month by month up to this one, over the last 3, 6 or 12 months or all of them, whichever " +
+            "takes the period in, and where it's heading."
     PanelKind.StackedArea -> "what each account holds, and what's owed, over the same months as line."
     PanelKind.Shift ->
         "up to 3 categories whose spending a month stepped up or down to a new level, or keeps rising or falling."
@@ -134,8 +135,11 @@ private fun kindRules(kind: PanelKind): String = when (kind) {
     PanelKind.Pace ->
         "a month's spending added up day by day, against the month before's. month: as for monthBalance."
     PanelKind.SpendingLeft -> "this month's spending money left, day by day, against an even pace."
-    PanelKind.SalaryBars -> "where each month's salary went, its buckets stacked, and what wasn't spent."
-    PanelKind.BucketsHeld -> "what the salary's buckets built up month by month: invested, set aside and not spent."
+    PanelKind.SalaryBars ->
+        "where each month's salary went, from the period's first month to this one, its buckets stacked, and " +
+            "what wasn't spent."
+    PanelKind.BucketsHeld ->
+        "what the salary's buckets built up over the same months as salaryBars: invested, set aside and not spent."
     PanelKind.NextDays -> "the next 30 days of the account closest to going below zero, with what's scheduled."
     PanelKind.AccountValue -> "the largest investment's value month by month, against the money put in."
     PanelKind.WhatIfSavings ->

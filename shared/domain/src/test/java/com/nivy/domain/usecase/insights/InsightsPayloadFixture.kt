@@ -104,8 +104,8 @@ abstract class InsightsPayloadFixture {
         dispatchers = TestDispatchersProvider,
     )
 
-    protected suspend fun category(name: String): UUID {
-        val entity = CategoryEntity(name = name, color = 0)
+    protected suspend fun category(name: String, color: Int = 0): UUID {
+        val entity = CategoryEntity(name = name, color = color)
         categoryDao.save(entity)
         return entity.id
     }
