@@ -186,8 +186,9 @@ object InsightsSample {
     /**
      * The answer to [Question], as the page keeps it: facts and panels as a model writes them, each
      * number a placeholder, read as the page reads an answer, so each figure is the one [Payload]
-     * works out to: the salary split with 40% set aside, and what's saved a month against 40% of the
-     * salary. `AnswerReaderTest` and `PanelReaderTest` check them against figures worked out by hand.
+     * works out to: the salary split with 40% set aside, its words left to Nivy, as the prompt asks,
+     * and what's saved a month against 40% of the salary. `AnswerReaderTest` and `PanelReaderTest`
+     * check them against figures worked out by hand.
      */
     val Answer: SavedAnswer
         get() = SavedAnswer(
@@ -325,9 +326,7 @@ object InsightsSample {
            "notes": ["{savedShare.avg} of your income"]}
         ],
         "panels": [
-          {"kind": "split", "title": "Salary split with 40% set aside",
-           "finding": "Setting aside 40% leaves {calc:$SpendingMoney} of spending money this month",
-           "notes": ["{split.spent} already spent by choice this month"], "series": [], "items": [],
+          {"kind": "split", "title": "", "finding": "", "notes": [], "series": [], "items": [],
            "highlight": "", "against": "", "month": "", "rate": 0.4, "change": ""},
           {"kind": "progress", "title": "Saved against 40% of the salary",
            "finding": "You saved {calcPct:saved.avg/(split.salary*0.4)} of what 40% of your salary comes to",

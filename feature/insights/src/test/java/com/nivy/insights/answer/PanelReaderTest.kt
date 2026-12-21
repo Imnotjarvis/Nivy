@@ -354,14 +354,16 @@ class PanelReaderTest {
                 "split",
                 title = "Your salary split",
                 finding = "Setting aside 40% is {calc:split.salary*0.4} a month",
+                notes = listOf("{split.spent} already spent this month"),
                 rate = 0.4,
             ),
             question = InsightsSample.Question,
         ) shouldBe listOf(
             SavedPanel(
                 kind = "split",
-                title = "Your salary split",
-                finding = "Setting aside 40% is 960.00\u00A0EUR a month",
+                // With a share asked, every word on the panel is Nivy's.
+                title = "",
+                finding = "",
                 notes = emptyList(),
                 split = SavedSplit(
                     now = SavedSplitParts(
@@ -387,12 +389,36 @@ class PanelReaderTest {
     }
 
     @Test
+    fun `a split with a rate keeps none of the model's words, even those that wouldn't pass`() {
+        // given: a title, a finding with a share the question doesn't hold, so a placeholder that
+        // can't be worked out, and notes, as a model that still writes them would
+        val split = panel(
+            "split",
+            title = "Salary split with 40% set aside",
+            finding = "Setting aside 40% leaves {calc:split.salary-split.bills-split.investments-split.salary*0.5}",
+            notes = listOf("{split.spent} already spent by choice this month", "{nothing.here}"),
+            rate = 0.4,
+        )
+
+        // when
+        val kept = read(split, question = InsightsSample.Question).single()
+
+        // then: kept, with its words Nivy's to write, and the split with 40% set aside as ever
+        listOf(kept.title, kept.finding) shouldBe listOf("", "")
+        kept.notes shouldBe emptyList()
+        kept.rate shouldBe 0.4
+        kept.split?.asked?.setAside shouldBe eur(960.0, "960.00")
+    }
+
+    @Test
     fun `the split without a rate is the payload's alone`() {
         // when
         val panel = read(panel("split", title = "Your split", finding = "{split.setAside} is set aside")).single()
 
         // then
         panel.rate shouldBe null
+        panel.title shouldBe "Your split"
+        panel.finding shouldBe "240.00\u00A0EUR is set aside"
         panel.split shouldBe SavedSplit(
             now = SavedSplitParts(
                 salary = eur(2_400.0, "2,400.00"),
@@ -403,6 +429,22 @@ class PanelReaderTest {
                 left = eur(586.84, "586.84"),
             ),
         )
+    }
+
+    @Test
+    fun `a split without a rate still needs the model's title and finding`() {
+        // given
+        val untitled = panel("split", finding = "{split.setAside} is set aside")
+        val unworked = panel("split", title = "Your split", finding = "{split.setAside} is {nothing.here}")
+        val rent = panel(
+            "rows",
+            title = "Rent",
+            finding = "Rent was {c.1.avg} a month",
+            items = listOf(item("Rent", "{c.1.avg}")),
+        )
+
+        // then: left out, and the rest read on
+        read(untitled, unworked, rent).map { it.kind } shouldBe listOf("rows")
     }
 
     @Test

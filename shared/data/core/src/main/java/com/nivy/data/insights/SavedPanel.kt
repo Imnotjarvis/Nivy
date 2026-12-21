@@ -13,7 +13,8 @@ import kotlinx.serialization.Serializable
  *
  * @property kind its kind's key ([PanelKind.key]); a string, so a kind this version doesn't know
  * still reads.
- * @property title its title; empty only for a finding.
+ * @property title its title; empty only for a finding, and for a split with a [rate], whose words
+ * are all Nivy's.
  * @property buckets the buckets it's drawn over, oldest first, for its [series] or what's picked
  * out.
  * @property series the series it draws, a value a bucket.

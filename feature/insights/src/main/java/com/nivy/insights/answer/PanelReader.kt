@@ -20,9 +20,10 @@ import kotlinx.serialization.json.JsonElement
  * The panels of the model's answer, [content], the text [readAnswer] reads, that pass, in order:
  * each of a kind [offered] that this reader reads, its words held to the facts' rules and its data
  * checked against the [payload] that was sent with the [question], never another, and kept as it
- * shows, worked out and written, without an id. A panel that doesn't pass is left out, and the rest
- * are read on; of the findings, only the first that passes is kept. None when the answer has no
- * panels to read. It never throws.
+ * shows, worked out and written, without an id. A split with a rate keeps none of the model's
+ * words, as Nivy writes them. A panel that doesn't pass is left out, and the rest are read on; of
+ * the findings, only the first that passes is kept. None when the answer has no panels to read. It
+ * never throws.
  */
 internal fun readPanels(
     content: String,
@@ -58,12 +59,15 @@ private class PanelReader(
     private fun panel(raw: RawPanel): SavedPanel {
         val kind = PanelKind.of(raw.kind)?.takeIf { it in offered && it in Readable } ?: leftOut()
         if (PanelSlot.entries.any { it !in kind.slots && raw.fills(it) }) leftOut()
+        // A split with a rate holds none of the model's words, whatever it wrote, even words that
+        // wouldn't pass: Nivy writes them all, for each share the person tries on it.
+        val nivysWords = kind == PanelKind.Split && raw.rate != null
         val panel = SavedPanel(
             kind = kind.key,
-            // Only a finding may go without a title.
-            title = if (kind == PanelKind.Finding && raw.title.isBlank()) "" else words(raw.title),
-            finding = words(raw.finding),
-            notes = raw.notes.take(MaxNotes).mapNotNull(slots::words),
+            // Of the others, only a finding may go without a title.
+            title = if (nivysWords || (kind == PanelKind.Finding && raw.title.isBlank())) "" else words(raw.title),
+            finding = if (nivysWords) "" else words(raw.finding),
+            notes = if (nivysWords) emptyList() else raw.notes.take(MaxNotes).mapNotNull(slots::words),
             series = raw.series.map { slots.series(it.trim()) ?: leftOut() },
             items = raw.items.map(::item),
             against = raw.against.ifFilled(::value),

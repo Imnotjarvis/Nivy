@@ -106,7 +106,16 @@ private fun KindPanel(kind: PanelKind, panel: SavedPanel, currency: String) {
         PanelKind.Bars -> if (panel.series.isEmpty()) ItemBarsPanel(panel) else BucketBarsPanel(panel)
         PanelKind.Shares -> panel.against?.let { SharesPanel(panel, it) }
         PanelKind.Rows -> ChartPanel(title = panel.title, legend = {}) { ItemRows(panel) }
-        PanelKind.Split -> panel.split?.let { SplitPanel(panel, it) }
+        // With a share asked about, the slider's panel, whose words are all Nivy's, even on an answer
+        // kept before it, which held the model's title and finding; without one, the split now.
+        PanelKind.Split -> panel.split?.let { split ->
+            val rate = panel.rate
+            if (split.asked != null && rate != null) {
+                SplitSliderPanel(split, rate, currency)
+            } else {
+                SplitPanel(panel, split)
+            }
+        }
         PanelKind.Budgets -> BudgetsPanel(panel, currency)
         PanelKind.Progress -> panel.against?.let { ProgressPanel(panel, panel.items.single(), it) }
         else -> Unit
@@ -318,34 +327,26 @@ private fun ItemRows(panel: SavedPanel) {
     Finding(panel, top = 16.dp)
 }
 
-// The salary split in one bar over a row a bucket, as Budgets has it; with a share asked about, the
-// split now and as asked, a bar each, and each row as asked with what it is now under it.
+// The salary split now in one bar over a row a bucket, as Budgets has it, under the model's title,
+// over its finding. Only ever a split without a share asked about: one with a share asked is the
+// slider's panel (SplitSliderPanel).
 @Composable
 private fun SplitPanel(panel: SavedPanel, split: SavedSplit) {
-    val asked = split.asked
-    val rate = panel.rate
     ChartPanel(title = panel.title, legend = { LegendText(split.now.salary.written) }) {
-        if (asked != null && rate != null) {
-            ContextNote(stringResource(R.string.insights_now))
-            Spacer(Modifier.height(8.dp))
-            SplitBar(barParts(split.now))
-            Spacer(Modifier.height(12.dp))
-            ContextNote(stringResource(R.string.insights_set_aside_share, ratePercent(rate)))
-            Spacer(Modifier.height(8.dp))
-            SplitBar(barParts(asked))
-        } else {
-            SplitBar(barParts(split.now))
-        }
+        SplitBar(barParts(split.now))
         Spacer(Modifier.height(16.dp))
-        SplitRows(shown = asked ?: split.now, now = split.now.takeIf { asked != null })
+        SplitRows(shown = split.now, now = null)
         Finding(panel, top = 16.dp)
     }
 }
 
-// A row a bucket, its dot beside it, each as [shown], with what it is [now] under it where that
-// differs; then what's left this month, in line with the buckets' names, red below zero.
+/**
+ * A row a bucket, its dot beside it, each as [shown], with what it is [now] under it where that
+ * differs; then what's left this month, in line with the buckets' names. An amount below zero is
+ * red, whichever row it's on.
+ */
 @Composable
-private fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
+internal fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
     val rows = listOf(
         R.string.buckets_bills to SavedSplitParts::bills,
         R.string.buckets_investments to SavedSplitParts::investments,
@@ -354,27 +355,41 @@ private fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
     )
     rows.forEachIndexed { index, (name, part) ->
         if (index > 0) Spacer(Modifier.height(12.dp))
-        val was = now?.let(part)?.takeIf { it.value != part(shown).value }
-        AnswerRow(
-            dot = BucketShade.entries[index].shown,
-            title = stringResource(name),
-            value = part(shown).written,
-            note = was?.let { stringResource(R.string.insights_now_amount, it.written) },
-        )
+        SplitRow(stringResource(name), part(shown), now?.let(part), dot = BucketShade.entries[index].shown)
     }
     Spacer(Modifier.height(12.dp))
-    val panel = MaterialTheme.colorScheme.surfaceVariant
-    AnswerRow(
+    SplitRow(
         title = stringResource(R.string.insights_left_this_month),
-        value = shown.left.written,
-        valueColor = if (shown.left.value < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
-        note = now?.let { stringResource(R.string.insights_now_amount, it.left.written) },
+        shown = shown.left,
+        now = now?.left,
         modifier = Modifier.padding(start = DotSize + DotGap),
     )
 }
 
-// The buckets' parts of a split bar, Bills to Spending money, in their colors: none below zero.
-private fun barParts(parts: SavedSplitParts): List<Pair<Double, Color>> =
+// A row of the split: its [title] and its amount as [shown], red below zero, and what it is [now]
+// in grey under it where that differs.
+@Composable
+private fun SplitRow(
+    title: String,
+    shown: SavedValue,
+    now: SavedValue?,
+    modifier: Modifier = Modifier,
+    dot: Color? = null,
+) {
+    val panel = MaterialTheme.colorScheme.surfaceVariant
+    val was = now?.takeIf { it.value != shown.value }
+    AnswerRow(
+        title = title,
+        value = shown.written,
+        note = was?.let { stringResource(R.string.insights_now_amount, it.written) },
+        modifier = modifier,
+        dot = dot,
+        valueColor = if (shown.value < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+/** The buckets' parts of a split bar, Bills to Spending money, in their colors: none below zero. */
+internal fun barParts(parts: SavedSplitParts): List<Pair<Double, Color>> =
     listOf(parts.bills, parts.investments, parts.setAside, parts.spendingMoney)
         .zip(BucketShade.entries) { part, shade -> part.value.coerceAtLeast(0.0) to shade.shown }
 

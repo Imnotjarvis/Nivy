@@ -84,6 +84,9 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   period, go under `now`, with the day they're as of. A series says when its values are shares or
   counts, and a point is of its series' kind. It says how many accounts the totals count, and which
   currencies had no rate and counted as nothing (`BaseCurrencyRates.missing`).
+- **A share of the salary set aside:** `setAsideAt` (`shared:domain`), for an answer's split and
+  its slider alike: what it sets aside, the spending money it leaves and what's left of that, each
+  to the cent.
 
 ## Insights
 
@@ -113,9 +116,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   panel is left out for a kind not offered, a slot its kind doesn't use, a reference the payload
   sent doesn't hold, a value of the wrong measure, a bucket or a month that isn't one, a rate the
   question doesn't hold, or more than its kind allows. Its words are held to the facts' rules, and
-  each value, one placeholder, to a fact's 200 characters. An answer keeps 10 panels at most, and
-  one `finding` at most. A saved panel keeps its names and its values as written, never an id, so
-  it reads the same after categories change rank; an answer saved before panels reads as it did.
+  each value, one placeholder, to a fact's 200 characters; a split with a share asked holds no words
+  of the model's, whatever it wrote, as Nivy writes all of them. An answer keeps 10 panels at most,
+  and one `finding` at most. A saved panel keeps its names and its values as written, never an id,
+  so it reads the same after categories change rank; an answer saved before panels reads as it did.
 - **What the page draws:** a request offers a kind only with the data for it: a finding, tiles
   and rows always; bars over 2 to 12 buckets, or over 2 categories or more; shares when the
   period's spending is above zero, with 2 categories or more or with habits; budgets with a
@@ -126,6 +130,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   with its key, and is never a point of a tile's line. Bars never go below zero: a panel with a
   value below it is left out, and so is a series of fewer than 2 values. Rows never cut a name,
   an amount or a note, at any text size: a value too wide to sit beside its name goes under it.
+  The split with a share asked has a slider, which starts at that share and stops every 5% from 0%
+  to 50%, or to the next 10% up from a share asked or today's above that, and at those two; the
+  second bar, the rows and the sentence under them follow it, all in the phone's words. It changes
+  only what the panel shows: nothing is asked or saved.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and
   the names of accounts, loans and budgets (a budget goes by its categories' names, or as All
   spending). Categories go by their names. Nothing from before tracking started is sent. What's
