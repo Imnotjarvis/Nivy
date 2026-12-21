@@ -32,7 +32,7 @@ import java.time.LocalDateTime
  * from the end, an earlier one from the start. A slice tapped changes where it is, "Show all" opening
  * under it. A chart left from another month, which the state says isn't whole, is replaced at once.
  * Measured on frames 20 ms apart, the state changing once the first frame is drawn, on a day none of
- * the months is in, so that "This month" stays under the month's bar.
+ * the months is in, so that the × stays in the month's bar.
  */
 class PieChartChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -195,8 +195,8 @@ class PieChartChangeTest {
         (px(HeaderBottom) until height).filter { y -> getRGB(px(BlockInset), y) != page }.runs()
             .filter { it.last - it.first >= px(MinBlock) }
 
-    // The rows between "This month", under the month's bar, and the toggle: the title and the total.
-    private fun BufferedImage.aboveToggle(): IntRange = px(ThisMonthBottom) until blocks().first().first
+    // The rows between the month's bar and the toggle: the title and the total.
+    private fun BufferedImage.aboveToggle(): IntRange = px(BarBottom) until blocks().first().first
 
     // The first of the panel's rows.
     private fun BufferedImage.firstRow(): IntRange = blocks()[1].let { it.first until it.first + px(RowHeight) }
@@ -255,11 +255,11 @@ private val Earlier = persistentListOf(
     CategoryAmount(category = PieChartSample.Bills, amount = 120.0),
 )
 
-// Where the header ends, in dp, and where "This month" does, under the month's bar; how far in from
-// the screen's start to look for the toggle and the rows' panel, which start 16 dp in, the page's
-// text 24 dp in, and how tall a run of rows they are at least, the bar's outline less.
+// Where the header ends, in dp, and where the month's bar under it does; how far in from the screen's
+// start to look for the toggle and the rows' panel, which start 16 dp in, the page's text 24 dp in, and
+// how tall a run of rows they are at least, the bar's outline less.
 private const val HeaderBottom = 68.0
-private const val ThisMonthBottom = HeaderBottom + 48.0 + 48.0
+private const val BarBottom = HeaderBottom + 48.0
 private const val BlockInset = 20.0
 private const val MinBlock = 24.0
 

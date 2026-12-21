@@ -45,7 +45,7 @@ import kotlin.math.abs
  * stays as it is. The same month's content changes where it is. Content left from another month or
  * another page, which the state says isn't whole, is replaced at once, its rows too. Measured on
  * frames 20 ms apart, the state changing once the first frame is drawn, on a day none of the months
- * is in, so that "This month" stays under the month's switcher.
+ * is in, so that the × stays in the month's switcher.
  */
 class PeriodChangeTest {
     private val frames = mutableListOf<BufferedImage>()

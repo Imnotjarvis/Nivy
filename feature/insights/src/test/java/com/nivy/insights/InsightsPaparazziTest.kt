@@ -203,19 +203,19 @@ class InsightsPaparazziTest(
             density = Density.XHIGH,
         )
 
-        // 1,681 dp: the page with the whole answer under the question, its panels too.
-        const val AnswerPage = 3_362
+        // 1,633 dp: the page with the whole answer under the question, its panels too.
+        const val AnswerPage = 3_266
 
         // The salary split's panel alone, 16 dp under the frame's top and 16 dp over the navigation
         // bar: 559.5 dp at today's share, with no row's amount now under it, and 606 dp at another.
         const val SliderAtToday = 1_119
         const val SliderPanel = 1_212
 
-        // 2,395.5 dp: the page with the whole answer about spending.
-        const val SpendingPage = 4_791
+        // 2,347.5 dp: the page with the whole answer about spending.
+        const val SpendingPage = 4_695
 
-        // 2,655 dp: the page with the whole answer about the months.
-        const val MonthsPage = 5_310
+        // 2,607 dp: the page with the whole answer about the months.
+        const val MonthsPage = 5_214
 
         // 2,702 dp: the panels over 13 months, by category and day by day, 16 dp over the navigation bar.
         const val YearPanels = 5_404
