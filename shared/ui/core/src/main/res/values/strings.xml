@@ -1511,6 +1511,8 @@
     <string name="insights_worth_less">Worth %1$s less than the money invested</string>
     <string name="insights_worth_the_same">Worth the same as the money invested</string>
     <string name="insights_now_and_put_in">%1$s now, %2$s put in</string>
+    <!-- An account's next 30 days, read once the first of them is past: its page has "counted today" -->
+    <string name="insights_overdue_counted_that_day">%1$s, %2$s %3$s, is overdue: counted that day</string>
     <string name="insights_savings_over_the_year">Savings over the year</string>
     <!-- What a What if tries, from next month on: "Spending 250.00 EUR more a month" -->
     <string name="insights_what_if_more">Spending %1$s more a month</string>

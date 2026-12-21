@@ -41,13 +41,9 @@ internal fun ValueChart(
     ChartPanel(
         modifier = modifier.testTag("account_value_chart"),
         title = stringResource(R.string.value),
-        legend = {
-            LegendDot(color = Nivy, label = stringResource(R.string.value), mark = LegendMark.Line)
-            Spacer(Modifier.width(12.dp))
-            LegendDot(color = Gray, label = stringResource(R.string.invested), mark = LegendMark.Dashed)
-        },
+        legend = { ValueLegend() },
     ) {
-        ValueLines(points)
+        ValueLines(values = points.map { it.value }, invested = points.map { it.invested })
         Row(modifier = Modifier.fillMaxWidth()) {
             points.forEachIndexed { index, point ->
                 Text(
@@ -67,9 +63,18 @@ internal fun ValueChart(
     }
 }
 
+/** The key of an account's value chart: the value a line, the money invested dashed, as [ValueLines] draws them. */
 @Composable
-private fun ValueLines(points: ImmutableList<ValuePoint>) {
-    val all = points.flatMap { listOf(it.value, it.invested) }
+internal fun ValueLegend() {
+    LegendDot(color = Nivy, label = stringResource(R.string.value), mark = LegendMark.Line)
+    Spacer(Modifier.width(12.dp))
+    LegendDot(color = Gray, label = stringResource(R.string.invested), mark = LegendMark.Dashed)
+}
+
+/** An account's [values] at each month's end, the last one's marked, over the money [invested] then, a dashed step. */
+@Composable
+internal fun ValueLines(values: List<Double>, invested: List<Double>) {
+    val all = values + invested
     val min = all.min()
     val span = (all.max() - min).takeIf { it > 0 } ?: 1.0
     Canvas(
@@ -77,24 +82,24 @@ private fun ValueLines(points: ImmutableList<ValuePoint>) {
             .fillMaxWidth()
             .height(140.dp)
     ) {
-        val slot = size.width / points.size
+        val slot = size.width / values.size
         val padding = PointRadius.toPx() * 3
         val chartHeight = size.height - 2 * padding
         fun x(index: Int) = index * slot + slot / 2
         fun y(amount: Double) = padding + ((min + span - amount) / span).toFloat() * chartHeight
 
-        val invested = Path().apply {
-            points.forEachIndexed { index, point ->
+        val steps = Path().apply {
+            invested.forEachIndexed { index, amount ->
                 if (index == 0) {
-                    moveTo(x(index), y(point.invested))
+                    moveTo(x(index), y(amount))
                 } else {
-                    lineTo(x(index), y(points[index - 1].invested))
-                    lineTo(x(index), y(point.invested))
+                    lineTo(x(index), y(invested[index - 1]))
+                    lineTo(x(index), y(amount))
                 }
             }
         }
         drawPath(
-            invested,
+            steps,
             color = Gray,
             style = Stroke(
                 width = DashWidth.toPx(),
@@ -103,10 +108,10 @@ private fun ValueLines(points: ImmutableList<ValuePoint>) {
             ),
         )
 
-        val values = points.mapIndexed { index, point -> Offset(x(index), y(point.value)) }
-        lineOverArea(values, Nivy)
-        values.forEachIndexed { index, point ->
-            val radius = if (index == values.lastIndex) PointRadius * 2 else PointRadius
+        val points = values.mapIndexed { index, value -> Offset(x(index), y(value)) }
+        lineOverArea(points, Nivy)
+        points.forEachIndexed { index, point ->
+            val radius = if (index == points.lastIndex) PointRadius * 2 else PointRadius
             drawCircle(Nivy, radius = radius.toPx(), center = point)
         }
     }
