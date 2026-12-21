@@ -27,22 +27,24 @@ class AnswerSchemaTest {
     @Test
     fun `whatever kinds are offered, a panel has the same 11 fields, and only its kinds differ`() {
         // when
-        val shared = panelOf(answerSchema(PanelKind.InSharedComponents))
+        val models = panelOf(answerSchema(ModelsKinds))
         val all = panelOf(answerSchema(PanelKind.entries.toSet()))
 
         // then
         val fields = listOf(
             "kind", "title", "finding", "notes", "series", "items", "highlight", "against", "month", "rate", "change",
         )
-        shared.properties().keys.toList() shouldBe fields
+        models.properties().keys.toList() shouldBe fields
         all.properties().keys.toList() shouldBe fields
-        shared.properties() - "kind" shouldBe all.properties() - "kind"
-        kindsOf(shared) shouldBe listOf("finding", "tiles", "bars", "shares", "rows", "split", "budgets", "progress")
-        kindsOf(all) shouldBe listOf(
+        models.properties() - "kind" shouldBe all.properties() - "kind"
+        kindsOf(models) shouldBe listOf(
             "finding", "tiles", "bars", "shares", "rows", "split", "budgets", "progress",
-            "line", "pairedBars", "savedBars", "rateLine", "stackedBars", "stackedArea", "shift", "punchCard",
-            "calendar", "outlook", "monthBalance", "dailyBars", "pace", "spendingLeft", "bucketsBar", "salaryBars",
-            "budgetTrack", "bucketsHeld", "addedUp", "nextDays", "accountValue", "whatIfSavings", "pressure", "room",
+            "pairedBars", "savedBars", "rateLine", "stackedBars", "budgetTrack", "addedUp",
+        )
+        kindsOf(all) shouldBe kindsOf(models) + listOf(
+            "line", "stackedArea", "shift", "punchCard", "calendar", "outlook", "monthBalance", "dailyBars", "pace",
+            "spendingLeft", "salaryBars", "bucketsHeld", "nextDays", "accountValue", "whatIfSavings", "pressure",
+            "room",
         )
     }
 
@@ -58,7 +60,7 @@ class AnswerSchemaTest {
     @Test
     fun `an answer with panels has its facts as before, and a rate is the one field that's a number or null`() {
         // when
-        val schema = answerSchema(PanelKind.InSharedComponents)
+        val schema = answerSchema(ModelsKinds)
 
         // then
         schema.properties().getValue("facts") shouldBe FactsOnly.properties().getValue("facts")
@@ -92,7 +94,7 @@ class AnswerSchemaTest {
 
     @Test
     fun `every object in the schema requires all its fields and allows no other`() {
-        listOf(emptySet(), PanelKind.InSharedComponents, PanelKind.entries.toSet()).forEach { kinds ->
+        listOf(emptySet(), ModelsKinds, PanelKind.entries.toSet()).forEach { kinds ->
             // when
             val objects = objectsIn(answerSchema(kinds))
 
@@ -123,6 +125,8 @@ class AnswerSchemaTest {
     private fun JsonObject.properties(): JsonObject = getValue("properties").jsonObject
 
     private companion object {
+        val ModelsKinds = PanelKind.entries.filterTo(LinkedHashSet()) { it.filledBy == PanelFiller.Model }
+
         // The schema as it was before panels, facts alone.
         val FactsOnly = Json.parseToJsonElement(
             """

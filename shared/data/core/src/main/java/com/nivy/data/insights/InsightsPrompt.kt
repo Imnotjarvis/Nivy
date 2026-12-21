@@ -47,16 +47,17 @@ What to write
 
 /**
  * The system prompt of a request that offers the panel [kinds]: [SystemPrompt], then, with kinds, a
- * blank line and the rules for panels, with those of each kind offered, in the catalog's order. A
- * kind with no rules here, one Insights doesn't draw, isn't listed: the app never offers one.
- * Without kinds it's [SystemPrompt] alone, as before panels.
+ * blank line and the rules for panels, with a line for each kind offered, in the catalog's order: the
+ * kinds the model fills, then, under rules of their own, those Nivy fills. Without kinds it's
+ * [SystemPrompt] alone, as before panels.
  */
 internal fun systemPrompt(kinds: Set<PanelKind>): String {
     if (kinds.isEmpty()) return SystemPrompt
-    val offered = PanelKind.entries.filter { it in kinds }.mapNotNull { kind ->
-        kindRules(kind)?.let { "- ${kind.key}: $it" }
+    val (models, nivys) = PanelKind.entries.filter { it in kinds }.partition { it.filledBy == PanelFiller.Model }
+    val sections = listOf(PanelsPrompt to models, NivysPanelsPrompt to nivys).filter { it.second.isNotEmpty() }
+    return SystemPrompt + "\n\n" + sections.joinToString("\n") { (rules, offered) ->
+        "$rules\n" + offered.joinToString("\n") { "- ${it.key}: ${kindRules(it)}" }
     }
-    return "$SystemPrompt\n\n$PanelsPrompt\n${offered.joinToString("\n")}"
 }
 
 // What every panel holds and how panels go with the facts, then the heading of the kinds' rules.
@@ -69,8 +70,14 @@ private const val PanelsPrompt = """Panels
 - Show each finding with the kind that shows it best and, where two fit, one not used yet. A finding panel only for what no chart shows, once at most.
 The kinds:"""
 
-// What a panel of [kind] holds; null for a kind Insights doesn't draw.
-private fun kindRules(kind: PanelKind): String? = when (kind) {
+// How the kinds Nivy fills go with the rest, then the heading of their lines.
+private const val NivysPanelsPrompt = """The kinds Nivy fills
+- Nivy fills these kinds itself, words and numbers, from what's on the phone, as of today. What they show isn't in the payload: never say what one shows, in a fact or in another panel.
+- Return one when what it shows helps answer the question, or adds to an overview, with its kind and only the fields its line names: its title and finding stay "" and its notes [].
+The kinds:"""
+
+// What a panel of [kind] holds: what the model fills of it, or, of Nivy's own, what it shows.
+private fun kindRules(kind: PanelKind): String = when (kind) {
     PanelKind.Finding -> """a finding and its notes, no chart; its title may be ""."""
     PanelKind.Tiles ->
         "1 to 4 items, figures side by side; an item whose value is a plain {id} of a series gets a small line " +
@@ -95,7 +102,52 @@ private fun kindRules(kind: PanelKind): String? = when (kind) {
     PanelKind.Progress ->
         "one item, what's built up, against a goal of the same measure in against, such as saved a month on " +
             "average against {calc:split.salary*0.4}; never spending against a limit, which is budgets."
-    else -> null
+    PanelKind.PairedBars ->
+        "income beside spending in each bucket. Nivy takes both series: series stays []. One bucket picked out " +
+            "with highlight or none."
+    PanelKind.SavedBars ->
+        "what each bucket saved, red where more went out than came in, with the average as a line. Nivy takes " +
+            "the series: series stays []. One bucket picked out with highlight or none."
+    PanelKind.RateLine ->
+        "the share of income saved in each finished bucket all in the period, with the average as a line. Nivy " +
+            "takes the series: series stays []. One of those buckets picked out with highlight or none."
+    PanelKind.StackedBars ->
+        "each bucket's spending in parts: series [fixed, chosen], which Nivy names Fixed and Flexible, or 2 to " +
+            "6 categories' ids ([c.1, c.2]). One bucket picked out with highlight or none."
+    PanelKind.BudgetTrack ->
+        "one budget's spending each month against its amount a month, red where it went over: series [its id] " +
+            "([budget.1])."
+    PanelKind.AddedUp -> "income and spending added up through the period, bucket by bucket, to what each came to."
+    PanelKind.Line ->
+        "net worth month by month up to this one, from the period's start or before it, and where it's heading."
+    PanelKind.StackedArea -> "what each account holds, and what's owed, over the same months as line."
+    PanelKind.Shift ->
+        "up to 3 categories whose spending a month stepped up or down to a new level, or keeps rising or falling."
+    PanelKind.PunchCard ->
+        "what's spent on average on each weekday in each part of the day, over the same months as line."
+    PanelKind.Calendar -> "each day of the last weeks, shaded by what was spent, and the day with the most."
+    PanelKind.Outlook -> "where net worth may end in each of the next 3 months."
+    PanelKind.MonthBalance ->
+        "the balance day by day in a month, and in this one where it's heading by its end. month: its key " +
+            """(2026-11), or "" for the period's last."""
+    PanelKind.DailyBars -> "what was spent each day of a month, with the average a day. month: as for monthBalance."
+    PanelKind.Pace ->
+        "a month's spending added up day by day, against the month before's. month: as for monthBalance."
+    PanelKind.SpendingLeft -> "this month's spending money left, day by day, against an even pace."
+    PanelKind.SalaryBars -> "where each month's salary went, its buckets stacked, and what wasn't spent."
+    PanelKind.BucketsHeld -> "what the salary's buckets built up month by month: invested, set aside and not spent."
+    PanelKind.NextDays -> "the next 30 days of the account closest to going below zero, with what's scheduled."
+    PanelKind.AccountValue -> "the largest investment's value month by month, against the money put in."
+    PanelKind.WhatIfSavings ->
+        "savings over the next 12 months, with and without a change in spending. change: what it adds to each " +
+            "month's spending, as the person typed it ({calc:250}), below zero for less ({calc:-250}), or worked " +
+            "out ({calc:split.salary*0.1}); never a change in income."
+    PanelKind.Pressure ->
+        "how much of the income goes out each month over the next 12, with a change in spending. change: as for " +
+            "whatIfSavings."
+    PanelKind.Room ->
+        "how much one purchase can cost before savings risk dipping below a floor. against: the floor as the " +
+            """person typed it ({calc:3000}), or "" for zero; change: the price they typed ({calc:1400}), or ""."""
 }
 
 /** The person's message: the [payload], then their [question], or, without one, a request for an overview. */

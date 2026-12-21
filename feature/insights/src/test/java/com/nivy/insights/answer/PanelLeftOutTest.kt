@@ -35,7 +35,7 @@ class PanelLeftOutTest {
     private fun read(
         vararg panels: JsonObject,
         question: String? = null,
-        offered: Set<PanelKind> = PanelKind.InSharedComponents,
+        offered: Set<PanelKind> = ModelsKinds,
         over: InsightsPayload = payload,
     ): List<SavedPanel> = readPanels(answerWith(*panels), over, question, offered)
 
@@ -51,7 +51,7 @@ class PanelLeftOutTest {
     @Test
     fun `a kind that isn't offered is left out`() {
         val bars = panel("bars", title = "Shopping", finding = "Shopping peaked in {2026-11}", series = listOf("c.3"))
-        read(bars, RentRows, offered = PanelKind.InSharedComponents - PanelKind.Bars) shouldBe listOf(Rent)
+        read(bars, RentRows, offered = ModelsKinds - PanelKind.Bars) shouldBe listOf(Rent)
     }
 
     @Test
@@ -414,7 +414,7 @@ class PanelLeftOutTest {
             """{"panels":[""",
             """[{"kind":"finding","finding":"Rent"}]""",
         ).forEach { content ->
-            readPanels(content, payload, question = null, offered = PanelKind.InSharedComponents) shouldBe emptyList()
+            readPanels(content, payload, question = null, offered = ModelsKinds) shouldBe emptyList()
         }
     }
 
@@ -440,7 +440,7 @@ class PanelLeftOutTest {
             """{"kind": "bars", "title": "Rent", $finding, "series": ["c.1"], "highlight": 4}""",
         ).forEach { malformed ->
             val content = """{"panels": [$malformed, $RentRows]}"""
-            readPanels(content, payload, InsightsSample.Question, PanelKind.InSharedComponents) shouldBe listOf(Rent)
+            readPanels(content, payload, InsightsSample.Question, ModelsKinds) shouldBe listOf(Rent)
         }
     }
 
@@ -455,7 +455,7 @@ class PanelLeftOutTest {
             ]}
             ```
         """.trimIndent()
-        readPanels(content, payload, question = null, offered = PanelKind.InSharedComponents) shouldBe listOf(
+        readPanels(content, payload, question = null, offered = ModelsKinds) shouldBe listOf(
             SavedPanel("finding", "", "Rent was 750.00\u00A0EUR a month", emptyList()),
             Rent,
         )

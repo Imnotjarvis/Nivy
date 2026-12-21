@@ -12,7 +12,7 @@ import com.nivy.domain.usecase.insights.InsightsPayload
  * are; budgets only with a budget.
  */
 internal fun offeredKinds(payload: InsightsPayload): Set<PanelKind> =
-    PanelKind.InSharedComponents.filterTo(LinkedHashSet()) { payload.hasDataFor(it) }
+    Readable.filterTo(LinkedHashSet()) { payload.hasDataFor(it) }
 
 private fun InsightsPayload.hasDataFor(kind: PanelKind): Boolean = when (kind) {
     PanelKind.Finding, PanelKind.Tiles, PanelKind.Rows -> true

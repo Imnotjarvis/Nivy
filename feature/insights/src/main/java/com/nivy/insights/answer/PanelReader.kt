@@ -196,8 +196,11 @@ private class PanelReader(
 // [read] of the string, trimmed, when there's more than spaces in it; null when there isn't.
 private inline fun <T : Any> String.ifFilled(read: (String) -> T): T? = trim().takeIf { it.isNotEmpty() }?.let(read)
 
-// The kinds this reader reads: those the shared components draw. Any other is left out, offered or not.
-private val Readable = PanelKind.InSharedComponents
+/** The kinds this reader reads: any other is left out, offered or not. */
+internal val Readable: Set<PanelKind> = PanelKind.entries.take(ReadableKinds).toSet()
+
+// The catalog's first kinds, which this reader reads.
+private const val ReadableKinds = 8
 
 /** The fewest bars a bars panel draws: buckets with a value, or figures. */
 internal const val MinBars = 2
