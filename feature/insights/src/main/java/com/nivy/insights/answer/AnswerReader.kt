@@ -76,8 +76,14 @@ internal fun line(text: String, writer: PlaceholderWriter, typed: Set<String>): 
         ?.takeIf { it.isNotEmpty() }
 
 /** The numbers typed in [text], without their thousands' commas: "1,000.50" is "1000.50". */
-internal fun numbersIn(text: String): Set<String> =
-    NumberPattern.findAll(text).map { it.value.replace(",", "") }.toSet()
+internal fun numbersIn(text: String): Set<String> = numbersOf(NumberPattern, text)
+
+/** Of the [numbersIn] the [text], those that may be amounts, not percents: never the 40 of "40%" or "40 percent". */
+internal fun amountsIn(text: String): Set<Double> =
+    numbersOf(NotPercentPattern, text).mapNotNullTo(HashSet()) { it.toDoubleOrNull() }
+
+private fun numbersOf(pattern: Regex, text: String): Set<String> =
+    pattern.findAll(text).map { it.value.replace(",", "") }.toSet()
 
 // The words hold no number the person didn't type, and no advice: the model states facts only.
 private fun List<Piece>.saysOnlyFacts(typed: Set<String>): Boolean {
@@ -123,6 +129,9 @@ private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { i
 internal fun String.withoutFence(): String = trim().removePrefix("```json").removePrefix("```").removeSuffix("```")
 
 private val NumberPattern = Regex("""\d+(?:[.,]\d+)*""")
+
+// A number to its last digit that no percent follows: possessive, so "40%" isn't read as a 4.
+private val NotPercentPattern = Regex("""\d++(?:[.,]\d++)*+(?!\s*(?:%|per\s?cent))""", RegexOption.IGNORE_CASE)
 
 // Words of advice, whole, in any case: Insights states facts, and never tells what to do.
 private val Advice = Regex(

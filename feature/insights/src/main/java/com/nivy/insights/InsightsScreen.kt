@@ -39,18 +39,22 @@ fun BoxWithConstraintsScope.InsightsScreen() {
     LaunchedEffect(Unit) {
         viewModel.start()
     }
-    InsightsUi(state = viewModel.uiState(), onEvent = viewModel::onEvent)
+    InsightsUi(state = viewModel.uiState(), lent = viewModel.lent, onEvent = viewModel::onEvent)
 }
 
-/** Insights' page, and its sheets over it: the choice of a period, and What's sent. */
+/**
+ * Insights' page, and its sheets over it: the choice of a period, and What's sent. The panels of the
+ * answer that a screen lends are drawn by [lent].
+ */
 @Composable
 internal fun BoxWithConstraintsScope.InsightsUi(
     state: InsightsState,
+    lent: LentPanels,
     onEvent: (InsightsEvent) -> Unit,
     scrollState: ScrollState = rememberScrollState(),
     bottomInset: Dp = navigationBarInset().toDensityDp(),
 ) {
-    InsightsPage(state, onEvent, scrollState, bottomInset)
+    InsightsPage(state, lent, onEvent, scrollState, bottomInset)
     InsightsSheets(state, onEvent)
 }
 
@@ -62,6 +66,7 @@ internal fun BoxWithConstraintsScope.InsightsUi(
 @Composable
 internal fun BoxWithConstraintsScope.InsightsPage(
     state: InsightsState,
+    lent: LentPanels,
     onEvent: (InsightsEvent) -> Unit,
     scrollState: ScrollState,
     bottomInset: Dp,
@@ -100,7 +105,7 @@ internal fun BoxWithConstraintsScope.InsightsPage(
         WhatsSentLink { onEvent(InsightsEvent.ShowSent) }
         Spacer(Modifier.height(16.dp))
         QuestionField(question = state.question) { onEvent(InsightsEvent.ChangeQuestion(it)) }
-        UnderQuestion(state.shows)
+        UnderQuestion(state.shows, lent)
         // The back bar's room.
         Spacer(Modifier.height(96.dp))
     }

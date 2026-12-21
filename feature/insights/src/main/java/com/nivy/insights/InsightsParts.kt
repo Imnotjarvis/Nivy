@@ -147,10 +147,10 @@ internal fun QuestionField(question: String, onChange: (String) -> Unit) {
 
 /**
  * What shows under the question: nothing asked yet, the wait, the answer, its facts and then its
- * panels, or why there's none.
+ * panels, those a screen lends drawn by [lent], or why there's none.
  */
 @Composable
-internal fun UnderQuestion(shows: InsightsShows) {
+internal fun UnderQuestion(shows: InsightsShows, lent: LentPanels) {
     when (shows) {
         InsightsShows.NothingAsked -> NoAnswer(
             title = stringResource(R.string.insights_nothing_asked),
@@ -167,7 +167,7 @@ internal fun UnderQuestion(shows: InsightsShows) {
         is InsightsShows.Answer -> {
             Spacer(Modifier.height(24.dp))
             AnswerPanel(shows.answer)
-            AnswerPanels(shows.answer.panels, shows.answer.currency)
+            AnswerPanels(shows.answer.panels, shows.answer.currency, lent)
         }
     }
 }

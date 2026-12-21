@@ -70,6 +70,16 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, typed: Se
         }
     }
 
+    /**
+     * What a calc of nothing but plain numbers comes to: 250 for calc:250, 100 for calc:1200/12. It
+     * measures nothing by itself, so [valueOf] has no value for it; [PanelSlots.amount] says where it
+     * counts as an amount. Null for anything else [inside] may be.
+     */
+    fun plainNumber(inside: String): Double? = inside.takeIf { it.startsWith(CalcPrefix) }
+        ?.let { calc(it.removePrefix(CalcPrefix), ::quantity, numbers::measureOf) }
+        ?.takeIf { it.measure.scales }
+        ?.value
+
     /** Whether [inside] is a formula, a calc or a calcPct, rather than an id. */
     fun isFormula(inside: String): Boolean = inside.startsWith(CalcPrefix) || inside.startsWith(CalcPctPrefix)
 

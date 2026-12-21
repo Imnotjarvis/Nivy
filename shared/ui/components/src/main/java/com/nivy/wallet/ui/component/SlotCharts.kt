@@ -156,7 +156,8 @@ fun SavedBars(
 
 /**
  * The share of income saved, slot by slot, a gap where nothing came in, red points below nothing
- * saved; the [average] dashed, and the selected slot's share over its point, as [written].
+ * saved; the [average] dashed, and the selected slot's share over its point, as [written], or
+ * [writtenUnder] it, as for a point the line comes down to: its room is then under the line.
  */
 @Composable
 fun RateLine(
@@ -165,6 +166,7 @@ fun RateLine(
     selected: Int?,
     modifier: Modifier = Modifier,
     written: (Double) -> String = ::percent,
+    writtenUnder: Boolean = false,
     onSelect: ((Int) -> Unit)? = null,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
@@ -187,8 +189,9 @@ fun RateLine(
     ) {
         val known = rates.filterNotNull()
         if (known.isEmpty()) return@Canvas
-        val top = (chosen?.size?.height ?: 0) + LabelGap.toPx() + ChartPointRing.toPx()
-        val bottom = size.height - ChartPointRing.toPx()
+        val shareRoom = (chosen?.size?.height ?: 0) + LabelGap.toPx()
+        val top = ChartPointRing.toPx() + if (writtenUnder) 0f else shareRoom
+        val bottom = size.height - ChartPointRing.toPx() - if (writtenUnder) shareRoom else 0f
         val max = maxOf(known.max(), 0.0) + RateMargin
         val min = minOf(known.min(), 0.0) - RateMargin
         val width = size.width / rates.size
@@ -215,15 +218,16 @@ fun RateLine(
         }
         val rate = selected?.let(rates::getOrNull)
         if (chosen != null && rate != null) {
-            // Over its point, off the line and the zero and average across: on the selected slot.
-            val over = ChartLabel(
+            // By its point, off the line and the zero and average across: on the selected slot.
+            val share = ChartLabel(
                 Offset(x(selected), y(rate)),
                 chosen.size.width.toFloat(),
                 chosen.size.height.toFloat(),
+                above = !writtenUnder,
                 gapAbove = LabelGap.toPx(),
                 gapBelow = LabelGap.toPx(),
             )
-            drawLabel(chosen, placeLabels(listOf(over), runs + across, labelRoom()).single(), highlight)
+            drawLabel(chosen, placeLabels(listOf(share), runs + across, labelRoom()).single(), highlight)
         }
     }
 }

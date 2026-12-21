@@ -17,6 +17,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.InsightsPeriod
+import com.nivy.insights.answer.ModelsKinds
 import com.nivy.insights.answer.answerWith
 import com.nivy.insights.answer.eur
 import com.nivy.insights.answer.item
@@ -26,6 +27,7 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.insights.PanelsAsked
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -37,11 +39,13 @@ import io.mockk.slot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Before
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.Locale
 
@@ -65,7 +69,9 @@ class InsightsViewModelTest {
         coEvery { ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(Answer)
     }
 
-    private val viewModel = InsightsViewModel(
+    private val viewModel = viewModelWith(lentBy())
+
+    private fun viewModelWith(lent: LentPanels) = InsightsViewModel(
         payloadUseCase = payloadUseCase,
         settings = settings,
         openRouter = openRouter,
@@ -73,6 +79,7 @@ class InsightsViewModelTest {
         appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
         timeProvider = time,
         timeConverter = TestTimeConverter(),
+        lent = lent,
     )
 
     @Before
@@ -109,7 +116,7 @@ class InsightsViewModelTest {
             InsightsEvent.ChangeQuestion("  Where did it go?  "),
             InsightsEvent.GetInsights(periodWords = "Last 12 months"),
         ) {
-            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?", SharedKinds) }
+            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?", ModelsKinds) }
             val answer = SavedAnswer(
                 facts = listOf(
                     SavedFact(
@@ -139,7 +146,7 @@ class InsightsViewModelTest {
                     Model,
                     any(),
                     null,
-                    setOf(PanelKind.Finding, PanelKind.Tiles, PanelKind.Bars, PanelKind.Shares, PanelKind.Rows),
+                    ModelsKinds - PanelKind.Split - PanelKind.Progress - PanelKind.Budgets - PanelKind.BudgetTrack,
                 )
             }
         }
@@ -182,6 +189,121 @@ class InsightsViewModelTest {
             shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
         }
         coVerify(exactly = 0) { settings.saveAnswer(any()) }
+    }
+
+    @Test
+    fun `the screens' panels are worked out for the payload's days gone by, its months and its currency`() {
+        // given: December to its end, with months from the 25th, in francs; then a month still to come
+        val december = InsightsSample.Payload.copy(
+            period = InsightsPeriod(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)),
+            monthStartDay = 25,
+            currency = "CHF",
+        )
+        val january = december.copy(period = InsightsPeriod(LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31)))
+
+        // then: never past today, Dec 17
+        mapOf(
+            december to LocalDate.of(2026, 12, 1)..LocalDate.of(2026, 12, 17),
+            january to LocalDate.of(2026, 12, 17)..LocalDate.of(2026, 12, 17),
+        ).forEach { (payload, days) ->
+            val screen = FakeScreenPanels(PanelKind.Line)
+            coEvery { payloadUseCase.payload(any(), any(), any(), any()) } returns payload
+            test(InsightsEvent.GetInsights("December"), on = viewModelWith(lentBy(screen))) {
+                screen.asked shouldBe listOf(PanelsAsked(days, startDayOfMonth = 25, currency = "CHF"))
+            }
+        }
+    }
+
+    @Test
+    fun `the kinds the screens have ready are offered after the model's, and none of what they show is sent`() {
+        // given
+        val offered = slot<Set<PanelKind>>()
+        coEvery { openRouter.ask(any(), any(), any(), any(), capture(offered)) } returns
+            OpenRouterAnswer.Answered(Answer)
+        val screens = lentBy(FakeScreenPanels(PanelKind.Pace), FakeScreenPanels(PanelKind.Line, PanelKind.Calendar))
+
+        // then
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(screens)) {
+            offered.captured.toList() shouldBe
+                ModelsKinds.toList() + listOf(PanelKind.Line, PanelKind.Calendar, PanelKind.Pace)
+            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), null, any()) }
+        }
+    }
+
+    @Test
+    fun `the page waits while the screens work theirs out, and only then asks`() {
+        val worked = CompletableDeferred<Unit>()
+        val screen = FakeScreenPanels(PanelKind.Line, working = { worked.await() })
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
+            shows shouldBe InsightsShows.Waiting("fast-model")
+            coVerify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
+        }
+    }
+
+    @Test
+    fun `a panel a screen lends is kept with what it shows, even in an answer of such panels alone`() {
+        // given
+        val screen = FakeScreenPanels(PanelKind.Pace) { _, input -> "Spending in ${input.month}" }
+        answers("""{"facts":[],"panels":[${panel("pace", title = "Pace", month = "2026-11")}]}""")
+
+        // then
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
+            val answer = (shows as InsightsShows.Answer).answer
+            answer.facts shouldBe emptyList()
+            answer.panels shouldBe listOf(lent("pace", "Spending in 2026-11").copy(month = "2026-11"))
+            saved.captured shouldBe answer
+        }
+    }
+
+    @Test
+    fun `a panel a screen lends is kept once, but one for each of two months`() {
+        // given
+        val screen = FakeScreenPanels(PanelKind.MonthBalance, PanelKind.Line) { kind, input ->
+            "${kind.key} ${input.month ?: "now"}"
+        }
+        answers(
+            answerWith(
+                panel("monthBalance", month = "2026-10"),
+                panel("line"),
+                RentRows,
+                panel("monthBalance", month = "2026-11"),
+                panel("line"),
+                panel("monthBalance", month = "2026-10"),
+                RentRows,
+            ),
+        )
+
+        // then: and the model's own panels are its to repeat
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
+            (shows as InsightsShows.Answer).answer.panels shouldBe listOf(
+                lent("monthBalance", "monthBalance 2026-10").copy(month = "2026-10"),
+                lent("line", "line now"),
+                Rent,
+                lent("monthBalance", "monthBalance 2026-11").copy(month = "2026-11"),
+                Rent,
+            )
+        }
+    }
+
+    @Test
+    fun `a panel a screen lends that comes to nothing is dropped, and an answer of it alone can't be read`() {
+        // given: a screen with something to show in November alone
+        val screen = FakeScreenPanels(PanelKind.DailyBars) { _, input ->
+            "Spending each day".takeIf { input.month == YearMonth.of(2026, 11) }
+        }
+        val october = panel("dailyBars", month = "2026-10")
+        val november = panel("dailyBars", month = "2026-11")
+
+        // then
+        answers("""{"facts":[],"panels":[$october,$november]}""")
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
+            (shows as InsightsShows.Answer).answer.panels shouldBe
+                listOf(lent("dailyBars", "Spending each day").copy(month = "2026-11"))
+        }
+        answers("""{"facts":[],"panels":[$october]}""")
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
+            shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
+        }
     }
 
     @Test
@@ -231,11 +353,13 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `without a key that opens nothing is sent`() {
+    fun `without a key that opens nothing is sent, nor worked out by the screens`() {
         coEvery { settings.key() } returns null
-        test(InsightsEvent.GetInsights("Last 12 months")) {
+        val screen = FakeScreenPanels(PanelKind.Line)
+        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
             shows shouldBe InsightsShows.Failed(InsightsFailure.NoKey)
         }
+        screen.asked shouldBe emptyList()
         coVerify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
     }
 
@@ -285,30 +409,36 @@ class InsightsViewModelTest {
         test(InsightsEvent.ShowSent, InsightsEvent.Dismiss) { showingSent shouldBe false }
     }
 
-    private fun test(vararg events: InsightsEvent, verify: InsightsState.() -> Unit) = runComposeTest(
-        present = { viewModel.uiState() },
+    private fun test(
+        vararg events: InsightsEvent,
+        on: InsightsViewModel = viewModel,
+        verify: InsightsState.() -> Unit,
+    ) = runComposeTest(
+        present = { on.uiState() },
         actions = {
-            viewModel.start()
-            events.forEach(viewModel::onEvent)
+            on.start()
+            events.forEach(on::onEvent)
         },
         verify = verify,
+    )
+
+    // OpenRouter answers with [content], whatever it's asked.
+    private fun answers(content: String) {
+        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(content)
+    }
+
+    // A panel a screen lends, as an answer keeps it: none of the model's words, and what it [shows].
+    private fun lent(kind: String, shows: String) = SavedPanel(
+        kind = kind,
+        title = "",
+        finding = "",
+        notes = emptyList(),
+        data = JsonPrimitive(shows),
     )
 
     private companion object {
         const val Key = "sk-or-test"
         const val Model = "acme/fast-model"
-
-        // The kinds Insights draws, every one of which the sample has the data for.
-        val SharedKinds = setOf(
-            PanelKind.Finding,
-            PanelKind.Tiles,
-            PanelKind.Bars,
-            PanelKind.Shares,
-            PanelKind.Rows,
-            PanelKind.Split,
-            PanelKind.Budgets,
-            PanelKind.Progress,
-        )
 
         // Rows of November's rent, as a model writes them and as they're kept.
         val RentRows = panel(

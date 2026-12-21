@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -420,7 +421,7 @@ fun InfoRow(
         Text(text = value, maxLines = 1, style = MaterialTheme.typography.bodyMedium.copy(color = valueColor))
         if (trailing != null) {
             Text(
-                modifier = Modifier.width(60.dp),
+                modifier = Modifier.widthIn(min = 60.dp),
                 text = trailing,
                 maxLines = 1,
                 textAlign = TextAlign.End,

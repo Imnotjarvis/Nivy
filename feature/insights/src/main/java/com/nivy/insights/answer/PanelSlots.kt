@@ -21,22 +21,25 @@ import java.time.YearMonth
 internal const val MaxPanels = 10
 
 /**
- * A panel as the model wrote it, its placeholders not written yet: each field as it came, a string
- * or a list missing from it empty, and no [rate] where it's missing or null.
+ * A panel as the model wrote it, its placeholders not written yet. Each of its [fields] is read as
+ * it's asked for: a string, a list of strings, the items' objects of strings, and a number or null
+ * for the rate; one that's missing reads as empty, and one this doesn't know is ignored. [leftOut]
+ * for a field of another type, when it's asked for: so what's written where nothing is asked for, as
+ * words on a panel Nivy fills, never leaves the panel out.
  */
-internal data class RawPanel(
-    val kind: String,
-    val title: String,
-    val finding: String,
-    val notes: List<String>,
-    val series: List<String>,
-    val items: List<RawItem>,
-    val highlight: String,
-    val against: String,
-    val month: String,
-    val rate: Double?,
-    val change: String,
-) {
+internal class RawPanel(private val fields: JsonObject) {
+    val kind: String get() = fields.text("kind")
+    val title: String get() = fields.text("title")
+    val finding: String get() = fields.text("finding")
+    val notes: List<String> get() = fields.list("notes").map { it.text() }
+    val series: List<String> get() = fields.list("series").map { it.text() }
+    val items: List<RawItem> get() = fields.list("items").map { it.rawItem() }
+    val highlight: String get() = fields.text("highlight")
+    val against: String get() = fields.text("against")
+    val month: String get() = fields.text("month")
+    val rate: Double? get() = fields.number("rate")
+    val change: String get() = fields.text("change")
+
     /** Whether it fills [slot]: a list with something in it, a string with more than spaces, a rate. */
     fun fills(slot: PanelSlot): Boolean = when (slot) {
         PanelSlot.Series -> series.isNotEmpty()
@@ -67,37 +70,22 @@ internal fun panelsIn(content: String): List<JsonElement> {
     return panels.orEmpty().take(MaxPanels)
 }
 
-/**
- * The panel this is, as the model wrote it: its fields, each of its JSON type, a string, a list of
- * strings, the items' objects of strings, and a number or null for the rate. A field missing reads as
- * empty, and one this doesn't know is ignored. [leftOut] when it isn't an object, or a field of it
- * is of another type.
- */
-internal fun JsonElement.rawPanel(): RawPanel {
-    val fields = this as? JsonObject ?: leftOut()
-    return RawPanel(
-        kind = fields.text("kind"),
-        title = fields.text("title"),
-        finding = fields.text("finding"),
-        notes = fields.list("notes").map { it.text() },
-        series = fields.list("series").map { it.text() },
-        items = fields.list("items").map { it.rawItem() },
-        highlight = fields.text("highlight"),
-        against = fields.text("against"),
-        month = fields.text("month"),
-        rate = fields.number("rate"),
-        change = fields.text("change"),
-    )
-}
+/** The panel this is, as the model wrote it; [leftOut] when it isn't an object. */
+internal fun JsonElement.rawPanel(): RawPanel = RawPanel(this as? JsonObject ?: leftOut())
+
+/** [read] of the string, trimmed, when there's more than spaces in it; null when there isn't. */
+internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
+    trim().takeIf { it.isNotEmpty() }?.let(read)
 
 /**
  * A panel's slots, read against the [payload] that was sent with the [question], never another:
  * words held to the facts' rules, values worked out and written as a fact's are, and series,
- * buckets, months and rates as the payload and the question hold them. Each is null when it doesn't
- * pass.
+ * buckets, months, rates and amounts typed as the payload and the question hold them. Each is null
+ * when it doesn't pass.
  */
 internal class PanelSlots(private val payload: InsightsPayload, question: String?) {
     private val typed = numbersIn(question.orEmpty())
+    private val typedAmounts = amountsIn(question.orEmpty())
     private val writer = PlaceholderWriter(payload, typed)
     private val numbers = FormulaNumbers(typed)
 
@@ -113,11 +101,22 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
      * count, as [PlaceholderWriter] works it out; null otherwise, as for words, a bucket's name or two
      * placeholders.
      */
-    fun value(text: String): SavedValue? =
-        text.takeIf { it.length <= MaxChars }?.let(::placeholderIn)?.let(writer::valueOf)
+    fun value(text: String): SavedValue? = placeholderIn(text)?.let(writer::valueOf)
 
-    /** What a What if kind adds a month, [text]: one [value] that's an amount; null otherwise. */
-    fun change(text: String): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
+    /**
+     * The amount [text] gives a panel Nivy fills, what a What if tries or the floor it keeps to: one
+     * [value] that's an amount; or a calc of nothing but plain numbers, one of them typed in the
+     * question as an amount may be, which counts as one in the payload's currency: {calc:250},
+     * {calc:-250}, {calc:3000*2}, or {calc:1200/12} with the 12 months in a year. Only these panels
+     * take such a number for an amount: anywhere else it's no value of the payload's, and what holds it
+     * is left out. Null for anything else, as for 12 alone, or for 10 or 0.1 where the question has
+     * only "10%", a share.
+     */
+    fun amount(text: String): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
+        ?: placeholderIn(text)
+            ?.takeIf { inside -> numbersIn(inside).any { it.toDoubleOrNull() in typedAmounts } }
+            ?.let(writer::plainNumber)
+            ?.let { savedAmount(it, payload.currency) }
 
     /**
      * The trend of a tile whose [value] is a plain {id}: the values of the series it's of, the one
@@ -157,10 +156,13 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
      */
     fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && numbers.measureOf(it) == Measure.Typed }
 
-    // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it.
-    private fun placeholderIn(text: String): String? =
-        (pieces(text)?.filterNot { it is Piece.Words && it.text.isBlank() }?.singleOrNull() as? Piece.Placeholder)
-            ?.inside
+    // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it and
+    // [text] is [MaxChars] long at most, as a fact is.
+    private fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxChars }
+        ?.let(::pieces)
+        ?.filterNot { it is Piece.Words && it.text.isBlank() }
+        ?.let { it.singleOrNull() as? Piece.Placeholder }
+        ?.inside
 
     // A series' name: its category's or its budget's, as the payload has them, or its own id.
     private fun nameOf(id: String): String = payload.categories.firstOrNull { it.id == id }?.name

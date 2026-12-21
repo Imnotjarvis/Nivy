@@ -3,14 +3,7 @@ package com.nivy.insights.answer
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedPanel
-import com.nivy.domain.usecase.insights.BucketHabits
-import com.nivy.domain.usecase.insights.BudgetFigures
-import com.nivy.domain.usecase.insights.Budgets
-import com.nivy.domain.usecase.insights.CategorySpending
-import com.nivy.domain.usecase.insights.InsightsBucket
-import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
-import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.insights.InsightsSample
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -49,19 +42,10 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `a kind that isn't offered is left out`() {
+    fun `a kind that isn't offered is left out, one the model fills or one Nivy does`() {
         val bars = panel("bars", title = "Shopping", finding = "Shopping peaked in {2026-11}", series = listOf("c.3"))
-        read(bars, RentRows, offered = ModelsKinds - PanelKind.Bars) shouldBe listOf(Rent)
-    }
-
-    @Test
-    fun `a kind offered that this reader doesn't read is left out`() {
-        read(
-            panel("line", title = "Saved", finding = "You saved {saved.avg} a month", series = listOf("saved")),
-            panel("pace", title = "This month", finding = "You spent {soFar.spent} so far", month = "2026-12"),
-            RentRows,
-            offered = PanelKind.entries.toSet(),
-        ) shouldBe listOf(Rent)
+        val pace = panel("pace", month = "2026-12")
+        read(bars, pace, RentRows, offered = ModelsKinds - PanelKind.Bars) shouldBe listOf(Rent)
     }
 
     @Test
@@ -152,11 +136,12 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `bars over a series are drawn over 12 buckets at most`() {
+    fun `bars over a series are drawn over 37 buckets at most`() {
         val finding = "Spending was the same each day"
         val bars = panel("bars", title = "Each day", finding = finding, series = listOf("spending"))
-        read(bars, over = byDay(12)).map { it.title } shouldBe listOf("Each day")
-        read(bars, over = byDay(13)) shouldBe emptyList()
+        read(bars, over = byDay(13)).map { it.title } shouldBe listOf("Each day")
+        read(bars, over = byDay(37)).map { it.title } shouldBe listOf("Each day")
+        read(bars, over = byDay(38)) shouldBe emptyList()
     }
 
     @Test
@@ -268,7 +253,7 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `a month is a real one, not after today's, and no kind read today has one`() {
+    fun `a month is a real one, not after today's, and no kind the model fills has one`() {
         val slots = PanelSlots(payload, question = null)
         slots.month("2026-12") shouldBe "2026-12"
         slots.month("2025-01") shouldBe "2025-01"
@@ -282,11 +267,11 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `a change is one amount, and no kind read today has one`() {
+    fun `a change is one amount, and no kind the model fills has one`() {
         val slots = PanelSlots(payload, question = null)
-        slots.change("{c.1.avg}") shouldBe eur(750.0, "750.00")
+        slots.amount("{c.1.avg}") shouldBe eur(750.0, "750.00")
         listOf("{split.setAsideShare}", "{habits.purchases}", "150", "{c.1.avg} a month").forEach {
-            slots.change(it).shouldBeNull()
+            slots.amount(it).shouldBeNull()
         }
         read(panel("finding", finding = "Rent was {c.1.avg} a month", change = "{c.1.avg}"), RentRows) shouldBe
             listOf(Rent)
@@ -458,28 +443,6 @@ class PanelLeftOutTest {
         readPanels(content, payload, question = null, offered = ModelsKinds) shouldBe listOf(
             SavedPanel("finding", "", "Rent was 750.00\u00A0EUR a month", emptyList()),
             Rent,
-        )
-    }
-
-    // The sample's last [days] days, a total a day: 40.00 spent each day, all of it on groceries, of
-    // a 300.00 budget a month.
-    private fun byDay(days: Int): InsightsPayload {
-        val first = InsightsSample.Today.minusDays(days - 1L)
-        val each = { value: Double -> List(days) { value } }
-        val buckets = List(days) { index ->
-            val day = first.plusDays(index.toLong())
-            InsightsBucket(day.toString(), "Dec ${day.dayOfMonth}", day, day, day < InsightsSample.Today, whole = true)
-        }
-        val groceries = BudgetFigures("budget.1", "Groceries", 300.0, 300.0 * days / 31, 40.0 * days, 0, each(40.0))
-        return payload.copy(
-            period = InsightsPeriod(first, InsightsSample.Today),
-            grouping = InsightsGrouping.Day,
-            buckets = buckets,
-            income = each(0.0),
-            spending = each(40.0),
-            bucketHabits = BucketHabits(List(days) { 1 }, each(40.0), each(0.0), each(40.0)),
-            categories = listOf(CategorySpending("c.1", "Groceries", each(40.0))),
-            budgets = Budgets(months = 0, items = listOf(groceries)),
         )
     }
 

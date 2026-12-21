@@ -14,6 +14,7 @@ import com.nivy.data.insights.OpenRouterAnswer
 import com.nivy.data.insights.OpenRouterDataSource
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedPanel
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.insights.InsightsGrouping
@@ -25,6 +26,8 @@ import com.nivy.insights.answer.readPanels
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.insights.PanelsAsked
+import com.nivy.wallet.ui.insights.ReadyPanel
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
@@ -32,6 +35,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import java.time.Instant
 import javax.inject.Inject
 
@@ -39,9 +43,12 @@ import javax.inject.Inject
  * Insights' page. Its period is its own, the last 12 months at first, and the app's shared one
  * never changes with it. The payload of the period is put together as the period changes, and
  * What's sent lists that same object, which Get insights sends, offering the panel kinds it has the
- * data for ([offeredKinds]). The answer's facts and panels are written by the phone ([readAnswer],
- * [readPanels]) and kept, with the payload's currency, to show the next time the page opens; an
- * answer with neither can't be read.
+ * data for ([offeredKinds]) and those the screens have something to show in ([lent]). The answer's
+ * facts and panels are written by the phone ([readAnswer], [readPanels]), each panel a screen lends
+ * with what it shows as of now, and kept, with the payload's currency, to show the next time the
+ * page opens; an answer with neither can't be read.
+ *
+ * @property lent the panels the screens lend, which the page draws those of a kept answer with.
  */
 @Stable
 @HiltViewModel
@@ -53,6 +60,7 @@ class InsightsViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
+    val lent: LentPanels,
 ) : ComposeViewModel<InsightsState, InsightsEvent>() {
     private var period by mutableStateOf(DefaultPeriod)
     private var payload by mutableStateOf<InsightsPayload?>(null)
@@ -155,9 +163,11 @@ class InsightsViewModel @Inject constructor(
 
     private suspend fun answer(sent: InsightsPayload, asked: Asked): InsightsShows {
         val key = settings.key() ?: return InsightsShows.Failed(InsightsFailure.NoKey)
-        val offered = offeredKinds(sent)
+        val ready = lent.ready(sent.panelsAsked())
+        val models = offeredKinds(sent)
+        val offered = PanelKind.entries.filterTo(LinkedHashSet()) { it in models || it in ready }
         return when (val answer = openRouter.ask(key, asked.model, sent.toJson(), asked.question, offered)) {
-            is OpenRouterAnswer.Answered -> read(answer.content, sent, asked, offered)
+            is OpenRouterAnswer.Answered -> read(answer.content, sent, asked, offered, ready)
             OpenRouterAnswer.Unreachable -> InsightsShows.Failed(InsightsFailure.Unreachable)
             OpenRouterAnswer.TimedOut -> InsightsShows.Failed(InsightsFailure.TimedOut)
             OpenRouterAnswer.KeyRefused -> InsightsShows.Failed(InsightsFailure.KeyRefused)
@@ -168,15 +178,20 @@ class InsightsViewModel @Inject constructor(
         }
     }
 
-    // The answer's facts and panels, kept to show again; unreadable with neither.
+    // The answer's facts and panels, kept to show again; unreadable with neither. A panel a screen
+    // lends is kept with what it shows, by those [ready] when it was asked for, and dropped where that
+    // comes to nothing.
     private suspend fun read(
         content: String,
         sent: InsightsPayload,
         asked: Asked,
         offered: Set<PanelKind>,
+        ready: Map<PanelKind, ReadyPanel>,
     ): InsightsShows {
         val facts = readAnswer(content, sent, asked.question).orEmpty()
         val panels = readPanels(content, sent, asked.question, offered)
+            .mapNotNull { lent.filled(it, ready) }
+            .withoutRepeats()
         if (facts.isEmpty() && panels.isEmpty()) return InsightsShows.Failed(InsightsFailure.Unreadable)
         val saved = SavedAnswer(
             facts = facts,
@@ -204,4 +219,18 @@ class InsightsViewModel @Inject constructor(
         /** The longest question. */
         const val MaxQuestion = 500
     }
+}
+
+// What the screens' panels are worked out for: the days the payload's totals are of, none after
+// today, with its months and in its currency.
+private fun InsightsPayload.panelsAsked(): PanelsAsked {
+    val last = minOf(period.last, today)
+    return PanelsAsked(days = minOf(period.first, last)..last, startDayOfMonth = monthStartDay, currency = currency)
+}
+
+// Of the panels Nivy fills, one that shows the same as one of its kind before it is dropped: asking
+// for the same twice adds nothing.
+private fun List<SavedPanel>.withoutRepeats(): List<SavedPanel> {
+    val shown = mutableSetOf<Pair<String, JsonElement>>()
+    return filter { panel -> panel.data?.let { shown.add(panel.kind to it) } ?: true }
 }
