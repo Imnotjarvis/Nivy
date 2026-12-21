@@ -26,6 +26,7 @@ import com.nivy.reports.trends.trends
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.smallPurchaseEdge
 import kotlinx.collections.immutable.toImmutableList
@@ -178,7 +179,8 @@ class TrendsUseCase @Inject constructor(
     }
 
     private companion object {
-        const val ChangeMonthsBack = 6
+        // The last 3 full months against the 3 before, as Insights sends them too.
+        const val ChangeMonthsBack = 2 * ChangeMonths
 
         // A habit shift moves a category by 10 euros a month or more.
         const val ShiftEuros = 10.0

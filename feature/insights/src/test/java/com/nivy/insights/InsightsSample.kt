@@ -5,6 +5,7 @@ import com.nivy.data.insights.SavedAnswer
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.BiggestPurchase
+import com.nivy.domain.usecase.insights.BucketHabits
 import com.nivy.domain.usecase.insights.BudgetFigures
 import com.nivy.domain.usecase.insights.Budgets
 import com.nivy.domain.usecase.insights.CategorySpending
@@ -17,6 +18,9 @@ import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.SameDayLastMonth
+import com.nivy.domain.usecase.insights.ShiftFigures
+import com.nivy.domain.usecase.insights.ShiftMonths
+import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.insights.answer.readAnswer
 import com.nivy.wallet.domain.pure.spending.runway
@@ -27,7 +31,9 @@ import java.time.ZoneOffset
 /**
  * Insights' figures for tests: the last 12 months on Dec 17, 2026, tracked since Jul 10, a total a
  * month, July only partly in the period, December running, months starting on the 1st. 3 of the 4
- * accounts are in the balance, and every amount has an exchange rate.
+ * accounts are in the balance, and every amount has an exchange rate. A month's spending is its
+ * fixed spending and its spending by choice, and in December a loan's 110.00 paid back too.
+ * Without 6 full months tracked before December, there are no changes over the months.
  */
 object InsightsSample {
     val Today: LocalDate = LocalDate.of(2026, 12, 17)
@@ -55,6 +61,13 @@ object InsightsSample {
         buckets = Months,
         income = listOf(1_600.0, 2_400.0, 2_650.0, 2_400.0, 2_400.0, 2_400.0),
         spending = listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
+        // November's rise is all by choice: 3 more purchases, and bigger ones.
+        bucketHabits = BucketHabits(
+            purchases = listOf(30, 68, 58, 59, 62, 24),
+            typical = listOf(12.8, 14.9, 13.75, 14.2, 16.5, 14.1),
+            fixed = listOf(750.0, 810.0, 810.0, 810.0, 810.0, 810.0),
+            chosen = listOf(370.4, 1_072.32, 842.57, 919.56, 1_232.66, 573.16),
+        ),
         categories = listOf(
             CategorySpending("c.1", "Rent", listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
             CategorySpending("c.2", "Groceries", listOf(210.5, 321.4, 298.1, 334.2, 332.5, 190.0)),
@@ -68,7 +81,7 @@ object InsightsSample {
             busiest = "Saturday",
             trackedDays = 161,
             noSpendDays = 23,
-            fixed = 4_910.0,
+            fixed = 4_800.0,
             chosen = 5_010.67,
             biggest = BiggestPurchase(amount = 289.0, category = "Shopping", day = "Nov 28"),
         ),
@@ -93,6 +106,7 @@ object InsightsSample {
                 spent = 1_268.4,
             ),
         ),
+        shifts = null,
         split = SalarySplit(
             month = "December",
             salary = 2_400.0,
@@ -105,6 +119,22 @@ object InsightsSample {
         loans = OpenLoans(owe = 3_200.0, oweCount = 1, owed = 0.0, owedCount = 0),
         // How long the balance lasts at November's, October's and September's spending.
         balance = Balance(now = 8_450.0, runway = runway(8_450.0, listOf(2_042.66, 1_729.56, 1_652.57))),
+    )
+
+    /**
+     * The changes over the months a period chosen from Jul 10 has, tracked since March: the 6 full
+     * months before December, September to November against June to August.
+     */
+    val SixFullMonths = Shifts(
+        before = ShiftMonths(LocalDate.of(2026, 6, 1), LocalDate.of(2026, 8, 31), "June to August"),
+        after = ShiftMonths(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 11, 30), "September to November"),
+        items = listOf(
+            shift("Shopping", before = 187.5, after = 283.92),
+            shift("Eating out", before = 140.0, after = 96.67),
+            shift("Gym", before = 0.0, after = 35.0),
+            shift("Groceries", before = 312.43, after = 321.6),
+            shift("Transport", before = 62.0, after = 58.0),
+        ),
     )
 
     /** The question [Answer] answers. */
@@ -141,6 +171,10 @@ object InsightsSample {
            "notes": ["{savedShare.avg} of your income"]}
         ]}
     """.trimIndent()
+
+    // A category's spending a month before and after, and the change, a share of before, where there was any.
+    private fun shift(name: String, before: Double, after: Double) =
+        ShiftFigures(name, before, after, change = if (before > 0) (after - before) / before else null)
 
     private fun bucket(month: Int, name: String, first: Int = 1, last: Int? = null, finished: Boolean): InsightsBucket {
         val start = LocalDate.of(2026, month, 1)

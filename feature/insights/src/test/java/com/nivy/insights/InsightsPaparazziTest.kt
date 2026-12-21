@@ -17,16 +17,21 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.FromToTimeRange
+import com.nivy.wallet.data.model.TimePeriod
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
  * the answer, unable to reach OpenRouter, the answer to a question, and What's sent over the page,
  * also with every account in the balance, amounts with no exchange rate and a budget with accounts
- * picked, in light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide
- * as a Pixel 6 Pro, as Settings is, the answer and What's sent each in a frame as tall as they are,
- * all above a navigation bar of three buttons.
+ * picked, and, over days chosen from Jul 10 with 6 full months tracked before December, with the
+ * changes over the months, in light and dark, in both color modes. Drawn at twice the size of a dp
+ * on a phone as wide as a Pixel 6 Pro, as Settings is, the answer and What's sent each in a frame as
+ * tall as they are, all above a navigation bar of three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class InsightsPaparazziTest(
@@ -66,6 +71,12 @@ class InsightsPaparazziTest(
         height = LeftOutPage,
     )
 
+    @Test
+    fun `snapshot what's sent with six full months to compare`() = page(
+        state(showingSent = true, payload = SixFullMonths, period = FromJuly10),
+        height = SixFullMonthsPage,
+    )
+
     private fun page(state: InsightsState, height: Int = Phone.screenHeight) {
         paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
@@ -90,8 +101,9 @@ class InsightsPaparazziTest(
         shows: InsightsShows = InsightsShows.NothingAsked,
         showingSent: Boolean = false,
         payload: InsightsPayload = InsightsSample.Payload,
+        period: TimePeriod = InsightsViewModel.DefaultPeriod,
     ) = InsightsState(
-        period = InsightsViewModel.DefaultPeriod,
+        period = period,
         payload = payload,
         question = question,
         shows = shows,
@@ -113,11 +125,14 @@ class InsightsPaparazziTest(
         // 1,100 dp: the page with the whole answer under the question.
         const val AnswerPage = 2_200
 
-        // 2,530 dp: the page with all of What's sent over it.
-        const val WhatsSentPage = 5_060
+        // 2,778 dp: the page with all of What's sent over it.
+        const val WhatsSentPage = 5_556
 
-        // 2,580 dp: the same with its lines on what's left out.
-        const val LeftOutPage = 5_160
+        // 2,830 dp: the same with its lines on what's left out.
+        const val LeftOutPage = 5_660
+
+        // 3,115 dp: the same with the changes over the months.
+        const val SixFullMonthsPage = 6_230
 
         val NavigationBar = 48.dp
 
@@ -133,6 +148,16 @@ class InsightsPaparazziTest(
             budgets = InsightsSample.Payload.budgets?.let { budgets ->
                 budgets.copy(items = budgets.items.map { it.copy(everyAccount = it.id != "budget.1") })
             },
+        )
+
+        // The sample's totals, over days chosen from Jul 10 to today, tracked since March: the changes
+        // over the 6 full months before December go too.
+        val SixFullMonths = InsightsSample.Payload.copy(shifts = InsightsSample.SixFullMonths)
+        val FromJuly10 = TimePeriod(
+            fromToRange = FromToTimeRange(
+                from = LocalDateTime.of(2026, 7, 10, 0, 0).toInstant(ZoneOffset.UTC),
+                to = InsightsSample.Now.toInstant(ZoneOffset.UTC),
+            ),
         )
     }
 }

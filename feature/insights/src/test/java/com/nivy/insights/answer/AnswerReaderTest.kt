@@ -117,6 +117,24 @@ class AnswerReaderTest {
     }
 
     @Test
+    fun `a count series' point is written whole, and is never added to an amount`() {
+        // By hand from the sample: November's 1,232.66 by choice over its 62 purchases is 19.88 each,
+        // and its 62 purchases are 105.1% of October's 59.
+        read(
+            fact("You made {purchases.2026-11} purchases by choice in {2026-11}", "{typical.2026-11} the typical one"),
+            fact("Each was {calc:chosen.2026-11/purchases.2026-11} on average"),
+            fact("That's {calcPct:purchases.2026-11/purchases.2026-10} of the month before's"),
+            fact("Spending and purchases came to {calc:spending.2026-11+purchases.2026-11}"),
+            fact("Purchases less spending by choice came to {calc:purchases.2026-11-chosen.2026-11}"),
+            fact("Purchases came to {calc:purchases.2026-11}"),
+        ) shouldBe listOf(
+            SavedFact("You made 62 purchases by choice in November", listOf("16.50\u00A0EUR the typical one")),
+            SavedFact("Each was 19.88\u00A0EUR on average", emptyList()),
+            SavedFact("That's 105.1% of the month before's", emptyList()),
+        )
+    }
+
+    @Test
     fun `the sample answer holds the figures its payload works out to`() {
         // By hand from the sample: 40% of 2,400.00 is 960.00, leaving 2,400.00 less 900.00 of bills,
         // 100.00 of investments and the 960.00, 440.00. Groceries and shopping over the 4 finished

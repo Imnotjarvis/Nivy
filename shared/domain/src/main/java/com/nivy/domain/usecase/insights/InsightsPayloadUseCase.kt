@@ -33,9 +33,11 @@ import com.nivy.wallet.domain.pure.data.PeriodMonth
 import com.nivy.wallet.domain.pure.data.monthsIn
 import com.nivy.wallet.domain.pure.data.periodMonths
 import com.nivy.wallet.domain.pure.loan.progress
+import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.Weekend
+import com.nivy.wallet.domain.pure.spending.categoryShifts
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.median
@@ -56,11 +58,13 @@ import javax.inject.Inject
  * The [InsightsPayload] of a period: the totals the screens count, from the same building blocks.
  * Income and spending by bucket as Balance's month counts them (paid, of the accounts in the
  * balance, none left out of the statistics, in the base currency through [BaseCurrencyRates]);
- * habits by Spending.kt's rules, as Balance's habit tiles; budgets as Budgets counts them over a
- * period. Then, as of today whatever the period: this month so far as Balance's pace counts it;
- * its salary split from [MonthSplitUseCase]; the balance from [WalletBalanceUseCase], and how long
- * it lasts by Balance's [runway]; loans by `Loan.progress`. An amount without a rate counts as
- * nothing, and the payload says which currencies have none and what of the period they left out.
+ * habits by Spending.kt's rules, as Balance's habit tiles and Trends' months, over the period and
+ * by bucket; budgets as Budgets counts them over a period. Then, as of today whatever the period:
+ * this month so far as Balance's pace counts it; the categories that changed the most over the
+ * months before it, by Trends' [categoryShifts]; its salary split from [MonthSplitUseCase]; the
+ * balance from [WalletBalanceUseCase], and how long it lasts by Balance's [runway]; loans by
+ * `Loan.progress`. An amount without a rate counts as nothing, and the payload says which currencies
+ * have none and what of the period they left out.
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -130,12 +134,14 @@ class InsightsPayloadUseCase @Inject constructor(
             buckets = buckets,
             income = sums.income,
             spending = sums.spending,
+            bucketHabits = bucketHabits(purchases, buckets, grouping, startDayOfMonth),
             categories = sums.categories,
             habits = habits(purchases, buckets, tracked, grouping, context),
             budgets = context.budgets(period, wholeMonths),
             accounts = AccountCounts(inBalance = context.inBalance.size, all = accounts.size),
             missingRates = null,
             soFar = context.soFar(trackedFrom),
+            shifts = context.shifts(trackedFrom),
             split = context.split(),
             planned = context.planned(),
             loans = context.loans(),
@@ -177,6 +183,26 @@ class InsightsPayloadUseCase @Inject constructor(
             biggest = chosen.maxByOrNull { it.amount }?.let {
                 BiggestPurchase(cents(it.amount), it.category?.name?.value ?: Unspecified, context.names.day(it.day))
             },
+        )
+    }
+
+    /**
+     * Each bucket's habits of the [purchases] in it, as Trends counts a month's: those by choice, how
+     * many, the typical one and what they came to, and the fixed ones'.
+     */
+    private fun bucketHabits(
+        purchases: List<Flow>,
+        buckets: List<InsightsBucket>,
+        grouping: InsightsGrouping,
+        startDayOfMonth: Int,
+    ): BucketHabits {
+        val byBucket = purchases.groupBy { bucketKey(it.day, grouping, startDayOfMonth) }
+        val inBuckets = buckets.map { byBucket[it.key].orEmpty() }
+        return BucketHabits(
+            purchases = inBuckets.map { it.chosen().size },
+            typical = inBuckets.map { inBucket -> median(inBucket.chosen().map { it.amount })?.let(::cents) },
+            fixed = inBuckets.map { inBucket -> cents(inBucket.fixed().sumOf { it.amount }) },
+            chosen = inBuckets.map { inBucket -> cents(inBucket.chosen().sumOf { it.amount }) },
         )
     }
 
@@ -310,6 +336,42 @@ class InsightsPayloadUseCase @Inject constructor(
         )
     }
 
+    /**
+     * The categories whose spending changed the most, as Trends counts its biggest changes: the
+     * purchases out of the accounts in the balance in the 6 full months before this one, the last 3
+     * against the 3 before, a month that began before tracking did, on [trackedFrom], left out. None
+     * without 6 such months.
+     */
+    private suspend fun Context.shifts(trackedFrom: LocalDate?): Shifts? {
+        val months = monthsBefore(2 * ChangeMonths)
+        val purchases = purchases(paidBetween(months.first().monthFirst, months.last().monthLast))
+        val shifts = categoryShifts(months.map { it.days() }, purchases, trackedFrom)
+        return Shifts(
+            before = shiftMonths(months.take(ChangeMonths)),
+            after = shiftMonths(months.takeLast(ChangeMonths)),
+            items = shifts.map { shift ->
+                ShiftFigures(
+                    name = shift.category?.name?.value ?: Unspecified,
+                    before = cents(shift.before),
+                    after = cents(shift.average),
+                    change = shift.change,
+                )
+            },
+        ).takeIf { shifts.isNotEmpty() }
+    }
+
+    // The [months], from the first's first day to the last's last, named as buckets of them are.
+    private fun Context.shiftMonths(months: List<PeriodMonth>): ShiftMonths {
+        val first = months.first().monthFirst
+        val last = months.last().monthLast
+        val name = if (startDayOfMonth == 1) {
+            "${names.month(first)} to ${names.month(last)}"
+        } else {
+            names.days(first, last)
+        }
+        return ShiftMonths(first, last, name)
+    }
+
     // What the purchases out of the accounts in the balance came to from [first] to [last], to now at most.
     private suspend fun Context.spentBetween(first: LocalDate, last: LocalDate): Double =
         purchases(paidBetween(first, last)).sumOf { it.amount }
@@ -371,6 +433,10 @@ class InsightsPayloadUseCase @Inject constructor(
     }
 
     private fun Context.thisMonth(): PeriodMonth = periodMonths(today, today, startDayOfMonth).single()
+
+    // A month's days, from its first to its last.
+    private fun PeriodMonth.days(): List<LocalDate> =
+        generateSequence(monthFirst) { it.plusDays(1) }.takeWhile { !it.isAfter(monthLast) }.toList()
 
     // The [count] full months before this one, oldest first.
     private fun Context.monthsBefore(count: Int): List<PeriodMonth> {

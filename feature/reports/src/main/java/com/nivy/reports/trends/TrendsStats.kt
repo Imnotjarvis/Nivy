@@ -6,11 +6,13 @@ import com.nivy.data.repository.ConsumerPrices
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.line
 import com.nivy.wallet.domain.pure.spending.BiggestPurchase
+import com.nivy.wallet.domain.pure.spending.CategoryShift
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.EveningPart
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.Weekend
+import com.nivy.wallet.domain.pure.spending.categoryShifts
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
 import com.nivy.wallet.domain.pure.spending.median
@@ -22,7 +24,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
-import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /** A month of the trends: its period, its days, and whether it's over. */
@@ -34,10 +35,6 @@ internal const val ForecastMonths = 3
 // At most this many accounts and categories are drawn on their own, the others together.
 private const val ListedAccounts = 3
 private const val ListedCategories = 4
-private const val ListedChanges = 5
-
-// The categories' change compares the last of these months with as many before them.
-private const val ChangeMonths = 3
 
 // The weeks of the spending calendar, at most.
 private const val CalendarWeeks = 26
@@ -86,8 +83,7 @@ internal fun trends(
         accounts = accountSeries(balances).toImmutableList(),
         owed = owedSeries(balances).toImmutableList(),
         categories = categorySeries(months, inRange).toImmutableList(),
-        changes = categoryShifts(changeMonths.filter { !it.days.first().isBefore(trackedSince) }, flows)
-            .toImmutableList(),
+        changes = categoryShifts(changeMonths, flows, trackedSince).toImmutableList(),
         habits = rangeHabits(inRange, tracked, smallEdge),
         punchCard = punchCard(tracked, inRange)?.map { it.toImmutableList() }?.toImmutableList(),
         calendar = spendingCalendar(tracked, inRange, today),
@@ -197,24 +193,14 @@ internal fun categorySeries(months: List<MonthSpan>, flows: List<Flow>): List<Ca
 }
 
 /**
- * The categories that changed the most: each one's monthly average over the last 3 of [months]
- * against the 3 before, the largest moves in amount first.
+ * The categories that changed the most over the [months], as Insights counts them too: the shared
+ * [categoryShifts] of their days, a month that began before [trackedSince] left out.
  */
-internal fun categoryShifts(months: List<MonthSpan>, flows: List<Flow>): List<CategoryShift> {
-    if (months.size < 2 * ChangeMonths) return emptyList()
-    val before = months.takeLast(2 * ChangeMonths).take(ChangeMonths).flatMap { it.days }.toSet()
-    val after = months.takeLast(ChangeMonths).flatMap { it.days }.toSet()
-    val purchases = flows.filter { it.purchase && (it.day in before || it.day in after) }
-    return purchases.groupBy { it.category }
-        .map { (category, inCategory) ->
-            val was = inCategory.filter { it.day in before }.sumOf { it.amount } / ChangeMonths
-            val now = inCategory.filter { it.day in after }.sumOf { it.amount } / ChangeMonths
-            Triple(category, was, now)
-        }
-        .sortedByDescending { (_, was, now) -> abs(now - was) }
-        .take(ListedChanges)
-        .map { (category, was, now) -> CategoryShift(category, now, was, if (was > 0) (now - was) / was else null) }
-}
+internal fun categoryShifts(
+    months: List<MonthSpan>,
+    flows: List<Flow>,
+    trackedSince: LocalDate? = null,
+): List<CategoryShift> = categoryShifts(months.map { it.days }, flows, trackedSince)
 
 /** The habits of the range's [flows] over its [days] so far: the purchases made by choice. */
 internal fun rangeHabits(flows: List<Flow>, days: List<LocalDate>, smallEdge: Double): RangeHabits {
