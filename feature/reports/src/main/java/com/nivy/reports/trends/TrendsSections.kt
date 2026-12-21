@@ -12,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -94,7 +95,7 @@ internal fun ColumnScope.TrendsSections(
         Spacer(Modifier.height(16.dp))
     }
     if (detail.shifts.isNotEmpty()) {
-        ShiftsPanel(detail.shifts, currency)
+        ShiftsPanel(remember(detail.shifts) { detail.shifts.map { it.row() } }, currency)
         Spacer(Modifier.height(16.dp))
     }
     FixedFlexiblePanel(months, axis, selected, phrase, onSelect)
@@ -141,17 +142,7 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
     Spacer(Modifier.height(4.dp))
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
-        text = if (first > 0) {
-            stringResource(
-                R.string.trends_change,
-                signed(change, currency),
-                currency,
-                phrase,
-                signedPercent(change / first)
-            )
-        } else {
-            stringResource(R.string.trends_change_amount, signed(change, currency), currency, phrase)
-        },
+        text = netWorthChange(first, change, currency, phrase),
         style = MaterialTheme.typography.bodyMedium.copy(
             color = if (change >= 0) incomeGreen(page) else expenseRed(page),
             fontWeight = FontWeight.Bold,
@@ -178,6 +169,25 @@ internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
         )
     }
 }
+
+/**
+ * The net worth's [change] since the [first] of a range's months, the range said by its [phrase]: how
+ * much, and of how much, when it started above nothing.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun netWorthChange(first: Double, change: Double, currency: String, phrase: String): String =
+    if (first > 0) {
+        stringResource(
+            R.string.trends_change,
+            signed(change, currency),
+            currency,
+            phrase,
+            signedPercent(change / first)
+        )
+    } else {
+        stringResource(R.string.trends_change_amount, signed(change, currency), currency, phrase)
+    }
 
 // ---- Parts
 
@@ -223,9 +233,10 @@ internal fun ahead(last: TimePeriod, count: Int): List<TimePeriod> {
     return (1..count).map { month.incrementMonthPeriod(it.toLong(), year) }
 }
 
+/** The [range] as a change over it says it, its [first] month named where it has no length of its own. */
 @Composable
 @ReadOnlyComposable
-private fun rangePhrase(range: TrendsRange, first: TimePeriod): String = when (range) {
+internal fun rangePhrase(range: TrendsRange, first: TimePeriod): String = when (range) {
     TrendsRange.ThreeMonths -> stringResource(R.string.trends_in_three_months)
     TrendsRange.SixMonths -> stringResource(R.string.trends_in_six_months)
     TrendsRange.Year -> stringResource(R.string.trends_in_a_year)
@@ -280,9 +291,15 @@ internal fun signed(amount: Double, currency: String) = (if (amount >= 0) "+" el
 
 internal fun signedPercent(share: Double) = (if (share >= 0) "+" else "-") + percent(abs(share))
 
+/** This text with each amount on one line with the [currency]'s code after it, a no-break space between them. */
+internal fun String.amountsUnbroken(currency: String): String = replace(" $currency", "$NoBreak$currency")
+
 internal fun shadeAlpha(level: Int) = ShadeBase + ShadeStep * level
 
 internal const val DaysInWeek = 7
+
+/** A space that a line doesn't break at. */
+internal const val NoBreak = '\u00A0'
 private const val ShortNamesUpTo = 12
 private const val InitialsUpTo = 15
 private const val ShortName = 3
@@ -290,7 +307,9 @@ private const val Half = 0.5f
 
 // The slots a label needs past the first month's before the next one.
 private const val LabelRoom = 6
-private const val LegendsInRow = 3
+
+/** The most legend dots in a row. */
+internal const val LegendsInRow = 3
 private const val ShadeBase = 0.2f
 private const val ShadeStep = 0.2f
 private const val OthersAlpha = 0.45f

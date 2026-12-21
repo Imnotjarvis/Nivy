@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -44,15 +44,16 @@ import kotlin.math.sqrt
 
 /**
  * The net worth month by month and, with an [outlook], the months ahead as likely, in a band that
- * 8 runs in 10 stay within. Over the chosen month, a bubble tells its net worth and how it moved in
- * that month: [bubble] gives its lines.
+ * 8 runs in 10 stay within. Over the chosen month, when one is, a bubble tells its net worth and how
+ * it moved in that month: [bubble] gives its lines. With an [onSelect], a tap or a drag across
+ * chooses one.
  */
 @Composable
 internal fun NetWorthChart(
     values: List<Double>,
-    selected: Int,
-    bubble: List<Pair<String, BubbleLine>>,
-    onSelect: (Int) -> Unit,
+    selected: Int?,
+    bubble: List<Pair<String, BubbleLine>> = emptyList(),
+    onSelect: ((Int) -> Unit)? = null,
     outlook: List<Band>? = null,
     adjusted: List<Double>? = null,
 ) {
@@ -78,13 +79,13 @@ internal fun NetWorthChart(
     )
     val texts = bubble.map { (text, kind) -> measurer.measure(text, styles.getValue(kind)) }
     val count = values.size + (outlook?.size ?: 0)
-    val select by rememberUpdatedState(onSelect)
+    val select = rememberUpdatedState(onSelect)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(NetWorthHeight)
             .testTag("trends_net_worth_chart")
-            .chartSlots(count) { select(it.coerceAtMost(values.lastIndex)) }
+            .selects(count, select, last = values.lastIndex)
     ) {
         if (values.isEmpty()) return@Canvas
         val bubbleHeight = texts.sumOf { it.size.height } + 2 * BubblePaddingY.toPx()
@@ -98,7 +99,7 @@ internal fun NetWorthChart(
         fun x(index: Int) = index * width + width / 2
         fun y(value: Double) = top + ((max - value) / (max - min)).toFloat() * (bottom - top)
 
-        pickedSlot(selected, count, highlight)
+        if (selected != null) pickedSlot(selected, count, highlight)
         // Under the net worth's line, which it starts from.
         if (adjusted != null && adjusted.size > 1) {
             chartLine(adjusted.indices.map { Offset(x(it), y(adjusted[it])) }, adjustedLine, AdjustedWidth)
@@ -125,17 +126,31 @@ internal fun NetWorthChart(
         values.forEachIndexed { index, value ->
             if (index != selected) drawCircle(line, SmallPoint.toPx(), Offset(x(index), y(value)))
         }
-        val point = Offset(x(selected), y(values[selected]))
-        drawLine(
-            line.copy(alpha = GuideAlpha),
-            Offset(point.x, bubbleHeight + GuideGap.toPx()),
-            Offset(point.x, bottom),
-            GuideWidth.toPx()
-        )
-        pointInRing(point, line, ring)
-        bubble(texts, point.x, highlight)
+        if (selected != null) {
+            val point = Offset(x(selected), y(values[selected]))
+            drawLine(
+                line.copy(alpha = GuideAlpha),
+                Offset(point.x, bubbleHeight + GuideGap.toPx()),
+                Offset(point.x, bottom),
+                GuideWidth.toPx()
+            )
+            pointInRing(point, line, ring)
+            bubble(texts, point.x, highlight)
+        }
     }
 }
+
+/**
+ * The slot under a tap, or a drag across, a chart of [count] equal slots goes to the latest
+ * [onSelect], those after the [last] that can be chosen as that one. A chart without an [onSelect]
+ * takes no gestures.
+ */
+internal fun Modifier.selects(count: Int, onSelect: State<((Int) -> Unit)?>, last: Int = count - 1): Modifier =
+    if (onSelect.value == null || count == 0) {
+        this
+    } else {
+        chartSlots(count) { onSelect.value?.invoke(it.coerceAtMost(last)) }
+    }
 
 /**
  * The net worth adjusted for inflation: in the text's color beside the net worth's accent, as it's
