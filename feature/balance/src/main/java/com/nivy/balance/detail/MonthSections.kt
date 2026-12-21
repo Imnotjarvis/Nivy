@@ -30,6 +30,7 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.domain.pure.spending.Runway
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.InfoRow

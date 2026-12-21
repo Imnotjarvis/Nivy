@@ -1,5 +1,6 @@
 package com.nivy.domain.usecase.insights
 
+import com.nivy.wallet.domain.pure.spending.Runway
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -10,20 +11,28 @@ import kotlinx.serialization.json.put
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
- * What Insights sends a model: a period's totals by bucket, figures over the period, and nothing
- * that names a transaction, an account, a loan or a budget. Amounts are in [currency], the base
- * currency, to the cent. The What's sent sheet lists this same object, and [toJson] is what goes.
+ * What Insights sends a model: a period's totals by bucket and figures over the period, then
+ * today's figures, the same whatever the period, and nothing that names a transaction, an account,
+ * a loan or a budget. Amounts are in [currency], the base currency, to the cent. The What's sent
+ * sheet lists this same object, and [toJson] is what goes.
  *
+ * @property monthStartDay the day of the month months start on.
  * @property period the days the totals are of, [buckets] those of them gone by today.
  * @property income what came in, a total a bucket.
  * @property spending what went out, a total a bucket.
  * @property categories each category's spending, a total a bucket, the biggest first.
+ * @property accounts how many accounts there are, and how many of them the totals count.
+ * @property missingRates what was left out for want of an exchange rate, when anything was.
+ * @property soFar this month so far, as of today, as are the [split], [planned], [loans] and
+ * [balance], whatever the period.
  */
 data class InsightsPayload(
     val today: LocalDate,
     val currency: String,
+    val monthStartDay: Int,
     val period: InsightsPeriod,
     val grouping: InsightsGrouping,
     val buckets: List<InsightsBucket>,
@@ -32,6 +41,9 @@ data class InsightsPayload(
     val categories: List<CategorySpending>,
     val habits: Habits?,
     val budgets: Budgets?,
+    val accounts: AccountCounts,
+    val missingRates: MissingRates?,
+    val soFar: SoFar,
     val split: SalarySplit?,
     val planned: Planned?,
     val loans: OpenLoans?,
@@ -53,8 +65,12 @@ data class InsightsPayload(
     /** Income less spending, a bucket at a time. */
     val saved: List<Double> get() = income.indices.map { cents(income[it] - spending[it]) }
 
-    /** Every figure, by its id, as [toJson] sends them. */
-    val figures: Map<String, Figure> by lazy { PayloadFigures(this).all() }
+    // The period's figures, by id, and today's, which [toJson] sends apart, under now.
+    private val periodFigures: Map<String, Figure> by lazy { PayloadFigures(this).ofPeriod() }
+    private val nowFigures: Map<String, Figure> by lazy { PayloadFigures(this).ofToday() }
+
+    /** Every figure, by its id: the period's and today's, as [toJson] sends them. */
+    val figures: Map<String, Figure> by lazy { periodFigures + nowFigures }
 
     /** Every series, by its id: a value a bucket, null where there's none, as a share of nothing. */
     val series: Map<String, Series> by lazy { PayloadFigures(this).series() }
@@ -67,26 +83,35 @@ data class InsightsPayload(
         ?: buckets.firstOrNull { it.key == id }?.let { FigureValue.Text(it.name) }
         ?: point(id)
 
-    /** The payload as it's sent. */
+    /**
+     * The payload as it's sent: the period's figures under figures, and today's under now, with the
+     * day they're as of.
+     */
     fun toJson(): String = buildJsonObject {
         put("version", Version)
         put("today", today.toString())
         put("currency", currency)
-        put(
-            "period",
-            buildJsonObject {
-                put("from", period.first.toString())
-                put("to", period.last.toString())
-            },
-        )
+        put("monthStartDay", monthStartDay)
+        put("period", days(period.first, period.last))
         put("grouping", grouping.key)
         put("buckets", strings(buckets.map { it.key }))
         put("bucketNames", strings(buckets.map { it.name }))
         put("notFinished", strings(buckets.filter { !it.finished }.map { it.key }))
         put("partly", strings(buckets.filter { it.finished && !it.whole }.map { it.key }))
+        // The days of each bucket that isn't all there: one the period cuts, or the one running.
+        put("bucketDays", JsonObject(buckets.filter { !it.counted }.associate { it.key to days(it.first, it.last) }))
+        put("accounts", PayloadFigures(this@InsightsPayload).accounts())
+        missingRates?.let { put("missingRates", it.toJson()) }
         put("categories", JsonObject(categories.associate { it.id to JsonPrimitive(it.name) }))
         put("series", JsonObject(series.mapValues { (_, values) -> values.toJson() }))
-        put("figures", JsonObject(figures.mapValues { (_, figure) -> figure.toJson() }))
+        put("figures", JsonObject(periodFigures.mapValues { (_, figure) -> figure.toJson() }))
+        put(
+            "now",
+            buildJsonObject {
+                put("asOf", today.toString())
+                put("figures", JsonObject(nowFigures.mapValues { (_, figure) -> figure.toJson() }))
+            },
+        )
         put("ids", Ids)
     }.toString()
 
@@ -102,8 +127,9 @@ data class InsightsPayload(
     }
 
     private companion object {
-        const val Version = 1
-        const val Ids = "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11. " +
+        const val Version = 2
+        const val Ids = "A figure's id is its key, under figures or under now's figures. " +
+            "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11. " +
             "A bucket's key alone is its name."
     }
 }
@@ -144,12 +170,51 @@ data class Budgets(val months: Int, val items: List<BudgetFigures>)
 /**
  * A budget over the period: its [id] in the payload ("budget.1"), its [name], its categories'
  * names, the [limit] it allows for the period's months, what was [spent], and in how many of the
- * finished months it went over.
+ * finished months it went over. It counts the expenses of [everyAccount], as Budgets does, or of
+ * the accounts it's set to.
  */
-data class BudgetFigures(val id: String, val name: String, val limit: Double, val spent: Double, val overMonths: Int) {
+data class BudgetFigures(
+    val id: String,
+    val name: String,
+    val limit: Double,
+    val spent: Double,
+    val overMonths: Int,
+    val everyAccount: Boolean = true,
+) {
     /** What's left of the limit; below zero when it went over. */
     val left: Double get() = cents(limit - spent)
 }
+
+/**
+ * How many accounts there are, [all] of them, and how many are [inBalance], those the totals count
+ * but for budgets, planned payments and loans: counts, never names.
+ */
+data class AccountCounts(val inBalance: Int, val all: Int)
+
+/**
+ * The amounts left out for want of an exchange rate, which count as nothing: the [currencies]
+ * without one among all the payload counts, the balances' too; how many of the period's income and
+ * expenses were in them, [leftOut], and the keys of the [buckets] those are in, oldest first.
+ */
+data class MissingRates(val currencies: List<String>, val leftOut: Int, val buckets: List<String>)
+
+/**
+ * This month so far, as Balance's pace counts it: every purchase out of the accounts in the
+ * balance, bills and subscriptions included, but not a loan's money, from the month's [first] day
+ * to today, its [last], both counted. [lastMonth] is the month before by the same day, when there's
+ * one to set it against.
+ */
+data class SoFar(val first: LocalDate, val last: LocalDate, val spent: Double, val lastMonth: SameDayLastMonth?) {
+    /** How many days it has, today's too. */
+    val days: Int get() = ChronoUnit.DAYS.between(first, last).toInt() + 1
+}
+
+/**
+ * The month before this one by the same day, counted as [SoFar] is: what was [spent] from its
+ * [first] day to the [day] as many days into it as today is into this month, written [dayName].
+ * Only when it has that many days, and tracking had started by its first.
+ */
+data class SameDayLastMonth(val first: LocalDate, val day: LocalDate, val dayName: String, val spent: Double)
 
 /** This [month]'s salary split, as Budgets splits it. */
 data class SalarySplit(
@@ -174,12 +239,19 @@ data class Planned(val until: String, val outCount: Int, val outTotal: Double, v
 data class OpenLoans(val owe: Double, val oweCount: Int, val owed: Double, val owedCount: Int)
 
 /**
- * The balance of the accounts in it, [now], and the [monthlySpending] it's set against: the average
- * of the period's finished months, when there's one.
+ * The balance of the accounts in it today, [now], and how long it lasts, as Balance's runway counts
+ * it: at the average spending of the last full months before this one that had any. No [runway]
+ * with nothing in the balance, or no spending in those months.
  */
-data class Balance(val now: Double, val monthlySpending: Double?) {
+data class Balance(val now: Double, val runway: Runway?) {
+    /** The spending a month the balance is set against. */
+    val monthlySpending: Double? get() = runway?.monthly
+
     /** How many months of [monthlySpending] the balance covers. */
-    val monthsCovered: Double? get() = monthlySpending?.takeIf { it > 0 }?.let { now / it }
+    val monthsCovered: Double? get() = runway?.months
+
+    /** How many of those months had spending, which [monthlySpending] is the average of. */
+    val monthsAveraged: Int? get() = runway?.over
 }
 
 /** A figure: [what] it is, in words for the model, and its [value]. */
@@ -210,6 +282,18 @@ fun cents(amount: Double): Double = BigDecimal.valueOf(amount).setScale(2, Round
 fun share(part: Double, whole: Double): Double? = if (whole > 0) part / whole else null
 
 private fun strings(values: List<String>): JsonArray = buildJsonArray { values.forEach { add(JsonPrimitive(it)) } }
+
+// The days from [first] to [last], both counted.
+private fun days(first: LocalDate, last: LocalDate): JsonObject = buildJsonObject {
+    put("from", first.toString())
+    put("to", last.toString())
+}
+
+private fun MissingRates.toJson(): JsonObject = buildJsonObject {
+    put("currencies", strings(currencies))
+    put("leftOut", leftOut)
+    put("buckets", strings(buckets))
+}
 
 private fun Series.toJson(): JsonObject = buildJsonObject {
     put("what", what)

@@ -1414,8 +1414,38 @@
         <item quantity="one">%d loan</item>
         <item quantity="other">%d loans</item>
     </plurals>
-    <string name="insights_all_accounts_today">All accounts today</string>
-    <string name="insights_months_covered">%1$s months of average spending</string>
+    <!-- Which accounts What's sent's totals count, by how many, never by name -->
+    <plurals name="insights_accounts_all">
+        <item quantity="one">Totals count the %d\u00A0account</item>
+        <item quantity="other">Totals count all %d\u00A0accounts</item>
+    </plurals>
+    <plurals name="insights_accounts_some">
+        <item quantity="one">Totals count the %1$d\u00A0account in the balance, of\u00A0%2$d; budgets, planned payments and loans count every account</item>
+        <item quantity="other">Totals count the %1$d\u00A0accounts in the balance, of\u00A0%2$d; budgets, planned payments and loans count every account</item>
+    </plurals>
+    <string name="insights_accounts_none">No account is in the balance, so totals count none; budgets, planned payments and loans count every account</string>
+    <!-- Amounts in a currency with no exchange rate, which count as nothing: "%3$s" is where they
+         are, "in November" or "on Nov 4 and Nov 6" -->
+    <plurals name="insights_left_out_no_rate">
+        <item quantity="one">%1$d\u00A0amount in %2$s has no exchange rate and counts as nothing %3$s</item>
+        <item quantity="other">%1$d\u00A0amounts in %2$s have no exchange rate and count as nothing %3$s</item>
+    </plurals>
+    <string name="insights_in_buckets">in %1$s</string>
+    <string name="insights_on_days">on %1$s</string>
+    <string name="insights_no_rate">Amounts in %1$s have no exchange rate and count as nothing</string>
+    <string name="insights_list_and_more">%1$s and %2$d\u00A0more</string>
+    <plurals name="insights_budget_accounts_picked">
+        <item quantity="one">%1$s counts only the accounts picked for it</item>
+        <item quantity="other">%1$s count only the accounts picked for them</item>
+    </plurals>
+    <!-- What's sent as of today, whatever the period -->
+    <string name="insights_as_of_today">As of today, whatever the period</string>
+    <string name="insights_so_far">This month so far</string>
+    <string name="insights_so_far_purchases">Purchases, without loan money</string>
+    <string name="insights_last_month_by_same_day">Last month by the same day</string>
+    <string name="insights_accounts_in_balance">Accounts in the balance</string>
+    <string name="insights_spending_a_month">Spending a month</string>
+    <string name="insights_months">%1$s\u00A0months</string>
     <!-- Settings' Insights: the OpenRouter key and the model it asks -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>

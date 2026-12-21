@@ -9,6 +9,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.split.Bills
 import com.nivy.wallet.domain.pure.split.DueBill
 import com.nivy.wallet.domain.pure.split.Investments

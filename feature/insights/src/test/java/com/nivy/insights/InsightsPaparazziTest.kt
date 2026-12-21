@@ -10,6 +10,9 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.InsightsSettings
+import com.nivy.domain.usecase.insights.AccountCounts
+import com.nivy.domain.usecase.insights.InsightsPayload
+import com.nivy.domain.usecase.insights.MissingRates
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar
@@ -20,9 +23,10 @@ import org.junit.runner.RunWith
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
  * the answer, unable to reach OpenRouter, the answer to a question, and What's sent over the page,
- * in light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a
- * Pixel 6 Pro, as Settings is, the answer and What's sent each in a frame as tall as they are, all
- * above a navigation bar of three buttons.
+ * also with every account in the balance, amounts with no exchange rate and a budget with accounts
+ * picked, in light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide
+ * as a Pixel 6 Pro, as Settings is, the answer and What's sent each in a frame as tall as they are,
+ * all above a navigation bar of three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class InsightsPaparazziTest(
@@ -56,6 +60,12 @@ class InsightsPaparazziTest(
     @Test
     fun `snapshot what's sent`() = page(state(showingSent = true), height = WhatsSentPage)
 
+    @Test
+    fun `snapshot what's sent with amounts left out`() = page(
+        state(showingSent = true, payload = LeftOut),
+        height = LeftOutPage,
+    )
+
     private fun page(state: InsightsState, height: Int = Phone.screenHeight) {
         paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
@@ -79,9 +89,10 @@ class InsightsPaparazziTest(
         question: String = "",
         shows: InsightsShows = InsightsShows.NothingAsked,
         showingSent: Boolean = false,
+        payload: InsightsPayload = InsightsSample.Payload,
     ) = InsightsState(
         period = InsightsViewModel.DefaultPeriod,
-        payload = InsightsSample.Payload,
+        payload = payload,
         question = question,
         shows = shows,
         model = InsightsSettings.DefaultModel,
@@ -102,13 +113,26 @@ class InsightsPaparazziTest(
         // 1,100 dp: the page with the whole answer under the question.
         const val AnswerPage = 2_200
 
-        // 2,200 dp: the page with all of What's sent over it.
-        const val WhatsSentPage = 4_400
+        // 2,530 dp: the page with all of What's sent over it.
+        const val WhatsSentPage = 5_060
+
+        // 2,580 dp: the same with its lines on what's left out.
+        const val LeftOutPage = 5_160
 
         val NavigationBar = 48.dp
 
         const val Question = "What if I set aside 40% of my salary?"
 
         val FixedTime = FixedTimeProvider(InsightsSample.Now)
+
+        // Every account in the balance, 3 amounts in yen with no exchange rate in November, and the
+        // Groceries budget set to some accounts.
+        val LeftOut = InsightsSample.Payload.copy(
+            accounts = AccountCounts(inBalance = 4, all = 4),
+            missingRates = MissingRates(currencies = listOf("JPY"), leftOut = 3, buckets = listOf("2026-11")),
+            budgets = InsightsSample.Payload.budgets?.let { budgets ->
+                budgets.copy(items = budgets.items.map { it.copy(everyAccount = it.id != "budget.1") })
+            },
+        )
     }
 }

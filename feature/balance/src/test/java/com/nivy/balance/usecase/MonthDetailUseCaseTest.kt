@@ -3,7 +3,6 @@ package com.nivy.balance.usecase
 import arrow.core.None
 import arrow.core.Some
 import com.nivy.balance.detail.Holding
-import com.nivy.balance.detail.Runway
 import com.nivy.balance.detail.UnusualCategory
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
@@ -44,6 +43,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.doubles.plusOrMinus

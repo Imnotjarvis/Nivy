@@ -10,10 +10,17 @@ import com.nivy.data.model.primitive.PositiveDouble
 
 /**
  * Amounts in the [base] currency, each currency's rate read once: for a screen that converts many
- * amounts at a time. Without a rate, an amount is left out, as in every other total.
+ * amounts at a time. Without a rate, an amount is left out, as in every other total, and [missing]
+ * says which currencies those were.
  */
 class BaseCurrencyRates(private val exchangeUseCase: ExchangeUseCase, private val base: AssetCode) {
     private val factors = mutableMapOf<AssetCode, Double?>()
+
+    /**
+     * The currencies asked for so far that have no rate, whose amounts counted as nothing: a copy,
+     * which later questions don't change.
+     */
+    val missing: Set<AssetCode> get() = factors.filterValues { it == null }.keys
 
     /** What one of [currency] is worth in the base currency, or null without a rate. */
     suspend fun factor(currency: AssetCode): Double? {

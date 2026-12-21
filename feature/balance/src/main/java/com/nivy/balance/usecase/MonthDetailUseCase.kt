@@ -14,7 +14,6 @@ import com.nivy.balance.detail.freeToSpend
 import com.nivy.balance.detail.habits
 import com.nivy.balance.detail.lowestAhead
 import com.nivy.balance.detail.monthOutlook
-import com.nivy.balance.detail.runway
 import com.nivy.balance.detail.unusual
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
@@ -53,8 +52,10 @@ import com.nivy.wallet.domain.pure.chart.chartStep
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.Flow
+import com.nivy.wallet.domain.pure.spending.RunwayMonths
 import com.nivy.wallet.domain.pure.spending.chosen
 import com.nivy.wallet.domain.pure.spending.fixed
+import com.nivy.wallet.domain.pure.spending.runway
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.sizeEdges
@@ -487,7 +488,6 @@ class MonthDetailUseCase @Inject constructor(
 
     private companion object {
         const val ComingUpListed = 5
-        const val RunwayMonths = 3
 
         // The outlook draws on the days of the last 13 weeks; unusual spending is set against the
         // last 12 months, by 10 euros or more.

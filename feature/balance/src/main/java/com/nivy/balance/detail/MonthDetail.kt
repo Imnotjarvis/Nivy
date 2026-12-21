@@ -8,6 +8,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.DayAmount
+import com.nivy.wallet.domain.pure.spending.Runway
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
@@ -199,7 +200,3 @@ data class Holdings(
 
 @Immutable
 data class Holding(val account: Account, val amount: Double)
-
-/** How many [months] the net worth lasts at the [monthly] spending of the last months. */
-@Immutable
-data class Runway(val months: Double, val monthly: Double, val over: Int)

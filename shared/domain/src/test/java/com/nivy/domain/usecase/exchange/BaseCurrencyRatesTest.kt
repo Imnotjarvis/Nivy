@@ -24,6 +24,7 @@ class BaseCurrencyRatesTest {
     private val exchangeUseCase = mockk<ExchangeUseCase> {
         coEvery { convert(value(1.0, Usd), Eur) } returns Some(value(0.9, Eur))
         coEvery { convert(value(1.0, Jpy), Eur) } returns None
+        coEvery { convert(value(1.0, Gbp), Eur) } returns None
     }
     private val rates = BaseCurrencyRates(exchangeUseCase, Eur)
 
@@ -50,6 +51,20 @@ class BaseCurrencyRatesTest {
         rates.factor(Jpy) shouldBe null
 
         coVerify(exactly = 1) { exchangeUseCase.convert(value(1.0, Jpy), Eur) }
+    }
+
+    @Test
+    fun `the currencies without a rate are those it was asked for and found none for`() = runTest {
+        rates.missing shouldBe emptySet()
+
+        rates.inBase(value(12.5, Eur))
+        rates.inBase(100.0, Usd)
+        rates.inBaseOrNull(250.0, Jpy)
+        val missing = rates.missing
+        rates.factor(Gbp)
+
+        missing shouldBe setOf(Jpy)
+        rates.missing shouldBe setOf(Jpy, Gbp)
     }
 
     @Test
@@ -107,6 +122,7 @@ class BaseCurrencyRatesTest {
         val Eur = AssetCode.unsafe("EUR")
         val Usd = AssetCode.unsafe("USD")
         val Jpy = AssetCode.unsafe("JPY")
+        val Gbp = AssetCode.unsafe("GBP")
         val Account = AccountId(UUID.randomUUID())
         val Metadata = TransactionMetadata(
             recurringRuleId = null,

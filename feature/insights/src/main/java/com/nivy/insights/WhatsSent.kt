@@ -13,17 +13,21 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
+import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
 import com.nivy.domain.usecase.insights.Budgets
 import com.nivy.domain.usecase.insights.Habits
-import com.nivy.domain.usecase.insights.InsightsBucket
+import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
+import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.domain.usecase.insights.monthsText
+import com.nivy.insights.answer.NoBreakSpace
 import com.nivy.insights.answer.writtenAmount
 import com.nivy.insights.answer.writtenCount
 import com.nivy.insights.answer.writtenShare
@@ -36,6 +40,7 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import java.time.LocalDate
 import java.util.UUID
 
 /** A group of What's sent: its [title], a grey [line] under it where it needs one, and its [rows]. */
@@ -61,37 +66,40 @@ internal fun BoxScope.WhatsSentSheet(
 
 /**
  * What the [payload] holds, as it goes: the period, a total a day, a month or a year, in the base
- * currency, and that nothing is named; then group by group, each left out where it has nothing.
+ * currency, that nothing is named, which accounts the totals count, and what had no exchange rate,
+ * when anything hadn't; then the period's groups, and today's after a line that says they're the
+ * same whatever the period. A group is left out where it has nothing.
  */
 @Composable
 internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String) {
     Spacer(Modifier.height(32.dp))
     ModalTitle(text = stringResource(R.string.insights_whats_sent))
     Spacer(Modifier.height(8.dp))
-    SheetLine(stringResource(R.string.insights_sent_line, periodWords, unitWord(payload.grouping), payload.currency))
-    Spacer(Modifier.height(4.dp))
-    SheetLine(stringResource(R.string.insights_sent_nothing_named))
-    sentGroups(payload).forEach { group ->
-        GroupTitle(group.title)
-        group.line?.let {
-            SheetLine(it)
-            Spacer(Modifier.height(12.dp))
-        }
-        InfoRows(group.rows, Modifier.padding(horizontal = 16.dp)) { row ->
-            InfoRow(title = row.title, value = row.value, note = row.note)
-        }
+    val lines = listOfNotNull(
+        stringResource(R.string.insights_sent_line, periodWords, unitWord(payload.grouping), payload.currency),
+        stringResource(R.string.insights_sent_nothing_named),
+        accountsLine(payload.accounts),
+        missingRatesLine(payload),
+    )
+    lines.forEachIndexed { i, line ->
+        if (i > 0) Spacer(Modifier.height(4.dp))
+        SheetLine(line)
     }
+    periodGroups(payload).forEach { Group(it) }
+    // Today's groups, led by a line that says so, its title close under it.
+    Spacer(Modifier.height(32.dp))
+    SheetLine(stringResource(R.string.insights_as_of_today))
+    todayGroups(payload).forEachIndexed { i, group -> Group(group, top = if (i == 0) 12.dp else 32.dp) }
     Spacer(Modifier.height(24.dp))
 }
 
 /**
- * The [payload]'s groups, in the order they go: spending and income by bucket, spending by
- * category, habits, budgets, the salary split, planned payments, loans and the balance. A group
- * with nothing to list is left out.
+ * The period's groups, in the order they go: spending and income by bucket, spending by category,
+ * habits and budgets. A group with nothing to list is left out.
  */
 @Composable
 @ReadOnlyComposable
-internal fun sentGroups(payload: InsightsPayload): List<SentGroup> {
+private fun periodGroups(payload: InsightsPayload): List<SentGroup> {
     val unit = unitWord(payload.grouping)
     return listOfNotNull(
         bucketsGroup(stringResource(R.string.insights_spending_by, unit), payload, payload.spending),
@@ -99,10 +107,74 @@ internal fun sentGroups(payload: InsightsPayload): List<SentGroup> {
         categoriesGroup(payload, unit),
         payload.habits?.let { habitsGroup(it, payload.currency, unit) },
         payload.budgets?.let { budgetsGroup(it, payload.currency) },
-        payload.split?.let { splitGroup(it, payload.currency) },
-        payload.planned?.let { plannedGroup(it, payload.currency) },
-        payload.loans?.let { loansGroup(it, payload.currency) },
-        balanceGroup(payload.balance, payload.currency),
+    )
+}
+
+/**
+ * Today's groups, the same whatever the period, in the order they go: this month so far, its salary
+ * split, planned payments, loans and the balance. A group with nothing to list is left out.
+ */
+@Composable
+@ReadOnlyComposable
+private fun todayGroups(payload: InsightsPayload): List<SentGroup> = listOfNotNull(
+    soFarGroup(payload.soFar, payload.currency),
+    payload.split?.let { splitGroup(it, payload.currency) },
+    payload.planned?.let { plannedGroup(it, payload.currency) },
+    payload.loans?.let { loansGroup(it, payload.currency) },
+    balanceGroup(payload.balance, payload.currency),
+)
+
+// A group: its title, 32 dp under what's above it or [top] under a line that leads it, its grey
+// line, and its rows.
+@Composable
+private fun Group(group: SentGroup, top: Dp = 32.dp) {
+    GroupTitle(group.title, top = top)
+    group.line?.let {
+        SheetLine(it)
+        Spacer(Modifier.height(12.dp))
+    }
+    InfoRows(group.rows, Modifier.padding(horizontal = 16.dp)) { row ->
+        InfoRow(title = row.title, value = row.value, note = row.note)
+    }
+}
+
+// Which accounts the totals count, by how many: all of them, or those in the balance, of how many,
+// with what counts every account. Nothing without an account.
+@Composable
+@ReadOnlyComposable
+private fun accountsLine(accounts: AccountCounts): String? = when {
+    accounts.all == 0 -> null
+    accounts.inBalance == accounts.all ->
+        pluralStringResource(R.plurals.insights_accounts_all, accounts.all, accounts.all)
+    accounts.inBalance == 0 -> stringResource(R.string.insights_accounts_none)
+    else -> pluralStringResource(
+        R.plurals.insights_accounts_some,
+        accounts.inBalance,
+        accounts.inBalance,
+        accounts.all,
+    )
+}
+
+// What had no exchange rate and counts as nothing, when anything had: how many of the period's
+// amounts, in which currencies, and in which buckets; or the currencies alone, when none of the
+// period's amounts is in them, but a balance is.
+@Composable
+@ReadOnlyComposable
+private fun missingRatesLine(payload: InsightsPayload): String? {
+    val missing = payload.missingRates ?: return null
+    val currencies = inWords(missing.currencies)
+    val names = payload.buckets.filter { it.key in missing.buckets }.map { it.name }
+    if (missing.leftOut == 0 || names.isEmpty()) return stringResource(R.string.insights_no_rate, currencies)
+    val where = stringResource(
+        if (payload.grouping == InsightsGrouping.Day) R.string.insights_on_days else R.string.insights_in_buckets,
+        inWords(names),
+    )
+    return pluralStringResource(
+        R.plurals.insights_left_out_no_rate,
+        missing.leftOut,
+        missing.leftOut,
+        currencies,
+        where,
     )
 }
 
@@ -117,7 +189,7 @@ private fun bucketsGroup(title: String, payload: InsightsPayload, values: List<D
             value = writtenAmount(values[i], payload.currency),
             note = when {
                 !bucket.finished -> stringResource(R.string.insights_not_finished)
-                !bucket.whole -> daysOf(bucket)
+                !bucket.whole -> daysOf(bucket.first, bucket.last)
                 else -> null
             },
         )
@@ -180,30 +252,60 @@ private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGro
 )
 
 // Each budget by its categories' names: what it spent, of what it allows over the period, and in
-// how many of the finished months it went over.
+// how many of the finished months it went over. A line names those with accounts picked, which
+// count only those, where there are any.
 @Composable
 @ReadOnlyComposable
-private fun budgetsGroup(budgets: Budgets, currency: String): SentGroup = SentGroup(
-    title = stringResource(R.string.budgets),
-    line = null,
-    rows = budgets.items.map { budget ->
-        val limit = writtenAmount(budget.limit, currency)
+private fun budgetsGroup(budgets: Budgets, currency: String): SentGroup {
+    val picked = budgets.items.filter { !it.everyAccount }.map { it.name }
+    return SentGroup(
+        title = stringResource(R.string.budgets),
+        line = picked.takeIf { it.isNotEmpty() }?.let {
+            pluralStringResource(R.plurals.insights_budget_accounts_picked, it.size, inWords(it))
+        },
+        rows = budgets.items.map { budget ->
+            val limit = writtenAmount(budget.limit, currency)
+            SentRow(
+                title = budget.name,
+                value = writtenAmount(budget.spent, currency),
+                note = if (budgets.months > 0) {
+                    pluralStringResource(
+                        R.plurals.insights_budget_over,
+                        budgets.months,
+                        limit,
+                        budget.overMonths,
+                        budgets.months,
+                    )
+                } else {
+                    stringResource(R.string.insights_budget_of, limit)
+                },
+            )
+        },
+    )
+}
+
+// This month so far, from its first day to today, and the month before by the same day, where
+// there's one to set it against, each with its days. A line says they're purchases, so without
+// the loan money the spending by bucket counts.
+@Composable
+@ReadOnlyComposable
+private fun soFarGroup(soFar: SoFar, currency: String): SentGroup = SentGroup(
+    title = stringResource(R.string.insights_so_far),
+    line = stringResource(R.string.insights_so_far_purchases),
+    rows = listOfNotNull(
         SentRow(
-            title = budget.name,
-            value = writtenAmount(budget.spent, currency),
-            note = if (budgets.months > 0) {
-                pluralStringResource(
-                    R.plurals.insights_budget_over,
-                    budgets.months,
-                    limit,
-                    budget.overMonths,
-                    budgets.months,
-                )
-            } else {
-                stringResource(R.string.insights_budget_of, limit)
-            },
-        )
-    },
+            title = stringResource(R.string.month_spent),
+            value = writtenAmount(soFar.spent, currency),
+            note = daysOf(soFar.first, soFar.last),
+        ),
+        soFar.lastMonth?.let {
+            SentRow(
+                title = stringResource(R.string.insights_last_month_by_same_day),
+                value = writtenAmount(it.spent, currency),
+                note = daysOf(it.first, it.day),
+            )
+        },
+    ),
 )
 
 @Composable
@@ -263,32 +365,59 @@ private fun loansGroup(loans: OpenLoans, currency: String): SentGroup = SentGrou
     ),
 )
 
+// The balance of the accounts in it, then, where the net worth screen works it out, the spending a
+// month it's set against and how long it lasts at that.
 @Composable
 @ReadOnlyComposable
 private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.month_balance),
     line = null,
-    rows = listOf(
-        SentRow(
-            title = stringResource(R.string.insights_all_accounts_today),
-            value = writtenAmount(balance.now, currency),
-            note = balance.monthsCovered?.let { stringResource(R.string.insights_months_covered, monthsText(it)) },
-        ),
+    rows = listOfNotNull(
+        SentRow(stringResource(R.string.insights_accounts_in_balance), writtenAmount(balance.now, currency)),
+        balance.runway?.let {
+            SentRow(
+                title = stringResource(R.string.insights_spending_a_month),
+                value = writtenAmount(it.monthly, currency),
+                note = pluralStringResource(R.plurals.month_lasts_average, it.over, it.over),
+            )
+        },
+        balance.runway?.let {
+            SentRow(
+                title = stringResource(R.string.month_money_lasts),
+                value = stringResource(R.string.insights_months, monthsText(it.months)),
+            )
+        },
     ),
 )
 
-// The days of a bucket the period has only some of, as a range of days is written.
+// The days from [first] to [last], as a range of days is written.
 @Composable
 @ReadOnlyComposable
-private fun daysOf(bucket: InsightsBucket): String {
+private fun daysOf(first: LocalDate, last: LocalDate): String {
     val converter = LocalTimeConverter.current
     val range = with(converter) {
-        FromToTimeRange(from = bucket.first.atStartOfDay().toUTC(), to = bucket.last.atStartOfDay().toUTC())
+        FromToTimeRange(from = first.atStartOfDay().toUTC(), to = last.atStartOfDay().toUTC())
     }
     return range.toDisplay(LocalTimeFormatter.current)
 }
 
-// A grey line under the sheet's title or a group's.
+// Names in words, each kept whole: "October and November", or the first three and how many more,
+// "Nov 4, Nov 6, Nov 9 and 2 more".
+@Composable
+@ReadOnlyComposable
+private fun inWords(names: List<String>): String {
+    val kept = names.map { it.replace(' ', NoBreakSpace) }
+    val more = kept.size - Named
+    val listed = if (more > 0) kept.take(Named) else kept.dropLast(1)
+    val list = listed.reduceOrNull { all, name -> stringResource(R.string.buckets_list_more, all, name) }
+    return when {
+        list == null -> kept.firstOrNull().orEmpty()
+        more > 0 -> stringResource(R.string.insights_list_and_more, list, more)
+        else -> stringResource(R.string.buckets_list_last, list, kept.last())
+    }
+}
+
+// A grey line under the sheet's title or a group's, or over today's groups.
 @Composable
 private fun SheetLine(text: String) {
     Text(
@@ -299,3 +428,6 @@ private fun SheetLine(text: String) {
 }
 
 private val SentSheetId: UUID = UUID.randomUUID()
+
+// The most names written out in a list, before how many more there are.
+private const val Named = 3
