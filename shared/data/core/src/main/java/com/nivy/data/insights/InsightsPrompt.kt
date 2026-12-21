@@ -85,7 +85,9 @@ private fun kindRules(kind: PanelKind): String? = when (kind) {
     PanelKind.Rows -> "1 to 8 items, each a label and a value, with a note."
     PanelKind.Split ->
         "this month's salary split; with rate, the share of the salary the person typed to set aside, as a " +
-            "fraction (0.4 for 40%), it shows the split with that share set aside beside the split now."
+            "fraction (0.4 for 40%), it shows the split with that share set aside beside the split now. With " +
+            "rate, Nivy writes its title, finding and notes, and the person can try other shares on it: leave " +
+            """its title and finding "" and its notes []."""
     PanelKind.Budgets ->
         "1 to 8 budgets, series: their ids (budget.1), each what it spent against its limit over the period; " +
             "with highlight a month's key, only when buckets are months, each that month's spending against its " +

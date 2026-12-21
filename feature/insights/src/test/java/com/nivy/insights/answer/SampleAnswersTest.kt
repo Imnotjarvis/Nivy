@@ -38,9 +38,9 @@ class SampleAnswersTest {
         answer.panels shouldBe listOf(
             SavedPanel(
                 kind = "split",
-                title = "Salary split with 40% set aside",
-                finding = "Setting aside 40% leaves 440.00\u00A0EUR of spending money this month",
-                notes = listOf("573.16\u00A0EUR already spent by choice this month"),
+                title = "",
+                finding = "",
+                notes = emptyList(),
                 split = SavedSplit(
                     now = SavedSplitParts(
                         salary = eur(2_400.0, "2,400.00"),

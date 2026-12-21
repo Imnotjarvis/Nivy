@@ -344,20 +344,37 @@ data class SalarySplit(
     /**
      * The split with [share] of the salary set aside, 0.4 for 40%, and the rest as it is: the
      * spending money what's left of the salary after bills, investments and what's set aside, and
-     * what's left of that after what was [spent], for each of the [daysLeft] too. Below zero stays
-     * below zero.
+     * what's left of that after what was [spent], for each of the [daysLeft] too, as [setAsideAt]
+     * works them out. Below zero stays below zero.
      */
     fun atSetAsideShare(share: Double): SalarySplit {
-        val setAside = cents(salary * share)
-        val spendingMoney = cents(salary - bills - investments - setAside)
-        val left = cents(spendingMoney - spent)
+        val at = setAsideAt(salary = salary, bills = bills, investments = investments, spent = spent, share = share)
         return copy(
-            setAside = setAside,
-            spendingMoney = spendingMoney,
-            left = left,
-            leftADay = if (daysLeft > 0) cents(left / daysLeft) else null,
+            setAside = at.setAside,
+            spendingMoney = at.spendingMoney,
+            left = at.left,
+            leftADay = if (daysLeft > 0) cents(at.left / daysLeft) else null,
         )
     }
+}
+
+/**
+ * What a share of the salary set aside comes to: what's [setAside], the [spendingMoney] that
+ * leaves, and what's [left] of it after what was spent, below zero when more was; each to the cent.
+ */
+data class ShareSetAside(val setAside: Double, val spendingMoney: Double, val left: Double)
+
+/**
+ * [share] of the [salary] set aside, 0.4 for 40%, each amount to the cent and worked out from those
+ * before it: what that sets aside, the spending money it leaves, the salary less the [bills], the
+ * [investments] and what's set aside, and what's left of that after what was [spent], below zero
+ * when more was. The one rule for a share of the salary set aside: an answer's split works out the
+ * share asked by it, and its slider each share it stops at.
+ */
+fun setAsideAt(salary: Double, bills: Double, investments: Double, spent: Double, share: Double): ShareSetAside {
+    val setAside = cents(salary * share)
+    val spendingMoney = cents(salary - bills - investments - setAside)
+    return ShareSetAside(setAside = setAside, spendingMoney = spendingMoney, left = cents(spendingMoney - spent))
 }
 
 /**

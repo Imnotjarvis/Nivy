@@ -46,7 +46,9 @@ class SystemPromptTest {
             "No value below zero."
         prompt shouldContain "- shares: 2 to 8 items, amounts none below zero, the parts of the amount in against"
         prompt shouldContain "- split: this month's salary split; with rate, the share of the salary the person " +
-            "typed to set aside, as a fraction (0.4 for 40%)"
+            "typed to set aside, as a fraction (0.4 for 40%), it shows the split with that share set aside beside " +
+            "the split now. With rate, Nivy writes its title, finding and notes, and the person can try other " +
+            """shares on it: leave its title and finding "" and its notes []."""
         prompt shouldContain "- progress: one item, what's built up, against a goal of the same measure in " +
             "against, such as saved a month on average against {calc:split.salary*0.4}; never spending against " +
             "a limit, which is budgets."
