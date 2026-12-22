@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.component.transaction
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -8,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -152,13 +156,13 @@ class TransactionsRowMotionTest {
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
-    // As on Home: the line under the cash flow, then payments to come and the history.
+    // As on Home: room under what's over the list, then payments to come and the history.
     @Composable
     private fun TransactionList(state: ListState, animated: Boolean) {
         NivyMaterial3Theme(dark = false, isTrueBlack = false) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {
                 LazyColumn {
-                    item { TransactionsDividerLine() }
+                    item { Spacer(Modifier.height(16.dp)) }
                     transactions(
                         baseData = AppBaseData("EUR", persistentListOf(Bank), persistentListOf()),
                         upcoming = DueSection(

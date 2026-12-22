@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -24,7 +25,9 @@ import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.pointLabel
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.unbroken
@@ -91,10 +94,9 @@ internal fun InAllLeft(split: MonthSplit, carry: CarryLines, reading: LeftReadin
     Spacer(Modifier.height(4.dp))
     Text(
         modifier = Modifier.padding(horizontal = 8.dp),
-        text = reading?.let { amountAndCode(it.left, currency) } ?: inAllAmount(carry, currency),
+        text = reading?.let { figureAndCode(it.left.format(currency), currency) } ?: inAllAmount(carry, currency),
         style = MaterialTheme.typography.numberHeadlineMedium.copy(
             color = if (amount < 0) red else MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
         ),
     )
     Spacer(Modifier.height(4.dp))
@@ -119,7 +121,8 @@ internal fun inAllLabel(lines: CarryLines): String =
     stringResource(if (lines.inAll < 0) R.string.buckets_over_in_all else R.string.buckets_in_all)
 
 /** All there is in all, under its label: without a minus once it's over, as the label says so. */
-internal fun inAllAmount(lines: CarryLines, currency: String): String = amountAndCode(abs(lines.inAll), currency)
+internal fun inAllAmount(lines: CarryLines, currency: String): AnnotatedString =
+    figureAndCode(abs(lines.inAll).format(currency), currency)
 
 // What the months before carried, under all there is: what they saved in the text's color, a figure
 // of its own as a cushion is; how far they went over grey, as what all there is is less by.

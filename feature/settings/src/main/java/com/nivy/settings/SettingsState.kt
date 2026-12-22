@@ -37,6 +37,7 @@ enum class SettingFeature {
     CompactTransactions,
     AccountColors,
     TotalAboveAccounts,
+    LeftADayOnHome,
     CategorySearch,
     PhoneKeypad,
     TitleSuggestions,

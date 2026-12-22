@@ -28,7 +28,7 @@ fun BoxWithConstraintsScope.MainActionBar(
     Box(
         modifier = modifier
             .align(Alignment.BottomCenter)
-            .gradientCutBackgroundTop(MaterialTheme.colorScheme.surface, LocalDensity.current)
+            .gradientCutBackgroundTop(MaterialTheme.colorScheme.background, LocalDensity.current)
             .padding(bottom = bottomInset)
             .padding(horizontal = 20.dp)
             .padding(bottom = 16.dp)

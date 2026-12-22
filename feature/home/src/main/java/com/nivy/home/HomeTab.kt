@@ -5,11 +5,9 @@ import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,10 +26,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.data.model.Transaction
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.home.customerjourney.CustomerJourney
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.wallet.NivyPreview
@@ -40,7 +38,6 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.ui.component.transaction.TransactionsDividerLine
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.SearchScreen
@@ -159,6 +156,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
 
             stats = shown.stats,
             statsLoaded = shown.statsLoaded,
+            leftADay = shown.leftADay.takeIf { shown.showsLeftADay },
             balanceLoaded = shown.balanceLoaded,
             history = shown.history,
             historyLoaded = shown.historyLoaded,
@@ -230,6 +228,7 @@ private fun HomeLazyColumn(
     balanceLoaded: Boolean,
     stats: IncomeExpensePair,
     statsLoaded: Boolean,
+    leftADay: LeftADay?,
     history: ImmutableList<TransactionHistoryItem>,
     historyLoaded: Boolean,
 
@@ -274,6 +273,7 @@ private fun HomeLazyColumn(
 
                 monthlyIncome = stats.income.toDouble(),
                 monthlyExpenses = stats.expense.toDouble(),
+                leftADay = leftADay,
 
                 onBalanceClick = onBalanceClick,
                 onHiddenBalanceClick = onHiddenBalanceClick,
@@ -283,12 +283,6 @@ private fun HomeLazyColumn(
                 statsLoaded = statsLoaded,
             )
         }
-        item {
-            Spacer(Modifier.height(16.dp))
-
-            TransactionsDividerLine(modifier = itemModifier)
-        }
-
         item {
             CustomerJourney(
                 modifier = itemModifier,

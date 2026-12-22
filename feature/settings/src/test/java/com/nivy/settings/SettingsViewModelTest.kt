@@ -83,6 +83,7 @@ class SettingsViewModelTest {
     private val titleSuggestions = mockk<BoolFeature>(relaxed = true)
     private val categorySearch = mockk<BoolFeature>(relaxed = true)
     private val hideTotal = mockk<BoolFeature>(relaxed = true)
+    private val leftADay = mockk<BoolFeature>(relaxed = true)
     private val phoneKeypad = mockk<BoolFeature>(relaxed = true)
     private val accountColors = mockk<BoolFeature>(relaxed = true)
     private val compactTransactions = mockk<BoolFeature>(relaxed = true)
@@ -92,6 +93,7 @@ class SettingsViewModelTest {
         titleSuggestions,
         categorySearch,
         hideTotal,
+        leftADay,
         phoneKeypad,
         accountColors,
         compactTransactions,
@@ -102,6 +104,7 @@ class SettingsViewModelTest {
         every { showTitleSuggestions } returns titleSuggestions
         every { showCategorySearchBar } returns categorySearch
         every { hideTotalBalance } returns hideTotal
+        every { leftADayOnHome } returns leftADay
         every { standardKeypadLayout } returns phoneKeypad
         every { showAccountColorsInTransactions } returns accountColors
         every { compactTransactionsMode } returns compactTransactions
@@ -275,6 +278,7 @@ class SettingsViewModelTest {
             SettingFeature.CompactTransactions to compactTransactions,
             SettingFeature.AccountColors to accountColors,
             SettingFeature.TotalAboveAccounts to hideTotal,
+            SettingFeature.LeftADayOnHome to leftADay,
             SettingFeature.CategorySearch to categorySearch,
             SettingFeature.PhoneKeypad to phoneKeypad,
             SettingFeature.TitleSuggestions to titleSuggestions,

@@ -10,12 +10,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.wallet.utils.format
-import com.nivy.wallet.utils.formatAmount
+
+/**
+ * A figure with its code after it, a space between them: the [number] bold and the [code] in regular
+ * weight, so the number leads. Where the two don't fit on a line, the code goes on the next, whole.
+ */
+fun figureAndCode(number: String, code: String): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
+    withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" $code") }
+}
 
 @Composable
 fun AmountCurrencyB2Row(
@@ -75,14 +87,10 @@ fun AmountCurrencyB1(
     modifier: Modifier = Modifier,
     amountFontWeight: FontWeight = FontWeight.Bold,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
-    shortenBigNumbers: Boolean = false,
-    // A sign before the amount, like a transaction's "+" or "-".
-    prefix: String = "",
 ) {
-    val text = prefix + formatAmount(amount, currency, shorten = shortenBigNumbers)
     Text(
         modifier = modifier.testTag("amount_currency_b1"),
-        text = text,
+        text = amount.format(currency),
         style = MaterialTheme.typography.numberTitleLarge.copy(
             color = textColor,
             fontWeight = amountFontWeight

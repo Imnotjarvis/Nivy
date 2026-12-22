@@ -31,6 +31,11 @@ class NivyFeatures @Inject constructor() : Features {
         defaultValue = false
     )
 
+    override val leftADayOnHome = BoolFeature(
+        key = "left_a_day_on_home",
+        defaultValue = true
+    )
+
     override val standardKeypadLayout = BoolFeature(
         key = "enable_standard_keypad_layout",
         defaultValue = false
@@ -53,6 +58,7 @@ class NivyFeatures @Inject constructor() : Features {
             showTitleSuggestions,
             showCategorySearchBar,
             hideTotalBalance,
+            leftADayOnHome,
             standardKeypadLayout,
             showAccountColorsInTransactions,
             compactTransactionsMode

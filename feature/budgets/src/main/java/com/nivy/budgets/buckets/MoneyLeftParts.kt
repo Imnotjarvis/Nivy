@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
@@ -40,7 +39,9 @@ import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.likelyLine
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.format
 
 // What "Spending money left" is made of, the same on the month's page and in an answer the Budgets
 // tab lends it to: its legend, the amount, the chart, and what's said under it.
@@ -61,14 +62,13 @@ internal fun DaysLeftText(legend: DaysLegend) {
 internal fun LeftAmount(left: Double, currency: String) {
     Text(
         modifier = Modifier.padding(horizontal = 8.dp),
-        text = amountAndCode(left, currency),
+        text = figureAndCode(left.format(currency), currency),
         style = MaterialTheme.typography.numberHeadlineMedium.copy(
             color = if (left < 0) {
                 expenseRed(MaterialTheme.colorScheme.surfaceVariant)
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
-            fontWeight = FontWeight.ExtraBold,
         ),
     )
 }

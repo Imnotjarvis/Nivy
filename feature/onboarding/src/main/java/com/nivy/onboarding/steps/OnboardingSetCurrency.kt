@@ -45,6 +45,10 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
 
     var currency by remember { mutableStateOf(preselectedCurrency) }
 
+    // The list's end leaves this much room for the button, and the page fades out over no more of
+    // it: scrolled to the end, the last currency stands clear of both.
+    val foot = 120.dp + uncoveredNavigationBar()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -84,7 +88,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
             initialSelectedCurrency = null,
             preselectedCurrency = preselectedCurrency,
             includeKeyboardShownInsetSpacer = true,
-            lastItemSpacer = 120.dp + uncoveredNavigationBar(),
+            lastItemSpacer = foot,
             onKeyboardShown = { keyboardShown ->
                 keyboardVisible = keyboardShown
             }
@@ -93,9 +97,7 @@ internal fun BoxWithConstraintsScope.OnboardingSetCurrency(
         }
     }
 
-    GradientCutBottom(
-        height = 160.dp
-    )
+    GradientCutBottom(height = foot)
 
     OnboardingButton(
         modifier = Modifier

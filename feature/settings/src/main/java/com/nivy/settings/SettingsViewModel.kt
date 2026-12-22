@@ -122,6 +122,7 @@ class SettingsViewModel @Inject constructor(
             SettingFeature.CompactTransactions -> features.compactTransactionsMode
             SettingFeature.AccountColors -> features.showAccountColorsInTransactions
             SettingFeature.TotalAboveAccounts -> features.hideTotalBalance
+            SettingFeature.LeftADayOnHome -> features.leftADayOnHome
             SettingFeature.CategorySearch -> features.showCategorySearchBar
             SettingFeature.PhoneKeypad -> features.standardKeypadLayout
             SettingFeature.TitleSuggestions -> features.showTitleSuggestions

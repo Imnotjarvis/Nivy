@@ -64,6 +64,11 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
   range splits a period into the same months (`periodMonths`).
+- **Left a day:** a month's spending money still left, for each day still to come
+  (`MonthSplit.leftADayWith`), for Budgets' tile and Home's line alike. Where Budgets carries
+  earlier months over, what they went over takes from it in full, and what they saved adds nothing:
+  it's a cushion, not more to spend each day. Home's comes from `LeftADayUseCase`;
+  `LeftADayAgreesTest`, in `feature:budgets`, puts the same months through both.
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
@@ -230,6 +235,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   page's sits alone at its foot, at the end, over the page as it fades out (`MainActionBar`). Where
   it sits at the foot with a back or × button, on a sheet or the transaction editor's bar, the two
   stand apart, with no line drawn through them.
+- **Fades:** what scrolls under a bar fades into the color it's on: a page's into the page's
+  (`background`), a sheet's into the sheet's (`surface`). In dark the two differ, and a page fading
+  into the sheets' color has a lighter band there. A list ends clear of its fade, so once there's
+  nothing more to scroll the fade covers nothing, and doesn't show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
   action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things
@@ -241,8 +250,11 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   in the text's color; a bound that was set ("At least 50.00 EUR") is a chip of two parts, a tap
   that changes it and the × that takes it away.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
-  `formatAmount` the number alone. A small label over an amount is in regular weight and the
-  secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's.
+  `formatAmount` the number alone. In a page's figure and a totals tile's, the number is bold and
+  the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row
+  or a sentence both have the text's weight. A small label over an amount is in regular weight and
+  the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
+  "Active balance" over Home's and Accounts'.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
@@ -269,6 +281,7 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   width; with neither, there are no tiles. An investment's tiles have no glyph, and their second
   figure says what it is in grey ("+11.7% return"). Where the totals count transfers, as Reports'
   can, so do the counts: one into the report's accounts is income, one out of them an expense.
+  Home's tiles have no count, and shorten a total from 100k on (`IncomeExpensesTotals`).
 - **Figures that add up:** where a page's net counts what its tiles leave out, as Reports' cash
   flow counts the transfers its totals may not, a grey line under the net says what that was
   ("Including 300.00 EUR transferred out"), so the net follows from the figures beside it. A
@@ -451,6 +464,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   quarter turn toward the panel, clockwise or, right to left, counterclockwise, and back as it
   closes. TalkBack reads it as "Quick access", or "Close" while the menu is open, as the + reads
   "Add transaction" or "Close".
+- **Home's month:** under its two totals, what they come to, a line each in the same size, with no
+  line drawn under them. First the cash flow, green with a + or in red, left out when it's 0. Then,
+  in the month running today and with a salary to split, what's left a day, in the text's color:
+  "Left a day: 34.72 EUR", "Left today: 84.60 EUR" on the month's last day, and "nothing", in red,
+  once it's below zero. Hiding the balance or the income hides both lines, which would tell it, and
+  Settings' "Left a day on Home" takes the second one away.
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint. Time is "finished" ("the 5 finished months", "Not finished yet"),
   never "over", which is only for spending past what it had ("90.00 EUR over", "Over in Jul and

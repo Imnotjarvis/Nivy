@@ -113,12 +113,14 @@ class SettingsPaparazziTest(
         // 360 dp, a small phone's width.
         const val Narrow = 720
 
-        // Of each kind, some on and some off: the total above the accounts and the searches on
-        // Categories and of titles on, as they start, and compact accounts and account colors on.
+        // Of each kind, some on and some off: the total above the accounts, what's left a day on Home
+        // and the searches on Categories and of titles on, as they start, and compact accounts and
+        // account colors on.
         val FeaturesOn = persistentSetOf(
             SettingFeature.CompactAccounts,
             SettingFeature.AccountColors,
             SettingFeature.TotalAboveAccounts,
+            SettingFeature.LeftADayOnHome,
             SettingFeature.CategorySearch,
             SettingFeature.TitleSuggestions,
         )

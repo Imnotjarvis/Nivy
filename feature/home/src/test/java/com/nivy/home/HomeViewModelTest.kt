@@ -20,6 +20,8 @@ import com.nivy.data.preferences.AppSettings
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
+import com.nivy.domain.usecase.split.LeftADay
+import com.nivy.domain.usecase.split.LeftADayUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.usecase.HistoryWithDateDividersUseCase
@@ -47,6 +49,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
 import java.math.BigDecimal
@@ -71,6 +74,11 @@ class HomeViewModelTest : ComposeViewModelTest() {
         coEvery { history(any(), any()) } returns monthsTransactions
     }
 
+    // What's left a day in the running month.
+    private val leftADayUseCase = mockk<LeftADayUseCase> {
+        coEvery { leftADay(any(), any(), any(), any()) } returns LeftADay(34.72, lastDay = false)
+    }
+
     private val periodState = PeriodState(FixedTime)
 
     // Whether an OpenRouter key is kept.
@@ -90,6 +98,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         walletBalanceUseCase = mockk<WalletBalanceUseCase> {
             coEvery { balance(any(), any()) } coAnswers { balance.await() }
         },
+        leftADayUseCase = leftADayUseCase,
         appPreferences = mockk<AppPreferences>(relaxed = true) {
             coEvery { settings() } returns AppSettings(
                 theme = Theme.LIGHT,
@@ -139,6 +148,43 @@ class HomeViewModelTest : ComposeViewModelTest() {
         viewModel.runTest {
             balance shouldBe BigDecimal("1234.50")
             balanceLoaded shouldBe true
+        }
+    }
+
+    @Test
+    fun `what's left a day in the running month comes with its totals, before its transactions`() {
+        // given: the transactions don't come
+        coEvery { historyWithDateDividers.history(any(), any()) } coAnswers { awaitCancellation() }
+        val states = mutableListOf<HomeState>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { states += it } }) {
+            // then
+            leftADay shouldBe LeftADay(34.72, lastDay = false)
+            historyLoaded shouldBe false
+        }
+        states.forEach { (it.leftADay != null) shouldBe it.statsLoaded }
+        coVerify(exactly = 1) {
+            leftADayUseCase.leftADay(
+                startDayOfMonth = 1,
+                accounts = emptyList(),
+                categories = emptyList(),
+                baseCurrency = "EUR",
+            )
+        }
+    }
+
+    @Test
+    fun `another month has nothing left a day to say, until the running one is back`() {
+        balance.complete(BigDecimal("1234.50"))
+
+        viewModel.runTest(events = listOf(HomeEvent.SelectNextMonth)) {
+            period shouldBe December
+            leftADay shouldBe null
+        }
+        viewModel.runTest(events = listOf(HomeEvent.SelectPreviousMonth)) {
+            period shouldBe November
+            leftADay shouldBe LeftADay(34.72, lastDay = false)
         }
     }
 

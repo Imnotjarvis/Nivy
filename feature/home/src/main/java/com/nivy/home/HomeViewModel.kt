@@ -24,6 +24,8 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
+import com.nivy.domain.usecase.split.LeftADay
+import com.nivy.domain.usecase.split.LeftADayUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.domain.usecase.wallet.WalletIncomeExpenseUseCase
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
@@ -80,6 +82,7 @@ class HomeViewModel @Inject constructor(
     private val historyWithDateDividersUseCase: HistoryWithDateDividersUseCase,
     private val walletIncomeExpenseUseCase: WalletIncomeExpenseUseCase,
     private val walletBalanceUseCase: WalletBalanceUseCase,
+    private val leftADayUseCase: LeftADayUseCase,
     private val appPreferences: AppPreferences,
     private val currencyRepository: CurrencyRepository,
     private val accountRepository: AccountRepository,
@@ -117,6 +120,7 @@ class HomeViewModel @Inject constructor(
     private var historyLoaded by mutableStateOf(false)
     private var stats by mutableStateOf(IncomeExpensePair.zero())
     private var statsLoaded by mutableStateOf(false)
+    private var leftADay by mutableStateOf<LeftADay?>(null)
     private var balance by mutableStateOf(BigDecimal.ZERO)
     private var balanceLoaded by mutableStateOf(false)
     private var upcoming by mutableStateOf(
@@ -160,6 +164,8 @@ class HomeViewModel @Inject constructor(
             historyLoaded = historyLoaded,
             stats = stats,
             statsLoaded = statsLoaded,
+            leftADay = leftADay,
+            showsLeftADay = features.leftADayOnHome.asEnabledState(),
             balance = balance,
             balanceLoaded = balanceLoaded,
             upcoming = upcoming,
@@ -252,7 +258,8 @@ class HomeViewModel @Inject constructor(
         // them down; then the transactions; last the balance, which reads every transaction there is.
         timer.step("cards") { loadCustomerJourney() }
         timer.step("planned") { loadDueTrns(currencyAndRange) }
-        timer.step("month totals") { loadMonthTotals(withAccounts) }
+        val leftADay = timer.step("left a day") { runningMonthsLeftADay(timePeriod, settings.baseCurrency) }
+        timer.step("month totals") { loadMonthTotals(withAccounts, leftADay) }
         timer.step("transactions") { loadTrnHistory(currencyAndRange) }
         timer.step("balance") { loadBalance(settings.baseCurrency) }
         timer.done()
@@ -281,13 +288,30 @@ class HomeViewModel @Inject constructor(
         return Triple(settings, timeRange, accounts)
     }
 
-    private suspend fun loadMonthTotals(input: Triple<AppSettings, ClosedTimeRange, List<Account>>) {
+    // What's left to spend a day while [period] is the running month: none on any other.
+    private suspend fun runningMonthsLeftADay(period: TimePeriod, baseCurrency: String): LeftADay? {
+        val startDay = periodState.startDayOfMonth
+        if (period != TimePeriod.currentMonth(startDay, timeProvider)) return null
+        return leftADayUseCase.leftADay(
+            startDayOfMonth = startDay,
+            accounts = baseData.accounts,
+            categories = baseData.categories,
+            baseCurrency = baseCurrency,
+        )
+    }
+
+    // [leftADay] shows under the totals and comes with them: after, it would push down what's under it.
+    private suspend fun loadMonthTotals(
+        input: Triple<AppSettings, ClosedTimeRange, List<Account>>,
+        leftADay: LeftADay?,
+    ) {
         val (settings, timeRange, accounts) = input
         stats = walletIncomeExpenseUseCase.incomeExpense(
             baseCurrency = settings.baseCurrency,
             accounts = accounts,
             range = timeRange
         )
+        this.leftADay = leftADay
         statsLoaded = true
     }
 

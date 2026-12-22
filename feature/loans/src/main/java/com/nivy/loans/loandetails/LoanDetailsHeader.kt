@@ -18,10 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Loan
@@ -52,6 +49,7 @@ import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.ProgressBar
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 
@@ -363,10 +361,7 @@ private fun PanelLabel(text: String, modifier: Modifier = Modifier) {
 private fun PanelFigure(amount: Double, currency: String, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier.padding(horizontal = 16.dp),
-        text = buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(amount.format(currency)) }
-            append(" $currency")
-        },
+        text = figureAndCode(amount.format(currency), currency),
         style = MaterialTheme.typography.numberTitleLarge.copy(
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Normal

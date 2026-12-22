@@ -371,6 +371,7 @@ private val AppearanceFeatures = listOf(
     SettingFeature.CompactTransactions,
     SettingFeature.AccountColors,
     SettingFeature.TotalAboveAccounts,
+    SettingFeature.LeftADayOnHome,
     SettingFeature.CategorySearch,
 )
 
@@ -391,12 +392,13 @@ private val SettingFeature.icon: Int
         SettingFeature.CompactTransactions -> R.drawable.ic_vue_type_textalign_justifycenter
         SettingFeature.AccountColors -> R.drawable.ic_vue_design_roller
         SettingFeature.TotalAboveAccounts -> R.drawable.ic_vue_money_coins
+        SettingFeature.LeftADayOnHome -> R.drawable.ic_home
         SettingFeature.CategorySearch -> R.drawable.ic_search
         SettingFeature.PhoneKeypad -> R.drawable.ic_vue_pc_phone
         SettingFeature.TitleSuggestions -> R.drawable.ic_vue_design_magicpen
     }
 
-// The tab's wallet and the search glass are small in their boxes, so they're drawn biggest.
+// The tabs' wallet and house and the search glass are small in their boxes, so they're drawn biggest.
 private val SettingFeature.iconSize: Dp
     get() = when (this) {
         SettingFeature.CompactAccounts -> 45.dp
@@ -404,6 +406,7 @@ private val SettingFeature.iconSize: Dp
         SettingFeature.CompactTransactions -> 28.dp
         SettingFeature.AccountColors -> 30.dp
         SettingFeature.TotalAboveAccounts -> 30.dp
+        SettingFeature.LeftADayOnHome -> 44.dp
         SettingFeature.CategorySearch -> 48.dp
         SettingFeature.PhoneKeypad -> 31.dp
         SettingFeature.TitleSuggestions -> 28.dp
@@ -417,6 +420,7 @@ private val SettingFeature.title: Int
         SettingFeature.CompactTransactions -> R.string.compact_transactions
         SettingFeature.AccountColors -> R.string.account_colors_on_transactions
         SettingFeature.TotalAboveAccounts -> R.string.total_above_accounts
+        SettingFeature.LeftADayOnHome -> R.string.left_a_day_on_home
         SettingFeature.CategorySearch -> R.string.search_on_categories
         SettingFeature.PhoneKeypad -> R.string.phone_keypad
         SettingFeature.TitleSuggestions -> R.string.title_suggestions
@@ -430,6 +434,7 @@ private val SettingFeature.description: Int
         SettingFeature.CompactTransactions -> R.string.compact_transactions_description
         SettingFeature.AccountColors -> R.string.account_colors_on_transactions_description
         SettingFeature.TotalAboveAccounts -> R.string.total_above_accounts_description
+        SettingFeature.LeftADayOnHome -> R.string.left_a_day_on_home_description
         SettingFeature.CategorySearch -> R.string.search_on_categories_description
         SettingFeature.PhoneKeypad -> R.string.phone_keypad_description
         SettingFeature.TitleSuggestions -> R.string.title_suggestions_description

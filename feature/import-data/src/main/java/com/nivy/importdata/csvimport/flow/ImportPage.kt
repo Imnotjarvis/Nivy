@@ -119,7 +119,7 @@ internal fun ImportPage(
                     .fillMaxWidth()
                     .onSizeChanged { footHeight = it.height }
                     .gradientCutBackgroundTop(
-                        pure = MaterialTheme.colorScheme.surface,
+                        pure = MaterialTheme.colorScheme.background,
                         density = LocalDensity.current,
                         // The list fades out over the button, or over the note, never behind it.
                         endY = if (footNote != null) 16.dp else 32.dp,
