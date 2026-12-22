@@ -3,8 +3,8 @@
 #
 # Jobs:
 #   plan    decides what this run needs (scripts/ciPlan.sh, explained in the run summary)
-#   checks  offline guard, detekt and module dependency rules (no compiling); detekt's findings
-#           also go to the Security tab (code scanning)
+#   checks  offline guard, detekt, module dependency rules and zizmor, which reads these workflows
+#           (no compiling); detekt's findings also go to the Security tab (code scanning)
 #   build   debug APK ("apk-debug" artifact); when the device job runs, also the instrumented
 #           tests
 #   demo    the R8-minified "demo" APK, signed with the committed debug key ("apk-demo"
@@ -46,6 +46,10 @@
 #
 # Jobs run on an explicit Ubuntu 26.04 image rather than ubuntu-latest, so an image switch
 # never changes the build without a commit here.
+# The actions are pinned for the same reason, to a commit with its release beside it: whoever holds
+# an action can move its version to other code, which would then run here and build the APK. Weekly,
+# Dependabot raises both. No checkout keeps the run's token: nothing after it pushes, and a public
+# repository is read without one.
 name: Build
 
 on:
@@ -90,7 +94,9 @@ jobs:
       device: ${{ steps.plan.outputs.device }}
       lint: ${{ steps.plan.outputs.lint }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Decide what this run needs
         id: plan
@@ -114,14 +120,16 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-read-only: true
@@ -142,12 +150,12 @@ jobs:
       # Detekt's findings in the Security tab and on pull requests.
       - name: Upload detekt results to code scanning
         if: ${{ !cancelled() && hashFiles('build/reports/detekt/detekt.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: build/reports/detekt/detekt.sarif
           category: detekt
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: detekt-report
@@ -155,20 +163,31 @@ jobs:
           path: build/reports/detekt/
           if-no-files-found: ignore
 
+      # Any finding fails the job. It also asks GitHub whether an action used here has a known
+      # vulnerability: Dependabot's alerts leave out the ones pinned to a commit.
+      - name: Zizmor
+        if: ${{ !cancelled() }}
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          advanced-security: false
+          annotations: true
+
   build:
     needs: plan
     if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           # Open-source (MIT) cache: one entry per hash of the build files. Only the
           # "test" job saves it (this job when tests don't run); parallel jobs saving the same
@@ -181,7 +200,7 @@ jobs:
 
       - name: Restore build cache
         id: restore-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-build-${{ github.sha }}
@@ -210,7 +229,7 @@ jobs:
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-build-${{ github.sha }}
@@ -242,13 +261,13 @@ jobs:
 
       - name: Upload Room schemas
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: room-schemas
           retention-days: 3
           path: '**/schemas/**/*.json'
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-debug
           retention-days: 3
@@ -279,14 +298,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-read-only: true
@@ -297,7 +318,7 @@ jobs:
       # Release-variant outputs, so its own cache family; falls back to any other job's.
       - name: Restore build cache
         id: restore-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-demo-${{ github.sha }}
@@ -316,12 +337,12 @@ jobs:
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-demo-${{ github.sha }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk-demo
           retention-days: 3
@@ -338,14 +359,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           # Save from every branch, not only the default one, so later runs skip the
@@ -360,7 +383,7 @@ jobs:
 
       - name: Restore build cache
         id: restore-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-test-${{ github.sha }}
@@ -401,12 +424,12 @@ jobs:
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-test-${{ github.sha }}
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: test-reports
@@ -437,14 +460,16 @@ jobs:
       # The app's target SDK (target-sdk in gradle/libs.versions.toml).
       EMULATOR_API: 36
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-read-only: true
@@ -454,13 +479,13 @@ jobs:
 
       # Reuses what the build job just compiled for this commit, instrumented tests included.
       # Not saved again: this job adds nothing worth keeping.
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-build-${{ github.sha }}
           restore-keys: gradle-build-cache-build-
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: apk-*
           path: apks
@@ -503,7 +528,7 @@ jobs:
       # for gigabytes of the repository's 10 GB cache allowance, which Gradle's caches need.
       - name: Cache the emulator system image
         id: system-image
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /usr/local/lib/android/sdk/system-images/android-${{ env.EMULATOR_API }}/${{ steps.image.outputs.tag }}/x86_64
           key: system-image-${{ env.EMULATOR_API }}-${{ steps.image.outputs.tag }}-x86_64-v1
@@ -529,7 +554,7 @@ jobs:
       # buttons were below its fold.
       - name: Smoke test and instrumented tests on an emulator
         timeout-minutes: 20
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ env.EMULATOR_API }}
           arch: x86_64
@@ -545,7 +570,7 @@ jobs:
             scripts/checkInstrumentedTestsRan.sh shared/data/core shared/domain
             exit "$(( $(cat build/smoke-exit-code) | $(cat build/device-tests-exit-code) ))"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: device-results
@@ -565,14 +590,16 @@ jobs:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-read-only: true
@@ -583,7 +610,7 @@ jobs:
       # Lint's per-module analysis is cacheable too, and it needs the compiled classes.
       - name: Restore build cache
         id: restore-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-lint-${{ github.sha }}
@@ -602,7 +629,7 @@ jobs:
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-lint-${{ github.sha }}
@@ -610,7 +637,7 @@ jobs:
       # Lint's findings in the Security tab.
       - name: Upload lint results to code scanning
         if: ${{ !cancelled() && hashFiles('app/build/reports/lint-results-debug.sarif') != '' }}
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: app/build/reports/lint-results-debug.sarif
           category: android-lint
@@ -618,7 +645,7 @@ jobs:
       - name: Lint errors
         run: scripts/checkLintReport.sh
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: lint-report
@@ -639,14 +666,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-read-only: true
@@ -654,7 +683,7 @@ jobs:
       - name: Download Gradle
         run: scripts/downloadGradle.sh
 
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
           key: gradle-build-cache-test-${{ github.sha }}
@@ -682,7 +711,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.patch.outputs.changed == 'true'
         with:
           name: screenshots
