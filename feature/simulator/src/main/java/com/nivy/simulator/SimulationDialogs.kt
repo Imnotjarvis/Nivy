@@ -80,7 +80,7 @@ internal fun BoxWithConstraintsScope.SimulationDialogs(state: SimulatorState, on
         Spacer(Modifier.height(24.dp))
         ModalNameInput(
             hint = stringResource(R.string.simulator_name_hint),
-            autoFocusKeyboard = true,
+            autoFocusKeyboard = naming?.autoFocusKeyboard ?: true,
             textFieldValue = name,
             setTextFieldValue = { name = it },
         )

@@ -37,7 +37,6 @@ import java.util.UUID
  * outlined in the text's color, forgets it. The key kept is never shown, not even in part, and the
  * field is empty each time the sheet opens.
  */
-@Suppress("DEPRECATION")
 @Composable
 internal fun BoxScope.InsightsKeyModal(
     visible: Boolean,
@@ -62,12 +61,13 @@ internal fun BoxScope.InsightsKeyModal(
         Spacer(Modifier.height(32.dp))
         ModalTitle(text = stringResource(R.string.insights_openrouter_key))
         Spacer(Modifier.height(24.dp))
+        @Suppress("DEPRECATION")
+        val hidden = PasswordVisualTransformation()
         NivyNameTextField(
             modifier = Modifier.padding(horizontal = 28.dp),
-            underlineModifier = Modifier.padding(horizontal = 24.dp),
             value = pasted,
             hint = stringResource(R.string.insights_paste_key),
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = hidden,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
@@ -126,7 +126,6 @@ internal fun BoxScope.InsightsModelModal(
         Spacer(Modifier.height(24.dp))
         NivyNameTextField(
             modifier = Modifier.padding(horizontal = 28.dp),
-            underlineModifier = Modifier.padding(horizontal = 24.dp),
             value = typed,
             hint = InsightsSettings.DefaultModel,
             keyboardOptions = KeyboardOptions(

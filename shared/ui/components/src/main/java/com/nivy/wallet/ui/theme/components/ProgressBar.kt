@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,13 +12,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.motion.appearTween
-import com.nivy.wallet.NivyComponentPreview
 
 /**
  * How much of something is done, [percent] of the bar filled, in the accent at every level: a loan
@@ -47,17 +43,5 @@ fun ProgressBar(
         scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
             drawRoundRect(color, size = Size(size.width * filled, size.height), cornerRadius = radius)
         }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        ProgressBar(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            notFilledColor = Gray,
-            percent = 0.6
-        )
     }
 }

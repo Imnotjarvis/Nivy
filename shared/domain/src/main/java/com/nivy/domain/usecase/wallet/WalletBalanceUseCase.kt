@@ -9,6 +9,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
+import java.time.Instant
 import javax.inject.Inject
 
 class WalletBalanceUseCase @Inject constructor(
@@ -30,5 +31,17 @@ class WalletBalanceUseCase @Inject constructor(
                 rates.inBase(balance.toDouble(), account.asset)
             }
             .toBigDecimal()
+    }
+
+    /** The [balance] at each of the [times], in their order, with what moved it read once. */
+    suspend fun balances(
+        baseCurrency: String,
+        times: List<Instant>,
+    ): List<Double> = withContext(dispatchers.io) {
+        val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
+        val held = accountBalanceUseCase.balances(accountRepository.findAll().filter { it.includeInBalance }, times)
+        times.indices.map { index ->
+            held.sumOf { rates.inBase(it[index].balance.toDouble(), it[index].account.asset) }
+        }
     }
 }

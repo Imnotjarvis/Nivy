@@ -1,12 +1,12 @@
 package com.nivy.data.repository
 
-import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.read.TransactionDao
 import com.nivy.data.db.dao.write.WriteTransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
@@ -95,6 +95,17 @@ class TransactionRepository @Inject constructor(
         transactionDao.balance(accountId = accountId.value, startDate = startDate, endDate = endDate)
     }
 
+    /**
+     * What moved every account's [balance] from [startDate] to [endDate], oldest first: read once, it gives
+     * the balances at many times, each of which would go through its account's history again.
+     */
+    suspend fun balanceChanges(
+        startDate: Instant,
+        endDate: Instant
+    ): List<BalanceChange> = withContext(dispatchersProvider.io) {
+        transactionDao.balanceChanges(startDate = startDate, endDate = endDate)
+    }
+
     suspend fun findAllDueToBetween(
         startDate: Instant,
         endDate: Instant
@@ -143,20 +154,6 @@ class TransactionRepository @Inject constructor(
                 startDate = startDate,
                 endDate = endDate,
                 accountId = accountId.value
-            )
-        }
-    )
-
-    suspend fun findAllUnspecifiedAndTypeAndBetween(
-        type: TransactionType,
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllUnspecifiedAndTypeAndBetween(
-                type = type,
-                startDate = startDate,
-                endDate = endDate
             )
         }
     )

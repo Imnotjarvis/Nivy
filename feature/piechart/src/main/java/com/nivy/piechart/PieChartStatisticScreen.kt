@@ -24,9 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -44,6 +42,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.lines
@@ -101,8 +100,7 @@ internal fun BoxWithConstraintsScope.UI(
     // chart was whole, so on a month change they run in step; what changes within a month and split
     // changes where it is. Before any was whole, it's what there is, and the first whole chart takes
     // its place at once.
-    var whole by remember { mutableStateOf(state) }
-    if (state.contentPeriod != null) whole = state
+    val whole = rememberLastWhole(state) { state.contentPeriod != null }
     val month = rememberFadeThrough(
         target = whole,
         contentKey = { it.contentPeriod },

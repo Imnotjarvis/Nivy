@@ -16,7 +16,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.wallet.utils.format
 
@@ -27,36 +26,6 @@ import com.nivy.wallet.utils.format
 fun figureAndCode(number: String, code: String): AnnotatedString = buildAnnotatedString {
     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
     withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" $code") }
-}
-
-@Composable
-fun AmountCurrencyB2Row(
-    amount: Double,
-    currency: String,
-    modifier: Modifier = Modifier,
-    amountFontWeight: FontWeight = FontWeight.ExtraBold,
-    textColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = amount.format(currency),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = textColor,
-                fontWeight = amountFontWeight
-            )
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = currency,
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = textColor,
-                fontWeight = FontWeight.Normal
-            )
-        )
-    }
 }
 
 @Composable

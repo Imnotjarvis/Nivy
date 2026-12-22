@@ -40,7 +40,7 @@ class SettingsIconsLayoutTest(
         paparazzi.snapshot {
             NivyPreview(theme = if (theme == Theme.AUTO) Theme.LIGHT else theme) {
                 CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
-                    UI(currencyCode = "EUR", theme = theme, lockApp = true, onSetCurrency = {})
+                    UI(state = SampleSettingsState.copy(currentTheme = theme, lockApp = true), onEvent = {})
                 }
             }
         }

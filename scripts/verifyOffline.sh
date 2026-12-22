@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fails if Firebase / Google Play / GitHub API / CI / JitPack wiring is still in the build.
-# The exchange-rate API (currency-api) is the only network dependency the app may keep, so
-# network access (INTERNET permission, Ktor) may only appear in shared:data:core.
+# What the app goes online for, exchange rates, consumer prices and Insights, is in shared:data:core,
+# so network access (INTERNET permission, Ktor) may only appear there.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 

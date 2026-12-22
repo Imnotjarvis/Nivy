@@ -21,20 +21,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.base.model.AppLockDelay
-import com.nivy.base.model.BottomBarStyle
-import com.nivy.base.model.ColorPalette
-import com.nivy.base.model.ColorStrength
-import com.nivy.base.model.DateDisplayFormat
-import com.nivy.base.model.Theme
-import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.theme.components.PageHeader
@@ -43,98 +34,11 @@ import com.nivy.wallet.ui.theme.modal.CurrencyModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ProgressModal
 import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.collections.immutable.persistentSetOf
 
 @Composable
 fun BoxWithConstraintsScope.SettingsScreen() {
     val viewModel: SettingsViewModel = screenScopedViewModel()
-    val uiState = viewModel.uiState()
-    val rootScreen = rootScreen()
-
-    UI(
-        currencyCode = uiState.currencyCode,
-        theme = uiState.currentTheme,
-        lockApp = uiState.lockApp,
-        loaded = uiState.loaded,
-        lockDelay = uiState.lockDelay,
-        showNotifications = uiState.showNotifications,
-        hideCurrentBalance = uiState.hideCurrentBalance,
-        hideIncome = uiState.hideIncome,
-        progressState = uiState.progressState,
-        treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
-        startDateOfMonth = uiState.startDateOfMonth,
-        dateFormat = uiState.dateFormat,
-        featuresOn = uiState.featuresOn,
-        insightsKeyAdded = uiState.insightsKeyAdded,
-        insightsModel = uiState.insightsModel,
-        onSetCurrency = {
-            viewModel.onEvent(SettingsEvent.SetCurrency(it))
-        },
-        onSetTheme = {
-            viewModel.onEvent(SettingsEvent.SetTheme(it))
-        },
-        onSetFeature = { feature, on ->
-            viewModel.onEvent(SettingsEvent.SetFeature(feature, on))
-        },
-        onBackupData = {
-            viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
-        },
-        onExportToCSV = {
-            viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
-        },
-        onSetLockApp = {
-            viewModel.onEvent(SettingsEvent.SetLockApp(it))
-        },
-        onSetLockDelay = {
-            viewModel.onEvent(SettingsEvent.SetLockDelay(it))
-        },
-        onSetShowNotifications = {
-            viewModel.onEvent(SettingsEvent.SetShowNotifications(it))
-        },
-        onSetHideCurrentBalance = {
-            viewModel.onEvent(SettingsEvent.SetHideCurrentBalance(it))
-        },
-        onSetHideIncome = {
-            viewModel.onEvent(SettingsEvent.SetHideIncome(it))
-        },
-        onSetStartDateOfMonth = {
-            viewModel.onEvent(SettingsEvent.SetStartDateOfMonth(it))
-        },
-        onSetTreatTransfersAsIncExp = {
-            viewModel.onEvent(SettingsEvent.SetTransfersAsIncomeExpense(it))
-        },
-        onDeleteAllUserData = {
-            viewModel.onEvent(SettingsEvent.DeleteAllUserData)
-        },
-        onSetDateFormat = {
-            viewModel.onEvent(SettingsEvent.SetDateFormat(it))
-        },
-        onSetCornerRadius = {
-            viewModel.onEvent(SettingsEvent.SetCornerRadius(it))
-        },
-        onSetMinimalColors = {
-            viewModel.onEvent(SettingsEvent.SetMinimalColors(it))
-        },
-        onSetColorPalette = {
-            viewModel.onEvent(SettingsEvent.SetColorPalette(it))
-        },
-        onSetColorStrength = {
-            viewModel.onEvent(SettingsEvent.SetColorStrength(it))
-        },
-        onSetBottomBarStyle = {
-            viewModel.onEvent(SettingsEvent.SetBottomBarStyle(it))
-        },
-        onSaveInsightsKey = {
-            viewModel.onEvent(SettingsEvent.SaveInsightsKey(it))
-        },
-        onRemoveInsightsKey = {
-            viewModel.onEvent(SettingsEvent.RemoveInsightsKey)
-        },
-        onSetInsightsModel = {
-            viewModel.onEvent(SettingsEvent.SetInsightsModel(it))
-        },
-    )
+    UI(state = viewModel.uiState(), onEvent = viewModel::onEvent)
 }
 
 /**
@@ -143,45 +47,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
  */
 @Composable
 @Suppress("LongMethod")
-internal fun BoxWithConstraintsScope.UI(
-    currencyCode: String,
-    theme: Theme,
-    lockApp: Boolean,
-    onSetCurrency: (String) -> Unit,
-    loaded: Boolean = true,
-    lockDelay: AppLockDelay = AppLockDelay.Default,
-    startDateOfMonth: Int = 1,
-    dateFormat: DateDisplayFormat = DateDisplayFormat.Default,
-    showNotifications: Boolean = true,
-    hideCurrentBalance: Boolean = false,
-    hideIncome: Boolean = false,
-    progressState: Boolean = false,
-    treatTransfersAsIncomeExpense: Boolean = false,
-    featuresOn: ImmutableSet<SettingFeature> = persistentSetOf(),
-    insightsKeyAdded: Boolean = false,
-    insightsModel: String = InsightsSettings.DefaultModel,
-    onSetTheme: (Theme) -> Unit = {},
-    onSetFeature: (SettingFeature, Boolean) -> Unit = { _, _ -> },
-    onBackupData: () -> Unit = {},
-    onExportToCSV: () -> Unit = {},
-    onSetLockApp: (Boolean) -> Unit = {},
-    onSetLockDelay: (AppLockDelay) -> Unit = {},
-    onSetShowNotifications: (Boolean) -> Unit = {},
-    onSetTreatTransfersAsIncExp: (Boolean) -> Unit = {},
-    onSetHideCurrentBalance: (Boolean) -> Unit = {},
-    onSetHideIncome: (Boolean) -> Unit = {},
-    onSetStartDateOfMonth: (Int) -> Unit = {},
-    onDeleteAllUserData: () -> Unit = {},
-    onSetDateFormat: (DateDisplayFormat) -> Unit = {},
-    onSetCornerRadius: (Int?) -> Unit = {},
-    onSetMinimalColors: (Boolean) -> Unit = {},
-    onSetColorPalette: (ColorPalette) -> Unit = {},
-    onSetColorStrength: (ColorStrength) -> Unit = {},
-    onSetBottomBarStyle: (BottomBarStyle) -> Unit = {},
-    onSaveInsightsKey: (String) -> Unit = {},
-    onRemoveInsightsKey: () -> Unit = {},
-    onSetInsightsModel: (String) -> Unit = {},
-) {
+internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
     var currencyModalVisible by remember { mutableStateOf(false) }
     var chooseThemeVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
@@ -224,71 +90,42 @@ internal fun BoxWithConstraintsScope.UI(
 
         item {
             MoneyAndDatesSection(
-                currencyCode = currencyCode,
-                startDateOfMonth = startDateOfMonth,
-                dateFormat = dateFormat,
-                countTransfers = treatTransfersAsIncomeExpense,
+                state = state,
+                onEvent = onEvent,
                 onChooseCurrency = { currencyModalVisible = true },
                 onChooseStartDay = { chooseStartDateOfMonthVisible = true },
                 onChooseDateFormat = { chooseDateFormatVisible = true },
-                onSetCountTransfers = onSetTreatTransfersAsIncExp,
             )
         }
 
         item {
             AppearanceSection(
-                theme = theme,
-                featuresOn = featuresOn,
+                state = state,
+                onEvent = onEvent,
                 onChooseTheme = { chooseThemeVisible = true },
                 onChooseColors = { chooseColorsVisible = true },
                 onChooseColorStrength = { chooseColorStrengthVisible = true },
                 onChooseCornerRadius = { chooseCornerRadiusVisible = true },
                 onChooseBottomBar = { chooseBottomBarStyleVisible = true },
-                onSetFeature = onSetFeature,
             )
         }
 
-        item {
-            AddingTransactionsSection(featuresOn = featuresOn, onSetFeature = onSetFeature)
-        }
+        item { AddingTransactionsSection(state, onEvent) }
 
-        item {
-            PrivacySection(
-                lockApp = lockApp,
-                loaded = loaded,
-                lockDelay = lockDelay,
-                hideCurrentBalance = hideCurrentBalance,
-                hideIncome = hideIncome,
-                onSetLockApp = onSetLockApp,
-                onChooseLockDelay = { chooseLockDelayVisible = true },
-                onSetHideCurrentBalance = onSetHideCurrentBalance,
-                onSetHideIncome = onSetHideIncome,
-            )
-        }
+        item { PrivacySection(state, onEvent, onChooseLockDelay = { chooseLockDelayVisible = true }) }
 
         item {
             InsightsSection(
-                keyAdded = insightsKeyAdded,
-                model = insightsModel,
+                keyAdded = state.insightsKeyAdded,
+                model = state.insightsModel,
                 onChooseKey = { insightsKeyVisible = true },
                 onChooseModel = { insightsModelVisible = true },
             )
         }
 
-        item {
-            NotificationsSection(
-                showNotifications = showNotifications,
-                onSetShowNotifications = onSetShowNotifications,
-            )
-        }
+        item { NotificationsSection(state, onEvent) }
 
-        item {
-            YourDataSection(
-                onExportToCsv = onExportToCSV,
-                onBackupData = onBackupData,
-                onDeleteAllData = { deleteAllDataModalVisible = true },
-            )
-        }
+        item { YourDataSection(onEvent, onDeleteAllData = { deleteAllDataModalVisible = true }) }
 
         item {
             Spacer(modifier = Modifier.height(120.dp)) // last item spacer
@@ -297,81 +134,81 @@ internal fun BoxWithConstraintsScope.UI(
 
     CurrencyModal(
         title = stringResource(R.string.set_currency),
-        initialCurrency = NivyCurrency.fromCode(currencyCode),
+        initialCurrency = NivyCurrency.fromCode(state.currencyCode),
         visible = currencyModalVisible,
         dismiss = { currencyModalVisible = false }
     ) {
-        onSetCurrency(it)
+        onEvent(SettingsEvent.SetCurrency(it))
     }
 
     ChooseThemeModal(
         visible = chooseThemeVisible,
-        selected = theme,
+        selected = state.currentTheme,
         dismiss = { chooseThemeVisible = false },
-        onSelect = onSetTheme,
+        onSelect = { onEvent(SettingsEvent.SetTheme(it)) },
     )
 
     ChooseStartDateOfMonthModal(
         visible = chooseStartDateOfMonthVisible,
-        selectedStartDateOfMonth = startDateOfMonth,
+        selectedStartDateOfMonth = state.startDateOfMonth,
         line = { startDayOfMonthLine(it) },
         dismiss = { chooseStartDateOfMonthVisible = false }
     ) {
-        onSetStartDateOfMonth(it)
+        onEvent(SettingsEvent.SetStartDateOfMonth(it))
     }
 
     ChooseDateFormatModal(
         visible = chooseDateFormatVisible,
-        selected = dateFormat,
+        selected = state.dateFormat,
         dismiss = { chooseDateFormatVisible = false },
-        onSelect = onSetDateFormat,
+        onSelect = { onEvent(SettingsEvent.SetDateFormat(it)) },
     )
 
     ChooseLockDelayModal(
         visible = chooseLockDelayVisible,
-        selected = lockDelay,
+        selected = state.lockDelay,
         dismiss = { chooseLockDelayVisible = false },
-        onSelect = onSetLockDelay,
+        onSelect = { onEvent(SettingsEvent.SetLockDelay(it)) },
     )
 
     ChooseCornerRadiusModal(
         visible = chooseCornerRadiusVisible,
         dismiss = { chooseCornerRadiusVisible = false },
-        onSet = onSetCornerRadius,
+        onSet = { onEvent(SettingsEvent.SetCornerRadius(it)) },
     )
 
     ChooseColorsModal(
         visible = chooseColorsVisible,
         dismiss = { chooseColorsVisible = false },
-        onChoosePalette = onSetColorPalette,
-        onChooseMinimal = { onSetMinimalColors(true) },
+        onChoosePalette = { onEvent(SettingsEvent.SetColorPalette(it)) },
+        onChooseMinimal = { onEvent(SettingsEvent.SetMinimalColors(true)) },
     )
 
     ChooseColorStrengthModal(
         visible = chooseColorStrengthVisible,
         dismiss = { chooseColorStrengthVisible = false },
-        onSet = onSetColorStrength,
+        onSet = { onEvent(SettingsEvent.SetColorStrength(it)) },
     )
 
     ChooseBottomBarStyleModal(
         visible = chooseBottomBarStyleVisible,
         dismiss = { chooseBottomBarStyleVisible = false },
-        onChoose = onSetBottomBarStyle,
+        onChoose = { onEvent(SettingsEvent.SetBottomBarStyle(it)) },
     )
 
     InsightsKeyModal(
         visible = insightsKeyVisible,
-        keyAdded = insightsKeyAdded,
+        keyAdded = state.insightsKeyAdded,
         dismiss = { insightsKeyVisible = false },
-        onSave = onSaveInsightsKey,
-        onRemove = onRemoveInsightsKey,
+        onSave = { onEvent(SettingsEvent.SaveInsightsKey(it)) },
+        onRemove = { onEvent(SettingsEvent.RemoveInsightsKey) },
     )
 
     InsightsModelModal(
         visible = insightsModelVisible,
-        model = insightsModel,
+        model = state.insightsModel,
         dismiss = { insightsModelVisible = false },
-        onSave = onSetInsightsModel,
+        onSave = { onEvent(SettingsEvent.SetInsightsModel(it)) },
     )
 
     DeleteModal(
@@ -397,26 +234,13 @@ internal fun BoxWithConstraintsScope.UI(
         visible = deleteAllDataModalFinalVisible,
         dismiss = { deleteAllDataModalFinalVisible = false },
         onDelete = {
-            onDeleteAllUserData()
+            onEvent(SettingsEvent.DeleteAllUserData)
         }
     )
 
     ProgressModal(
         title = stringResource(R.string.exporting_data),
         description = stringResource(R.string.exporting_data_description),
-        visible = progressState
+        visible = state.progressState
     )
-}
-
-@Preview
-@Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        UI(
-            theme = Theme.AUTO,
-            lockApp = false,
-            currencyCode = "BGN",
-            onSetCurrency = {}
-        )
-    }
 }

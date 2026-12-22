@@ -25,13 +25,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.domain.RootScreen
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.Month.Companion.fromMonthValue
@@ -261,7 +259,7 @@ private fun IntervalFromToDate(
     otherEndDateTime: LocalDateTime?,
     onSelected: (LocalDateTime?) -> Unit
 ) {
-    // looked up on tap, so previews without the activity still draw
+    // looked up on tap, so the screenshot tests, without the activity, still draw
     val context = LocalContext.current
 
     Row(
@@ -401,59 +399,4 @@ private fun ColumnScope.LastNPeriod(
             )
         }
     )
-}
-
-@Preview
-@Composable
-private fun Preview_MonthSelected() {
-    NivyPreview {
-        ChoosePeriodModal(
-            modal = ChoosePeriodModalData(
-                period = TimePeriod(
-                    month = fromMonthValue(3)
-                )
-            ),
-            dismiss = {}
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_FromTo() {
-    NivyPreview {
-        ChoosePeriodModal(
-            modal = ChoosePeriodModalData(
-                period = TimePeriod(
-                    fromToRange = FromToTimeRange(
-                        from = LocalTimeProvider.current.utcNow(),
-                        to = LocalTimeProvider.current.utcNow()
-                            .plusSeconds(TimeUnit.DAYS.toSeconds(36L))
-                    )
-                )
-            ),
-            dismiss = {}
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_LastN() {
-    NivyPreview {
-        ChoosePeriodModal(
-            modal = ChoosePeriodModalData(
-                period = TimePeriod(
-                    lastNRange = LastNTimeRange(
-                        periodN = 1,
-                        periodType = IntervalType.WEEK
-                    )
-                )
-            ),
-            dismiss = {}
-        ) {
-        }
-    }
 }

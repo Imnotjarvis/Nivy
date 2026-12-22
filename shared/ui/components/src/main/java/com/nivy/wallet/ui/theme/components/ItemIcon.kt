@@ -15,109 +15,44 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.thenIf
-import com.nivy.wallet.NivyComponentPreview
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 
-// ItemIcon draws either the custom icon or the default one, never both, so modifier reaches
-// only one of them.
-@Suppress("ModifierReused", "ModifierNotUsedAtRoot", "ComposeModifierReused")
 @Composable
 fun ItemIconMDefaultIcon(
     iconName: String?,
     @DrawableRes defaultIcon: Int,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface
-) {
-    ItemIconM(
-        modifier = modifier,
-        iconName = iconName,
-        tint = tint,
-        default = {
-            Icon(
-                modifier = modifier,
-                painter = painterResource(id = defaultIcon),
-                contentDescription = null,
-                tint = tint
-            )
-        }
-    )
-}
+) = ItemIcon(iconName, defaultIcon, size = "m", side = 48.dp, tint, modifier)
 
-@Composable
-fun ItemIconM(
-    iconName: String?,
-    modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-    iconContentScale: ContentScale? = null,
-    default: (@Composable () -> Unit)? = null
-) {
-    ItemIcon(
-        modifier = modifier
-            .size(48.dp),
-        size = "m",
-        iconName = iconName,
-        tint = tint,
-        iconContentScale = iconContentScale,
-        default = default
-    )
-}
-
-// ItemIcon draws either the custom icon or the default one, never both, so modifier reaches
-// only one of them.
-@Suppress("ModifierReused", "ModifierNotUsedAtRoot", "ComposeModifierReused")
 @Composable
 fun ItemIconSDefaultIcon(
     iconName: String?,
     @DrawableRes defaultIcon: Int,
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurface
-) {
-    ItemIconS(
-        modifier = modifier,
-        iconName = iconName,
-        tint = tint,
-        default = {
-            Icon(
-                modifier = modifier,
-                painter = painterResource(id = defaultIcon),
-                contentDescription = null,
-                tint = tint
-            )
-        }
-    )
-}
+) = ItemIcon(iconName, defaultIcon, size = "s", side = 32.dp, tint, modifier)
 
 @Composable
 fun ItemIconS(
     iconName: String?,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-    iconContentScale: ContentScale? = null,
-    default: (@Composable () -> Unit)? = null
-) {
-    ItemIcon(
-        modifier = modifier
-            .size(32.dp),
-        size = "s",
-        iconName = iconName,
-        tint = tint,
-        iconContentScale = iconContentScale,
-        default = default
-    )
-}
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) = ItemIcon(iconName, defaultIcon = null, size = "s", side = 32.dp, tint, modifier)
 
+// The custom icon, [side] big, or where there's none the default one, at its own size.
 @Composable
 private fun ItemIcon(
     iconName: String?,
+    @DrawableRes defaultIcon: Int?,
     size: String,
-    modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurface,
-    iconContentScale: ContentScale? = null,
-    default: (@Composable () -> Unit)? = null
+    side: Dp,
+    tint: Color,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     // Looked up once per name and size, not on each recomposition of each list row.
@@ -126,15 +61,22 @@ private fun ItemIcon(
     if (icon != null) {
         Image(
             // The newer icons are drawn inside their box, 4 dp from each side.
-            modifier = modifier.thenIf(icon.newFormat) { padding(all = 4.dp) },
+            modifier = modifier
+                .size(side)
+                .thenIf(icon.newFormat) { padding(all = 4.dp) },
             painter = painterResource(id = icon.id),
             colorFilter = ColorFilter.tint(tint),
             alignment = Alignment.Center,
-            contentScale = iconContentScale ?: if (icon.newFormat) ContentScale.Fit else ContentScale.None,
+            contentScale = if (icon.newFormat) ContentScale.Fit else ContentScale.None,
             contentDescription = iconName ?: "item icon"
         )
-    } else {
-        default?.invoke()
+    } else if (defaultIcon != null) {
+        Icon(
+            modifier = modifier,
+            painter = painterResource(id = defaultIcon),
+            contentDescription = null,
+            tint = tint
+        )
     }
 }
 
@@ -162,20 +104,4 @@ private fun iconRes(context: Context, iconName: String?, size: String): IconRes?
     if (oldFormat != 0) return IconRes(oldFormat, newFormat = false)
     val newFormat = resources.getIdentifier(name, "drawable", context.packageName)
     return if (newFormat != 0) IconRes(newFormat, newFormat = true) else null
-}
-
-@Preview
-@Composable
-private fun Preview_M() {
-    NivyComponentPreview {
-        ItemIconM(iconName = "document")
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_S() {
-    NivyComponentPreview {
-        ItemIconS(iconName = "fooddrink")
-    }
 }

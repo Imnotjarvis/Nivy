@@ -35,7 +35,6 @@ import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
@@ -179,7 +178,7 @@ class InsightsAndMonthAgreeTest {
         coEvery { findFirstPaidTime() } answers { transactions.minOf { it.time } }
         // What the purchase dated later today moves the accounts by, which Trends' outlook reads:
         // not what's compared here.
-        coEvery { balance(any(), any(), any()) } returns 0.0
+        coEvery { balanceChanges(any(), any()) } returns emptyList()
     }
     private val accountRepository = mockk<AccountRepository> {
         coEvery { findAll() } returns listOf(Bank, Hidden)
@@ -194,14 +193,21 @@ class InsightsAndMonthAgreeTest {
     // The balance is the bank's, as the wallet's balance and the screen's holdings both have it: what
     // it holds now, and at another time what its transactions dated in between moved it by too.
     private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balance(any(), any()) } answers {
-            val at = secondArg<ClosedTimeRange?>()?.to ?: Now
-            held + (bankMoved(Now, at) - bankMoved(at, Now)).toBigDecimal()
+        coEvery { balance(any(), any()) } answers { held }
+        coEvery { balances(any(), any()) } answers {
+            secondArg<List<Instant>>().map { at -> held.toDouble() + bankMoved(Now, at) - bankMoved(at, Now) }
         }
     }
     private val accountBalanceUseCase = mockk<AccountBalanceUseCase> {
         coEvery { balance(any(), any()) } answers {
             AccountBalanceDetails(firstArg(), if (firstArg<Account>() == Bank) held else BigDecimal.ZERO)
+        }
+        coEvery { balances(any(), any()) } answers {
+            firstArg<List<Account>>().map { account ->
+                secondArg<List<Instant>>().map {
+                    AccountBalanceDetails(account, if (account == Bank) held else BigDecimal.ZERO)
+                }
+            }
         }
     }
     private val exchangeUseCase = mockk<ExchangeUseCase> {

@@ -54,9 +54,6 @@ class UnderFloor(rooms: DoubleArray, val least: Double = 0.0) {
     /** The runs there are. */
     val runs: Int get() = room.size
 
-    /** The value past which every run goes under: [least] when every run does at any value. */
-    val allUnderPast: Double get() = underPast(share = 1.0)
-
     /** The value past which [share] of the runs go under, [least] at the least. */
     fun underPast(share: Double): Double {
         if (room.isEmpty()) return least

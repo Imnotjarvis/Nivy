@@ -23,17 +23,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.ui.R
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.ui.theme.components.NivyDividerDot
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
@@ -281,51 +277,3 @@ private fun SectionTotal(amount: String, amountColor: Color, label: String, tag:
 
 // Between the expenses and the income when one goes under the other: lines of one note.
 private val TotalsApart = 4.dp
-
-@Preview
-@Composable
-private fun Preview_Income_Expenses() {
-    NivyComponentPreview {
-        SectionDivider(
-            expanded = true,
-            title = "Upcoming",
-            titleColor = Orange,
-            baseCurrency = "BGN",
-            income = 8043.23,
-            expenses = 923.87
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_Expenses() {
-    NivyComponentPreview {
-        SectionDivider(
-            expanded = true,
-            title = "Overdue",
-            titleColor = expenseRed(MaterialTheme.colorScheme.background),
-            baseCurrency = "BGN",
-            income = 0.0,
-            expenses = 923.87
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_Income() {
-    NivyComponentPreview {
-        SectionDivider(
-            expanded = true,
-            title = "Upcoming",
-            titleColor = Orange,
-            baseCurrency = "BGN",
-            income = 8043.23,
-            expenses = 0.0
-        ) {
-        }
-    }
-}

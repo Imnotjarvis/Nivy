@@ -11,10 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.readableTint
@@ -90,33 +88,4 @@ fun BackButton(
         contentDescription = stringResource(R.string.back),
         onClick = onClick,
     )
-}
-
-@Preview
-@Composable
-private fun PreviewCloseButton() {
-    NivyComponentPreview {
-        CloseButton {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewBackButton() {
-    NivyComponentPreview {
-        BackButton {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewCircleButtonFilled() {
-    NivyComponentPreview {
-        CircleButtonFilled(
-            icon = R.drawable.ic_sort_by_alpha,
-            onClick = {},
-        )
-    }
 }

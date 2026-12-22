@@ -13,6 +13,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthPart
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
@@ -71,27 +72,20 @@ class BudgetRangeUseCase @Inject constructor(
         val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
         // Read once, then shared out among the months.
         val transactions = transactionRepository.findAllBetween(range.from(), range.to())
-        val whereItWent = mutableListOf<List<CategorySpend>>()
-        var leftOut = LeftOut()
-        val months = periodMonths(range.from().localDate(), range.to().localDate(), startDayOfMonth).map { month ->
-            val bounds = monthPeriod(month.month).toRange(startDayOfMonth, timeConverter, timeProvider)
-            val from = maxOf(bounds.from(), range.from())
-            val to = minOf(bounds.to(), range.to())
-            val paid = transactions.filter { it.time in from..to }
-            val part = part(month)
-            val split = monthSplitUseCase.split(
-                range = ClosedTimeRange(from, to),
-                paid = paid,
-                accounts = accounts,
-                categories = categories,
-                baseCurrency = baseCurrency,
-                months = part.months,
-            )
-            whereItWent += split.whereItWent
-            leftOut += split.leftOut
+        val periodMonths = periodMonths(range.from().localDate(), range.to().localDate(), startDayOfMonth)
+        val monthParts = periodMonths.map { month ->
+            val whole = month.range(timeConverter)
+            val dates = ClosedTimeRange(maxOf(whole.from, range.from()), minOf(whole.to, range.to()))
+            MonthPart(dates, share = month.months)
+        }
+        val splits = monthSplitUseCase.splits(monthParts, transactions, accounts, categories, baseCurrency)
+        val months = periodMonths.mapIndexed { index, month ->
+            val split = splits[index]
+            val dates = monthParts[index].dates
+            val paid = transactions.filter { it.time in dates.from..dates.to }
             RangeMonth(
                 firstDay = month.monthFirst,
-                part = part.copy(
+                part = part(month).copy(
                     salary = split.salary,
                     bills = split.bills.total,
                     investments = split.investments.total,
@@ -107,11 +101,11 @@ class BudgetRangeUseCase @Inject constructor(
             step = step,
             parts = parts.map { it.part }.toImmutableList(),
             months = months.map { it.part }.toImmutableList(),
-            whereItWent = addedUp(whereItWent).toImmutableList(),
+            whereItWent = addedUp(splits.map { it.whereItWent }).toImmutableList(),
             budgets = budgets.mapIndexed { index, budget ->
                 BudgetSpent(budget, parts.map { it.budgets[index] }.toImmutableList())
             }.toImmutableList(),
-            leftOut = leftOut,
+            leftOut = splits.fold(LeftOut()) { sum, split -> sum + split.leftOut },
         )
     }
 

@@ -18,9 +18,9 @@ match what its migration from 105 assumed, so there was never a working path fro
 4. Build once: Room exports the new schema to `shared/data/core/schemas/`. Commit that file. CI's
    "Room schemas are committed" step fails when a build changes or adds one, and the migration
    tests read them from there.
-5. Extend `Migration132to142DataTest` (in `src/androidTest`, renamed for the new version). It
-   writes real rows at version 132, runs every migration and checks the rows and the balances on
-   the other side. Add rows for what the new version touches.
+5. Extend `MigrationFrom132DataTest` (in `src/androidTest`). It writes real rows at version 132,
+   runs every migration and checks the rows and the balances on the other side. Add rows for what
+   the new version touches.
 6. A new table or column usually belongs in backups too: see [backup-format.md](backup-format.md).
 
 The app's database is opened with every migration (`addMigrations(*NivyRoomDatabase.migrations())`),

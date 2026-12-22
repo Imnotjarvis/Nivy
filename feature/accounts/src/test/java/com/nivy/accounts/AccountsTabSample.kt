@@ -2,7 +2,6 @@ package com.nivy.accounts
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.tooling.preview.Preview
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
 import com.nivy.data.model.Account
@@ -17,7 +16,7 @@ import com.nivy.wallet.data.model.AccountData
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 
-/** Four accounts, for the previews and the screenshot tests. */
+/** Four accounts, for the screenshot tests. */
 @Composable
 private fun AccountsTabSample(theme: Theme, compact: Boolean) {
     NivyPreview(theme = theme) {
@@ -117,25 +116,15 @@ private fun AccountsTabSample(theme: Theme, compact: Boolean) {
             hideTotalBalance = false,
             loaded = true,
         )
-        // Previews and screenshots draw one frame: the cards as shown, not as they start to fade in.
+        // A screenshot is one frame: the cards as shown, not as they start to fade in.
         UI(state = state, animated = false)
     }
 }
 
-@Preview
-@Composable
-private fun PreviewAccountsTabCompactModeDisabled() = AccountsTabSample(Theme.LIGHT, compact = false)
-
-@Preview
-@Composable
-private fun PreviewAccountsTabCompactModeEnabled() = AccountsTabSample(Theme.LIGHT, compact = true)
-
-/** For screen shot testing **/
 @Composable
 fun AccountsTabNonCompactUITest(dark: Boolean) =
     AccountsTabSample(theme = if (dark) Theme.DARK else Theme.LIGHT, compact = false)
 
-/** For screen shot testing **/
 @Composable
 fun AccountsTabCompactUITest(dark: Boolean) =
     AccountsTabSample(theme = if (dark) Theme.DARK else Theme.LIGHT, compact = true)

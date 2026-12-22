@@ -5,10 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,11 +18,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
-import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.shapes.PillShape
@@ -162,70 +157,4 @@ private fun IconEnd(
     NivyIcon(icon = icon, tint = tint)
 
     Spacer(modifier = Modifier.width(iconEdgePadding))
-}
-
-@Preview
-@Composable
-private fun PreviewNivyButtonWrapContentWithIconStart() {
-    NivyComponentPreview {
-        NivyButton(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .wrapContentSize(),
-            iconStart = R.drawable.ic_plus,
-            text = "Add new",
-            wrapContentMode = true
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyButtonFillMaxWidthWithIconStart() {
-    NivyComponentPreview {
-        NivyButton(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth(),
-            iconStart = R.drawable.ic_plus,
-            text = "Add new",
-            wrapContentMode = false
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyButtonWrapContentWithIconEnd() {
-    NivyComponentPreview {
-        NivyButton(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .wrapContentSize(),
-            backgroundColor = Nivy,
-            iconEnd = R.drawable.ic_arrow_right,
-            text = "Category 1",
-            wrapContentMode = true
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyButtonFillMaxWidthWithIconEnd() {
-    NivyComponentPreview {
-        NivyButton(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth(),
-            backgroundColor = Nivy,
-            iconEnd = R.drawable.ic_arrow_right,
-            text = "Category 1",
-            wrapContentMode = false
-        ) {
-        }
-    }
 }

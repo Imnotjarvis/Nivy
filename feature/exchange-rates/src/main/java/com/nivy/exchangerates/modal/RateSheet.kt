@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.exchangerates.MaxRateDecimals
@@ -21,7 +20,6 @@ import com.nivy.exchangerates.data.RateUi
 import com.nivy.exchangerates.data.SavedRate
 import com.nivy.exchangerates.rateText
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogData
@@ -130,21 +128,4 @@ internal fun RateSheetData.save(number: Double): RatesEvent {
 
     val opened = rateText(saved.rate.rate, saved.byHand).amountToDoubleOrNull()
     return RatesEvent.UpdateRate(saved.rate, newRate = if (number == opened) saved.rate.rate else number)
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        RateSheet(
-            sheet = RateSheetData(
-                baseCurrency = "EUR",
-                currency = "USD",
-                name = "US Dollar",
-                saved = SavedRate(RateUi("EUR", "USD", 1.09), byHand = true),
-            ),
-            dismiss = {},
-            onEvent = {},
-        )
-    }
 }

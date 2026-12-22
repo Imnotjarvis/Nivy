@@ -20,13 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
 import com.nivy.base.model.IntervalType
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.ui.previewAccount
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
@@ -35,7 +31,6 @@ import com.nivy.wallet.ui.edit.core.DescriptionLine
 import com.nivy.wallet.ui.edit.core.EditBottomSheet
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
-import com.nivy.design.system.colors.Orange
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
@@ -304,37 +299,6 @@ private fun shouldFocusRecurring(
 }
 
 private fun shouldFocusAmount(amount: Double) = amount == 0.0
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        UI(
-            screen = EditPlannedScreen(null, TransactionType.EXPENSE),
-            EditPlannedScreenState(
-                oneTime = false,
-                endDate = null,
-                startDate = null,
-                intervalN = null,
-                intervalType = null,
-                initialTitle = "",
-                currency = "BGN",
-                description = null,
-                category = null,
-                account = previewAccount("phyre", color = Orange, currency = "BGN"),
-                toAccount = null,
-                creditCards = persistentListOf(),
-                creditCard = null,
-                amount = 0.0,
-                transactionType = TransactionType.INCOME,
-                categories = persistentListOf(),
-                mostUsedCategories = persistentListOf(),
-                accounts = persistentListOf(),
-            )
-        ) {}
-    }
-}
 
 // The editor's open dialogs, kept as the transaction editor keeps its own.
 private class OpenModals {

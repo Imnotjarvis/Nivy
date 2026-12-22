@@ -2,8 +2,6 @@ package com.nivy.wallet
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +12,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
@@ -104,29 +101,9 @@ private fun WrapWithSurface(
     }
 }
 
-@Composable
-fun NivyComponentPreview(
-    modifier: Modifier = Modifier,
-    theme: Theme = Theme.LIGHT,
-    content: @Composable BoxScope.() -> Unit
-) {
-    NivyPreview(
-        theme = theme
-    ) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
-    }
-}
-
 /**
- * The app's theme and screens' setting around a preview or a screenshot test, on [timeProvider]'s
- * clock: the device's, unless a test stops it so that dates read the same on every run.
+ * The app's theme and screens' setting around a screenshot test, on [timeProvider]'s clock: the
+ * device's, unless a test stops it so that dates read the same on every run.
  */
 @Composable
 fun NivyPreview(

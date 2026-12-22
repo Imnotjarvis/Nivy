@@ -1,7 +1,7 @@
 package com.nivy.search
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
@@ -61,6 +61,9 @@ class SearchViewModel @Inject constructor(
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val searchQuery = mutableStateOf("")
 
+    // What there is to search: read as the page opens and after a change, not at each letter typed.
+    private var everything: List<Transaction>? = null
+
     @Composable
     fun getShouldShowAccountSpecificColorInTransactions(): Boolean {
         return features.showAccountColorsInTransactions.asEnabledState()
@@ -68,8 +71,9 @@ class SearchViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): SearchState {
-        LaunchedEffect(Unit) {
-            search(searchQuery.value)
+        DisposableEffect(Unit) {
+            searchAnew()
+            onDispose { everything = null }
         }
 
         val found = found.value
@@ -110,18 +114,23 @@ class SearchViewModel @Inject constructor(
     private fun payOrGet(transaction: Transaction) {
         viewModelScope.launch {
             val paid = userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }
-            if (paid) search(searchQuery.value)
+            if (paid) searchAnew()
         }
     }
 
     private fun skip(transactions: List<Transaction>) {
         viewModelScope.launch {
             val skipped = userWrites.run(R.string.msg_change_not_saved) { dueTransactionsUseCase.skip(transactions) }
-            if (skipped) search(searchQuery.value)
+            if (skipped) searchAnew()
         }
     }
 
     private var searchJob: Job? = null
+
+    private fun searchAnew() {
+        everything = null
+        search(searchQuery.value)
+    }
 
     private fun search(query: String) {
         val normalizedQuery = query.lowercase().trim()
@@ -136,13 +145,13 @@ class SearchViewModel @Inject constructor(
             val queryResult = if (normalizedQuery.isEmpty()) {
                 Found()
             } else {
+                val transactions = everything ?: transactionRepository.findAll().also { everything = it }
                 withContext(dispatchers.io) {
-                    val filteredTransactions = transactionRepository.findAll()
-                        .filter { transaction ->
-                            transaction.title.matchesQuery(normalizedQuery) ||
-                                    transaction.description.matchesQuery(normalizedQuery)
-                        }
-                    found(filteredTransactions, base, allAccounts)
+                    val matches = transactions.filter { transaction ->
+                        transaction.title.matchesQuery(normalizedQuery) ||
+                            transaction.description.matchesQuery(normalizedQuery)
+                    }
+                    found(matches, base, allAccounts)
                 }
             }
 

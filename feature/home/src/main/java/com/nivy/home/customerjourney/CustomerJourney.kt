@@ -19,12 +19,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.domain.RootScreen
 import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.rootScreen
-import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
@@ -153,17 +151,5 @@ private fun CustomerJourneyCard(
         }
 
         Spacer(Modifier.height(20.dp))
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewCard() {
-    NivyMaterial3Preview {
-        CustomerJourneyCard(
-            cardData = CustomerJourneyCardsProvider.adjustBalanceCard(),
-            onCTA = { },
-            onDismiss = {}
-        )
     }
 }

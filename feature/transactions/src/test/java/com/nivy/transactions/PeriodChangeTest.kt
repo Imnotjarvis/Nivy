@@ -269,7 +269,7 @@ class PeriodChangeTest {
     // The rows of the month's switcher where its label is, found where [november]'s page and the
     // same page under December's or October's switcher differ: between them, all the rows a month's
     // name draws on, a round letter's top too.
-    private fun labelRows(november: PageState = PageSample.State): IntRange {
+    private fun labelRows(november: TransactionsState = PageSample.State): IntRange {
         val rows = listOf(December, October).map { month ->
             rowsChangedBy(november.copy(period = month, contentPeriod = month), from = november)
         }
@@ -277,7 +277,7 @@ class PeriodChangeTest {
     }
 
     // The rows from the first to the last that differ between [from] and [state] drawn at rest.
-    private fun rowsChangedBy(state: PageState, from: PageState = PageSample.State): IntRange {
+    private fun rowsChangedBy(state: TransactionsState, from: TransactionsState = PageSample.State): IntRange {
         val before = atRest(from)
         val after = atRest(state)
         val rows = (0 until before.height).filter { y -> !before.same(after, y..y) }
@@ -286,7 +286,11 @@ class PeriodChangeTest {
     }
 
     // [from], then [to], once the first frame is drawn; then [then], once [to] has settled.
-    private fun animate(from: PageState = PageSample.State, to: PageState, then: PageState? = null) {
+    private fun animate(
+        from: TransactionsState = PageSample.State,
+        to: TransactionsState,
+        then: TransactionsState? = null,
+    ) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
             Page {
                 var state by remember { mutableStateOf(from) }
@@ -304,13 +308,13 @@ class PeriodChangeTest {
     }
 
     // [state] drawn as it rests, the frames taken so far dropped.
-    private fun atRest(state: PageState): BufferedImage {
+    private fun atRest(state: TransactionsState): BufferedImage {
         paparazzi.snapshot { Page { state } }
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
     @Composable
-    private fun Page(state: @Composable () -> PageState) {
+    private fun Page(state: @Composable () -> TransactionsState) {
         NivyPreview(theme = Theme.LIGHT, timeProvider = Elsewhen) {
             NivyMaterial3Preview {
                 page = MaterialTheme.colorScheme.surface.toArgb()
@@ -370,8 +374,9 @@ private const val SettleMillis = 500
 // today, so without a chart; October's over, its chart drawn to its end.
 private val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 private val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
-private val Later = PageState(
+private val Later = PageSample.State.copy(
     period = December,
+    contentPeriod = December,
     income = 2_040.0,
     expenses = 1_312.4,
     history = persistentListOf(
@@ -389,8 +394,9 @@ private val Later = PageState(
     ),
     periodChart = null,
 )
-private val Earlier = PageState(
+private val Earlier = PageSample.State.copy(
     period = October,
+    contentPeriod = October,
     income = 1_850.0,
     expenses = 1_406.2,
     history = persistentListOf(
@@ -477,13 +483,20 @@ private val MoreHistory = persistentListOf(
 // A restaurants category's page in November and December: its figure is what it took out.
 private val Restaurants = previewCategory("Restaurants", Palette.Orange, "restaurant", id = UUID(9, 1))
 private val CategoryNovember = PageSample.State.copy(
+    account = null,
     category = Restaurants,
     income = 0.0,
     expenses = 64.2,
     balance = 64.2,
     periodChart = null,
 )
-private val CategoryDecember = Later.copy(category = Restaurants, income = 0.0, expenses = 82.5, balance = 82.5)
+private val CategoryDecember = Later.copy(
+    account = null,
+    category = Restaurants,
+    income = 0.0,
+    expenses = 82.5,
+    balance = 82.5,
+)
 
 // Where the header's own color is looked for, in dp from the screen's start: before its text.
 private const val HeaderStart = 8.0

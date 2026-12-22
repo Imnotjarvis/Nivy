@@ -13,27 +13,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nivy.data.model.Account
-import com.nivy.data.model.Category
-import com.nivy.data.model.Transaction
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteConfirmationModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 
 internal fun LazyListScope.choosePeriodModal(
+    screen: TransactionsScreen,
     period: TimePeriod,
-    itemColor: Color,
     initWithTransactions: Boolean,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onChoosePeriodModal: (ChoosePeriodModalData?) -> Unit,
-    onSetPeriod: (TimePeriod) -> Unit,
+    itemColor: Color,
+    onEvent: (TransactionsEvent) -> Unit,
 ) {
     item {
         Box {
@@ -42,18 +36,18 @@ internal fun LazyListScope.choosePeriodModal(
             PeriodSelector(
                 modifier = Modifier.padding(top = 16.dp),
                 period = period,
-                onPreviousMonth = { if (!initWithTransactions) onPreviousMonth() },
-                onNextMonth = { if (!initWithTransactions) onNextMonth() },
+                onPreviousMonth = { if (!initWithTransactions) onEvent(TransactionsEvent.PreviousMonth(screen)) },
+                onNextMonth = { if (!initWithTransactions) onEvent(TransactionsEvent.NextMonth(screen)) },
                 onShowChoosePeriodModal = {
                     if (!initWithTransactions) {
-                        onChoosePeriodModal(
-                            ChoosePeriodModalData(
-                                period = period
-                            )
-                        )
+                        onEvent(TransactionsEvent.OnChoosePeriodModalData(ChoosePeriodModalData(period = period)))
                     }
                 },
-                onThisMonth = if (initWithTransactions) null else backToThisMonth(period, onSetPeriod),
+                onThisMonth = if (initWithTransactions) {
+                    null
+                } else {
+                    backToThisMonth(period) { onEvent(TransactionsEvent.SetPeriod(screen, it)) }
+                },
             )
         }
     }
@@ -61,31 +55,23 @@ internal fun LazyListScope.choosePeriodModal(
 
 @Composable
 internal fun BoxWithConstraintsScope.DeleteModals(
-    deleteModal1Visible: Boolean,
-    setDeleteModal1Visible: (Boolean) -> Unit,
-    account: Account?,
-    category: Category?,
-    updateAccountNameConfirmation: (String) -> Unit,
-    enableDeletionButton: Boolean,
-    onDelete: () -> Unit,
-    skipAllModalVisible: Boolean,
-    onSkipAllModalVisible: (Boolean) -> Unit,
-    onSkipAllTransactions: (List<Transaction>) -> Unit,
-    overdue: ImmutableList<Transaction> = persistentListOf(),
+    screen: TransactionsScreen,
+    state: TransactionsState,
+    onEvent: (TransactionsEvent) -> Unit,
 ) {
+    val account = state.account
+    val overdue = state.overdue
     var deleteModal3Visible by remember { mutableStateOf(false) }
 
     DeleteModal(
-        visible = deleteModal1Visible,
+        visible = state.deleteModal1Visible,
         title = stringResource(R.string.confirm_deletion),
         description = if (account != null) {
             stringResource(R.string.account_confirm_deletion_description)
         } else {
             stringResource(R.string.category_confirm_deletion_description)
         },
-        dismiss = {
-            setDeleteModal1Visible(false)
-        }
+        dismiss = { onEvent(TransactionsEvent.OnDeleteModal1Visible(false)) },
     ) {
         deleteModal3Visible = true
     }
@@ -99,31 +85,29 @@ internal fun BoxWithConstraintsScope.DeleteModals(
                 account.name.value
             )
         } else {
-            stringResource(R.string.please_type_category_name, category?.name?.value ?: "")
+            stringResource(R.string.please_type_category_name, state.category?.name?.value ?: "")
         },
         hint = if (account != null) stringResource(id = R.string.account_name) else "Category name",
-        onAccountNameChange = updateAccountNameConfirmation,
-        enableDeletionButton = enableDeletionButton,
+        onAccountNameChange = { onEvent(TransactionsEvent.UpdateAccountDeletionState(it)) },
+        enableDeletionButton = state.enableDeletionButton,
         dismiss = {
-            updateAccountNameConfirmation("")
+            onEvent(TransactionsEvent.UpdateAccountDeletionState(""))
             deleteModal3Visible = false
-            setDeleteModal1Visible(false)
+            onEvent(TransactionsEvent.OnDeleteModal1Visible(false))
         }
     ) {
-        onDelete()
-        updateAccountNameConfirmation("")
-        setDeleteModal1Visible(false)
+        onEvent(TransactionsEvent.Delete(screen))
+        onEvent(TransactionsEvent.UpdateAccountDeletionState(""))
+        onEvent(TransactionsEvent.OnDeleteModal1Visible(false))
     }
 
     DeleteModal(
-        visible = skipAllModalVisible,
+        visible = state.skipAllModalVisible,
         title = stringResource(R.string.confirm_skip_all),
         description = stringResource(R.string.confirm_skip_all_description),
-        dismiss = {
-            onSkipAllModalVisible(false)
-        }
+        dismiss = { onEvent(TransactionsEvent.SetSkipAllModalVisible(false)) },
     ) {
-        onSkipAllTransactions(overdue)
-        onSkipAllModalVisible(false)
+        onEvent(TransactionsEvent.SkipTransactions(screen, overdue))
+        onEvent(TransactionsEvent.SetSkipAllModalVisible(false))
     }
 }

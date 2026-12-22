@@ -43,7 +43,6 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
@@ -118,11 +117,12 @@ class MonthDetailUseCaseTest {
     // The wallet's balance is 10,000 euros before any of these, plus what was paid by then in
     // the accounts in the balance.
     private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balance(any(), any()) } answers {
-            val to = secondArg<ClosedTimeRange?>()?.to ?: Instant.MAX
+        coEvery { balances(any(), any()) } answers {
             val included = accounts.filter { it.includeInBalance }.map { it.id }.toSet()
-            val paid = transactions.filter { it.settled && !it.time.isAfter(to) && it.account() in included }
-            BigDecimal.valueOf(StartingBalance + paid.sumOf { it.signed() })
+            val paid = transactions.filter { it.settled && it.account() in included }
+            secondArg<List<Instant>>().map { to ->
+                StartingBalance + paid.filter { it.time <= to }.sumOf { it.signed() }
+            }
         }
     }
 
@@ -586,8 +586,8 @@ class MonthDetailUseCaseTest {
         detail.spentByPoint[3] shouldBe (0.0 plusOrMinus Cent)
         detail.sinceStart!! shouldBe (949.70 plusOrMinus Cent)
         detail.lowest!!.day shouldBe LocalDate.of(2026, 12, 31)
-        // A balance a point, and the one before the range for how it moved since.
-        coVerify(atMost = 5) { walletBalanceUseCase.balance(any(), any()) }
+        // A balance a point, and the one before the range for how it moved since, worked out at once.
+        coVerify(exactly = 1) { walletBalanceUseCase.balances(any(), match { it.size == 5 }) }
     }
 
     @Test(timeout = 20_000)

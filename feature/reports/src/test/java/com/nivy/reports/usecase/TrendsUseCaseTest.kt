@@ -8,6 +8,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.CreditCardId
@@ -35,7 +36,6 @@ import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.TrendsRange
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.collections.shouldContain
@@ -45,7 +45,6 @@ import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
-import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -69,7 +68,7 @@ class TrendsUseCaseTest {
         expense(bank, 80.0, "2026-11-10T10:00:00Z", settled = false),
     )
 
-    // What a balance is asked at; the bank answers with the month's number, or [bankAt] says, the
+    // What a balance is asked at, in time order; the bank answers with the month's number, or [bankAt] says, the
     // savings with 100.
     private val asked = mutableListOf<Pair<Account, Instant>>()
     private var bankAt: (Instant) -> Double = { it.atOffset(ZoneOffset.UTC).monthValue.toDouble() }
@@ -86,20 +85,20 @@ class TrendsUseCaseTest {
                 val (from, to) = firstArg<Instant>() to secondArg<Instant>()
                 transactions.filter { it.time in from..to }
             }
-            // AccountId, a value class, comes as the UUID it wraps.
-            coEvery { balance(any(), any(), any()) } answers {
-                balanceOf(AccountId(firstArg()), secondArg(), thirdArg())
-            }
+            coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Groceries) },
         accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers {
-                val account = firstArg<Account>()
-                val at = secondArg<ClosedTimeRange>().to
-                asked += account to at
-                val balance = if (account == bank) bankAt(at) else 100.0
-                AccountBalanceDetails(account, BigDecimal.valueOf(balance))
+            coEvery { balances(any(), any()) } answers {
+                val times = secondArg<List<Instant>>()
+                firstArg<List<Account>>().map { account ->
+                    asked += times.sorted().map { account to it }
+                    times.map { time ->
+                        val balance = if (account == bank) bankAt(time) else 100.0
+                        AccountBalanceDetails(account, balance.toBigDecimal())
+                    }
+                }
             }
         },
         exchangeUseCase = mockk<ExchangeUseCase> {
@@ -453,13 +452,17 @@ class TrendsUseCaseTest {
     private fun Transaction.byCard(bought: String): Transaction =
         copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = BankCard))
 
-    // What the paid transactions dated from [from] to [to] add up to in [account], as the database's
-    // balance counts them: one into it from when it was made, though a card charges it later.
-    private fun balanceOf(account: AccountId, from: Instant, to: Instant): Double = transactions
-        .filter { it.settled && account in listOf(it.getFromAccount(), it.getToAccount()) }
-        .filter { (if (it.getToAccount() == account) it.metadata.purchaseDateTime ?: it.time else it.time) in from..to }
-        .sumOf { AccountValueFunctions.balance(it, account.value) }
-        .toDouble()
+    // What the paid transactions dated from [from] to [to] moved each account by, as the database counts
+    // them: one into an account from when it was made, though a card charges it later.
+    private fun changes(from: Instant, to: Instant): List<BalanceChange> = transactions.filter { it.settled }
+        .flatMap { paid ->
+            val made = paid.metadata.purchaseDateTime ?: paid.time
+            listOfNotNull(paid.getFromAccount() to paid.time, paid.getToAccount()?.let { it to made })
+                .map { (account, at) ->
+                    BalanceChange(account.value, at, AccountValueFunctions.balance(paid, account.value).toDouble())
+                }
+        }
+        .filter { it.time in from..to }
 
     // The likely end of the month after the current one: with past months that moved nothing, the
     // current one's end too.

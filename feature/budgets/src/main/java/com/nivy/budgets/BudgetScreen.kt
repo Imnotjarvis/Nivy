@@ -22,6 +22,7 @@ import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.colors.deleteRed
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.data.model.Budget
 import com.nivy.base.model.TransactionType
 import androidx.compose.ui.graphics.Color
@@ -112,8 +113,7 @@ internal fun BoxWithConstraintsScope.UI(
     // content is on its way, the one before stays, then fades through to it, sliding the way time
     // goes. The same month loading again changes where it is. A whole state's period is its content's.
     // Until the first load ends no state is whole, and the tab shows the latest: it fills in as it loads.
-    var whole by remember { mutableStateOf(state) }
-    if (state.contentPeriod != null || whole.contentPeriod == null) whole = state
+    val whole = rememberLastWhole(state) { state.contentPeriod != null || it.contentPeriod == null }
     val month = rememberFadeThrough(
         target = whole,
         contentKey = { it.contentPeriod },

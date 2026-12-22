@@ -83,7 +83,7 @@ data class SimulatorState(
 
 /** The name dialog: a new simulation's, or the [simulation] renamed. */
 @Immutable
-data class Naming(val simulation: Simulation?)
+data class Naming(val simulation: Simulation?, val autoFocusKeyboard: Boolean = true)
 
 sealed interface SimulatorEvent {
     data class SelectRange(val range: SimulatorRange) : SimulatorEvent

@@ -18,17 +18,7 @@ private const val N_100K = 100000
 private const val THOUSAND = 1000
 
 fun String.amountToDoubleOrNull(): Double? {
-    return this.normalizeAmount().toDoubleOrNull()
-}
-
-fun String.amountToDouble(): Double {
-    return this.normalizeAmount().toDouble()
-}
-
-private fun String.normalizeAmount(): String {
-    return this.removeGroupingSeparator()
-        .normalizeDecimalSeparator()
-        .toAsciiDigits()
+    return this.normalizeExpression().toDoubleOrNull()
 }
 
 fun String.normalizeExpression(): String {

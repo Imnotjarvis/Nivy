@@ -73,6 +73,8 @@ class MonthAndTrendsAgreeTest {
         }
         coEvery { findAllDueToBetween(any(), any()) } returns emptyList()
         coEvery { findFirstPaidTime() } returns transactions.minOf { it.time }
+        // Nothing paid is dated ahead.
+        coEvery { balanceChanges(any(), any()) } returns emptyList()
     }
     private val accountRepository = mockk<AccountRepository> {
         coEvery { findAll() } returns listOf(Bank, Hidden)
@@ -84,6 +86,11 @@ class MonthAndTrendsAgreeTest {
     // The balances aren't what the tiles count: every account holds nothing.
     private val accountBalanceUseCase = mockk<AccountBalanceUseCase> {
         coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.ZERO) }
+        coEvery { balances(any(), any()) } answers {
+            firstArg<List<Account>>().map { account ->
+                secondArg<List<Instant>>().map { AccountBalanceDetails(account, BigDecimal.ZERO) }
+            }
+        }
     }
     private val exchangeUseCase = mockk<ExchangeUseCase> {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
@@ -95,7 +102,7 @@ class MonthAndTrendsAgreeTest {
         categoryRepository = categoryRepository,
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
         walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balance(any(), any()) } returns BigDecimal.ZERO
+            coEvery { balances(any(), any()) } answers { secondArg<List<Instant>>().map { 0.0 } }
         },
         accountBalanceUseCase = accountBalanceUseCase,
         // October is over: there's no Free to spend to work out from its split and what's carried over.

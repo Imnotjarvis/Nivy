@@ -51,7 +51,7 @@ class SettingsScrollTest {
                         checkNotNull(list.config[SemanticsActions.ScrollBy].action)(0f, (228 * PxPerDp).toFloat())
                     }
                     CompositionLocalProvider(LocalContext provides activity) {
-                        UI(currencyCode = "EUR", theme = Theme.DARK, lockApp = false, onSetCurrency = {})
+                        UI(state = SampleSettingsState.copy(currentTheme = Theme.DARK), onEvent = {})
                     }
                 }
             }

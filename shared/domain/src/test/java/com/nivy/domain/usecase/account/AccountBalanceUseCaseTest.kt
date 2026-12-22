@@ -7,6 +7,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.AccountValue
 import com.nivy.data.model.AccountValueId
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.Expense
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
@@ -20,6 +21,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -50,7 +52,7 @@ class AccountBalanceUseCaseTest {
         values(value(1_200.0, day = 3), value(1_300.0, day = 5))
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then
         output.balance.toDouble() shouldBe 1_800.0
@@ -64,7 +66,7 @@ class AccountBalanceUseCaseTest {
         values(value(900.0, day = 5))
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then: a loss of 100 on the 1,000 put in, and 200 taken out since
         output.balance.toDouble() shouldBe 700.0
@@ -78,7 +80,7 @@ class AccountBalanceUseCaseTest {
         values(value(330.0, day = 5, cash = 700.0))
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then
         output.balance.toDouble() shouldBe 1_030.0
@@ -93,7 +95,7 @@ class AccountBalanceUseCaseTest {
         values(value(330.0, day = 5, cash = 700.0))
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then
         output.balance.toDouble() shouldBe 1_330.0
@@ -108,7 +110,7 @@ class AccountBalanceUseCaseTest {
         values(value(330.0, day = 5, cash = 700.0))
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then
         output.balance.toDouble() shouldBe 130.0
@@ -122,7 +124,7 @@ class AccountBalanceUseCaseTest {
         values(value(1_050.0, day = 5))
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then
         output.balance.toDouble() shouldBe 1_150.0
@@ -136,7 +138,7 @@ class AccountBalanceUseCaseTest {
         values()
 
         // when
-        val output = useCase.balance(Investment)
+        val output = balance(Investment)
 
         // then
         output.balance.toDouble() shouldBe 1_000.0
@@ -149,7 +151,7 @@ class AccountBalanceUseCaseTest {
         transactions(transferIn(1_000.0, day = 1), expense(40.0, day = 40))
 
         // when
-        val output = useCase.balance(Investment.copy(type = AccountType.BANK))
+        val output = balance(Investment.copy(type = AccountType.BANK))
 
         // then
         output.balance.toDouble() shouldBe 1_000.0
@@ -161,7 +163,7 @@ class AccountBalanceUseCaseTest {
         transactions(transferIn(1_000.0, day = 1), expense(40.0, day = 2))
 
         // when
-        val output = useCase.balance(Investment.copy(type = AccountType.BANK))
+        val output = balance(Investment.copy(type = AccountType.BANK))
 
         // then
         output.balance.toDouble() shouldBe 960.0
@@ -169,15 +171,27 @@ class AccountBalanceUseCaseTest {
         coVerify(exactly = 0) { accountValueRepository.findByAccount(any()) }
     }
 
-    // The database sums the transactions dated in the range asked, as they're counted one by one.
+    // The balance now: the same asked for alone and with the balances at other times.
+    private suspend fun balance(account: Account): AccountBalanceDetails {
+        val now = useCase.balance(account)
+        useCase.balances(listOf(account), listOf(day(4), Now, day(5))).single() shouldBe listOf(
+            useCase.balance(account, ClosedTimeRange.to(day(4))),
+            now,
+            useCase.balance(account, ClosedTimeRange.to(day(5))),
+        )
+        return now
+    }
+
+    // The database counts the transactions dated in the range asked one by one, summed or not.
     private fun transactions(vararg transactions: Transaction) {
+        fun changes(account: UUID, from: Instant, to: Instant) = transactions.filter { it.time in from..to }
+            .map { BalanceChange(account, it.time, AccountValueFunctions.balance(it, account).toDouble()) }
         coEvery { transactionRepository.balance(any(), any(), any()) } answers {
             // AccountId, a value class, comes as the UUID it wraps.
-            val account = firstArg<UUID>()
-            val (from, to) = secondArg<Instant>() to thirdArg<Instant>()
-            transactions.filter { it.time in from..to }
-                .sumOf { AccountValueFunctions.balance(it, account) }
-                .toDouble()
+            changes(firstArg(), secondArg(), thirdArg()).sumOf { it.amount }
+        }
+        coEvery { transactionRepository.balanceChanges(any(), any()) } answers {
+            changes(Investment.id.value, firstArg(), secondArg()) + changes(Main.value, firstArg(), secondArg())
         }
     }
 

@@ -158,68 +158,22 @@ fun parseDate(
 // What follows the seconds ("13:00:00.000", as Cashew writes every date): the time is read to the second.
 private val FractionOfSecond = Regex("""(\d:\d{2})[.,]\d{1,9}(?!\d)""")
 
-private fun possibleDateFormats(metadata: DateMetadata): List<String> {
-    return when (metadata) {
-        DateMetadata.DateFirst -> listOf(
-            "dd/MM/yyyy HH:mm:ss",
-            "dd-MM-yyyy HH:mm:ss",
-            "dd/MM/yyyy H:mm",
-            "dd-MM-yyyy H:mm",
-            "dd/MM/yyyy HH:mm",
-            "dd-MM-yyyy HH:mm",
-            "dd/MM/yyyy",
-            "dd-MM-yyyy",
-            "d MMM yyyy HH:mm:ss",
-            "d MMM yyyy H:mm",
-            "d MMM yyyy HH:mm",
-            "d MMM yyyy",
-            "dd MMM yyyy",
-            // Year first is year-month-day (ISO), whichever order the file uses otherwise.
-            "yyyy/MM/dd HH:mm:ss",
-            "yyyy-MM-dd HH:mm:ss",
-            "yyyy/MM/dd H:mm",
-            "yyyy-MM-dd H:mm",
-            "yyyy/MM/dd HH:mm",
-            "yyyy-MM-dd HH:mm",
-            "yyyy/MM/dd",
-            "yyyy-MM-dd",
-            "yyyy d MMM HH:mm:ss",
-            "yyyy d MMM H:mm",
-            "yyyy d MMM HH:mm",
-            "yyyy d MMM",
-            "yyyy dd MMM"
-        )
+private fun possibleDateFormats(metadata: DateMetadata): List<String> = when (metadata) {
+    DateMetadata.DateFirst ->
+        withTimes("dd/MM/yyyy", "dd-MM-yyyy") + withTimes("d MMM yyyy") + "dd MMM yyyy" +
+            YearFirst + withTimes("yyyy d MMM") + "yyyy dd MMM"
 
-        DateMetadata.MonthFirst -> listOf(
-            "MM/dd/yyyy HH:mm:ss",
-            "MM-dd-yyyy HH:mm:ss",
-            "MM/dd/yyyy H:mm",
-            "MM-dd-yyyy H:mm",
-            "MM/dd/yyyy HH:mm",
-            "MM-dd-yyyy HH:mm",
-            "MM/dd/yyyy",
-            "MM-dd-yyyy",
-            "MMM d yyyy HH:mm:ss",
-            "MMM d yyyy H:mm",
-            "MMM d yyyy HH:mm",
-            "MMM d yyyy",
-            "MMM dd yyyy",
-            "yyyy/MM/dd HH:mm:ss",
-            "yyyy-MM-dd HH:mm:ss",
-            "yyyy/MM/dd H:mm",
-            "yyyy-MM-dd H:mm",
-            "yyyy/MM/dd HH:mm",
-            "yyyy-MM-dd HH:mm",
-            "yyyy/MM/dd",
-            "yyyy-MM-dd",
-            "yyyy MMM d HH:mm:ss",
-            "yyyy MMM d H:mm",
-            "yyyy MMM d HH:mm",
-            "yyyy MMM d",
-            "yyyy MMM dd"
-        )
-    }
+    DateMetadata.MonthFirst ->
+        withTimes("MM/dd/yyyy", "MM-dd-yyyy") + withTimes("MMM d yyyy") + "MMM dd yyyy" +
+            YearFirst + withTimes("yyyy MMM d") + "yyyy MMM dd"
 }
+
+// Year first is year-month-day (ISO), whichever order the file uses otherwise.
+private val YearFirst = withTimes("yyyy/MM/dd", "yyyy-MM-dd")
+
+// The [dates] with a time to the second, then to the minute, then without one.
+private fun withTimes(vararg dates: String): List<String> =
+    listOf(" HH:mm:ss", " H:mm", " HH:mm", "").flatMap { time -> dates.map { it + time } }
 // endregion
 
 /** A text field (account, currency, category, title, description), trimmed; null when blank. */

@@ -18,12 +18,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.NivyBasicTextField
+import com.nivy.wallet.ui.theme.components.NivyTextField
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +78,7 @@ fun SearchInput(
             modifier = Modifier.weight(5f),
             contentAlignment = Alignment.CenterEnd
         ) {
-            NivyBasicTextField(
+            NivyTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = if (showClearIcon) ClearIconWidth else 0.dp)
@@ -85,15 +86,16 @@ fun SearchInput(
                     .focusRequester(searchFocus),
                 value = searchQueryTextFieldValue,
                 hint = hint,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                // A hint wider than the field ends with an ellipsis instead of growing it.
+                hintLines = 1,
                 keyboardActions = KeyboardActions(
                     onDone = {
                         hideKeyboard(view)
                         onSubmit()
                     }
                 ),
-                onValueChanged = {
-                    onSetSearchQueryTextField(it)
-                }
+                onValueChange = onSetSearchQueryTextField,
             )
 
             if (showClearIcon && searchQueryTextFieldValue.text.isNotEmpty()) {

@@ -4,11 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -57,13 +55,5 @@ internal fun ImportFrom(
                 lead = { NivyIcon(icon = R.drawable.ic_export_csv, size = IconSize.Large) },
             )
         }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        ImportFrom(launchedFromOnboarding = true)
     }
 }

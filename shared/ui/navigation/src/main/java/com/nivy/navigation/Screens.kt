@@ -9,22 +9,13 @@ import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.util.UUID
 
-data object MainScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object MainScreen : Screen
 
-data object OnboardingScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object OnboardingScreen : Screen
 
 data class CSVScreen(
     val launchedFromOnboarding: Boolean
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
 data class EditTransactionScreen(
     val initialTransactionId: UUID?,
@@ -38,10 +29,7 @@ data class EditTransactionScreen(
     val title: String? = null,
     val amount: Double? = null,
     val creditCardId: UUID? = null,
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
 data class TransactionsScreen(
     val accountId: UUID? = null,
@@ -51,10 +39,7 @@ data class TransactionsScreen(
     val transactions: List<Transaction> = persistentListOf(),
     // Opened from a budget's page: what it shows is the budget's, over its range.
     val budgetPage: BudgetPage? = null,
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
 data class PieChartStatisticScreen(
     val type: TransactionType,
@@ -62,10 +47,7 @@ data class PieChartStatisticScreen(
     val transactions: ImmutableList<Transaction> = persistentListOf(),
     val treatTransfersAsIncomeExpense: Boolean = false,
     val budgetPage: BudgetPage? = null,
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
 /**
  * The pie chart as [budget]'s page for [month], which [range] covers: headed by the budget's name
@@ -92,30 +74,18 @@ data class EditPlannedScreen(
     val startDate: Instant? = null,
     val repeatedTransactionId: UUID? = null,
 ) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-
     fun mandatoryFilled(): Boolean {
         return amount != null && amount > 0.0 &&
                 accountId != null
     }
 }
 
-data object BalanceScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object BalanceScreen : Screen
 
-data object PlannedPaymentsScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object PlannedPaymentsScreen : Screen
 
 /** The quick adds, to add, change, reorder or delete. */
-data object QuickAddsScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object QuickAddsScreen : Screen
 
 /** A quick add's editor: a new one, filled in with what's given, or [quickAddId]'s. */
 data class EditQuickAddScreen(
@@ -127,57 +97,34 @@ data class EditQuickAddScreen(
     val categoryId: UUID? = null,
     val title: String? = null,
     val creditCardId: UUID? = null,
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
-data object CategoriesScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object CategoriesScreen : Screen
 
-data object SettingsScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object SettingsScreen : Screen
 
 data class ImportScreen(
     val launchedFromOnboarding: Boolean
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
-data object ReportScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object ReportScreen : Screen
 
-data object LoansScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object LoansScreen : Screen
 
-data object SearchScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object SearchScreen : Screen
 
 data class LoanDetailsScreen(
     val loanId: UUID
-) : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+) : Screen
 
-data object ExchangeRatesScreen : Screen {
-    override val isLegacy: Boolean
-        get() = true
-}
+data object ExchangeRatesScreen : Screen
 
 /** The simulator: expenses and incomes tried on the months ahead, [simulationId] shown, or the first. */
-data class SimulatorScreen(val simulationId: UUID? = null) : Screen
+data class SimulatorScreen(val simulationId: UUID? = null) : Screen {
+    override val isLegacy get() = false
+}
 
 /** Insights: a period's totals sent to a model through OpenRouter, and what it finds in them. */
-data object InsightsScreen : Screen
+data object InsightsScreen : Screen {
+    override val isLegacy get() = false
+}

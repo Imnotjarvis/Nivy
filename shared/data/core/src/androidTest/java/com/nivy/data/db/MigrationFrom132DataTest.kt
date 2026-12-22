@@ -36,12 +36,12 @@ import java.util.UUID
 
 /**
  * A wallet from before Nivy's first database change (132), with a row in every table, opened the
- * way the app opens it after an update: Room runs 132 to 142 and checks the schema. Everything
+ * way the app opens it after an update: Room runs every migration and checks the schema. Everything
  * then reads back through the app's own DAOs as it was, with the new columns at their defaults,
  * and the balances still add up.
  */
 @RunWith(AndroidJUnit4::class)
-class Migration132to142DataTest {
+class MigrationFrom132DataTest {
 
     @get:Rule
     val helper: MigrationTestHelper = MigrationTestHelper(
@@ -70,7 +70,7 @@ class Migration132to142DataTest {
     private val loanPayment = UUID.randomUUID()
 
     @Test
-    fun aWalletAt132KeepsEveryRowAt142() {
+    fun aWalletAt132KeepsEveryRow() {
         helper.createDatabase(TestDb, 132).apply {
             insertWallet()
             close()
@@ -314,7 +314,7 @@ class Migration132to142DataTest {
     private val Instant.millis get() = toEpochMilli()
 
     private companion object {
-        const val TestDb = "migration-132-138-data-test"
+        const val TestDb = "migration-from-132-data-test"
 
         const val Green = -11751600
         const val Black = -16777216

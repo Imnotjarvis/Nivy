@@ -179,7 +179,6 @@ dependencies {
     implementation(libs.bundles.kotlin.android)
     implementation(libs.bundles.arrow)
     implementation(libs.bundles.compose)
-    debugImplementation(libs.compose.tooling)
     implementation(libs.bundles.activity)
     implementation(libs.datastore)
     implementation(libs.androidx.biometrics)

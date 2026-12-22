@@ -20,6 +20,7 @@ import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.balanceMoves
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
@@ -162,16 +163,10 @@ class SimulatorUseCase @Inject constructor(
     ): Map<YearMonth, KnownMonth> {
         val after = now.plusMillis(1)
         val end = months.last().second.to()
-        // Only a month something is dated in can move: a card charges a purchase after it's made.
-        val dated = transactionRepository.findAllBetween(after, end)
-            .flatMap { listOfNotNull(it.time, it.metadata.purchaseDateTime) }
-            .filter { !it.isBefore(after) }
-        val moving = months.filter { (_, range) -> dated.any(range::includes) }
+        val moves = transactionRepository.balanceMoves(after, end, accounts.values, rates)
+        val moving = months.filter { (_, range) -> moves.any { (time, _) -> range.includes(time) } }
         val cash = moving.associate { (month, range) ->
-            val from = maxOf(after, range.from())
-            month to accounts.values.sumOf { account ->
-                rates.inBase(transactionRepository.balance(account.id, from, range.to()), account.asset)
-            }
+            month to moves.filter { (time, _) -> range.includes(time) }.sumOf { (_, amount) -> amount }
         }
         val (flows, charged) = asFlows(transactionRepository.paidBetween(after, end, accounts.keys), rates)
         return knownMonths(cash, flows, moving.map { (month, range) -> month to range.days(timeConverter) }, charged)

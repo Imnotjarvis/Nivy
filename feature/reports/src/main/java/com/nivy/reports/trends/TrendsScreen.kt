@@ -15,16 +15,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationId
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
@@ -62,8 +59,7 @@ internal fun TrendsUi(
     // range's trends are on their way, the ones before stay, then fade through to them, sliding the
     // way the selector's fill went. The same range's trends change where they are. A whole state's
     // detail, if it has one, is its range's. Without a detail the tab follows the latest.
-    var whole by remember { mutableStateOf(state) }
-    if (state.detail == null || state.detail.range == state.range) whole = state
+    val whole = rememberLastWhole(state) { state.detail == null || state.detail.range == state.range }
     val range = rememberFadeThrough(
         target = whole,
         contentKey = { it.detail?.range },

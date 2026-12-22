@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
@@ -25,7 +26,6 @@ import com.nivy.wallet.ui.component.IncomeExpensesCards
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.component.InvestmentCards
 import com.nivy.wallet.ui.component.ItemStatisticToolbar
-import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.utils.balancePrefix
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -37,7 +37,6 @@ import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.ui.theme.components.BalanceRow
-import com.nivy.wallet.ui.theme.components.BalanceRowMedium
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.isDarkColor
@@ -46,32 +45,24 @@ import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.onTint
 
-@Suppress("LongParameterList")
 @Composable
 internal fun Header(
     screen: TransactionsScreen,
+    state: TransactionsState,
     // The month's figures in the cards, and a category's under its name, which change with it.
-    month: FadingContent<PeriodContent>,
-    currency: String,
-    baseCurrency: String,
+    month: FadingContent<TransactionsState>,
     itemColor: Color,
     pickedColor: Color,
-    account: Account?,
-    category: Category?,
-    balance: Double,
-    balanceBaseCurrency: Double?,
-    income: Double,
-    expenses: Double,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-
     onBalanceClick: () -> Unit,
-    showCategoryModal: () -> Unit,
-    showAccountModal: () -> Unit,
-    treatTransfersAsIncomeExpense: Boolean = false,
-    investment: InvestmentData? = null,
-    onUpdateValue: (() -> Unit)? = null,
+    onUpdateValue: (() -> Unit)?,
 ) {
+    val account = state.account
+    val category = state.category
+    val currency = state.currency
+    val investment = state.investment
+    val treatTransfersAsIncomeExpense = state.treatTransfersAsIncomeExpense
     val contrastColor = readableOn(itemColor)
     // The account's or category's color, deepened or lightened until it reads on its tint: for
     // labels and dates, never for money, which is in contrastColor.
@@ -102,8 +93,7 @@ internal fun Header(
             secondaryColor = secondaryColor,
             account = account,
             category = category,
-            showAccountModal = showAccountModal,
-            showCategoryModal = showCategoryModal
+            onClick = onEdit,
         )
 
         // A category's figure, or the unspecified one's, is its month's; an account's, its balance, isn't.
@@ -117,7 +107,7 @@ internal fun Header(
                 },
             textColor = contrastColor,
             currency = currency,
-            balance = figure?.balance ?: balance,
+            balance = figure?.balance ?: state.balance,
             balanceAmountPrefix = if (category != null) {
                 balancePrefix(
                     income = month.shown.income,
@@ -128,20 +118,21 @@ internal fun Header(
             }
         )
 
-        if (currency != baseCurrency && balanceBaseCurrency != null) {
-            BalanceRowMedium(
+        if (currency != state.baseCurrency && state.balanceBaseCurrency != null) {
+            BalanceRow(
                 modifier = Modifier
                     .padding(start = 32.dp)
                     .clickableNoIndication(rememberInteractionSource()) {
                         onBalanceClick()
                     },
                 textColor = contrastColor,
-                currency = baseCurrency,
-                balance = balanceBaseCurrency,
+                currency = state.baseCurrency,
+                balance = state.balanceBaseCurrency,
+                balanceFontSize = 26.sp,
                 balanceAmountPrefix = if (category != null) {
                     balancePrefix(
-                        income = income,
-                        expenses = expenses
+                        income = state.income,
+                        expenses = state.expenses
                     )
                 } else {
                     null
@@ -189,6 +180,17 @@ internal fun Header(
                 onUpdateValue = onUpdateValue,
             )
         } else {
+            val showPieChart = { type: TransactionType ->
+                if (account != null) {
+                    nav.navigateTo(
+                        PieChartStatisticScreen(
+                            type = type,
+                            accountList = persistentListOf(account.id.value),
+                            treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense
+                        )
+                    )
+                }
+            }
             IncomeExpensesCards(
                 history = month.shown.history,
                 currency = currency,
@@ -200,28 +202,8 @@ internal fun Header(
                 // The page's surface, which the header's tint is made to stand off.
                 tileColor = MaterialTheme.colorScheme.surface,
                 figuresModifier = month.modifier,
-                incomeHeaderCardClicked = {
-                    if (account != null) {
-                        nav.navigateTo(
-                            PieChartStatisticScreen(
-                                type = TransactionType.INCOME,
-                                accountList = persistentListOf(account.id.value),
-                                treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense
-                            )
-                        )
-                    }
-                },
-                expenseHeaderCardClicked = {
-                    if (account != null) {
-                        nav.navigateTo(
-                            PieChartStatisticScreen(
-                                type = TransactionType.EXPENSE,
-                                accountList = persistentListOf(account.id.value),
-                                treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense
-                            )
-                        )
-                    }
-                }
+                incomeHeaderCardClicked = { showPieChart(TransactionType.INCOME) },
+                expenseHeaderCardClicked = { showPieChart(TransactionType.EXPENSE) },
             ) { trnType ->
                 nav.navigateTo(
                     EditTransactionScreen(
@@ -244,24 +226,12 @@ private fun Item(
     secondaryColor: Color,
     account: Account?,
     category: Category?,
-
-    showCategoryModal: () -> Unit,
-    showAccountModal: () -> Unit,
+    onClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .padding(start = 22.dp)
-            .clickableNoIndication(rememberInteractionSource()) {
-                when {
-                    account != null -> {
-                        showAccountModal()
-                    }
-
-                    category != null -> {
-                        showCategoryModal()
-                    }
-                }
-            },
+            .clickableNoIndication(rememberInteractionSource(), onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when {
