@@ -18,6 +18,7 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.ui.theme.modal.monthButtonText
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.unbroken
 import java.text.DecimalFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -27,7 +28,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-// What the two stats screens, the month in detail and Trends, write and draw alike.
+// What the stats screens, the month in detail and Trends, and Budgets write and draw alike.
 
 /** [day]'s date, without its weekday. */
 @Composable
@@ -74,6 +75,20 @@ fun pointLabel(point: LocalDate, step: ChartStep, spansYears: Boolean): String =
         if (spansYears) stringResource(R.string.trends_month_year, name, point.year) else name
     }
     ChartStep.Year -> "${point.year}"
+}
+
+/**
+ * The months from [first] to [last] by their short names, "Jun - Oct", as a chart names them; one
+ * alone, its name; with the years at both ends when they're two. Kept on one line: on a narrow
+ * phone the line breaks before them, not between them.
+ */
+@Composable
+@ReadOnlyComposable
+fun monthsSpan(first: YearMonth, last: YearMonth): String {
+    val years = first.year != last.year
+    val from = pointLabel(first.atDay(1), ChartStep.Month, spansYears = years).unbroken()
+    val to = pointLabel(last.atDay(1), ChartStep.Month, spansYears = years).unbroken()
+    return if (first == last) from else stringResource(R.string.buckets_months_span, from, to)
 }
 
 /**

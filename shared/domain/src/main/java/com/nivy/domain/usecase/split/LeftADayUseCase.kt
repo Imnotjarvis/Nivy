@@ -50,16 +50,13 @@ class LeftADayUseCase @Inject constructor(
             baseCurrency = baseCurrency,
         )
         if (split.salary <= 0) return@withContext null
-        val carried = appPreferences.carrySince()?.let { since ->
-            carriedOverUseCase.carried(
-                since = since,
-                until = month.month,
-                startDayOfMonth = startDayOfMonth,
-                accounts = accounts,
-                categories = categories,
-                baseCurrency = baseCurrency,
-            )
-        }?.amount ?: 0.0
+        val carried = carriedOverUseCase.carriedInto(
+            running = month.month,
+            startDayOfMonth = startDayOfMonth,
+            accounts = accounts,
+            categories = categories,
+            baseCurrency = baseCurrency,
+        )?.amount ?: 0.0
         LeftADay(
             amount = split.leftADayWith(carried) ?: split.leftWith(carried),
             lastDay = split.daysLeft == 0,

@@ -197,6 +197,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
     private fun carriedOver(today: FixedTimeProvider) = CarriedOverUseCase(
         transactionRepository = transactionRepository,
         monthSplitUseCase = split(today),
+        appPreferences = appPreferences,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )

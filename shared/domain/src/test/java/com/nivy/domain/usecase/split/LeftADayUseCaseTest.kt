@@ -150,6 +150,7 @@ class LeftADayUseCaseTest {
             carriedOverUseCase = CarriedOverUseCase(
                 transactionRepository = transactions,
                 monthSplitUseCase = monthSplitUseCase,
+                appPreferences = appPreferences,
                 timeConverter = timeConverter,
                 dispatchers = TestDispatchersProvider,
             ),

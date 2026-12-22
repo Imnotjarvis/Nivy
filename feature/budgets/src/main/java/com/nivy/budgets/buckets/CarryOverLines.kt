@@ -16,7 +16,6 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
-import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
@@ -24,13 +23,12 @@ import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
-import com.nivy.wallet.ui.component.pointLabel
+import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.keptAmount
-import com.nivy.wallet.utils.unbroken
 import java.time.YearMonth
 import kotlin.math.abs
 
@@ -177,17 +175,3 @@ internal fun carriedADayStat(carried: CarriedADay, currency: String): Stat = Sta
     },
     valueColor = expenseRed(MaterialTheme.colorScheme.surfaceVariant).takeIf { carried.aDay < 0 },
 )
-
-/**
- * The months from [first] to [last] by their short names, "Jun - Oct", as a chart names them; one
- * alone, its name; with the years at both ends when they're two. Kept on one line: on a narrow
- * phone the line breaks before them, not between them.
- */
-@Composable
-@ReadOnlyComposable
-internal fun monthsSpan(first: YearMonth, last: YearMonth): String {
-    val years = first.year != last.year
-    val from = pointLabel(first.atDay(1), ChartStep.Month, spansYears = years).unbroken()
-    val to = pointLabel(last.atDay(1), ChartStep.Month, spansYears = years).unbroken()
-    return if (first == last) from else stringResource(R.string.buckets_months_span, from, to)
-}

@@ -27,16 +27,19 @@ import java.time.YearMonth
 class CarriedOverUseCaseTest {
     private val numbers = HomeNumbers()
     private val bank = runBlocking { numbers.account("Bank") }
+    private var carrySince: YearMonth? = null
+    private val appPreferences = mockk<AppPreferences> {
+        coEvery { salary() } returns 1_000.0
+        coEvery { salaryFromIncome() } returns false
+        coEvery { setAsideShare() } returns null
+        coEvery { settings() } returns null
+        coEvery { carrySince() } answers { carrySince }
+    }
     private val monthSplitUseCase = spyk(
         MonthSplitUseCase(
             transactionRepository = numbers.transactions,
             exchangeUseCase = numbers.exchange,
-            appPreferences = mockk<AppPreferences> {
-                coEvery { salary() } returns 1_000.0
-                coEvery { salaryFromIncome() } returns false
-                coEvery { setAsideShare() } returns null
-                coEvery { settings() } returns null
-            },
+            appPreferences = appPreferences,
             timeProvider = Today,
             timeConverter = timeConverter,
             dispatchers = TestDispatchersProvider,
@@ -45,6 +48,7 @@ class CarriedOverUseCaseTest {
     private val useCase = CarriedOverUseCase(
         transactionRepository = numbers.transactions,
         monthSplitUseCase = monthSplitUseCase,
+        appPreferences = appPreferences,
         timeConverter = timeConverter,
         dispatchers = TestDispatchersProvider,
     )
@@ -133,6 +137,26 @@ class CarriedOverUseCaseTest {
         coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any()) }
     }
 
+    @Test
+    fun `into the running month it carries from the month picked in Budgets`() = runTest {
+        // given: 100 over in September, 350 kept in October
+        spend("2026-09-20" to 1_100.0, "2026-10-05" to 650.0)
+
+        // then
+        carrySince = September
+        carriedInto(November) shouldBe Carried(250.0, September)
+        carrySince = October
+        carriedInto(November) shouldBe Carried(350.0, October)
+    }
+
+    @Test
+    fun `with no month picked nothing is carried, and no month is split`() = runTest {
+        spend("2026-09-20" to 1_100.0, "2026-10-05" to 650.0)
+
+        carriedInto(November) shouldBe null
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any()) }
+    }
+
     // Each amount spent by choice at noon of its day, or at its moment.
     private suspend fun spend(vararg spent: Pair<String, Double>) {
         spent.forEach { (at, amount) ->
@@ -144,6 +168,14 @@ class CarriedOverUseCaseTest {
         since = since,
         until = until,
         startDayOfMonth = startDayOfMonth,
+        accounts = listOf(bank),
+        categories = emptyList(),
+        baseCurrency = Euros,
+    )
+
+    private suspend fun carriedInto(running: YearMonth) = useCase.carriedInto(
+        running = running,
+        startDayOfMonth = 1,
         accounts = listOf(bank),
         categories = emptyList(),
         baseCurrency = Euros,

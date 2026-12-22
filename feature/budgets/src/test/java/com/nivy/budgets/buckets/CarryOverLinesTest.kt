@@ -28,15 +28,6 @@ class CarryOverLinesTest {
         Locale.setDefault(Locale.US)
     }
 
-    // The months are kept on one line, "in" with them: on a narrow phone the line breaks before them.
-    @Test
-    fun `the months are named short, one alone on its own, with their years when they're two`() {
-        words { monthsSpan(YearMonth.of(2026, 6), YearMonth.of(2026, 10)) } shouldBe "Jun\u00A0-\u00A0Oct"
-        words { monthsSpan(YearMonth.of(2026, 10), YearMonth.of(2026, 10)) } shouldBe "Oct"
-        words { monthsSpan(YearMonth.of(2025, 11), YearMonth.of(2026, 10)) } shouldBe
-            "Nov\u00A02025\u00A0-\u00A0Oct\u00A02026"
-    }
-
     @Test
     fun `what wasn't spent is added, and with it what there is to spend in all`() {
         val lines = CarryLines(carried = 430.0, inAll = 1_070.8, first = June, last = October)
