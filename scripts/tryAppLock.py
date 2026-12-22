@@ -242,6 +242,8 @@ def cancelled(trace, how):
     trace.append(settle())
     press_back_from_prompt()
     trace.append("(Back)")
+    if settle() == "locked page":
+        shot(f"{now_trying} {how}: the locked page")
     get_in(trace, how)
 
 
@@ -345,15 +347,47 @@ def killed_in_background(trace, how):
     get_in(trace, how)
 
 
+def killed_under_prompt(trace, how):
+    cold_start()
+    trace.append(settle())
+    sh("input keyevent 3")
+    time.sleep(2)
+    sh(f"am kill {PACKAGE}")
+    time.sleep(1)
+    start()
+    trace.append("(Home button, closed by Android, came back)")
+    get_in(trace, how)
+
+
+def redrawn_after_cancel(trace, how):
+    """The locked page asks again when Android recreates it, as no prompt is open."""
+    cold_start()
+    trace.append(settle())
+    press_back_from_prompt()
+    trace.append("(Back)")
+    trace.append(settle())
+    sh("settings put system font_scale 1.15")
+    time.sleep(3)
+    trace.append("(the phone's font size changed)")
+    get_in(trace, how)
+    sh("settings put system font_scale 1.0")
+    time.sleep(3)
+    trace.append(settle())
+
+
 WITH_PIN = [cold, cancelled, wrong_pin, away_and_back, home_under_prompt, screen_off_under_prompt,
-            redrawn_under_prompt, killed_in_background]
+            redrawn_under_prompt, redrawn_after_cancel, killed_in_background, killed_under_prompt]
 WITH_FINGER = [cold, wrong_finger, use_pin, cancelled, away_and_back, home_under_prompt,
-               screen_off_under_prompt, redrawn_under_prompt, five_wrong_fingers]
+               screen_off_under_prompt, redrawn_under_prompt, redrawn_after_cancel,
+               killed_under_prompt, five_wrong_fingers]
 
 results = {}  # (scenario, how) -> {variant: trace}
+now_trying = ""
 
 
 def try_scenarios(variant, scenarios, how):
+    global now_trying
+    now_trying = variant
     for scenario in scenarios:
         name = scenario.__name__.replace("_", " ")
         trace = []
@@ -394,6 +428,17 @@ def wait_for(pattern, seconds=40):
 def tap_on(pattern, seconds=40):
     tap(wait_for(pattern, seconds))
     time.sleep(1)
+
+
+def back_to(pattern):
+    """Back, until what's asked for is there: a dialog, the page and the menu under it close."""
+    for _ in range(5):
+        node = find(pattern, look())
+        if node:
+            return node
+        sh("input keyevent 4")
+        time.sleep(1.2)
+    return wait_for(pattern, 5)
 
 
 def width_and_height():
@@ -533,10 +578,8 @@ def visit_pages(variant):
     picture(variant, "settings")
     tap(scroll_to("Lock after leaving"))
     picture(variant, "delay dialog")
-    sh("input keyevent 4")
+    tap(back_to("Accounts"))
     time.sleep(1)
-    sh("input keyevent 4")
-    tap_on("Accounts")
     picture(variant, "accounts")
     tap_on("Reorder")
     picture(variant, "reorder list")
@@ -549,7 +592,8 @@ def visit_pages(variant):
     sh("input keyevent 4")
     time.sleep(1)
     picture(variant, "new expense")
-    date = next((n for n in look() if re.fullmatch(r"[A-Z][a-z]{2} \d{1,2}", n.text)), None)
+    log("   a new expense shows:", words(look())[:30])
+    date = next((n for n in look() if re.match(r"(Today|[A-Z][a-z]{2} \d{1,2})\b", n.text)), None)
     if date:
         tap(date)
         picture(variant, "date picker")
@@ -624,6 +668,16 @@ def print_sheet(name, data, out):
     print(f"SHEETEND {name}", flush=True)
 
 
+def part(work, *args):
+    """One part of the trial. What breaks in it is printed, and the rest goes on."""
+    try:
+        return work(*args)
+    except Exception:
+        traceback.print_exc()
+        shot(f"broke in {work.__name__}")
+        return None
+
+
 def main():
     global API
     parser = argparse.ArgumentParser()
@@ -649,8 +703,8 @@ def main():
         try_scenarios("before", [cold], "no screen lock")
         set_pin()
         try_scenarios("before", WITH_PIN, "PIN")
-        visit_pages("before")
-        fingers = enroll_finger()
+        part(visit_pages, "before")
+        fingers = part(enroll_finger)
         if fingers:
             try_scenarios("before", WITH_FINGER, "finger")
 
@@ -665,7 +719,7 @@ def main():
         try_scenarios("after", [cold], "no screen lock")
         set_pin()
         try_scenarios("after", WITH_PIN, "PIN")
-        visit_pages("after")
+        part(visit_pages, "after")
         if options.unguarded:
             install(options.unguarded, "without the guard")
             try_scenarios("unguarded", [redrawn_under_prompt], "PIN")
