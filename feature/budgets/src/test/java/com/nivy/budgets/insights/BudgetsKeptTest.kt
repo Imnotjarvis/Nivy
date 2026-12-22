@@ -1,6 +1,7 @@
 package com.nivy.budgets.insights
 
 import com.nivy.budgets.buckets.Bucket
+import com.nivy.budgets.buckets.CarryLines
 import com.nivy.budgets.buckets.ChartScale
 import com.nivy.budgets.buckets.LeftByDay
 import com.nivy.budgets.buckets.PaceNote
@@ -141,6 +142,45 @@ class BudgetsKeptTest {
                   },
                   "pace": {"type": "behind", "amount": 219.87},
                   "chargedLater": 50.0
+                }
+            """,
+        )
+
+    @Test
+    fun `the spending money left is kept with what earlier months carry into it, while they do`() =
+        BudgetsScreenPanels.SpendingLeft.keeps(
+            shown = SpendingLeftShown(
+                currency = "EUR",
+                left = 520.8,
+                free = 740.0,
+                byDay = LeftByDay(
+                    firstDay = LocalDate.of(2026, 11, 1),
+                    days = 30,
+                    left = listOf(740.0, 520.8),
+                    scale = ChartScale(low = 0.0, high = 740.0),
+                ),
+                pace = PaceNote.Ahead(150.8),
+                carry = CarryLines(
+                    carried = -100.0,
+                    inAll = 420.8,
+                    first = YearMonth.of(2026, 9),
+                    last = YearMonth.of(2026, 10),
+                ),
+            ),
+            serializer = SpendingLeftShown.serializer(),
+            json = """
+                {
+                  "currency": "EUR",
+                  "left": 520.8,
+                  "free": 740.0,
+                  "byDay": {
+                    "firstDay": "2026-11-01",
+                    "days": 30,
+                    "left": [740.0, 520.8],
+                    "scale": {"low": 0.0, "high": 740.0}
+                  },
+                  "pace": {"type": "ahead", "amount": 150.8},
+                  "carry": {"carried": -100.0, "inAll": 420.8, "first": "2026-09", "last": "2026-10"}
                 }
             """,
         )

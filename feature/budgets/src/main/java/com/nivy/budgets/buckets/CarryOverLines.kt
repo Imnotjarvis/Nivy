@@ -74,14 +74,14 @@ internal fun splitMonthName(split: MonthSplit): String = monthLabel(YearMonth.fr
 
 /**
  * The spending money left while what months don't spend carries over, [carry]. All there is in all
- * leads: this month's left and what the months before carried, under a label that says so in
+ * leads: this month's [left] and what the months before carried, under a label that says so in
  * words, "Over in all" once it's below zero, as its red does. Under it, what they carried, then this
- * month's own spending money on a bar, as the chart and its pace keep to it. A day held, [reading],
- * is named in the label's place, its amount what this month had left after it, as the chart reads
- * it, so that the panel stays as tall.
+ * month's own on a bar, of all that was [free], as the chart and its pace keep to it. A day held,
+ * [reading], is named in the label's place, its amount what this month had left after it, as the
+ * chart reads it, so that the panel stays as tall.
  */
 @Composable
-internal fun InAllLeft(split: MonthSplit, carry: CarryLines, reading: LeftReading?, currency: String) {
+internal fun InAllLeft(left: Double, free: Double, carry: CarryLines, reading: LeftReading?, currency: String) {
     val red = expenseRed(MaterialTheme.colorScheme.surfaceVariant)
     val amount = reading?.left ?: carry.inAll
     Text(
@@ -101,13 +101,13 @@ internal fun InAllLeft(split: MonthSplit, carry: CarryLines, reading: LeftReadin
     CarriedLine(carry, currency)
     Spacer(Modifier.height(12.dp))
     PanelNote(
-        text = thisMonthText(split, currency),
-        color = if (split.left < 0) red else MaterialTheme.colorScheme.onSurface,
+        text = thisMonthText(left, free, currency),
+        color = if (left < 0) red else MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.Normal,
     )
     Spacer(Modifier.height(8.dp))
     ProgressBar(
-        fraction = if (split.free > 0) split.left / split.free else 0.0,
+        fraction = if (free > 0) left / free else 0.0,
         color = bucketColor(Bucket.SpendingMoney),
     )
 }
@@ -145,17 +145,17 @@ internal fun carriedText(lines: CarryLines, currency: String): String {
     }
 }
 
-/** This month's own spending money, "520.80 of 740.00 EUR left this month", or how far it's over. */
+/** This month's own spending money, [left] of [free], "520.80 of 740.00 EUR left this month", or how far it's over. */
 @Composable
 @ReadOnlyComposable
-internal fun thisMonthText(split: MonthSplit, currency: String): String = if (split.left >= 0) {
+internal fun thisMonthText(left: Double, free: Double, currency: String): String = if (left >= 0) {
     stringResource(
         R.string.buckets_left_of_this_month,
-        formatAmount(split.left, currency),
-        keptAmount(split.free, currency),
+        formatAmount(left, currency),
+        keptAmount(free, currency),
     )
 } else {
-    stringResource(R.string.buckets_over_this_month, amountAndCode(-split.left, currency))
+    stringResource(R.string.buckets_over_this_month, amountAndCode(-left, currency))
 }
 
 /**

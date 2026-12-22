@@ -1,6 +1,7 @@
 package com.nivy.wallet.stats
 
 import arrow.core.None
+import com.nivy.balance.detail.EarlierOver
 import com.nivy.balance.usecase.MonthDetailUseCase
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.DateDisplayFormat
@@ -26,6 +27,7 @@ import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.LowestBalance
+import com.nivy.domain.usecase.insights.MonthsOver
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
@@ -46,6 +48,7 @@ import org.junit.Test
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -150,8 +153,10 @@ class InsightsAndMonthAgreeTest {
     private var planned = emptyList<Transaction>()
     private var budgets = emptyList<Budget>()
 
-    // The salary set in the settings: none unless a test sets one.
+    // The salary set in the settings, and the month Budgets carries earlier months over from: none
+    // unless a test sets them.
     private var salary = 0.0
+    private var carrySince: YearMonth? = null
 
     // What the bank, the one account in the balance, holds now: nothing, but where the runway and the
     // balance ahead are compared.
@@ -209,8 +214,7 @@ class InsightsAndMonthAgreeTest {
         coEvery { settings() } returns null
         coEvery { setAsideShare() } returns null
         coEvery { salaryFromIncome() } returns false
-        // Nothing's carried over from earlier months: what's left is the month's own.
-        coEvery { carrySince() } returns null
+        coEvery { carrySince() } answers { carrySince }
     }
 
     // The running month's split, which the screen's Free to spend and what Insights sends count from.
@@ -223,6 +227,14 @@ class InsightsAndMonthAgreeTest {
         dispatchers = TestDispatchersProvider,
     )
 
+    private val carriedOver = CarriedOverUseCase(
+        transactionRepository = transactionRepository,
+        monthSplitUseCase = monthSplit,
+        appPreferences = preferences,
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
+
     private val month = MonthDetailUseCase(
         transactionRepository = transactionRepository,
         accountRepository = accountRepository,
@@ -231,13 +243,7 @@ class InsightsAndMonthAgreeTest {
         walletBalanceUseCase = walletBalanceUseCase,
         accountBalanceUseCase = accountBalanceUseCase,
         monthSplitUseCase = monthSplit,
-        carriedOverUseCase = CarriedOverUseCase(
-            transactionRepository = transactionRepository,
-            monthSplitUseCase = monthSplit,
-            appPreferences = preferences,
-            timeConverter = TestTimeConverter(),
-            dispatchers = TestDispatchersProvider,
-        ),
+        carriedOverUseCase = carriedOver,
         exchangeUseCase = exchangeUseCase,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
@@ -251,6 +257,7 @@ class InsightsAndMonthAgreeTest {
         loanRepository = mockk<LoanRepository> { coEvery { findAll() } returns emptyList() },
         walletBalanceUseCase = walletBalanceUseCase,
         monthSplitUseCase = monthSplit,
+        carriedOverUseCase = carriedOver,
         exchangeUseCase = exchangeUseCase,
         appPreferences = preferences,
         timeProvider = FixedTime,
@@ -461,6 +468,33 @@ class InsightsAndMonthAgreeTest {
             ahead.lowest shouldBe LowestBalance(cents(lowest.amount), "Nov 22")
             lowest.day shouldBe LocalDate.of(2026, 11, 22)
             lowest.amount shouldBe (1_217.5 plusOrMinus Tiny)
+        }
+
+    @Test
+    fun `what earlier months went over takes the same from what's left in what Insights sends as on the screen`() =
+        runTest {
+            // given: a salary of 4,000.00 set, and October carried over: 4,200.00 spent by choice of
+            // the 3,950.00 its payment still due leaves
+            transactions = november + expense(day = 20, amount = 4_200.0)
+            planned = plannedInNovember
+            salary = 4_000.0
+            val october = YearMonth.of(2026, 10)
+            carrySince = october
+
+            // when
+            val free = month.detail(November, startDayOfMonth = 1, baseCurrency = "EUR").freeToSpend!!
+            val range = November.toRange(1, TestTimeConverter(), FixedTime)
+            val period = insights.period(range.from, range.to)
+            val grouping = InsightsGrouping.of(period.days)
+            val split = insights.payload(period, grouping, startDayOfMonth = 1, baseCurrency = "EUR").split!!
+
+            // then: 250.00 less than November's own 1,367.50, over the 15 days left
+            free.over shouldBe EarlierOver(amount = 250.0, first = october, last = october)
+            split.over shouldBe MonthsOver(amount = 250.0, first = october, last = october, name = "October")
+            split.left shouldBe cents(free.left)
+            split.left shouldBe 1_117.5
+            split.leftADay shouldBe cents(free.perDay)
+            split.leftADay shouldBe 74.5
         }
 
     @Test

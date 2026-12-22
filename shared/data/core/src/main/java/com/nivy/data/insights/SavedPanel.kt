@@ -1,7 +1,9 @@
 package com.nivy.data.insights
 
+import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
+import java.time.YearMonth
 
 // A panel of an answer as the phone keeps it: what it shows, worked out and written when the answer
 // was read, never an id. Ids are the payload's own, for one request (categories go by rank), so a
@@ -100,8 +102,8 @@ data class SavedSplit(val now: SavedSplitParts, val asked: SavedSplitParts? = nu
 
 /**
  * A salary split's amounts: the [salary], the [bills], what's moved to [investments] and [setAside],
- * the [spendingMoney] that leaves, and what's [left] of it after what was spent, below zero when
- * more was.
+ * the [spendingMoney] that leaves, and what's [left] of it after what was spent and what earlier
+ * months went [over], where they did, below zero when they come to more.
  */
 @Serializable
 data class SavedSplitParts(
@@ -111,6 +113,15 @@ data class SavedSplitParts(
     val setAside: SavedValue,
     val spendingMoney: SavedValue,
     val left: SavedValue,
+    val over: SavedOver? = null,
+)
+
+/** How far the months from [first] to [last] went over their spending money in all: the [amount]. */
+@Serializable
+data class SavedOver(
+    val amount: SavedValue,
+    @Serializable(with = KSerializerYearMonth::class) val first: YearMonth,
+    @Serializable(with = KSerializerYearMonth::class) val last: YearMonth,
 )
 
 /**

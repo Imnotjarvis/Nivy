@@ -1,9 +1,12 @@
 package com.nivy.budgets.buckets
 
+import androidx.compose.runtime.Immutable
+import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
 import com.nivy.base.time.TimeProvider
 import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit
+import kotlinx.serialization.Serializable
 import java.time.Month
 import java.time.YearMonth
 
@@ -59,7 +62,14 @@ internal fun runningMonth(startDayOfMonth: Int, timeProvider: TimeProvider): Yea
  * zero once they went over by more than the others kept; and with what this month has left, what
  * there is to spend [inAll].
  */
-internal data class CarryLines(val carried: Double, val inAll: Double, val first: YearMonth, val last: YearMonth)
+@Serializable
+@Immutable
+internal data class CarryLines(
+    val carried: Double,
+    val inAll: Double,
+    @Serializable(with = KSerializerYearMonth::class) val first: YearMonth,
+    @Serializable(with = KSerializerYearMonth::class) val last: YearMonth,
+)
 
 /**
  * The lines of the month [split] splits, carrying over [since] a month, what the months up to this

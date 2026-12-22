@@ -10,7 +10,6 @@ import com.nivy.ui.testing.wordsOn
 import com.nivy.wallet.ui.component.Stat
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import kotlinx.collections.immutable.toImmutableList
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -49,16 +48,14 @@ class CarryOverLinesTest {
     // The sample November: 520.80 left of its 740.00, 150.80 ahead of an even pace.
     @Test
     fun `under all there is, this month stays in view, its whole kept on one line`() {
-        words { thisMonthText(SampleSplit, "EUR") } shouldBe "520.80 of 740.00\u00A0EUR left this\u00A0month"
+        words { thisMonthText(left = 520.8, free = 740.0, "EUR") } shouldBe
+            "520.80 of 740.00\u00A0EUR left this\u00A0month"
     }
 
     @Test
     fun `this month over, the line under all there is says by how much`() {
-        // 820.80 more spent on the 1st: 1,040.00 of the 740.00
-        val spent = SampleSplit.spentByDay.mapIndexed { day, amount -> if (day == 0) amount + 820.8 else amount }
-        val over = SampleSplit.copy(spentByDay = spent.toImmutableList())
-
-        words { thisMonthText(over, "EUR") } shouldBe "300.00 EUR over this month"
+        // 1,040.00 spent of the 740.00
+        words { thisMonthText(left = -300.0, free = 740.0, "EUR") } shouldBe "300.00 EUR over this month"
     }
 
     @Test

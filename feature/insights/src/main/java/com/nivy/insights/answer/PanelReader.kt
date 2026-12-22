@@ -6,6 +6,7 @@ import com.nivy.data.insights.PanelSlot
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedOver
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
@@ -193,6 +194,7 @@ private class PanelReader(
         setAside = amount(split.setAside),
         spendingMoney = amount(split.spendingMoney),
         left = amount(split.left),
+        over = split.over?.let { SavedOver(amount(it.amount), it.first, it.last) },
     )
 
     private fun overPeriod(budget: BudgetFigures) =
