@@ -2,8 +2,8 @@
 
 Cashew keeps everything in one SQLite database. Its Settings > Backups > "Export Cashew Data File"
 writes that database as `cashew-<date>.sql`, and Import > Cashew reads it. Its CSV export holds
-far less (no transfers' pairs, nothing planned, no loans or budgets): the manual CSV import reads
-it, as any CSV.
+far less (no transfers' pairs, nothing planned, no loans or budgets): Import > CSV file reads it,
+as any CSV.
 
 The code is in `feature/import-data`: `CashewReader.kt` reads the tables, `CashewPlanner.kt` (with
 `CashewLoans.kt` and `CashewBudgets.kt`) decides what comes over, and `ImportCashewUseCase` writes

@@ -333,6 +333,19 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   (`rateText`). A tap opens it on the amount keypad, where one set by hand can go "Back to the
   market rate", an outlined chip that says what comes instead, not a bin. Add rate asks for the
   currency first, of all those Nivy knows but the base, then opens the same keypad.
+- **Imports:** every page of an import is an `ImportPage`: back and, in onboarding, Skip in a bar
+  that stays, then the title, panels, and the main action at the foot, as wide as the panels. What
+  to import from is a row each of one panel, and so are the steps to a file, each with its number. A
+  CSV file's page has the file's first rows, then a row a field, in a panel each for the columns
+  Nivy needs, those a file can have, and transfers': the field over what its column reads as, in
+  grey ("41.20 · 2,400.00 · 3.20"), or, in the text's color, that it can't be read, and the column
+  at the end. A line over the main action names the fields still without one ("Choose a column for
+  Date and Type"). A tap on a field opens the file's columns, each with its first value in grey
+  (`ChoiceRow`'s `sample`): a field read in one way applies a tap; an amount, a date and a type also
+  say how they're read, and wait for Done. The wait says how much is done. A result's title counts
+  what came in ("41 of 48 rows imported"), never as a percentage, in green or in red. Under it are
+  the counts of what was added, without those of none, then what stayed out, each with why first and
+  what it holds in grey: up to five of them, else four and "Show all 7".
 - **Settings:** one page holds every option, in titled panels: Money and dates, Appearance, Adding
   transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
   as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the

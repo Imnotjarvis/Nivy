@@ -1,89 +1,90 @@
 package com.nivy.importdata.csvimport.flow
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.importdata.cashew.LeftOut
 import com.nivy.importdata.cashew.LeftOut.Reason
-import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.ui.R
-import com.nivy.wallet.utils.formatLocal
+import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.utils.unbroken
 
-/** What Cashew's import brought besides transactions, accounts and categories: each count above zero. */
-@Composable
-internal fun CashewCounts(cashew: CashewImportResult) {
-    listOf(
-        R.plurals.planned_payments_imported to cashew.plannedPayments,
-        R.plurals.loans_imported to cashew.loans,
-        R.plurals.budgets_imported to cashew.budgets,
-        R.plurals.tags_imported to cashew.tags,
-    ).filter { (_, count) -> count > 0 }.forEach { (plural, count) ->
-        Spacer(Modifier.height(4.dp))
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = pluralStringResource(plural, count, count),
-            style = MaterialTheme.typography.numberBodyLarge.copy(color = Gray, fontWeight = FontWeight.Bold),
-        )
-    }
+/**
+ * What of Cashew's stayed out, then what came over without a part of it: each reason with what it's
+ * about under it, a line each. A reason with many shows them all once it's in [whole].
+ */
+internal fun LazyListScope.cashewLeftOut(
+    leftOut: List<LeftOut>,
+    whole: Set<Reason>,
+    onShowAll: (Reason) -> Unit,
+) {
+    val (inPart, out) = leftOut.partition { it.reason in InPart }
+    reasons(R.string.import_left_out, out, whole, onShowAll)
+    reasons(R.string.import_in_part, inPart, whole, onShowAll)
 }
 
-/** What of Cashew's didn't come over, or not as it was: why, and what it names. */
-@Composable
-internal fun CashewLeftOut(leftOut: List<LeftOut>) {
+// Budgets that came over without these limits, and loans' payments counted as they are.
+private val InPart = setOf(Reason.CategoryLimits, Reason.LoanPaymentWithoutRate)
+
+private fun LazyListScope.reasons(
+    @StringRes title: Int,
+    leftOut: List<LeftOut>,
+    whole: Set<Reason>,
+    onShowAll: (Reason) -> Unit,
+) {
     if (leftOut.isEmpty()) return
-    Column {
-        Spacer(Modifier.height(32.dp))
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.cashew_left_out),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-        leftOut.forEach { (reason, items) ->
-            Spacer(Modifier.height(12.dp))
-            Text(
-                modifier = Modifier.padding(horizontal = 32.dp),
-                text = stringResource(reason.text()),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                modifier = Modifier.padding(horizontal = 32.dp),
-                text = items.take(ItemsShown).joinToString { it.label() },
-                style = MaterialTheme.typography.bodyMedium,
-                color = Gray,
-            )
-            if (items.size > ItemsShown) {
-                Text(
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                    text = stringResource(R.string.csv_more_failed_rows, items.size - ItemsShown),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Gray,
-                )
+    item { ImportSectionTitle(stringResource(title)) }
+    panel(leftOut.flatMap { linesOf(it, whole = it.reason in whole) }) { line, piece ->
+        Box(
+            modifier = Modifier
+                .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 16.dp)
+                .padding(bottom = if (piece.last) 16.dp else 0.dp),
+        ) {
+            when (line) {
+                is Line.Why -> RowName(stringResource(line.reason.text()), Modifier.padding(top = 16.dp))
+                is Line.About -> GreyText(line.item.text(), Modifier.padding(top = 4.dp))
+                is Line.More -> ShowAll(line.count, Modifier.padding(top = 12.dp)) { onShowAll(line.reason) }
             }
         }
     }
 }
 
-/** A name, with its day when it has one: "Free coffee (8 Oct 2026)". */
-private fun LeftOut.Item.label(): String {
-    val day = date?.formatLocal(pattern = "d MMM yyyy") ?: return name
-    return if (name.isBlank()) day else "$name ($day)"
+/** A line of a panel of reasons, each an item of the page's list, as a reason can have thousands. */
+internal sealed interface Line {
+    data class Why(val reason: Reason) : Line
+    data class About(val item: LeftOut.Item) : Line
+
+    /** The chip that shows all [count] of the [reason]'s. */
+    data class More(val reason: Reason, val count: Int) : Line
+}
+
+/** A reason's lines: why, what it's about, the first ones or, [whole], all of it, and the chip for the rest. */
+internal fun linesOf(leftOut: LeftOut, whole: Boolean): List<Line> = buildList {
+    val (reason, items) = leftOut
+    add(Line.Why(reason))
+    val shown = shownOf(items, whole)
+    shown.mapTo(this) { Line.About(it) }
+    if (shown.size < items.size) add(Line.More(reason, items.size))
+}
+
+/** A name, with its day when it has one: "Free coffee, Mar 8, 2026". */
+@Composable
+private fun LeftOut.Item.text(): String {
+    val day = date?.let {
+        with(LocalTimeFormatter.current) {
+            it.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false, withYear = true)).unbroken()
+        }
+    }
+    return listOfNotNull(name.takeIf { it.isNotBlank() }, day).joinToString()
 }
 
 @StringRes
@@ -97,5 +98,3 @@ private fun Reason.text(): Int = when (this) {
     Reason.BudgetWithoutRate -> R.string.cashew_budget_without_rate
     Reason.LoanPaymentWithoutRate -> R.string.cashew_loan_payment_without_rate
 }
-
-private const val ItemsShown = 5

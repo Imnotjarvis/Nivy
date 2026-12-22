@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
@@ -209,7 +211,9 @@ fun SelectableOptionRow(
 
 /**
  * One of a dialog's choices, in a list across it, 24 dp from its sides: the [chosen] one is filled
- * with the accent and has a tick before its [text], in [style]; the others are outlined.
+ * with the accent and has a tick before its [text], in [style]; the others are outlined. What tells
+ * it apart besides its name, as a file's column has its first value, is its [sample], in grey at the
+ * row's end: on one line, cut before the name would be.
  */
 @Composable
 fun ChoiceRow(
@@ -217,6 +221,7 @@ fun ChoiceRow(
     chosen: Boolean,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
+    sample: String? = null,
     onClick: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
@@ -238,9 +243,24 @@ fun ChoiceRow(
             if (chosen) NivyIcon(icon = R.drawable.ic_check, tint = content)
         }
         Text(
-            modifier = Modifier.padding(vertical = 16.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 16.dp),
             text = text,
             style = style.copy(color = content, fontWeight = FontWeight.Bold),
         )
+        if (sample != null) {
+            Spacer(Modifier.width(12.dp))
+            Text(
+                modifier = Modifier.widthIn(max = 136.dp),
+                text = sample,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = if (chosen) content else Gray,
+                    fontWeight = FontWeight.Normal,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

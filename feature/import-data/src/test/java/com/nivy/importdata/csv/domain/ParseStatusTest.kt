@@ -20,7 +20,7 @@ class ParseStatusTest {
 
         // then
         status.success shouldBe true
-        status.sampleValues shouldBe listOf("3.2", "800.0")
+        status.sampleValues shouldBe listOf(3.2, 800.0)
     }
 
     @Test
@@ -42,12 +42,5 @@ class ParseStatusTest {
         value shouldBe ""
     }
 
-    private fun amountColumn(index: Int) = ColumnMapping(
-        nivyColumn = 0,
-        helpInfo = 0,
-        name = "Amount",
-        index = index,
-        metadata = 1,
-        required = true,
-    )
+    private fun amountColumn(index: Int) = ColumnMapping(name = "Amount", index = index, metadata = 1)
 }

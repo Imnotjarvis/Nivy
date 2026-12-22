@@ -1,0 +1,111 @@
+package com.nivy.importdata.csv
+
+import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.phoneAt2x
+import com.nivy.wallet.NivyPreview
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import org.junit.Test
+
+/**
+ * What the sheets of the CSV page's fields send: the column chosen and how it's read reach the field
+ * together, with Done where there's more than the column to say, and × changes nothing.
+ */
+class ColumnSheetTapTest : PageTapTest() {
+    private val sent = mutableListOf<CSVEvent>()
+
+    @Test
+    fun `a field with only its column to choose takes the tap, and its sheet closes`() {
+        // when
+        onThePage(tap("Category"), tap("Details"))
+
+        // then
+        sent shouldBe listOf(CSVEvent.MapCategory(1, "Details"))
+        words shouldNotContain CategoryHelp
+    }
+
+    @Test
+    fun `None lets go of the column of a field that can do without`() {
+        // when
+        onThePage(tap("Category"), tap("None"))
+
+        // then
+        sent shouldBe listOf(CSVEvent.MapCategory(NoColumn, ""))
+        words shouldNotContain CategoryHelp
+    }
+
+    @Test
+    fun `a date's column and what comes first in it wait for Done`() {
+        // when
+        onThePage(tap("Date"), tap("Details"), tap("Month"))
+        val beforeDone = sent.toList()
+        onThePage(tap("Date"), tap("Details"), tap("Month"), tap(Done))
+
+        // then
+        beforeDone shouldBe emptyList()
+        sent shouldBe listOf(CSVEvent.MapDate(1, "Details"), CSVEvent.DataMetaChange(DateMetadata.MonthFirst))
+        words shouldNotContain WhichFirst
+    }
+
+    @Test
+    fun `× leaves a date as it was, and its sheet opens from there again`() {
+        // when
+        onThePage(tap("Date"), tap("Details"), tap("Month"), closeSheet(), tap("Date"), tap(Done))
+
+        // then
+        sent shouldBe listOf(CSVEvent.MapDate(0, "Booked on"), CSVEvent.DataMetaChange(DateMetadata.DateFirst))
+    }
+
+    @Test
+    fun `Done waits for a column where the field needs one`() {
+        // when there's no column for the date yet
+        onThePage(tap("Date"), tap(Done), without = CSVField.Date)
+
+        // then
+        sent shouldBe emptyList()
+        words shouldContain WhichFirst
+    }
+
+    @Test
+    fun `an amount says how it's read as its decimal point moves`() {
+        // when
+        onThePage(tap("Amount"), tap("× 10"), tap("× 10"))
+        val moved = words
+        onThePage(tap("Amount"), tap("÷ 10"), tap(Done))
+
+        // then
+        moved shouldContain "41.20 is read as 4,120.00"
+        sent shouldBe listOf(CSVEvent.MapAmount(4, "Value"), CSVEvent.AmountMultiplier(-10))
+    }
+
+    @Test
+    fun `the file's own words for the types go with its column`() {
+        // when
+        onThePage(tap("Type"), type("Credit", field = 0), type("Debit", field = 1), tap(Done))
+
+        // then
+        sent shouldBe listOf(
+            CSVEvent.MapType(6, "Kind"),
+            CSVEvent.TypeMetaChange(TrnTypeMetadata(income = "Credit", expense = "Debit", transfer = null)),
+        )
+    }
+
+    // On a phone as tall as the whole page.
+    private fun onThePage(vararg steps: () -> Unit, without: CSVField? = null) =
+        tapThrough(*steps, phone = phoneAt2x(height = 2_700)) {
+            NivyPreview {
+                CSVPage(
+                    state = SampleFile.state(without = setOfNotNull(without)),
+                    launchedFromOnboarding = false,
+                    onEvent = { sent += it },
+                )
+            }
+        }
+
+    private companion object {
+        const val Done = "Done"
+        const val WhichFirst = "Which comes first"
+        const val CategoryHelp = "A category not in Nivy yet is added"
+    }
+}

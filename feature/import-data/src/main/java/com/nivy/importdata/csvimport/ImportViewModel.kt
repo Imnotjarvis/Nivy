@@ -24,8 +24,8 @@ private const val Percent = 100
 enum class ImportSource { NIVY, CASHEW }
 
 /**
- * Imports a Nivy backup or Cashew's data file; any CSV file goes through the manual CSV import
- * instead.
+ * Imports a Nivy backup or Cashew's data file; a CSV file has a page of its own, with its own view
+ * model.
  */
 @HiltViewModel
 class ImportViewModel @Inject internal constructor(
@@ -61,6 +61,8 @@ class ImportViewModel @Inject internal constructor(
     fun uploadFile(context: Context) {
         (context as RootScreen).openFile { fileUri ->
             viewModelScope.launch {
+                // From the start: the last import's 100% would show until this one says how far it is.
+                _importProgressPercent.value = 0
                 _importStep.value = ImportStep.LOADING
                 val onProgress: suspend (Double) -> Unit = { progressPercent ->
                     com.nivy.wallet.utils.uiThread {

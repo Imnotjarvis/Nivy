@@ -1,27 +1,26 @@
 package com.nivy.importdata.csvimport
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nivy.data.backup.ImportResult
 import com.nivy.importdata.csvimport.flow.ImportFrom
 import com.nivy.importdata.csvimport.flow.ImportProcessing
 import com.nivy.importdata.csvimport.flow.ImportResultUI
 import com.nivy.importdata.csvimport.flow.instructions.ImportInstructions
+import com.nivy.importdata.csvimport.flow.whileOn
+import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.navigation.ImportScreen
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
-import com.nivy.data.backup.ImportResult
-import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.ui.R
-import androidx.activity.compose.BackHandler
+import com.nivy.wallet.NivyPreview
 
-@ExperimentalFoundationApi
 @Composable
-fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
+fun ImportCSVScreen(screen: ImportScreen) {
     val viewModel: ImportViewModel = viewModel()
 
     val importStep by viewModel.importStep.observeAsState(ImportStep.IMPORT_FROM)
@@ -40,7 +39,7 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
 
     UI(
         screen = screen,
-        importStep = importStep,
+        importStep = whileOn(screen, importStep),
         importProgressPercent = importProgressPercent,
         importResult = importResult,
         source = source,
@@ -48,7 +47,7 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
 
         onChooseNivyBackup = viewModel::chooseNivyBackup,
         onChooseCashew = viewModel::chooseCashew,
-        onUploadCSVFile = { viewModel.uploadFile(context) },
+        onChooseFile = { viewModel.uploadFile(context) },
         onSkip = {
             viewModel.skip(
                 screen = screen,
@@ -64,9 +63,8 @@ fun BoxWithConstraintsScope.ImportCSVScreen(screen: ImportScreen) {
     )
 }
 
-@ExperimentalFoundationApi
 @Composable
-private fun BoxWithConstraintsScope.UI(
+private fun UI(
     screen: ImportScreen,
 
     importStep: ImportStep,
@@ -77,7 +75,7 @@ private fun BoxWithConstraintsScope.UI(
 
     onChooseNivyBackup: () -> Unit = {},
     onChooseCashew: () -> Unit = {},
-    onUploadCSVFile: () -> Unit = {},
+    onChooseFile: () -> Unit = {},
     onSkip: () -> Unit = {},
     onFinish: () -> Unit = {},
 ) {
@@ -95,7 +93,7 @@ private fun BoxWithConstraintsScope.UI(
             ImportInstructions(
                 hasSkip = screen.launchedFromOnboarding,
                 onSkip = onSkip,
-                onUploadClick = onUploadCSVFile,
+                onChooseFile = onChooseFile,
                 source = source,
             )
         }
@@ -103,10 +101,9 @@ private fun BoxWithConstraintsScope.UI(
         ImportStep.LOADING -> {
             ImportProcessing(
                 progressPercent = importProgressPercent,
-                text = if (source == ImportSource.CASHEW) {
-                    R.string.importing_the_cashew_file
-                } else {
-                    R.string.importing_the_csv_file
+                title = when (source) {
+                    ImportSource.NIVY -> R.string.importing_the_backup
+                    ImportSource.CASHEW -> R.string.importing_the_cashew_file
                 },
             )
         }
@@ -123,11 +120,10 @@ private fun BoxWithConstraintsScope.UI(
     }
 }
 
-@ExperimentalFoundationApi
 @Preview
 @Composable
 private fun Preview() {
-    com.nivy.wallet.NivyPreview {
+    NivyPreview {
         UI(
             screen = ImportScreen(launchedFromOnboarding = true),
             importStep = ImportStep.IMPORT_FROM,

@@ -2,6 +2,8 @@ package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.backup.ImportResult
+import com.nivy.data.backup.RowProblem
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -19,11 +21,13 @@ import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
 import com.nivy.importdata.csv.ImportantFields
 import com.nivy.importdata.csv.MappingStatus
+import com.nivy.importdata.csv.NoColumn
 import com.nivy.importdata.csv.OptionalFields
 import com.nivy.importdata.csv.TransferFields
 import com.nivy.importdata.csv.TrnTypeMetadata
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -160,6 +164,112 @@ class CSVImporterV2Test {
             saved.map { (it as Expense).value.amount.value } shouldBe listOf(12.0, 4.125)
         }
 
+    // region Why a row stays out
+    @Test
+    fun `a row whose type isn't one of the three stays out for its type`() = runTest {
+        import(row(type = "Refund")).problem shouldBe RowProblem.NoType
+    }
+
+    @Test
+    fun `a row whose amount has no number stays out for its amount`() = runTest {
+        import(row(amount = "-")).problem shouldBe RowProblem.NoAmount
+    }
+
+    @Test
+    fun `a row whose amount is too large to be a number stays out for its amount`() = runTest {
+        import(row(amount = "9".repeat(400))).problem shouldBe RowProblem.NoAmount
+    }
+
+    @Test
+    fun `a row whose amount is zero stays out for the zero`() = runTest {
+        import(row(amount = "0.00")).problem shouldBe RowProblem.ZeroAmount
+    }
+
+    @Test
+    fun `a row whose date can't be read stays out for its date`() = runTest {
+        import(row(date = "yesterday")).problem shouldBe RowProblem.NoDate
+    }
+
+    @Test
+    fun `a row with no account stays out for its account`() = runTest {
+        import(row(account = " ")).problem shouldBe RowProblem.NoAccount
+    }
+
+    @Test
+    fun `a transfer that doesn't say where it goes stays out for that`() = runTest {
+        import(transfer(from = "Bank", to = "", amount = "10", toAmount = "")).problem shouldBe RowProblem.NoToAccount
+    }
+
+    @Test
+    fun `a transfer to the account it leaves stays out for that, whatever the case`() = runTest {
+        import(transfer(from = "Bank", to = "bank", amount = "10", toAmount = "")).problem shouldBe
+            RowProblem.SameAccount
+    }
+
+    @Test
+    fun `a transfer between two currencies with no To Amount stays out for what arrives`() = runTest {
+        import(transfer(from = "Bank", to = "Dollars", amount = "10", toAmount = "")).problem shouldBe
+            RowProblem.NoToAmount
+    }
+
+    @Test
+    fun `a transfer of which nothing arrives stays out for that, and makes no account`() = runTest {
+        // when it goes to an account the wallet doesn't have yet
+        val result = import(transfer(from = "Bank", to = "Brokerage", amount = "10", toAmount = "0"))
+
+        // then
+        result.problem shouldBe RowProblem.NoToAmount
+        result.accountsImported shouldBe 0
+        coVerify(exactly = 0) { accountRepository.save(any()) }
+    }
+
+    @Test
+    fun `a row that reads well and is still refused stays out with no reason of its own`() = runTest {
+        // given an account that's gone by the time its row is checked
+        coEvery { accountRepository.findById(any()) } returns null
+
+        // when
+        val result = import(row())
+
+        // then
+        result.problem shouldBe RowProblem.NotAdded
+    }
+
+    @Test
+    fun `a row with more than one problem stays out for the first, in the order they're checked`() = runTest {
+        val result = import(
+            listOf("yesterday", "Refund", "-", "", "", ""),
+            listOf("yesterday", "Expense", "-", "", "", ""),
+            listOf("yesterday", "Expense", "0", "", "", ""),
+            listOf("yesterday", "Expense", "10", "", "", ""),
+            listOf("2026-10-05", "Transfer", "10", "", "", "0"),
+            listOf("2026-10-05", "Transfer", "10", "Bank", "", "0"),
+            listOf("2026-10-05", "Transfer", "10", "Bank", "Bank", "0"),
+        )
+
+        result.failedRows.map { it.problem } shouldBe listOf(
+            RowProblem.NoType,
+            RowProblem.NoAmount,
+            RowProblem.ZeroAmount,
+            RowProblem.NoDate,
+            RowProblem.NoAccount,
+            RowProblem.NoToAccount,
+            RowProblem.SameAccount,
+        )
+    }
+
+    /** Why the only row stayed out. */
+    private val ImportResult.problem get() = failedRows.single().problem
+
+    /** An expense that imports, but for what's changed in it. */
+    private fun row(
+        date: String = "2026-10-05",
+        type: String = "Expense",
+        amount: String = "10",
+        account: String = "Bank",
+    ) = listOf(date, type, amount, account, "", "")
+    // endregion
+
     private suspend fun import(vararg rows: List<String>) = importer.import(
         csv = (listOf(Header) + rows).map(::CSVRow),
         importantFields = ImportantFields(
@@ -198,14 +308,7 @@ class CSVImporterV2Test {
 
     private fun expense(date: String, amount: String) = listOf(date, "Expense", amount, "Bank", "", "")
 
-    private fun <M> column(index: Int, metadata: M) = ColumnMapping(
-        nivyColumn = 0,
-        helpInfo = 0,
-        name = "",
-        index = index,
-        metadata = metadata,
-        required = false,
-    )
+    private fun <M> column(index: Int, metadata: M) = ColumnMapping(name = "", index = index, metadata = metadata)
 
     private fun account(name: String, currency: String) = Account(
         id = AccountId(UUID.randomUUID()),
@@ -221,9 +324,6 @@ class CSVImporterV2Test {
 
     private companion object {
         val Header = listOf("Date", "Type", "Amount", "Account", "To Account", "To Amount")
-        val Ok = MappingStatus(sampleValues = emptyList(), success = true)
-
-        /** A field the file has no column for. */
-        const val NoColumn = -1
+        val Ok = MappingStatus<Nothing>(sampleValues = emptyList(), success = true)
     }
 }

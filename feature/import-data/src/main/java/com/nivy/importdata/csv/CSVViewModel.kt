@@ -94,108 +94,21 @@ class CSVViewModel @Inject constructor(
 
     /** The mappings a file starts with: no column chosen. */
     private object Initial {
-        val amount = ColumnMapping(
-            nivyColumn = R.string.csv_column_amount,
-            helpInfo = R.string.csv_column_amount_help,
-            name = "",
-            index = -1,
-            metadata = 1,
-            required = true,
-        )
+        val amount = unmapped(metadata = 1)
+        val type = unmapped(TrnTypeMetadata(income = "", expense = "", transfer = null))
+        val date = unmapped(DateMetadata.DateFirst)
+        val account = unmapped(Unit)
+        val accountCurrency = unmapped(Unit)
 
-        val type = ColumnMapping(
-            nivyColumn = R.string.csv_column_type,
-            helpInfo = R.string.csv_column_type_help,
-            name = "",
-            index = -1,
-            required = true,
-            metadata = TrnTypeMetadata(
-                income = "",
-                expense = "",
-                transfer = null,
-            )
-        )
+        val toAccount = unmapped(Unit)
+        val toAccountCurrency = unmapped(Unit)
+        val toAmount = unmapped(metadata = 1)
 
-        val date = ColumnMapping(
-            nivyColumn = R.string.csv_column_date,
-            helpInfo = R.string.csv_column_date_help,
-            name = "",
-            index = -1,
-            required = true,
-            metadata = DateMetadata.DateFirst
-        )
+        val category = unmapped(Unit)
+        val title = unmapped(Unit)
+        val description = unmapped(Unit)
 
-        val account = ColumnMapping(
-            nivyColumn = R.string.csv_column_account,
-            helpInfo = R.string.csv_column_account_help,
-            name = "",
-            index = -1,
-            required = true,
-            metadata = Unit,
-        )
-
-        val accountCurrency = ColumnMapping(
-            nivyColumn = R.string.csv_column_account_currency,
-            helpInfo = R.string.csv_column_account_currency_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = Unit,
-        )
-
-        val toAccount = ColumnMapping(
-            nivyColumn = R.string.csv_column_to_account,
-            helpInfo = R.string.csv_column_to_account_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = Unit,
-        )
-
-        val toAccountCurrency = ColumnMapping(
-            nivyColumn = R.string.csv_column_to_account_currency,
-            helpInfo = R.string.csv_column_to_account_currency_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = Unit,
-        )
-
-        val toAmount = ColumnMapping(
-            nivyColumn = R.string.csv_column_to_amount,
-            helpInfo = R.string.csv_column_to_amount_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = 1,
-        )
-
-        val category = ColumnMapping(
-            nivyColumn = R.string.csv_column_category,
-            helpInfo = R.string.csv_column_category_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = Unit,
-        )
-
-        val title = ColumnMapping(
-            nivyColumn = R.string.csv_column_title,
-            helpInfo = R.string.csv_column_title_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = Unit,
-        )
-
-        val description = ColumnMapping(
-            nivyColumn = R.string.csv_column_description,
-            helpInfo = R.string.csv_column_description_help,
-            name = "",
-            index = -1,
-            required = false,
-            metadata = Unit,
-        )
+        private fun <M> unmapped(metadata: M) = ColumnMapping(name = "", index = NoColumn, metadata = metadata)
     }
 
     @Composable
@@ -431,6 +344,8 @@ class CSVViewModel @Inject constructor(
             is CSVEvent.FinishImport -> {
                 handleFinishImport(event)
             }
+
+            CSVEvent.LeaveResult -> handleLeaveResult()
         }
     }
 
@@ -490,7 +405,7 @@ class CSVViewModel @Inject constructor(
 
     private suspend fun import() {
         val csv = this.csv ?: return
-        val emptyStatus = MappingStatus(emptyList(), false)
+        val emptyStatus = MappingStatus<Nothing>(emptyList(), success = false)
 
         withContext(dispatchers.io) {
             val result = csvImporter.import(
@@ -544,6 +459,12 @@ class CSVViewModel @Inject constructor(
             nav.back()
         }
 
+        nav.back()
+        resetState()
+    }
+
+    // The view model outlives its page: a result left there would show again the next time it's opened.
+    private fun handleLeaveResult() {
         nav.back()
         resetState()
     }
