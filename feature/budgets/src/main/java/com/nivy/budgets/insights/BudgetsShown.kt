@@ -2,6 +2,7 @@ package com.nivy.budgets.insights
 
 import androidx.compose.runtime.Immutable
 import com.nivy.base.kotlinxserilzation.KSerializerYearMonth
+import com.nivy.budgets.buckets.CarryLines
 import com.nivy.budgets.buckets.HalfCent
 import com.nivy.budgets.buckets.LeftByDay
 import com.nivy.budgets.buckets.PaceNote
@@ -53,9 +54,10 @@ internal data class SalaryBarsShown(val currency: String, val times: RangeTimes,
 }
 
 /**
- * The running month's own spending money, as Spending money left has it while nothing carries over:
- * what's [left] of all that was [free], day by day on its chart, [byDay], the [pace] it keeps, and
- * what's spent but [chargedLater], when something is.
+ * The running month's spending money, as Spending money left has it: what's [left] of all that was
+ * [free], day by day on its chart, [byDay], the [pace] it keeps, and what's spent but [chargedLater],
+ * when something is, all its own; and, while what earlier months didn't spend carries over, what
+ * they [carry] into it.
  */
 @Serializable
 @Immutable
@@ -66,6 +68,7 @@ internal data class SpendingLeftShown(
     val byDay: LeftByDay,
     val pace: PaceNote,
     val chargedLater: Double? = null,
+    val carry: CarryLines? = null,
 )
 
 /**
@@ -97,10 +100,11 @@ internal fun salaryBarsShown(
 }
 
 /**
- * What's left of the spending money of the running month, which [split] splits: null until its salary
- * is known, and when the other buckets take all of it, as the tab then has no chart either.
+ * What's left of the spending money of the running month, which [split] splits, with what earlier
+ * months [carry] into it: null until its salary is known, and when the other buckets take all of it,
+ * as the tab then has no chart either.
  */
-internal fun spendingLeftShown(split: MonthSplit, currency: String): SpendingLeftShown? {
+internal fun spendingLeftShown(split: MonthSplit, currency: String, carry: CarryLines? = null): SpendingLeftShown? {
     if (split.salary <= 0 || !showsChart(split)) return null
     return SpendingLeftShown(
         currency = currency,
@@ -109,6 +113,7 @@ internal fun spendingLeftShown(split: MonthSplit, currency: String): SpendingLef
         byDay = leftByDay(split),
         pace = paceNote(split),
         chargedLater = chargedLaterOnChart(split),
+        carry = carry,
     )
 }
 

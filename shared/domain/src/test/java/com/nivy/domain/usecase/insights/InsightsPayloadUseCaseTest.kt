@@ -495,7 +495,7 @@ class InsightsPayloadUseCaseTest : InsightsPayloadFixture() {
             val json = Json.parseToJsonElement(payload.toJson()).jsonObject
 
             // then
-            json.getValue("version").jsonPrimitive.content shouldBe "4"
+            json.getValue("version").jsonPrimitive.content shouldBe "5"
             json.getValue("monthStartDay").jsonPrimitive.content shouldBe "1"
             json.getValue("bucketDays") shouldBe Json.parseToJsonElement(
                 """

@@ -5,6 +5,7 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.SampleToday
+import com.nivy.budgets.buckets.CarryLines
 import com.nivy.budgets.buckets.PaceNote
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.range.PartTime
@@ -29,6 +30,7 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.ui.component.BarLook
@@ -80,6 +82,7 @@ class BudgetsScreenPanelsTest {
 
     private var salary = 2_000.0
     private var salaryFromIncome = false
+    private var carrySince: YearMonth? = null
 
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllBetween(any(), any()) } answers { between(firstArg(), secondArg()) }
@@ -96,6 +99,7 @@ class BudgetsScreenPanelsTest {
         coEvery { salary() } answers { salary }
         coEvery { salaryFromIncome() } answers { salaryFromIncome }
         coEvery { setAsideShare() } returns null
+        coEvery { carrySince() } answers { carrySince }
         coEvery { settings() } returns
             AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 400.0, name = "")
     }
@@ -117,6 +121,13 @@ class BudgetsScreenPanelsTest {
             dispatchers = TestDispatchersProvider,
         ),
         monthSplitUseCase = monthSplitUseCase,
+        carriedOverUseCase = CarriedOverUseCase(
+            transactionRepository = transactionRepository,
+            monthSplitUseCase = monthSplitUseCase,
+            appPreferences = appPreferences,
+            timeConverter = TestTimeConverter(),
+            dispatchers = TestDispatchersProvider,
+        ),
         transactionRepository = transactionRepository,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns Accounts },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
@@ -177,6 +188,34 @@ class BudgetsScreenPanelsTest {
         listOf(asked("2026-10-01", "2026-10-31"), asked("2025-01-01", "2026-11-15")).forEach { asked ->
             panels.ready(asked).spendingLeft().shouldNotBeNull().left shouldBe split.left
         }
+    }
+
+    @Test
+    fun `while earlier months carry over, what they left or went over goes with the spending money left`() = runTest {
+        // given: carried over since October, 100 over
+        carrySince = October
+
+        // when
+        val afterOver = panels.ready(asked("2026-09-01", "2026-11-15")).spendingLeft().shouldNotBeNull()
+
+        // then: 449.50 in all, of November's own 549.50, which its chart and its pace keep to
+        afterOver.carry shouldRead CarryLines(carried = -100.0, inAll = 449.50, first = October, last = October)
+        afterOver.left shouldBe (549.50 plusOrMinus HalfACent)
+        afterOver.pace.shouldBeInstanceOf<PaceNote.Ahead>().amount shouldBe (149.50 plusOrMinus HalfACent)
+
+        // given: since September, whose 100 left makes up for October
+        carrySince = YearMonth.of(2026, 9)
+
+        // then
+        val evened = panels.ready(asked("2026-09-01", "2026-11-15")).spendingLeft().shouldNotBeNull()
+        evened.carry shouldRead
+            CarryLines(carried = 0.0, inAll = 549.50, first = YearMonth.of(2026, 9), last = October)
+
+        // given: carried over from this month on, with no month before it yet
+        carrySince = November
+
+        // then
+        panels.ready(asked("2026-09-01", "2026-11-15")).spendingLeft().shouldNotBeNull().carry.shouldBeNull()
     }
 
     @Test
@@ -272,13 +311,10 @@ class BudgetsScreenPanelsTest {
 
     @Test
     fun `with months starting on the 25th, the first is the one its day is in`() {
-        // given: November 15th is in October's, to November 24th
-        val october = YearMonth.of(2026, 10)
-
-        // then
-        salaryMonths(asked("2026-07-30", "2026-11-15", startDayOfMonth = 25), october, Tracked) shouldBe
+        // November 15th is in October's, to November 24th.
+        salaryMonths(asked("2026-07-30", "2026-11-15", startDayOfMonth = 25), October, Tracked) shouldBe
             months("2026-07", "2026-10")
-        salaryMonths(asked("2026-07-24", "2026-11-15", startDayOfMonth = 25), october, Tracked) shouldBe
+        salaryMonths(asked("2026-07-24", "2026-11-15", startDayOfMonth = 25), October, Tracked) shouldBe
             months("2026-06", "2026-10")
     }
 
@@ -401,6 +437,12 @@ class BudgetsScreenPanelsTest {
         zip(expected).forEach { (amount, written) -> amount shouldBe (written plusOrMinus HalfACent) }
     }
 
+    private infix fun CarryLines?.shouldRead(expected: CarryLines) {
+        val lines = shouldNotBeNull()
+        listOf(lines.carried, lines.inAll) shouldRead listOf(expected.carried, expected.inAll)
+        listOf(lines.first, lines.last) shouldBe listOf(expected.first, expected.last)
+    }
+
     private suspend fun List<ReadyPanel>.spendingLeft(): SpendingLeftShown? =
         shown(PanelKind.SpendingLeft, SpendingLeftShown.serializer())
 
@@ -417,6 +459,7 @@ class BudgetsScreenPanelsTest {
     private companion object {
         const val HalfACent = 0.005
 
+        val October: YearMonth = YearMonth.of(2026, 10)
         val November: YearMonth = YearMonth.of(2026, 11)
 
         // Long before any of the months asked.

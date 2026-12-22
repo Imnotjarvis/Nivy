@@ -12,6 +12,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Test
+import java.time.YearMonth
 
 class InsightsSettingsTest {
     private val dataStore = InMemoryPreferencesDataStore()
@@ -129,6 +130,27 @@ class InsightsSettingsTest {
                     ),
                 ),
             ),
+        )
+
+        // when
+        settings.saveAnswer(answer)
+
+        // then
+        settings.lastAnswer.first() shouldBe answer
+    }
+
+    @Test
+    fun `a split keeps what earlier months went over, where it counts them`() = runTest {
+        // given: [WithPanels]'s split, kept without them, counting September's and October's
+        val panel = WithPanels.panels.first { it.split != null }
+        val split = checkNotNull(panel.split)
+        val over = SavedOver(
+            amount = amount(100.0, "100.00\u00A0EUR"),
+            first = YearMonth.of(2026, 9),
+            last = YearMonth.of(2026, 10),
+        )
+        val answer = WithPanels.copy(
+            panels = listOf(panel.copy(split = split.copy(now = split.now.copy(over = over)))),
         )
 
         // when

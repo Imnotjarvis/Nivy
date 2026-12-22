@@ -26,6 +26,8 @@ import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
+import com.nivy.domain.usecase.split.Carried
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -52,6 +54,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -63,10 +66,11 @@ import javax.inject.Inject
  * by bucket; budgets as Budgets counts them over a period, and by bucket. Then, as of today whatever
  * the period: this month so far as Balance's pace counts it; the categories that changed the most
  * over the months before it, by Trends' [categoryShifts]; its salary split from [MonthSplitUseCase],
- * with what's spent and left of its spending money; the balance from [WalletBalanceUseCase], how long
- * it lasts by Balance's [runway], and each day of it to the month's end as Balance's month counts it,
- * with its [lowestAhead]; loans by `Loan.progress`. An amount without a rate counts as nothing, and
- * the payload says which currencies have none and what of the period they left out.
+ * with what's spent and left of its spending money, and what earlier months went over from
+ * [CarriedOverUseCase]; the balance from [WalletBalanceUseCase], how long it lasts by Balance's
+ * [runway], and each day of it to the month's end as Balance's month counts it, with its
+ * [lowestAhead]; loans by `Loan.progress`. An amount without a rate counts as nothing, and the
+ * payload says which currencies have none and what of the period they left out.
  */
 class InsightsPayloadUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
@@ -76,6 +80,7 @@ class InsightsPayloadUseCase @Inject constructor(
     private val loanRepository: LoanRepository,
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val monthSplitUseCase: MonthSplitUseCase,
+    private val carriedOverUseCase: CarriedOverUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
@@ -294,7 +299,8 @@ class InsightsPayloadUseCase @Inject constructor(
 
     /**
      * This month's salary split, as Budgets splits it, and what's spent and left of its spending
-     * money, as the Budgets tab and the Balance screen's month count them; none without a salary.
+     * money, as the Budgets tab and the Balance screen's month count them: what earlier months went
+     * over, where Budgets carries them over, takes from what's left. None without a salary.
      */
     private suspend fun Context.split(): SalarySplit? {
         val month = thisMonth()
@@ -308,8 +314,16 @@ class InsightsPayloadUseCase @Inject constructor(
             baseCurrency = baseCurrency,
         )
         if (split.salary <= 0) return null
+        val carried = carriedOverUseCase.carriedInto(
+            running = month.month,
+            startDayOfMonth = startDayOfMonth,
+            accounts = accounts,
+            categories = categories.values.toList(),
+            baseCurrency = baseCurrency,
+        )
+        val before = carried?.amount ?: 0.0
         return SalarySplit(
-            month = monthName(month),
+            month = monthsName(month.monthFirst, month.monthLast),
             salary = cents(split.salary),
             bills = cents(split.bills.total),
             setAside = cents(split.setAside),
@@ -317,9 +331,23 @@ class InsightsPayloadUseCase @Inject constructor(
             spendingMoney = cents(split.free),
             spent = cents(split.spent),
             chargedLater = cents(split.chargedLater),
-            left = cents(split.left),
+            over = carried?.let { monthsOver(it, month) },
+            left = cents(split.leftWith(before)),
             daysLeft = split.daysLeft,
-            leftADay = split.leftADay?.let(::cents),
+            leftADay = split.leftADayWith(before)?.let(::cents),
+        )
+    }
+
+    // How far the months [carried] into the running [month] went over, to the cent; null when they didn't.
+    private fun Context.monthsOver(carried: Carried, month: PeriodMonth): MonthsOver? {
+        val amount = cents(-carried.amount)
+        if (amount <= 0) return null
+        val firstDay = carried.first.atDay(1).withDayOfMonthSafe(startDayOfMonth)
+        return MonthsOver(
+            amount = amount,
+            first = carried.first,
+            last = month.month.minusMonths(1),
+            name = monthsName(firstDay, month.monthFirst.minusDays(1)),
         )
     }
 
@@ -431,12 +459,7 @@ class InsightsPayloadUseCase @Inject constructor(
     private fun Context.shiftMonths(months: List<PeriodMonth>): ShiftMonths {
         val first = months.first().monthFirst
         val last = months.last().monthLast
-        val name = if (startDayOfMonth == 1) {
-            "${names.month(first)} to ${names.month(last)}"
-        } else {
-            names.days(first, last)
-        }
-        return ShiftMonths(first, last, name)
+        return ShiftMonths(first, last, monthsName(first, last))
     }
 
     // What the purchases out of the accounts in the balance came to from [first] to [last], to now at most.
@@ -521,11 +544,12 @@ class InsightsPayloadUseCase @Inject constructor(
     private suspend fun Context.purchases(transactions: List<Transaction>): List<Flow> =
         transactions.mapNotNull { it.toFlow(rates, timeConverter, categories, byId) }.filter { it.purchase }
 
-    // A month's name, as a bucket of it is named.
-    private fun Context.monthName(month: PeriodMonth): String = if (startDayOfMonth == 1) {
-        names.month(month.monthFirst)
-    } else {
-        names.days(month.monthFirst, month.monthLast)
+    // Whole months by name, from the [first]'s first day to the [last] day of the last, one alone as a
+    // bucket of it is: "November", "June to October", or their days where months start on another day.
+    private fun Context.monthsName(first: LocalDate, last: LocalDate): String = when {
+        startDayOfMonth != 1 -> names.days(first, last)
+        YearMonth.from(first) == YearMonth.from(last) -> names.month(first)
+        else -> "${names.month(first)} to ${names.month(last)}"
     }
 
     private fun startOf(day: LocalDate): Instant = with(timeConverter) { day.atStartOfDay().toUTC() }

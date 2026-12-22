@@ -123,7 +123,14 @@ class SplitSliderTest {
             asked shouldBe Sample.shownAt(share, "EUR")
         }
         // and 0%, by the one rule both work a share out by
-        val atZero = setAsideAt(salary = 2_400.0, bills = 900.0, investments = 100.0, spent = 573.16, share = 0.0)
+        val atZero = setAsideAt(
+            salary = 2_400.0,
+            bills = 900.0,
+            investments = 100.0,
+            spent = 573.16,
+            over = 0.0,
+            share = 0.0,
+        )
         Now.atShare(0.0, "EUR").moved().map { it.value } shouldBe
             listOf(atZero.setAside, atZero.spendingMoney, atZero.left)
         Now.atShare(0.0, "EUR").moved() shouldBe
@@ -170,6 +177,20 @@ class SplitSliderTest {
         split.shownAt(0.25, "EUR").left shouldBe eur(226.83, "226.83")
         split.now.atShare(0.25, "EUR").left shouldBe eur(226.84, "226.84")
         // and today's is the split now, as the payload sent it
+        split.shownAt(0.1, "EUR") shouldBe split.now
+    }
+
+    @Test
+    fun `what earlier months went over takes as much from what's left at every stop`() {
+        // given: November 100.00 over, which leaves 486.84 of the sample's 586.84
+        val payload = InsightsSample.Payload.copy(split = InsightsSample.SplitAfterOver)
+        val split = read(payload, share = 0.4)
+
+        // then: by hand, 800.00 and 200.00 of spending money less the 573.16 spent and those 100.00
+        split.shownAt(0.25, "EUR").left shouldBe eur(126.84, "126.84")
+        split.shownAt(0.5, "EUR").left shouldBe eur(-473.16, "-473.16")
+        // as the reader leaves at the same shares, and today's is the split now
+        listOf(0.25, 0.4, 0.5).forEach { share -> split.shownAt(share, "EUR") shouldBe read(payload, share).asked }
         split.shownAt(0.1, "EUR") shouldBe split.now
     }
 

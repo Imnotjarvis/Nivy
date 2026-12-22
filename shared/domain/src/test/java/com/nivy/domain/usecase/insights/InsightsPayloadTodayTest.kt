@@ -17,6 +17,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 /**
  * What a payload holds as of today, whatever its period, on [InsightsPayloadFixture]: the salary
@@ -102,6 +103,77 @@ class InsightsPayloadTodayTest : InsightsPayloadFixture() {
         val now = Json.parseToJsonElement(payload.toJson()).jsonObject.getValue("now").jsonObject
         val left = now.getValue("figures").jsonObject.getValue("split.left").jsonObject
         left.getValue("amount").jsonPrimitive.content shouldBe "-300"
+    }
+
+    @Test
+    fun `what earlier months went over takes from what's left, and goes with the months it's of`() = runTest {
+        // given: 1,000.00 of spending money a month, counted since September: 100.00 left of
+        // September's, 550.00 over in October, and 250.00 spent in November
+        val bank = numbers.account("Bank")
+        salary = 1_000.0
+        carrySince = YearMonth.of(2026, 9)
+        numbers.expense(bank, 900.0, on = at("2026-09-12"))
+        numbers.expense(bank, 1_550.0, on = at("2026-10-12"))
+        numbers.expense(bank, 250.0, on = at("2026-11-03"))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then: 450.00 over in all, so 300.00 of the month's own 750.00, 20.00 a day for the 15 left
+        payload.split?.over shouldBe MonthsOver(
+            amount = 450.0,
+            first = YearMonth.of(2026, 9),
+            last = YearMonth.of(2026, 10),
+            name = "September to October",
+        )
+        payload.lookup("split.over") shouldBe FigureValue.Amount(450.0)
+        payload.lookup("split.over.months") shouldBe FigureValue.Text("September to October")
+        payload.lookup("split.spent") shouldBe FigureValue.Amount(250.0)
+        payload.lookup("split.left") shouldBe FigureValue.Amount(300.0)
+        payload.lookup("split.leftADay") shouldBe FigureValue.Amount(20.0)
+        payload.figures.getValue("split.left").what shouldContain "less split.spent and split.over"
+    }
+
+    @Test
+    fun `what earlier months saved adds nothing to what's left, and doesn't go`() = runTest {
+        // given: 900.00 left of October's 1,000.00, and 250.00 spent in November
+        val bank = numbers.account("Bank")
+        salary = 1_000.0
+        carrySince = YearMonth.of(2026, 10)
+        numbers.expense(bank, 100.0, on = at("2026-10-12"))
+        numbers.expense(bank, 250.0, on = at("2026-11-03"))
+
+        // when
+        val payload = payload(from = at("2026-11-01"), to = at("2026-11-30"))
+
+        // then
+        payload.split?.over.shouldBeNull()
+        payload.lookup("split.over").shouldBeNull()
+        payload.lookup("split.over.months").shouldBeNull()
+        payload.lookup("split.left") shouldBe FigureValue.Amount(750.0)
+        payload.lookup("split.leftADay") shouldBe FigureValue.Amount(50.0)
+    }
+
+    @Test
+    fun `months from another day name the days of those that went over`() = runTest {
+        // given: months from the 10th, October's, to November 9th, 200.00 over
+        val bank = numbers.account("Bank")
+        salary = 1_000.0
+        carrySince = YearMonth.of(2026, 10)
+        numbers.expense(bank, 1_200.0, on = at("2026-11-08"))
+        numbers.expense(bank, 100.0, on = at("2026-11-12"))
+
+        // when
+        val split = payload(from = at("2026-11-10"), to = at("2026-12-09"), startDayOfMonth = 10).split
+
+        // then
+        split?.over shouldBe MonthsOver(
+            amount = 200.0,
+            first = YearMonth.of(2026, 10),
+            last = YearMonth.of(2026, 10),
+            name = "Oct 10 - Nov 9",
+        )
+        split?.left shouldBe 700.0
     }
 
     @Test

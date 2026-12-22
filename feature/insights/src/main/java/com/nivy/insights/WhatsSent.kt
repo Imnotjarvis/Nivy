@@ -24,6 +24,7 @@ import com.nivy.domain.usecase.insights.CategoryChanges
 import com.nivy.domain.usecase.insights.Habits
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
+import com.nivy.domain.usecase.insights.MonthsOver
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
@@ -363,14 +364,14 @@ private fun shiftsGroup(shifts: Shifts, currency: String): SentGroup = SentGroup
 )
 
 // This month's split of the salary, then what's been spent by choice of its spending money, what a
-// card charges later in it, and what's left, below zero when more was spent: a day for each day
-// left, or the month's last day.
+// card charges later in it, how far earlier months went over, where they did, and what's left, below
+// zero when they come to more: a day for each day left, or the month's last day.
 @Composable
 @ReadOnlyComposable
 private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGroup(
     title = stringResource(R.string.buckets_how_split),
     lines = listOf(stringResource(R.string.insights_this_month, split.month)),
-    rows = listOf(
+    rows = listOfNotNull(
         SentRow(stringResource(R.string.buckets_salary), writtenAmount(split.salary, currency)),
         SentRow(stringResource(R.string.buckets_bills), writtenAmount(split.bills, currency)),
         SentRow(
@@ -387,6 +388,7 @@ private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGr
                 stringResource(R.string.insights_of_it_charged_later, writtenAmount(it, currency))
             },
         ),
+        split.over?.let { SentRow(overTitle(it), writtenAmount(it.amount, currency)) },
         SentRow(
             title = stringResource(R.string.insights_left),
             value = writtenAmount(split.left, currency),
@@ -400,6 +402,14 @@ private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGr
             } ?: stringResource(R.string.buckets_last_day),
         ),
     ),
+)
+
+/** The months that went [over] by name: "Over in November", or "Over from June to November". */
+@Composable
+@ReadOnlyComposable
+internal fun overTitle(over: MonthsOver): String = stringResource(
+    if (over.first == over.last) R.string.buckets_over_in_parts else R.string.insights_over_from,
+    over.name,
 )
 
 // What's planned from tomorrow to the month's end: going out, and coming in, each how many; then

@@ -26,6 +26,7 @@ class ScreenPanelsTest {
         BudgetsScreenPanels(
             budgetRangeUseCase = mockk(),
             monthSplitUseCase = mockk(),
+            carriedOverUseCase = mockk(),
             transactionRepository = mockk(),
             accountRepository = mockk(),
             categoryRepository = mockk(),

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedItem
+import com.nivy.data.insights.SavedOver
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
@@ -48,6 +50,7 @@ import com.nivy.wallet.ui.component.ShareRows
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
+import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.roundToInt
@@ -244,8 +247,8 @@ private fun SplitPanel(panel: SavedPanel, split: SavedSplit) {
 
 /**
  * A row a bucket, its dot beside it, each as [shown], with what it is [now] under it where that
- * differs; then what's left this month, in line with the buckets' names. An amount below zero is
- * red, whichever row it's on.
+ * differs; then what's left this month, in line with the buckets' names, and under it how far
+ * earlier months went over, where it counts them. An amount below zero is red, whichever row it's on.
  */
 @Composable
 internal fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
@@ -265,11 +268,19 @@ internal fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
         shown = shown.left,
         now = now?.left,
         modifier = Modifier.padding(start = DotSize + DotGap),
+        counting = shown.over?.let { countingOver(it) },
     )
 }
 
-// A row of the split: its [title] and its amount as [shown], red below zero, and what it is [now]
-// in grey under it where that differs.
+// How far earlier months went over, which what's left counts, in the net worth screen's words:
+// "Counting 100.00 EUR over in Oct".
+@Composable
+@ReadOnlyComposable
+private fun countingOver(over: SavedOver): String =
+    stringResource(R.string.month_counting_over, over.amount.written, monthsSpan(over.first, over.last))
+
+// A row of the split: its [title] and its amount as [shown], red below zero, and in grey under it
+// what it is [now], where that differs, and what it's [counting], a line each.
 @Composable
 private fun SplitRow(
     title: String,
@@ -277,13 +288,15 @@ private fun SplitRow(
     now: SavedValue?,
     modifier: Modifier = Modifier,
     dot: Color? = null,
+    counting: String? = null,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     val was = now?.takeIf { it.value != shown.value }
+    val lines = listOfNotNull(was?.let { stringResource(R.string.insights_now_amount, it.written) }, counting)
     AnswerRow(
         title = title,
         value = shown.written,
-        note = was?.let { stringResource(R.string.insights_now_amount, it.written) },
+        note = lines.joinToString("\n").ifEmpty { null },
         modifier = modifier,
         dot = dot,
         valueColor = if (shown.value < 0) expenseRed(panel) else MaterialTheme.colorScheme.onSurface,

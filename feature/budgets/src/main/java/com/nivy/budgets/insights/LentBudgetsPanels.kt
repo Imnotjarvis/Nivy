@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.buckets.DaysLeftText
 import com.nivy.budgets.buckets.HalfCent
+import com.nivy.budgets.buckets.InAllLeft
 import com.nivy.budgets.buckets.LeftAmount
 import com.nivy.budgets.buckets.LeftChart
 import com.nivy.budgets.buckets.LeftLabels
@@ -46,23 +47,30 @@ internal fun LentSalaryBars(shown: SalaryBarsShown) {
 }
 
 /**
- * The month's own spending money left, as Spending money left draws it. The day it's worked out on is
- * always marked under the chart, an end near it giving way: its date tells it once it isn't today.
+ * The month's spending money left, as Spending money left draws it: its own, or, while what earlier
+ * months didn't spend carries over, all there is in all, with its own under it. The day it's worked
+ * out on is always marked under the chart, an end near it giving way: its date tells it once it
+ * isn't today.
  */
 @Composable
 internal fun LentSpendingLeft(shown: SpendingLeftShown) {
     val byDay = shown.byDay
+    val carry = shown.carry
     ChartPanel(
         title = stringResource(R.string.buckets_spending_money_left),
         legend = { DaysLeftText(daysLegend(daysLeft = byDay.days - byDay.elapsed)) },
     ) {
-        LeftAmount(shown.left, shown.currency)
-        Spacer(Modifier.height(4.dp))
-        ContextNote(stringResource(R.string.buckets_of_this_month, keptAmount(shown.free, shown.currency)))
+        if (carry != null) {
+            InAllLeft(shown.left, shown.free, carry, reading = null, currency = shown.currency)
+        } else {
+            LeftAmount(shown.left, shown.currency)
+            Spacer(Modifier.height(4.dp))
+            ContextNote(stringResource(R.string.buckets_of_this_month, keptAmount(shown.free, shown.currency)))
+        }
         Spacer(Modifier.height(20.dp))
         LeftChart(byDay)
         LeftLabels(byDay, today = todayLabel(byDay.lastSoFar), endsGiveWay = true)
-        LeftNotes(shown.pace, shown.chargedLater, shown.currency)
+        LeftNotes(shown.pace, shown.chargedLater, shown.currency, thisMonth = carry != null)
     }
 }
 

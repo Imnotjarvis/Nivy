@@ -65,24 +65,28 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
   range splits a period into the same months (`periodMonths`).
 - **Left a day:** a month's spending money still left, for each day still to come
-  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line and Net worth's Spending money left
-  alike. Where Budgets carries earlier months over, what they went over takes from it in full, and
-  what they saved adds nothing: it's a cushion, not more to spend each day. Net worth's panel
-  counts what they went over in what's left, its bar and its forecast too, and says so in grey:
-  "Counting 100.00 EUR over in Oct". Home's comes from `LeftADayUseCase`: `LeftADayAgreesTest`, in
-  `feature:budgets`, puts the same months through it and Budgets, and `MonthDetailCarriedOverTest`,
-  in `feature:balance`, through it and Net worth.
+  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line, Net worth's Spending money left and
+  Insights alike. Where Budgets carries earlier months over, what they went over takes from it in
+  full, and what they saved adds nothing: it's a cushion, not more to spend each day. Net worth's
+  panel counts what they went over in what's left, its bar and its forecast too, and says so in
+  grey: "Counting 100.00 EUR over in Oct". An answer's salary split does the same, in the same
+  words, at every share its slider stops at; the spending money left that Budgets lends an answer
+  is drawn as its tab draws it. Home's comes from `LeftADayUseCase`: `LeftADayAgreesTest`, in
+  `feature:budgets`, puts the same months through it and Budgets, `MonthDetailCarriedOverTest`, in
+  `feature:balance`, through it and Net worth, and `InsightsAndMonthAgreeTest`, in `app`, through
+  Net worth and what Insights sends.
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
   counts a month's, budgets by `monthsIn`, and each one's spending a bucket at a time as Budgets
-  counts it, the salary split by `MonthSplitUseCase`, with what's spent of its spending money and
-  what's left as Budgets shows them, loans by `Loan.progress`, how long the balance lasts by
-  `runway`, the balance ahead to the month's last day as the net worth screen's month counts it,
-  with its lowest by Balance's `lowestAhead`, and the categories that changed the most over the 6
-  full months before this one by Trends' `categoryShifts`. What came in and went out is what the net
-  worth screen's month counts for Saved, a bucket's spending its fixed and chosen spending and a
-  loan's money, and this month so far is its pace, against the month before by the same day;
+  counts it, the salary split by `MonthSplitUseCase`, with what's spent of its spending money, what
+  earlier months went over, where they did (`CarriedOverUseCase`), and what's left less both, loans
+  by `Loan.progress`, how long the balance lasts by `runway`, the balance ahead to the month's last
+  day as the net worth screen's month counts it, with its lowest by Balance's `lowestAhead`, and the
+  categories that changed the most over the 6 full months before this one by Trends'
+  `categoryShifts`. What came in and went out is what the net worth screen's month counts for Saved,
+  a bucket's spending its fixed and chosen spending and a loan's money, and this month so far is its
+  pace, against the month before by the same day;
   `InsightsAndMonthAgreeTest`, in `app`, puts the same months through Insights, the net worth screen
   and Trends. It takes a range of days and a grouping, never a `TimePeriod`: the page turns its
   period into days with the app's range code, as every screen does. The period's figures go under
@@ -93,8 +97,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   counts, and a point is of its series' kind. It says how many accounts the totals count, and which
   currencies had no rate and counted as nothing (`BaseCurrencyRates.missing`).
 - **A share of the salary set aside:** `setAsideAt` (`shared:domain`), for an answer's split and
-  its slider alike: what it sets aside, the spending money it leaves and what's left of that, each
-  to the cent.
+  its slider alike: what it sets aside, the spending money it leaves, and what's left of that after
+  what was spent and what earlier months went over, each to the cent.
 
 ## Insights
 

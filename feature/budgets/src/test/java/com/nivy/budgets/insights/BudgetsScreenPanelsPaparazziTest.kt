@@ -18,6 +18,8 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.split.Carried
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.testing.PanelsFrame
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -42,9 +44,10 @@ import java.time.YearMonth
  * The panels the Budgets tab lends Insights' answers, under each other as an answer has them, each
  * drawn from what it keeps: the sample's June to November, on November 15th; then, five days after they
  * were asked for, the same months after a summer away, over the salary and with nothing left not spent,
- * November behind its pace with something charged later, and ten years of a salary taken from the
- * income. In light and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as
- * a Pixel 6 Pro, in a frame as tall as they are, above a navigation bar of three buttons.
+ * November behind its pace with something charged later, November after an October that went over, and
+ * ten years of a salary taken from the income. In light and dark, in both color modes. Drawn at twice
+ * the size of a dp on a phone as wide as a Pixel 6 Pro, in a frame as tall as they are, above a
+ * navigation bar of three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class BudgetsScreenPanelsPaparazziTest(
@@ -69,18 +72,23 @@ class BudgetsScreenPanelsPaparazziTest(
             PanelKind.SalaryBars,
             PanelKind.SpendingLeft,
             split = ChargedLater,
+        ) + lent(
+            SampleRange,
+            PanelKind.SpendingLeft,
+            carried = Carried(amount = -100.0, first = YearMonth.of(2026, 10)),
         ) + lent(TenYears, PanelKind.SalaryBars, fromIncome = true),
         height = OtherStates,
         on = November20,
     )
 
     // The panels of these [kinds], drawn from what an answer to a question asked on November 15th keeps
-    // of them, with these figures: [range]'s over the months and [split]'s in November, the salary a
-    // fixed one or, [fromIncome], each month's income.
+    // of them, with these figures: [range]'s over the months and [split]'s in November, with what
+    // earlier months [carried] into it, the salary a fixed one or, [fromIncome], each month's income.
     private fun lent(
         range: BudgetRange,
         vararg kinds: PanelKind,
         split: MonthSplit = SampleSplit,
+        carried: Carried? = null,
         fromIncome: Boolean = false,
     ): List<@Composable () -> Unit> {
         val screen = BudgetsScreenPanels(
@@ -91,6 +99,9 @@ class BudgetsScreenPanelsPaparazziTest(
             monthSplitUseCase = mockk<MonthSplitUseCase> {
                 coEvery { split(any(), any(), any(), any(), any(), any()) } returns split
             },
+            carriedOverUseCase = mockk<CarriedOverUseCase> {
+                coEvery { carriedInto(any(), any(), any(), any(), any()) } returns carried
+            },
             transactionRepository = mockk<TransactionRepository> {
                 coEvery { findAllBetween(any(), any()) } returns emptyList()
             },
@@ -99,6 +110,7 @@ class BudgetsScreenPanelsPaparazziTest(
             appPreferences = mockk<AppPreferences> {
                 coEvery { salary() } returns 2_000.0
                 coEvery { salaryFromIncome() } returns fromIncome
+                coEvery { carrySince() } returns carried?.first
             },
             timeProvider = SampleToday,
             timeConverter = TestTimeConverter(),
@@ -147,7 +159,8 @@ class BudgetsScreenPanelsPaparazziTest(
         // 1,576.5 dp: the three panels, 16 dp under the frame's top and 16 dp over the navigation bar.
         const val Panels = 3_153
 
-        // 2,246 dp: the three in their other states, and the salary's over years.
-        const val OtherStates = 4_492
+        // 2,716.5 dp: the three in their other states, the spending money left once October went over,
+        // and the salary's over years.
+        const val OtherStates = 5_433
     }
 }

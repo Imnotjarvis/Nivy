@@ -1398,6 +1398,9 @@
     <!-- What's spent of the split's spending money this month, and what's left of it -->
     <string name="insights_spent_by_choice">Spent by choice</string>
     <string name="insights_of_it_charged_later">%1$s of it charged later</string>
+    <!-- How far several earlier months went over, by name, as "June to November"; one alone is
+         buckets_over_in_parts -->
+    <string name="insights_over_from">Over from %1$s</string>
     <string name="insights_left">Left</string>
     <plurals name="insights_a_day_for_days_left">
         <item quantity="one">%1$s a day for the %2$d\u00A0day left</item>

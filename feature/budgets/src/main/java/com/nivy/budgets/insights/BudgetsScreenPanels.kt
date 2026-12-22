@@ -2,6 +2,8 @@ package com.nivy.budgets.insights
 
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.budgets.buckets.CarryLines
+import com.nivy.budgets.buckets.carryLines
 import com.nivy.budgets.buckets.runningMonth
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
@@ -12,6 +14,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
@@ -30,13 +33,15 @@ import java.time.YearMonth
 import javax.inject.Inject
 
 /**
- * The Budgets tab's panels in Insights' answers: the running month's spending money left, and, over
- * the months asked, where the salary went and what its buckets built up. All three are worked out as
- * the tab works them out, and each is there while the tab has it to show.
+ * The Budgets tab's panels in Insights' answers: the running month's spending money left, with what
+ * earlier months carry into it, and, over the months asked, where the salary went and what its
+ * buckets built up. All three are worked out as the tab works them out, and each is there while the
+ * tab has it to show.
  */
 class BudgetsScreenPanels @Inject constructor(
     private val budgetRangeUseCase: BudgetRangeUseCase,
     private val monthSplitUseCase: MonthSplitUseCase,
+    private val carriedOverUseCase: CarriedOverUseCase,
     private val transactionRepository: TransactionRepository,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
@@ -53,10 +58,11 @@ class BudgetsScreenPanels @Inject constructor(
         val accounts = accountRepository.findAll()
         val categories = categoryRepository.findAll()
         val month = split(asked, accounts, categories)
+        val carry = carry(month, asked, accounts, categories)
         val months = range(asked, accounts, categories)
         val startDay = asked.startDayOfMonth
         return listOfNotNull(
-            spendingLeftShown(month, asked.currency)?.let(SpendingLeft::ready),
+            spendingLeftShown(month, asked.currency, carry)?.let(SpendingLeft::ready),
             months?.let { salaryBarsShown(it, asked.currency, startDay, fromIncome) }?.let(SalaryBars::ready),
             months?.let { bucketsHeldShown(it, asked.currency, startDay) }?.let(BucketsHeld::ready),
         )
@@ -74,6 +80,23 @@ class BudgetsScreenPanels @Inject constructor(
             categories = categories,
             baseCurrency = asked.currency,
         )
+    }
+
+    // What earlier months carry into the running one, which [split] splits, as the tab's lines have it.
+    private suspend fun carry(
+        split: MonthSplit,
+        asked: PanelsAsked,
+        accounts: List<Account>,
+        categories: List<Category>,
+    ): CarryLines? {
+        val carried = carriedOverUseCase.carriedInto(
+            running = runningMonth(asked.startDayOfMonth, timeProvider),
+            startDayOfMonth = asked.startDayOfMonth,
+            accounts = accounts,
+            categories = categories,
+            baseCurrency = asked.currency,
+        )
+        return carryLines(split, appPreferences.carrySince(), carried)
     }
 
     // The [salaryMonths] split into their buckets, read once for both panels of them.

@@ -21,6 +21,7 @@ import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.domain.usecase.insights.LowestBalance
+import com.nivy.domain.usecase.insights.MonthsOver
 import com.nivy.domain.usecase.insights.OpenLoans
 import com.nivy.domain.usecase.insights.Planned
 import com.nivy.domain.usecase.insights.SalarySplit
@@ -40,6 +41,7 @@ import com.nivy.wallet.domain.pure.spending.runway
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneOffset
 
 /**
@@ -153,6 +155,7 @@ object InsightsSample {
             spendingMoney = 1_160.0,
             spent = 573.16,
             chargedLater = 0.0,
+            over = null,
             left = 586.84,
             daysLeft = 14,
             leftADay = 41.92,
@@ -180,6 +183,21 @@ object InsightsSample {
             shift("Groceries", before = 312.43, after = 321.6),
             shift("Transport", before = 62.0, after = 58.0),
         ),
+    )
+
+    /**
+     * December's split where November went 100.00 over its spending money, which takes the 586.84 left
+     * to 486.84, 34.77 a day for the 14 days left.
+     */
+    val SplitAfterOver = checkNotNull(Payload.split).copy(
+        over = MonthsOver(
+            amount = 100.0,
+            first = YearMonth.of(2026, 11),
+            last = YearMonth.of(2026, 11),
+            name = "November",
+        ),
+        left = 486.84,
+        leftADay = 34.77,
     )
 
     /** The question [Answer] answers. */
