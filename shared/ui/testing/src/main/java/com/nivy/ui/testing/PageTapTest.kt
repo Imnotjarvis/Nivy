@@ -25,12 +25,14 @@ abstract class PageTapTest {
     private val phoneLanguage = Locale.getDefault()
     private lateinit var root: RootForTest
 
-    /** What the page and the sheet over it read on the last frame. */
-    protected var words = emptyList<String>()
-        private set
+    /** What the page and the sheet over it read on each frame so far, as a sheet closes too. */
+    protected val read = mutableListOf<List<String>>()
+
+    /** What they read on the last frame. */
+    protected val words get() = read.lastOrNull().orEmpty()
 
     @get:Rule
-    val paparazzi = measuringPaparazzi { words = nodes().flatMap { it.words() } }
+    val paparazzi = measuringPaparazzi { read += nodes().flatMap { it.words() } }
 
     @Before
     fun speakEnglish() {
@@ -64,6 +66,12 @@ abstract class PageTapTest {
     /** Taps the last that reads [text], as a sheet comes after the page it's over. */
     protected fun tap(text: String): () -> Unit = {
         nodes().last { text in it.words() && SemanticsActions.OnClick in it.config }.tap()
+    }
+
+    /** Holds down the last that reads [text]. */
+    protected fun hold(text: String): () -> Unit = {
+        val held = nodes().last { text in it.words() && SemanticsActions.OnLongClick in it.config }
+        checkNotNull(held.config[SemanticsActions.OnLongClick].action)()
     }
 
     /** Taps the last that has no words of its own and reads as [name], as an arrow or an icon does. */
