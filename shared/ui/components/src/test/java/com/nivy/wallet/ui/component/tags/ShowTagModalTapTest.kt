@@ -17,6 +17,7 @@ import java.util.UUID
 class ShowTagModalTapTest : PageTapTest() {
     private val added = mutableListOf<Tag>()
     private val removed = mutableListOf<Tag>()
+    private val deleted = mutableListOf<Tag>()
 
     @Test
     fun `a tag that isn't on it is added, and one that is comes off`() {
@@ -28,6 +29,17 @@ class ShowTagModalTapTest : PageTapTest() {
         removed shouldBe listOf(Family)
     }
 
+    @Test
+    fun `the dialog that deletes a tag names it until it's gone`() {
+        // when
+        onTheSheet(hold("#Holiday"), tapNamed("Delete"), tap("Delete"))
+
+        // then
+        deleted shouldBe listOf(Holiday)
+        read.flatten().filter { "delete the following tag" in it }.distinct() shouldBe
+            listOf("Are you sure you want to delete the following tag:\t'Holiday' ?")
+    }
+
     private fun onTheSheet(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview {
             ShowTagModal(
@@ -36,7 +48,7 @@ class ShowTagModalTapTest : PageTapTest() {
                 selectedTagList = persistentListOf(Family.id),
                 onTagAdd = {},
                 onTagEdit = { _, _ -> },
-                onTagDelete = {},
+                onTagDelete = { deleted += it },
                 onTagSelected = { added += it },
                 onTagDeSelected = { removed += it },
                 visible = true,

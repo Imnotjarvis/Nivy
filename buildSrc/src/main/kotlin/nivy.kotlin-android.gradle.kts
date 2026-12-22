@@ -41,4 +41,6 @@ dependencies {
     implementation(libs.timber)
 
     testImplementation(libs.bundles.testing)
+
+    lintChecks(libs.google.lint.security)
 }

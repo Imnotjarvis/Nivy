@@ -611,10 +611,15 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 
 ## Checks
 
-- Kotlin compiler warnings fail the build, detekt allows no issue, and lint fails on errors.
+- Kotlin compiler warnings fail the build, its extra ones too, detekt allows no issue, and lint
+  fails on errors and on any security finding, its own or from Google's further rules.
 - The text fields call `BasicTextField` with a value and its changes, which Compose 1.13 deprecates
   for a field that holds its text itself (`TextFieldState`). Until they move to it, each says so with
   `@Suppress("DEPRECATION")`.
+- zizmor allows no finding in the workflows. An action is pinned to a commit with its release beside
+  it (`@3d3c42e5… # v7.0.1`), as a version can be moved to other code; Dependabot raises both, once
+  a release is a week old. A checkout doesn't keep the run's token (`persist-credentials: false`).
+  `uvx zizmor .` runs it on your machine.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone

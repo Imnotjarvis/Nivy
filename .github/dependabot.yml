@@ -1,5 +1,7 @@
 # Weekly update PRs for the Gradle dependencies (gradle/libs.versions.toml and the Gradle
 # wrapper) and the GitHub Actions the workflows use. CI and CodeQL run on each PR.
+# A release waits a week before it's proposed (cooldown): one that breaks things, or that someone
+# slipped code into, is usually found within days. Security updates don't wait.
 version: 2
 updates:
   - package-ecosystem: gradle
@@ -7,6 +9,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       # Minor and patch updates come as one PR; each major update gets its own.
@@ -33,6 +37,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       github-actions:
         patterns: ['*']

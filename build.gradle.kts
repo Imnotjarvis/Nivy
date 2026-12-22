@@ -7,11 +7,12 @@ plugins {
     id("com.jraska.module.graph.assertion")
 }
 
-// Kotlin warnings fail the build. Each one carries its diagnostic name, e.g. [DEPRECATION], so CI
-// can group them.
+// Kotlin warnings fail the build, the compiler's extra ones too, such as a variable nothing reads.
+// Each one carries its diagnostic name, e.g. [DEPRECATION], so CI can group them.
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask<*>>().configureEach {
         compilerOptions.allWarningsAsErrors.set(true)
+        compilerOptions.extraWarnings.set(true)
         compilerOptions.freeCompilerArgs.add("-Xrender-internal-diagnostic-names")
     }
 }

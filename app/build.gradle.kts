@@ -195,6 +195,7 @@ dependencies {
     testImplementation(projects.shared.data.coreTesting)
 
     lintChecks(libs.slack.lint.compose)
+    lintChecks(libs.google.lint.security)
 }
 
 // CI's test job runs this after its tests, with resolveDetektTools and for the same reason: the
