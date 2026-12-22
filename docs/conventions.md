@@ -611,7 +611,8 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 
 ## Checks
 
-- Kotlin compiler warnings fail the build, detekt allows no issue, and lint fails on errors.
+- Kotlin compiler warnings fail the build, its extra ones too, detekt allows no issue, and lint
+  fails on errors.
 - zizmor allows no finding in the workflows. An action is pinned to a commit with its release beside
   it (`@3d3c42e5… # v7.0.1`), as a version can be moved to other code; Dependabot raises both, once
   a release is a week old. A checkout doesn't keep the run's token (`persist-credentials: false`).

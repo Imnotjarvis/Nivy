@@ -290,7 +290,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
         onTagAdd = {
             // Do Nothing
         },
-        onTagEdit = { oldTag, newTag ->
+        onTagEdit = { _, _ ->
             // Do Nothing
         },
         onTagDelete = {
@@ -324,7 +324,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
         onTagAdd = {
             // Do Nothing
         },
-        onTagEdit = { oldTag, newTag ->
+        onTagEdit = { _, _ ->
             // Do Nothing
         },
         onTagDelete = {

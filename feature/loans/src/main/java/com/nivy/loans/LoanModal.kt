@@ -108,7 +108,7 @@ fun BoxWithConstraintsScope.LoanModal(
     var nameTextFieldValue by remember(shown?.id) {
         mutableStateOf(selectEndTextFieldValue(loan?.name?.value))
     }
-    var dateTime = shown?.loan?.dateTime ?: with(timeConverter) {
+    val dateTime = shown?.loan?.dateTime ?: with(timeConverter) {
         dateTime.toLocalDateTime()
     }
     var type by remember(shown?.id) {

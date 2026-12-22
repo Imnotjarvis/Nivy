@@ -80,7 +80,7 @@ class StandardTimeConverterPropertyTest {
             every { timeProvider.getZoneId() } returns zone
 
             // When
-            val transformed = with(converter) {
+            with(converter) {
                 original.toLocalDateTime().toUTC()
             }
 
@@ -96,7 +96,7 @@ class StandardTimeConverterPropertyTest {
             every { timeProvider.getZoneId() } returns zone
 
             // When
-            val transformed = with(converter) {
+            with(converter) {
                 val originalLocalDateTime = original.toLocalDateTime()
                 original.toLocalDate().atTime(originalLocalDateTime.toLocalTime()).toUTC()
             }
