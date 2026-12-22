@@ -159,6 +159,10 @@ class AndroidDateTimePicker @Inject constructor(
                         // The default is the color for primaryContainer, which in minimal colors
                         // is the primary's own: the hour would vanish on it.
                         timeSelectorSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
+                        // AM or PM, chosen like the hour. The default fill is, in minimal colors,
+                        // the dialog's own grey: the half not chosen would look chosen.
+                        periodSelectorSelectedContainerColor = MaterialTheme.colorScheme.primary,
+                        periodSelectorSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
                     )
                 )
             }
