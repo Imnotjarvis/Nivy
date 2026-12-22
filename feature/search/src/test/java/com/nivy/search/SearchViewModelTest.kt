@@ -119,6 +119,15 @@ class SearchViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
+    fun `each letter typed searches what was read once`() {
+        viewModel.runTest(events = listOf("l", "lu", "lun", "coffee").map(SearchEvent::Search)) {
+            transactions shouldBe results
+        }
+        searched.captured shouldBe listOf(coffee)
+        coVerify(exactly = 1) { transactionRepository.findAll() }
+    }
+
+    @Test
     fun `clearing the query lists nothing again`() {
         viewModel.runTest(events = listOf(SearchEvent.Search("coffee"), SearchEvent.Search(""))) {
             searchQuery shouldBe ""

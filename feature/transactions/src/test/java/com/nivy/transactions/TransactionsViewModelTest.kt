@@ -126,12 +126,11 @@ class TransactionsViewModelTest {
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private val accountLogic = mockk<AccountTransactionsLogic> {
-        coEvery { calculateUpcomingIncome(any(), any()) } returns 0.0
-        coEvery { calculateUpcomingExpenses(any(), any()) } returns 0.0
-        coEvery { calculateOverdueIncome(any(), any()) } returns 0.0
-        coEvery { calculateOverdueExpenses(any(), any()) } returns 0.0
         coEvery { upcoming(any(), any()) } returns emptyList()
         coEvery { overdue(any(), any()) } returns emptyList()
+        coEvery { total(any()) } answers {
+            firstArg<List<Transaction>>().sumOf { (it as Expense).value.amount.value }
+        }
     }
     private val nextDaysLoader = mockk<NextDaysLoader> {
         coEvery { load(any(), any()) } returns null
@@ -565,10 +564,8 @@ class TransactionsViewModelTest {
         viewModel.start(TransactionsScreen(categoryId = food.id.value, transactions = fromReports))
 
         // then
-        coVerify(exactly = 1) { categoryPeriodLoader.initForCategory(any(), food, any()) }
-        coVerify(exactly = 1) {
-            categoryPeriodLoader.initForCategoryWithTransactions(any(), food, any(), fromReports)
-        }
+        coVerify(exactly = 1) { categoryPeriodLoader.initForCategory(any(), food, any(), given = emptyList()) }
+        coVerify(exactly = 1) { categoryPeriodLoader.initForCategory(any(), food, any(), given = fromReports) }
     }
 
     @Test
@@ -642,7 +639,6 @@ class TransactionsViewModelTest {
         // and has a bill due, which isn't something the budget spent
         val bill = expense(bank, settled = false, amount = 50.0, time = "2026-11-18T10:00:00Z", category = food)
         coEvery { accountLogic.upcoming(bank, any()) } returns listOf(bill)
-        coEvery { accountLogic.calculateUpcomingExpenses(bank, any()) } returns 50.0
         val page = TransactionsScreen(accountId = bank.id.value, budgetPage = budgetPage(food))
 
         // when
@@ -718,10 +714,7 @@ class TransactionsViewModelTest {
             expense(bank, settled = true, time = "2026-11-12T10:00:00Z", category = food.id),
         )
         val periods = mutableListOf<TimePeriod>()
-        coEvery { categoryPeriodLoader.initForCategoryWithTransactions(any(), food, any(), given) } answers {
-            periods += firstArg<CategoryLoadState>().period.value
-        }
-        coEvery { categoryPeriodLoader.initForUnspecifiedWithTransactions(any(), any(), given) } answers {
+        coEvery { categoryPeriodLoader.initForCategory(any(), any(), any(), given) } answers {
             periods += firstArg<CategoryLoadState>().period.value
         }
 

@@ -78,17 +78,6 @@ class FakeTransactionDao(
         }.sortedByDescending { it.dateTime }
     }
 
-    override suspend fun findAllUnspecifiedAndTypeAndBetween(
-        type: TransactionType,
-        startDate: Instant,
-        endDate: Instant
-    ): List<TransactionEntity> {
-        return items.filter {
-            val dateTime = it.dateTime ?: return@filter false
-            isBetween(dateTime, startDate, endDate) && it.type == type
-        }.sortedByDescending { it.dateTime }
-    }
-
     override suspend fun findAllToAccountAndBetween(
         toAccountId: UUID,
         startDate: Instant,

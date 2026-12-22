@@ -92,17 +92,6 @@ interface TransactionDao {
         endDate: Instant
     ): List<TransactionEntity>
 
-    @Query(
-        "SELECT * FROM transactions " +
-            "WHERE (categoryId IS NULL) AND type = :type AND dateTime >= :startDate AND dateTime <= :endDate " +
-            "ORDER BY dateTime DESC"
-    )
-    suspend fun findAllUnspecifiedAndTypeAndBetween(
-        type: TransactionType,
-        startDate: Instant,
-        endDate: Instant
-    ): List<TransactionEntity>
-
     // A transfer paid with a card is in the receiving account from when it was made.
     @Query(
         "SELECT * FROM transactions " +

@@ -534,30 +534,8 @@ class TransactionsViewModel @Inject constructor(
                     initForAccount(pageAccount, screen.budgetPage?.budget)
                 }
 
-                screen.categoryId != null && screen.transactions.isEmpty() -> {
-                    val pageCategory = categoryRepository.findById(CategoryId(screen.categoryId!!))
-                        ?: return@launch backFromGonePage()
-                    categoryPeriodLoader.initForCategory(
-                        categoryLoadState,
-                        pageCategory,
-                        screen.accountIdFilterList
-                    )
-                }
                 // The pie chart's account transfers slice also has a category id: it's "unspecified".
-                screen.categoryId != null && screen.transactions.isNotEmpty() &&
-                        !screen.unspecifiedCategory -> {
-                    val pageCategory = categoryRepository.findById(CategoryId(screen.categoryId!!))
-                        ?: return@launch backFromGonePage()
-                    categoryPeriodLoader.initForCategoryWithTransactions(
-                        categoryLoadState,
-                        pageCategory,
-                        screen.accountIdFilterList,
-                        screen.transactions
-                    )
-                }
-
-                screen.unspecifiedCategory && screen.categoryId != null &&
-                        screen.transactions.isNotEmpty() -> {
+                screen.unspecifiedCategory && screen.categoryId != null && screen.transactions.isNotEmpty() -> {
                     categoryPeriodLoader.initForAccountTransfersCategory(
                         categoryLoadState,
                         screen.accountIdFilterList,
@@ -565,16 +543,16 @@ class TransactionsViewModel @Inject constructor(
                     )
                 }
 
-                screen.unspecifiedCategory && screen.transactions.isNotEmpty() -> {
-                    categoryPeriodLoader.initForUnspecifiedWithTransactions(
+                screen.categoryId != null || screen.unspecifiedCategory -> {
+                    val pageCategory = screen.categoryId?.let {
+                        categoryRepository.findById(CategoryId(it)) ?: return@launch backFromGonePage()
+                    }
+                    categoryPeriodLoader.initForCategory(
                         categoryLoadState,
+                        pageCategory,
                         screen.accountIdFilterList,
                         screen.transactions
                     )
-                }
-
-                screen.unspecifiedCategory -> {
-                    categoryPeriodLoader.initForUnspecifiedCategory(categoryLoadState)
                 }
 
                 else -> error("no id provided")

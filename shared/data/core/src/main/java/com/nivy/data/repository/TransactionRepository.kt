@@ -1,6 +1,5 @@
 package com.nivy.data.repository
 
-import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.read.TransactionDao
@@ -155,20 +154,6 @@ class TransactionRepository @Inject constructor(
                 startDate = startDate,
                 endDate = endDate,
                 accountId = accountId.value
-            )
-        }
-    )
-
-    suspend fun findAllUnspecifiedAndTypeAndBetween(
-        type: TransactionType,
-        startDate: Instant,
-        endDate: Instant
-    ): List<Transaction> = retrieveTrns(
-        dbCall = {
-            transactionDao.findAllUnspecifiedAndTypeAndBetween(
-                type = type,
-                startDate = startDate,
-                endDate = endDate
             )
         }
     )

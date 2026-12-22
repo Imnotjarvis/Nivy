@@ -1,11 +1,11 @@
 package com.nivy.transactions
 
-import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Category
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.Transfer
 import com.nivy.data.model.countedInStats
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.repository.CurrencyRepository
@@ -29,64 +29,16 @@ class CategoryTransactionsLogic @Inject constructor(
     private val transactionsWithDateDividersUseCase: TransactionsWithDateDividersUseCase,
     private val timeProvider: TimeProvider,
 ) {
-    suspend fun calculateCategoryBalance(
-        category: Category,
-        range: FromToTimeRange,
-        accountFilterSet: Set<UUID> = emptySet(),
-        transactions: List<Transaction> = emptyList()
-    ): Double = balanceOf(byCategory(category, range, accountFilterSet, transactions))
-
     /** Income minus expenses of [transactions], in the base currency, those left out of the statistics left out. */
     suspend fun balanceOf(transactions: List<Transaction>): Double =
         transactionAmountsUseCase.balance(transactions.countedInStats(), currencyRepository.getBaseCurrency())
 
-    suspend fun calculateCategoryIncome(
-        incomeTransaction: List<Transaction>,
-        accountFilterSet: Set<UUID> = emptySet()
-    ): Double = total(incomeTransaction.inAccounts(accountFilterSet).countedInStats())
-
-    suspend fun calculateCategoryExpenses(
-        expenseTransactions: List<Transaction>,
-        accountFilterSet: Set<UUID> = emptySet()
-    ): Double = total(expenseTransactions.inAccounts(accountFilterSet).countedInStats())
+    /** What [transactions] add up to in the base currency, those left out of the statistics left out. */
+    suspend fun countedTotal(transactions: List<Transaction>): Double = dueTotal(transactions.countedInStats())
 
     /** What due [transactions] add up to, those left out of the statistics too: they reach the balance all the same. */
-    suspend fun dueTotal(transactions: List<Transaction>): Double = total(transactions)
-
-    suspend fun calculateUnspecifiedBalance(range: FromToTimeRange): Double =
-        calculateUnspecifiedIncome(range) - calculateUnspecifiedExpenses(range)
-
-    suspend fun calculateUnspecifiedIncome(range: FromToTimeRange): Double = total(
-        transactionRepository.findAllUnspecifiedAndTypeAndBetween(
-            type = TransactionType.INCOME,
-            startDate = range.from(),
-            endDate = range.to()
-        ).countedInStats()
-    )
-
-    suspend fun calculateUnspecifiedExpenses(range: FromToTimeRange): Double = total(
-        transactionRepository.findAllUnspecifiedAndTypeAndBetween(
-            type = TransactionType.EXPENSE,
-            startDate = range.from(),
-            endDate = range.to()
-        ).countedInStats()
-    )
-
-    suspend fun historyByCategoryAccountWithDateDividers(
-        category: Category,
-        range: FromToTimeRange,
-        accountFilterSet: Set<UUID>,
-        transactions: List<Transaction> = emptyList()
-    ): List<TransactionHistoryItem> = withDateDividers(
-        byCategory(category, range, accountFilterSet, transactions)
-    )
-
-    /** The transactions without a category in [range], in [accountFilterSet]'s accounts. */
-    suspend fun unspecified(range: FromToTimeRange, accountFilterSet: Set<UUID> = emptySet()): List<Transaction> =
-        transactionRepository.findAllUnspecifiedAndBetween(
-            startDate = range.from(),
-            endDate = range.to()
-        ).inAccounts(accountFilterSet)
+    suspend fun dueTotal(transactions: List<Transaction>): Double =
+        transactionAmountsUseCase.total(transactions, currencyRepository.getBaseCurrency())
 
     /**
      * What [transactions]' income and expenses brought in and took out, each on its [day], in the base
@@ -104,68 +56,29 @@ class CategoryTransactionsLogic @Inject constructor(
         }
     }
 
-    suspend fun historyUnspecified(range: FromToTimeRange): List<TransactionHistoryItem> =
-        withDateDividers(unspecified(range))
+    /** The [category]'s transactions in [range], or those without one, in [accounts]: in all when it's empty. */
+    suspend fun inPeriod(category: Category?, range: FromToTimeRange, accounts: Set<UUID>): List<Transaction> =
+        when (category) {
+            null -> transactionRepository.findAllUnspecifiedAndBetween(range.from(), range.to())
+            else -> transactionRepository.findAllByCategoryAndBetween(category.id.value, range.from(), range.to())
+        }.inAccounts(accounts)
 
-    suspend fun calculateUpcomingIncomeUnspecified(range: FromToTimeRange): Double =
-        total(upcomingUnspecified(range).filterIsInstance<Income>())
+    /** Those of the [transactions] a pie chart gave its slice's page, as [inPeriod] would have read them. */
+    fun among(transactions: List<Transaction>, category: Category?, accounts: Set<UUID>): List<Transaction> =
+        transactions.filter { it !is Transfer && it.category == category?.id }.inAccounts(accounts)
 
-    suspend fun calculateUpcomingExpensesUnspecified(range: FromToTimeRange): Double =
-        total(upcomingUnspecified(range).filterIsInstance<Expense>())
+    suspend fun upcoming(category: Category?, range: FromToTimeRange, accounts: Set<UUID>): List<Transaction> =
+        due(category, from = range.upcomingFrom(timeProvider), to = range.to())
+            .filterUpcoming(timeProvider).inAccounts(accounts)
 
-    suspend fun upcomingByCategory(
-        category: Category,
-        range: FromToTimeRange,
-        accountFilterSet: Set<UUID> = emptySet(),
-    ): List<Transaction> =
-        transactionRepository.findAllDueToBetweenByCategory(
-            categoryId = category.id,
-            startDate = range.upcomingFrom(timeProvider),
-            endDate = range.to()
-        ).filterUpcoming(timeProvider).inAccounts(accountFilterSet)
+    suspend fun overdue(category: Category?, range: FromToTimeRange, accounts: Set<UUID>): List<Transaction> =
+        due(category, from = range.from(), to = range.overdueTo(timeProvider))
+            .filterOverdue(timeProvider).inAccounts(accounts)
 
-    suspend fun upcomingUnspecified(range: FromToTimeRange): List<Transaction> =
-        transactionRepository.findAllDueToBetweenByCategoryUnspecified(
-            startDate = range.upcomingFrom(timeProvider),
-            endDate = range.to()
-        ).filterUpcoming(timeProvider)
-
-    suspend fun calculateOverdueIncomeUnspecified(range: FromToTimeRange): Double =
-        total(overdueUnspecified(range).filterIsInstance<Income>())
-
-    suspend fun calculateOverdueExpensesUnspecified(range: FromToTimeRange): Double =
-        total(overdueUnspecified(range).filterIsInstance<Expense>())
-
-    suspend fun overdueByCategory(
-        category: Category,
-        range: FromToTimeRange,
-        accountFilterSet: Set<UUID> = emptySet(),
-    ): List<Transaction> =
-        transactionRepository.findAllDueToBetweenByCategory(
-            categoryId = category.id,
-            startDate = range.from(),
-            endDate = range.overdueTo(timeProvider)
-        ).filterOverdue(timeProvider).inAccounts(accountFilterSet)
-
-    suspend fun overdueUnspecified(range: FromToTimeRange): List<Transaction> =
-        transactionRepository.findAllDueToBetweenByCategoryUnspecified(
-            startDate = range.from(),
-            endDate = range.overdueTo(timeProvider)
-        ).filterOverdue(timeProvider)
-
-    /** The category's transactions in [range], or those of [transactions], in [accountFilterSet]'s accounts. */
-    suspend fun byCategory(
-        category: Category,
-        range: FromToTimeRange,
-        accountFilterSet: Set<UUID>,
-        transactions: List<Transaction> = emptyList(),
-    ): List<Transaction> = transactions.ifEmpty {
-        transactionRepository.findAllByCategoryAndBetween(
-            categoryId = category.id.value,
-            startDate = range.from(),
-            endDate = range.to()
-        )
-    }.inAccounts(accountFilterSet)
+    private suspend fun due(category: Category?, from: Instant, to: Instant): List<Transaction> = when (category) {
+        null -> transactionRepository.findAllDueToBetweenByCategoryUnspecified(from, to)
+        else -> transactionRepository.findAllDueToBetweenByCategory(from, to, category.id)
+    }
 
     /** [transactions] as the history shows them, with their days' dividers: only what already happened. */
     suspend fun withDateDividers(transactions: List<Transaction>): List<TransactionHistoryItem> =
@@ -174,9 +87,6 @@ class CategoryTransactionsLogic @Inject constructor(
             transactions = transactions.filter { it.settled }
         )
 
-    private suspend fun total(transactions: List<Transaction>): Double =
-        transactionAmountsUseCase.total(transactions, currencyRepository.getBaseCurrency())
-
-    private fun List<Transaction>.inAccounts(accountFilterSet: Set<UUID>): List<Transaction> =
-        filter { accountFilterSet.isEmpty() || it.getFromAccount().value in accountFilterSet }
+    private fun List<Transaction>.inAccounts(accounts: Set<UUID>): List<Transaction> =
+        filter { accounts.isEmpty() || it.getFromAccount().value in accounts }
 }

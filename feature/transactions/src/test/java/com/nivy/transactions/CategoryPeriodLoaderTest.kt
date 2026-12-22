@@ -3,6 +3,7 @@ package com.nivy.transactions
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.nivy.base.model.AccountType
+import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
@@ -24,11 +25,11 @@ import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.utils.computationThread
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
@@ -85,18 +86,16 @@ class CategoryPeriodLoaderTest {
             transactionsWithDateDividersUseCase = mockk(relaxed = true),
             timeProvider = FixedTime,
         ),
-        transactionsWithDateDividersUseCase = mockk(relaxed = true),
         transactionsIncomeExpenseUseCase = mockk(relaxed = true),
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
-        resourceProvider = mockk(relaxed = true),
+        resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Account transfers" },
     )
 
     @Before
     fun setUp() {
         mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
         coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-        coEvery { computationThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
     }
 
     @After
@@ -181,7 +180,7 @@ class CategoryPeriodLoaderTest {
         val state = newState()
 
         // when
-        loader.initForCategoryWithTransactions(state, food, accountFilterList = emptyList(), transactions = given)
+        loader.initForCategory(state, food, accountFilterList = emptyList(), given = given)
 
         // then
         val chart = state.chart.value!!
@@ -217,11 +216,61 @@ class CategoryPeriodLoaderTest {
         val state = newState()
 
         // when
-        loader.initForCategoryWithTransactions(state, food, accountFilterList = emptyList(), transactions = given)
+        loader.initForCategory(state, food, accountFilterList = emptyList(), given = given)
 
         // then
         state.expenses.doubleValue shouldBe 12.0
         state.chart.value!!.expenses!!.last() shouldBe 12.0
+    }
+
+    @Test
+    fun `the page of what has no category reads its transactions, and what's due of them, once`() = runTest {
+        // given: it's November 15
+        coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns
+            listOf(spent(20.0, "2026-11-02T10:00:00Z"))
+        coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
+            listOf(bankUpcoming, bankOverdue)
+        val state = newState()
+
+        // when
+        loader.initForCategory(state, pageCategory = null, accountFilterList = emptyList())
+
+        // then: November once, and October once for the chart's month before; what's upcoming, then overdue
+        coVerify(exactly = 2) {
+            transactionRepository.findAllUnspecifiedAndBetween(any(), any())
+            transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any())
+        }
+        state.expenses.doubleValue shouldBe 20.0
+        state.upcoming.value shouldBe listOf(bankUpcoming)
+        state.upcomingExpenses.doubleValue shouldBe 40.0
+        state.overdue.value shouldBe listOf(bankOverdue)
+        state.overdueExpenses.doubleValue shouldBe 60.0
+    }
+
+    @Test
+    fun `a pie chart's slices without a category list what's due without one, never another page's`() = runTest {
+        // given: the page of a category, with its bills due, then two slices of a pie chart
+        coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
+        coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
+            listOf(cashUpcoming)
+        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z").copy(category = null))
+        val state = newState()
+        loader.initForCategory(state, food, accountFilterList = emptyList())
+
+        // when
+        loader.initForCategory(state, pageCategory = null, accountFilterList = emptyList(), given = given)
+
+        // then
+        state.expenses.doubleValue shouldBe 12.0
+        state.upcoming.value shouldBe listOf(cashUpcoming)
+        state.overdue.value shouldBe emptyList()
+
+        // when
+        loader.initForAccountTransfersCategory(state, accountFilterList = emptyList(), transactions = given)
+
+        // then
+        state.upcoming.value shouldBe emptyList()
+        state.upcomingExpenses.doubleValue shouldBe 0.0
     }
 
     private fun Expense.leftOut(): Expense = copy(metadata = metadata.copy(leftOut = true))
