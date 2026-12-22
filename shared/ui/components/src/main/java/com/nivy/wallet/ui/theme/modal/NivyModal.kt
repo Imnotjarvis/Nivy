@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.design.utils.LocalScreenSize
+import com.nivy.design.utils.blockTouches
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.consumeClicks
@@ -121,6 +122,8 @@ fun BoxScope.NivyModal(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // Closing, it takes no touches: a second tap on Add would add twice.
+            .thenIf(!visible) { blockTouches() }
             .swipeBack(swipe, dragAnywhere = false)
             .graphicsLayer {
                 translationY = (1f - progress.value) * AppearRiseFraction * size.height
