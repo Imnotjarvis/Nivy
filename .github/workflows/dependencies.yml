@@ -4,28 +4,25 @@
 # the graph to GitHub. That graph is what Dependabot's vulnerability alerts and the review below
 # work from. `review` checks what a pull request changes and fails it if it adds a dependency
 # with a known vulnerability.
-# Both run for changes that can affect the dependencies: the Gradle build files, the version
-# catalog, the wrapper, buildSrc or this workflow. Pushes to main are filtered by path; pull
-# requests always start the workflow and a first job looks at what they change, so `review` is
-# reported (as skipped) on every pull request and can be a required status check.
+# On a pull request both run when it changes something that can affect the dependencies: the Gradle
+# build files, the version catalog, the wrapper, buildSrc or this workflow. It always starts the
+# workflow and a first job looks at what it changes, so `review` is reported (as skipped) on every
+# pull request and can be a required status check.
+# On main `submit` runs for every push: the review compares the pull request's graph with that of
+# the commit it starts from, and when that commit had none, waited 10 minutes for it.
 # Pull requests from forks get no write token, so neither job runs for them.
 name: Dependencies
 
 on:
   push:
     branches: [main]
-    paths:
-      - 'gradle/libs.versions.toml'
-      - 'gradle/wrapper/**'
-      - '**/*.gradle.kts'
-      - 'gradle.properties'
-      - 'buildSrc/**'
-      - '.github/workflows/dependencies.yml'
   pull_request:
     branches: [main]
 
+# A pull request's new push replaces its earlier run. On main each commit keeps its own, as pull
+# requests can start from any of them.
 concurrency:
-  group: dependencies-${{ github.ref }}
+  group: dependencies-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -42,14 +39,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # Pushes were filtered by path above; pull requests are checked here.
       - name: Can the change affect the dependencies?
         id: changes
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
-          BEFORE: ${{ github.event.before }}
         run: |
           changed=everything
           [ "$EVENT" != pull_request ] || changed=$(scripts/changedPaths.sh || echo everything)
@@ -62,9 +57,11 @@ jobs:
 
   submit:
     needs: changes
+    # Skipped only when the changes job says no build file changed. When that job fails, its answer
+    # is missing and this and the review run: a skipped check counts as passed.
     if: >-
-      needs.changes.outputs.dependencies == 'true' &&
-      (github.event_name == 'push' || !github.event.pull_request.head.repo.fork)
+      ${{ !cancelled() && needs.changes.outputs.dependencies != 'false' &&
+      (github.event_name == 'push' || !github.event.pull_request.head.repo.fork) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -79,29 +76,29 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # The submission runs Gradle through the wrapper, and this job usually starts without the
-      # Gradle caches: it runs when a build file changes, and a pull request's run can't restore
-      # what its branch saved. The wrapper tries its download only once, so Gradle is downloaded
-      # here first, with retries, once the wrapper is checked (the submission doesn't check it).
+      # The submission runs Gradle through the wrapper, but doesn't check it.
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Download Gradle
-        run: scripts/downloadGradle.sh
+      - uses: $/.github/actions/gradle-caches
 
       - name: Submit the dependency graph
         uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          cache-provider: basic
-          cache-read-only: true
+          cache-disabled: true
 
   review:
-    if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     needs: submit
+    # GitHub skips a job when any job before it failed, the changes job too, unless its condition
+    # says otherwise.
+    if: >-
+      ${{ !cancelled() && needs.submit.result == 'success' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      # GitHub processes the submitted graph in the background, so wait for it.
+      # GitHub processes the submitted graph in the background, and main's own can still be on its
+      # way just after a merge, so wait for them: 5 minutes, as main's takes 3.
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           retry-on-snapshot-warnings: true
-          retry-on-snapshot-warnings-timeout: 600
+          retry-on-snapshot-warnings-timeout: 300

@@ -198,14 +198,20 @@ dependencies {
 }
 
 // CI's test job runs this after its tests, with resolveDetektTools and for the same reason: the
-// Gradle caches it saves then hold lint's own tools, the rules lintChecks adds, and the Compose
-// compiler's mapping tool for the minified demo build. The lint and demo jobs downloaded them from
-// Maven Central every run, and failed when it answered "429 Too Many Requests". Every module's
-// lint takes the same tools and rules as this one's.
+// Gradle caches it saves then hold lint's own tools, the rules that lintChecks adds and that the
+// libraries bring, and the Compose compiler's mapping tool for the minified demo build. The lint
+// and demo jobs downloaded them from Maven Central every run, and failed when it answered "429 Too
+// Many Requests". Every module's lint takes the same tools and rules as this one's.
 tasks.register("resolveLintAndDemoTools") {
     val tools = files(
         configurations.named("androidLintTool"),
         configurations.named("lintChecks"),
+        // Where a library has a version per platform, lint also asks for the desktop one.
+        provider {
+            configurations.getByName("debugLintChecksClasspath").incoming
+                .artifactView { componentFilter { it is ModuleComponentIdentifier } }
+                .files
+        },
         configurations.named("composeMappingProducerClasspath"),
     )
     inputs.files(tools)
