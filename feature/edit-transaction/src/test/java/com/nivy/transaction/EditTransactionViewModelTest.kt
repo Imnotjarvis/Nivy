@@ -296,6 +296,21 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     }
 
     @Test
+    fun `Duplicate tapped twice adds one copy and goes back once`() {
+        val original = lunch()
+        val written = CompletableDeferred<Unit>()
+        coEvery { transactionRepo.findById(original.id) } returns original
+        coEvery { transactionRepo.save(any()) } coAnswers { written.await() }
+
+        viewModel.start(EditTransactionScreen(initialTransactionId = original.id.value, type = TransactionType.EXPENSE))
+        repeat(2) { viewModel.onEvent(EditTransactionViewEvent.Duplicate) }
+        written.complete(Unit)
+
+        coVerify(exactly = 1) { transactionRepo.save(any()) }
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
     fun `a duplicate that fails says so, and the screen stays on the original`() {
         val original = lunch()
         coEvery { transactionRepo.findById(original.id) } returns original

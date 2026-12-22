@@ -320,12 +320,12 @@ One that looks smaller than those around it gives way to another drawing, as
   show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
-  no touches and stays as it was left: it keeps its data, which its page has cleared or changed by
-  then (`dialogData`), and what's typed or chosen in it, which starts anew each time it opens
-  (`dialogOpening`). Its × and its main action sit at its foot, clear of the navigation bar, on the
-  sheet's color, and × leaves things as they were. A choice a sheet's row opens, as the buckets'
-  Carry over month, unfolds in place under the row, the sheet scrolling to show it, never as a
-  second sheet over it.
+  no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
+  data, which its page has cleared or changed by then (`dialogData`), and what's typed or chosen in
+  it, which starts anew each time it opens (`dialogOpening`). Its × and its main action sit at its
+  foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
+  a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
+  scrolling to show it, never as a second sheet over it.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,

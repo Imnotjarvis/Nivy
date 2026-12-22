@@ -18,16 +18,18 @@ import com.nivy.design.system.shapes.AppBottomBar
 
 /**
  * What the + button ([BottomBarFab]) opens over [TabsBottomBar], [shown] from 0, closed, to 1,
- * open: a [MenuPanel] of rows ([MenuRow]) as wide as its widest one, its bottom on the bar's top
- * and its end on the bar's: the pill's end, or the classic +'s. It's never wider than the screen
- * less the bar's side margin each side, where a long name wraps, and its top stays 16 dp below the
- * status bar: past that, its rows scroll inside it. It grows out of its bottom end corner, by the +.
+ * open, and [open] until it starts to close: a [MenuPanel] of rows ([MenuRow]) as wide as its widest
+ * one, its bottom on the bar's top and its end on the bar's: the pill's end, or the classic +'s. It's
+ * never wider than the screen less the bar's side margin each side, where a long name wraps, and its
+ * top stays 16 dp below the status bar: past that, its rows scroll inside it. It grows out of its
+ * bottom end corner, by the +.
  *
  * [modifier] is the panel's.
  */
 @Composable
 fun BoxWithConstraintsScope.BottomBarMenu(
     shown: () -> Float,
+    open: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -37,6 +39,7 @@ fun BoxWithConstraintsScope.BottomBarMenu(
     }
     MenuPanel(
         shown = shown,
+        open = open,
         corner = Alignment.BottomEnd,
         modifier = Modifier
             .zIndex(MenuZIndex)
