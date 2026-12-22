@@ -61,11 +61,13 @@ internal fun BoxScope.InsightsKeyModal(
         Spacer(Modifier.height(32.dp))
         ModalTitle(text = stringResource(R.string.insights_openrouter_key))
         Spacer(Modifier.height(24.dp))
+        @Suppress("DEPRECATION")
+        val hidden = PasswordVisualTransformation()
         NivyNameTextField(
             modifier = Modifier.padding(horizontal = 28.dp),
             value = pasted,
             hint = stringResource(R.string.insights_paste_key),
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = hidden,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,

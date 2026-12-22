@@ -118,6 +118,7 @@ internal fun WhatsSentLink(onClick: () -> Unit) {
  * The box a question is typed in, a field of several lines, outlined in a soft grey, in the accent only
  * while it's typed in; its hint in grey. Left empty, the model gives an overview.
  */
+@Suppress("DEPRECATION")
 @Composable
 internal fun QuestionField(question: String, onChange: (String) -> Unit) {
     var typing by remember { mutableStateOf(false) }
