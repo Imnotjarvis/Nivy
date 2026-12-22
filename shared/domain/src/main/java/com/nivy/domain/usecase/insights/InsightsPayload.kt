@@ -13,6 +13,7 @@ import kotlinx.serialization.json.put
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
@@ -165,7 +166,7 @@ data class InsightsPayload(
     }
 
     private companion object {
-        const val Version = 4
+        const val Version = 5
         const val Ids = "A figure's id is its key, under figures or under now's figures. " +
             "A series point's id is the series id, a dot and the bucket's key, as spending.2026-11 or " +
             "budget.1.2026-11, and it's of the series' kind: an amount, unless the series says share or count. " +
@@ -330,7 +331,10 @@ data class ShiftFigures(val name: String, val before: Double, val after: Double,
  * aren't bills, subscriptions or a loan's money, so far and charged later in the month.
  * @property chargedLater of [spent], what's already spent but charged later in the month, as a card
  * charges it.
- * @property left the [spendingMoney] less what was [spent]: below zero when more was spent.
+ * @property over how far earlier months went over, where Budgets carries them over; null when they
+ * didn't, as what they saved adds nothing to what's left, or when nothing carries over.
+ * @property left the [spendingMoney] less what was [spent] and what earlier months went [over]:
+ * below zero when they come to more.
  * @property daysLeft the month's days after today.
  * @property leftADay what's [left] for each of the [daysLeft]; null on the month's last day.
  */
@@ -343,6 +347,7 @@ data class SalarySplit(
     val spendingMoney: Double,
     val spent: Double,
     val chargedLater: Double,
+    val over: MonthsOver?,
     val left: Double,
     val daysLeft: Int,
     val leftADay: Double?,
@@ -353,11 +358,18 @@ data class SalarySplit(
     /**
      * The split with [share] of the salary set aside, 0.4 for 40%, and the rest as it is: the
      * spending money what's left of the salary after bills, investments and what's set aside, and
-     * what's left of that after what was [spent], for each of the [daysLeft] too, as [setAsideAt]
-     * works them out. Below zero stays below zero.
+     * what's left of that after what was [spent] and what earlier months went [over], for each of
+     * the [daysLeft] too, as [setAsideAt] works them out. Below zero stays below zero.
      */
     fun atSetAsideShare(share: Double): SalarySplit {
-        val at = setAsideAt(salary = salary, bills = bills, investments = investments, spent = spent, share = share)
+        val at = setAsideAt(
+            salary = salary,
+            bills = bills,
+            investments = investments,
+            spent = spent,
+            over = over?.amount ?: 0.0,
+            share = share,
+        )
         return copy(
             setAside = at.setAside,
             spendingMoney = at.spendingMoney,
@@ -368,22 +380,42 @@ data class SalarySplit(
 }
 
 /**
+ * How far the months from [first] to the one before this, [last], went over their spending money in
+ * all, what others among them kept taken off: the [amount], above zero. [name] is the months', as
+ * the payload names months.
+ */
+data class MonthsOver(val amount: Double, val first: YearMonth, val last: YearMonth, val name: String)
+
+/**
  * What a share of the salary set aside comes to: what's [setAside], the [spendingMoney] that
- * leaves, and what's [left] of it after what was spent, below zero when more was; each to the cent.
+ * leaves, and what's [left] of it after what was spent and what earlier months went over, below
+ * zero when they come to more; each to the cent.
  */
 data class ShareSetAside(val setAside: Double, val spendingMoney: Double, val left: Double)
 
 /**
  * [share] of the [salary] set aside, 0.4 for 40%, each amount to the cent and worked out from those
  * before it: what that sets aside, the spending money it leaves, the salary less the [bills], the
- * [investments] and what's set aside, and what's left of that after what was [spent], below zero
- * when more was. The one rule for a share of the salary set aside: an answer's split works out the
- * share asked by it, and its slider each share it stops at.
+ * [investments] and what's set aside, and what's left of that after what was [spent] and what
+ * earlier months went [over], below zero when they come to more. The one rule for a share of the
+ * salary set aside: an answer's split works out the share asked by it, and its slider each share it
+ * stops at.
  */
-fun setAsideAt(salary: Double, bills: Double, investments: Double, spent: Double, share: Double): ShareSetAside {
+fun setAsideAt(
+    salary: Double,
+    bills: Double,
+    investments: Double,
+    spent: Double,
+    over: Double,
+    share: Double,
+): ShareSetAside {
     val setAside = cents(salary * share)
     val spendingMoney = cents(salary - bills - investments - setAside)
-    return ShareSetAside(setAside = setAside, spendingMoney = spendingMoney, left = cents(spendingMoney - spent))
+    return ShareSetAside(
+        setAside = setAside,
+        spendingMoney = spendingMoney,
+        left = cents(spendingMoney - spent - over),
+    )
 }
 
 /**

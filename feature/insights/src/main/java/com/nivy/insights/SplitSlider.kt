@@ -133,10 +133,11 @@ internal fun shareStops(asked: Double, today: Double): List<Double> {
 /**
  * The parts with [share] of the salary set aside, 0.4 for 40%, worked out by [setAsideAt] as the
  * answer's reader works out the share asked, and written as it writes them, in [currency]. What was
- * spent is the spending money less what's left, to the cent, which is exact on parts [setAsideAt]
- * worked out, as an answer's split as asked is: what's left there is its spending money less what
- * was spent, both in cents. On the split now, whose amounts the payload rounds each on its own, it
- * can be a cent off where they had parts of a cent, as amounts at an exchange rate can.
+ * spent is the spending money less what's left and what earlier months went over, to the cent, which
+ * is exact on parts [setAsideAt] worked out, as an answer's split as asked is: what's left there is
+ * its spending money less the two, all in cents. On the split now, whose amounts the payload rounds
+ * each on its own, it can be a cent off where they had parts of a cent, as amounts at an exchange
+ * rate can.
  */
 internal fun SavedSplitParts.atShare(share: Double, currency: String): SavedSplitParts {
     val at = setAsideAt(
@@ -144,6 +145,7 @@ internal fun SavedSplitParts.atShare(share: Double, currency: String): SavedSpli
         bills = bills.value,
         investments = investments.value,
         spent = spent,
+        over = beforeOver,
         share = share,
     )
     return copy(
@@ -165,11 +167,16 @@ internal fun SavedSplit.shownAt(share: Double, currency: String): SavedSplitPart
 }
 
 // The parts other shares are worked out from: the split as asked, whose spending money less what's
-// left of it is what was spent, exactly; the split now, where there's none.
+// left of it is what was spent and what earlier months went over, exactly; the split now, where
+// there's none.
 private val SavedSplit.base: SavedSplitParts get() = asked ?: now
 
-// What was spent by choice, to the cent: the spending money less what's left of it.
-private val SavedSplitParts.spent: Double get() = cents(spendingMoney.value - left.value)
+// What was spent by choice, to the cent: the spending money less what's left of it and what earlier
+// months went over.
+private val SavedSplitParts.spent: Double get() = cents(spendingMoney.value - left.value - beforeOver)
+
+// How far earlier months went over, which what's left counts; nothing where they didn't.
+private val SavedSplitParts.beforeOver: Double get() = over?.amount?.value ?: 0.0
 
 // What's set aside now, as a share of the salary.
 private val SavedSplitParts.todayShare: Double get() = setAside.value / salary.value

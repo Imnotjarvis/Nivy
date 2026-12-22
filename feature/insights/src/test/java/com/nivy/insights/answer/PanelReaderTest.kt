@@ -3,10 +3,12 @@ package com.nivy.insights.answer
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedItem
+import com.nivy.data.insights.SavedOver
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
 import com.nivy.domain.usecase.insights.CategorySpending
+import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.InsightsSample
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -14,6 +16,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Before
 import org.junit.Test
+import java.time.YearMonth
 import java.util.Locale
 
 /**
@@ -32,8 +35,11 @@ class PanelReaderTest {
         Locale.setDefault(Locale.US)
     }
 
-    private fun read(vararg panels: JsonObject, question: String? = null): List<SavedPanel> =
-        readPanels(answerWith(*panels), payload, question, ModelsKinds)
+    private fun read(
+        vararg panels: JsonObject,
+        question: String? = null,
+        payload: InsightsPayload = this.payload,
+    ): List<SavedPanel> = readPanels(answerWith(*panels), payload, question, ModelsKinds)
 
     @Test
     fun `a finding is its words alone, and may go without a title`() {
@@ -381,6 +387,23 @@ class PanelReaderTest {
                 rate = 0.4,
             ),
         )
+    }
+
+    @Test
+    fun `the split keeps what earlier months went over, taken from what's left now and at the share asked`() {
+        // given: November 100.00 over, so 486.84 left
+        val payload = InsightsSample.Payload.copy(split = InsightsSample.SplitAfterOver)
+
+        // when
+        val panel = read(panel("split", rate = 0.4), question = InsightsSample.Question, payload = payload).single()
+
+        // then: by hand, the 440.00 that 40% leaves, less the 573.16 spent and those 100.00
+        val split = checkNotNull(panel.split)
+        split.now.left shouldBe eur(486.84, "486.84")
+        split.asked?.left shouldBe eur(-233.16, "-233.16")
+        val november = YearMonth.of(2026, 11)
+        listOf(split.now.over, split.asked?.over) shouldBe
+            List(2) { SavedOver(eur(100.0, "100.00"), first = november, last = november) }
     }
 
     @Test

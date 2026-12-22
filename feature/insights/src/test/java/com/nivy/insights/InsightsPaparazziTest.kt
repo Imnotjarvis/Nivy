@@ -15,10 +15,13 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.insights.PanelKind
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.MissingRates
+import com.nivy.insights.answer.answerWith
+import com.nivy.insights.answer.offeredKinds
+import com.nivy.insights.answer.panel
+import com.nivy.insights.answer.readPanels
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar
@@ -43,12 +46,13 @@ import java.time.ZoneOffset
  * fixed and flexible spending, groceries against their budget, and income and spending added up), panels
  * alone (over the 13 months the last 12 touch, last December cut and March below zero, spending by
  * category, and December added up day by day), the salary split's panel alone with its slider on
- * today's 10%, on 25% and on its top, 50%, and What's sent over the page, also with every account in
- * the balance, amounts with no exchange rate and a budget with accounts picked, and, over days chosen
- * from Jul 10 with 6 full months tracked before December, with the changes over the months, in light
- * and dark, in both color modes. Drawn at twice the size of a dp on a phone as wide as a Pixel 6 Pro,
- * as Settings is, the answers, the panels alone and What's sent each in a frame as tall as they are,
- * all above a navigation bar of three buttons.
+ * today's 10%, on 25% and on its top, 50%, and on 40% after November went over, and What's sent over
+ * the page, also with every account in the balance, amounts with no exchange rate and a budget with
+ * accounts picked, and, over days chosen from Jul 10 with 6 full months tracked before December, with
+ * the changes over the months and what November went over, in light and dark, in both color modes.
+ * Drawn at twice the size of a dp on a phone as wide as a Pixel 6 Pro, as Settings is, the answers,
+ * the panels alone and What's sent each in a frame as tall as they are, all above a navigation bar of
+ * three buttons.
  */
 @RunWith(TestParameterInjector::class)
 class InsightsPaparazziTest(
@@ -136,6 +140,13 @@ class InsightsPaparazziTest(
     fun `snapshot the split's slider at its top`() = splitSlider(share = 0.5, height = SliderPanel)
 
     @Test
+    fun `snapshot the split's slider after a month over`() = splitSlider(
+        share = 0.4,
+        height = SliderAfterOver,
+        payload = InsightsSample.Payload.copy(split = InsightsSample.SplitAfterOver),
+    )
+
+    @Test
     fun `snapshot what's sent`() = page(state(showingSent = true), height = WhatsSentPage)
 
     @Test
@@ -164,10 +175,11 @@ class InsightsPaparazziTest(
         }
     }
 
-    // The answer's salary split alone, its slider on the stop of [share], 16 dp under the frame's top,
-    // in a frame [height] pixels tall.
-    private fun splitSlider(share: Double, height: Int) {
-        val panel = InsightsSample.Answer.panels.first { it.kind == PanelKind.Split.key }
+    // The salary split alone, as an answer about setting 40% aside has it over [payload], its slider on
+    // the stop of [share], 16 dp under the frame's top, in a frame [height] pixels tall.
+    private fun splitSlider(share: Double, height: Int, payload: InsightsPayload = InsightsSample.Payload) {
+        val answer = answerWith(panel("split", rate = 0.4))
+        val panel = readPanels(answer, payload, InsightsSample.Question, offeredKinds(payload)).single()
         val split = checkNotNull(panel.split)
         val today = split.now.setAside.value / split.now.salary.value
         val stops = shareStops(asked = checkNotNull(panel.rate), today = today)
@@ -177,7 +189,7 @@ class InsightsPaparazziTest(
                 split = split,
                 stops = stops,
                 stop = stops.indexOf(share),
-                currency = InsightsSample.Payload.currency,
+                currency = payload.currency,
                 onStop = {},
             )
         }
@@ -228,9 +240,11 @@ class InsightsPaparazziTest(
         const val AnswerPage = 3_219
 
         // The salary split's panel alone, 16 dp under the frame's top and 16 dp over the navigation
-        // bar: 559.5 dp at today's share, with no row's amount now under it, and 606 dp at another.
+        // bar: 559.5 dp at today's share, with no row's amount now under it, 606 dp at another, and
+        // 621.5 dp with what November went over under what's left too.
         const val SliderAtToday = 1_119
         const val SliderPanel = 1_212
+        const val SliderAfterOver = 1_243
 
         // 2,392.5 dp: the page with the whole answer about spending.
         const val SpendingPage = 4_785
@@ -247,8 +261,8 @@ class InsightsPaparazziTest(
         // 3,040 dp: the same with its lines on what's left out.
         const val LeftOutPage = 6_080
 
-        // 3,333 dp: the same with the changes over the months.
-        const val SixFullMonthsPage = 6_666
+        // 3,363.5 dp: the same with the changes over the months and what November went over.
+        const val SixFullMonthsPage = 6_727
 
         val NavigationBar = 48.dp
 
@@ -264,9 +278,12 @@ class InsightsPaparazziTest(
             },
         )
 
-        // The sample's totals, over days chosen from Jul 10 to today, tracked since March: the changes
-        // over the 6 full months before December go too.
-        val SixFullMonths = InsightsSample.Payload.copy(shifts = InsightsSample.SixFullMonths)
+        // The sample's totals, over days chosen from Jul 10 to today, tracked since March, November
+        // over its spending money: the changes over the 6 full months before December go too.
+        val SixFullMonths = InsightsSample.Payload.copy(
+            shifts = InsightsSample.SixFullMonths,
+            split = InsightsSample.SplitAfterOver,
+        )
         val FromJuly10 = TimePeriod(
             fromToRange = FromToTimeRange(
                 from = LocalDateTime.of(2026, 7, 10, 0, 0).toInstant(ZoneOffset.UTC),

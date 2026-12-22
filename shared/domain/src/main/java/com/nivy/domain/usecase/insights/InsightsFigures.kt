@@ -248,7 +248,18 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
             val later = "Of split.spent, what's already spent but charged later $month, as a card charges it"
             amount("split.chargedLater", later, split.chargedLater)
         }
-        val left = "Spending money left $month: split.spendingMoney less split.spent, below zero when more was spent"
+        split.over?.let { over ->
+            val before = "What earlier months went over their spending money by, in all, which the Budgets screen " +
+                "carries over to this month: split.left is already less by it"
+            amount("split.over", before, over.amount)
+            text("split.over.months", "The months split.over is of", over.name)
+        }
+        val less = if (split.over == null) {
+            "split.spent, below zero when more was spent"
+        } else {
+            "split.spent and split.over, below zero when they come to more"
+        }
+        val left = "Spending money left $month: split.spendingMoney less $less"
         amount("split.left", left, split.left)
         count("split.daysLeft", "Days left $month, after today", split.daysLeft)
         split.leftADay?.let {

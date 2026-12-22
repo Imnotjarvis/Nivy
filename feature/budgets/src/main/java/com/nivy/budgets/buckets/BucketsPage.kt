@@ -197,7 +197,7 @@ internal fun SpendingMoneyLeftPanel(split: MonthSplit, currency: String, carry: 
             return@ChartPanel
         }
         if (carry != null) {
-            InAllLeft(split, carry, reading, currency)
+            InAllLeft(split.left, split.free, carry, reading, currency)
         } else {
             LeftAmount(reading?.left ?: split.left, currency)
             Spacer(Modifier.height(4.dp))
