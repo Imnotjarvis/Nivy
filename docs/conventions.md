@@ -351,8 +351,8 @@ One that looks smaller than those around it gives way to another drawing, as
   nothing under the page's title repeats it, and a month that starts on another day than the 1st
   is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
-  the balance widget's too, and a month of another year written whole has no comma
-  ("November 2025").
+  the balance widget's too, and a range of a single day is that day, once ("Nov 3"). A month of
+  another year written whole has no comma ("November 2025").
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and

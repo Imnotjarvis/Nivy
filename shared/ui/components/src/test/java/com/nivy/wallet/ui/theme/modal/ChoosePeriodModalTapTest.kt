@@ -1,7 +1,12 @@
 package com.nivy.wallet.ui.theme.modal
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import com.nivy.base.model.IntervalType
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.domain.RootScreen
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
@@ -11,8 +16,10 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.mockk.mockk
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
@@ -83,6 +90,20 @@ class ChoosePeriodModalTapTest : PageTapTest() {
         }
     }
 
+    @Test
+    fun `a range can be a single day, whichever end is picked first`() {
+        // when
+        onTheSheet(tap("From"), tap("To"), tap(Done))
+        onTheSheet(tap("To"), tap("From"), tap(Done))
+
+        // then
+        val christmas = FromToTimeRange(
+            from = Christmas.atStartOfDay().toInstant(ZoneOffset.UTC),
+            to = Christmas.plusDays(1).atStartOfDay().minusNanos(1).toInstant(ZoneOffset.UTC),
+        )
+        sent shouldBe List(2) { TimePeriod(fromToRange = christmas) }
+    }
+
     // On a phone as tall as the whole sheet.
     private fun onTheSheet(
         vararg steps: () -> Unit,
@@ -90,16 +111,30 @@ class ChoosePeriodModalTapTest : PageTapTest() {
     ) {
         val opened = ChoosePeriodModalData(period = period)
         tapThrough(*steps, phone = phoneAt2x(height = 2_400)) {
-            NivyPreview(timeProvider = December28) {
-                ChoosePeriodModal(modal = opened, dismiss = {}) { sent += it }
+            CompositionLocalProvider(LocalContext provides PickingActivity(LocalContext.current)) {
+                NivyPreview(timeProvider = December28) {
+                    ChoosePeriodModal(modal = opened, dismiss = {}) { sent += it }
+                }
             }
         }
+    }
+
+    /** The activity, whose date picker picks Christmas, or the day nearest to it that it allows. */
+    private class PickingActivity(base: Context) : ContextWrapper(base), RootScreen by mockk() {
+        override fun pickDate(
+            initialDate: LocalDate?,
+            minDate: LocalDate?,
+            maxDate: LocalDate?,
+            onPicked: (LocalDate) -> Unit,
+        ) = onPicked(Christmas.coerceIn(minDate, maxDate))
     }
 
     private companion object {
         const val Done = "Done"
         const val AllTime = "All time"
         const val AddDate = "Add date"
+
+        val Christmas: LocalDate = LocalDate.of(2026, 12, 25)
 
         /** December 28, 2026, noon, in UTC. */
         val December28 = FixedTimeProvider(LocalDateTime.of(2026, 12, 28, 12, 0))
