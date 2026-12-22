@@ -1,6 +1,7 @@
 package com.nivy.balance.detail
 
 import com.nivy.data.model.Category
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.domain.pure.spending.DayParts
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.Weekend
@@ -16,6 +17,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.roundToInt
 
 // At most this many categories are listed.
@@ -148,11 +150,21 @@ private fun places(spends: List<Flow>): List<Place> =
         .sortedWith(compareByDescending<Place> { it.visits }.thenByDescending { it.total })
 
 /**
- * What's left of the month's spending money for each day still to come: only while the month runs,
- * with a salary set to split, and null from its last day on.
+ * What's left of the month's spending money for each day still to come, as Budgets and Home say it:
+ * with what earlier months [carried] over, which takes from it once they went over. Only while the
+ * month runs, with a salary set to split, and null from its last day on.
  */
-internal fun MonthSplit.freeToSpend(): FreeToSpend? {
-    val perDay = leftADay ?: return null
+internal fun MonthSplit.freeToSpend(carried: Carried?): FreeToSpend? {
     if (!current || salary <= 0) return null
-    return FreeToSpend(perDay = perDay, daysLeft = daysLeft, spent = spent, left = left)
+    val before = carried?.amount ?: 0.0
+    val perDay = leftADayWith(before) ?: return null
+    return FreeToSpend(
+        perDay = perDay,
+        daysLeft = daysLeft,
+        spent = spent,
+        left = leftWith(before),
+        over = carried?.takeIf { it.amount < 0 }?.let {
+            EarlierOver(amount = -it.amount, first = it.first, last = YearMonth.from(firstDay).minusMonths(1))
+        },
+    )
 }

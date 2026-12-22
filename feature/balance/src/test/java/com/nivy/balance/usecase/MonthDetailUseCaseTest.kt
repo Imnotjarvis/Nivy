@@ -36,6 +36,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -163,6 +164,9 @@ class MonthDetailUseCaseTest {
             timeConverter = TestTimeConverter(),
             dispatchers = TestDispatchersProvider,
         ),
+        carriedOverUseCase = mockk<CarriedOverUseCase> {
+            coEvery { carriedInto(any(), any(), any(), any(), any()) } returns null
+        },
         exchangeUseCase = exchangeUseCase,
         timeProvider = time,
         timeConverter = TestTimeConverter(),

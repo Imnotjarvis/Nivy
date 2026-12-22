@@ -43,12 +43,14 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.keptAmount
 import java.time.LocalDate
 import kotlin.math.abs
 
@@ -56,8 +58,9 @@ import kotlin.math.abs
 
 /**
  * The spending money left, in Budgets' words: what's left a day for the days left, as Budgets'
- * "Left a day" says it, a bar of what was spent of it, and, with an [outlook], what's likely left
- * by the month's [lastDay].
+ * "Left a day" and Home say it, with what earlier months went over in grey under it where it counts
+ * that; a bar of what was spent of it, and, with an [outlook], what's likely left by the month's
+ * [lastDay].
  */
 @Composable
 internal fun FreeToSpendPanel(
@@ -79,6 +82,7 @@ internal fun FreeToSpendPanel(
             Subtext(
                 pluralStringResource(R.plurals.buckets_for_days, free.daysLeft, free.daysLeft).capitalizeLocal()
             )
+            CountedOver(free.over, currency)
             Spacer(Modifier.height(16.dp))
             val whole = (free.spent + free.left).coerceAtLeast(Double.MIN_VALUE)
             val likely = outlook?.left?.let { free.left - it.likely }
@@ -87,6 +91,7 @@ internal fun FreeToSpendPanel(
             BigNumber("-${amountAndCode(-free.left, currency)}", expenseRed(panel))
             Spacer(Modifier.height(4.dp))
             Subtext(stringResource(R.string.month_over))
+            CountedOver(free.over, currency)
             Spacer(Modifier.height(16.dp))
             ProgressBar(1.0, expenseRed(panel))
         }
@@ -155,6 +160,19 @@ internal fun FreeToSpendPanel(
             )
         }
     }
+}
+
+// What earlier months went [over], which what's left counts: said in Budgets' words, and only then.
+@Composable
+private fun CountedOver(over: EarlierOver?, currency: String) {
+    if (over == null) return
+    Subtext(
+        stringResource(
+            R.string.month_counting_over,
+            keptAmount(over.amount, currency),
+            monthsSpan(over.first, over.last),
+        )
+    )
 }
 
 // Without a salary there's no spending money to spend from: a way to Budgets, to set one, titled

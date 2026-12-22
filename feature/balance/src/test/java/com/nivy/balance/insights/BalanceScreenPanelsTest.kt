@@ -31,6 +31,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -143,6 +144,7 @@ class BalanceScreenPanelsTest {
                     coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.TEN) }
                 },
                 monthSplitUseCase = split,
+                carriedOverUseCase = mockk<CarriedOverUseCase>(),
                 exchangeUseCase = exchangeUseCase,
                 timeProvider = time,
                 timeConverter = TestTimeConverter(),

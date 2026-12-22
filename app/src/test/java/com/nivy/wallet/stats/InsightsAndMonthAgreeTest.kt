@@ -27,6 +27,7 @@ import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.LowestBalance
 import com.nivy.domain.usecase.insights.cents
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.reports.trends.TrendsRange
@@ -208,6 +209,8 @@ class InsightsAndMonthAgreeTest {
         coEvery { settings() } returns null
         coEvery { setAsideShare() } returns null
         coEvery { salaryFromIncome() } returns false
+        // Nothing's carried over from earlier months: what's left is the month's own.
+        coEvery { carrySince() } returns null
     }
 
     // The running month's split, which the screen's Free to spend and what Insights sends count from.
@@ -228,6 +231,13 @@ class InsightsAndMonthAgreeTest {
         walletBalanceUseCase = walletBalanceUseCase,
         accountBalanceUseCase = accountBalanceUseCase,
         monthSplitUseCase = monthSplit,
+        carriedOverUseCase = CarriedOverUseCase(
+            transactionRepository = transactionRepository,
+            monthSplitUseCase = monthSplit,
+            appPreferences = preferences,
+            timeConverter = TestTimeConverter(),
+            dispatchers = TestDispatchersProvider,
+        ),
         exchangeUseCase = exchangeUseCase,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),

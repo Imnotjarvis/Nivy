@@ -65,10 +65,13 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
   range splits a period into the same months (`periodMonths`).
 - **Left a day:** a month's spending money still left, for each day still to come
-  (`MonthSplit.leftADayWith`), for Budgets' tile and Home's line alike. Where Budgets carries
-  earlier months over, what they went over takes from it in full, and what they saved adds nothing:
-  it's a cushion, not more to spend each day. Home's comes from `LeftADayUseCase`;
-  `LeftADayAgreesTest`, in `feature:budgets`, puts the same months through both.
+  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line and Net worth's Spending money left
+  alike. Where Budgets carries earlier months over, what they went over takes from it in full, and
+  what they saved adds nothing: it's a cushion, not more to spend each day. Net worth's panel
+  counts what they went over in what's left, its bar and its forecast too, and says so in grey:
+  "Counting 100.00 EUR over in Oct". Home's comes from `LeftADayUseCase`: `LeftADayAgreesTest`, in
+  `feature:budgets`, puts the same months through it and Budgets, and `MonthDetailCarriedOverTest`,
+  in `feature:balance`, through it and Net worth.
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
