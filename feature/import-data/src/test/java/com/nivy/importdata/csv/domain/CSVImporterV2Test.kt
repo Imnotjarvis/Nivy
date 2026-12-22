@@ -1,5 +1,6 @@
 package com.nivy.importdata.csv.domain
 
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.backup.ImportResult
@@ -8,14 +9,21 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
+import com.nivy.data.model.Income
+import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.TransactionId
+import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
+import com.nivy.domain.usecase.csv.ExportCsvUseCase
+import com.nivy.domain.usecase.csv.ReadCsvUseCase
 import com.nivy.importdata.csv.CSVRow
 import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.DateMetadata
@@ -31,6 +39,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.time.Instant
 import java.util.UUID
 
 class CSVImporterV2Test {
@@ -164,6 +173,63 @@ class CSVImporterV2Test {
             saved.map { (it as Expense).value.amount.value } shouldBe listOf(12.0, 4.125)
         }
 
+    @Test
+    fun `a file of Nivy's own comes back whole, its transfers too`() = runTest {
+        // given: a transfer has 0.00 under Amount there, and what left in a column of its own
+        val transactions = listOf(
+            Expense(
+                id = TransactionId(UUID.randomUUID()),
+                title = NotBlankTrimmedString.unsafe("Coffee, \"to go\""),
+                description = null,
+                category = null,
+                time = Instant.parse("2026-10-05T13:07:09Z"),
+                settled = true,
+                metadata = NoMetadata,
+                value = euros(1.5),
+                account = bank.id,
+            ),
+            transfer(euros(1_250.0), savings, euros(1_250.0)),
+            transfer(euros(100.0), dollars, PositiveValue(PositiveDouble.unsafe(108.5), dollars.asset)),
+        )
+        val file = ExportCsvUseCase(
+            accountRepository = accountRepository,
+            categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
+            transactionRepository = mockk(),
+            dispatchers = TestDispatchersProvider,
+            fileSystem = mockk(),
+            timeConverter = TestTimeConverter(),
+        ).exportCsv { transactions }
+
+        // when
+        val result = import(ReadCsvUseCase().readCsv(file), toAmount = "Receive Amount")
+
+        // then
+        result.failedRows shouldBe emptyList()
+        saved.zip(transactions) { imported, exported ->
+            when (imported) {
+                is Expense -> imported.copy(id = exported.id)
+                is Income -> imported.copy(id = exported.id)
+                is Transfer -> imported.copy(id = exported.id)
+            }
+        } shouldBe transactions
+    }
+
+    private fun transfer(sent: PositiveValue, to: Account, received: PositiveValue) = Transfer(
+        id = TransactionId(UUID.randomUUID()),
+        title = null,
+        description = null,
+        category = null,
+        time = Instant.parse("2026-10-06T09:00:00Z"),
+        settled = true,
+        metadata = NoMetadata,
+        fromAccount = bank.id,
+        fromValue = sent,
+        toAccount = to.id,
+        toValue = received,
+    )
+
+    private fun euros(amount: Double) = PositiveValue(PositiveDouble.unsafe(amount), bank.asset)
+
     // region Why a row stays out
     @Test
     fun `a row whose type isn't one of the three stays out for its type`() = runTest {
@@ -270,45 +336,52 @@ class CSVImporterV2Test {
     ) = listOf(date, type, amount, account, "", "")
     // endregion
 
-    private suspend fun import(vararg rows: List<String>) = importer.import(
-        csv = (listOf(Header) + rows).map(::CSVRow),
-        importantFields = ImportantFields(
-            amount = column(index = 2, metadata = 1),
-            amountStatus = Ok,
-            type = column(index = 1, metadata = TrnTypeMetadata("Income", "Expense", "Transfer")),
-            typeStatus = Ok,
-            date = column(index = 0, metadata = DateMetadata.DateFirst),
-            dateStatus = Ok,
-            account = column(index = 3, metadata = Unit),
-            accountStatus = Ok,
-            accountCurrency = column(index = NoColumn, metadata = Unit),
-            accountCurrencyStatus = Ok,
-        ),
-        transferFields = TransferFields(
-            toAccount = column(index = 4, metadata = Unit),
-            toAccountStatus = Ok,
-            toAccountCurrency = column(index = NoColumn, metadata = Unit),
-            toAccountCurrencyStatus = Ok,
-            toAmount = column(index = 5, metadata = 1),
-            toAmountStatus = Ok,
-        ),
-        optionalFields = OptionalFields(
-            category = column(index = NoColumn, metadata = Unit),
-            categoryStatus = Ok,
-            title = column(index = NoColumn, metadata = Unit),
-            titleStatus = Ok,
-            description = column(index = NoColumn, metadata = Unit),
-            descriptionStatus = Ok,
-        ),
-        onProgress = {},
-    )
+    private suspend fun import(vararg rows: List<String>) = import(listOf(Header) + rows, toAmount = "To Amount")
+
+    /** Imports a [file] whose first row is its header, each field from the column of its name. */
+    private suspend fun import(file: List<List<String>>, toAmount: String): ImportResult {
+        fun <M> column(name: String, metadata: M): ColumnMapping<M> {
+            val index = file.first().indexOf(name)
+            return ColumnMapping(name = name, index = if (index == -1) NoColumn else index, metadata = metadata)
+        }
+        return importer.import(
+            csv = file.map(::CSVRow),
+            importantFields = ImportantFields(
+                amount = column("Amount", metadata = 1),
+                amountStatus = Ok,
+                type = column("Type", metadata = TrnTypeMetadata("Income", "Expense", "Transfer")),
+                typeStatus = Ok,
+                date = column("Date", metadata = DateMetadata.DateFirst),
+                dateStatus = Ok,
+                account = column("Account", metadata = Unit),
+                accountStatus = Ok,
+                accountCurrency = column("Currency", metadata = Unit),
+                accountCurrencyStatus = Ok,
+            ),
+            transferFields = TransferFields(
+                toAccount = column("To Account", metadata = Unit),
+                toAccountStatus = Ok,
+                toAccountCurrency = column("Receive Currency", metadata = Unit),
+                toAccountCurrencyStatus = Ok,
+                toAmount = column(toAmount, metadata = 1),
+                toAmountStatus = Ok,
+            ),
+            optionalFields = OptionalFields(
+                category = column("Category", metadata = Unit),
+                categoryStatus = Ok,
+                title = column("Title", metadata = Unit),
+                titleStatus = Ok,
+                description = column("Description", metadata = Unit),
+                descriptionStatus = Ok,
+            ),
+            onProgress = {},
+        )
+    }
 
     private fun transfer(from: String, to: String, amount: String, toAmount: String) =
         listOf("2026-10-05 10:00", "Transfer", amount, from, to, toAmount)
 
     private fun expense(date: String, amount: String) = listOf(date, "Expense", amount, "Bank", "", "")
-
-    private fun <M> column(index: Int, metadata: M) = ColumnMapping(name = "", index = index, metadata = metadata)
 
     private fun account(name: String, currency: String) = Account(
         id = AccountId(UUID.randomUUID()),
@@ -325,5 +398,11 @@ class CSVImporterV2Test {
     private companion object {
         val Header = listOf("Date", "Type", "Amount", "Account", "To Account", "To Amount")
         val Ok = MappingStatus<Nothing>(sampleValues = emptyList(), success = true)
+        val NoMetadata = TransactionMetadata(
+            recurringRuleId = null,
+            paidForDateTime = null,
+            loanRecordId = null,
+            purchaseDateTime = null,
+        )
     }
 }
