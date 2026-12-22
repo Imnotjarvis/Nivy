@@ -300,14 +300,7 @@ class MonthSplitUseCaseTest {
     @Test
     fun `over part of a month, the salary and what's set aside are that part of the settings'`() = runTest {
         // when: half of November, as a period that cuts it counts it
-        val split = useCase.split(
-            range = November,
-            paid = paid,
-            accounts = accounts,
-            categories = categories,
-            baseCurrency = "EUR",
-            months = 0.5,
-        )
+        val split = splits(MonthPart(November, share = 0.5)).single()
 
         // then
         split.salary shouldBe 1_000.0
@@ -330,19 +323,18 @@ class MonthSplitUseCaseTest {
         val december = split(range = December)
 
         // when
-        val together = useCase.splits(listOf(November, December), accounts, categories, baseCurrency = "EUR")
+        val together = splits(MonthPart(November), MonthPart(December))
 
         // then
         together shouldBe listOf(november, december)
         together.map { it.salary } shouldBe listOf(3_150.0, 1_900.0)
         together.map { it.investments.moved } shouldBe listOf(500.0, 0.0)
         coVerify(exactly = 1) {
-            transactionRepository.findAllBetween(November.from, December.to)
             transactionRepository.findAllDueToBetween(November.from, December.to)
             transactionRepository.findAllTransfersMadeBetween(November.from, December.to)
             transactionRepository.findAllIncomesPaidForBetween(November.from, December.to)
         }
-        useCase.splits(emptyList(), accounts, categories, baseCurrency = "EUR") shouldBe emptyList()
+        splits() shouldBe emptyList()
     }
 
     @Test
@@ -574,6 +566,9 @@ class MonthSplitUseCaseTest {
         with(transactions.map { it.leftOut() })
         return counted to split()
     }
+
+    private suspend fun splits(vararg parts: MonthPart) =
+        useCase.splits(parts.toList(), paid, accounts, categories, baseCurrency = "EUR")
 
     // The paid transactions in the [range], as Budgets reads them: by the day they're dated.
     private suspend fun split(range: ClosedTimeRange = November) = useCase.split(

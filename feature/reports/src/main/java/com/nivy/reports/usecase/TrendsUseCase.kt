@@ -25,7 +25,6 @@ import com.nivy.reports.trends.netWorthOutlook
 import com.nivy.reports.trends.trends
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.util.roundNicely
 import com.nivy.wallet.domain.pure.util.smallPurchaseEdge
@@ -91,19 +90,16 @@ class TrendsUseCase @Inject constructor(
                 span.complete && !span.days.first().isBefore(trackedSince)
             }.takeLast(OutlookMonths)
             val matching = matchingInstants(ends.map { it.second }, outlookMonths, now)
-            val held = accounts.map { account ->
-                suspend fun at(instant: Instant): Double {
-                    val balance = accountBalanceUseCase.balance(account, ClosedTimeRange.to(instant)).balance
-                    return rates.inBase(balance.toDouble(), account.asset)
-                }
-                // In time order: a month's matching instant before its end.
-                val read = ends.mapIndexed { index, (_, bounds) ->
-                    matching[index]?.let { at(it) } to at(minOf(bounds.to(), now))
-                }
-                Triple(account, read.map { it.second }, read.map { it.first })
+            val times = ends.map { (_, bounds) -> minOf(bounds.to(), now) } + matching.values
+            val held = accountBalanceUseCase.balances(accounts, times).map { balances ->
+                balances.map { rates.inBase(it.balance.toDouble(), it.account.asset) }
             }
-            val balances = held.map { (account, values, _) -> account to values.takeLast(count) }
-            val worth = ends.indices.map { index -> held.sumOf { (_, values, _) -> values[index] } }
+            val balances = accounts.zip(held) { account, values ->
+                account to values.take(ends.size).takeLast(count)
+            }
+            val total = times.indices.map { index -> held.sumOf { it[index] } }
+            val worth = total.take(ends.size)
+            val worthWithin = matching.keys.zip(total.drop(ends.size)).toMap()
             val perEuro = rates.factor(AssetCode.EUR) ?: 1.0
 
             val detail = trends(
@@ -120,9 +116,7 @@ class TrendsUseCase @Inject constructor(
             // How the net worth moved in each of the outlook's months, and how much of that it still
             // moved after the matching instant: nothing when the month ended before it.
             val changes = outlookMonths.map { index -> worth[index] - worth[index - 1] }
-            val rests = outlookMonths.map { index ->
-                if (index in matching) worth[index] - held.sumOf { (_, _, within) -> within[index] ?: 0.0 } else 0.0
-            }
+            val rests = outlookMonths.map { index -> worthWithin[index]?.let { worth[index] - it } ?: 0.0 }
             // What's paid but dated after now, as a card's purchases are until the card charges them:
             // the rest of this month, then each month the milestone's runs reach.
             val known = transactionRepository.knownAhead(

@@ -50,7 +50,6 @@ import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -145,7 +144,7 @@ class MonthDetailUseCase @Inject constructor(
                 emptyList()
             }
             val signedDue = due.map { it.time to rates.signed(it) }
-            val balances = balances(points, baseCurrency, now, signedDue)
+            val (before, balances) = balances(range.from(), points, baseCurrency, now, signedDue)
 
             val startOfToday = today?.let { with(timeConverter) { it.atStartOfDay().toUTC() } }
             val dueInPeriod = due.filter { range.includes(it.time) }
@@ -170,7 +169,7 @@ class MonthDetailUseCase @Inject constructor(
                 balances = balances.toImmutableList(),
                 actualPoints = actualPoints,
                 sinceStart = if (today != null && actualPoints > 0) {
-                    balances[actualPoints - 1] - wallet(baseCurrency, range.from().minusMillis(1))
+                    balances[actualPoints - 1] - before
                 } else {
                     null
                 },
@@ -233,21 +232,23 @@ class MonthDetailUseCase @Inject constructor(
     }
 
     /**
-     * Each of the [points]' balance at its closing day's end: the wallet's for those begun by today,
-     * to now at most; for those ahead, with what's due by then, [signedDue], added.
+     * The balance just before the period, which starts at [from], and each of the [points]' at its
+     * closing day's end: the wallet's for those begun by today, to now at most; for those ahead, with
+     * what's due by then, [signedDue], added.
      */
     private suspend fun balances(
+        from: Instant,
         points: Points,
         baseCurrency: String,
         now: Instant,
         signedDue: List<Pair<Instant, Double>>,
-    ): List<Double> = points.closing.mapIndexed { index, day ->
-        val end = endOf(day)
-        if (index < points.actual) {
-            wallet(baseCurrency, minOf(end, now))
-        } else {
-            wallet(baseCurrency, end) + signedDue.filter { !it.first.isAfter(end) }.sumOf { it.second }
-        }
+    ): Pair<Double, List<Double>> {
+        val ends = points.closing.map(::endOf)
+        val begun = ends.take(points.actual).map { minOf(it, now) }
+        val ahead = ends.drop(points.actual)
+        val wallet = walletBalanceUseCase.balances(baseCurrency, listOf(from.minusMillis(1)) + begun + ahead)
+        val due = begun.map { 0.0 } + ahead.map { end -> signedDue.filter { it.first <= end }.sumOf { it.second } }
+        return wallet.first() to wallet.drop(1).zip(due, Double::plus)
     }
 
     /**
@@ -289,9 +290,6 @@ class MonthDetailUseCase @Inject constructor(
             baseCurrency = baseCurrency,
         )
     }
-
-    private suspend fun wallet(baseCurrency: String, at: Instant): Double =
-        walletBalanceUseCase.balance(baseCurrency, range = ClosedTimeRange.to(at)).toDouble()
 
     /**
      * The paid transactions, read once from [from] to [to] and then sliced in memory; a range

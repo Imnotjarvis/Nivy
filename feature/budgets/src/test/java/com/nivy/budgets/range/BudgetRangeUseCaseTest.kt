@@ -23,6 +23,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.MonthPart
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
@@ -68,29 +69,30 @@ class BudgetRangeUseCaseTest {
     // set aside a month, that many times as the month is in the range; what's spent is what was paid,
     // and what was left out of the statistics, what the split says it left out.
     private val monthSplitUseCase = mockk<MonthSplitUseCase> {
-        coEvery { split(any(), any(), any(), any(), any(), any()) } answers {
-            val range = firstArg<ClosedTimeRange>()
-            val paid = secondArg<List<Transaction>>().filterIsInstance<Expense>().countedInStats()
-            val leftOut = secondArg<List<Transaction>>().filterIsInstance<Expense>().leftOutOfStats()
-            val months = arg<Double>(5)
-            MonthSplit(
-                salary = 2_000.0 * months,
-                bills = Bills(paid = 500.0 * months, due = persistentListOf()),
-                investments = Investments(moved = 100.0 * months, planned = 0.0, accounts = persistentListOf()),
-                setAside = 400.0 * months,
-                firstDay = range.from.atOffset(ZoneOffset.UTC).toLocalDate(),
-                days = 30,
-                current = false,
-                spentByDay = persistentListOf(paid.sumOf { it.value.amount.value }),
-                chargedLaterByDay = persistentListOf(),
-                whereItWent = paid.groupBy { it.title?.value }
-                    .map { (name, spends) ->
-                        CategorySpend(name, spends.sumOf { it.value.amount.value }, colors[name])
-                    }
-                    .sortedByDescending { it.amount }
-                    .toImmutableList(),
-                leftOut = LeftOut(spending = leftOut.sumOf { it.value.amount.value }),
-            )
+        coEvery { splits(any(), any(), any(), any(), any()) } answers {
+            firstArg<List<MonthPart>>().map { part ->
+                val expenses = secondArg<List<Transaction>>().filterIsInstance<Expense>()
+                    .filter { it.time in part.dates.from..part.dates.to }
+                val paid = expenses.countedInStats()
+                MonthSplit(
+                    salary = 2_000.0 * part.share,
+                    bills = Bills(paid = 500.0 * part.share, due = persistentListOf()),
+                    investments = Investments(moved = 100.0 * part.share, planned = 0.0, accounts = persistentListOf()),
+                    setAside = 400.0 * part.share,
+                    firstDay = part.dates.from.atOffset(ZoneOffset.UTC).toLocalDate(),
+                    days = 30,
+                    current = false,
+                    spentByDay = persistentListOf(paid.sumOf { it.value.amount.value }),
+                    chargedLaterByDay = persistentListOf(),
+                    whereItWent = paid.groupBy { it.title?.value }
+                        .map { (name, spends) ->
+                            CategorySpend(name, spends.sumOf { it.value.amount.value }, colors[name])
+                        }
+                        .sortedByDescending { it.amount }
+                        .toImmutableList(),
+                    leftOut = LeftOut(spending = expenses.leftOutOfStats().sumOf { it.value.amount.value }),
+                )
+            }
         }
     }
 
@@ -131,17 +133,20 @@ class BudgetRangeUseCaseTest {
             part("2026-09-01", "2026-09-30", months = 1.0, elapsed = 1.0, whole = true, spent = 30.0),
             part("2026-10-01", "2026-10-31", months = 1.0, elapsed = 1.0, whole = true, spent = 65.0),
         )
+        // Both months read and split at once.
         coVerify(exactly = 1) {
-            monthSplitUseCase.split(
-                range = closed("2026-10-01", "2026-10-31"),
-                paid = transactions.drop(1),
+            transactionRepository.findAllBetween(any(), any())
+            monthSplitUseCase.splits(
+                parts = listOf(
+                    MonthPart(closed("2026-09-01", "2026-09-30")),
+                    MonthPart(closed("2026-10-01", "2026-10-31")),
+                ),
+                paid = transactions,
                 accounts = Accounts,
                 categories = emptyList(),
                 baseCurrency = "EUR",
-                months = 1.0,
             )
         }
-        coVerify(exactly = 1) { transactionRepository.findAllBetween(any(), any()) }
     }
 
     @Test
@@ -162,7 +167,13 @@ class BudgetRangeUseCaseTest {
         range.parts[1].months shouldBe (10.0 / 31 plusOrMinus Tiny)
         range.parts[1].setAside shouldBe (400.0 * 10 / 31 plusOrMinus Tiny)
         coVerify {
-            monthSplitUseCase.split(closed("2026-09-16", "2026-09-30"), any(), any(), any(), any(), 0.5)
+            monthSplitUseCase.splits(
+                match { it.first() == MonthPart(closed("2026-09-16", "2026-09-30"), share = 0.5) },
+                any(),
+                any(),
+                any(),
+                any(),
+            )
         }
     }
 
@@ -492,7 +503,7 @@ class BudgetRangeUseCaseTest {
 
         // then: September's, each month split from its own transactions; nothing read before it
         salary shouldBe EarlierSalary(YearMonth.of(2026, 9), 2_000.0)
-        coVerify(exactly = 2) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 2) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
         coVerify(exactly = 1) {
             monthSplitUseCase.split(
                 range = closed("2026-09-01", "2026-09-30"),
@@ -510,7 +521,7 @@ class BudgetRangeUseCaseTest {
         incomes(YearMonth.of(2026, 9) to 2_000.0, YearMonth.of(2026, 10) to 2_100.0)
 
         earlierSalary(YearMonth.of(2026, 11)) shouldBe EarlierSalary(YearMonth.of(2026, 10), 2_100.0)
-        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -522,7 +533,7 @@ class BudgetRangeUseCaseTest {
 
             // then: October back to June read, nothing before
             earlierSalary(YearMonth.of(2026, 11)) shouldBe null
-            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
         }
 
     @Test
@@ -541,7 +552,7 @@ class BudgetRangeUseCaseTest {
 
         // then: December 2025's for November 2026, read back to it; none for December 2026
         earlierSalary(YearMonth.of(2026, 11)) shouldBe EarlierSalary(YearMonth.of(2025, 12), 1_900.0)
-        coVerify(exactly = 11) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 11) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
         earlierSalary(YearMonth.of(2026, 12)) shouldBe null
     }
 
@@ -558,12 +569,12 @@ class BudgetRangeUseCaseTest {
         salary shouldBe EarlierSalary(YearMonth.of(2026, 9), 2_000.0)
         val september = TimePeriod(Month.fromMonthValue(9), 2026).toRange(10, TestTimeConverter(), FixedTime)
         val dates = ClosedTimeRange(september.from(), september.to())
-        coVerify(exactly = 1) { monthSplitUseCase.split(dates, any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { monthSplitUseCase.split(dates, any(), any(), any(), any()) }
     }
 
     // Each month's salary taken from its income: [salaries]' for its month, none for the others.
     private fun incomes(vararg salaries: Pair<YearMonth, Double>) {
-        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { monthSplitUseCase.split(any(), any(), any(), any(), any()) } answers {
             val first = firstArg<ClosedTimeRange>().from.atOffset(ZoneOffset.UTC).toLocalDate()
             MonthSplit(
                 salary = salaries.toMap()[YearMonth.from(first)] ?: 0.0,

@@ -40,6 +40,16 @@ class TransactionDaoBalanceTest {
     }
 
     @Test
+    fun whatMovedEachAccountOldestFirstAddsUpToItsBalance() = runBlocking {
+        BalanceCases.cases.forEach { case ->
+            val changes = db.transactionDao.balanceChanges(case.start, case.end)
+            val balance = changes.filter { it.accountId == case.account }.sumOf { it.amount }
+            assertEquals(case.description, case.balance, balance, BalanceCases.Cents)
+            assertEquals(changes.sortedBy { it.time }.map { it.time }, changes.map { it.time })
+        }
+    }
+
+    @Test
     fun theFirstPaidTransactionIsTheEarliestWithADate() = runBlocking {
         assertEquals(BalanceCases.firstPaid, db.transactionDao.findFirstDateTime())
     }

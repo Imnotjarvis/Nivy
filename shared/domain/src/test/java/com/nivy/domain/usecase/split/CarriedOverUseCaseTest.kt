@@ -125,7 +125,7 @@ class CarriedOverUseCaseTest {
 
         carried(since = November, until = November) shouldBe null
         carried(since = YearMonth.of(2026, 12), until = November) shouldBe null
-        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -134,7 +134,7 @@ class CarriedOverUseCaseTest {
 
         spend("2026-11-03" to 20.0)
         carried(since = June, until = November) shouldBe null
-        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -154,7 +154,7 @@ class CarriedOverUseCaseTest {
         spend("2026-09-20" to 1_100.0, "2026-10-05" to 650.0)
 
         carriedInto(November) shouldBe null
-        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { monthSplitUseCase.splits(any(), any(), any(), any(), any()) }
     }
 
     // Each amount spent by choice at noon of its day, or at its moment.

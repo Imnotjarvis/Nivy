@@ -404,10 +404,9 @@ class InsightsPayloadUseCase @Inject constructor(
         val due = transactionRepository.findAllDueToBetween(startOf(month.monthFirst), endOf(month.monthLast))
             .filter { !it.settled }
             .map { it.time to rates.signed(it) }
-        return days.map { day ->
-            val end = endOf(day)
-            walletBalanceUseCase.balance(baseCurrency, ClosedTimeRange.to(end)).toDouble() +
-                due.filter { (time, _) -> !time.isAfter(end) }.sumOf { (_, amount) -> amount }
+        val ends = days.map { endOf(it) }
+        return walletBalanceUseCase.balances(baseCurrency, ends).zip(ends) { wallet, end ->
+            wallet + due.filter { (time, _) -> !time.isAfter(end) }.sumOf { (_, amount) -> amount }
         }
     }
 

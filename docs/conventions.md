@@ -66,8 +66,10 @@ One that looks smaller than those around it gives way to another drawing, as
   add amounts in different currencies (`ExchangeUseCase`'s documentation).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
-- **An account's balance:** the database sums it (`TransactionDao.balance`). Its copy in
-  `FakeTransactionDao` passes the same `BalanceCases` as the query.
+- **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
+  times, as Net worth's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
+  them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
+  copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are

@@ -65,8 +65,10 @@ class CarriedOverUseCase @Inject constructor(
         if (first >= until) return@withContext null
         fun start(month: YearMonth) = month.atDay(1).withDayOfMonthSafe(startDayOfMonth)
         val months = periodMonths(start(first), start(until).minusDays(1), startDayOfMonth)
+            .map { MonthPart(it.range(timeConverter)) }
         val splits = monthSplitUseCase.splits(
-            months = months.map { it.range(timeConverter) },
+            parts = months,
+            paid = transactionRepository.findAllBetween(months.first().dates.from, months.last().dates.to),
             accounts = accounts,
             categories = categories,
             baseCurrency = baseCurrency,

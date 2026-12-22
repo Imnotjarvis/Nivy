@@ -9,6 +9,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.BalanceChange
 import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
@@ -141,10 +142,7 @@ class SimulatorUseCaseTest {
                 }
                 coEvery { findAllByRecurringRuleId(rent.id.value) } returns rentPlanned
                 coEvery { findAllByRecurringRuleId(salary.id.value) } answers { dueSalaries }
-                // AccountId, a value class, comes as the UUID it wraps.
-                coEvery { balance(any(), any(), any()) } answers {
-                    balanceOf(AccountId(firstArg()), secondArg(), thirdArg())
-                }
+                coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
             },
             accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts } },
             plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository> {
@@ -454,17 +452,24 @@ class SimulatorUseCaseTest {
     private fun Transaction.byCard(bought: String): Transaction =
         copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = bankCard))
 
-    // What the paid transactions dated from [from] to [to] add up to in [account], as the database's balance
-    // counts them: one into it from when it was made, though a card charges it later.
-    private fun balanceOf(account: AccountId, from: Instant, to: Instant): Double = paid
-        .filter { account in listOf(it.getFromAccount(), it.getToAccount()) }
-        .filter { (if (it.getToAccount() == account) it.metadata.purchaseDateTime ?: it.time else it.time) in from..to }
-        .sumOf { AccountValueFunctions.balance(it, account.value) }
-        .toDouble()
+    // What the paid transactions dated from [from] to [to] moved each account by, as the database counts
+    // them: one into an account from when it was made, though a card charges it later.
+    private fun changes(from: Instant, to: Instant): List<BalanceChange> = paid
+        .flatMap { paid ->
+            val made = paid.metadata.purchaseDateTime ?: paid.time
+            listOfNotNull(paid.getFromAccount() to paid.time, paid.getToAccount()?.let { it to made })
+                .map { (account, at) ->
+                    BalanceChange(account.value, at, AccountValueFunctions.balance(paid, account.value).toDouble())
+                }
+        }
+        .filter { it.time in from..to }
 
     // The balance now: what the paid transactions of the accounts in the balance add up to by [today].
-    private fun walletNow(): Double = accounts.filter { it.includeInBalance }
-        .sumOf { balanceOf(it.id, Instant.EPOCH, today.toInstant(ZoneOffset.UTC)) }
+    private fun walletNow(): Double {
+        val inBalance = accounts.filter { it.includeInBalance }.map { it.id.value }
+        return changes(Instant.EPOCH, today.toInstant(ZoneOffset.UTC)).filter { it.accountId in inBalance }
+            .sumOf { it.amount }
+    }
 
     private fun income(
         account: Account,

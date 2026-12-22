@@ -203,7 +203,7 @@ class MonthDetailCarriedOverTest {
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
         budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
         walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-            coEvery { balance(any(), any()) } returns BigDecimal.TEN
+            coEvery { balances(any(), any()) } answers { secondArg<List<Instant>>().map { 10.0 } }
         },
         accountBalanceUseCase = mockk<AccountBalanceUseCase> {
             coEvery { balance(any(), any()) } answers { AccountBalanceDetails(firstArg(), BigDecimal.TEN) }

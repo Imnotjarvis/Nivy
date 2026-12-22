@@ -34,7 +34,6 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.insights.PanelInput
 import com.nivy.wallet.ui.insights.PanelsAsked
@@ -101,10 +100,11 @@ class BalanceScreenPanelsTest {
 
     // What was paid by then, into and out of the accounts in the balance.
     private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balance(any(), any()) } answers {
-            val to = secondArg<ClosedTimeRange?>()?.to ?: Instant.MAX
-            val paid = transactions.filter { accounts.isNotEmpty() && it.settled && !it.time.isAfter(to) }
-            BigDecimal.valueOf(paid.sumOf { if (it is Income) it.value.amount.value else -it.spent() })
+        coEvery { balances(any(), any()) } answers {
+            val paid = transactions.filter { accounts.isNotEmpty() && it.settled }
+            secondArg<List<Instant>>().map { to ->
+                paid.filter { it.time <= to }.sumOf { if (it is Income) it.value.amount.value else -it.spent() }
+            }
         }
     }
 
