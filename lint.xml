@@ -28,6 +28,10 @@
          matching detekt rule, ViewModelInjection, is off in config/detekt/config.yml). -->
     <issue id="ComposeViewModelInjection" severity="ignore" />
 
+    <!-- Security findings fail: most of lint's own and of Google's further rules
+         (google-lint-security in gradle/libs.versions.toml) would only warn. -->
+    <issue id="Security" severity="error" />
+
     <!-- From Android 18 the system no longer grants a sent file's read access on its own: a share
          intent without the flag hands the receiving app a file it can't open. -->
     <issue id="MissingExplicitUriGrant" severity="error" />

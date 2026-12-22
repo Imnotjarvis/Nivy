@@ -33,7 +33,7 @@ private fun CashewPlanner.budget(cashew: CashewBudget, order: Double): Budget? {
             id = BudgetId(UUID.randomUUID()),
             name = NotBlankTrimmedString.unsafe(name),
             amount = amount,
-            categories = categories.orEmpty(),
+            categories = categories,
             accounts = cashew.walletPks?.mapNotNull { accounts[it]?.id }?.distinct().orEmpty(),
             orderNum = order,
         ).also { if (cashew.pk in data.limitedBudgets) leave(Reason.CategoryLimits, item) }

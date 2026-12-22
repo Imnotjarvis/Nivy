@@ -38,7 +38,9 @@ jobs:
     outputs:
       dependencies: ${{ steps.changes.outputs.dependencies }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Pushes were filtered by path above; pull requests are checked here.
       - name: Can the change affect the dependencies?
@@ -68,9 +70,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -79,13 +83,13 @@ jobs:
       # Gradle caches: it runs when a build file changes, and a pull request's run can't restore
       # what its branch saved. The wrapper tries its download only once, so Gradle is downloaded
       # here first, with retries, once the wrapper is checked (the submission doesn't check it).
-      - uses: gradle/actions/wrapper-validation@v6
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Download Gradle
         run: scripts/downloadGradle.sh
 
       - name: Submit the dependency graph
-        uses: gradle/actions/dependency-submission@v6
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           cache-provider: basic
           cache-read-only: true
@@ -97,7 +101,7 @@ jobs:
     timeout-minutes: 15
     steps:
       # GitHub processes the submitted graph in the background, so wait for it.
-      - uses: actions/dependency-review-action@v5
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           retry-on-snapshot-warnings: true
           retry-on-snapshot-warnings-timeout: 600

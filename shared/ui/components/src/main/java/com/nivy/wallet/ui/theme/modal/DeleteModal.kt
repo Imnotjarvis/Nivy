@@ -40,6 +40,9 @@ fun BoxWithConstraintsScope.DeleteModal(
     iconStart: Int = R.drawable.ic_delete,
     onDelete: () -> Unit,
 ) {
+    // Deleting clears what the text names: the dialog keeps its words while it fades out.
+    val shownDescription = dialogData(description.takeIf { visible }).orEmpty()
+
     NivyModal(
         modifier = modifier,
         id = id,
@@ -69,7 +72,7 @@ fun BoxWithConstraintsScope.DeleteModal(
 
         Text(
             modifier = Modifier.padding(horizontal = 24.dp),
-            text = description,
+            text = shownDescription,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium

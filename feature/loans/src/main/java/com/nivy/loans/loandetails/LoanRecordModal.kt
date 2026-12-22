@@ -120,7 +120,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         mutableStateOf(shown?.loanRecord?.type ?: LoanRecordType.DECREASE)
     }
 
-    var dateTime = shown?.loanRecord?.dateTime ?: dateTime
+    val dateTime = shown?.loanRecord?.dateTime ?: dateTime
     var amountModalVisible by remember { mutableStateOf(false) }
     var deleteModalVisible by remember(shown?.id) { mutableStateOf(false) }
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
