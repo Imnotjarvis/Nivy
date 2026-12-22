@@ -41,13 +41,14 @@ internal fun BoxWithConstraintsScope.CalculatorModal(
       initialAmount: Double?,
       visible: Boolean,
       currency: String,
-      decimalCountMax: Int,
+      // How a number is written: the one it opens on, and each result.
+      asText: (Double) -> String,
       dismiss: () -> Unit,
       id: UUID = UUID.randomUUID(),
       onCalculation: (Double) -> Unit
 ) {
     var expression by remember(id, initialAmount) {
-        mutableStateOf(initialAmount?.formatAmount(currency, decimalCountMax) ?: "")
+        mutableStateOf(initialAmount?.let(asText).orEmpty())
     }
 
     NivyModal(
@@ -153,7 +154,7 @@ internal fun BoxWithConstraintsScope.CalculatorModal(
                 ) {
                     val result = calculate(expression)
                     if (result != null) {
-                        expression = result.formatAmount(currency, decimalCountMax)
+                        expression = asText(result)
                     }
                 }
             },
@@ -254,7 +255,7 @@ private fun Preview() {
             visible = true,
             initialAmount = 50.23,
             currency = "BGN",
-            decimalCountMax = 2,
+            asText = { it.formatAmount(currency = "BGN", decimalCountMax = 2) },
             dismiss = { },
             onCalculation = {}
         )

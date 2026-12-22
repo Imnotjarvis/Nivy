@@ -1,0 +1,96 @@
+package com.nivy.ui.testing
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
+import app.cash.paparazzi.DeviceConfig
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import java.util.Locale
+
+/**
+ * A test that taps a page and the sheets it opens as TalkBack does, by what they read, for what a tap
+ * sends and what the page reads after it ([words]).
+ */
+abstract class PageTapTest {
+    private val phoneLanguage = Locale.getDefault()
+    private lateinit var root: RootForTest
+
+    /** What the page and the sheet over it read on the last frame. */
+    protected var words = emptyList<String>()
+        private set
+
+    @get:Rule
+    val paparazzi = measuringPaparazzi { words = nodes().flatMap { it.words() } }
+
+    @Before
+    fun speakEnglish() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun speakPhoneLanguage() {
+        Locale.setDefault(phoneLanguage)
+    }
+
+    /** Draws [page] on [phone] and does [steps] in turn, each once what the one before it opened is there. */
+    protected fun tapThrough(
+        vararg steps: () -> Unit,
+        phone: DeviceConfig = phoneAt2x(),
+        page: @Composable () -> Unit,
+    ) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = phone)
+        paparazzi.gif(start = 0, end = (steps.size + 1) * StepMillis, fps = Fps) {
+            root = LocalView.current as RootForTest
+            LaunchedEffect(Unit) {
+                steps.forEach { step ->
+                    repeat(StepFrames) { withFrameNanos {} }
+                    step()
+                }
+            }
+            page()
+        }
+    }
+
+    /** Taps the last that reads [text], as a sheet comes after the page it's over. */
+    protected fun tap(text: String): () -> Unit = {
+        nodes().last { text in it.words() && SemanticsActions.OnClick in it.config }.tap()
+    }
+
+    /** Taps the × of the sheet that's open. */
+    protected fun closeSheet(): () -> Unit = {
+        nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == "modal_close_button" }.tap()
+    }
+
+    /** Types [text] in a [field], counted from 0 at the page's top, a sheet's after the page's. */
+    protected fun type(text: String, field: Int): () -> Unit = {
+        val fields = nodes().filter { SemanticsActions.SetText in it.config }
+        checkNotNull(fields[field].config[SemanticsActions.SetText].action)(AnnotatedString(text))
+    }
+
+    // One that's disabled takes no tap.
+    private fun SemanticsNode.tap() {
+        if (SemanticsProperties.Disabled !in config) checkNotNull(config[SemanticsActions.OnClick].action)()
+    }
+
+    private fun nodes(): List<SemanticsNode> = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+
+    private fun SemanticsNode.words(): List<String> =
+        config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private companion object {
+        // A step has the time a sheet takes to open or close.
+        const val Fps = 25
+        const val StepFrames = 10
+        const val StepMillis = 1_000L * StepFrames / Fps
+    }
+}

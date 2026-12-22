@@ -18,7 +18,6 @@
     <string name="add_budget">Add budget</string>
     <string name="budgets">Budgets</string>
     <string name="add_category">Add category</string>
-    <string name="add_manual_exchange_rate">Add rate</string>
     <string name="expenses">Expenses</string>
     <string name="income">Income</string>
     <string name="categories">Categories</string>
@@ -1331,6 +1330,17 @@
     <string name="tags">Tags</string>
     <string name="search_tags">Search tags</string>
     <string name="exchange_rates">Exchange rates</string>
+    <!-- "%1$s" is the base currency's code: "What 1 EUR buys" -->
+    <string name="rates_what_one_buys">What 1\u00A0%1$s buys</string>
+    <string name="rates_search">Search by code or name</string>
+    <string name="rates_set_by_you">Set by you</string>
+    <string name="rates_set_by_you_note">Kept until you change them</string>
+    <string name="rates_automatic">Automatic</string>
+    <string name="rates_automatic_note">Downloaded once a day</string>
+    <string name="rates_which_currency">Which currency?</string>
+    <string name="rates_no_matches_text">Try a code, like USD, or a name</string>
+    <string name="rates_none">No rates yet</string>
+    <string name="rates_none_text">They\'re downloaded once a day\nAdd one with the Add rate button</string>
     <string name="add_tags">Add tags</string>
     <string name="this_transaction_is_associated_with_loan">* This transaction is associated with loan: %1$s</string>
     <string name="this_transaction_is_associated_with_loan_record">* This transaction is associated with a Loan Record of Loan : %1$s</string>
@@ -1544,12 +1554,8 @@
 
     <string name="select">Select</string>
     <string name="search_categories">Search categories</string>
-    <string name="manual_rates">Manual</string>
-    <string name="automatic_rates">Automatic</string>
     <string name="add_rate">Add rate</string>
     <string name="currency">Currency</string>
-    <string name="sell">Sell</string>
-    <string name="buy">Buy</string>
     <string name="enter_tag_name">Enter tag name</string>
     <string name="upload_backup_file">Upload backup (ZIP or JSON) file</string>
     <string name="upload_backup_file_button">Upload backup file</string>

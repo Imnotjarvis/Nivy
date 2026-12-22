@@ -325,6 +325,14 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
+- **Exchange rates:** a rate is what 1 of the base currency buys, which a grey line under the page's
+  title says once ("What 1 EUR buys"). The search, by code or by name, stays over the list. "Set by
+  you" and "Automatic" are a panel each, the title its first piece, left out with no rate in it. A
+  rate is a row: the currency's code over its name, and the rate at the end, whole: a downloaded one
+  to 5 significant digits, with 2 decimals at least, and one set by hand as it was typed
+  (`rateText`). A tap opens it on the amount keypad, where one set by hand can go "Back to the
+  market rate", an outlined chip that says what comes instead, not a bin. Add rate asks for the
+  currency first, of all those Nivy knows but the base, then opens the same keypad.
 - **Settings:** one page holds every option, in titled panels: Money and dates, Appearance, Adding
   transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
   as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
@@ -483,7 +491,8 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
-  for a picture that keeps its pixels, and `PanelsFrame` puts panels in it as an answer has them.
+  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them, and
+  `PageTapTest` taps a page and its sheets by what they read.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

@@ -20,9 +20,11 @@ import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.exchangerates.data.RateUi
+import com.nivy.exchangerates.data.SavedRate
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,10 +43,13 @@ class ExchangeRatesViewModel @Inject constructor(
     private var searchQuery by mutableStateOf("")
     private var baseCurrency by mutableStateOf<AssetCode?>(null)
 
-    private fun toUi(exchangeRate: ExchangeRate): RateUi = RateUi(
-        from = exchangeRate.baseCurrency.code,
-        to = exchangeRate.currency.code,
-        rate = exchangeRate.rate.value
+    private fun toUi(exchangeRate: ExchangeRate) = SavedRate(
+        rate = RateUi(
+            from = exchangeRate.baseCurrency.code,
+            to = exchangeRate.currency.code,
+            rate = exchangeRate.rate.value
+        ),
+        byHand = exchangeRate.manualOverride
     )
 
     @Composable
@@ -58,27 +63,23 @@ class ExchangeRatesViewModel @Inject constructor(
             }
         }
 
-        val rates = getRates()
-
         return RatesState(
             baseCurrency = baseCurrency?.code ?: "",
-            manual = rates.filter { it.manualOverride }.map(::toUi).toImmutableList(),
-            automatic = rates.filter { !it.manualOverride }.map(::toUi).toImmutableList()
+            query = searchQuery,
+            rates = getRates(),
+            // Every name is read once: a search reads them all at each letter.
+            names = remember { currencyNames() },
         )
     }
 
+    // What the base currency buys, null until both are read. The base's own rate, 1, says nothing.
     @Composable
-    private fun getRates(): List<ExchangeRate> {
+    private fun getRates(): ImmutableList<SavedRate>? {
         val rates by remember { exchangeRatesRepo.findAll() }
-            .collectAsState(initial = emptyList())
+            .collectAsState(initial = null)
 
-        return rates.filter {
-            if (searchQuery.isNotBlank()) {
-                it.currency.code.contains(searchQuery, ignoreCase = true)
-            } else {
-                true
-            }
-        }.filter { baseCurrency == it.baseCurrency }
+        val base = baseCurrency ?: return null
+        return rates?.filter { it.baseCurrency == base && it.currency != base }?.map(::toUi)?.toImmutableList()
     }
 
     // region Event Handling

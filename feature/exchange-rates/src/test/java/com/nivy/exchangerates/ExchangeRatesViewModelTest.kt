@@ -14,6 +14,7 @@ import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.exchangerates.data.RateUi
+import com.nivy.exchangerates.data.SavedRate
 import com.nivy.ui.R
 import com.nivy.ui.testing.runTest
 import io.kotest.matchers.shouldBe
@@ -22,8 +23,12 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
+import java.util.Locale
 
 class ExchangeRatesViewModelTest {
     private val toaster = mockk<Toaster>(relaxed = true)
@@ -37,11 +42,15 @@ class ExchangeRatesViewModelTest {
                 rate(Eur, "USD", 1.08),
                 rate(Eur, "GBP", 0.85, byHand = true),
                 rate(Eur, "BGN", 1.95),
+                // The base currency's own, which the download holds too.
+                rate(Eur, "EUR", 1.0),
                 // Of another base currency: not this wallet's.
                 rate(AssetCode.unsafe("USD"), "EUR", 0.92),
             )
         )
     }
+
+    private val phoneLanguage = Locale.getDefault()
 
     private val viewModel = ExchangeRatesViewModel(
         syncExchangeRatesUseCase = syncExchangeRates,
@@ -51,6 +60,17 @@ class ExchangeRatesViewModelTest {
         toaster = toaster,
         userWrites = UserWrites(toaster),
     )
+
+    @Before
+    fun setUp() {
+        // The currencies' names are in the phone's language.
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        Locale.setDefault(phoneLanguage)
+    }
 
     @Test
     fun `the base currency's rates are listed, those entered by hand apart from the downloaded`() {
@@ -67,6 +87,46 @@ class ExchangeRatesViewModelTest {
             manual shouldBe listOf(RateUi("EUR", "GBP", 0.85))
             automatic shouldBe emptyList()
         }
+    }
+
+    @Test
+    fun `a search lists the currencies whose name holds it, whatever the case`() {
+        viewModel.runTest(events = listOf(RatesEvent.Search("ish POUND"))) {
+            manual shouldBe listOf(RateUi("EUR", "GBP", 0.85))
+            automatic shouldBe emptyList()
+        }
+        viewModel.runTest(events = listOf(RatesEvent.Search("dollar"))) {
+            manual shouldBe emptyList()
+            automatic shouldBe listOf(RateUi("EUR", "USD", 1.08))
+        }
+    }
+
+    @Test
+    fun `a search that finds nothing keeps what was typed and the rates there are`() {
+        viewModel.runTest(events = listOf(RatesEvent.Search(" xyz "))) {
+            query shouldBe "xyz"
+            manual shouldBe emptyList()
+            automatic shouldBe emptyList()
+            rates?.map { it.rate.to } shouldBe listOf("USD", "GBP", "BGN")
+        }
+    }
+
+    @Test
+    fun `a currency opens with the rate it has, whatever is searched for`() {
+        viewModel.runTest(events = listOf(RatesEvent.Search("usd"))) {
+            sheetOf("GBP").saved shouldBe SavedRate(RateUi("EUR", "GBP", 0.85), byHand = true)
+            sheetOf("BGN").saved shouldBe SavedRate(RateUi("EUR", "BGN", 1.95), byHand = false)
+            sheetOf("CHF").saved shouldBe null
+        }
+    }
+
+    @Test
+    fun `having no rates isn't the same as not having read them yet`() {
+        every { exchangeRatesRepo.findAll() } returns emptyFlow()
+        viewModel.runTest { rates shouldBe null }
+
+        every { exchangeRatesRepo.findAll() } returns flowOf(emptyList())
+        viewModel.runTest { rates shouldBe emptyList() }
     }
 
     @Test

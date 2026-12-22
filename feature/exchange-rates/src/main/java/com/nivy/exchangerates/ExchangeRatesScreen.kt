@@ -1,51 +1,47 @@
 package com.nivy.exchangerates
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nivy.base.model.Theme
-import com.nivy.exchangerates.component.RateItem
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.exchangerates.data.RateUi
-import com.nivy.exchangerates.modal.AddRateModal
+import com.nivy.exchangerates.data.SavedRate
+import com.nivy.exchangerates.modal.AddRateSheet
+import com.nivy.exchangerates.modal.RateSheet
+import com.nivy.exchangerates.modal.RateSheetData
+import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.SearchInput
-import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.navigation.navigation
-import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.components.EmptyState
 import kotlinx.collections.immutable.persistentListOf
-import java.util.UUID
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.text.font.FontWeight
-import com.nivy.design.system.typography.numberHeadlineMedium
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBarsPadding
 
 @Composable
 fun BoxWithConstraintsScope.ExchangeRatesScreen() {
@@ -58,148 +54,89 @@ fun BoxWithConstraintsScope.ExchangeRatesScreen() {
     )
 }
 
+/**
+ * What 1 of the base currency buys: the title and the search over the list of rates. A tap on a rate
+ * opens its sheet, and Add rate the choice of a currency, which opens that same sheet.
+ */
 @Composable
-private fun BoxWithConstraintsScope.UI(
+internal fun BoxWithConstraintsScope.UI(
     state: RatesState,
     onEvent: (RatesEvent) -> Unit,
 ) {
     val nav = navigation()
-    var amountModalVisible by remember {
-        mutableStateOf(false)
-    }
-    var rateToUpdate by remember {
-        mutableStateOf<RateUi?>(null)
-    }
-    var amountModalId by remember {
-        mutableStateOf(UUID.randomUUID())
-    }
-    val onRateClick = { rate: RateUi ->
-        rateToUpdate = rate
-        amountModalId = UUID.randomUUID()
-        amountModalVisible = true
-    }
+    var addRateVisible by remember { mutableStateOf(false) }
+    var rateSheet by remember { mutableStateOf<RateSheetData?>(null) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        Spacer(Modifier.height(16.dp))
-        SearchField(onSearch = { onEvent(RatesEvent.Search(it)) })
-        Spacer(Modifier.height(4.dp))
-        LazyColumn(contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
-            ratesSection(text = R.string.manual_rates)
-            items(items = state.manual) { rate ->
-                Spacer(Modifier.height(4.dp))
-                RateItem(
-                    rate = rate,
-                    onDelete = { onEvent(RatesEvent.RemoveOverride(rate)) },
-                    onClick = { onRateClick(rate) }
-                )
-            }
-            ratesSection(text = R.string.automatic_rates)
-            items(items = state.automatic) { rate ->
-                Spacer(Modifier.height(4.dp))
-                RateItem(
-                    rate = rate,
-                    onDelete = null,
-                    onClick = { onRateClick(rate) }
-                )
-            }
-            item(key = "last_item_spacer") {
-                Spacer(Modifier.height(480.dp))
-            }
-        }
-    }
+        Spacer(Modifier.height(32.dp))
 
-    var addRateModalVisible by remember {
-        mutableStateOf(false)
+        Title(state.baseCurrency)
+
+        Spacer(Modifier.height(16.dp))
+
+        CurrencySearch(query = state.query, onSearch = { onEvent(RatesEvent.Search(it)) })
+
+        RatesList(state = state, onOpen = { rateSheet = state.sheetOf(it) })
     }
 
     ExchangeRatesBottomBar(
         onClose = { nav.back() },
-        onAddRate = { addRateModalVisible = true }
+        onAddRate = { addRateVisible = true }
     )
 
-    AddRateModal(
-        visible = addRateModalVisible,
+    AddRateSheet(
+        visible = addRateVisible,
         baseCurrency = state.baseCurrency,
-        dismiss = {
-            addRateModalVisible = false
-        },
-        onAdd = onEvent
+        names = state.names,
+        dismiss = { addRateVisible = false },
+        onChoose = { rateSheet = state.sheetOf(it) },
     )
 
-    AmountModal(
-        id = amountModalId,
-        visible = amountModalVisible,
-        currency = "",
-        initialAmount = rateToUpdate?.rate,
-        dismiss = {
-            amountModalVisible = false
-        },
-        decimalCountMax = 12,
-        header = {
-            rateToUpdate?.let {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    text = "${it.from}-${it.to}",
-                    style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-                )
-            }
-        },
-        onAmountChanged = { newRate ->
-            rateToUpdate?.let {
-                onEvent(RatesEvent.UpdateRate(it, newRate))
-            }
-        }
+    RateSheet(
+        sheet = rateSheet,
+        dismiss = { rateSheet = null },
+        onEvent = onEvent,
     )
-}
-
-private fun LazyListScope.ratesSection(
-    @StringRes text: Int
-) {
-    item {
-        Spacer(Modifier.height(24.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HorizontalDivider(
-                modifier = Modifier.weight(1f),
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                text = stringResource(text),
-                style = MaterialTheme.typography.headlineMedium
-            )
-            Spacer(Modifier.width(16.dp))
-            HorizontalDivider(
-                modifier = Modifier.weight(1f),
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
 }
 
 @Composable
-private fun SearchField(
-    onSearch: (String) -> Unit,
-) {
+private fun Title(baseCurrency: String) {
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = stringResource(R.string.exchange_rates),
+        style = MaterialTheme.typography.headlineSmall.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.ExtraBold,
+        ),
+    )
+
+    Spacer(Modifier.height(4.dp))
+
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        // Empty until the base currency is read, its line there already: nothing moves once it is.
+        text = if (baseCurrency.isEmpty()) "" else stringResource(R.string.rates_what_one_buys, baseCurrency),
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = Gray,
+            fontWeight = FontWeight.Normal,
+        ),
+    )
+}
+
+/** The field that searches currencies by code or by name, on the page and in the sheet that adds a rate. */
+@Composable
+internal fun CurrencySearch(query: String, onSearch: (String) -> Unit) {
     var searchQueryTextFieldValue by remember {
-        mutableStateOf(selectEndTextFieldValue(""))
+        mutableStateOf(selectEndTextFieldValue(query))
     }
 
     SearchInput(
         searchQueryTextFieldValue = searchQueryTextFieldValue,
-        hint = stringResource(R.string.search_currency),
+        hint = stringResource(R.string.rates_search),
         focus = false,
         showClearIcon = searchQueryTextFieldValue.text.isNotEmpty(),
         onSetSearchQueryTextField = {
@@ -209,43 +146,65 @@ private fun SearchField(
     )
 }
 
+// The rates, or why there are none to show; nothing until they're read.
+@Composable
+private fun RatesList(state: RatesState, onOpen: (String) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        // What a new search finds is shown from its first.
+        state = rememberSaveable(state.query, saver = LazyListState.Saver) { LazyListState() },
+        contentPadding = WindowInsets.navigationBars.union(WindowInsets.ime)
+            .add(WindowInsets(bottom = BarRoom))
+            .asPaddingValues(),
+    ) {
+        when {
+            state.rates == null -> Unit
+
+            state.rates.isEmpty() -> item(key = "no_rates") {
+                EmptyState(
+                    icon = R.drawable.ic_vue_money_transfer,
+                    title = stringResource(R.string.rates_none),
+                    text = stringResource(R.string.rates_none_text),
+                )
+            }
+
+            state.manual.isEmpty() && state.automatic.isEmpty() -> item(key = "no_matches") {
+                NoMatches()
+            }
+
+            else -> rateSections(state = state, onOpen = onOpen)
+        }
+    }
+}
+
+/** The sheet of the rate to [currency], a code, with the rate there is whatever is searched for. */
+internal fun RatesState.sheetOf(currency: String) = RateSheetData(
+    baseCurrency = baseCurrency,
+    currency = currency,
+    name = names[currency],
+    saved = rates?.find { it.rate.to == currency },
+)
+
+// Under a list's end, room for the bar at the foot of the page or of a sheet, so its last row
+// scrolls clear of it.
+internal val BarRoom = 96.dp
+
 @Preview
 @Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
+private fun Preview() {
+    NivyPreview {
         UI(
             state = RatesState(
-                baseCurrency = "BGN",
-                manual = persistentListOf(
-                    RateUi("BGN", "USD", 1.85),
-                    RateUi("BGN", "EUR", 1.96),
+                baseCurrency = "EUR",
+                query = "",
+                rates = persistentListOf(
+                    SavedRate(RateUi("EUR", "USD", 1.09), byHand = true),
+                    SavedRate(RateUi("EUR", "GBP", 0.84123775), byHand = false),
+                    SavedRate(RateUi("EUR", "JPY", 163.21470966), byHand = false),
                 ),
-                automatic = persistentListOf(
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                    RateUi("XXX", "YYY", 1.23),
-                )
+                names = currencyNames(),
             ),
             onEvent = {}
         )
     }
-}
-
-/** For screenshot testing */
-@Composable
-fun ExchangeRatesScreenUiTest(isDark: Boolean) {
-    val theme = when (isDark) {
-        true -> Theme.DARK
-        false -> Theme.LIGHT
-    }
-    Preview(theme)
 }
