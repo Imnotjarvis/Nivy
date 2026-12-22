@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,6 +89,7 @@ internal fun ImportResultUI(
 
 /** How much of the file came in: rows of a CSV file, transactions of a backup or of Cashew's. */
 @Composable
+@ReadOnlyComposable
 internal fun resultTitle(result: ImportResult, nothingAdded: Boolean, isManualCsvImport: Boolean): String {
     val imported = result.transactionsImported
     val found = result.rowsFound

@@ -2,6 +2,8 @@ package com.nivy.importdata.csv
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
 import com.nivy.importdata.csv.domain.SAMPLE_SIZE
@@ -144,15 +146,18 @@ internal fun MappedField.sample(): String {
         TransactionType.EXPENSE to stringResource(R.string.expense),
         TransactionType.TRANSFER to stringResource(R.string.transfer),
     )
-    return samplesOf(
-        values = status.sampleValues,
-        count = if (field == CSVField.Date) DatesShown else ValuesShown,
-    ) { value ->
-        when (value) {
-            is Double -> amountText(value)
-            is TransactionType -> types.getValue(value)
-            is LocalDateTime -> with(formatter) { value.format(DateWritten) }.unbroken()
-            else -> value.toString()
+    // Not a read-only composable: the lambda would be remembered in the caller's place, not here.
+    return remember(this, formatter, types) {
+        samplesOf(
+            values = status.sampleValues,
+            count = if (field == CSVField.Date) DatesShown else ValuesShown,
+        ) { value ->
+            when (value) {
+                is Double -> amountText(value)
+                is TransactionType -> types.getValue(value)
+                is LocalDateTime -> with(formatter) { value.format(DateWritten) }.unbroken()
+                else -> value.toString()
+            }
         }
     }
 }
@@ -188,6 +193,7 @@ internal fun fileColumns(csv: List<CSVRow>): List<FileColumn> {
 
 /** A column's name, or its place for one the file leaves without: "Column 3". */
 @Composable
+@ReadOnlyComposable
 internal fun columnName(name: String, index: Int): String =
     name.ifBlank { stringResource(R.string.csv_unnamed_column, index + 1) }
 
