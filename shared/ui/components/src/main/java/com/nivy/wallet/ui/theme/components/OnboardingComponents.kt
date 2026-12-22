@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.wallet.NivyComponentPreview
@@ -82,19 +81,6 @@ fun OnboardingButton(
                 contentDescription = null
             )
         }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewOnboardingTextField() {
-    NivyComponentPreview {
-        NivyOutlinedTextField(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            value = TextFieldValue("name@example.com"),
-            hint = "Enter email",
-            onValueChanged = {}
-        )
     }
 }
 

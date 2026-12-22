@@ -25,12 +25,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
-import com.nivy.design.utils.thenIf
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.ui.R
 import kotlinx.coroutines.flow.first
 
@@ -96,21 +95,14 @@ private fun Account(
     onClick: () -> Unit
 ) {
     // Picked, it's filled with the accent and has a tick before its icon; the tick, the icon and the
-    // name are readable on it, as on a button. The others are outlined in the grey of the editors'
-    // offers, 3:1 and more on the page. As tall either way: the tick is as big as the icon.
+    // name are readable on it, as on a button. The others are outlined. As tall either way: the tick
+    // is as big as the icon.
     val textColor = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-
-    val rFull = PillShape
 
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .thenIf(!selected) {
-                border(1.dp, Gray, rFull)
-            }
-            .thenIf(selected) {
-                background(Nivy, rFull)
-            }
+            .then(if (selected) Modifier.background(Nivy, PillShape) else Modifier.border(SoftOutline, PillShape))
             .clickable(onClick = onClick)
             .testTag(testTag)
             .padding(8.dp),
@@ -151,7 +143,7 @@ private fun AddAccount(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .border(1.dp, Gray, PillShape)
+            .border(SoftOutline, PillShape)
             .clickable(onClick = onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically

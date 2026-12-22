@@ -1,16 +1,11 @@
 package com.nivy.importdata.csv
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,21 +13,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.importdata.csv.domain.dividedByTen
 import com.nivy.importdata.csv.domain.multipliedByTen
@@ -41,9 +28,9 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.edit.core.ChipFrame
 import com.nivy.wallet.ui.edit.core.ChipPart
 import com.nivy.wallet.ui.edit.core.ChipStyle
+import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.ChoiceRow
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.modal.ModalDone
@@ -157,10 +144,10 @@ private fun DecimalPoint(draft: ColumnDraft, csv: List<CSVRow>, onChange: (Colum
 private fun WhichFirst(first: DateMetadata, onChange: (DateMetadata) -> Unit) {
     SheetSection(title = stringResource(R.string.csv_date_which_first))
     ListItemFlowRow {
-        DatePartChip(stringResource(R.string.csv_date_day), chosen = first == DateMetadata.DateFirst) {
+        ChoiceChip(stringResource(R.string.csv_date_day), chosen = first == DateMetadata.DateFirst) {
             onChange(DateMetadata.DateFirst)
         }
-        DatePartChip(stringResource(R.string.csv_date_month), chosen = first == DateMetadata.MonthFirst) {
+        ChoiceChip(stringResource(R.string.csv_date_month), chosen = first == DateMetadata.MonthFirst) {
             onChange(DateMetadata.MonthFirst)
         }
     }
@@ -214,28 +201,6 @@ private fun SheetSection(title: String, note: String? = null) {
         GreyText(text = note, modifier = Modifier.padding(horizontal = 24.dp))
     }
     Spacer(Modifier.height(12.dp))
-}
-
-/** One of two to choose from, as the app's chips with an icon are: filled with a tick when it's chosen. */
-@Composable
-private fun DatePartChip(text: String, chosen: Boolean, onClick: () -> Unit) {
-    // Readable on the fill, also where minimal colors turn it into the text color.
-    val content = if (chosen) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier = Modifier
-            .clip(PillShape)
-            .then(if (chosen) Modifier.background(Nivy, PillShape) else Modifier.border(1.dp, Gray, PillShape))
-            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
-            .padding(start = if (chosen) 8.dp else 20.dp, end = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (chosen) NivyIcon(icon = R.drawable.ic_check, tint = content)
-        Text(
-            modifier = Modifier.padding(vertical = 12.dp),
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(color = content, fontWeight = FontWeight.Bold),
-        )
-    }
 }
 
 @Composable

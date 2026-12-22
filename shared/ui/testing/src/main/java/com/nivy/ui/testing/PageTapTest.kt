@@ -66,6 +66,11 @@ abstract class PageTapTest {
         nodes().last { text in it.words() && SemanticsActions.OnClick in it.config }.tap()
     }
 
+    /** Taps the last that has no words of its own and reads as [name], as an arrow or an icon does. */
+    protected fun tapNamed(name: String): () -> Unit = {
+        nodes().last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.tap()
+    }
+
     /** Taps the × of the sheet that's open. */
     protected fun closeSheet(): () -> Unit = {
         nodes().last { it.config.getOrNull(SemanticsProperties.TestTag) == "modal_close_button" }.tap()

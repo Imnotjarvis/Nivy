@@ -44,7 +44,7 @@ import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.CircleButton
-import com.nivy.wallet.ui.theme.components.IntervalPickerRow
+import com.nivy.wallet.ui.theme.components.IntervalPicker
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -260,8 +260,6 @@ private fun MultipleTimes(
 
     Spacer(Modifier.height(SectionsApart))
 
-    SectionLabel(text = stringResource(R.string.repeats_every_text))
-
     // Scroll the input into view once the keyboard has opened.
     val keyboardShown = isKeyboardVisible()
     LaunchedEffect(keyboardShown) {
@@ -271,10 +269,11 @@ private fun MultipleTimes(
         }
     }
 
-    IntervalPickerRow(
+    IntervalPicker(
         intervalN = intervalN,
         intervalType = intervalType,
         onSetIntervalN = onSetIntervalN,
+        label = { SectionTitle(text = stringResource(R.string.repeats_every_text)) },
         onSetIntervalType = onSetIntervalType
     )
 

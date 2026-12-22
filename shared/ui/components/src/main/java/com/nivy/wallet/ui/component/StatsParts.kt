@@ -16,7 +16,6 @@ import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
-import com.nivy.wallet.ui.theme.modal.monthButtonText
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.unbroken
 import java.text.DecimalFormat
@@ -53,14 +52,11 @@ fun monthName(month: YearMonth): String = Month.fromMonthValue(month.monthValue)
 @ReadOnlyComposable
 fun monthYear(month: YearMonth): String = stringResource(R.string.trends_month_year, monthName(month), month.year)
 
-/** [month]'s name, with its year when it isn't this year's, as its pill has it: "October", "October 2025". */
+/** [month]'s name, with its year when it isn't this year's: "October", "October 2025". */
 @Composable
 @ReadOnlyComposable
-fun monthLabel(month: YearMonth): String = monthButtonText(
-    month = Month.fromMonthValue(month.monthValue),
-    year = month.year,
-    currentYear = LocalTimeProvider.current.localDateNow().year,
-)
+fun monthLabel(month: YearMonth): String =
+    if (month.year == LocalTimeProvider.current.localDateNow().year) monthName(month) else monthYear(month)
 
 /**
  * A chart's point by its [step]: a day's date; a month's short name, with its year when the chart

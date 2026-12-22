@@ -42,7 +42,6 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.data.SortOrder
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
@@ -53,6 +52,7 @@ import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
@@ -265,7 +265,7 @@ private fun SortOrder.icon(): Int = when (this) {
 
 // As the settings' choice dialogs, each option a row 24 dp from the dialog's sides, 8 dp apart: the
 // one chosen filled with the accent, a tick in the room every row keeps before its icon, all readable
-// on it; the others outlined in grey. Each row is a radio option, so TalkBack says which is chosen.
+// on it; the others outlined. Each row is a radio option, so TalkBack says which is chosen.
 @Composable
 private fun SortOption(text: String, @DrawableRes icon: Int, selected: Boolean, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
@@ -275,7 +275,7 @@ private fun SortOption(text: String, @DrawableRes icon: Int, selected: Boolean, 
             .padding(horizontal = 24.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(shape)
-            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(1.dp, Gray, shape))
+            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

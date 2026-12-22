@@ -25,11 +25,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.BottomBarStyle
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.AppBottomBar
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BottomBarStylePreview
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -74,7 +74,7 @@ internal fun BottomBarStyle.label(): String = stringResource(
 
 // Under its name, the bar on its own colors, as wide as the option: the bottom of a screen. The
 // chosen one has its name's band filled with the accent, the tick and the name readable on it, and
-// the bar under it in the accent's outline; the others are outlined in grey. Every option keeps the
+// the bar under it in the accent's outline; the others are outlined softly. Every option keeps the
 // tick's room, as the settings' choices do, so the names line up.
 @Composable
 private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () -> Unit) {
@@ -83,7 +83,7 @@ private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () ->
     val frame = if (selected) {
         Modifier.background(Nivy).border(SelectedOutline, Nivy, shape)
     } else {
-        Modifier.border(1.dp, Gray, shape)
+        Modifier.border(SoftOutline, shape)
     }
     Column(
         modifier = Modifier

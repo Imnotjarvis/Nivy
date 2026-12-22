@@ -1,16 +1,10 @@
 package com.nivy.simulator.item
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,25 +14,15 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.shapes.PillShape
-import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.ui.R
-import com.nivy.wallet.ui.component.monthName
-import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.ChoiceGrid
+import com.nivy.wallet.ui.theme.components.ChoicePill
+import com.nivy.wallet.ui.theme.components.MonthPicker
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
@@ -191,58 +175,25 @@ internal fun BoxWithConstraintsScope.MonthModal(
         Spacer(Modifier.height(32.dp))
         ModalTitle(title)
         Spacer(Modifier.height(24.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            YearArrow(back = true, enabled = year > first.year) { year-- }
-            Text(
-                modifier = Modifier.weight(1f),
-                text = year.toString(),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                ),
-            )
-            YearArrow(back = false, enabled = year < last.year) { year++ }
-        }
-        Spacer(Modifier.height(16.dp))
-        (1..MonthsPerYear).chunked(MonthsInRow).forEachIndexed { index, row ->
-            if (index > 0) Spacer(Modifier.height(8.dp))
-            Row(Modifier.padding(horizontal = 24.dp).selectableGroup()) {
-                row.forEachIndexed { column, value ->
-                    if (column > 0) Spacer(Modifier.width(8.dp))
-                    val month = YearMonth.of(year, value)
-                    Pill(
-                        label = monthName(month).take(ShortName),
-                        selected = month == chosen,
-                        enabled = !month.isBefore(first) && !month.isAfter(last),
-                    ) { chosen = month }
-                }
-            }
-        }
+        MonthPicker(
+            year = year,
+            years = first.year..last.year,
+            picked = chosen,
+            onYear = { year = it },
+            onPick = { chosen = it },
+            canPick = { !it.isBefore(first) && !it.isAfter(last) },
+        )
         if (never) {
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.padding(horizontal = 24.dp)) {
-                Pill(label = stringResource(R.string.simulator_never), selected = chosen == null) { chosen = null }
-            }
+            Spacer(Modifier.height(16.dp))
+            ChoicePill(
+                modifier = Modifier.padding(horizontal = 24.dp).fillMaxWidth(),
+                text = stringResource(R.string.simulator_never),
+                selected = chosen == null,
+                onClick = { chosen = null },
+            )
         }
         Spacer(Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun YearArrow(back: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    NivyIcon(
-        modifier = Modifier
-            .clip(PillShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(12.dp)
-            .thenIf(back) { rotate(HalfTurn) },
-        icon = R.drawable.ic_arrow_right,
-        tint = if (enabled) MaterialTheme.colorScheme.onSurface else Gray.copy(alpha = DisabledAlpha),
-    )
 }
 
 /** How often a repeating amount falls: every month, every few months, or every year. */
@@ -269,15 +220,11 @@ internal fun BoxWithConstraintsScope.EveryModal(
         Spacer(Modifier.height(32.dp))
         ModalTitle(stringResource(R.string.simulator_every))
         Spacer(Modifier.height(24.dp))
-        EveryOptions.chunked(OptionsInRow).forEachIndexed { index, row ->
-            if (index > 0) Spacer(Modifier.height(8.dp))
-            Row(Modifier.padding(horizontal = 24.dp).selectableGroup()) {
-                row.forEachIndexed { column, months ->
-                    if (column > 0) Spacer(Modifier.width(8.dp))
-                    Pill(label = everyOption(months), selected = months == chosen) { chosen = months }
-                }
-            }
-        }
+        ChoiceGrid(
+            labels = EveryOptions.map { everyOption(it) },
+            selected = EveryOptions.indexOf(chosen),
+            inRow = OptionsInRow,
+        ) { chosen = EveryOptions[it] }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -288,30 +235,6 @@ internal fun everyOption(months: Int): String = when (months) {
     1 -> stringResource(R.string.simulator_option_month)
     MonthsPerYear -> stringResource(R.string.simulator_option_year)
     else -> stringResource(R.string.simulator_option_months, months)
-}
-
-// An option in a pill, filled with the brand color when chosen; one that can't be chosen is faint.
-@Composable
-private fun RowScope.Pill(label: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val fill = if (selected) Nivy else MaterialTheme.colorScheme.surfaceVariant
-    Text(
-        modifier = Modifier
-            .weight(1f)
-            .clip(PillShape)
-            .background(fill, PillShape)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(vertical = 12.dp),
-        text = label,
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = when {
-                selected -> readableTint(Nivy, White)
-                enabled -> MaterialTheme.colorScheme.onSurface
-                else -> Gray.copy(alpha = DisabledAlpha)
-            },
-            fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-        ),
-    )
 }
 
 private val AmountFields = setOf(
@@ -328,9 +251,5 @@ private val Optional = setOf(Field.DownPayment, Field.StartCosts, Field.PaymentC
 private val EveryOptions = listOf(1, 2, 3, 4, 6, 12)
 
 private const val MonthsAhead = 60
-private const val MonthsInRow = 4
 private const val OptionsInRow = 3
-private const val ShortName = 3
 private const val Hundred = 100.0
-private const val HalfTurn = 180f
-private const val DisabledAlpha = 0.4f

@@ -225,30 +225,49 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   pill bar's 25 dp margin, the one value chosen off it.
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
-  something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's
-  Edit is. A link in a sentence is underlined, so it doesn't lean on the accent, which minimal
-  colors don't have; an editor's amount, its one figure, has no line under it, and a tap on it
-  opens the amount panel. A control that would do nothing, like search's × with nothing typed,
-  isn't shown.
+  something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's Edit
+  is. A link, on its own or in a sentence, is underlined, in the text's color, so it doesn't lean on
+  the accent, which minimal colors don't have; an editor's amount, its one figure, has no line under
+  it, and a tap on it opens the amount panel. A control that would do nothing, like search's × with
+  nothing typed, isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
   A block close inside another one's corners, 8 dp in like a switch's selected half or
   the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
   concentric. Further in, like a card's chips and buttons, it keeps the whole radius: less a wider
   gap, its corners would come out nearly square. The home screen widgets take the radius too, from
   Android 12 (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
+- **Outlines:** one, `SoftOutline`, 2 dp in the panels' color, around whatever can be tapped and
+  isn't filled: a button, a chip, a choice that isn't chosen, a search bar, the month bar. It's
+  faint on purpose: the words or the icon in it say what it is, and only what's chosen stands out.
+  On a panel or a colored header, where it wouldn't show, a button is filled with the page's color
+  (`surface`) instead, with no outline (`EditorChip` with `onPanel`); the second of two there is
+  outlined in that color, as Budgets' Add a budget is. A stronger line is only for what can't be
+  told without one: a box not ticked, a switch that's off, today in the calendar, a chart's marks,
+  and, in the accent, a field while it's typed in or what it opens is open.
 - **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
-  (`readableOn`); one not chosen is outlined. An option holding a picture keeps the picture on its
-  own colors, beside or under its name on the accent; an icon or a month in a grid takes the accent
-  without a tick, as there's no room for one.
+  (`readableOn`); one not chosen is outlined. A choice of words alone, like a tag or All time, is a
+  `ChoiceChip`. An option holding a picture keeps the picture on its own colors, beside or under its
+  name on the accent; an icon, a month or a unit in a grid takes the accent without a tick, as
+  there's no room for one.
 - **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
-  is made of `ChoiceRow`s. Where every one can be chosen at once, as the report filter's accounts,
-  an outlined "Select all" sits at the end of the list's title, and becomes "Clear all" once every
-  one is chosen.
+  is made of `ChoiceRow`s. A few short ones, like the days, weeks, months and years a payment
+  repeats after, are a grid (`ChoiceGrid`), as many a line as fit whole and fill every line, never
+  one at a time behind arrows. Where every one can be chosen at once, as the report filter's
+  accounts, an outlined "Select all" sits at the end of the list's title, and becomes "Clear all"
+  once every one is chosen.
+- **Months to pick:** a month is picked one way everywhere, with `MonthPicker`: the year, between
+  the arrows that change it, over its twelve months, three a line, the one picked filled. They go by
+  their whole names or, where one doesn't fit, all by their short ones ("Sep"), TalkBack still
+  saying each whole. A month that can't be picked is its name alone, in grey.
+- **Sliders:** one slider everywhere, `NivySlider`: a round thumb on a thin track, in the accent up
+  to the thumb, over what its two ends stand for, in grey. What it's set to is said in words over
+  it, never by where the thumb is alone, and TalkBack reads the same words.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
-  outlines it while it's typed in. Until then its outline is grey, a softer one around Insights'
-  question, at 3:1 still.
+  outlines it while it's typed in. Until then it's filled with grey, or has the soft outline, as a
+  search bar has. Only the box of Insights' question has a grey one, 3:1 or more against the page,
+  as nothing but its hint says it's a field.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
   (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its
   own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a

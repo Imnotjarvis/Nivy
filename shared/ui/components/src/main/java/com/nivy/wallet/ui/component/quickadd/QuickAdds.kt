@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.component.quickadd
 
 import com.nivy.design.system.colors.tinted
+import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -113,7 +114,7 @@ fun QuickAddRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.medium)
+            .border(SoftOutline, MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,

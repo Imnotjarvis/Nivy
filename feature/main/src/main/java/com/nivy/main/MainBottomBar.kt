@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.data.model.QuickAdd
@@ -214,7 +215,10 @@ private fun QuickAdds(
         ) {
             Text(
                 text = stringResource(R.string.edit),
-                style = MaterialTheme.typography.labelLarge.copy(color = Nivy),
+                style = MaterialTheme.typography.labelLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textDecoration = TextDecoration.Underline,
+                ),
             )
         }
     }
