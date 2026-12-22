@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -141,6 +142,7 @@ internal fun widestPill(texts: List<String>): Dp {
 internal fun pillWidth(width: Dp, inRow: Int): Dp = (width - PillGap * (inRow - 1)) / inRow
 
 @Composable
+@ReadOnlyComposable
 private fun pillStyle(): TextStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
 
 private val PillGap = 8.dp
