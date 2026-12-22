@@ -39,6 +39,7 @@ import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.wallet.utils.formatLocal
+import com.nivy.wallet.utils.unbroken
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeProvider
@@ -347,7 +348,7 @@ private fun DateRow(
             // The short weekday name, then the date in the format the user chose, which stays on
             // one line when the two don't fit on one.
             val weekdayAndDate = date.formatLocal("EEE") + ", " + with(LocalTimeFormatter.current) {
-                dateTime.format(TimeFormatter.Style.DateOnly(includeWeekDay = false)).replace(' ', '\u00A0')
+                dateTime.format(TimeFormatter.Style.DateOnly(includeWeekDay = false)).unbroken()
             }
 
             Text(

@@ -93,7 +93,7 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **The phone writes every number:** the model answers with facts that point at the payload's
   figures, by id (`{spending.total}`) or by a formula of ids (`{calc:...}`, `{calcPct:...}`). The
   phone works each one out (`calc`, a parser of + - * / and brackets, never an evaluator of code)
-  and writes it as the app writes numbers, an amount with `amountAndCode`, its code after it. A
+  and writes it as the app writes numbers, an amount with `keptAmount`, on a line with its code. A
   number in a fact's words is allowed only when the question holds it.
 - **Formulas check what they measure:** each value in one is an amount, a share or a count
   (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
@@ -455,7 +455,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   "likely" for a range ("80% likely between …"); simulations named only where their count shows.
 - **Names whole:** a label never cuts a name to make room for a suffix; the suffix moves or wraps.
 - **Kept together:** a count and what it counts ("3 of 5 months", "5 finished months"), and an
-  amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one.
+  amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one:
+  `keptAmount` writes an amount so, and `unbroken` and `amountsUnbroken` join words already written.
 - **Definitions and footnotes:** one a line, three lines at most.
 
 ## Files
@@ -477,7 +478,9 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 
 - Kotlin compiler warnings fail the build, detekt allows no issue, and lint fails on errors.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
-  `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`.
+  `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
+  share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
+  for a picture that keeps its pixels, and `PanelsFrame` puts panels in it as an answer has them.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

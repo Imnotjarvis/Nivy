@@ -2,9 +2,7 @@ package com.nivy.insights.answer
 
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedBucket
-import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedPanel
-import com.nivy.data.insights.SavedSeries
 import com.nivy.domain.usecase.insights.BudgetFigures
 import com.nivy.domain.usecase.insights.CategorySpending
 import com.nivy.domain.usecase.insights.InsightsGrouping
@@ -20,9 +18,10 @@ import java.time.LocalDate
 import java.util.Locale
 
 /**
- * The kinds drawn over a period's buckets from the payload's own series, as they're kept, over
- * [InsightsSample]'s payload, each figure checked against one worked out by hand from the sample; and
- * what leaves one out, each time beside a panel that passes, which is kept.
+ * The kinds drawn over a period's buckets from the payload's own series, beyond one of each over
+ * [InsightsSample]'s months, which are in [SampleAnswersTest]: over buckets cut short, running, empty or
+ * still to come, and over days and years; and what leaves one out, each time beside a panel that
+ * passes, which is kept. Each figure is checked against one worked out by hand.
  */
 class BucketPanelsReaderTest {
     private val payload = InsightsSample.Payload
@@ -48,51 +47,6 @@ class BucketPanelsReaderTest {
         )
 
     @Test
-    fun `paired bars are income and spending over the months, one of them picked out`() {
-        read(
-            panel(
-                "pairedBars",
-                title = "Income and expenses by month",
-                finding = "{2026-09} left the most, {saved.2026-09}",
-                notes = listOf("{saved.avg} a month on average"),
-                highlight = "2026-09",
-            ),
-        ) shouldBe listOf(
-            SavedPanel(
-                kind = "pairedBars",
-                title = "Income and expenses by month",
-                finding = "September left the most, 997.43\u00A0EUR",
-                notes = listOf("635.72\u00A0EUR a month on average"),
-                buckets = Months,
-                series = listOf(
-                    amounts("income", 1_600.0, 2_400.0, 2_650.0, 2_400.0, 2_400.0, 2_400.0),
-                    amounts("spending", 1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
-                ),
-                highlight = 2,
-            ),
-        )
-    }
-
-    @Test
-    fun `saved bars are what each month saved, against the average of the whole ones`() {
-        // By hand: income less spending, a month at a time; over August to November, 517.68, 997.43,
-        // 670.44 and 357.34, 635.72 a month on average.
-        read(
-            panel("savedBars", title = "Saved each month", finding = "You saved {saved.avg} a month on average"),
-        ) shouldBe listOf(
-            SavedPanel(
-                kind = "savedBars",
-                title = "Saved each month",
-                finding = "You saved 635.72\u00A0EUR a month on average",
-                notes = emptyList(),
-                buckets = Months,
-                series = listOf(amounts("saved", 479.6, 517.68, 997.43, 670.44, 357.34, 906.84)),
-                against = eur(635.72, "635.72"),
-            ),
-        )
-    }
-
-    @Test
     fun `saved bars go below zero in a month that spent more than came in, which can be picked out`() {
         // given: November's income 2,000.00, less its 2,042.66 of spending, 42.66 below zero
         val lessIncome = payload.copy(income = listOf(1_600.0, 2_400.0, 2_650.0, 2_400.0, 2_000.0, 2_400.0))
@@ -116,39 +70,6 @@ class BucketPanelsReaderTest {
         // then
         panel.against.shouldBeNull()
         panel.series shouldBe listOf(amounts("saved", 60.0, 60.0))
-    }
-
-    @Test
-    fun `the share of income saved is of the whole months alone, without July cut short or December running`() {
-        // By hand: 517.68 of 2,400.00 in August, 997.43 of 2,650.00 in September, 670.44 and 357.34 of
-        // 2,400.00 in October and November. On average 2,462.50 came in and 1,826.78 went out a month,
-        // which leaves 25.8%.
-        read(
-            panel(
-                "rateLine",
-                title = "Share of income saved",
-                finding = "{savedShare.2026-09} of {2026-09}'s income was saved",
-                highlight = "2026-09",
-            ),
-        ) shouldBe listOf(
-            SavedPanel(
-                kind = "rateLine",
-                title = "Share of income saved",
-                finding = "37.6% of September's income was saved",
-                notes = emptyList(),
-                buckets = Months.slice(1..4),
-                series = listOf(
-                    SavedSeries(
-                        "savedShare",
-                        SavedMeasure.Share,
-                        listOf(517.68 / 2_400, 997.43 / 2_650, 670.44 / 2_400, 357.34 / 2_400),
-                    ),
-                ),
-                // September, among the whole months.
-                highlight = 1,
-                against = share((2_462.5 - 1_826.78) / 2_462.5, "25.8%"),
-            ),
-        )
     }
 
     @Test
@@ -191,7 +112,7 @@ class BucketPanelsReaderTest {
         // then
         panels.map { it.series } shouldBe listOf(listOf(fixed, chosen), listOf(fixed, chosen))
         panels.map { it.highlight } shouldBe listOf(4, null)
-        panels.map { it.buckets } shouldBe listOf(Months, Months)
+        panels.map { it.buckets } shouldBe listOf(SampleMonths, SampleMonths)
     }
 
     @Test
@@ -210,7 +131,7 @@ class BucketPanelsReaderTest {
                 title = "By category",
                 finding = "Shopping was highest in November, 425.00\u00A0EUR",
                 notes = emptyList(),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(
                     amounts("Shopping", 60.0, 230.0, 145.75, 281.0, 425.0, 120.0).copy(color = 0xFFE67B45.toInt()),
                     amounts("Rent", 750.0, 750.0, 750.0, 750.0, 750.0, 750.0).copy(color = 0xFF227373.toInt()),
@@ -264,33 +185,6 @@ class BucketPanelsReaderTest {
     }
 
     @Test
-    fun `a budget month by month is what it spent in each, then what it allows in each`() {
-        // By hand: 300.00 a month, for July's 22 days in the period, from the 10th, of its 31, 212.90;
-        // all of it for December, still running.
-        read(
-            panel(
-                "budgetTrack",
-                title = "Groceries against their budget",
-                finding = "Over {budget.1.amount} in {budget.1.overMonths} of the {budgets.months} finished months",
-                notes = listOf("{budget.1.2026-10} in {2026-10}, the most"),
-                series = listOf("budget.1"),
-            ),
-        ) shouldBe listOf(
-            SavedPanel(
-                kind = "budgetTrack",
-                title = "Groceries against their budget",
-                finding = "Over 300.00\u00A0EUR in 3 of the 4 finished months",
-                notes = listOf("334.20\u00A0EUR in October, the most"),
-                buckets = Months,
-                series = listOf(
-                    amounts("Groceries", 210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
-                    amounts("Groceries", 212.9, 300.0, 300.0, 300.0, 300.0, 300.0),
-                ),
-            ),
-        )
-    }
-
-    @Test
     fun `a month still running is allowed its whole budget, and one cut short its share, wherever the period ends`() {
         val track = of("budgetTrack", series = listOf("budget.1"))
 
@@ -340,27 +234,6 @@ class BucketPanelsReaderTest {
     }
 
     @Test
-    fun `income and spending added up run on to the last month so far, each a total of those before it`() {
-        // By hand: 1,600.00, and 2,400.00 more, 4,000.00, then 6,650.00; 1,120.40, and 1,882.32 more,
-        // 3,002.72, then 4,655.29; to 13,850.00 in and 9,920.67 out, the period's totals.
-        read(
-            panel("addedUp", title = "Added up since {2026-07}", finding = "{saved.total} more in than out so far"),
-        ) shouldBe listOf(
-            SavedPanel(
-                kind = "addedUp",
-                title = "Added up since July",
-                finding = "3,929.33\u00A0EUR more in than out so far",
-                notes = emptyList(),
-                buckets = Months,
-                series = listOf(
-                    amounts("income", 1_600.0, 4_000.0, 6_650.0, 9_050.0, 11_450.0, 13_850.0),
-                    amounts("spending", 1_120.4, 3_002.72, 4_655.29, 6_384.85, 8_427.51, 9_920.67),
-                ),
-            ),
-        )
-    }
-
-    @Test
     fun `income and spending added up go on over the days still to come, without a value`() {
         // given: the 2 days gone by of a week to Dec 22, on its second day
         val week = payloadOver(
@@ -406,7 +279,7 @@ class BucketPanelsReaderTest {
             series[0].values shouldBe listOf(100.0, 200.0, 300.0, null, null)
         }
         // and with months from the 1st, December goes on to its end, with none to come after it
-        read(of("addedUp"), over = toItsEnd).single().buckets shouldBe Months
+        read(of("addedUp"), over = toItsEnd).single().buckets shouldBe SampleMonths
     }
 
     @Test
@@ -516,16 +389,6 @@ class BucketPanelsReaderTest {
     )
 
     private companion object {
-        // The sample's months: July cut short, as the period starts on Jul 10, and December running.
-        val Months = listOf(
-            SavedBucket("2026-07", "July", finished = true, whole = false),
-            SavedBucket("2026-08", "August", finished = true, whole = true),
-            SavedBucket("2026-09", "September", finished = true, whole = true),
-            SavedBucket("2026-10", "October", finished = true, whole = true),
-            SavedBucket("2026-11", "November", finished = true, whole = true),
-            SavedBucket("2026-12", "December", finished = false, whole = false),
-        )
-
         // Panels that pass, beside those that don't.
         val Saved = panel("savedBars", title = "Saved each month", finding = "You saved the least in {2026-11}")
         val Spending = panel(
@@ -534,8 +397,5 @@ class BucketPanelsReaderTest {
             finding = "Spending was the same each day",
             series = listOf("spending"),
         )
-
-        fun amounts(name: String, vararg values: Double?) =
-            SavedSeries(name, SavedMeasure.Amount, values.toList())
     }
 }

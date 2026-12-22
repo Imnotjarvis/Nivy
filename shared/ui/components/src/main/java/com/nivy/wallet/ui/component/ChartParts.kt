@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -135,6 +136,16 @@ fun evenly(labels: List<String>): List<Pair<Float, String>> =
 
 /** What a label under the bars shows of its point: the day's number, its date, the month's name, the year. */
 enum class BarLabel { DayNumber, Date, MonthName, Year }
+
+/** What a bar's [label] says of its [point]: "14", "Nov 14", "Nov" or "2026". */
+@Composable
+@ReadOnlyComposable
+fun barLabelText(point: LocalDate, label: BarLabel): String = when (label) {
+    BarLabel.DayNumber -> "${point.dayOfMonth}"
+    BarLabel.Date -> dayLabel(point)
+    BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
+    BarLabel.Year -> "${point.year}"
+}
 
 /**
  * The labels under a bar for each of the [points], each its point's index and what it shows, so

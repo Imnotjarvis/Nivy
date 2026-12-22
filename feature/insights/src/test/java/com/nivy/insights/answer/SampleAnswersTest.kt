@@ -1,6 +1,5 @@
 package com.nivy.insights.answer
 
-import com.nivy.data.insights.SavedBucket
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedFact
 import com.nivy.data.insights.SavedItem
@@ -107,14 +106,8 @@ class SampleAnswersTest {
                 title = "Spending by month",
                 finding = "Spending was highest in November, at 2,042.66\u00A0EUR",
                 notes = listOf("1,826.78\u00A0EUR a month on average over the 4 finished months"),
-                buckets = Months,
-                series = listOf(
-                    SavedSeries(
-                        "spending",
-                        SavedMeasure.Amount,
-                        listOf(1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
-                    ),
-                ),
+                buckets = SampleMonths,
+                series = listOf(amounts("spending", 1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16)),
                 highlight = 4,
             ),
             SavedPanel(
@@ -174,7 +167,7 @@ class SampleAnswersTest {
                 title = "Budgets",
                 finding = "Both budgets went over in November",
                 notes = listOf("Groceries went over in 3 of the 4 finished months"),
-                buckets = Months,
+                buckets = SampleMonths,
                 highlight = 4,
                 budgets = listOf(
                     SavedBudget("Groceries", spent = eur(332.5, "332.50"), limit = eur(300.0, "300.00")),
@@ -222,7 +215,7 @@ class SampleAnswersTest {
                 title = "Income and expenses by month",
                 finding = "September left the most, 997.43\u00A0EUR",
                 notes = listOf("2,650.00\u00A0EUR in, 1,652.57\u00A0EUR out"),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(
                     amounts("income", 1_600.0, 2_400.0, 2_650.0, 2_400.0, 2_400.0, 2_400.0),
                     amounts("spending", 1_120.4, 1_882.32, 1_652.57, 1_729.56, 2_042.66, 1_493.16),
@@ -234,7 +227,7 @@ class SampleAnswersTest {
                 title = "Saved each month",
                 finding = "November saved the least, 357.34\u00A0EUR",
                 notes = listOf("14.9% of its income"),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(amounts("saved", 479.6, 517.68, 997.43, 670.44, 357.34, 906.84)),
                 highlight = 4,
                 against = eur(635.72, "635.72"),
@@ -245,7 +238,7 @@ class SampleAnswersTest {
                 finding = "37.6% of September's income was saved",
                 notes = emptyList(),
                 // August to November, the whole months.
-                buckets = Months.slice(1..4),
+                buckets = SampleMonths.slice(1..4),
                 series = listOf(
                     SavedSeries(
                         "savedShare",
@@ -263,8 +256,9 @@ class SampleAnswersTest {
     fun `the answer about the months draws spending in parts, against a budget and added up`() {
         // By hand: flexible spending was highest in November, 1,232.66. Groceries went over 300.00 in
         // August, October and November, the most in October, 334.20; July's 22 days in the period allow
-        // 212.90 of it, and December, still running, all of it. By December 13,850.00 had come in and
-        // 9,920.67 gone out, 3,929.33 less.
+        // 212.90 of it, and December, still running, all of it. Added up, 1,600.00 came in by the end of
+        // July, 4,000.00 by August's, with 2,400.00 more, and 13,850.00 by December, when 9,920.67 had
+        // gone out, 3,929.33 less.
         val panels = InsightsSample.MonthsAnswer.panels
 
         // then
@@ -274,7 +268,7 @@ class SampleAnswersTest {
                 title = "Fixed and flexible",
                 finding = "Flexible spending was highest in November, 1,232.66\u00A0EUR",
                 notes = emptyList(),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(
                     amounts("fixed", 750.0, 810.0, 810.0, 810.0, 810.0, 810.0),
                     amounts("chosen", 370.4, 1_072.32, 842.57, 919.56, 1_232.66, 573.16),
@@ -286,7 +280,7 @@ class SampleAnswersTest {
                 title = "Groceries against their budget",
                 finding = "Over 300.00\u00A0EUR in 3 of the 4 finished months",
                 notes = listOf("334.20\u00A0EUR in October, the most"),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(
                     amounts("Groceries", 210.5, 321.4, 298.1, 334.2, 332.5, 190.0),
                     amounts("Groceries", 212.9, 300.0, 300.0, 300.0, 300.0, 300.0),
@@ -297,7 +291,7 @@ class SampleAnswersTest {
                 title = "Added up since July",
                 finding = "3,929.33\u00A0EUR more in than out so far",
                 notes = emptyList(),
-                buckets = Months,
+                buckets = SampleMonths,
                 series = listOf(
                     amounts("income", 1_600.0, 4_000.0, 6_650.0, 9_050.0, 11_450.0, 13_850.0),
                     amounts("spending", 1_120.4, 3_002.72, 4_655.29, 6_384.85, 8_427.51, 9_920.67),
@@ -372,20 +366,5 @@ class SampleAnswersTest {
             810.0, 822.5, 865.7, 865.7, 927.05, 955.95, 955.95, 971.7, 1_068.1,
             1_101.2, 1_101.2, 1_149.0, 1_259.0, 1_281.4, 1_371.3, 1_402.56, 1_493.16,
         ) + List(14) { null }
-    }
-
-    private fun amounts(name: String, vararg values: Double) =
-        SavedSeries(name, SavedMeasure.Amount, values.toList())
-
-    private companion object {
-        // The sample's months: July cut short, as the period starts on Jul 10, and December running.
-        val Months = listOf(
-            SavedBucket("2026-07", "July", finished = true, whole = false),
-            SavedBucket("2026-08", "August", finished = true, whole = true),
-            SavedBucket("2026-09", "September", finished = true, whole = true),
-            SavedBucket("2026-10", "October", finished = true, whole = true),
-            SavedBucket("2026-11", "November", finished = true, whole = true),
-            SavedBucket("2026-12", "December", finished = false, whole = false),
-        )
     }
 }

@@ -14,18 +14,16 @@ import com.nivy.budgets.buckets.LeftChart
 import com.nivy.budgets.buckets.LeftLabels
 import com.nivy.budgets.buckets.LeftNotes
 import com.nivy.budgets.buckets.daysLegend
-import com.nivy.budgets.buckets.keptAmount
 import com.nivy.budgets.range.SalaryWentPanel
 import com.nivy.budgets.range.SoFarPanel
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
+import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.todayLabel
-import com.nivy.wallet.ui.theme.modal.monthButtonText
-import java.time.YearMonth
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
 import kotlin.math.abs
 
 // The Budgets tab's panels in an answer: its own charts, rows and notes over what the answer kept,
@@ -73,7 +71,11 @@ internal fun LentSpendingLeft(shown: SpendingLeftShown) {
 @ReadOnlyComposable
 internal fun builtUpText(shown: BucketsHeldShown): String? {
     val total = shown.soFar.total.takeIf { it >= HalfCent } ?: return null
-    return stringResource(R.string.insights_built_up_since, keptAmount(total, shown.currency), monthNamed(shown.since))
+    return stringResource(
+        R.string.insights_built_up_since,
+        keptAmount(total, shown.currency),
+        monthLabel(shown.since).unbroken(),
+    )
 }
 
 /**
@@ -103,14 +105,3 @@ private fun FindingUnderRows(text: String?) {
     Spacer(Modifier.height(16.dp))
     PanelNote(text)
 }
-
-// [month] by its name, with its year when it isn't this year's, kept on one line: "June 2025".
-@Composable
-@ReadOnlyComposable
-private fun monthNamed(month: YearMonth): String = monthButtonText(
-    month = Month.fromMonthValue(month.monthValue),
-    year = month.year,
-    currentYear = LocalTimeProvider.current.localDateNow().year,
-).replace(' ', NoBreak)
-
-private const val NoBreak = '\u00A0'

@@ -52,9 +52,9 @@ import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import com.nivy.wallet.ui.component.LegendText
+import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
@@ -63,7 +63,6 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.ui.theme.modal.monthButtonText
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.YearMonth
@@ -269,10 +268,8 @@ private fun ColumnScope.CarryOverSection(
             }
         }
     }
-    val thisYear = LocalTimeProvider.current.localDateNow().year
     CarryOverRow(
-        value = picked?.let { monthButtonText(Month.fromMonthValue(it.monthValue), it.year, thisYear) }
-            ?: stringResource(R.string.buckets_carry_off),
+        value = picked?.let { monthLabel(it) } ?: stringResource(R.string.buckets_carry_off),
         open = open,
     ) {
         if (!open) year = choices.openYear(picked)

@@ -36,11 +36,13 @@ import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.likelihood
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.ui.edit.core.ChipFrame
 import com.nivy.wallet.ui.edit.core.ChipIcon
 import com.nivy.wallet.ui.edit.core.ChipStyle
 import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.unbroken
 
 // The parts of the panel "How much it can cost" besides its chart: the chips to pick the expense
 // explored, its legend, and its notes.
@@ -189,7 +191,7 @@ internal fun upToText(largest: Double?, floor: Double, currency: String, each: S
 @ReadOnlyComposable
 internal fun riskText(value: Double, count: Int, runs: Int, currency: String, each: String? = null): String {
     // The risk ends the line: kept whole, as "under 1%", where a narrow phone wraps it.
-    val risk = likelihood(count, runs).replace(' ', NoBreak)
+    val risk = likelihood(count, runs).unbroken()
     return if (each == null) {
         stringResource(R.string.simulator_room_at, wholeAmount(value), currency, risk)
     } else {
@@ -222,8 +224,6 @@ private fun eachPhrase(whatIf: WhatIf): String? = when {
     whatIf.months == MonthsPerYear -> stringResource(R.string.simulator_room_a_year)
     else -> stringResource(R.string.simulator_room_every_months, whatIf.months)
 }
-
-private const val NoBreak = '\u00A0'
 
 // ChartPanel's padding inside its background.
 private val PanelPadding = 16.dp

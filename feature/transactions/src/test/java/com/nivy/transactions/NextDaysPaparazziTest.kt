@@ -12,19 +12,21 @@ import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
-import com.nivy.base.model.TransactionType
-import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.navigation.NivyMaterial3Preview
+import com.nivy.transactions.insights.LentSample.Asked
+import com.nivy.transactions.insights.LentSample.BelowToday
+import com.nivy.transactions.insights.LentSample.KeptAbove
+import com.nivy.transactions.insights.LentSample.Refund
+import com.nivy.transactions.insights.LentSample.Scheduled
+import com.nivy.transactions.insights.LentSample.ahead
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
-import java.time.LocalDateTime
 
 /**
- * Checking's next 30 days on December 9, 2026, at noon, with 50 EUR in it: Electricity takes it below
+ * Main Bank's next 30 days on December 9, 2026, at noon, with 50 EUR in it: Electricity takes it below
  * zero tomorrow, and a refund that's overdue isn't counted; in light and dark, in both color modes.
  * Then in the dark only: kept above zero by a transfer in today, already below zero today, a finger
  * held on its red day, its list open, and on a phone 360 dp wide.
@@ -72,7 +74,7 @@ class NextDaysPaparazziTest : PaparazziScreenshotTest() {
     ) {
         val dark = theme == PaparazziTheme.Dark
         snapshot(theme, minimal = colors == Colors.Minimal) {
-            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = Noon) {
+            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = Asked) {
                 NivyMaterial3Preview(dark) {
                     Box(
                         modifier = Modifier
@@ -88,44 +90,10 @@ class NextDaysPaparazziTest : PaparazziScreenshotTest() {
     }
 
     private companion object {
-        val Noon = FixedTimeProvider(LocalDateTime.of(2026, 12, 9, 12, 0))
-        val Today: LocalDate = Noon.localDateNow()
-
-        // What's scheduled on Checking: Visa charges four purchases on the 15th.
-        val Scheduled = listOf(
-            planned(dec(10), "Electricity", -80.0),
-            planned(dec(12), "Salary", 1_800.0, TransactionType.INCOME),
-            NextDayEntry(dec(15), -340.0, "Visa", TransactionType.EXPENSE, NextDayKind.Card(4)),
-            planned(dec(20), "Phone", -25.0),
-            planned(jan(1), "Rent", -650.0),
-            planned(jan(5), "Gym", -40.0),
-        )
-        val Refund = planned(dec(2), "Refund", 60.0, TransactionType.INCOME)
-        val TopUp = NextDayEntry(
-            dec(9),
-            40.0,
-            "Top-up",
-            TransactionType.TRANSFER,
-            NextDayKind.Transfer("Savings", out = false),
-        )
-
-        val BelowTomorrow = checkNotNull(nextDays("EUR", Today, 50.0, Scheduled, listOf(Refund)))
-        val KeptAbove = checkNotNull(nextDays("EUR", Today, 50.0, listOf(TopUp) + Scheduled, listOf(Refund)))
-
-        // 30 EUR in it, and insurance due today.
-        val BelowToday = checkNotNull(
-            nextDays("EUR", Today, 30.0, listOf(planned(dec(9), "Insurance", -50.0)) + Scheduled, emptyList())
-        )
+        val BelowTomorrow = ahead(50.0, Scheduled, overdue = listOf(Refund))
 
         // 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp; and as wide as it, tall enough for the list.
         val NarrowPhone = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260)
         val TallPhone = DeviceConfig.PIXEL_6_PRO.copy(screenHeight = 4_200)
-
-        fun planned(day: LocalDate, title: String, amount: Double, type: TransactionType = TransactionType.EXPENSE) =
-            NextDayEntry(day, amount, title, type, NextDayKind.Planned)
-
-        fun dec(day: Int): LocalDate = LocalDate.of(2026, 12, day)
-
-        fun jan(day: Int): LocalDate = LocalDate.of(2027, 1, day)
     }
 }

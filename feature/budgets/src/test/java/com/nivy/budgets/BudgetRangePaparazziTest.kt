@@ -1,12 +1,11 @@
 package com.nivy.budgets
 
-import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.domain.pure.data.LeftOut
 import org.junit.After
 import org.junit.Before
@@ -28,7 +27,7 @@ import java.util.Locale
 class BudgetRangePaparazziTest {
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = phone(width = Wide),
+        deviceConfig = phoneAt2x(height = PageHeight),
         showSystemUi = false,
         useDeviceResolution = true,
         maxPercentDifference = 0.005,
@@ -55,7 +54,7 @@ class BudgetRangePaparazziTest {
     @Test
     fun `snapshot the range page on a narrow phone`() {
         // Taller, as the page is on it: its lines wrap more, down to the budgets' last row.
-        paparazzi.unsafeUpdateConfig(deviceConfig = phone(width = Narrow, height = NarrowHeight))
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(width = Narrow, height = NarrowHeight))
         snapshot(SampleRangeState)
     }
 
@@ -118,16 +117,8 @@ class BudgetRangePaparazziTest {
     }
 
     private companion object {
-        const val Wide = 822
+        const val PageHeight = 6400
         const val Narrow = 720
         const val NarrowHeight = 7000
-
-        fun phone(width: Int, height: Int = 6400) = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = width,
-            screenHeight = height,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        )
     }
 }

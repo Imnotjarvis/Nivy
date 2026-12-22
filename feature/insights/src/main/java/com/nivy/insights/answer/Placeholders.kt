@@ -6,7 +6,7 @@ import com.nivy.domain.usecase.insights.FigureValue
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.wallet.ui.component.percentTenths
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.keptAmount
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -133,8 +133,7 @@ internal class FormulaNumbers(typed: Set<String>) {
  * An amount as Insights writes it: to the cent, never "-0.00", its [currency]'s code after it, the
  * two kept on one line.
  */
-internal fun writtenAmount(value: Double, currency: String): String =
-    amountAndCode(cents(value) + 0.0, currency).replace(' ', NoBreakSpace)
+internal fun writtenAmount(value: Double, currency: String): String = keptAmount(cents(value) + 0.0, currency)
 
 /** An amount as Insights keeps it: to the cent, and written as [writtenAmount] writes it. */
 internal fun savedAmount(value: Double, currency: String): SavedValue =
@@ -145,8 +144,6 @@ internal fun writtenShare(value: Double): String = percentTenths((value * Tenths
 
 /** A count, whole. */
 internal fun writtenCount(value: Double): String = value.roundToLong().toString()
-
-internal const val NoBreakSpace = '\u00A0'
 
 private const val TenthsInWhole = 1000
 

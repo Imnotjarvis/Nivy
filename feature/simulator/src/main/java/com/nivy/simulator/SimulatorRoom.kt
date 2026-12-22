@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +45,7 @@ import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.wholeAmount
@@ -189,13 +189,7 @@ internal fun RoomChart(
         val limit = y(Limit)
         val tops = listOf(limit - text.size.height / 2f, limit - gap - text.size.height, limit + gap)
         val top = tops.firstOrNull { it > lineBottom || it + text.size.height < lineTop } ?: tops.last()
-        drawLine(
-            gray,
-            Offset(0f, limit),
-            Offset(left - gap, limit),
-            LimitWidth.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(Dash.toPx(), Dash.toPx())),
-        )
+        dashedLine(gray, Offset(0f, limit), Offset(left - gap, limit))
         drawText(text, topLeft = Offset(left, top))
 
         val (low, high) = stepParts(risks, Limit)
@@ -409,6 +403,4 @@ private val PlotInset = 8.dp
 private val NoteGap = 4.dp
 private val PillGap = 12.dp
 private val LineWidth = 2.dp
-private val LimitWidth = 1.dp
 private val LimitGap = 4.dp
-private val Dash = 4.dp

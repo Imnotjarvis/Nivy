@@ -29,6 +29,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.unbroken
 
 /**
  * What a report covers, part by part, in words: its period as the filter's period row writes it,
@@ -172,14 +173,12 @@ internal fun ScopeLine(parts: List<String>, onEdit: () -> Unit, modifier: Modifi
                 onClick = onEdit,
             )
             .padding(horizontal = 24.dp, vertical = 4.dp),
-        text = parts.joinToString(separator = "$NoBreakSpace· ") {
-            it.replace(" ", NoBreakSpace).replace("-", "-$WordJoiner")
+        text = parts.joinToString(separator = "\u00A0· ") {
+            it.unbroken().replace("-", "-$WordJoiner")
         },
         style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
     )
 }
-
-private const val NoBreakSpace = "\u00A0"
 
 // Invisible, it keeps the characters either side of it on one line.
 private const val WordJoiner = "\u2060"

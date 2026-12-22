@@ -1,12 +1,11 @@
 package com.nivy.budgets
 
-import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.domain.pure.data.LeftOut
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -29,13 +28,7 @@ class BudgetPagePaparazziTest(
 ) {
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 822,
-            screenHeight = 4650,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        ),
+        deviceConfig = phoneAt2x(height = 4650),
         showSystemUi = false,
         useDeviceResolution = true,
         maxPercentDifference = 0.005,

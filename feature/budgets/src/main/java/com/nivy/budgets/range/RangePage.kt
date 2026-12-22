@@ -21,7 +21,6 @@ import com.nivy.budgets.buckets.PanelLeftOut
 import com.nivy.budgets.buckets.SetUpBucketsPanel
 import com.nivy.budgets.buckets.WhereItWentRows
 import com.nivy.budgets.buckets.bucketColor
-import com.nivy.budgets.buckets.keptAmount
 import com.nivy.budgets.buckets.whereItWentLeftOut
 import com.nivy.data.model.Budget
 import com.nivy.design.system.colors.Nivy
@@ -46,6 +45,8 @@ import com.nivy.wallet.ui.component.TrackBars
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
 
 /**
  * The Budget tab over a period that isn't a month, a bar a month or a year of it: the spending money
@@ -190,7 +191,7 @@ private fun overInText(range: BudgetRange): String? {
     val spansYears = spansYears(range)
     val names = wentOver(range).map { part ->
         val point = partPoint(part, range.step, startDay)
-        pointLabel(point, range.step, spansYears).replace(' ', NoBreak)
+        pointLabel(point, range.step, spansYears).unbroken()
     }
     if (names.isEmpty()) return null
     val all = names.dropLast(1).reduceOrNull { list, name -> stringResource(R.string.buckets_list_more, list, name) }
@@ -360,5 +361,3 @@ private fun BudgetsPanel(range: BudgetRange, currency: String, labels: PartLabel
         PartLooksLegend(range.parts, years) { part -> figures.any { it.spent[part] > 0 } }
     }
 }
-
-private const val NoBreak = '\u00A0'

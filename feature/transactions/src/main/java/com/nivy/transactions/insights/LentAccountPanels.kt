@@ -26,7 +26,8 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.pointLabel
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.amountsUnbroken
+import com.nivy.wallet.utils.keptAmount
 import kotlin.math.abs
 
 // The account page's panels in an answer: its own strip, chart and notes over what the answer kept,
@@ -85,12 +86,11 @@ internal fun LentAccountValue(shown: AccountValueShown) {
 @Composable
 @ReadOnlyComposable
 internal fun lentNotes(days: DaysAhead, past: Boolean): DaysNotes {
-    fun kept(note: String): String = note.replace(" ${days.currency}", "$NoBreak${days.currency}")
     val notes = daysNotes(days, past, dueFirst = true)
     return DaysNotes(
-        finding = kept(notes.finding),
-        needed = notes.needed?.let(::kept),
-        more = notes.more.take(MostInGrey).map(::kept),
+        finding = notes.finding.amountsUnbroken(days.currency),
+        needed = notes.needed?.amountsUnbroken(days.currency),
+        more = notes.more.take(MostInGrey).map { it.amountsUnbroken(days.currency) },
     )
 }
 
@@ -122,10 +122,5 @@ internal fun monthNames(months: List<MonthValue>): List<Pair<Float, String>> {
         .filterIndexed { index, _ -> (months.lastIndex - index) % apart == 0 }
 }
 
-// An amount and its code, never on two lines.
-private fun keptAmount(amount: Double, currency: String): String =
-    amountAndCode(amount, currency).replace(' ', NoBreak)
-
-private const val NoBreak = '\u00A0'
 private const val MostInGrey = 2
 private const val MostNames = 6

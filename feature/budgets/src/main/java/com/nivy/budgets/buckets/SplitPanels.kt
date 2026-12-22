@@ -30,6 +30,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.percentTenths
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.keptAmount
 import kotlinx.collections.immutable.ImmutableList
 
 // The month page's "Salary split": the month's own; before its income comes in, as planned from an

@@ -2,8 +2,11 @@ package com.nivy.insights.answer
 
 import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
+import com.nivy.data.insights.SavedBucket
 import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedSeries
 import com.nivy.data.insights.SavedValue
+import com.nivy.insights.InsightsSample
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -56,6 +59,23 @@ internal fun answerWith(vararg panels: JsonObject): String = buildJsonObject {
     put("facts", JsonArray(listOf(Fact)))
     put("panels", JsonArray(panels.toList()))
 }.toString()
+
+/**
+ * [InsightsSample]'s months, as charts keep them: July cut short, as the period starts on Jul 10, and
+ * December still running.
+ */
+internal val SampleMonths: List<SavedBucket> = listOf(
+    SavedBucket("2026-07", "July", finished = true, whole = false),
+    SavedBucket("2026-08", "August", finished = true, whole = true),
+    SavedBucket("2026-09", "September", finished = true, whole = true),
+    SavedBucket("2026-10", "October", finished = true, whole = true),
+    SavedBucket("2026-11", "November", finished = true, whole = true),
+    SavedBucket("2026-12", "December", finished = false, whole = false),
+)
+
+/** A series of amounts, a value a bucket, without one for those still to come. */
+internal fun amounts(name: String, vararg values: Double?) =
+    SavedSeries(name, SavedMeasure.Amount, values.toList())
 
 /** An amount in euros, [written] with its code after it. */
 internal fun eur(value: Double, written: String) = SavedValue(value, SavedMeasure.Amount, "$written\u00A0EUR")

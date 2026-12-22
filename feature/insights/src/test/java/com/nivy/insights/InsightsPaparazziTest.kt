@@ -10,8 +10,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.cash.paparazzi.DeviceConfig
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -24,6 +22,7 @@ import com.nivy.domain.usecase.insights.MissingRates
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
@@ -120,8 +119,8 @@ class InsightsPaparazziTest(
         height = SixFullMonthsPage,
     )
 
-    private fun page(state: InsightsState, height: Int = Phone.screenHeight) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
+    private fun page(state: InsightsState, height: Int = phoneAt2x().screenHeight) {
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(height = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             WithNavigationBar(height = NavigationBar) {
                 NivyPreview(
@@ -155,7 +154,7 @@ class InsightsPaparazziTest(
 
     // Panels alone, one under the other from the top of a frame [height] pixels tall.
     private fun alone(height: Int, panels: @Composable () -> Unit) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(height = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
@@ -194,15 +193,6 @@ class InsightsPaparazziTest(
     )
 
     private companion object {
-        // A Pixel 6 Pro's screen, 411 by 891 dp, at 2 pixels a dp.
-        val Phone = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 822,
-            screenHeight = 1_782,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        )
-
         // 1,633 dp: the page with the whole answer under the question, its panels too.
         const val AnswerPage = 3_266
 

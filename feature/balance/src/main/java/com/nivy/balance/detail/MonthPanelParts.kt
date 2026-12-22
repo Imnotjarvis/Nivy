@@ -18,17 +18,16 @@ import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.AxisLabels
-import com.nivy.wallet.ui.component.BarLabel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.barLabelText
 import com.nivy.wallet.ui.component.barLabels
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.lines
-import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.format
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
@@ -126,13 +125,7 @@ internal fun SpentLegend(average: Boolean, planned: Boolean) {
 internal fun SpentAxis(points: List<LocalDate>, step: ChartStep) {
     AxisLabels(
         barLabels(points, step).map { (index, label) ->
-            val point = points[index]
-            (index + SlotMiddle) / points.size to when (label) {
-                BarLabel.DayNumber -> "${point.dayOfMonth}"
-                BarLabel.Date -> dayLabel(point)
-                BarLabel.MonthName -> pointLabel(point, ChartStep.Month, spansYears = false)
-                BarLabel.Year -> "${point.year}"
-            }
+            (index + SlotMiddle) / points.size to barLabelText(points[index], label)
         }
     )
 }

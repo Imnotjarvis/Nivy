@@ -5,20 +5,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.withCompositionLocals
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.model.TransactionType
-import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
-import com.nivy.ui.testing.runComposeTest
-import com.nivy.ui.time.DateFormatState
-import com.nivy.ui.time.DevicePreferences
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.ui.time.impl.NivyTimeFormatter
+import com.nivy.ui.testing.wordsOn
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -177,32 +169,8 @@ class ReportScopeTest {
     )
 
     // [text] as it reads on December 14, 2026, in UTC, with months starting on the 1st.
-    private fun <T> words(text: @Composable () -> T): T {
-        val converter = TestTimeConverter()
-        val formatter = NivyTimeFormatter(
-            resourceProvider = TestResourceProvider(),
-            timeProvider = December14,
-            converter = converter,
-            devicePreferences = object : DevicePreferences {
-                override fun is24HourFormat() = true
-            },
-            dateFormatState = DateFormatState(),
-        )
-        val said = mutableListOf<T>()
-        runComposeTest(
-            present = {
-                withCompositionLocals(
-                    LocalPeriodState provides PeriodState(December14),
-                    LocalTimeProvider provides December14,
-                    LocalTimeConverter provides converter,
-                    LocalTimeFormatter provides formatter,
-                ) {
-                    text()
-                }
-            },
-            context = paparazzi.context,
-        ) { said += this }
-        return said.single()
+    private fun <T> words(text: @Composable () -> T): T = wordsOn(December14, paparazzi.context) {
+        withCompositionLocals(LocalPeriodState provides PeriodState(December14)) { text() }
     }
 
     private companion object {

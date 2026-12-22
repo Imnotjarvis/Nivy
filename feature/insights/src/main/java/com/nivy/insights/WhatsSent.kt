@@ -30,7 +30,6 @@ import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.domain.usecase.insights.monthsText
-import com.nivy.insights.answer.NoBreakSpace
 import com.nivy.insights.answer.writtenAmount
 import com.nivy.insights.answer.writtenCount
 import com.nivy.insights.answer.writtenShare
@@ -43,6 +42,7 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.utils.unbroken
 import java.time.LocalDate
 import java.util.UUID
 
@@ -508,7 +508,7 @@ private fun signedShare(change: Double): String = if (change > 0) "+${writtenSha
 @Composable
 @ReadOnlyComposable
 private fun inWords(names: List<String>): String {
-    val kept = names.map { it.replace(' ', NoBreakSpace) }
+    val kept = names.map { it.unbroken() }
     val more = kept.size - Named
     val listed = if (more > 0) kept.take(Named) else kept.dropLast(1)
     val list = listed.reduceOrNull { all, name -> stringResource(R.string.buckets_list_more, all, name) }

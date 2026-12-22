@@ -1,16 +1,6 @@
 package com.nivy.budgets.insights
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import app.cash.paparazzi.DeviceConfig
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -29,8 +19,10 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.split.MonthSplitUseCase
+import com.nivy.ui.testing.PanelsFrame
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.split.MonthSplit
@@ -127,21 +119,13 @@ class BudgetsScreenPanelsPaparazziTest(
 
     // [drawn] under each other, 16 dp apart, as they read [on] a day, in a frame [height] pixels tall.
     private fun panels(drawn: List<@Composable () -> Unit>, height: Int, on: FixedTimeProvider = SampleToday) {
-        paparazzi.unsafeUpdateConfig(deviceConfig = Phone.copy(screenHeight = height))
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(height = height))
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
                 timeProvider = on,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    drawn.forEach { panel -> panel() }
-                }
+                PanelsFrame(drawn)
             }
         }
     }
@@ -159,15 +143,6 @@ class BudgetsScreenPanelsPaparazziTest(
         // left out of the statistics.
         val TenYears = sampleRange(LocalDate.of(2017, 1, 1), LocalDate.of(2026, 11, 30))
             .copy(leftOut = LeftOut(income = 10_000.0, invested = 500.0))
-
-        // A Pixel 6 Pro's screen, 411 dp wide, at 2 pixels a dp.
-        val Phone = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 822,
-            screenHeight = 1_782,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        )
 
         // 1,576.5 dp: the three panels, 16 dp under the frame's top and 16 dp over the navigation bar.
         const val Panels = 3_153

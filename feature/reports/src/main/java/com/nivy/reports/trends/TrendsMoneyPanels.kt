@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
@@ -35,11 +34,13 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.RateLine
 import com.nivy.wallet.ui.component.SavedBars
 import com.nivy.wallet.ui.component.approxAmount
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.unbroken
 import java.text.DecimalFormat
-import java.time.YearMonth
 
 // ---- Net worth
 
@@ -129,23 +130,23 @@ internal fun NetWorthPanel(
                         R.string.trends_likely_milestone,
                         approxAmount(milestone.amount),
                         currency,
-                        yearMonthName(milestone.likely),
+                        monthYear(milestone.likely),
                     )
                 )
                 val late = milestone.late
                 val range = when {
-                    late == null -> stringResource(R.string.trends_likely_or_later, yearMonthName(milestone.early))
+                    late == null -> stringResource(R.string.trends_likely_or_later, monthYear(milestone.early))
                     late == milestone.early -> null
                     // The months kept whole with their years: a narrow phone wraps the range after
                     // "between", never before a year.
                     else -> stringResource(
                         R.string.trends_likely_between,
                         if (milestone.early.year == late.year) {
-                            Month.fromMonthValue(milestone.early.monthValue).displayName()
+                            monthName(milestone.early)
                         } else {
-                            yearMonthName(milestone.early).replace(' ', NoBreak)
+                            monthYear(milestone.early).unbroken()
                         },
-                        yearMonthName(late).replace(' ', NoBreak),
+                        monthYear(late).unbroken(),
                     )
                 }
                 range?.let {
@@ -174,11 +175,6 @@ internal fun ForecastKey() {
 internal fun AdjustedKey() {
     LegendDot(color = AdjustedColor, label = stringResource(R.string.trends_adjusted), mark = LegendMark.Line)
 }
-
-@Composable
-@ReadOnlyComposable
-private fun yearMonthName(month: YearMonth): String =
-    stringResource(R.string.trends_month_year, Month.fromMonthValue(month.monthValue).displayName(), month.year)
 
 /**
  * What each account held month by month and, with something [owed], what accounts owed under it

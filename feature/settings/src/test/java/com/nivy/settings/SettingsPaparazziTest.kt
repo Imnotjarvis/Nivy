@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
-import com.android.resources.Density
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.AppLockDelay
@@ -19,6 +18,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
@@ -43,18 +43,18 @@ class SettingsPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot the top of settings`() = settings(Phone, lockApp = false)
+    fun `snapshot the top of settings`() = settings(phoneAt2x(), lockApp = false)
 
     @Test
-    fun `snapshot the whole of settings`() = settings(Phone.copy(screenHeight = WholePage), lockApp = true)
+    fun `snapshot the whole of settings`() = settings(phoneAt2x(height = WholePage), lockApp = true)
 
     @Test
-    fun `snapshot the top of settings on a narrow phone`() = settings(Phone.copy(screenWidth = Narrow), lockApp = false)
+    fun `snapshot the top of settings on a narrow phone`() = settings(phoneAt2x(width = Narrow), lockApp = false)
 
     // Between Privacy and Notifications, as on the page, a key added: said to be there, never shown.
     @Test
     fun `snapshot the Insights section, a key added`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = Phone)
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x())
         val dark = theme == PaparazziTheme.Dark
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
@@ -107,15 +107,6 @@ class SettingsPaparazziTest(
     }
 
     private companion object {
-        // A Pixel 6 Pro's screen, 411 by 891 dp, at 2 pixels a dp.
-        val Phone = DeviceConfig.PIXEL_6_PRO.copy(
-            screenWidth = 822,
-            screenHeight = 1_782,
-            xdpi = 320,
-            ydpi = 320,
-            density = Density.XHIGH,
-        )
-
         // 3,000 dp: taller than the whole page.
         const val WholePage = 6_000
 

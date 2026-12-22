@@ -39,7 +39,11 @@ import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.dashedLine
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.utils.unbroken
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -194,8 +198,7 @@ internal fun withoutRow(with: Double, without: Double, last: YearMonth, currency
         // narrow phone it wraps before "by", not inside the date.
         name = stringResource(
             R.string.simulator_without_it_by,
-            stringResource(R.string.trends_month_year, monthName(last).take(ShortMonth), last.year)
-                .replace(' ', NoBreak),
+            stringResource(R.string.trends_month_year, monthName(last).take(ShortMonth), last.year).unbroken(),
         ),
         figure = "${approxAmount(without)} $currency",
         note = stringResource(
@@ -242,13 +245,7 @@ internal fun SavingsChart(
         val plot = size.height - LowestLabelRoom.toPx()
         fun y(value: Double) = plot - ((value - min) / (max - min)).toFloat() * plot
         guide?.let { (index, label) ->
-            drawLine(
-                Gray,
-                Offset(x(index), 0f),
-                Offset(x(index), size.height),
-                1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
-            )
+            dashedLine(Gray, Offset(x(index), 0f), Offset(x(index), size.height))
             val text = measurer.measure(label, guideStyle)
             val left = x(index) + 6.dp.toPx()
             // Beside the line, or before it when it doesn't fit after.
@@ -295,5 +292,4 @@ internal fun SavingsChart(
 
 private const val ChartPadding = 0.1
 private const val ShortMonth = 3
-private const val NoBreak = '\u00A0'
 private val LowestLabelRoom = 20.dp

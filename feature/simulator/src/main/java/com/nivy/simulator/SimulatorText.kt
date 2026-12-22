@@ -5,22 +5,13 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.ui.R
-import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.ui.component.evenly
+import com.nivy.wallet.ui.component.monthName
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.unbroken
 import java.time.YearMonth
 import kotlin.math.roundToInt
-
-/** [month]'s name: "March". */
-@Composable
-@ReadOnlyComposable
-internal fun monthName(month: YearMonth): String = Month.fromMonthValue(month.monthValue).displayName()
-
-/** [month]'s name and year: "March 2027". */
-@Composable
-@ReadOnlyComposable
-internal fun monthYear(month: YearMonth): String =
-    stringResource(R.string.trends_month_year, monthName(month), month.year)
 
 /**
  * The labels under a chart of [months], a slot each: short names for a year, initials for two,
@@ -73,7 +64,7 @@ internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Doubl
         val amount = if (until == null) {
             stringResource(R.string.simulator_amount_every, value, every)
         } else {
-            stringResource(R.string.simulator_amount_every_to, value, every, boundMonthYear(until))
+            stringResource(R.string.simulator_amount_every_to, value, every, monthYear(until).unbroken())
         }
         "$amount\n${stringResource(R.string.simulator_note_from, monthYear(kind.from))}"
     }
@@ -81,13 +72,13 @@ internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Doubl
         val each = stringResource(
             R.string.simulator_a_month_to,
             formatAmount(monthly ?: 0.0, currency),
-            boundMonthYear(kind.start.plusMonths(kind.payments.value.toLong())),
+            monthYear(kind.start.plusMonths(kind.payments.value.toLong())).unbroken(),
         )
         val start = if (kind.downPayment.value > 0) {
             stringResource(
                 R.string.simulator_down_in,
                 formatAmount(kind.downPayment.value, currency),
-                boundMonthYear(kind.start),
+                monthYear(kind.start).unbroken(),
             )
         } else {
             stringResource(R.string.simulator_note_from, monthYear(kind.start.plusMonths(1)))
@@ -96,11 +87,6 @@ internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Doubl
     }
 }
 
-// [month]'s name and year, kept on one line: "March 2027".
-@Composable
-@ReadOnlyComposable
-private fun boundMonthYear(month: YearMonth): String = monthYear(month).replace(' ', NoBreak)
-
 private fun signedIf(income: Boolean, amount: String): String = if (income) "+$amount" else amount
 
 private const val ShortNamesUpTo = 12
@@ -108,5 +94,4 @@ private const val InitialsUpTo = 24
 private const val ShortName = 3
 private const val Half = 0.5f
 private const val Hundred = 100
-private const val NoBreak = '\u00A0'
 internal const val MonthsPerYear = 12
