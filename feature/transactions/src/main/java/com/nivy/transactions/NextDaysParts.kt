@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
@@ -43,8 +44,8 @@ import kotlin.math.roundToInt
  * The days [ahead] as a strip of cells, today first: red where the balance closes below zero, else a
  * neutral tone apart from the panel's, and a dot under each day something counts on, red under a
  * red day. Today's cell is outlined, or the [held] one. With [onHold], a finger on the strip, and
- * moving along it, tells it the day under it; one moving up or down scrolls the page. Without, the
- * strip stands still.
+ * moving along it, a tick a day, tells it the day under it; one moving up or down scrolls the page.
+ * Without, the strip stands still.
  */
 @Composable
 internal fun DayStrip(ahead: DaysAhead, held: Int? = null, onHold: ((Int?) -> Unit)? = null) {
@@ -54,6 +55,7 @@ internal fun DayStrip(ahead: DaysAhead, held: Int? = null, onHold: ((Int?) -> Un
     val dot = Gray
     val radius = AppCornerRadius.value
     val hold by rememberUpdatedState(onHold)
+    val haptics = LocalHapticFeedback.current
     Layout(
         modifier = Modifier
             .fillMaxWidth()
@@ -93,7 +95,7 @@ internal fun DayStrip(ahead: DaysAhead, held: Int? = null, onHold: ((Int?) -> Un
             }
             // Where a finger holds a day: the strip and its reach past each end ([stripReach]).
             if (onHold != null) {
-                Box(Modifier.holdPoints(NextDaysCount + 2, 1..NextDaysCount) { hold?.invoke(it?.minus(1)) })
+                Box(Modifier.holdPoints(NextDaysCount + 2, 1..NextDaysCount, haptics) { hold?.invoke(it?.minus(1)) })
             }
         },
     ) { measurables, constraints ->

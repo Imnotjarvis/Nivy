@@ -30,11 +30,13 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.NivyNavGraph
+import com.nivy.base.SaveHaptics
 import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.base.screenCornerRadiusDp
+import com.nivy.design.system.haptics.SaveClicks
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.domain.RootScreen
 import com.nivy.wallet.utils.activityForResultLauncher
@@ -98,6 +100,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
     @Inject
     lateinit var appPreferences: AppPreferences
 
+    @Inject
+    lateinit var saveHaptics: SaveHaptics
+
     private lateinit var createFileLauncher: ActivityResultLauncher<String>
     private lateinit var openFileLauncher: ActivityResultLauncher<Unit>
     private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
@@ -125,6 +130,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
             LaunchedEffect(navigation.currentScreen) {
                 if (navigation.currentScreen == MainScreen) askForNotificationPermission()
             }
+            SaveClicks(saveHaptics)
 
             val appLockOn by viewModel.appLockOn.collectAsState()
             LaunchedEffect(appLockOn) {

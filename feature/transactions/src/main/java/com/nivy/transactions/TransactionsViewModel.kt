@@ -450,7 +450,7 @@ class TransactionsViewModel @Inject constructor(
 
     private fun saveValue(screen: TransactionsScreen, value: AccountValue) {
         viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { accountValueRepository.save(value) }) {
+            if (userWrites.save(R.string.msg_change_not_saved) { accountValueRepository.save(value) }) {
                 start(screen = screen, timePeriod = period.value, reset = false)
             }
         }
@@ -466,7 +466,7 @@ class TransactionsViewModel @Inject constructor(
 
     private fun payOrGet(screen: TransactionsScreen, transaction: Transaction) {
         viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) {
+            if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) {
                 start(screen = screen, reset = false)
             }
         }

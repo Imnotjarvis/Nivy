@@ -8,8 +8,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.haptics.pointPassed
 import kotlin.math.roundToInt
 
 // Drag to read: a finger on a line chart holds a point, which the chart marks and its panel reads.
@@ -26,25 +29,33 @@ fun heldPoint(x: Float, width: Float, points: Int, allowed: IntRange): Int {
 /**
  * Holds one of [points] while a finger is down, from the press and as it moves sideways, telling
  * [onHold] which, and null once let go. Sideways moves are taken, so nothing behind the chart reads
- * them as a swipe; one up or down goes to the page, to scroll it, and lets go.
+ * them as a swipe; one up or down goes to the page, to scroll it, and lets go. The phone ticks
+ * through [haptics] at each point it moves to, not at the press; where points are too close to tell
+ * apart, only when the [mark] they're at is another.
  */
-fun Modifier.holdPoints(points: Int, allowed: IntRange, onHold: (Int?) -> Unit): Modifier =
-    pointerInput(points, allowed) {
-        fun hold(x: Float) = onHold(heldPoint(x, size.width.toFloat(), points, allowed))
+fun Modifier.holdPoints(
+    points: Int,
+    allowed: IntRange,
+    haptics: HapticFeedback,
+    mark: (Int) -> Int = { it },
+    onHold: (Int?) -> Unit,
+): Modifier =
+    pointerInput(points, allowed, haptics) {
+        fun pointAt(x: Float) = heldPoint(x, size.width.toFloat(), points, allowed)
         awaitEachGesture {
             val down = awaitFirstDown()
-            hold(down.position.x)
-            // Null once lifted, or once the page has taken the move as a scroll.
-            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+            var held = pointAt(down.position.x)
+            onHold(held)
+            fun move(change: PointerInputChange) {
                 change.consume()
-                hold(change.position.x)
+                val point = pointAt(change.position.x)
+                if (mark(point) != mark(held)) haptics.pointPassed()
+                held = point
+                onHold(point)
             }
-            if (drag != null) {
-                horizontalDrag(drag.id) { change ->
-                    change.consume()
-                    hold(change.position.x)
-                }
-            }
+            // Null once lifted, or once the page has taken the move as a scroll.
+            val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> move(change) }
+            if (drag != null) horizontalDrag(drag.id, ::move)
             onHold(null)
         }
     }

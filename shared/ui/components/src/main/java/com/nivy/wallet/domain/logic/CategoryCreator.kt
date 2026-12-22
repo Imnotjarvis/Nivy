@@ -28,7 +28,7 @@ class CategoryCreator @Inject constructor(
         if (name.isBlank()) return
 
         // The dialog has closed: without the message, the category would seem saved.
-        userWrites.run(R.string.msg_category_not_saved) {
+        userWrites.save(R.string.msg_category_not_saved) {
             val newCategory = ioThread {
                 val newCategory: Category? = either {
                     Category(
@@ -57,7 +57,7 @@ class CategoryCreator @Inject constructor(
         if (updatedCategory.name.value.isBlank()) return
 
         // The dialog has closed: without the message, the category would seem saved.
-        userWrites.run(R.string.msg_category_not_saved) {
+        userWrites.save(R.string.msg_category_not_saved) {
             ioThread {
                 categoryRepository.save(updatedCategory)
             }

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.SaveHaptics
 import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
@@ -79,6 +80,7 @@ class EditTransactionViewModel @Inject constructor(
     private val transactionDateTimePicker: TransactionDateTimePicker,
     private val creditCardRepository: CreditCardRepository,
     private val userWrites: UserWrites,
+    private val saveHaptics: SaveHaptics,
     private val dispatchers: DispatchersProvider,
 ) : ComposeViewModel<EditTransactionViewState, EditTransactionViewEvent>() {
 
@@ -431,7 +433,10 @@ class EditTransactionViewModel @Inject constructor(
     private fun onPayPlannedPayment() {
         viewModelScope.launch {
             var paid: TransactionDraft? = null
-            userWrites.run(R.string.msg_change_not_saved) { paid = transactionSaving.pay(loadedTransaction()) }
+            val written = userWrites.run(R.string.msg_change_not_saved) {
+                paid = transactionSaving.pay(loadedTransaction())
+            }
+            if (!written) saveHaptics.ended(saved = false)
             // Nothing to pay, or it couldn't be: the screen stays as it is.
             val paidTransaction = paid ?: return@launch
             loadedTransaction = paidTransaction
@@ -439,9 +444,7 @@ class EditTransactionViewModel @Inject constructor(
             dueDate = paidTransaction.dueDate
             dateTime = paidTransaction.dateTime
 
-            saveIfEditMode(
-                closeScreen = true
-            )
+            saveIfEditMode(closeScreen = true, byButton = true)
         }
     }
 
@@ -461,6 +464,7 @@ class EditTransactionViewModel @Inject constructor(
                 transactionSaving.saveCopy(loadedTransaction(), id) { tags.linkTo(id) }
             }
 
+            saveHaptics.ended(saved)
             if (saved) closeScreen()
         }
     }
@@ -511,11 +515,14 @@ class EditTransactionViewModel @Inject constructor(
     // The Save button. On a planned payment it stays open, and its changes count as saved: the
     // button is Pay again, unless what's entered can't be saved.
     private fun onSave(closeScreen: Boolean) {
-        if (save(closeScreen) && !closeScreen) hasChanges = false
+        if (save(closeScreen, byButton = true) && !closeScreen) hasChanges = false
     }
 
-    /** False when what's entered can't be saved; why is shown, unless it's the missing amount. */
-    private fun save(closeScreen: Boolean = true): Boolean {
+    /**
+     * False when what's entered can't be saved; why is shown, unless it's the missing amount. The
+     * phone clicks for a save [byButton] only, not for those the editor makes as things change.
+     */
+    private fun save(closeScreen: Boolean, byButton: Boolean): Boolean {
         val valid = transactionSaving.validTransaction(
             scope = viewModelScope,
             transactionType = transactionType,
@@ -524,12 +531,13 @@ class EditTransactionViewModel @Inject constructor(
             amount = amount,
             customExchangeRateState = rateCard.state,
         )
+        if (!valid && byButton) saveHaptics.ended(saved = false)
         // A double tap would save twice and go back twice.
         if (valid && !(closeScreen && closingSave?.isActive == true)) {
             val job = viewModelScope.launch {
                 // Edit mode saves on every change: one save at a time, in order, so a slow one
                 // can't land after a newer one and undo it.
-                saveMutex.withLock { saveInternal(closeScreen = closeScreen) }
+                saveMutex.withLock { saveInternal(closeScreen, byButton) }
             }
             if (closeScreen) closingSave = job
         }
@@ -539,7 +547,7 @@ class EditTransactionViewModel @Inject constructor(
     private var closingSave: Job? = null
     private val saveMutex = Mutex()
 
-    private suspend fun saveInternal(closeScreen: Boolean) {
+    private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
         val saved = transactionSaving.trySaving {
             loadedTransaction = loadedTransaction().copy(
                 accountId = account?.id?.value ?: error("no accountId"),
@@ -566,6 +574,7 @@ class EditTransactionViewModel @Inject constructor(
             transactionSaving.save(draft, linkTags = { tags.onSaved(draft.id) }) { backgroundProcessingStarted = it }
         }
 
+        if (byButton) saveHaptics.ended(saved)
         if (saved && closeScreen) {
             closeScreen()
         }
@@ -622,11 +631,11 @@ class EditTransactionViewModel @Inject constructor(
         }
     }
 
-    private fun saveIfEditMode(closeScreen: Boolean = false) {
+    private fun saveIfEditMode(closeScreen: Boolean = false, byButton: Boolean = false) {
         if (editMode) {
             hasChanges = true
 
-            save(closeScreen)
+            save(closeScreen, byButton)
         }
     }
 }

@@ -131,7 +131,7 @@ class EditPlannedViewModel @Inject constructor(
 
     override fun onEvent(event: EditPlannedScreenEvent) {
         when (event) {
-            is EditPlannedScreenEvent.OnSave -> save()
+            is EditPlannedScreenEvent.OnSave -> save(closeScreen = true)
             is EditPlannedScreenEvent.OnDelete -> delete()
             is EditPlannedScreenEvent.OnSetTransactionType ->
                 updateTransactionType(event.newTransactionType)
@@ -307,18 +307,19 @@ class EditPlannedViewModel @Inject constructor(
 
     private fun saveIfEditMode() {
         if (editMode) {
-            save(false)
+            save(closeScreen = false)
         }
     }
 
-    private fun save(closeScreen: Boolean = true) {
+    // The button saves and closes; edit mode saves at each change, and stays open.
+    private fun save(closeScreen: Boolean) {
         val rule = rule() ?: return
 
         viewModelScope.launch {
             // Edit mode saves on every keystroke. Generating deletes the unpaid payments and adds
             // them again, so overlapping runs would leave duplicates: one run at a time, in order.
             val saved = saveMutex.withLock {
-                userWrites.run(R.string.msg_change_not_saved) {
+                userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
                     // The rule as it was, so that the payments already skipped stay so.
                     val previous = plannedPaymentRuleRepository.findById(rule.id)
                     plannedPaymentRuleRepository.save(rule)

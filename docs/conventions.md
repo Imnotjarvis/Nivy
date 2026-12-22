@@ -277,6 +277,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   page's sits alone at its foot, at the end, over the page as it fades out (`MainActionBar`). Where
   it sits at the foot with a back or × button, on a sheet or the transaction editor's bar, the two
   stand apart, with no line drawn through them.
+- **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
+  (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
+  the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a
+  stop, or a row being moved passes another or is let go; a firm click, it's picked up. The softest
+  tick: another day, month or amount along a chart or a wheel, where something is seen to change,
+  not where the finger is put down. The rest is silent: taps, typing, scrolling, switching tabs,
+  closing, deleting, and whatever the app saves by itself. They're the phone's own touch feedback
+  (`LocalHapticFeedback`), which its setting turns off, never its vibrator. A save's comes from
+  `UserWrites.save`, or from `SaveHaptics` where it isn't one write, and the app's activity plays
+  it (`SaveClicks`), as the page that saved may be gone by then.
 - **Fades:** what scrolls under a bar fades into the color it's on: a page's into the page's
   (`background`), a sheet's into the sheet's (`surface`). In dark the two differ, and a page fading
   into the sheets' color has a lighter band there. A list ends clear of its fade, so once there's
@@ -569,8 +579,10 @@ package: the entry point and layout, its sections, its dialogs, and its previews
   be thrown. Where any failure has to end the same way (a result, a message), keep the catch-all
   with the reason beside it, and rethrow `CancellationException` in coroutines.
 - A failure of something the user did (a save, an import, a download) is shown, not only
-  logged. A view model writes what the person asked for through `UserWrites.run(message) { }`:
-  when the database refuses, it shows the message, and the screen stays as it was.
+  logged. A view model writes what the person asked for through `UserWrites.save(message) { }`
+  where a button adds, saves or pays, as the phone clicks for it, and through
+  `UserWrites.run(message) { }` for the rest: when the database refuses, they show the message, and
+  the screen stays as it was. `UserWrites.refuse(message)` says why a save isn't tried.
 
 ## Checks
 
@@ -578,8 +590,9 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
-  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them, and
-  `PageTapTest` taps a page and its sheets by what they read.
+  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them,
+  `PageTapTest` taps a page and its sheets by what they read, and `FingerTest` moves a finger over
+  a page, for what the phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

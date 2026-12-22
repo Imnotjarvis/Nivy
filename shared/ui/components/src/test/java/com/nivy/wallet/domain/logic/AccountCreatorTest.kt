@@ -2,6 +2,7 @@ package com.nivy.wallet.domain.logic
 
 import android.database.sqlite.SQLiteException
 import androidx.compose.ui.graphics.Color
+import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account
@@ -20,6 +21,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -29,14 +31,35 @@ import java.util.UUID
 class AccountCreatorTest {
 
     private val toaster = mockk<Toaster>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
+    private val accountRepository = mockk<AccountRepository> {
+        coEvery { findMaxOrderNum() } returns 0.0
+        coEvery { save(any()) } throws SQLiteException("disk I/O error")
+    }
     private val creator = AccountCreator(
         adjustAccountBalanceUseCase = mockk(relaxed = true),
-        accountRepository = mockk<AccountRepository> {
-            coEvery { findMaxOrderNum() } returns 0.0
-            coEvery { save(any()) } throws SQLiteException("disk I/O error")
-        },
+        accountRepository = accountRepository,
         creditCardRepository = mockk(relaxed = true),
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, saveHaptics),
+    )
+
+    private val bankData = CreateAccountData(
+        name = "Bank",
+        currency = "EUR",
+        color = Color.Blue,
+        icon = null,
+        balance = 0.0,
+    )
+    private val bank = Account(
+        id = AccountId(UUID.randomUUID()),
+        name = NotBlankTrimmedString.unsafe("Bank"),
+        asset = AssetCode.unsafe("EUR"),
+        color = ColorInt(0),
+        icon = null,
+        includeInBalance = true,
+        type = AccountType.BANK,
+        archived = false,
+        orderNum = 0.0,
     )
 
     @Before
@@ -54,32 +77,31 @@ class AccountCreatorTest {
     fun `an account that can't be saved says so, and isn't shown as created`() = runTest {
         var shown = false
 
-        creator.createAccount(
-            CreateAccountData(name = "Bank", currency = "EUR", color = Color.Blue, icon = null, balance = 0.0)
-        ) { shown = true }
+        creator.createAccount(bankData) { shown = true }
 
         coVerify { toaster.show(R.string.msg_account_not_saved, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
     }
 
     @Test
     fun `an account edit that can't be saved says so, and isn't shown as made`() = runTest {
         var shown = false
-        val bank = Account(
-            id = AccountId(UUID.randomUUID()),
-            name = NotBlankTrimmedString.unsafe("Bank"),
-            asset = AssetCode.unsafe("EUR"),
-            color = ColorInt(0),
-            icon = null,
-            includeInBalance = true,
-            type = AccountType.BANK,
-            archived = false,
-            orderNum = 0.0,
-        )
 
         creator.editAccount(bank, newBalance = 0.0, creditCards = null) { shown = true }
 
         coVerify { toaster.show(R.string.msg_account_not_saved, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
         shown shouldBe false
+    }
+
+    @Test
+    fun `the phone clicks for an account added, and for one edited`() = runTest {
+        coEvery { accountRepository.save(any()) } returns Unit
+
+        creator.createAccount(bankData) {}
+        creator.editAccount(bank, newBalance = 0.0, creditCards = null) {}
+
+        verify(exactly = 2) { saveHaptics.ended(saved = true) }
     }
 }

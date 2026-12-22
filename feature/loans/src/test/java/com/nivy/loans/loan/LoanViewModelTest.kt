@@ -1,6 +1,8 @@
 package com.nivy.loans.loan
 
+import androidx.compose.ui.graphics.Color
 import arrow.core.Some
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.LoanRecordType
@@ -25,12 +27,16 @@ import com.nivy.data.repository.LoanRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.ui.testing.runTest
+import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -62,7 +68,10 @@ class LoanViewModelTest {
     private val loanRepository = mockk<LoanRepository> {
         coEvery { findAll() } answers { loans }
         coEvery { findRecordsByLoanId(loan.id) } returns emptyList()
+        coEvery { findMaxOrderNum() } returns 0.0
+        coEvery { saveMany(any()) } returns Unit
     }
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val viewModel = LoanViewModel(
         loanRepository = loanRepository,
@@ -82,7 +91,7 @@ class LoanViewModelTest {
         timeProvider = FixedTime,
         dateTimePicker = mockk(relaxed = true),
         dispatchers = TestDispatchersProvider,
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
     )
 
     @Before
@@ -159,6 +168,34 @@ class LoanViewModelTest {
         viewModel.runTest(events = listOf(LoanScreenEvent.OnAddLoan)) {
             loanModalData?.selectedAccount shouldBe bank
         }
+    }
+
+    @Test
+    fun `the phone clicks for a new loan, not for a new order`() {
+        // given
+        val bike = CreateLoanData(
+            name = "Bike",
+            amount = 900.0,
+            type = LoanType.BORROW,
+            color = Color.Red,
+            icon = null,
+            account = bank,
+            note = null,
+            dateTime = FixedTime.localNow(),
+        )
+
+        // when
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnReordered(emptyList()))) {}
+
+        // then
+        coVerify(exactly = 1) { loanRepository.saveMany(any()) }
+        verify { saveHaptics wasNot Called }
+
+        // when
+        viewModel.runTest(events = listOf(LoanScreenEvent.OnLoanCreate(bike))) {}
+
+        // then
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
     // A loan of [amount] from the bank, in euros, with one payment of [paidBack].

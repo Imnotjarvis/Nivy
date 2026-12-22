@@ -1,6 +1,7 @@
 package com.nivy.home
 
 import android.database.sqlite.SQLiteFullException
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.Theme
@@ -43,10 +44,12 @@ import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
@@ -70,6 +73,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase>(relaxed = true)
     private val dueTransactions = mockk<DueTransactionsUseCase>(relaxed = true)
     private val toaster = mockk<Toaster>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private val historyWithDateDividers = mockk<HistoryWithDateDividersUseCase> {
         coEvery { history(any(), any()) } returns monthsTransactions
     }
@@ -124,7 +128,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
         timeConverter = TestTimeConverter(),
         features = mockk(relaxed = true),
         syncExchangeRatesUseCase = syncExchangeRates,
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, saveHaptics),
         dispatchers = TestDispatchersProvider,
         dataObserver = DataObserver(),
         insightsSettings = mockk { every { keyAdded } returns insightsKey },
@@ -197,6 +201,19 @@ class HomeViewModelTest : ComposeViewModelTest() {
         }
 
         coVerify { toaster.show(R.string.msg_change_not_saved) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
+    }
+
+    @Test
+    fun `the phone clicks for a payment paid, not for one skipped`() {
+        viewModel.runTest(events = listOf(HomeEvent.SkipPlanned(DueRent))) {}
+
+        coVerify(exactly = 1) { dueTransactions.skip(listOf(DueRent)) }
+        verify { saveHaptics wasNot Called }
+
+        viewModel.runTest(events = listOf(HomeEvent.PayOrGetPlanned(DueRent))) {}
+
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
     @Test

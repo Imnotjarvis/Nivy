@@ -2,6 +2,7 @@ package com.nivy.transaction
 
 import android.content.Context
 import arrow.core.Some
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
@@ -92,6 +93,7 @@ abstract class EditTransactionViewModelFixture {
     protected val transactionRepo = mockk<TransactionRepository>(relaxUnitFun = true)
     protected val nav = mockk<Navigation>(relaxed = true)
     protected val toaster = mockk<Toaster>(relaxed = true)
+    protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     protected val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
     protected val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
     protected val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
@@ -178,7 +180,8 @@ abstract class EditTransactionViewModelFixture {
                 timeProvider = FixedTime,
             ),
             creditCardRepository = creditCardRepository,
-            userWrites = UserWrites(toaster),
+            userWrites = UserWrites(toaster, saveHaptics),
+            saveHaptics = saveHaptics,
             // The view model's background work runs where it's started, so a test sees it done.
             dispatchers = TestDispatchersProvider,
         )

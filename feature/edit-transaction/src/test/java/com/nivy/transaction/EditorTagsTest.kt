@@ -1,6 +1,7 @@
 package com.nivy.transaction
 
 import android.database.sqlite.SQLiteFullException
+import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
@@ -10,9 +11,11 @@ import com.nivy.domain.UserWrites
 import com.nivy.transaction.EditTransactionViewEvent.TagEvent
 import com.nivy.ui.R
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -33,11 +36,12 @@ class EditorTagsTest {
     private val work = tag("Work")
     private val transactionTags = mockk<TransactionTags>()
     private val toaster = mockk<Toaster>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private var tagsAdded = 0
 
     private fun TestScope.editorTags(stored: Boolean = true) = EditorTags(
         transactionTags = transactionTags,
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, saveHaptics),
         scope = this,
         transactionId = { transaction },
         stored = { stored },
@@ -75,6 +79,7 @@ class EditorTagsTest {
         tags.all shouldBe persistentListOf(holiday, work)
         tagsAdded shouldBe 0
         coVerify { toaster.show(R.string.msg_change_not_saved, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
     @Test
@@ -162,6 +167,49 @@ class EditorTagsTest {
 
         // then
         tags.all shouldBe persistentListOf(office)
+    }
+
+    @Test
+    fun `the phone clicks for a tag added and one renamed, not for one linked, unlinked or deleted`() = runTest {
+        // given
+        coEvery { transactionTags.associateTag(any(), any()) } returns persistentListOf(work.id)
+        coEvery { transactionTags.removeTagAssociation(any(), any()) } returns persistentListOf()
+        coEvery { transactionTags.deleteTag(any()) } returns persistentListOf(work)
+        coEvery { transactionTags.saveTag("Work") } returns persistentListOf(holiday, work)
+        coEvery { transactionTags.updateTag(any()) } returns persistentListOf(holiday, work)
+        val tags = editorTags()
+
+        // when
+        tags.onEvent(TagEvent.OnTagSelect(work))
+        tags.onEvent(TagEvent.OnTagDeSelect(work))
+        tags.onEvent(TagEvent.OnTagDelete(holiday))
+        advanceUntilIdle()
+
+        // then
+        verify { saveHaptics wasNot Called }
+
+        // when
+        tags.onEvent(TagEvent.SaveTag("Work"))
+        tags.onEvent(TagEvent.OnTagEdit(oldTag = work, newTag = work))
+        advanceUntilIdle()
+
+        // then
+        verify(exactly = 2) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a name of spaces adds no tag, and nothing clicks`() = runTest {
+        // given
+        val tags = editorTags()
+
+        // when
+        tags.onEvent(TagEvent.SaveTag("  "))
+        advanceUntilIdle()
+
+        // then
+        tagsAdded shouldBe 0
+        coVerify(exactly = 0) { transactionTags.saveTag(any()) }
+        verify { saveHaptics wasNot Called }
     }
 
     @Test

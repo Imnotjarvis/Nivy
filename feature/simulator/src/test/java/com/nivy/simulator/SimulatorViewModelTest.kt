@@ -1,5 +1,6 @@
 package com.nivy.simulator
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.model.AccountType
@@ -30,9 +31,11 @@ import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.Test
 import java.time.YearMonth
@@ -67,6 +70,8 @@ class SimulatorViewModelTest {
             coEvery { deleteItemById(any()) } answers { items.removeAll { it.id.value == uuid(firstArg()) } }
     }
 
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
+
     private val viewModel = viewModel(TestDispatchersProvider)
 
     private fun viewModel(dispatchers: DispatchersProvider) = SimulatorViewModel(
@@ -91,7 +96,7 @@ class SimulatorViewModelTest {
         exchangeUseCase = mockk(),
         appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
         timeProvider = SimulatorSample.November9,
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
         toaster = mockk(relaxed = true),
         dispatchers = dispatchers,
     )
@@ -297,6 +302,32 @@ class SimulatorViewModelTest {
             items.map { it.item.on }.distinct() shouldBe listOf(false)
             coVerify(exactly = 4) { rules.save(any()) }
             coVerify(exactly = 2) { simulatorUseCase.monthsAhead(any(), any()) }
+        }
+
+    @Test
+    fun `the phone clicks for a simulation named, an item saved and the items added as planned payments`() =
+        test(
+            SimulatorEvent.Rename,
+            SimulatorEvent.SaveName("Second car"),
+            SimulatorEvent.EditItem(loan.id),
+            SimulatorEvent.SaveItem,
+            SimulatorEvent.OpenPlan,
+            SimulatorEvent.ConfirmPlan,
+        ) {
+            verify(exactly = 3) { saveHaptics.ended(saved = true) }
+        }
+
+    @Test
+    fun `an item switched off or deleted, or a simulation deleted, is silent`() =
+        test(
+            SimulatorEvent.SwitchItem(fuel.id, on = false),
+            SimulatorEvent.EditItem(loan.id),
+            SimulatorEvent.DeleteItem,
+            SimulatorEvent.Delete,
+            SimulatorEvent.ConfirmDelete,
+        ) {
+            simulation.shouldBeNull()
+            verify { saveHaptics wasNot Called }
         }
 
     // Holds what's sent to it until let through, then runs it where it's let through.

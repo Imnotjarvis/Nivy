@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import arrow.core.raise.either
 import com.nivy.base.model.LoanType
-import com.nivy.base.Toaster
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
@@ -67,7 +66,6 @@ class LoanDetailsViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val dateTimePicker: DateTimePicker,
     private val dispatchers: DispatchersProvider,
-    private val toaster: Toaster,
     private val userWrites: UserWrites,
 ) : ComposeViewModel<LoanDetailsScreenState, LoanDetailsScreenEvent>() {
 
@@ -297,11 +295,11 @@ class LoanDetailsViewModel @Inject constructor(
             val oldAccount = this@LoanDetailsViewModel.loan.value?.account
             // When a record can't be converted to the new account's currency, the loan stays as it was.
             val saved = try {
-                userWrites.run(R.string.msg_change_not_saved) {
+                userWrites.save(R.string.msg_change_not_saved) {
                     loanTransactionsUseCase.saveLoan(loan, oldAccount, createTransaction = createLoanTransaction)
                 }
             } catch (ignored: NoLoanExchangeRate) {
-                toaster.show(R.string.msg_no_loan_exchange_rate)
+                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
                 false
             }
             if (saved) load(loanId = loan.id.value)
@@ -342,10 +340,10 @@ class LoanDetailsViewModel @Inject constructor(
                     )
                 )
             } catch (ignored: NoLoanExchangeRate) {
-                toaster.show(R.string.msg_no_loan_exchange_rate)
+                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
                 return@launch
             }
-            val saved = userWrites.run(R.string.msg_change_not_saved) {
+            val saved = userWrites.save(R.string.msg_change_not_saved) {
                 loanTransactionsUseCase.saveRecord(
                     loan = loan,
                     record = withConvertedAmount,
@@ -369,10 +367,10 @@ class LoanDetailsViewModel @Inject constructor(
                     )
                 )
             } catch (ignored: NoLoanExchangeRate) {
-                toaster.show(R.string.msg_no_loan_exchange_rate)
+                userWrites.refuse(R.string.msg_no_loan_exchange_rate)
                 return@launch
             }
-            val saved = userWrites.run(R.string.msg_change_not_saved) {
+            val saved = userWrites.save(R.string.msg_change_not_saved) {
                 loanTransactionsUseCase.saveRecord(
                     loan = loan,
                     record = record,

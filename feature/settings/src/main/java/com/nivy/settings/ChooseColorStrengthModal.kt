@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -32,6 +33,7 @@ import com.nivy.design.system.colors.asItemColor
 import com.nivy.design.system.colors.headerTintOver
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.tinted
+import com.nivy.design.system.haptics.stopPassed
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
@@ -54,6 +56,7 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
 ) {
     // The choice shown until it's set.
     var choice by remember(visible) { mutableStateOf(ColorMode.strength) }
+    val haptics = LocalHapticFeedback.current
 
     NivyModal(
         id = ModalId,
@@ -101,7 +104,11 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
             range = 0f..ColorStrength.entries.lastIndex.toFloat(),
             least = ColorStrength.entries.first().label(),
             most = ColorStrength.entries.last().label(),
-            onPosition = { choice = ColorStrength.entries[it.roundToInt()] },
+            onPosition = {
+                val stop = ColorStrength.entries[it.roundToInt()]
+                if (stop != choice) haptics.stopPassed()
+                choice = stop
+            },
             // A stop for each strength between the two ends.
             steps = ColorStrength.entries.size - 2,
         )

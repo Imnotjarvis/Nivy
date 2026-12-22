@@ -1,6 +1,7 @@
 package com.nivy.search
 
 import arrow.core.Some
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.AccountId
@@ -28,10 +29,12 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import java.time.Instant
@@ -68,6 +71,7 @@ class SearchViewModelTest : ComposeViewModelTest() {
         )
     }
     private val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private val searched = slot<List<Transaction>>()
 
     // What the screen lists for what's found, whatever it is.
@@ -91,7 +95,7 @@ class SearchViewModelTest : ComposeViewModelTest() {
             coEvery { getBaseCurrency() } returns Eur
         },
         transactionRepository = transactionRepository,
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
         features = mockk(relaxed = true),
         timeProvider = November18,
         dispatchers = TestDispatchersProvider,
@@ -146,23 +150,25 @@ class SearchViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `getting a planned income found gets it, and the search runs again`() {
+    fun `getting a planned income found gets it with a click, and the search runs again`() {
         // when
         viewModel.runTest(events = listOf(SearchEvent.Search("salary"), SearchEvent.PayOrGet(nextSalary))) {}
 
         // then
         coVerify(exactly = 1) { dueTransactionsUseCase.pay(nextSalary) }
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
         coVerify(exactly = 2) { transactionRepository.findAll() }
     }
 
     @Test
-    fun `skipping planned payments found skips them, and the search runs again`() {
+    fun `skipping planned payments found skips them in silence, and the search runs again`() {
         // when
         val skipped = listOf(nextSalary, laterSalary)
         viewModel.runTest(events = listOf(SearchEvent.Search("salary"), SearchEvent.Skip(skipped))) {}
 
         // then
         coVerify(exactly = 1) { dueTransactionsUseCase.skip(skipped) }
+        verify { saveHaptics wasNot Called }
         coVerify(exactly = 2) { transactionRepository.findAll() }
     }
 
