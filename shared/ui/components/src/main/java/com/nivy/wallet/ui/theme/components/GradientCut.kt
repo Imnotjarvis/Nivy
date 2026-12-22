@@ -31,7 +31,7 @@ fun BoxWithConstraintsScope.GradientCutBottom(
             .thenIf(zIndex != null) {
                 zIndex(zIndex!!)
             }
-            .background(Brush.verticalGradient(listOf(Transparent, MaterialTheme.colorScheme.surface)))
+            .background(Brush.verticalGradient(listOf(Transparent, MaterialTheme.colorScheme.background)))
             .align(Alignment.BottomCenter)
             .alpha(alpha = alpha)
     )

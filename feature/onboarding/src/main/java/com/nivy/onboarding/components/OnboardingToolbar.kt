@@ -36,7 +36,7 @@ internal fun OnboardingToolbar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .gradientCutBackgroundBottom(MaterialTheme.colorScheme.surface, paddingBottom = 16.dp)
+            .gradientCutBackgroundBottom(MaterialTheme.colorScheme.background, paddingBottom = 16.dp)
             .padding(top = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

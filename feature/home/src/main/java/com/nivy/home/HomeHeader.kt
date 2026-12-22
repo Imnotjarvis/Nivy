@@ -2,14 +2,11 @@ package com.nivy.home
 
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.wallet.ui.theme.components.PageHeaderHeight
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,10 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -34,9 +30,9 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
+import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
@@ -45,14 +41,14 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.component.IncomeExpensesTotals
 import com.nivy.wallet.ui.theme.components.BalanceRow
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
-import com.nivy.wallet.utils.HiddenAmount
+import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.horizontalSwipeListener
+import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import kotlin.math.absoluteValue
 
@@ -140,6 +136,7 @@ fun CashFlowInfo(
     balance: Double,
     monthlyIncome: Double,
     monthlyExpenses: Double,
+    leftADay: LeftADay?,
     hideBalance: Boolean,
     hideIncome: Boolean,
     onHiddenIncomeClick: () -> Unit,
@@ -156,6 +153,18 @@ fun CashFlowInfo(
     Column(
         modifier = modifier,
     ) {
+        // Named as Accounts names the same figure.
+        Text(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            text = stringResource(R.string.active_balance),
+            style = MaterialTheme.typography.labelMedium.copy(
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.Normal,
+            ),
+        )
+
+        Spacer(Modifier.height(4.dp))
+
         BalanceRow(
             modifier = Modifier
                 .graphicsLayer { alpha = balanceShown.value }
@@ -176,188 +185,85 @@ fun CashFlowInfo(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        IncomeExpenses(
+        val nav = navigation()
+        IncomeExpensesTotals(
             currency = currency,
-            monthlyIncome = monthlyIncome,
-            monthlyExpenses = monthlyExpenses,
+            income = monthlyIncome,
+            expenses = monthlyExpenses.absoluteValue,
             hideIncome = hideIncome,
-            onHiddenIncomeClick = onHiddenIncomeClick,
-            amountsShown = statsShown,
+            onIncomeClick = {
+                if (hideIncome) {
+                    onHiddenIncomeClick()
+                } else {
+                    nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME))
+                }
+            },
+            onExpensesClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE)) },
+            figuresModifier = Modifier.graphicsLayer { alpha = statsShown.value },
         )
 
-        val cashflow = monthlyIncome - monthlyExpenses
-        val page = MaterialTheme.colorScheme.background
-        // Hidden with the income too: with the expenses beside it, it would tell the income.
-        if (cashflow != 0.0 && !hideBalance && !hideIncome) {
-            // As far from the cards as from the line under the header: 4 here and the 16 above it.
-            Spacer(Modifier.height(20.dp))
+        // Hidden with the income too, which they'd tell: the cash flow with the expenses beside it, and
+        // what's left a day, worked out from the salary.
+        if (!hideBalance && !hideIncome) {
+            MonthLines(
+                cashflow = monthlyIncome - monthlyExpenses,
+                leftADay = leftADay,
+                currency = currency,
+                modifier = Modifier.graphicsLayer { alpha = statsShown.value },
+            )
+        }
+    }
+}
 
-            Text(
-                modifier = Modifier
-                    .graphicsLayer { alpha = statsShown.value }
-                    .padding(
-                        start = 24.dp,
-                    ),
+/** What the month comes to, a line each under its totals: its [cashflow], unless it's 0, then what's [leftADay]. */
+@Composable
+private fun MonthLines(cashflow: Double, leftADay: LeftADay?, currency: String, modifier: Modifier = Modifier) {
+    if (cashflow == 0.0 && leftADay == null) return
+    val page = MaterialTheme.colorScheme.background
+    Column(
+        // Nearer to the tiles, which they follow from, than to the list, which leaves 24 dp over it.
+        modifier = modifier.padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (cashflow != 0.0) {
+            MonthLine(
                 text = stringResource(
                     R.string.cashflow,
                     (if (cashflow > 0) "+" else ""),
                     cashflow.format(currency),
                     currency,
-                ),
-                style = MaterialTheme.typography.numberBodyLarge.copy(
-                    // A gain green, a loss red, as amounts are; readable on light pages, the text
-                    // color in minimal colors.
-                    color = if (cashflow < 0) expenseRed(page).shown() else incomeGreen(page).shown(),
-                    fontWeight = FontWeight.Bold
-                ),
+                ).amountsUnbroken(currency),
+                // A gain green, a loss red, as amounts are; readable on light pages, the text color in
+                // minimal colors.
+                color = if (cashflow < 0) expenseRed(page).shown() else incomeGreen(page).shown(),
             )
-
-            Spacer(Modifier.height(4.dp))
-        } else {
-            Spacer(Modifier.height(16.dp))
+        }
+        if (leftADay != null) {
+            MonthLine(
+                text = leftADayText(leftADay, currency),
+                // Red once nothing is left, as in Budgets.
+                color = if (leftADay.amount < 0) expenseRed(page).shown() else MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
 
 @Composable
-private fun IncomeExpenses(
-    currency: String,
-    monthlyIncome: Double,
-    monthlyExpenses: Double,
-    hideIncome: Boolean,
-    onHiddenIncomeClick: () -> Unit,
-    amountsShown: State<Float>,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(16.dp))
-
-        val nav = navigation()
-
-        HeaderCard(
-            icon = R.drawable.ic_income,
-            amountColor = incomeGreen(MaterialTheme.colorScheme.surfaceVariant),
-            label = stringResource(R.string.income),
-            currency = currency,
-            amount = monthlyIncome,
-            hidden = hideIncome,
-            testTag = "home_card_income",
-            amountShown = amountsShown,
-        ) {
-            if (hideIncome) {
-                onHiddenIncomeClick()
-            } else {
-                nav.navigateTo(
-                    PieChartStatisticScreen(
-                        type = TransactionType.INCOME,
-                    ),
-                )
-            }
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        HeaderCard(
-            icon = R.drawable.ic_expense,
-            // Money out in the text's color: red means over or below zero.
-            amountColor = MaterialTheme.colorScheme.onSurface,
-            label = stringResource(R.string.expenses),
-            currency = currency,
-            amount = monthlyExpenses.absoluteValue,
-            testTag = "home_card_expense",
-            amountShown = amountsShown,
-        ) {
-            nav.navigateTo(
-                PieChartStatisticScreen(
-                    type = TransactionType.EXPENSE,
-                ),
-            )
-        }
-
-        Spacer(Modifier.width(16.dp))
-    }
+private fun MonthLine(text: String, color: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.numberBodyLarge.copy(color = color, fontWeight = FontWeight.Bold),
+    )
 }
 
+/** What's left to spend a day, or, on the month's last day, today: "nothing" below zero. */
 @Composable
-private fun RowScope.HeaderCard(
-    @DrawableRes icon: Int,
-    amountColor: Color,
-    label: String,
-    currency: String,
-    amount: Double,
-    testTag: String,
-    amountShown: State<Float>,
-    hidden: Boolean = false,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(MaterialTheme.shapes.medium)
-            // Like the transaction cards: a plain card, the amount in green or the text's color.
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .testTag(testTag)
-            .clickable(
-                onClick = onClick,
-            ),
-    ) {
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(16.dp))
-
-            NivyIcon(
-                icon = icon,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.width(4.dp))
-
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Normal
-                ),
-            )
-        }
-
-        Spacer(Modifier.height(4.dp))
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.CenterHorizontally)
-                .graphicsLayer { alpha = amountShown.value },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.width(20.dp))
-
-            if (hidden) {
-                // Like the hidden balance: tapping shows the amount for a few seconds.
-                Text(
-                    text = HiddenAmount,
-                    style = MaterialTheme.typography.numberTitleLarge.copy(
-                        color = amountColor,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                )
-            } else {
-                AmountCurrencyB1(
-                    amount = amount,
-                    currency = currency,
-                    textColor = amountColor,
-                    shortenBigNumbers = true,
-                )
-            }
-
-            Spacer(Modifier.width(4.dp))
-        }
-
-        Spacer(Modifier.height(20.dp))
-    }
+@ReadOnlyComposable
+private fun leftADayText(left: LeftADay, currency: String): String = if (left.amount < 0) {
+    stringResource(if (left.lastDay) R.string.home_left_today_nothing else R.string.home_left_a_day_nothing)
+} else {
+    stringResource(
+        if (left.lastDay) R.string.home_left_today else R.string.home_left_a_day,
+        keptAmount(left.amount, currency),
+    )
 }

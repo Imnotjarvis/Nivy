@@ -2,10 +2,10 @@ package com.nivy.budgets
 
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
-import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit

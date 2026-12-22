@@ -43,7 +43,7 @@ class CarryOverLinesTest {
 
         words { carriedText(lines, "EUR") } shouldBe "430.00 EUR saved from\u00A0Jun\u00A0-\u00A0Oct"
         words { inAllLabel(lines) } shouldBe "In all"
-        inAllAmount(lines, "EUR") shouldBe "1,070.80 EUR"
+        inAllAmount(lines, "EUR").text shouldBe "1,070.80 EUR"
     }
 
     @Test
@@ -52,7 +52,7 @@ class CarryOverLinesTest {
 
         words { carriedText(lines, "EUR") } shouldBe "600.00 EUR over in\u00A0Oct"
         words { inAllLabel(lines) } shouldBe "Over in all"
-        inAllAmount(lines, "EUR") shouldBe "79.20 EUR"
+        inAllAmount(lines, "EUR").text shouldBe "79.20 EUR"
     }
 
     // The sample November: 520.80 left of its 740.00, 150.80 ahead of an even pace.

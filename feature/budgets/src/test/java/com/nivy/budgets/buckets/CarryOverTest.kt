@@ -2,7 +2,7 @@ package com.nivy.budgets.buckets
 
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.budgets.SampleSplit
-import com.nivy.budgets.range.Carried
+import com.nivy.domain.usecase.split.Carried
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import org.junit.Test

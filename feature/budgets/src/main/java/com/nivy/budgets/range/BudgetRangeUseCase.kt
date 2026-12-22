@@ -134,26 +134,6 @@ class BudgetRangeUseCase @Inject constructor(
     }
 
     /**
-     * What the months from [since] up to [until], [until] left out, didn't spend of their spending
-     * money, each split as [range] splits a month: their left added up, below zero once they went
-     * over by more than the others kept. Never from before the first recorded month: with what was
-     * carried, the month it was really counted from. Null without a transaction, or without a month
-     * before [until] to count.
-     */
-    suspend fun carried(
-        since: YearMonth,
-        until: YearMonth,
-        startDayOfMonth: Int,
-        accounts: List<Account>,
-        categories: List<Category>,
-        baseCurrency: String,
-    ): Carried? {
-        val from = firstMonth(startDayOfMonth)?.let { maxOf(since, it) }?.takeIf { it < until } ?: return null
-        val range = wholeMonths(from, until.minusMonths(1), startDayOfMonth, accounts, categories, baseCurrency)
-        return Carried(amount = range.months.sumOf { it.left }, first = from)
-    }
-
-    /**
      * The salary of the most recent month before [month] whose income came in: each month split as the
      * Budget tab splits it, from its own dates and transactions, so with the salary taken from each
      * month's income, what came in for it, received or planned. Read a month at a time, from the one
@@ -235,9 +215,6 @@ class BudgetRangeUseCase @Inject constructor(
 
     private fun Instant.localDate(): LocalDate = with(timeConverter) { toLocalDate() }
 }
-
-/** What the months carried over didn't spend, [amount], counted from the month [first]. */
-data class Carried(val amount: Double, val first: YearMonth)
 
 /** The salary of an earlier [month], [amount]: what a month's split is planned from until its own income comes in. */
 data class EarlierSalary(val month: YearMonth, val amount: Double)

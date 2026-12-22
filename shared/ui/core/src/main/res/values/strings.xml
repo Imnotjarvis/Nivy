@@ -106,6 +106,11 @@
     <string name="left_out_invested_amount">%1$s moved to investments left out</string>
     <string name="left_out_withdrawn_amount">%1$s taken out of investments left out</string>
     <string name="cashflow">Cashflow: %1$s%2$s %3$s</string>
+    <!-- Under Home's cash flow: what's left to spend each day still to come, or on the month's last day -->
+    <string name="home_left_a_day">Left a day: %1$s</string>
+    <string name="home_left_a_day_nothing">Left a day: nothing</string>
+    <string name="home_left_today">Left today: %1$s</string>
+    <string name="home_left_today_nothing">Left today: nothing</string>
     <string name="search_transactions">Search transactions…</string>
     <string name="search_titles_and_notes">Search titles and notes</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
@@ -758,6 +763,8 @@
     <string name="account_colors_on_transactions_description">Colors each transaction\'s account chip</string>
     <string name="total_above_accounts">Total above accounts</string>
     <string name="total_above_accounts_description">Shows your active balance and net worth</string>
+    <string name="left_a_day_on_home">Left a day on Home</string>
+    <string name="left_a_day_on_home_description">Shows what\'s left to spend each day this month</string>
     <string name="search_on_categories">Search on Categories</string>
     <string name="search_on_categories_description">Shows a search field at the top of Categories</string>
     <string name="phone_keypad">Phone keypad</string>

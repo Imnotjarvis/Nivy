@@ -28,6 +28,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.base.model.TransactionType
@@ -46,7 +47,10 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.formatGainPercent
 import com.nivy.wallet.utils.unbroken
 
@@ -119,6 +123,51 @@ fun IncomeExpensesCards(
                 onAddTransaction(TransactionType.EXPENSE)
             }
         }
+    }
+}
+
+/**
+ * Home's income and expense tiles: as [IncomeExpensesCards]', each with its total alone, shortened
+ * from 100k on. While the income is hidden, [hideIncome], asterisks stand in for it.
+ * @param figuresModifier draws the two totals, apart from their tiles and labels.
+ */
+// The figures' modifier goes to both tiles' figures, which change together.
+@Suppress("ModifierReused", "ComposeModifierReused")
+@Composable
+fun IncomeExpensesTotals(
+    currency: String,
+    income: Double,
+    expenses: Double,
+    hideIncome: Boolean,
+    onIncomeClick: () -> Unit,
+    onExpensesClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    figuresModifier: Modifier = Modifier,
+) {
+    val tileColor = MaterialTheme.colorScheme.surfaceVariant
+    TilesRow(modifier) {
+        val shownIncome = if (hideIncome) HiddenAmount else formatAmount(income, currency, shorten = true)
+        Tile(
+            glyph = R.drawable.ic_income,
+            label = stringResource(R.string.income),
+            figure = figureAndCode(shownIncome, currency),
+            figureColor = incomeGreen(tileColor),
+            tileColor = tileColor,
+            figuresModifier = figuresModifier,
+            figureEnd = 4.dp,
+            onClick = onIncomeClick,
+        )
+        Tile(
+            glyph = R.drawable.ic_expense,
+            label = stringResource(R.string.expenses),
+            figure = figureAndCode(formatAmount(expenses, currency, shorten = true), currency),
+            // Money out, in the tile's text color.
+            figureColor = readableOn(tileColor),
+            tileColor = tileColor,
+            figuresModifier = figuresModifier,
+            figureEnd = 4.dp,
+            onClick = onExpensesClick,
+        )
     }
 }
 
@@ -240,10 +289,8 @@ fun TotalsTiles(
                 figure = figureAndCode(tile.total.format(tile.currency), tile.currency),
                 figureColor = readableOn(tileColor),
                 detail = greyText(tile.count.unbroken(), grey),
-                addButtonText = null,
                 tileColor = tileColor,
                 onClick = null,
-                onAddClick = {},
             )
         }
     }
@@ -295,13 +342,6 @@ private val TilesGap = 12.dp
 private fun countText(count: Int): String =
     "$count ${pluralStringResource(R.plurals.transactions, count)}".unbroken()
 
-// A figure with its code after it, the number bold and the code not, as a tile's amount is drawn:
-// where the two don't fit on a line, the code goes on the next, the figure never smaller.
-private fun figureAndCode(number: String, code: String): AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(number) }
-    append(" $code")
-}
-
 private fun greyText(text: String, grey: Color): AnnotatedString = buildAnnotatedString {
     withStyle(SpanStyle(color = grey)) { append(text) }
 }
@@ -316,10 +356,11 @@ private fun figureThenWords(figure: String, figureColor: Color, words: String, g
 
 /**
  * A tile: its [glyph], when there's one, and its [label] in grey; its [figure] in [figureColor]; its
- * [detail], a count or a second figure; and, with [addButtonText], the button that adds to it, in
- * the accent as every main action is, 8 dp in from the tile's sides and bottom. The text's colors
- * are worked out on [tileColor].
+ * [detail], a count or a second figure, when it has one; and, with [addButtonText], the button that
+ * adds to it, in the accent as every main action is, 8 dp in from the tile's sides and bottom. The
+ * text's colors are worked out on [tileColor].
  * @param figuresModifier draws the figure and the detail, apart from the tile: named for them.
+ * @param figureEnd how near the tile's end the figure comes before its code goes on the next line.
  * @param onClick what a tap on the tile does; with none, the tile isn't tappable.
  */
 @Composable
@@ -328,13 +369,14 @@ private fun Tile(
     label: String,
     figure: AnnotatedString,
     figureColor: Color,
-    detail: AnnotatedString,
-    addButtonText: String?,
     tileColor: Color,
     figuresModifier: Modifier = Modifier,
+    figureEnd: Dp = 16.dp,
+    detail: AnnotatedString? = null,
+    addButtonText: String? = null,
     @DrawableRes glyph: Int? = null,
     onClick: (() -> Unit)? = {},
-    onAddClick: () -> Unit,
+    onAddClick: () -> Unit = {},
 ) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     // As big as the row of tiles makes it.
@@ -359,20 +401,24 @@ private fun Tile(
             )
         }
 
-        Column(figuresModifier.padding(horizontal = 16.dp)) {
+        Column(figuresModifier.padding(start = 16.dp)) {
             Spacer(Modifier.height(4.dp))
             Text(
+                modifier = Modifier.padding(end = figureEnd),
                 text = figure,
                 style = MaterialTheme.typography.numberTitleLarge.copy(
                     color = figureColor,
                     fontWeight = FontWeight.Normal,
                 ),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal),
-            )
+            if (detail != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    modifier = Modifier.padding(end = 16.dp),
+                    text = detail,
+                    style = MaterialTheme.typography.labelMedium.copy(color = grey, fontWeight = FontWeight.Normal),
+                )
+            }
         }
 
         if (addButtonText != null) {

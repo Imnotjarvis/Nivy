@@ -22,6 +22,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineLarge
 import com.nivy.wallet.ui.theme.components.BalanceRowMini
 import com.nivy.wallet.ui.theme.components.PageHeader
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.shortenAmount
 
 /**
@@ -90,10 +91,9 @@ private fun FittingBalanceMini(
         } else {
             subcompose("short") {
                 Text(
-                    text = "${shortenAmount(amount)} $currency",
+                    text = figureAndCode(shortenAmount(amount), currency),
                     style = MaterialTheme.typography.numberHeadlineLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold,
                     ),
                     maxLines = 1,
                     autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 22.sp),

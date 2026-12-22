@@ -1,6 +1,7 @@
 package com.nivy.home
 
 import androidx.compose.runtime.Immutable
+import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
@@ -25,6 +26,10 @@ data class HomeState(
     val historyLoaded: Boolean = false,
     val stats: IncomeExpensePair,
     val statsLoaded: Boolean = false,
+    // What's left to spend a day, on the running month alone, with a salary to split in Budgets, and
+    // whether Settings has it shown under the month's cash flow.
+    val leftADay: LeftADay? = null,
+    val showsLeftADay: Boolean = true,
 
     val balance: BigDecimal,
     val balanceLoaded: Boolean = false,

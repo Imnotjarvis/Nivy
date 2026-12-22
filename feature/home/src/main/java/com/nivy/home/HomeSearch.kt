@@ -168,7 +168,7 @@ private fun SearchButton(
 }
 
 // The bar, 48 dp, with 8 dp above it, 24 dp under the header's 16, and 24 dp below it: as far
-// from the balance as the balance is from the income and expense cards.
+// from the balance's name as the balance is from the income and expense tiles.
 private val SearchSlotHeight = 80.dp
 
 // As tall as Search's field.

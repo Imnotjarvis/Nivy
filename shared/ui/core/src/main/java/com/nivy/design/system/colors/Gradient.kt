@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 // The screen background, slightly see-through, for bars that float over scrolling content.
 @Composable
 @ReadOnlyComposable
-fun pureBlur() = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f)
+fun pureBlur() = MaterialTheme.colorScheme.background.copy(alpha = 0.95f)
 
 // Fades content into the background at the top or bottom edge.
 fun Modifier.gradientCutBackgroundTop(

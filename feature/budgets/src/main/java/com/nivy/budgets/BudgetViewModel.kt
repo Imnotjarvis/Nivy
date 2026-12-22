@@ -13,7 +13,6 @@ import com.nivy.budgets.buckets.yearMonth
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
-import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.budgets.range.spentOf
 import com.nivy.data.model.Account
@@ -34,6 +33,8 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.Carried
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
@@ -69,6 +70,7 @@ class BudgetViewModel @Inject constructor(
     private val userWrites: UserWrites,
     private val monthSplitUseCase: MonthSplitUseCase,
     private val budgetRangeUseCase: BudgetRangeUseCase,
+    private val carriedOverUseCase: CarriedOverUseCase,
 ) : ComposeViewModel<BudgetScreenState, BudgetScreenEvent>() {
 
     private val baseCurrency = mutableStateOf("")
@@ -253,7 +255,7 @@ class BudgetViewModel @Inject constructor(
     ): Carried? {
         val running = month.yearMonth()?.takeIf { it == runningMonth(startDayOfMonth, timeProvider) }
         if (running == null || since == null || since >= running) return null
-        return budgetRangeUseCase.carried(
+        return carriedOverUseCase.carried(
             since = since,
             until = running,
             startDayOfMonth = startDayOfMonth,

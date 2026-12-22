@@ -7,13 +7,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.nivy.design.system.typography.numberHeadlineLarge
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.wallet.NivyComponentPreview
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatAmount
 
@@ -84,25 +84,16 @@ fun BalanceRow(
         else -> integerPartFormatted
     }
 
-    // The currency after the amount, as everywhere else in the app.
-    val balanceCurrencyText = "$balanceText $currency"
-
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = balanceCurrencyText,
+            text = figureAndCode(balanceText, currency),
             style = if (balanceFontSize == null) {
-                MaterialTheme.typography.numberHeadlineMedium.copy(
-                    color = textColor,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+                MaterialTheme.typography.numberHeadlineMedium.copy(color = textColor)
             } else {
-                MaterialTheme.typography.numberHeadlineLarge.copy(
-                    color = textColor,
-                    fontWeight = FontWeight.ExtraBold,
-                ).copy(fontSize = balanceFontSize)
+                MaterialTheme.typography.numberHeadlineLarge.copy(color = textColor, fontSize = balanceFontSize)
             }
         )
     }
