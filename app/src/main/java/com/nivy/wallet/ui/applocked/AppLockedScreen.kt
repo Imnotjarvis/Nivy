@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 
 @Composable
 internal fun BoxWithConstraintsScope.AppLockedScreen(
+    promptOpen: Boolean,
     onShowOSBiometricsModal: () -> Unit,
     onContinueWithoutAuthentication: () -> Unit
 ) {
@@ -106,13 +107,16 @@ internal fun BoxWithConstraintsScope.AppLockedScreen(
         }
         Spacer(Modifier.height(24.dp))
 
-        // To automatically launch the biometric screen on load of this composable
+        // The page asks as it opens, unless the prompt is open already: it is when Android
+        // recreated the activity under it. Asking again would close it and lose the next answer.
         LaunchedEffect(true) {
-            osAuthentication(
-                context = context,
-                onShowOSBiometricsModal = latestOnShowOSBiometricsModal,
-                onContinueWithoutAuthentication = latestOnContinueWithoutAuthentication
-            )
+            if (!promptOpen) {
+                osAuthentication(
+                    context = context,
+                    onShowOSBiometricsModal = latestOnShowOSBiometricsModal,
+                    onContinueWithoutAuthentication = latestOnContinueWithoutAuthentication
+                )
+            }
         }
     }
 }

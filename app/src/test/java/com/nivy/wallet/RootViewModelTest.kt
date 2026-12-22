@@ -2,6 +2,7 @@ package com.nivy.wallet
 
 import android.content.Context
 import android.content.Intent
+import androidx.biometric.AuthenticationResult
 import androidx.biometric.BiometricPrompt
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
@@ -203,29 +204,52 @@ class RootViewModelTest {
     fun `a successful authentication unlocks the app`() = runTest(dispatcher) {
         // given
         val viewModel = startedViewModel()
-        var authenticated = false
-        val callback = viewModel.handleBiometricAuthResult(onAuthSuccess = { authenticated = true })
 
         // when
-        callback.onAuthenticationSucceeded(mockk<BiometricPrompt.AuthenticationResult>())
+        viewModel.onUnlockResult(
+            AuthenticationResult.Success(
+                crypto = null,
+                authType = BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC,
+            )
+        )
 
         // then
         viewModel.isAppLocked() shouldBe false
-        authenticated shouldBe true
     }
 
     @Test
     fun `a failed or cancelled authentication keeps the app locked`() = runTest(dispatcher) {
         // given
         val viewModel = startedViewModel()
-        val callback = viewModel.handleBiometricAuthResult()
 
         // when
-        callback.onAuthenticationFailed()
-        callback.onAuthenticationError(BiometricPrompt.ERROR_USER_CANCELED, "Cancelled")
+        viewModel.onUnlockResult(
+            AuthenticationResult.Error(BiometricPrompt.ERROR_USER_CANCELED, "Cancelled")
+        )
 
         // then
         viewModel.isAppLocked() shouldBe true
+    }
+
+    @Test
+    fun `the unlock prompt is open until it answers`() = runTest(dispatcher) {
+        // given
+        val viewModel = startedViewModel()
+        viewModel.isUnlockPromptOpen() shouldBe false
+
+        // when
+        viewModel.onUnlockPromptOpened()
+
+        // then
+        viewModel.isUnlockPromptOpen() shouldBe true
+
+        // when
+        viewModel.onUnlockResult(
+            AuthenticationResult.Error(BiometricPrompt.ERROR_USER_CANCELED, "Cancelled")
+        )
+
+        // then
+        viewModel.isUnlockPromptOpen() shouldBe false
     }
 
     @Test

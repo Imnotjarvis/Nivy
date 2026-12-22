@@ -8,14 +8,15 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
+import androidx.biometric.AuthenticationRequest
+import androidx.biometric.AuthenticationRequest.Biometric
+import androidx.biometric.registerForAuthenticationResult
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -71,7 +72,7 @@ import kotlinx.coroutines.launch
 
 // Stays in com.ivy.wallet: launchers and pinned shortcuts store this class name; a new one would drop them on update.
 @AndroidEntryPoint
-class RootActivity : AppCompatActivity(), RootScreen {
+class RootActivity : ComponentActivity(), RootScreen {
     @Inject
     lateinit var themeState: ThemeState
 
@@ -108,6 +109,10 @@ class RootActivity : AppCompatActivity(), RootScreen {
     private var notificationPermissionAsked = false
 
     private val viewModel: RootViewModel by viewModels()
+
+    // Registered with the activity, not as the app asks to unlock: the prompt stays open while
+    // Android recreates the activity under it (a theme change), and answers the new one.
+    private val unlockPrompt = registerForAuthenticationResult { viewModel.onUnlockResult(it) }
 
     @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,10 +157,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
                         timeFormatter = timeFormatter,
                     ) {
                         AppLockedScreen(
+                            promptOpen = viewModel.isUnlockPromptOpen(),
                             onShowOSBiometricsModal = {
-                                authenticateWithOSBiometricsModal(
-                                    biometricPromptCallback = viewModel.handleBiometricAuthResult()
-                                )
+                                authenticateWithOSBiometricsModal()
                             },
                             onContinueWithoutAuthentication = {
                                 viewModel.unlockApp()
@@ -356,31 +360,18 @@ class RootActivity : AppCompatActivity(), RootScreen {
         }
     }
 
-    private fun authenticateWithOSBiometricsModal(
-        biometricPromptCallback: BiometricPrompt.AuthenticationCallback
-    ) {
-        val executor = ContextCompat.getMainExecutor(this)
-        val biometricPrompt = BiometricPrompt(
-            this,
-            executor,
-            biometricPromptCallback
+    private fun authenticateWithOSBiometricsModal() {
+        viewModel.onUnlockPromptOpened()
+        unlockPrompt.launch(
+            AuthenticationRequest.biometricRequest(
+                getString(R.string.authentication_required),
+                Biometric.Fallback.DeviceCredential,
+            ) {
+                setMinStrength(Biometric.Strength.Class2)
+                setSubtitle(getString(R.string.authentication_required_description))
+                setIsConfirmationRequired(false)
+            }
         )
-
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(
-                getString(R.string.authentication_required)
-            )
-            .setSubtitle(
-                getString(R.string.authentication_required_description)
-            )
-            .setAllowedAuthenticators(
-                BiometricManager.Authenticators.BIOMETRIC_WEAK or
-                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            )
-            .setConfirmationRequired(false)
-            .build()
-
-        biometricPrompt.authenticate(promptInfo)
     }
 
     // Screens and dialogs handle back with Compose's BackHandler, which takes precedence over this
