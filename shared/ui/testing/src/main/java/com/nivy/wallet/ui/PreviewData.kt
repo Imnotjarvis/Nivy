@@ -37,7 +37,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** An account for previews and screenshot tests. */
+/** An account for screenshot tests. */
 fun previewAccount(
     name: String,
     color: Color,
@@ -58,7 +58,7 @@ fun previewAccount(
 )
 
 /**
- * A category for previews and screenshot tests: without a [color] its saved color is 0, as
+ * A category for screenshot tests: without a [color] its saved color is 0, as
  * categories made in tests have, and without an [id] one from its [name].
  */
 fun previewCategory(
@@ -75,7 +75,7 @@ fun previewCategory(
     orderNum = orderNum,
 )
 
-/** A quick add for previews and screenshot tests, its id from its [title]. */
+/** A quick add for screenshot tests, its id from its [title]. */
 fun previewQuickAdd(
     title: String,
     type: TransactionType,
@@ -95,7 +95,7 @@ fun previewQuickAdd(
     orderNum = 0.0,
 )
 
-/** A loan for previews and screenshot tests. */
+/** A loan for screenshot tests. */
 fun previewLoan(
     name: String,
     amount: Double,
@@ -116,7 +116,7 @@ fun previewLoan(
     orderNum = 0.0,
 )
 
-/** A loan record for previews and screenshot tests. */
+/** A loan record for screenshot tests. */
 fun previewLoanRecord(
     amount: Double,
     dateTime: Instant,
@@ -135,7 +135,7 @@ fun previewLoanRecord(
 )
 
 /**
- * A planned payment rule for previews and screenshot tests, its id from its [title]; one-time
+ * A planned payment rule for screenshot tests, its id from its [title]; one-time
  * without an [interval].
  */
 fun previewPlannedPaymentRule(
@@ -166,7 +166,7 @@ fun previewPlannedPaymentRule(
 )
 
 /**
- * A transaction for previews and screenshot tests: a transfer needs a [toAccount].
+ * A transaction for screenshot tests: a transfer needs a [toAccount].
  * It's due at [time] unless [settled], and counted in the statistics unless [leftOut].
  */
 fun previewTransaction(

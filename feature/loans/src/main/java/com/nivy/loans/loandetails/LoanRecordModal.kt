@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.LoanType
@@ -33,7 +32,6 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
 import com.nivy.wallet.domain.logic.model.EditLoanRecordData
@@ -493,24 +491,3 @@ internal fun BoxWithConstraintsScope.PaymentDeleteModal(
 internal fun alsoAddText(account: Account?): String =
     account?.let { stringResource(R.string.loan_also_add_to_account, it.name.value) }
         ?: stringResource(R.string.loan_also_add_to_the_account)
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        LoanRecordModal(
-            modal = LoanRecordModalData(
-                loanRecord = null,
-                loanType = LoanType.BORROW,
-                baseCurrency = "BGN"
-            ),
-            onCreate = {},
-            onEdit = {},
-            onDelete = {},
-            dismiss = {},
-            onSetDate = {},
-            onSetTime = {},
-            dateTime = Instant.now()
-        )
-    }
-}

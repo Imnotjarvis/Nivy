@@ -30,23 +30,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.AccountBalance
-import com.nivy.wallet.ui.previewAccount
 import com.nivy.onboarding.components.OnboardingProgressSlider
 import com.nivy.onboarding.components.OnboardingToolbar
 import com.nivy.onboarding.components.Suggestions
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.GradientCutBottom
@@ -280,82 +275,5 @@ private fun AccountCard(
         }
 
         Spacer(Modifier.width(24.dp))
-    }
-}
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview_Empty() {
-    NivyPreview {
-        val baseCurrency = "BGN"
-        OnboardingAccounts(
-            baseCurrency = baseCurrency,
-            suggestions = listOf(
-                CreateAccountData(
-                    name = "Cash",
-                    currency = baseCurrency,
-                    color = Green,
-                    icon = "cash",
-                    balance = 0.0
-                ),
-                CreateAccountData(
-                    name = "Bank",
-                    currency = baseCurrency,
-                    color = Nivy,
-                    icon = "bank",
-                    balance = 0.0
-                ),
-                CreateAccountData(
-                    name = "Revolut",
-                    currency = baseCurrency,
-                    color = Color(0xFF4DCAFF),
-                    icon = "revolut",
-                    balance = 0.0
-                ),
-            ),
-            accounts = listOf()
-        )
-    }
-}
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview_Accounts() {
-    NivyPreview {
-        val baseCurrency = "BGN"
-        OnboardingAccounts(
-            baseCurrency = baseCurrency,
-            suggestions = listOf(
-                CreateAccountData(
-                    name = "Cash",
-                    currency = baseCurrency,
-                    color = Green,
-                    icon = "cash",
-                    balance = 0.0
-                ),
-                CreateAccountData(
-                    name = "Bank",
-                    currency = baseCurrency,
-                    color = Nivy,
-                    icon = "bank",
-                    balance = 0.0
-                ),
-                CreateAccountData(
-                    name = "Revolut",
-                    currency = baseCurrency,
-                    color = Color(0xFF4DCAFF),
-                    icon = "revolut",
-                    balance = 0.0
-                ),
-            ),
-            accounts = listOf(
-                AccountBalance(
-                    account = previewAccount("Cash", color = Green, icon = "cash", currency = baseCurrency),
-                    balance = 0.0
-                )
-            )
-        )
     }
 }

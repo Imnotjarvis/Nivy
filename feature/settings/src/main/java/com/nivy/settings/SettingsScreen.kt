@@ -21,7 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
@@ -34,7 +33,6 @@ import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.theme.components.PageHeader
@@ -406,17 +404,4 @@ internal fun BoxWithConstraintsScope.UI(
         description = stringResource(R.string.exporting_data_description),
         visible = progressState
     )
-}
-
-@Preview
-@Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        UI(
-            theme = Theme.AUTO,
-            lockApp = false,
-            currencyCode = "BGN",
-            onSetCurrency = {}
-        )
-    }
 }

@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.backup.CSVRow
 import com.nivy.data.backup.ImportResult
@@ -29,12 +28,10 @@ import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.formatInt
-import kotlinx.collections.immutable.persistentListOf
 
 /**
  * What an import brought: how much of the file came in, what it added to Nivy, and what stayed out
@@ -210,22 +207,4 @@ private fun RowProblem.text(): Int = when (this) {
     RowProblem.SameAccount -> R.string.import_problem_same_account
     RowProblem.NoToAmount -> R.string.import_problem_to_amount
     RowProblem.NotAdded -> R.string.import_problem_not_added
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        ImportResultUI(
-            result = ImportResult(
-                rowsFound = 356,
-                transactionsImported = 320,
-                accountsImported = 4,
-                categoriesImported = 13,
-                failedRows = persistentListOf(),
-            ),
-            launchedFromOnboarding = false,
-        ) {
-        }
-    }
 }

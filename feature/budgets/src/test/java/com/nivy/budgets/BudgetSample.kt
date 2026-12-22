@@ -32,7 +32,7 @@ import java.time.YearMonth
 import java.util.UUID
 
 /**
- * For screenshot testing: [state] on November 15, 2026, the sample's day, with months starting on
+ * [state] on November 15, 2026, the sample's day, with months starting on
  * [startDayOfMonth].
  */
 @Composable

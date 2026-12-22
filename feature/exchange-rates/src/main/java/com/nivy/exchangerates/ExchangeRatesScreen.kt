@@ -26,23 +26,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.exchangerates.data.RateUi
-import com.nivy.exchangerates.data.SavedRate
 import com.nivy.exchangerates.modal.AddRateSheet
 import com.nivy.exchangerates.modal.RateSheet
 import com.nivy.exchangerates.modal.RateSheetData
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.PageHeader
-import kotlinx.collections.immutable.persistentListOf
 
 @Composable
 fun BoxWithConstraintsScope.ExchangeRatesScreen() {
@@ -177,23 +172,3 @@ internal fun RatesState.sheetOf(currency: String) = RateSheetData(
 // Under a list's end, room for the bar at the foot of the page or of a sheet, so its last row
 // scrolls clear of it.
 internal val BarRoom = 96.dp
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        UI(
-            state = RatesState(
-                baseCurrency = "EUR",
-                query = "",
-                rates = persistentListOf(
-                    SavedRate(RateUi("EUR", "USD", 1.09), byHand = true),
-                    SavedRate(RateUi("EUR", "GBP", 0.84123775), byHand = false),
-                    SavedRate(RateUi("EUR", "JPY", 163.21470966), byHand = false),
-                ),
-                names = currencyNames(),
-            ),
-            onEvent = {}
-        )
-    }
-}

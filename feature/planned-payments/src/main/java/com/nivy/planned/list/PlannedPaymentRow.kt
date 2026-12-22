@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,24 +16,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
-import com.nivy.data.model.CategoryId
 import com.nivy.data.model.PlannedPaymentRule
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.design.system.colors.Blue
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.tinted
@@ -47,20 +37,13 @@ import com.nivy.planned.edit.scheduleShown
 import com.nivy.planned.edit.scheduleText
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.SignedAmount
 import com.nivy.wallet.ui.component.transaction.TransferAccounts
 import com.nivy.wallet.ui.component.transaction.panelPiece
-import com.nivy.wallet.ui.previewAccount
-import com.nivy.wallet.ui.previewPlannedPaymentRule
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import java.util.UUID
 
 /**
  * A planned payment as a row of its section's panel, as [piece] places it, laid out as a
@@ -280,72 +263,3 @@ private val RowSide = 16.dp
 private val RowEdge = 12.dp
 private val PanelEdge = 16.dp
 private val ChipHeight = 32.dp
-
-@Preview
-@Composable
-private fun Preview_oneTime() {
-    NivyPreview {
-        val cash = previewAccount("Cash", color = Green, currency = "BGN")
-        val food = Category(
-            name = NotBlankTrimmedString.unsafe("Food"),
-            color = ColorInt(Blue.toArgb()),
-            icon = null,
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(68.dp))
-
-            PlannedPaymentRow(
-                baseCurrency = "BGN",
-                categories = persistentListOf(food),
-                accounts = persistentListOf(cash),
-                plannedPayment = previewPlannedPaymentRule(
-                    account = cash.id,
-                    title = "Lidl pazar",
-                    category = food.id,
-                    amount = 250.75,
-                    startDate = Instant.now().plus(5, ChronoUnit.DAYS),
-                    type = TransactionType.EXPENSE,
-                ),
-                piece = PanelPiece.Alone,
-            ) {}
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_recurring() {
-    NivyPreview {
-        val account = previewAccount("Revolut", color = Blue, currency = "BGN")
-        val shisha = Category(
-            name = NotBlankTrimmedString.unsafe("Shisha"),
-            color = ColorInt(Orange.toArgb()),
-            icon = null,
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-
-        Column(Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(68.dp))
-
-            PlannedPaymentRow(
-                baseCurrency = "BGN",
-                categories = persistentListOf(shisha),
-                accounts = persistentListOf(account),
-                plannedPayment = previewPlannedPaymentRule(
-                    account = account.id,
-                    title = "Tabu",
-                    category = shisha.id,
-                    amount = 250.75,
-                    startDate = Instant.now().plus(5, ChronoUnit.DAYS),
-                    type = TransactionType.EXPENSE,
-                    interval = 1 to IntervalType.MONTH,
-                ),
-                piece = PanelPiece.Alone,
-            ) {}
-        }
-    }
-}

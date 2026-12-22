@@ -15,10 +15,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.thenIf
-import com.nivy.wallet.NivyComponentPreview
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Icon
 
@@ -162,20 +160,4 @@ private fun iconRes(context: Context, iconName: String?, size: String): IconRes?
     if (oldFormat != 0) return IconRes(oldFormat, newFormat = false)
     val newFormat = resources.getIdentifier(name, "drawable", context.packageName)
     return if (newFormat != 0) IconRes(newFormat, newFormat = true) else null
-}
-
-@Preview
-@Composable
-private fun Preview_M() {
-    NivyComponentPreview {
-        ItemIconM(iconName = "document")
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_S() {
-    NivyComponentPreview {
-        ItemIconS(iconName = "fooddrink")
-    }
 }

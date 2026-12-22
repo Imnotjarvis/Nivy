@@ -2,12 +2,10 @@ package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -29,15 +27,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.GreenDark
-import com.nivy.design.system.colors.GreenLight
-import com.nivy.design.system.colors.NivyDark
 import com.nivy.design.system.shapes.ShapeTop
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.densityScope
@@ -48,12 +41,8 @@ import com.nivy.design.utils.lerp
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.topOutline
-import com.nivy.wallet.ui.theme.modal.ModalSave
-import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.rememberSwipeListenerState
@@ -252,82 +241,5 @@ fun BoxWithConstraintsScope.EditBottomSheet(
         }
     ) {
         onAmountChanged(it)
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        val acc1 = previewAccount("Cash", color = Green)
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-        ) {
-            EditBottomSheet(
-                amountModalShown = false,
-                setAmountModalShown = {},
-                initialTransactionId = null,
-                type = TransactionType.INCOME,
-                actionButton = {
-                    ModalDone {
-                    }
-                },
-                accounts = listOf(
-                    acc1,
-                    previewAccount("DSK", color = GreenDark),
-                    previewAccount("phyre", color = GreenLight),
-                    previewAccount("Revolut", color = NivyDark),
-                ),
-                selectedAccount = acc1,
-                toAccount = null,
-                amount = 12350.0,
-                currency = "BGN",
-                onAmountChanged = {},
-                onSelectedAccountChanged = {},
-                onToAccountChanged = {},
-                onAddNewAccount = {}
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_Transfer() {
-    NivyPreview {
-        val acc1 = previewAccount("Cash", color = Green)
-        val acc2 = previewAccount("DSK", color = GreenDark)
-
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-        ) {
-            EditBottomSheet(
-                amountModalShown = false,
-                setAmountModalShown = {},
-                initialTransactionId = UUID.randomUUID(),
-                actionButton = {
-                    ModalSave {
-                    }
-                },
-                type = TransactionType.TRANSFER,
-                accounts = listOf(
-                    acc1,
-                    acc2,
-                    previewAccount("phyre", color = GreenLight, icon = "cash"),
-                    previewAccount("Revolut", color = NivyDark),
-                ),
-                selectedAccount = acc1,
-                toAccount = acc2,
-                amount = 12350.0,
-                currency = "BGN",
-                onAmountChanged = {},
-                onSelectedAccountChanged = {},
-                onToAccountChanged = {},
-                onAddNewAccount = {}
-            )
-        }
     }
 }

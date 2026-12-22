@@ -16,31 +16,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
-import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.IconAsset
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.GreenDark
-import com.nivy.design.system.colors.GreenLight
-import com.nivy.design.system.colors.NivyDark
-import com.nivy.design.system.colors.Purple1Dark
-import com.nivy.design.system.colors.Red3Light
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.tags.ShowTagModal
-import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
@@ -49,7 +35,6 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
 
@@ -376,67 +361,5 @@ private fun rememberTagsById(allTags: List<Tag>): Map<TagId, Tag> {
     return remember(allTags) {
         allTags.forEach { seen[it.id] = it }
         seen.toMap()
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        val acc1 = previewAccount("Cash", color = Green)
-        val acc2 = previewAccount("DSK", color = GreenDark)
-        val cat1 = Category(
-            name = NotBlankTrimmedString.unsafe("Science"),
-            color = ColorInt(Purple1Dark.toArgb()),
-            icon = IconAsset.unsafe("atom"),
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-
-        FilterSheet(
-            visible = true,
-
-            baseCurrency = "BGN",
-            accounts = listOf(
-                acc1,
-                acc2,
-                previewAccount("phyre", color = GreenLight, icon = "cash"),
-                previewAccount("Revolut", color = NivyDark),
-            ),
-            categories = listOf(
-                cat1,
-                Category(
-                    name = NotBlankTrimmedString.unsafe("Pet"),
-                    color = ColorInt(Red3Light.toArgb()),
-                    icon = IconAsset.unsafe("pet"),
-                    id = CategoryId(UUID.randomUUID()),
-                    orderNum = 0.0,
-                ),
-                Category(
-                    name = NotBlankTrimmedString.unsafe("Home"),
-                    color = ColorInt(Green.toArgb()),
-                    icon = null,
-                    id = CategoryId(UUID.randomUUID()),
-                    orderNum = 0.0,
-                ),
-            ),
-
-            filter = ReportFilter.emptyFilter().copy(
-                accounts = listOf(
-                    acc1,
-                    acc2
-                ),
-                categories = listOf(
-                    cat1
-                ),
-                minAmount = null,
-                maxAmount = 13256.27,
-            ),
-            onClose = { },
-            allTags = persistentListOf(),
-            onSetFilter = {
-            },
-            onTagSearch = { }
-        )
     }
 }

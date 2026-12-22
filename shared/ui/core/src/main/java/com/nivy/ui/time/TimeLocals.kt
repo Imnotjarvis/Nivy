@@ -5,7 +5,7 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 
 // The app's injected time services, for composables that show dates and times. The app's theme
-// provides them from Hilt; previews provide device-time versions.
+// provides them from Hilt; the screenshot tests, their own.
 
 val LocalTimeConverter = staticCompositionLocalOf<TimeConverter> { error("No LocalTimeConverter") }
 

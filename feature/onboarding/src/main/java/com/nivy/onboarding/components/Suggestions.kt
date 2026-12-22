@@ -15,15 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Nivy
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.WrapContentRow
 import com.nivy.design.system.shapes.PillShape
@@ -139,19 +134,3 @@ private fun AddNewButton(
 }
 
 private class AddNew
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        Suggestions(
-            suggestions = listOf(
-                CreateAccountData(name = "Cash", currency = "USD", color = Green, icon = null, balance = 0.0),
-                CreateAccountData(name = "Bank", currency = "USD", color = Red, icon = null, balance = 0.0),
-                CreateAccountData(name = "Revolut", currency = "USD", color = Nivy, icon = null, balance = 0.0)
-            ),
-            onAddSuggestion = { }
-        ) {
-        }
-    }
-}

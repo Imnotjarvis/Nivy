@@ -1,11 +1,9 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,9 +25,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.isNotNullOrBlank
 import androidx.compose.material3.MaterialTheme
@@ -103,23 +99,5 @@ fun NivyNameTextField(
         NivyDividerLineRounded(
             modifier = underlineModifier
         )
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyNameTextField() {
-    NivyComponentPreview {
-        Column(
-            verticalArrangement = Arrangement.Center
-        ) {
-            NivyNameTextField(
-                modifier = Modifier.padding(horizontal = 32.dp),
-                underlineModifier = Modifier.padding(horizontal = 24.dp),
-                value = TextFieldValue("Title"),
-                hint = "Title",
-                onValueChanged = {}
-            )
-        }
     }
 }

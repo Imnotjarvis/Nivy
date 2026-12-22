@@ -17,13 +17,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.forDisplay
 import com.nivy.wallet.utils.capitalizeLocal
 
@@ -84,20 +82,6 @@ fun IntervalPicker(
             inRow = types.size,
         ) {
             onSetIntervalType(types[it])
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        IntervalPicker(
-            intervalN = 1,
-            intervalType = IntervalType.WEEK,
-            onSetIntervalN = {},
-            label = { SectionTitle(text = "Repeats every") }
-        ) {
         }
     }
 }

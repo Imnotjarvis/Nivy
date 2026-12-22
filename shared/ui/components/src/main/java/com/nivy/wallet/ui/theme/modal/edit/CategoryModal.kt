@@ -33,7 +33,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import arrow.core.raise.either
 import com.nivy.data.model.Category
@@ -41,7 +40,6 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.ui.NivyColorPicker
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.isNotNullOrBlank
 import com.nivy.design.utils.selectEndTextFieldValue
@@ -241,19 +239,6 @@ fun IconNameRow(
             ),
         ) { newValue ->
             setNameTextFieldValue(newValue)
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewCategoryModal() {
-    NivyPreview {
-        CategoryModal(
-            modal = CategoryModalData(null),
-            onCreateCategory = { },
-            onEditCategory = { }
-        ) {
         }
     }
 }

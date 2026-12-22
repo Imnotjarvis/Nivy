@@ -9,9 +9,6 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -20,25 +17,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
-import com.nivy.data.model.CategoryId
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.NivyDark
-import com.nivy.design.system.colors.RedLight
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import timber.log.Timber
-import java.util.UUID
 import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
@@ -281,71 +270,5 @@ private class PieChartView(context: Context) : View(context) {
     ) {
         fun contains(angle: Double): Boolean =
             angle > startAngle && angle < endAngle
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    com.nivy.wallet.NivyComponentPreview {
-        Column(
-            Modifier.fillMaxSize()
-        ) {
-            Spacer(Modifier.weight(1f))
-
-            PieChart(
-                slices = categorySlices(
-                    listOf(
-                        CategoryAmount(
-                            category = Category(
-                                name = NotBlankTrimmedString.unsafe("Bills"),
-                                color = ColorInt(Green.toArgb()),
-                                icon = null,
-                                id = CategoryId(UUID.randomUUID()),
-                                orderNum = 0.0,
-                                ),
-                            amount = 791.0
-                        ),
-                        CategoryAmount(
-                            category = Category(
-                                name = NotBlankTrimmedString.unsafe("Shisha"),
-                                color = ColorInt(Green.toArgb()),
-                                icon = null,
-                                id = CategoryId(UUID.randomUUID()),
-                                orderNum = 0.0,
-                                ),
-                            amount = 411.93
-                        ),
-                        CategoryAmount(
-                            category = Category(
-                                name = NotBlankTrimmedString.unsafe("Food & Drink"),
-                                color = ColorInt(NivyDark.toArgb()),
-                                icon = null,
-                                id = CategoryId(UUID.randomUUID()),
-                                orderNum = 0.0,
-                            ),
-                            amount = 260.03
-                        ),
-                        CategoryAmount(
-                            category = Category(
-                                name = NotBlankTrimmedString.unsafe("Gifts"),
-                                color = ColorInt(RedLight.toArgb()),
-                                icon = null,
-                                id = CategoryId(UUID.randomUUID()),
-                                orderNum = 0.0,
-                            ),
-                            amount = 160.0
-                        ),
-                        CategoryAmount(
-                            category = null,
-                            amount = 497.0
-                        ),
-                    )
-                ),
-                selected = null
-            )
-
-            Spacer(Modifier.weight(1f))
-        }
     }
 }

@@ -24,10 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.hideKeyboard
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.selectEndTextFieldValue
@@ -133,19 +131,6 @@ fun BoxWithConstraintsScope.DescriptionModal(
                     focus.requestFocus()
                 }
         )
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewDescriptionModal_emptyText() {
-    NivyPreview {
-        DescriptionModal(
-            visible = true,
-            description = "",
-            onDescriptionChanged = {}
-        ) {
-        }
     }
 }
 

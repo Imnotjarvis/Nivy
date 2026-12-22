@@ -20,11 +20,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.isNotNullOrBlank
-import com.nivy.design.utils.selectEndTextFieldValue
 import androidx.compose.material3.MaterialTheme
 
 @Suppress("ParameterNaming")
@@ -85,30 +82,6 @@ fun NivyBasicTextField(
                     hideKeyboard(view)
                 }
             )
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_Hint() {
-    NivyComponentPreview {
-        NivyBasicTextField(
-            value = selectEndTextFieldValue(""),
-            hint = "Search transactions",
-            onValueChanged = {}
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_Filled() {
-    NivyComponentPreview {
-        NivyBasicTextField(
-            value = selectEndTextFieldValue("sfds"),
-            hint = "Okay",
-            onValueChanged = {}
         )
     }
 }

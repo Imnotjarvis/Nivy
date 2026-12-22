@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.edit.core
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,8 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -24,10 +21,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
@@ -35,7 +30,6 @@ import com.nivy.wallet.domain.logic.SUGGESTIONS_LIMIT
 import com.nivy.wallet.domain.logic.TitleSuggestion
 import com.nivy.wallet.ui.theme.components.NivyTitleTextField
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
@@ -201,27 +195,6 @@ private fun Suggestion(
                     tint = tinted.content
                 )
             }
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewTitleWithSuggestions() {
-    NivyComponentPreview {
-        Column {
-            Title(
-                type = TransactionType.EXPENSE,
-                titleFocus = remember { FocusRequester() },
-                titleTextFieldValue = selectEndTextFieldValue(""),
-                setTitleTextFieldValue = {},
-                suggestions = persistentListOf(
-                    TitleSuggestion("Tabu", null),
-                    TitleSuggestion("Harem", null),
-                    TitleSuggestion("Club 35", null),
-                ),
-                onTitleChanged = {}
-            )
         }
     }
 }

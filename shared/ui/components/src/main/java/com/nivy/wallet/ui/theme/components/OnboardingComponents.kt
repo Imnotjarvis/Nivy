@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,11 +14,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.shapes.PillShape
@@ -79,24 +75,5 @@ fun OnboardingButton(
                 tint = readableTint(fill, White),
             )
         }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewOnboardingButton() {
-    NivyComponentPreview {
-        OnboardingButton(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth(),
-            text = "Login",
-            backgroundColor = Nivy,
-            hasNext = true,
-            textColor = MaterialTheme.colorScheme.surface,
-            iconStart = null,
-            enabled = false,
-            onClick = { }
-        )
     }
 }

@@ -20,13 +20,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.thenIf
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Green
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 
@@ -176,19 +173,5 @@ fun NivyOutlinedButtonFillMaxWidth(
                 tint = Color.Transparent,
             )
         }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_FillMaxWidth() {
-    NivyComponentPreview {
-        NivyOutlinedButtonFillMaxWidth(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            text = "Import backup file",
-            iconStart = R.drawable.ic_export_csv,
-            textColor = Green,
-            iconTint = Green,
-        ) {}
     }
 }

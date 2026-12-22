@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.data.backup.ImportResult
 import com.nivy.importdata.csvimport.flow.ImportFrom
@@ -17,7 +16,6 @@ import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.navigation.ImportScreen
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 
 @Composable
 fun ImportCSVScreen(screen: ImportScreen) {
@@ -117,18 +115,5 @@ private fun UI(
                 onFinish()
             }
         }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        UI(
-            screen = ImportScreen(launchedFromOnboarding = true),
-            importStep = ImportStep.IMPORT_FROM,
-            importProgressPercent = 0,
-            importResult = null
-        )
     }
 }

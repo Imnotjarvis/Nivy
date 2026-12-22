@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -37,14 +36,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import com.nivy.domain.di.FeaturesEntryPoint
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.utils.amountToDoubleOrNull
 import com.nivy.wallet.utils.formatInputAmount
@@ -56,7 +53,6 @@ import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
-import com.nivy.wallet.ui.theme.modal.ModalPreviewActionRowHeight
 import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
 import kotlin.math.truncate
@@ -352,7 +348,8 @@ internal fun AmountKeyboard(
     fourthRowExtra: (@Composable RowScope.() -> Unit)? = null,
     onBackspace: () -> Unit,
 ) {
-    // Drawn without the app, which holds the setting, as a preview is, it's the keypad the app starts with.
+    // Drawn without the app, which holds the setting, as a screenshot test is, it's the keypad the
+    // app starts with.
     val isStandardLayout = !LocalInspectionMode.current && standardLayoutSet()
 
     // Decide the order of the numbers based on the keypad layout
@@ -509,23 +506,4 @@ private fun circleButtonModifier(
         .background(MaterialTheme.colorScheme.surface, PillShape)
         .border(SoftOutline, PillShape)
         .wrapContentHeight()
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        BoxWithConstraints(
-            modifier = Modifier.padding(bottom = ModalPreviewActionRowHeight)
-        ) {
-            AmountModal(
-                id = UUID.randomUUID(),
-                visible = true,
-                currency = "BGN",
-                initialAmount = null,
-                dismiss = { }
-            ) {
-            }
-        }
-    }
 }

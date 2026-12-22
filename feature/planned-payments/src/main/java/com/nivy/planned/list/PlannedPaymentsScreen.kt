@@ -5,32 +5,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
-import com.nivy.data.model.Category
-import com.nivy.data.model.CategoryId
-import com.nivy.base.model.IntervalType
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.design.system.colors.Nivy
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.ui.previewAccount
-import com.nivy.wallet.ui.previewPlannedPaymentRule
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.Orange
-import java.time.Instant
-import java.time.temporal.ChronoUnit
-import kotlinx.collections.immutable.persistentListOf
-import java.util.UUID
 
 @Composable
 fun BoxWithConstraintsScope.PlannedPaymentsScreen() {
@@ -85,61 +68,4 @@ internal fun BoxWithConstraintsScope.UI(
             )
         }
     )
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        val account = previewAccount("Cash", color = Green, currency = "BGN")
-        val food = Category(
-            name = NotBlankTrimmedString.unsafe("Food"),
-            color = ColorInt(Nivy.toArgb()),
-            icon = null,
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-        val shisha = Category(
-            name = NotBlankTrimmedString.unsafe("Shisha"),
-            color = ColorInt(Orange.toArgb()),
-            icon = null,
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-
-        UI(
-            PlannedPaymentsScreenState(
-                currency = "BGN",
-                accounts = persistentListOf(account),
-                categories = persistentListOf(food, shisha),
-                oneTimePlannedPayment = persistentListOf(
-                    previewPlannedPaymentRule(
-                        account = account.id,
-                        title = "Lidl pazar",
-                        category = food.id,
-                        amount = 250.75,
-                        startDate = Instant.now().plus(5, ChronoUnit.DAYS),
-                        type = TransactionType.EXPENSE,
-                    )
-                ),
-                oneTimeExpenses = 250.75,
-                oneTimeIncome = 0.0,
-                recurringPlannedPayment = persistentListOf(
-                    previewPlannedPaymentRule(
-                        account = account.id,
-                        title = "Tabu",
-                        category = shisha.id,
-                        amount = 1025.5,
-                        startDate = Instant.now().plus(5, ChronoUnit.DAYS),
-                        type = TransactionType.EXPENSE,
-                        interval = 1 to IntervalType.MONTH,
-                    )
-                ),
-                recurringExpenses = 1025.5,
-                recurringIncome = 0.0,
-                isOneTimePaymentsExpanded = true,
-                isRecurringPaymentsExpanded = true
-            )
-        )
-    }
 }

@@ -8,14 +8,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
-import com.nivy.wallet.NivyComponentPreview
-import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Red
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
@@ -48,31 +44,4 @@ fun NivyCircleButton(
         tint = readableTint(fill, tint),
         contentDescription = contentDescription
     )
-}
-
-@Preview
-@Composable
-private fun PreviewNivyCircleButton_Enabled() {
-    NivyComponentPreview {
-        NivyCircleButton(
-            icon = R.drawable.ic_delete,
-            backgroundColor = Red,
-            tint = White
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyCircleButton_Disabled() {
-    NivyComponentPreview {
-        NivyCircleButton(
-            icon = R.drawable.ic_delete,
-            backgroundColor = Red,
-            enabled = false,
-            tint = White
-        ) {
-        }
-    }
 }

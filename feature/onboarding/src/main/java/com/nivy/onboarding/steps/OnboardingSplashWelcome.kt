@@ -32,10 +32,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.LocalScreenSize
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.lerp
 import com.nivy.wallet.utils.springBounceSlow
 import com.nivy.design.utils.toDensityDp
@@ -288,16 +286,5 @@ private fun StartButton(
         )
 
         Spacer(Modifier.width(20.dp))
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        OnboardingSplashWelcome(
-            onboardingState = OnboardingState.SPLASH,
-            onStart = {}
-        )
     }
 }

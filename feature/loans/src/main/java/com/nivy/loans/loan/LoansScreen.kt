@@ -12,22 +12,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nivy.base.model.LoanType
-import com.nivy.base.model.Theme
-import com.nivy.design.system.colors.Blue
 import com.nivy.loans.LoanModal
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.navigation
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.ui.previewLoan
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
-import kotlinx.collections.immutable.persistentListOf
-import java.time.Instant
-import java.time.LocalDateTime
 
 @Composable
 fun BoxWithConstraintsScope.LoansScreen() {
@@ -112,74 +103,4 @@ internal fun BoxWithConstraintsScope.UI(
             }
         )
     }
-}
-
-/** For Preview purpose **/
-private val testDateTime = LocalDateTime.of(2023, 4, 20, 0, 35)
-
-@Preview
-@Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        UI(state = sampleLoanScreenState())
-    }
-}
-
-/**
- * A loan lent and still open, and one paid back, as the screenshots show them. Its colors are the
- * theme's at the call.
- */
-internal fun sampleLoanScreenState() = LoanScreenState(
-    completedLoans = persistentListOf(
-        DisplayLoan(
-            loan = previewLoan(
-                name = "Loan 2",
-                amount = 7000.0,
-                color = Blue,
-                type = LoanType.LEND,
-                dateTime = testDateTime,
-                icon = "bank",
-            ),
-            loanTotalAmount = 7000.0,
-            amountPaid = 7000.0,
-            currencyCode = "INR",
-            percentPaid = 1.0,
-            paidOff = true,
-        ),
-    ),
-    pendingLoans = persistentListOf(
-        DisplayLoan(
-            loan = previewLoan(
-                name = "Loan 3",
-                amount = 7000.0,
-                color = Blue,
-                type = LoanType.LEND,
-                dateTime = testDateTime,
-                icon = "bank",
-            ),
-            loanTotalAmount = 7000.0,
-            amountPaid = 5600.0,
-            currencyCode = "INR",
-            percentPaid = 0.8
-        ),
-    ),
-    accounts = persistentListOf(),
-    baseCurrency = "INR",
-    totalOwe = 0.0,
-    totalOwed = 1400.0,
-    oweCount = 0,
-    owedCount = 1,
-    loanModalData = null,
-    reorderModalVisible = false,
-    dateTime = Instant.now()
-)
-
-/** For screenshot testing */
-@Composable
-fun LoanScreenUiTest(isDark: Boolean) {
-    val theme = when (isDark) {
-        true -> Theme.DARK
-        false -> Theme.LIGHT
-    }
-    Preview(theme)
 }

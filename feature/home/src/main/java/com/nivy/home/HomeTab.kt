@@ -24,22 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
-import com.nivy.base.model.Theme
 import com.nivy.data.model.Transaction
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.home.customerjourney.CustomerJourney
 import com.nivy.home.customerjourney.CustomerJourneyCardModel
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.transaction.transactions
-import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
@@ -51,7 +45,6 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
 
 @ExperimentalAnimationApi
@@ -313,63 +306,3 @@ private fun HomeLazyColumn(
         }
     }
 }
-
-@ExperimentalAnimationApi
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun BoxWithConstraintsScope.PreviewHomeTab(
-    isDark: Boolean = false,
-    stats: IncomeExpensePair = IncomeExpensePair.zero(),
-) {
-    NivyMaterial3Preview(isDark) {
-        HomeUi(
-            uiState = SampleHomeState.copy(stats = stats),
-            onEvent = {}
-        )
-    }
-}
-
-/** For screenshot testing: Home with the month's [stats], nothing by default. */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
-@Composable
-fun HomeUiTest(isDark: Boolean, stats: IncomeExpensePair = IncomeExpensePair.zero()) {
-    val theme = when (isDark) {
-        true -> Theme.DARK
-        false -> Theme.LIGHT
-    }
-    NivyPreview(theme) {
-        PreviewHomeTab(isDark, stats)
-    }
-}
-
-/** Home in January 2023 with nothing in it, as the previews and the screenshots show it. */
-internal val SampleHomeState = HomeState(
-    baseData = AppBaseData(
-        baseCurrency = "",
-        accounts = persistentListOf(),
-        categories = persistentListOf()
-    ),
-    balance = BigDecimal.ZERO,
-    balanceLoaded = true,
-    customerJourneyCards = persistentListOf(),
-    history = persistentListOf(),
-    historyLoaded = true,
-    stats = IncomeExpensePair.zero(),
-    statsLoaded = true,
-    upcoming = DueSection(
-        trns = persistentListOf(),
-        stats = IncomeExpensePair.zero(),
-        expanded = false,
-    ),
-    overdue = DueSection(
-        trns = persistentListOf(),
-        stats = IncomeExpensePair.zero(),
-        expanded = false,
-    ),
-    period = TimePeriod(month = Month.monthsList().first(), year = 2023),
-    contentPeriod = TimePeriod(month = Month.monthsList().first(), year = 2023),
-    hideBalance = false,
-    hideIncome = false,
-    shouldShowAccountSpecificColorInTransactions = false
-)

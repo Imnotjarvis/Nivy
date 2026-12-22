@@ -53,7 +53,6 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
@@ -65,7 +64,6 @@ import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -307,17 +305,3 @@ private val WheelRow = 52.dp
 private val WheelWidth = 160.dp
 private const val FarFade = 0.25f
 private const val DurationMs = 200
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        ChooseStartDateOfMonthModal(
-            visible = true,
-            selectedStartDateOfMonth = 25,
-            line = { startDayOfMonthLine(it) },
-            dismiss = {}
-        ) {
-        }
-    }
-}

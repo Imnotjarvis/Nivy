@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,13 +26,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.domain.RootScreen
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.hideKeyboard
@@ -329,7 +326,7 @@ private fun DateRow(
     ) {
         Spacer(Modifier.width(24.dp))
 
-        // looked up on tap, so previews without the activity still draw
+        // looked up on tap, so the screenshot tests, without the activity, still draw
 
         val context = LocalContext.current
 
@@ -396,44 +393,6 @@ private fun RootScreen.pickDateAtNoon(
 ) {
     pickDate(initialDate = initialDate) {
         onDatePicked(it.atTime(LocalTime.NOON))
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_oneTime() {
-    NivyPreview {
-        BoxWithConstraints(Modifier.padding(bottom = 48.dp)) {
-            RecurringRuleModal(
-                modal = RecurringRuleModalData(
-                    initialStartDate = null,
-                    initialIntervalN = null,
-                    initialIntervalType = null,
-                    initialOneTime = true
-                ),
-                dismiss = {},
-                onRuleChanged = {}
-            )
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_multipleTimes() {
-    NivyPreview {
-        BoxWithConstraints(Modifier.padding(bottom = 48.dp)) {
-            RecurringRuleModal(
-                modal = RecurringRuleModalData(
-                    initialStartDate = null,
-                    initialIntervalN = null,
-                    initialIntervalType = null,
-                    initialOneTime = false
-                ),
-                dismiss = {},
-                onRuleChanged = {}
-            )
-        }
     }
 }
 

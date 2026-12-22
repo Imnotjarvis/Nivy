@@ -19,8 +19,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.isNotNullOrBlank
 import androidx.compose.material3.MaterialTheme
@@ -86,17 +84,5 @@ fun NivyNumberTextField(
                 }
             )
         )
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        NivyNumberTextField(
-            value = TextFieldValue(),
-            hint = "0"
-        ) {
-        }
     }
 }

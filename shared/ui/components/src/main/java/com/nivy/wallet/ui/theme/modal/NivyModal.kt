@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -36,13 +35,11 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.rememberInteractionSource
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.densityScope
@@ -287,35 +284,3 @@ private fun ModalActionsRow(
         Spacer(Modifier.width(24.dp))
     }
 }
-
-@Preview
-@Composable
-private fun PreviewNivyModal_minimal() {
-    NivyPreview {
-        NivyModal(
-            id = UUID.randomUUID(),
-            visible = true,
-            primaryAction = {
-                ModalSave {
-                }
-            },
-            dismiss = {}
-        ) {
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                modifier = Modifier.padding(horizontal = 24.dp),
-                text = "My first Nivy Modal"
-            )
-
-            ModalPreviewActionRowSpacer()
-        }
-    }
-}
-
-@Composable
-private fun ModalPreviewActionRowSpacer() {
-    Spacer(Modifier.height(ModalPreviewActionRowHeight))
-}
-
-internal val ModalPreviewActionRowHeight = 80.dp

@@ -18,12 +18,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.ui.R
-import com.nivy.wallet.NivyComponentPreview
 
 /**
  * Where every page has its header: a row this far below the status bar, as tall as the round buttons
@@ -134,14 +132,4 @@ private fun Title(title: String, modifier: Modifier = Modifier) {
             fontWeight = FontWeight.ExtraBold,
         ),
     )
-}
-
-@Preview
-@Composable
-private fun PreviewPageHeader() {
-    NivyComponentPreview {
-        PageHeader(title = stringResource(R.string.loans), onBack = {}) {
-            ReorderButton {}
-        }
-    }
 }

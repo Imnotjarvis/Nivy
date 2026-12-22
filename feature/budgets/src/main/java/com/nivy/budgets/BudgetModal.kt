@@ -15,32 +15,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Budget
-import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.Purple1Dark
-import com.nivy.design.system.colors.Red3Light
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
@@ -317,99 +308,6 @@ private fun AccountsRow(
                     onSetBudgetAccountIds(budgetAccountIds.plus(account.id))
                 }
             }
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_create() {
-    NivyPreview {
-        val cat1 = Category(
-            name = NotBlankTrimmedString.unsafe("Science"),
-            color = ColorInt(Purple1Dark.toArgb()),
-            icon = IconAsset.unsafe("atom"),
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-
-        BudgetModal(
-            modal = BudgetModalData(
-                budget = null,
-                baseCurrency = "BGN",
-                categories = listOf(
-                    cat1,
-                    Category(
-                        name = NotBlankTrimmedString.unsafe("Pet"),
-                        color = ColorInt(Red3Light.toArgb()),
-                        icon = IconAsset.unsafe("pet"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    Category(
-                        name = NotBlankTrimmedString.unsafe("Home"),
-                        color = ColorInt(Green.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                ),
-                accounts = emptyList(),
-            ),
-            onCreate = { _, _, _, _ -> },
-            onEdit = {},
-            onDelete = {}
-        ) {
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview_edit() {
-    NivyPreview {
-        val cat1 = Category(
-            name = NotBlankTrimmedString.unsafe("Science"),
-            color = ColorInt(Purple1Dark.toArgb()),
-            icon = IconAsset.unsafe("atom"),
-            id = CategoryId(UUID.randomUUID()),
-            orderNum = 0.0,
-        )
-
-        BudgetModal(
-            modal = BudgetModalData(
-                budget = Budget(
-                    id = BudgetId(UUID.randomUUID()),
-                    name = NotBlankTrimmedString.unsafe("Shopping"),
-                    amount = PositiveDouble.unsafe(value = 1250.0),
-                    categories = emptyList(),
-                    accounts = emptyList(),
-                    orderNum = 0.0,
-                ),
-                baseCurrency = "BGN",
-                categories = listOf(
-                    cat1,
-                    Category(
-                        name = NotBlankTrimmedString.unsafe("Pet"),
-                        color = ColorInt(Red3Light.toArgb()),
-                        icon = IconAsset.unsafe("pet"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    Category(
-                        name = NotBlankTrimmedString.unsafe("Home"),
-                        color = ColorInt(Green.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                ),
-                accounts = emptyList(),
-            ),
-            onCreate = { _, _, _, _ -> },
-            onEdit = {},
-            onDelete = {}
-        ) {
         }
     }
 }

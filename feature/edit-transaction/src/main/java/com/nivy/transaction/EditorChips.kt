@@ -131,7 +131,7 @@ private fun TagsChip(count: Int, onClick: () -> Unit) {
 /** A planned payment's due date; a tap picks another day, at noon. */
 @Composable
 private fun DueDateChip(dueDate: Instant, onChange: (LocalDateTime) -> Unit) {
-    // looked up on tap, so previews without the activity still draw
+    // looked up on tap, so the screenshot tests, without the activity, still draw
     val context = LocalContext.current
     val timeConverter = LocalTimeConverter.current
     val date = with(LocalTimeFormatter.current) {

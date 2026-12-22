@@ -1,8 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,9 +19,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.isNotNullOrBlank
 import androidx.compose.material3.MaterialTheme
@@ -88,40 +83,6 @@ fun NivyDescriptionTextField(
                     hideKeyboard(view)
                 }
             )
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyTextField() {
-    NivyComponentPreview {
-        NivyDescriptionTextField(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .background(MaterialTheme.colorScheme.error)
-                .padding(horizontal = 24.dp),
-            value = TextFieldValue(),
-            hint = "Hint",
-            onValueChanged = {}
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewNivyTextField_longText() {
-    NivyComponentPreview {
-        NivyDescriptionTextField(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.error)
-                .padding(horizontal = 24.dp),
-            value = TextFieldValue(
-                "Cur habitio favere? Sunt navises promissio grandis, primus accolaes. Yes, " +
-                "there is chaos, it contacts with light."
-            ),
-            hint = "Hint",
-            onValueChanged = {}
         )
     }
 }

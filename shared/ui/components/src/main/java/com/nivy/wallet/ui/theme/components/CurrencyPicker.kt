@@ -38,10 +38,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.hideKeyboard
@@ -403,18 +401,6 @@ private fun LetterDividerItem(
     )
 
     Spacer(Modifier.height(8.dp))
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        CurrencyPicker(
-            initialSelectedCurrency = null,
-            includeKeyboardShownInsetSpacer = true
-        ) {
-        }
-    }
 }
 
 private data class LetterDivider(
