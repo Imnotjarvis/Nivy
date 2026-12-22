@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -107,7 +108,8 @@ fun SearchInput(
                         .padding(horizontal = 12.dp),
                 ) {
                     NivyIcon(
-                        icon = R.drawable.ic_outline_clear_24,
+                        modifier = Modifier.size(24.dp),
+                        icon = R.drawable.ic_dismiss,
                         contentDescription = stringResource(R.string.clear_search),
                     )
                 }

@@ -1,5 +1,6 @@
 package com.nivy.budgets
 
+import com.nivy.wallet.ui.theme.components.IconSize
 import java.util.UUID
 import com.nivy.budgets.buckets.BucketsSections
 import com.nivy.budgets.buckets.BucketsSheet
@@ -377,6 +378,7 @@ private fun BudgetMenu(
                 .padding(12.dp)
                 .testTag("budget_menu"),
             icon = R.drawable.ic_more_vertical,
+            size = IconSize.Large,
             tint = MaterialTheme.colorScheme.onSurface,
             contentDescription = stringResource(R.string.more_options),
         )
@@ -421,7 +423,7 @@ private fun BudgetMenuItem(
                 style = MaterialTheme.typography.bodyLarge.copy(color = color, fontWeight = FontWeight.SemiBold)
             )
         },
-        leadingIcon = { NivyIcon(icon = icon, tint = color) },
+        leadingIcon = { NivyIcon(icon = icon, size = IconSize.Large, tint = color) },
         onClick = onClick,
     )
 }

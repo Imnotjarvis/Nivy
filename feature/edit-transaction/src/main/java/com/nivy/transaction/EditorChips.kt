@@ -39,7 +39,6 @@ import com.nivy.wallet.ui.edit.core.CardChip
 import com.nivy.wallet.ui.edit.core.CategoryChip
 import com.nivy.wallet.ui.edit.core.ChipFrame
 import com.nivy.wallet.ui.edit.core.ChipIcon
-import com.nivy.wallet.ui.edit.core.ChipIconInset
 import com.nivy.wallet.ui.edit.core.ChipLine
 import com.nivy.wallet.ui.edit.core.ChipPart
 import com.nivy.wallet.ui.edit.core.ChipSlot
@@ -110,7 +109,6 @@ internal fun EditorChips(
                 icon = R.drawable.home_more_menu_reports,
                 onChange = { onEvent(EditTransactionViewEvent.OnLeftOutChanged(it)) },
                 switchModifier = Modifier.testTag("editor_left_out"),
-                iconInset = ChipIconInset,
             )
         }
     }

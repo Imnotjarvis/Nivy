@@ -42,6 +42,8 @@ fun NivyButton(
     ),
     @DrawableRes iconStart: Int? = null,
     @DrawableRes iconEnd: Int? = null,
+    // The icon is one picked for an account or a category, not one of the app's own.
+    pickedIcon: Boolean = false,
     iconTint: Color = White,
     enabled: Boolean = true,
     wrapContentMode: Boolean = true,
@@ -69,6 +71,7 @@ fun NivyButton(
             iconStart != null -> {
                 IconStart(
                     icon = iconStart,
+                    picked = pickedIcon,
                     tint = readableTint(fill, iconTint),
                     iconEdgePadding = iconEdgePadding,
                     iconTextPadding = iconTextPadding
@@ -107,6 +110,7 @@ fun NivyButton(
             iconStart != null && !wrapContentMode -> {
                 IconStart(
                     icon = iconStart,
+                    picked = pickedIcon,
                     tint = Color.Transparent,
                     iconEdgePadding = iconEdgePadding,
                     iconTextPadding = iconTextPadding
@@ -132,16 +136,16 @@ private fun IconStart(
     iconEdgePadding: Dp,
     iconTextPadding: Dp,
     icon: Int,
+    picked: Boolean,
     tint: Color,
 ) {
     Spacer(modifier = Modifier.width(iconEdgePadding))
 
-    Icon(
-        modifier = Modifier,
-        painter = painterResource(id = icon),
-        contentDescription = null,
-        tint = tint,
-    )
+    if (picked) {
+        Icon(painter = painterResource(id = icon), contentDescription = null, tint = tint)
+    } else {
+        NivyIcon(icon = icon, tint = tint)
+    }
 
     Spacer(modifier = Modifier.width(iconTextPadding))
 }
@@ -155,12 +159,7 @@ private fun IconEnd(
 ) {
     Spacer(modifier = Modifier.width(iconTextPadding))
 
-    Icon(
-        modifier = Modifier,
-        painter = painterResource(id = icon),
-        contentDescription = null,
-        tint = tint,
-    )
+    NivyIcon(icon = icon, tint = tint)
 
     Spacer(modifier = Modifier.width(iconEdgePadding))
 }
@@ -206,7 +205,7 @@ private fun PreviewNivyButtonWrapContentWithIconEnd() {
                 .padding(horizontal = 24.dp)
                 .wrapContentSize(),
             backgroundColor = Nivy,
-            iconEnd = R.drawable.ic_onboarding_next_arrow,
+            iconEnd = R.drawable.ic_arrow_right,
             text = "Category 1",
             wrapContentMode = true
         ) {
@@ -223,7 +222,7 @@ private fun PreviewNivyButtonFillMaxWidthWithIconEnd() {
                 .padding(horizontal = 24.dp)
                 .fillMaxWidth(),
             backgroundColor = Nivy,
-            iconEnd = R.drawable.ic_onboarding_next_arrow,
+            iconEnd = R.drawable.ic_arrow_right,
             text = "Category 1",
             wrapContentMode = false
         ) {

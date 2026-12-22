@@ -27,6 +27,7 @@ import com.nivy.wallet.rootScreen
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.design.system.colors.dynamicContrast
@@ -109,6 +110,7 @@ private fun CustomerJourneyCard(
                         }
                         .padding(8.dp), // enlarge click area
                     icon = R.drawable.ic_dismiss,
+                    size = IconSize.Large,
                     tint = cardData.background.dynamicContrast(),
                     contentDescription = stringResource(R.string.dismiss),
                 )

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.CreditCard
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
 
@@ -72,8 +73,8 @@ private fun CardItems(cards: ImmutableList<CreditCard>, selected: CreditCard?, o
             onClick = { onSelect(card) },
         ) {
             // Every item the same height, the chosen one checked.
-            Box(Modifier.size(EditorMenuIconSize)) {
-                if (chosen) NivyIcon(icon = R.drawable.ic_check, modifier = Modifier.size(EditorMenuIconSize))
+            Box(Modifier.size(MenuIconRoom)) {
+                if (chosen) NivyIcon(icon = R.drawable.ic_check, size = IconSize.Large)
             }
         }
     }
@@ -93,10 +94,9 @@ private fun ChargeItems(canMoveEarlier: Boolean, onMove: (months: Int) -> Unit) 
         onClick = { onMove(-1) },
     ) {
         NivyIcon(
-            modifier = Modifier
-                .size(EditorMenuIconSize)
-                .rotate(HalfTurn),
+            modifier = Modifier.rotate(HalfTurn),
             icon = R.drawable.ic_arrow_right,
+            size = IconSize.Large,
             tint = if (canMoveEarlier) MaterialTheme.colorScheme.onSurface else Gray,
         )
     }
@@ -105,11 +105,11 @@ private fun ChargeItems(canMoveEarlier: Boolean, onMove: (months: Int) -> Unit) 
         modifier = Modifier.testTag("transaction_charge_later"),
         onClick = { onMove(1) },
     ) {
-        NivyIcon(icon = R.drawable.ic_arrow_right, modifier = Modifier.size(EditorMenuIconSize))
+        NivyIcon(icon = R.drawable.ic_arrow_right, size = IconSize.Large)
     }
 }
 
-/** An item of an editor's menu: its [icon], in [EditorMenuIconSize], then its text. */
+/** An item of an editor's menu: its [icon], one of the app's own, large, then its text. */
 @Composable
 fun EditorMenuItem(
     text: String,
@@ -138,8 +138,8 @@ fun EditorMenuItem(
     )
 }
 
-/** The app's icons' own size: every menu item's text starts in line. */
-val EditorMenuIconSize = 32.dp
+// As much as an icon takes, so every item's text starts in line.
+private val MenuIconRoom = 32.dp
 
 private const val HalfTurn = 180f
 

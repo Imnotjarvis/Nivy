@@ -100,7 +100,7 @@ internal fun BottomBar(
         val rootView = LocalView.current
         CircleButton(
             modifier = Modifier.rotate(expandRotation),
-            icon = R.drawable.ic_expand_more,
+            icon = R.drawable.ic_expandarrow,
         ) {
             setInternalExpanded(!internalExpanded || keyboardShown)
             hideKeyboard(rootView)

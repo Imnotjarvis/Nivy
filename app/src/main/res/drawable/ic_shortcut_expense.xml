@@ -1,0 +1,4 @@
+<!-- A launcher's shortcut fills its circle with the icon it's given: this leaves a margin around it. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_expense"
+    android:inset="20%" />

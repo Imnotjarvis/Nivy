@@ -124,6 +124,6 @@ private const val Page = 12
 private const val Ink = 150
 private const val Inset = 6
 
-// How far from the median an icon's size can be: sizes are whole dp, and two drawings never quite
-// match.
+// How far from the median an icon's size can be: they're all drawn at one size, which two drawings
+// never fill quite the same.
 private const val Tolerance = 0.08

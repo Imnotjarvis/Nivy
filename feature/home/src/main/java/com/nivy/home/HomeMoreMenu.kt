@@ -150,7 +150,7 @@ private fun BoxWithConstraintsScope.QuickAccess(
         MenuRow(R.drawable.home_more_menu_categories, stringResource(R.string.categories), text) {
             nav.navigateTo(CategoriesScreen)
         }
-        MenuRow(R.drawable.home_more_menu_planned_payments, stringResource(R.string.planned_payments_inline), text) {
+        MenuRow(R.drawable.ic_planned_payments, stringResource(R.string.planned_payments_inline), text) {
             nav.navigateTo(PlannedPaymentsScreen)
         }
         MenuRow(R.drawable.home_more_menu_loans, stringResource(R.string.loans), text) {
@@ -226,8 +226,6 @@ private fun MenuButton(
                 progress.value
             ),
             icon = R.drawable.ic_menu,
-            // The lines at their own 24 dp.
-            clickAreaPadding = 12.dp,
         ) {
             setExpanded(!expanded)
         }

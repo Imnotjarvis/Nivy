@@ -18,8 +18,9 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 
 /**
- * A list with nothing in it yet: a grey icon, a title in the text's color, and a grey line on what
- * would be there or how to add it, with [spaceBelow] under it: less where more of the page follows.
+ * A list with nothing in it yet: a grey [icon], one drawn for empty pages (`_l`), a title in the
+ * text's color, and a grey line on what would be there or how to add it, with [spaceBelow] under
+ * it: less where more of the page follows.
  */
 @Composable
 fun EmptyState(
@@ -37,6 +38,7 @@ fun EmptyState(
 
         NivyIcon(
             icon = icon,
+            size = IconSize.Page,
             tint = Gray
         )
 

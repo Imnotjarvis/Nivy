@@ -50,7 +50,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       title = R.string.adjust_initial_balance,
       description = R.string.adjust_initial_balance_description,
       cta = R.string.to_accounts,
-      ctaIcon = R.drawable.ic_custom_account_s,
+      ctaIcon = R.drawable.ic_accounts,
       background = Nivy,
       hasDismiss = false,
       onAction = { _, mainScreenState, _ ->
@@ -87,7 +87,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       title = R.string.did_you_know,
       description = R.string.widget_description,
       cta = R.string.add_widget,
-      ctaIcon = R.drawable.ic_custom_atom_s,
+      ctaIcon = R.drawable.ic_plus,
       // A tip, an action, in the accent: green means money in.
       background = Nivy,
       hasDismiss = true,
@@ -104,7 +104,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       title = R.string.did_you_know,
       description = R.string.you_can_see_a_piechart,
       cta = R.string.expenses_piechart,
-      ctaIcon = R.drawable.ic_custom_bills_s,
+      ctaIcon = R.drawable.home_more_menu_reports,
       // A tip, an action, in the accent: red means over or below zero.
       background = Nivy,
       hasDismiss = true,

@@ -84,12 +84,10 @@ internal fun TrendsUi(
             .navigationBarsPadding(),
     ) {
         PageHeader(title = stringResource(R.string.trends)) {
-            // Its icon is drawn on 24 dp, the reorder buttons' on 32: in more room, as big a circle.
             CircleButtonFilled(
                 modifier = Modifier.testTag("trends_reports"),
                 icon = R.drawable.home_more_menu_reports,
                 contentDescription = stringResource(R.string.reports),
-                clickAreaPadding = 12.dp,
             ) {
                 nav.navigateTo(ReportScreen)
             }

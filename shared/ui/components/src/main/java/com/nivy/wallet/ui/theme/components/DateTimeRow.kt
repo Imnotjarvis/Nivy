@@ -32,7 +32,7 @@ fun DateTimeRow(
             text = with(timeFormatter) {
                 dateTime.format(TimeFormatter.Style.DateOnly(includeWeekDay = true))
             },
-            iconStart = R.drawable.ic_date,
+            iconStart = R.drawable.ic_calendar,
             onClick = onEditDate
         )
 
@@ -42,7 +42,7 @@ fun DateTimeRow(
             text = with(timeFormatter) {
                 dateTime.toLocalTime().format()
             },
-            iconStart = R.drawable.ic_date,
+            iconStart = R.drawable.ic_calendar,
             onClick = onEditTime
         )
 

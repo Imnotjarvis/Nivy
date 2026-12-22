@@ -137,7 +137,7 @@ internal fun CurrencyRow(
 internal fun NoMatches(modifier: Modifier = Modifier) {
     EmptyState(
         modifier = modifier,
-        icon = R.drawable.ic_notransactions,
+        icon = R.drawable.ic_notransactions_l,
         title = stringResource(R.string.no_matches),
         text = stringResource(R.string.rates_no_matches_text),
     )

@@ -47,6 +47,19 @@ build, shows it on graphite (`app/src/debug`). Where the app starts, the mark st
 `nivy_icon`, 96 dp tall, the size the welcome screen's logo starts at. Notifications and the quick
 settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them.
 
+## Icons
+
+The app's own icons are one set, [Lucide](https://lucide.dev): a 24 dp grid and lines 2 dp wide
+with round ends. Each is a file in `shared:ui:core` that names its drawing on its first line. A new
+one comes from Lucide too, never from the icons picked for accounts, categories and loans
+(`ic_custom_*`, `ic_vue_*`), which are drawn in their own style. `OwnIconsTest` checks every file.
+
+`NivyIcon` draws them at one of `IconSize`'s four sizes, never at one set by hand: 24 dp alone, as
+in a round button, a tab, a menu or Settings; 20 dp beside a text, as in a button, a chip or a
+field; 16 dp in a small label; and 48 dp on an empty page, whose drawing (`_l`) has thinner lines.
+One that looks smaller than those around it gives way to another drawing, as
+`SettingsIconsLayoutTest` asks of Settings', instead of being drawn bigger.
+
 ## One rule per number
 
 - **No exchange rate:** a total leaves out an amount it can't convert, counting it as 0. Never

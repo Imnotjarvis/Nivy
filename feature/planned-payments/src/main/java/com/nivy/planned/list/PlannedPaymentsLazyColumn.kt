@@ -35,6 +35,7 @@ import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.appearTween
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.absoluteValue
@@ -260,7 +261,8 @@ private fun LazyItemScope.NoPlannedPaymentsEmptyState() {
         Spacer(Modifier.height(64.dp))
 
         NivyIcon(
-            icon = R.drawable.ic_planned_payments,
+            icon = R.drawable.ic_planned_payments_l,
+            size = IconSize.Page,
             tint = Gray
         )
 

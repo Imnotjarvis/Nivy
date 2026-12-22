@@ -192,7 +192,7 @@ internal fun ShowAll(count: Int, modifier: Modifier = Modifier, onClick: () -> U
     EditorChip(
         modifier = modifier,
         text = stringResource(R.string.import_show_all, formatInt(count.toLong())),
-        icon = R.drawable.ic_expand_more,
+        icon = R.drawable.ic_expandarrow,
         set = false,
         onPanel = true,
         onClick = onClick,

@@ -32,6 +32,7 @@ fun CategoryChip(category: Category?, onClick: () -> Unit, modifier: Modifier = 
             text = category.name.value,
             icon = getCustomIconIdS(iconName = category.icon?.id, defaultIcon = R.drawable.ic_custom_category_s),
             style = ChipStyle.Set,
+            pickedIcon = true,
             color = tint.content,
         )
     }

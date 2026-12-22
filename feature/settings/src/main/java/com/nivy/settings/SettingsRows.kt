@@ -9,26 +9,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.ui.theme.components.IconSize
+import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivySwitch
 import com.nivy.wallet.ui.theme.components.SectionTitle
 
@@ -50,7 +47,6 @@ internal fun SettingsSectionTitle(text: String) {
 @Composable
 internal fun SettingRow(
     @DrawableRes icon: Int,
-    iconSize: Dp,
     name: String,
     piece: PanelPiece,
     modifier: Modifier = Modifier,
@@ -60,7 +56,6 @@ internal fun SettingRow(
 ) {
     SettingRowLayout(
         icon = icon,
-        iconSize = iconSize,
         name = name,
         description = description,
         modifier = modifier
@@ -87,7 +82,6 @@ internal fun SettingRow(
 @Composable
 internal fun SettingSwitchRow(
     @DrawableRes icon: Int,
-    iconSize: Dp,
     name: String,
     on: Boolean,
     piece: PanelPiece,
@@ -97,7 +91,6 @@ internal fun SettingSwitchRow(
 ) {
     SettingRowLayout(
         icon = icon,
-        iconSize = iconSize,
         name = name,
         description = description,
         modifier = modifier
@@ -117,7 +110,6 @@ internal fun SettingSwitchRow(
 @Composable
 private fun SettingRowLayout(
     @DrawableRes icon: Int,
-    iconSize: Dp,
     name: String,
     description: String?,
     modifier: Modifier = Modifier,
@@ -129,7 +121,8 @@ private fun SettingRowLayout(
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SettingsRowIcon(icon = icon, size = iconSize, tint = MaterialTheme.colorScheme.onSurface)
+        // In a slot as wide in every row, so their text lines up.
+        NivyIcon(icon = icon, modifier = Modifier.size(IconSlot), size = IconSize.Large)
         Spacer(Modifier.width(4.dp))
         Column(
             modifier = Modifier
@@ -153,23 +146,6 @@ private fun SettingRowLayout(
         }
         end()
     }
-}
-
-/**
- * A settings row's icon, in a slot as wide in every row so their text lines up, drawn [size] big.
- * Each icon takes its own size, so they all look as big: their drawings fill their boxes
- * differently, and at its size each one's outline covers about as much as the others', as
- * Material's icon keylines balance a circle, a square and a long shape. Bigger than its slot, an
- * icon spills into the room around it.
- */
-@Composable
-internal fun SettingsRowIcon(@DrawableRes icon: Int, size: Dp, tint: Color) {
-    Icon(
-        modifier = Modifier.size(IconSlot).requiredSize(size),
-        painter = painterResource(icon),
-        contentDescription = null,
-        tint = tint,
-    )
 }
 
 private val IconSlot = 48.dp
