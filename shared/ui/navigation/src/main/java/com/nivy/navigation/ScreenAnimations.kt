@@ -16,11 +16,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.utils.blockTouches
 import com.nivy.design.utils.thenIf
 
 /**
@@ -113,14 +112,6 @@ private fun Modifier.screenAnimation(
         touches.drawWithContent {
             drawContent()
             drawRect(Color.Black, alpha = CoveredDimAlpha * (1f - progress.value))
-        }
-    }
-}
-
-private fun Modifier.blockTouches() = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
         }
     }
 }

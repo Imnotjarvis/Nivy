@@ -319,10 +319,11 @@ One that looks smaller than those around it gives way to another drawing, as
   clear of its fade, so once there's nothing more to scroll the fade covers nothing, and doesn't
   show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
-  the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
-  action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things
-  as they were. A choice a sheet's row opens, as the buckets' Carry over month, unfolds in place
-  under the row, the sheet scrolling to show it, never as a second sheet over it.
+  the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
+  no touches and keeps showing its data, which its page has cleared (`dialogData`). Its × and its
+  main action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves
+  things as they were. A choice a sheet's row opens, as the buckets' Carry over month, unfolds in
+  place under the row, the sheet scrolling to show it, never as a second sheet over it.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
