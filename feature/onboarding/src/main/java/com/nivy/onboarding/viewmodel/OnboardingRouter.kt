@@ -137,13 +137,13 @@ class OnboardingRouter(
         baseCurrency: NivyCurrency,
         accountsWithBalance: suspend () -> ImmutableList<AccountBalance>,
     ) {
-        routeToAccounts(
-            baseCurrency = baseCurrency,
-            accountsWithBalance = accountsWithBalance
-        )
-
         if (restoredFromImport) {
             completeOnboarding(baseCurrency = baseCurrency)
+        } else {
+            routeToAccounts(
+                baseCurrency = baseCurrency,
+                accountsWithBalance = accountsWithBalance
+            )
         }
     }
     // ------------------------------------- Step 3 -------------------------------------------------
