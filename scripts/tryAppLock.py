@@ -408,6 +408,8 @@ def scroll_to(pattern):
             return node
         sh(f"input swipe {width // 2} {height * 7 // 10} {width // 2} {height * 4 // 10} 400")
         time.sleep(1)
+    log("not found by scrolling:", pattern, "| shows:", words(look())[:25], focus())
+    shot(f"no {pattern}")
     raise RuntimeError(f"no {pattern} after scrolling")
 
 
@@ -435,8 +437,15 @@ def open_privacy_settings():
 
 
 def turn_on_the_lock():
-    tap(open_privacy_settings())
-    time.sleep(1.5)
+    open_privacy_settings()
+    # A tap on a page that still scrolls only stops it.
+    for _ in range(4):
+        time.sleep(1)
+        tap(scroll_to("Lock app"))
+        time.sleep(1.5)
+        if find("Lock after leaving", look()):
+            break
+        log("Lock app didn't switch on; again")
     tap(scroll_to("Lock after leaving"))
     time.sleep(1.5)
     tap_on("Immediately")
