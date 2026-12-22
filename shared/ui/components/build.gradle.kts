@@ -18,5 +18,6 @@ dependencies {
     implementation(libs.keval)
     implementation(libs.androidx.recyclerview)
 
+    testImplementation(projects.shared.data.coreTesting)
     testImplementation(projects.shared.ui.testing)
 }
