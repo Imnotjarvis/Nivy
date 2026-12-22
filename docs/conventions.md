@@ -643,6 +643,9 @@ uses becomes `internal`.
   records nothing, and writes a sheet a test to `build/screenshots/`: each picture beside its
   reference image, in each of the test's colors. `--as A`, then `--as B` after changing the code,
   puts the versions side by side.
+- On CI two machines share the unit and screenshot tests (`scripts/testTasks.sh`), and a module that
+  didn't change takes its results from the cache. At night all of them run again on `main`, as some
+  use random data.
 - Instrumented tests (`src/androidTest` in `shared:data:core` and `shared:domain`) cover what
   needs a real database or real files: migrations, balances, backups.
 - `main` takes changes through pull requests only, squash-merged, once these checks pass:

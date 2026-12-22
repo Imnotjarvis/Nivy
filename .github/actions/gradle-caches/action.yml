@@ -1,0 +1,34 @@
+# Brings back what earlier runs downloaded, for a job that runs Gradle: Gradle itself, the plugins
+# and the libraries. After setup-java and setup-gradle, whose own cache is off.
+#
+# The caches are kept under the build files' hash. When those change, the latest earlier ones come
+# back instead, and only what changed is downloaded: starting from nothing took each job 2 minutes
+# more, and Maven Central refused some of the downloads ("429 Too Many Requests"). To start over,
+# raise the -v1.
+#
+# build.yml's test job is the only one that saves them, under `key`, when `complete` isn't true.
+name: Gradle's caches
+description: Restores what earlier runs downloaded for Gradle, and Gradle itself.
+outputs:
+  complete:
+    description: Whether they are the ones of these build files ('true'), and not of earlier ones.
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: What to save them under.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+runs:
+  using: composite
+  steps:
+    - name: Restore the caches
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+        key: gradle-v1-${{ hashFiles('**/*.gradle.kts', 'gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties') }}
+        restore-keys: gradle-v1-
+
+    - name: Download Gradle
+      shell: bash
+      run: scripts/downloadGradle.sh
