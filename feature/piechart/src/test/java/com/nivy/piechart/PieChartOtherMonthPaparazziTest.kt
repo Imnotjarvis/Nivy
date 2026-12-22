@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
 
-/** Last month's expenses, seen in December: the month's bar, with "This month" under it. */
+/** Last month's expenses, seen in December: the month's bar, with the × back to this month. */
 @RunWith(TestParameterInjector::class)
 class PieChartOtherMonthPaparazziTest(
     @TestParameter

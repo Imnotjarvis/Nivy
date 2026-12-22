@@ -7,12 +7,14 @@ import com.nivy.wallet.ui.component.transaction.transactions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -46,7 +49,7 @@ import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.theme.components.BalanceRow
-import com.nivy.wallet.ui.theme.components.CenteredOutlinedButton
+import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
@@ -291,12 +294,32 @@ private fun LazyListScope.breakdownChart(
             }
             AnimatedVisibility(visible = picked, enter = openInPlace(), exit = closeInPlace()) {
                 Column {
-                    CenteredOutlinedButton(stringResource(R.string.piechart_show_all), onClick = { onEvent(showAll) })
+                    ShowAll { onEvent(showAll) }
                     Spacer(Modifier.height(8.dp))
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+// Lets go of the chart's pick: an outlined 40 dp pill centered in a row 48 dp high, so what's right above
+// or under the row keeps 4 dp off it, and a tap reaches it across the row's height.
+@Composable
+private fun ShowAll(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        NivyOutlinedButton(
+            text = stringResource(R.string.piechart_show_all),
+            iconStart = null,
+            minHeight = 40.dp,
+            padding = 8.dp,
+            onClick = onClick,
+        )
     }
 }
 

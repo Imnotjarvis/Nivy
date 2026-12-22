@@ -29,8 +29,7 @@ import java.time.LocalDateTime
  * comes in from the end, an earlier one from the start. The current balance stays as it is. The
  * same month's content changes where it is. Content left from another month, which the state says
  * isn't whole, is replaced at once. Measured on frames 20 ms apart, the state changing once the
- * first frame is drawn, on a day none of the months is in, so that "This month" stays under the
- * month's bar.
+ * first frame is drawn, on a day none of the months is in, so that the × stays in the month's bar.
  */
 class BalanceMonthChangeTest {
     private val frames = mutableListOf<BufferedImage>()

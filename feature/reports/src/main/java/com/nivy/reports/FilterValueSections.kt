@@ -97,7 +97,7 @@ internal fun SectionHeading(
     }
 }
 
-/** An outlined pill with words alone, 40 dp tall, as "This month" is. */
+/** An outlined pill with words alone, 40 dp tall, as the pie chart's "Show all" is. */
 @Composable
 internal fun Pill(text: String, onClick: () -> Unit) {
     NivyOutlinedButton(

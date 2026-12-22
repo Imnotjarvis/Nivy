@@ -17,7 +17,7 @@ import java.util.Locale
 /**
  * The pie chart on a phone 360 dp wide, as many are, on the months with the longest labels: this
  * year's September, and a September of another year, which the bar writes with its year. The label,
- * its arrows and "This month" keep their room. Drawn at twice the size of a dp.
+ * its × and the arrows keep their room. Drawn at twice the size of a dp.
  */
 class PieChartNarrowPaparazziTest {
     @get:Rule

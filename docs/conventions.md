@@ -245,8 +245,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's top row: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
-  Away from this month, an outlined "This month" right under the bar goes back to it, opening and
-  closing in place; a period has no ×, which reads as "close". The bar scrolls with its page.
+  Away from this month, a × after the label goes back to it, as on Home's month chip, so nothing
+  under the bar moves; TalkBack reads it as "This month". The arrows and the × always keep their
+  room: a month whose name doesn't fit beside them, as in larger text on a narrow phone, is written
+  short ("Sep"), and days too long for a line go on onto the next. The bar scrolls with its page.
   Home uses a month chip instead, which also scrolls with the page. The bar alone names the period:
   nothing under the page's title repeats it, and a month that starts on another day than the 1st
   is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
