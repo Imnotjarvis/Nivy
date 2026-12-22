@@ -6,6 +6,7 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
@@ -18,6 +19,8 @@ class ShowTagModalTapTest : PageTapTest() {
     private val added = mutableListOf<Tag>()
     private val removed = mutableListOf<Tag>()
     private val deleted = mutableListOf<Tag>()
+    private val renamed = mutableListOf<Tag>()
+    private val named = mutableListOf<String>()
 
     @Test
     fun `a tag that isn't on it is added, and one that is comes off`() {
@@ -40,14 +43,40 @@ class ShowTagModalTapTest : PageTapTest() {
             listOf("Are you sure you want to delete the following tag:\t'Holiday' ?")
     }
 
+    @Test
+    fun `the dialog that renames a tag stays as you left it until it's gone`() {
+        // when
+        onTheSheet(hold("#Holiday"), type("Trip", field = 1), tap("Save"))
+
+        // then
+        renamed shouldBe listOf(Holiday.copy(name = NotBlankTrimmedString.unsafe("Trip")))
+        lastOfItsDialog() shouldContainAll listOf("Edit Tag Name", "Trip", "Save")
+    }
+
+    @Test
+    fun `the dialog that adds a tag stays as you left it until it's gone`() {
+        // when
+        onTheSheet(tap("Add new"), type("Trip", field = 1), tap("Add"))
+
+        // then
+        named shouldBe listOf("Trip")
+        lastOfItsDialog() shouldContainAll listOf("Tag Name", "Trip", "Add")
+    }
+
+    /** What the dialog with a tag's name read on the last frame it was there, as it faded out. */
+    private fun lastOfItsDialog(): List<String> {
+        words.filter { "Tag Name" in it } shouldBe emptyList()
+        return read.last { frame -> frame.any { "Tag Name" in it } }
+    }
+
     private fun onTheSheet(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview {
             ShowTagModal(
                 onDismiss = {},
                 allTagList = persistentListOf(Holiday, Family),
                 selectedTagList = persistentListOf(Family.id),
-                onTagAdd = {},
-                onTagEdit = { _, _ -> },
+                onTagAdd = { named += it },
+                onTagEdit = { _, renamedTag -> renamed += renamedTag },
                 onTagDelete = { deleted += it },
                 onTagSelected = { added += it },
                 onTagDeSelected = { removed += it },

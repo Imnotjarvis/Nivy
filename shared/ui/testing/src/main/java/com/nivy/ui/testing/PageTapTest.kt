@@ -25,14 +25,17 @@ abstract class PageTapTest {
     private val phoneLanguage = Locale.getDefault()
     private lateinit var root: RootForTest
 
-    /** What the page and the sheet over it read on each frame so far, as a sheet closes too. */
+    /**
+     * What the page and the sheet over it read on each frame so far, as a sheet closes too: their words,
+     * and what's typed in their fields.
+     */
     protected val read = mutableListOf<List<String>>()
 
     /** What they read on the last frame. */
     protected val words get() = read.lastOrNull().orEmpty()
 
     @get:Rule
-    val paparazzi = measuringPaparazzi { read += nodes().flatMap { it.words() } }
+    val paparazzi = measuringPaparazzi { read += nodes().flatMap { it.words() + it.typed() } }
 
     @Before
     fun speakEnglish() {
@@ -99,6 +102,9 @@ abstract class PageTapTest {
 
     private fun SemanticsNode.words(): List<String> =
         config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private fun SemanticsNode.typed(): List<String> =
+        listOfNotNull(config.getOrNull(SemanticsProperties.EditableText)?.text)
 
     private companion object {
         // A step has the time a sheet takes to open or close.

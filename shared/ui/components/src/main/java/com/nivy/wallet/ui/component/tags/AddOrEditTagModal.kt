@@ -17,18 +17,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import arrow.core.raise.either
 import com.nivy.data.model.Tag
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.TagId
+import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyTitleTextField
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.ui.R
 
 @ExperimentalFoundationApi
@@ -45,18 +45,12 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
 ) {
     val titleFocus = remember { FocusRequester() }
 
-    var titleTextFieldValue by remember(id) {
-        mutableStateOf(
-            TextFieldValue(
-                initialTag?.name?.value ?: "",
-                selection = TextRange(initialTag?.name?.value?.length ?: 0)
-            )
-        )
+    val opened = initialTag to remember(id) {
+        mutableStateOf(selectEndTextFieldValue(initialTag?.name?.value))
     }
-
-    var filename by remember(id) {
-        mutableStateOf(initialTag?.name?.value ?: "")
-    }
+    // Closing clears the tag and starts a new name: the dialog keeps showing the last while it fades out.
+    val (tag, typed) = dialogData(opened.takeIf { visible }) ?: opened
+    var name by typed
 
     NivyModal(
         modifier = modifier,
@@ -66,21 +60,21 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
         primaryAction = {
             // Add when the tag is new, Save when it's renamed.
             ModalAddSave(
-                item = initialTag,
-                enabled = filename.isNotEmpty(),
+                item = tag,
+                enabled = name.text.isNotEmpty(),
                 onClick = {
-                    if (initialTag != null) {
+                    if (tag != null) {
                         val updatedTag = either {
-                            initialTag.copy(
-                                name = NotBlankTrimmedString.from(filename).bind()
+                            tag.copy(
+                                name = NotBlankTrimmedString.from(name.text).bind()
                             )
                         }.getOrNull()
 
                         if (updatedTag != null) {
-                            onTagEdit(initialTag, updatedTag)
+                            onTagEdit(tag, updatedTag)
                         }
                     } else {
-                        onTagAdd(filename)
+                        onTagAdd(name.text)
                     }
                     onDismiss()
                 },
@@ -94,14 +88,14 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
                 .padding(start = 0.dp, end = 32.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ModalTitle(text = if (initialTag == null) "Tag Name" else "Edit Tag Name")
+            ModalTitle(text = if (tag == null) "Tag Name" else "Edit Tag Name")
 
             Spacer(modifier = Modifier.weight(1f))
 
-            if (initialTag != null) {
+            if (tag != null) {
                 DeleteButton(
                     onClick = {
-                        onTagDelete(initialTag)
+                        onTagDelete(tag)
                     }
                 )
             }
@@ -113,11 +107,10 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .focusRequester(titleFocus),
-            value = titleTextFieldValue,
+            value = name,
             hint = stringResource(R.string.enter_tag_name),
         ) {
-            titleTextFieldValue = it
-            filename = it.text
+            name = it
         }
 
         LaunchedEffect(titleFocus) {
