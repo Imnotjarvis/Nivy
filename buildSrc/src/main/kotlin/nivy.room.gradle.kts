@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-    implementation(libs.bundles.room)
+    implementation(libs.room.runtime)
     ksp(libs.room.compiler)
 
     androidTestImplementation(libs.room.testing)

@@ -20,7 +20,7 @@ dependencies {
 
     androidTestImplementation(libs.bundles.integration.testing)
     // The instrumented tests open a real database; the module's own code goes through the repositories.
-    androidTestImplementation(libs.bundles.room)
+    androidTestImplementation(libs.room.runtime)
     // The exchange-rate test reads a recorded response through Ktor's mock engine, not the network
     androidTestImplementation(libs.bundles.ktor)
     androidTestImplementation(libs.ktor.client.mock)

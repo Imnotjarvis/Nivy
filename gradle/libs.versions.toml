@@ -103,7 +103,6 @@ glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = 
 room-plugin = { module = "androidx.room:androidx.room.gradle.plugin", version.ref = "room" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 
 datastore = { module = "androidx.datastore:datastore-preferences", version = "1.3.0" }
@@ -120,8 +119,8 @@ kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", ver
 
 # AndroidX
 androidx-biometrics = { module = "androidx.biometric:biometric", version = "1.4.0" }
-androidx-activity = { module = "androidx.activity:activity-ktx", version = "1.13.1" }
-androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
+androidx-activity = { module = "androidx.activity:activity", version = "1.13.1" }
+androidx-work = { module = "androidx.work:work-runtime", version.ref = "androidx-work" }
 androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version = "1.4.0" }
 androidx-splashscreen = { module = "androidx.core:core-splashscreen", version = "1.2.0" }
 
@@ -216,9 +215,6 @@ compose = [
     "compose-activity",
     "compose-viewmodel",
 ]
-activity = [
-    "androidx-activity",
-]
 glance = [
     "glance",
     "glance-appwidget",
@@ -226,8 +222,4 @@ glance = [
 hilt = [
     "hilt",
     "hilt-work"
-]
-room = [
-    "room-runtime",
-    "room-ktx"
 ]

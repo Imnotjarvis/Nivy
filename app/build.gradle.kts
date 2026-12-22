@@ -179,7 +179,7 @@ dependencies {
     implementation(libs.bundles.kotlin.android)
     implementation(libs.bundles.arrow)
     implementation(libs.bundles.compose)
-    implementation(libs.bundles.activity)
+    implementation(libs.androidx.activity)
     implementation(libs.datastore)
     implementation(libs.androidx.biometrics)
     implementation(libs.androidx.splashscreen)
