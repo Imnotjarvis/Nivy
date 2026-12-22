@@ -22,7 +22,6 @@ import com.nivy.ui.R
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.White
-import androidx.compose.ui.graphics.ColorFilter
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.MaterialTheme
 
@@ -71,14 +70,13 @@ fun OnboardingButton(
         )
 
         if (hasNext && enabled) {
-            Image(
+            NivyIcon(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(vertical = 8.dp)
                     .padding(end = 24.dp),
-                painter = painterResource(id = R.drawable.ic_onboarding_next_arrow),
-                colorFilter = ColorFilter.tint(readableTint(fill, White)),
-                contentDescription = null
+                icon = R.drawable.ic_arrow_right,
+                tint = readableTint(fill, White),
             )
         }
     }

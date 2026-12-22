@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -40,6 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.utils.formatDecimals
@@ -397,8 +397,8 @@ fun InfoRow(
                     .background(fill, MaterialTheme.shapes.extraSmall),
                 contentAlignment = Alignment.Center,
             ) {
-                // Its mark as wide as the dot, where the dot would be.
-                if (ticked) NivyIcon(R.drawable.ic_check, Modifier.requiredSize(24.dp), tint = titleColor)
+                // Its mark where the dot would be, about as wide.
+                if (ticked) NivyIcon(R.drawable.ic_check, size = IconSize.Small, tint = titleColor)
             }
             Spacer(Modifier.width(8.dp))
         }

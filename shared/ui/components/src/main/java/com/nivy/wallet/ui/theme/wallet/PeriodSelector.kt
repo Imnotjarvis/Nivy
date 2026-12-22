@@ -40,6 +40,7 @@ import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.ui.theme.components.ClearIcon
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import androidx.compose.material3.MaterialTheme
 
@@ -79,7 +80,8 @@ fun PeriodSelector(
                     }
                     .padding(all = 8.dp)
                     .rotate(-180f),
-                icon = R.drawable.ic_arrow_right
+                icon = R.drawable.ic_arrow_right,
+                size = IconSize.Large,
             )
         }
 
@@ -96,7 +98,8 @@ fun PeriodSelector(
                         onNextMonth()
                     }
                     .padding(all = 8.dp),
-                icon = R.drawable.ic_arrow_right
+                icon = R.drawable.ic_arrow_right,
+                size = IconSize.Large,
             )
         }
 

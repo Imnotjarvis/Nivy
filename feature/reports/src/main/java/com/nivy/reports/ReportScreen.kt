@@ -38,6 +38,7 @@ import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.component.IncomeExpensesCards
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.transactions
@@ -172,7 +173,7 @@ internal fun BoxWithConstraintsScope.UI(
             // A filter that matched nothing: its scope stays above, and the way on is to change it.
             state.filter != null -> item {
                 ReportEmptyState(
-                    icon = R.drawable.ic_notransactions,
+                    icon = R.drawable.ic_notransactions_l,
                     title = emptyStateTitle,
                     text = emptyStateText,
                     button = stringResource(R.string.report_edit_filter),
@@ -435,6 +436,7 @@ private fun ReportEmptyState(
 
         NivyIcon(
             icon = icon,
+            size = IconSize.Page,
             tint = Gray
         )
 
@@ -463,7 +465,7 @@ private fun ReportEmptyState(
         Spacer(Modifier.height(32.dp))
 
         NivyButton(
-            iconStart = R.drawable.ic_filter_xs,
+            iconStart = R.drawable.ic_filter,
             text = button,
             onClick = onClick
         )
@@ -496,11 +498,9 @@ private fun ReportHeader(
             )
         }
 
-        // Its icon is drawn on 24 dp, the others' on 32: in more room, as big a circle.
         CircleButtonFilled(
-            icon = R.drawable.ic_filter_xs,
+            icon = R.drawable.ic_filter,
             contentDescription = stringResource(R.string.filter),
-            clickAreaPadding = 12.dp,
             onClick = onFilter,
         )
     }

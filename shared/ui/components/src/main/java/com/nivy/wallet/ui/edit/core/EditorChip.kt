@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,8 +63,9 @@ fun ChipFrame(
 }
 
 /**
- * A part of a chip, the whole of it the tap [modifier] carries: its icon, its text, and [end] after
- * it. The text gives way first, ending in an ellipsis, when the chip would be wider than the row.
+ * A part of a chip, the whole of it the tap [modifier] carries: its icon, [pickedIcon] if it's one
+ * picked for a category and not one of the app's own, its text, and [end] after it. The text gives
+ * way first, ending in an ellipsis, when the chip would be wider than the row.
  */
 @Composable
 fun RowScope.ChipPart(
@@ -71,7 +74,7 @@ fun RowScope.ChipPart(
     style: ChipStyle,
     modifier: Modifier = Modifier,
     end: Dp = 16.dp,
-    iconInset: Dp = 0.dp,
+    pickedIcon: Boolean = false,
     color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Row(
@@ -82,7 +85,7 @@ fun RowScope.ChipPart(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            ChipIcon(icon = icon, color = color, inset = iconInset)
+            ChipIcon(icon = icon, color = color, picked = pickedIcon)
             Spacer(Modifier.width(8.dp))
         }
         Text(
@@ -95,27 +98,25 @@ fun RowScope.ChipPart(
 }
 
 /**
- * A chip's icon, in a 24 dp box: one drawn larger than the others sits [inset] in it, as big to the
- * eye ([ChipIconInset]). It's drawn in a layer of its own, so its tinted edges come out the same
- * wherever the chip lies, as it slides with a chip coming or going above it.
+ * A chip's icon, in a 24 dp box: one of the app's own, or, [picked] for a category, over the whole
+ * box, as its drawing has room of its own around it. It's drawn in a layer of its own, so its tinted
+ * edges come out the same wherever the chip lies, as it slides with a chip coming or going above it.
  */
 @Composable
 fun ChipIcon(
     @DrawableRes icon: Int,
     modifier: Modifier = Modifier,
+    picked: Boolean = false,
     color: Color = MaterialTheme.colorScheme.onSurface,
-    inset: Dp = 0.dp,
     contentDescription: String? = null,
 ) {
-    Box(modifier.size(24.dp), contentAlignment = Alignment.Center) {
-        NivyIcon(
-            modifier = Modifier
-                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .size(24.dp - inset * 2),
-            icon = icon,
-            tint = color,
-            contentDescription = contentDescription,
-        )
+    val box = modifier
+        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+        .size(24.dp)
+    if (picked) {
+        Icon(painterResource(icon), contentDescription, box, tint = color)
+    } else {
+        NivyIcon(icon = icon, modifier = box, tint = color, contentDescription = contentDescription)
     }
 }
 
@@ -141,7 +142,6 @@ fun EditorChip(
     set: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    iconInset: Dp = 0.dp,
     onPanel: Boolean = false,
 ) {
     ChipFrame(filled = set, modifier = modifier, onPanel = onPanel) {
@@ -150,7 +150,6 @@ fun EditorChip(
             text = text,
             icon = icon,
             style = if (set) ChipStyle.Set else ChipStyle.Offer,
-            iconInset = iconInset,
         )
     }
 }
@@ -168,7 +167,6 @@ fun SwitchChip(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     switchModifier: Modifier = Modifier,
-    iconInset: Dp = 0.dp,
 ) {
     ChipFrame(filled = on, modifier = modifier) {
         ChipPart(
@@ -178,7 +176,6 @@ fun SwitchChip(
             text = if (on) onText else offText,
             icon = icon,
             style = if (on) ChipStyle.Set else ChipStyle.Offer,
-            iconInset = iconInset,
         )
     }
 }
@@ -189,8 +186,5 @@ enum class ChipStyle(val weight: FontWeight) {
     Set(FontWeight.Bold),
     Numbers(FontWeight.SemiBold),
 }
-
-/** How far in its box an icon drawn larger than the others sits, as the card's and the statistics' are. */
-val ChipIconInset = 3.dp
 
 private val ChipHeight = 40.dp

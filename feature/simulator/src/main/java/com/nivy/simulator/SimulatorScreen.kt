@@ -96,7 +96,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
                     .padding(horizontal = 16.dp)
                     .testTag("simulator_simulation"),
                 text = simulation.name.value,
-                iconStart = R.drawable.ic_vue_edu_calculator,
+                iconStart = R.drawable.ic_calculator,
                 minHeight = 48.dp,
             ) { onEvent(SimulatorEvent.Choose) }
             Spacer(Modifier.height(12.dp))

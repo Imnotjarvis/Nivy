@@ -20,6 +20,7 @@ import com.nivy.design.system.colors.onTint
 import com.nivy.design.system.colors.tintOver
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
@@ -58,7 +59,7 @@ internal fun LeftOutChip(modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(12.dp))
-        NivyIcon(icon = R.drawable.home_more_menu_reports, modifier = Modifier.size(16.dp), tint = content)
+        NivyIcon(icon = R.drawable.home_more_menu_reports, size = IconSize.Small, tint = content)
         Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.left_out),

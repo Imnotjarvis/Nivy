@@ -48,8 +48,8 @@ import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import java.time.Instant
 
-/** Insights' icon, in quick access and wherever the page shows nothing else. */
-val InsightsIcon = R.drawable.home_more_menu_reports
+/** Insights' icon, as in quick access, wherever the page shows nothing else. */
+val InsightsIcon = R.drawable.ic_insights_l
 
 // Softer than a field's grey, as the page is mostly the box and what's under it, and still 3:1 against
 // the page in light, dark and minimal.

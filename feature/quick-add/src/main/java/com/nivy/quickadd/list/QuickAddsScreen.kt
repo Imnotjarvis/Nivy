@@ -31,6 +31,7 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.quickadd.QuickAddRow
 import com.nivy.wallet.ui.component.quickadd.name
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -122,7 +123,7 @@ private fun NoQuickAdds() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(48.dp))
-        NivyIcon(icon = R.drawable.ic_custom_star_s, tint = Gray)
+        NivyIcon(icon = R.drawable.ic_star_l, size = IconSize.Page, tint = Gray)
         Spacer(Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.no_quick_adds),

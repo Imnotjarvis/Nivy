@@ -77,7 +77,7 @@ internal fun LoansOneList(
                 // None open: none at all, or every one paid back, whose section follows close under.
                 val none = paidBack.isEmpty()
                 EmptyState(
-                    icon = R.drawable.ic_custom_loan_l,
+                    icon = R.drawable.ic_loans_l,
                     title = stringResource(if (none) R.string.no_loans else R.string.all_loans_paid_back),
                     text = stringResource(
                         if (none) R.string.no_loans_description else R.string.all_loans_paid_back_description

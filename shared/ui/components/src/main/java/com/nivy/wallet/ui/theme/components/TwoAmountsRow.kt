@@ -1,13 +1,11 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -104,15 +102,12 @@ private fun LabeledAmount(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (icon != null) {
-            // The glyph at Home's size in the label's line: it's drawn in the middle half of its
-            // box, so the box's empty edge spills out of the line unseen.
-            Box(modifier = Modifier.size(GlyphLine), contentAlignment = Alignment.Center) {
-                NivyIcon(
-                    modifier = Modifier.requiredSize(GlyphBox),
-                    icon = icon,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            // The glyph at Home's size in the label's line, a little taller than the line.
+            NivyIcon(
+                modifier = Modifier.size(GlyphLine),
+                icon = icon,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             Text(
                 text = label,
@@ -137,7 +132,6 @@ private fun LabeledAmount(
     }
 }
 
-// The line between the amounts; a glyph's line, as tall as a label's; and the box it's drawn in.
+// The line between the amounts, and a glyph's line, as tall as a label's.
 private val LabeledHeight = 48.dp
 private val GlyphLine = 16.dp
-private val GlyphBox = 32.dp

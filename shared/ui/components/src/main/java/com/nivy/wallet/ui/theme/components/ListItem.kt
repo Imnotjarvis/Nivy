@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
@@ -28,8 +29,9 @@ import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 
 /**
- * A chip to choose, with its icon and [text]. In a row that scrolls, the row puts 12 dp after each
- * one; in a dialog, they go in a [ListItemFlowRow].
+ * A chip to choose, an account or a category say, with its [text] and the [icon] picked for it, or
+ * its [defaultIcon]. In a row that scrolls, the row puts 12 dp after each one; in a dialog, they go
+ * in a [ListItemFlowRow].
  */
 @Composable
 fun ListItem(
@@ -39,6 +41,33 @@ fun ListItem(
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: (selected: Boolean) -> Unit
+) {
+    ListItemChip(text = text, selected = selected, onClick = onClick, modifier = modifier) { tint ->
+        ItemIconSDefaultIcon(iconName = icon, defaultIcon = defaultIcon, tint = tint)
+    }
+}
+
+/** A [ListItem] whose [icon] is one of the app's own, as an income's or an expense's. */
+@Composable
+fun ListItem(
+    @DrawableRes icon: Int,
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: (selected: Boolean) -> Unit
+) {
+    ListItemChip(text = text, selected = selected, onClick = onClick, modifier = modifier) { tint ->
+        NivyIcon(icon = icon, tint = tint)
+    }
+}
+
+@Composable
+private fun ListItemChip(
+    text: String,
+    selected: Boolean,
+    onClick: (selected: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable (tint: Color) -> Unit,
 ) {
     // Picked, it's filled with the accent and has a tick before its icon; the tick, the icon and the
     // name are readable on it, as on a button. The others are outlined.
@@ -61,11 +90,7 @@ fun ListItem(
             NivyIcon(icon = R.drawable.ic_check, tint = textColor)
         }
 
-        ItemIconSDefaultIcon(
-            iconName = icon,
-            defaultIcon = defaultIcon,
-            tint = textColor
-        )
+        icon(textColor)
 
         Spacer(Modifier.width(4.dp))
 

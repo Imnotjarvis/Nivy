@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
 import com.nivy.domain.di.FeaturesEntryPoint
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.utils.amountToDoubleOrNull
 import com.nivy.wallet.utils.formatInputAmount
 import com.nivy.wallet.utils.formatInt
@@ -110,7 +111,8 @@ fun BoxWithConstraintsScope.AmountModal(
                 )
                     .testTag("btn_calculator")
                     .padding(all = 4.dp),
-                icon = R.drawable.ic_custom_calculator_m,
+                icon = R.drawable.ic_calculator,
+                size = IconSize.Large,
                 tint = MaterialTheme.colorScheme.onSurface,
                 contentDescription = stringResource(R.string.calculator),
             )
@@ -438,6 +440,7 @@ internal fun AmountKeyboard(
                 .padding(all = 24.dp)
                 .testTag("key_del"),
             icon = R.drawable.ic_backspace,
+            size = IconSize.Large,
             tint = Red,
             contentDescription = stringResource(R.string.backspace),
         )

@@ -121,6 +121,7 @@ private fun YearArrow(onClick: (() -> Unit)?, back: Boolean) {
             .padding(all = 8.dp)
             .rotate(if (back) -180f else 0f),
         icon = R.drawable.ic_arrow_right,
+        size = IconSize.Large,
         tint = if (onClick != null) MaterialTheme.colorScheme.onSurface else Gray,
         contentDescription = stringResource(if (back) R.string.year_earlier else R.string.year_later),
     )

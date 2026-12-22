@@ -117,7 +117,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
             // An incomplete filter would be dropped as it's applied: it can't be until it's complete.
             ModalPositiveButton(
                 text = stringResource(R.string.apply_filter),
-                iconStart = R.drawable.ic_filter_xs,
+                iconStart = R.drawable.ic_filter,
                 enabled = localFilter.validate(),
             ) {
                 onSetFilter(localFilter)

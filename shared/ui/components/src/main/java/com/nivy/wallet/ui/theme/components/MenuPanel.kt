@@ -130,7 +130,7 @@ fun MenuRow(
             .padding(start = 16.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NivyIcon(modifier = Modifier.size(24.dp), icon = icon, tint = iconTint)
+        NivyIcon(modifier = Modifier.size(24.dp), icon = icon, size = IconSize.Large, tint = iconTint)
         Spacer(Modifier.width(12.dp))
         Text(
             modifier = Modifier.weight(1f, fill = false),

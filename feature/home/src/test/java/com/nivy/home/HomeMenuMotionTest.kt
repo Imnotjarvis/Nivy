@@ -50,7 +50,7 @@ import kotlin.math.atan2
  * it has long been open: the menu by its pixels under the button lighter than the page, a color of
  * its own under the dim; whether it's solid by its fill above its first row; its rows' fade by their
  * darkest ink; what's there to tap on its nodes; how far the button has turned by the way its
- * lines' ink spreads.
+ * middle line's ink spreads.
  */
 @RunWith(TestParameterInjector::class)
 class HomeMenuMotionTest(
@@ -220,9 +220,9 @@ class HomeMenuMotionTest(
     }
 
     // How far the lines on the button whose middle is at [middleX], [middleY] have turned, in
-    // degrees clockwise, from -90 to 90: the axis their ink spreads along most, by its second
-    // moments, each pixel within [InkRoom] of the middle weighed by how far it is from the fill,
-    // which is read further out, where only the fill is.
+    // degrees clockwise, from -90 to 90: the axis the middle one's ink spreads along most, by its
+    // second moments, each pixel within [InkRoom] of the middle weighed by how far it is from the
+    // fill, which is read further out, where only the fill is.
     private fun IntArray.turn(width: Int, middleX: Int, middleY: Int): Double {
         val fill = this[(middleY - px(FillRoom)) * width + middleX]
         val room = px(InkRoom)
@@ -308,9 +308,9 @@ private const val UnderButton = 2.0
 private const val TopPadding = 4.0
 private const val CornerRoom = 16.0
 
-// In dp from the button's middle: within what its lines are, 16 dp by 12 with their round ends,
-// however they've turned; where only its fill is, inside its edge.
-private const val InkRoom = 12.0
+// In dp from the button's middle: within what only the middle of its three lines is, 18 dp long, the
+// other two starting 6 dp away, however they've turned; where only its fill is, inside its edge.
+private const val InkRoom = 5.0
 private const val FillRoom = 16.0
 
 // The menu's size as it starts to grow, of its whole size.

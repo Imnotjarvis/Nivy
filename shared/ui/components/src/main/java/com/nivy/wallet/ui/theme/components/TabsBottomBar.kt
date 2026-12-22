@@ -50,7 +50,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.base.model.BottomBarStyle
@@ -92,9 +91,6 @@ private val PillFabInset = 6.5.dp
 private val PillFabSize = PillHeight - PillFabInset * 2
 private val PillFabGap = 9.5.dp
 internal val PillFabSlot = PillFabGap + PillFabSize + PillFabInset
-
-// The + glyph's box in either button: 12 dp inside the classic one, 3 dp inside the pill's.
-private val FabIconSize = 40.dp
 
 // The screen's blocks' margin from its edges, which the message keeps.
 internal val BlockMargin = 16.dp
@@ -237,10 +233,10 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
 }
 
 /**
- * A tab of [TabsBottomBar]: its icon, at its own size or at [iconSize], which TalkBack reads by the
- * tab's [name]. Selected, it takes [selectedColor], which alone shows the current tab: there's no
- * mark or pill. Chosen, it fades to it as the page changes, in 200 ms, and pops; the tab left fades
- * back. Without [onClick], as in a sample of the bar, it can't be tapped and TalkBack skips it.
+ * A tab of [TabsBottomBar]: its icon, which TalkBack reads by the tab's [name]. Selected, it takes
+ * [selectedColor], which alone shows the current tab: there's no mark or pill. Chosen, it fades to
+ * it as the page changes, in 200 ms, and pops; the tab left fades back. Without [onClick], as in a
+ * sample of the bar, it can't be tapped and TalkBack skips it.
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -249,7 +245,6 @@ fun RowScope.BottomBarTab(
     selected: Boolean,
     selectedColor: Color,
     modifier: Modifier = Modifier,
-    iconSize: Dp = Dp.Unspecified,
     onClick: (() -> Unit)?,
 ) {
     val content by animateColorAsState(
@@ -283,13 +278,13 @@ fun RowScope.BottomBarTab(
         contentAlignment = Alignment.Center,
     ) {
         NivyIcon(
-            modifier = (if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier)
-                // Read as it's drawn: the pop doesn't recompose the tab.
-                .graphicsLayer {
-                    scaleX = pop.value
-                    scaleY = pop.value
-                },
+            // Read as it's drawn: the pop doesn't recompose the tab.
+            modifier = Modifier.graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+            },
             icon = icon,
+            size = IconSize.Large,
             tint = content,
             contentDescription = name.takeIf { onClick != null },
         )
@@ -398,10 +393,9 @@ private fun AddButton(
             contentAlignment = Alignment.Center,
         ) {
             NivyIcon(
-                modifier = Modifier
-                    .size(FabIconSize)
-                    .graphicsLayer { rotationZ = iconRotation() },
-                icon = R.drawable.ic_add,
+                modifier = Modifier.graphicsLayer { rotationZ = iconRotation() },
+                icon = R.drawable.ic_plus,
+                size = IconSize.Large,
                 tint = contentColor,
             )
         }

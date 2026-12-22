@@ -44,6 +44,7 @@ fun NivyCircleButton(
             .clickable(onClick = onClick, enabled = enabled, role = Role.Button)
             .padding(all = backgroundPadding),
         icon = icon,
+        size = IconSize.Large,
         tint = readableTint(fill, tint),
         contentDescription = contentDescription
     )

@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.applocked
 
 import android.content.Context
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,8 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,13 +62,12 @@ internal fun BoxWithConstraintsScope.AppLockedScreen(
 
         Spacer(Modifier.weight(1f))
 
-        Image(
-            modifier = Modifier
-                .size(width = 96.dp, height = 138.dp),
-            painter = painterResource(id = R.drawable.ic_fingerprint),
-            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.surfaceVariant),
-            contentScale = ContentScale.FillBounds,
-            contentDescription = null
+        // The page's picture, bigger than any icon.
+        Icon(
+            modifier = Modifier.size(120.dp),
+            painter = painterResource(id = R.drawable.ic_fingerprint_l),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.surfaceVariant,
         )
 
         Spacer(Modifier.weight(1f))

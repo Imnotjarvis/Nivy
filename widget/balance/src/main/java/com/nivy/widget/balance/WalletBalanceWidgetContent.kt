@@ -202,8 +202,8 @@ private fun Figures(
         name = resources.getString(R.string.expenses),
         amount = expense,
     )
-    // The glyphs' boxes hold their ink 8 dp in from the start: as much room at a line's end centers
-    // the ink.
+    // The glyphs' boxes hold their ink about 8 dp in from the start: as much room at a line's end
+    // centers the ink.
     if (fit.figuresOnTwoLines) {
         // Each on a line of its own, centered, the lines only as tall as their text.
         Figure(incomeFigure, colors, GlanceModifier.padding(end = 8.dp), glyphHeight = LineGlyphHeight)
@@ -227,23 +227,24 @@ private class FigureContent(
     val amount: String,
 )
 
-// A figure, not a button: plain text beside its colored glyph, no fill. The glyph's box is 32 dp
-// square, its ink 16 dp in the middle: a lower box crops only the empty rows above and below.
+// A figure, not a button: plain text beside its colored glyph, no fill. The glyph is as big as on
+// Home's cards, in the middle of its box, which is as wide as the app's icons' and [glyphHeight] tall.
 @Composable
 private fun Figure(
     figure: FigureContent,
     colors: WidgetColors,
     modifier: GlanceModifier = GlanceModifier,
-    glyphHeight: Dp = GlyphSize,
+    glyphHeight: Dp = GlyphBox,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Image(
-            provider = ImageProvider(figure.glyph),
-            contentDescription = figure.name,
-            modifier = GlanceModifier.size(GlyphSize, glyphHeight),
-            contentScale = ContentScale.Crop,
-            colorFilter = ColorFilter.tint(figure.glyphColor),
-        )
+        Box(GlanceModifier.size(GlyphBox, glyphHeight), contentAlignment = Alignment.Center) {
+            Image(
+                provider = ImageProvider(figure.glyph),
+                contentDescription = figure.name,
+                modifier = GlanceModifier.size(GlyphSize),
+                colorFilter = ColorFilter.tint(figure.glyphColor),
+            )
+        }
         Text(
             text = figure.amount,
             style = TextStyle(
@@ -328,7 +329,8 @@ private fun RowScope.ActionButton(
 }
 
 private val ButtonSize = 52.dp
-private val GlyphSize = 32.dp
+private val GlyphSize = 20.dp
+private val GlyphBox = 32.dp
 
-// A figure's line on its own: its 16 sp text's height, about 21 dp, and the glyph's ink whole.
+// A figure's line on its own: its 16 sp text's height, about 21 dp, and the glyph whole.
 private val LineGlyphHeight = 22.dp
