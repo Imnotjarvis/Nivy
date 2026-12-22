@@ -26,7 +26,7 @@ jobs:
       matrix:
         # Android 9: Biometric draws the button for the PIN itself. 10: it opens the phone's own
         # PIN page. 11 and newer: the system asks for both; 16 is the version the app targets.
-        api: ['29']
+        api: ['29', '30']
     env:
       API: ${{ matrix.api }}
     steps:

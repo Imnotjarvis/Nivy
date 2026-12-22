@@ -78,7 +78,9 @@ def look():
         if start >= 0:
             try:
                 root = ElementTree.fromstring(xml[start:].encode())
-                return [Node(element) for element in root.iter("node")]
+                nodes = [Node(element) for element in root.iter("node")]
+                # Android 10 and 11 also list what's scrolled off the screen, without a place.
+                return [n for n in nodes if n.box[0] < n.box[2] and n.box[1] < n.box[3]]
             except ElementTree.ParseError:
                 pass
         time.sleep(0.5)
