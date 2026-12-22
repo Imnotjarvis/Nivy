@@ -7,6 +7,7 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.Flow
@@ -26,6 +27,7 @@ import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.UUID
 
 class MonthStatsTest {
@@ -177,7 +179,7 @@ class MonthStatsTest {
     @Test
     fun `free to spend is what's left of the spending money for each day still to come`() {
         // The Budget tab's sample month on the 15th: of the 740 of spending money, 219.20 spent.
-        val free = split().freeToSpend()!!
+        val free = split().freeToSpend(carried = null)!!
 
         free.spent shouldBe (219.20 plusOrMinus Cent)
         free.left shouldBe (520.80 plusOrMinus Cent)
@@ -188,7 +190,7 @@ class MonthStatsTest {
     @Test
     fun `what's charged later in the month is taken off free to spend`() {
         // 60 bought by card, charged on the 20th.
-        val free = split(chargedLaterByDay = List(15) { if (it == 4) 60.0 else 0.0 }).freeToSpend()!!
+        val free = split(chargedLaterByDay = List(15) { if (it == 4) 60.0 else 0.0 }).freeToSpend(carried = null)!!
 
         free.spent shouldBe (279.20 plusOrMinus Cent)
         free.left shouldBe (460.80 plusOrMinus Cent)
@@ -197,24 +199,49 @@ class MonthStatsTest {
 
     @Test
     fun `past the spending money, nothing is left to spend`() {
-        val free = split(spentByDay = List(14) { 0.0 } + 800.0).freeToSpend()!!
+        val free = split(spentByDay = List(14) { 0.0 } + 800.0).freeToSpend(carried = null)!!
 
         free.left shouldBe (-60.0 plusOrMinus Cent)
     }
 
     @Test
+    fun `what earlier months went over is taken off free to spend, and said`() {
+        // given: 100 over since August, carried into November
+        val free = split().freeToSpend(Carried(-100.0, YearMonth.of(2026, 8)))!!
+
+        free.spent shouldBe (219.20 plusOrMinus Cent)
+        free.left shouldBe (420.80 plusOrMinus Cent)
+        free.perDay shouldBe (28.05 plusOrMinus Cent)
+        free.over shouldBe EarlierOver(100.0, first = YearMonth.of(2026, 8), last = YearMonth.of(2026, 10))
+    }
+
+    @Test
+    fun `over by more than the month has left, nothing is left to spend`() {
+        val free = split().freeToSpend(Carried(-600.0, YearMonth.of(2026, 10)))!!
+
+        free.left shouldBe (-79.20 plusOrMinus Cent)
+        free.over shouldBe EarlierOver(600.0, first = YearMonth.of(2026, 10), last = YearMonth.of(2026, 10))
+    }
+
+    @Test
+    fun `what earlier months saved adds nothing to free to spend`() {
+        split().freeToSpend(Carried(430.0, YearMonth.of(2026, 6))) shouldBe split().freeToSpend(carried = null)
+        split().freeToSpend(Carried(0.0, YearMonth.of(2026, 6))) shouldBe split().freeToSpend(carried = null)
+    }
+
+    @Test
     fun `on the month's last day, there's no free to spend`() {
-        split(spentByDay = List(30) { 0.0 }).freeToSpend().shouldBeNull()
+        split(spentByDay = List(30) { 0.0 }).freeToSpend(carried = null).shouldBeNull()
     }
 
     @Test
     fun `without a salary, there's no free to spend`() {
-        split(salary = 0.0).freeToSpend().shouldBeNull()
+        split(salary = 0.0).freeToSpend(carried = null).shouldBeNull()
     }
 
     @Test
     fun `a month that isn't the current one has no free to spend`() {
-        split(current = false, spentByDay = emptyList()).freeToSpend().shouldBeNull()
+        split(current = false, spentByDay = emptyList()).freeToSpend(carried = null).shouldBeNull()
     }
 
     @Test

@@ -40,6 +40,8 @@ import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
+import com.nivy.domain.usecase.split.Carried
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
@@ -82,6 +84,7 @@ class MonthDetailUseCase @Inject constructor(
     private val walletBalanceUseCase: WalletBalanceUseCase,
     private val accountBalanceUseCase: AccountBalanceUseCase,
     private val monthSplitUseCase: MonthSplitUseCase,
+    private val carriedOverUseCase: CarriedOverUseCase,
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
@@ -155,7 +158,7 @@ class MonthDetailUseCase @Inject constructor(
             val budgets = budgetRepository.findAll().takeIf { period.month != null }.orEmpty()
             val inMonth = month.paid.ofEveryAccount(range.from(), range.to())
             val split = month.split(range, inMonth, accounts, categories, baseCurrency)
-            val free = split?.freeToSpend()
+            val free = split?.freeToSpend(month.carriedInto(split, accounts, categories, baseCurrency))
             val outlook = month.outlook(points.step, balances, spends, due, free)
             val unusual = month.unusualSoFar(spends)
 
@@ -263,6 +266,24 @@ class MonthDetailUseCase @Inject constructor(
         return monthSplitUseCase.split(
             range = range.toCloseTimeRange(),
             paid = paid,
+            accounts = accounts,
+            categories = categories,
+            baseCurrency = baseCurrency,
+        )
+    }
+
+    // What earlier months carry into the running one, whose [split] this is: asked for only with a
+    // salary, without which there's nothing to spend.
+    private suspend fun Month.carriedInto(
+        split: MonthSplit,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): Carried? {
+        if (split.salary <= 0) return null
+        return carriedOverUseCase.carriedInto(
+            running = YearMonth.from(split.firstDay),
+            startDayOfMonth = startDayOfMonth,
             accounts = accounts,
             categories = categories,
             baseCurrency = baseCurrency,

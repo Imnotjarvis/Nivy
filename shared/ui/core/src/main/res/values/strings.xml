@@ -421,6 +421,8 @@
     <string name="month_your_money">Your money</string>
     <string name="month_per_day">%1$s %2$s a day</string>
     <string name="month_over">over your spending money</string>
+    <!-- Under what's left a day: what earlier months went over, counted in it, and which months -->
+    <string name="month_counting_over">Counting %1$s over in\u00A0%2$s</string>
     <string name="month_set_salary">Set your salary on Budgets to see what you can spend each day</string>
     <string name="month_spent_amount">%1$s %2$s spent</string>
     <string name="month_left_amount">%1$s %2$s left</string>

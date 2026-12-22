@@ -26,6 +26,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.reports.trends.TrendsRange
@@ -97,8 +98,9 @@ class MonthAndTrendsAgreeTest {
             coEvery { balance(any(), any()) } returns BigDecimal.ZERO
         },
         accountBalanceUseCase = accountBalanceUseCase,
-        // October is over: there's no Free to spend to work out from its split.
+        // October is over: there's no Free to spend to work out from its split and what's carried over.
         monthSplitUseCase = mockk<MonthSplitUseCase>(),
+        carriedOverUseCase = mockk<CarriedOverUseCase>(),
         exchangeUseCase = exchangeUseCase,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),

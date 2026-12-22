@@ -15,6 +15,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * The net worth screen's period in detail, amounts in the base currency: its balance a [step] at a
@@ -114,10 +115,21 @@ data class DayReading(val point: LocalDate, val balance: Double, val planned: Bo
 /**
  * What can still be spent each of the [daysLeft] days from the Budget tab's spending money: what's
  * left of the salary once the bills, the investments and what's set aside are taken out, less what
- * was [spent] by choice. [left] is below zero once more was spent than that.
+ * was [spent] by choice, and less what earlier months went [over] where Budgets carries it over.
+ * [left] is below zero once more was spent than that.
  */
 @Immutable
-data class FreeToSpend(val perDay: Double, val daysLeft: Int, val spent: Double, val left: Double)
+data class FreeToSpend(
+    val perDay: Double,
+    val daysLeft: Int,
+    val spent: Double,
+    val left: Double,
+    val over: EarlierOver? = null,
+)
+
+/** The [amount] the months from [first] to [last] went over by, all of them together. */
+@Immutable
+data class EarlierOver(val amount: Double, val first: YearMonth, val last: YearMonth)
 
 /** A budget in the month: its [limit], and what was [spent] of it, as Budgets counts it. */
 @Immutable
