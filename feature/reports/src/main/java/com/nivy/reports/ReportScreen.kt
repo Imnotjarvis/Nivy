@@ -340,7 +340,6 @@ private fun transfersLine(state: ReportScreenState): String? {
     if (state.treatTransfersAsIncExp) return null
     val transferredIn = amountAndCode(state.transfersIn, state.baseCurrency)
     val transferredOut = amountAndCode(state.transfersOut, state.baseCurrency)
-    val moved = { amount: Double -> amount >= HalfCent }
     return when {
         moved(state.transfersIn) && moved(state.transfersOut) ->
             stringResource(R.string.report_including_transferred_in_and_out, transferredIn, transferredOut)
@@ -350,6 +349,10 @@ private fun transfersLine(state: ReportScreenState): String? {
         else -> null
     }
 }
+
+// A function, not a lambda inside transfersLine: Compose would remember the lambda, and a read-only
+// composable remembers among its caller's values, which shift when it returns before the lambda.
+private fun moved(amount: Double): Boolean = amount >= HalfCent
 
 // Less than this rounds to 0.00, which moved nothing worth a line.
 private const val HalfCent = 0.005
