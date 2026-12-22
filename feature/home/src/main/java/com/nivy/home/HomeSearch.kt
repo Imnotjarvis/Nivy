@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,16 @@ internal class PullToSearch(
     /** How much of the bar's slot shows, from none of it to all of it. */
     var shownPx by mutableFloatStateOf(0f)
         private set
+
+    /** How much of it the list is laid out with: [shownPx] as of the last frame, set by the bar. */
+    var laidOutPx by mutableFloatStateOf(0f)
+
+    /**
+     * Whether the bar is on its way, until the list is laid out with it whole or gone: the rows it
+     * moves don't slide on their own meanwhile. It changes only as the bar sets off and once it's
+     * there, so reading it doesn't recompose on every frame.
+     */
+    val moving by derivedStateOf { partlyShown() || shownPx != laidOutPx }
 
     // Scrolling on, the finger going up: the bar leaves before the list moves.
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -104,8 +115,9 @@ internal fun rememberPullToSearch(): PullToSearch {
 }
 
 /**
- * The search bar, as much of it as [pull] shows, coming down from under the header. Laid out from
- * the pull, which recomposes nothing as the finger moves.
+ * The search bar, as much of it as [pull] shows, coming down from under the header. It alone recomposes
+ * as the finger moves. Were the pull read as the list is laid out, the bar could move the rows before
+ * they know not to slide: a fast scroll lays the list out ahead of the frame's recomposition.
  */
 @Composable
 internal fun HomeSearchBar(
@@ -113,13 +125,15 @@ internal fun HomeSearchBar(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val shownPx = pull.shownPx
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clipToBounds()
             .layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints)
-                val shown = pull.shownPx.roundToInt()
+                val shown = shownPx.roundToInt()
+                pull.laidOutPx = shownPx
                 layout(placeable.width, shown) {
                     placeable.place(0, shown - placeable.height)
                 }
