@@ -34,6 +34,13 @@ abstract class PageTapTest {
     /** What they read on the last frame. */
     protected val words get() = read.lastOrNull().orEmpty()
 
+    /** What they read on the last frame that had [title], a sheet's, as it faded out the first time it closed. */
+    protected fun lastOf(title: String): List<String> {
+        val opened = read.dropWhile { title !in it }
+        check(opened.any { title !in it }) { "The sheet \"$title\" never opened, or never closed" }
+        return opened.takeWhile { title in it }.last()
+    }
+
     @get:Rule
     val paparazzi = measuringPaparazzi { read += nodes().flatMap { it.words() + it.typed() } }
 

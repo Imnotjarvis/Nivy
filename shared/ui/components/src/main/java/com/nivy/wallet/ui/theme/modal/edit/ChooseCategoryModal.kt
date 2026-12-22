@@ -52,6 +52,7 @@ import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import java.util.UUID
 
 /**
@@ -77,7 +78,7 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
         mutableStateOf(initialCategory)
     }
     // Each time it opens, nothing's typed.
-    var search by remember(visible) {
+    var search by remember(dialogOpening(visible)) {
         mutableStateOf(selectEndTextFieldValue(""))
     }
     val view = LocalView.current

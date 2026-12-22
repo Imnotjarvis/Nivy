@@ -53,7 +53,7 @@ fun BoxWithConstraintsScope.ChooseIconModal(
     id: UUID = UUID.randomUUID(),
     onIconChosen: (String?) -> Unit
 ) {
-    var selectedIcon by remember(id) {
+    var selectedIcon by remember(dialogOpening(visible)) {
         mutableStateOf(initialIcon)
     }
 

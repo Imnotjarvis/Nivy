@@ -27,6 +27,8 @@ import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.WrapContentRow
@@ -77,9 +79,11 @@ fun BoxWithConstraintsScope.ShowTagModal(
         mutableStateOf(selectedTag?.id ?: createNewTagId())
     }
 
-    var searchQueryTextFieldValue by remember(visible) {
+    var searchQueryTextFieldValue by remember(dialogOpening(visible)) {
         mutableStateOf(selectEndTextFieldValue(""))
     }
+    // Closing makes the list whole again: the dialog keeps showing what the search left of it.
+    val shownTags = dialogData(allTagList, visible)
 
     NivyModal(
         modifier = modifier,
@@ -112,7 +116,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
         Spacer(Modifier.height(24.dp))
 
         TagList(
-            transactionTags = allTagList,
+            transactionTags = shownTags,
             selectedTagList = selectedTagList,
             selectOnlyMode = selectOnlyMode,
             onAddNewTag = {

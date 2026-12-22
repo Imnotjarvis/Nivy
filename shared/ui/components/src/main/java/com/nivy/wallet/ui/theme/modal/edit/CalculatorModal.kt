@@ -29,6 +29,7 @@ import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.notkamui.keval.Keval
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +46,7 @@ internal fun BoxWithConstraintsScope.CalculatorModal(
       id: UUID = UUID.randomUUID(),
       onCalculation: (Double) -> Unit
 ) {
-    var expression by remember(id, initialAmount) {
+    var expression by remember(dialogOpening(visible)) {
         mutableStateOf(initialAmount?.let(asText).orEmpty())
     }
 
