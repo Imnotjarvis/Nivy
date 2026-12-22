@@ -148,7 +148,15 @@ class AppPreferences @Inject constructor(
     }
 
     suspend fun baseCurrency(): String? = dataStore.data.first()[BaseCurrency]
-    suspend fun setBaseCurrency(code: String) = set(BaseCurrency, code)
+
+    /** The salary and what's set aside are in the base currency: they follow it to the new one at [rate]. */
+    suspend fun setBaseCurrency(code: String, rate: Double = 1.0) {
+        dataStore.edit { prefs ->
+            prefs[BaseCurrency] = code
+            listOf(Salary, BufferAmount).forEach { key -> prefs[key]?.let { prefs[key] = it * rate } }
+        }
+    }
+
     suspend fun setTheme(theme: Theme) = set(ThemeName, theme.name)
 
     /** The salary each month's buckets split, in the base currency: 0 until it's set. */

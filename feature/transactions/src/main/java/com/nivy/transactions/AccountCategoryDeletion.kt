@@ -18,6 +18,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.wallet.utils.ioThread
 import java.util.UUID
@@ -33,6 +34,7 @@ class AccountCategoryDeletion @Inject constructor(
     private val accountValueRepository: AccountValueRepository,
     private val quickAddRepository: QuickAddRepository,
     private val budgetRepository: BudgetRepository,
+    private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val transaction: DatabaseTransaction,
     private val nav: Navigation,
 ) {
@@ -46,6 +48,7 @@ class AccountCategoryDeletion @Inject constructor(
             // transfers with other accounts included.
             transaction.run {
                 keepTransfersWithOtherAccounts(AccountId(accountId))
+                baseCurrencyAmountsUseCase.convertLoansIn(AccountId(accountId))
                 transactionRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 plannedPaymentRuleRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 creditCardRepository.deleteAllByAccountId(accountId = AccountId(accountId))

@@ -26,6 +26,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.Navigation
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -75,6 +76,7 @@ class AccountCategoryDeletionTest {
             budgets = budgets.filterNot { it.id == deleted }
         }
     }
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
 
     // The database transaction's block runs as it is; inTransaction says when.
@@ -99,6 +101,7 @@ class AccountCategoryDeletionTest {
         accountValueRepository = accountValueRepository,
         quickAddRepository = quickAddRepository,
         budgetRepository = budgetRepository,
+        baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         transaction = transaction,
         nav = nav,
     )
@@ -112,6 +115,8 @@ class AccountCategoryDeletionTest {
         coVerifySequence {
             accountRepository.findById(oldBank.id)
             transactionRepository.findAll()
+            // While the account is still there, to say which currency its loans are in.
+            baseCurrencyAmounts.convertLoansIn(oldBank.id)
             transactionRepository.deleteAllByAccountId(oldBank.id)
             plannedPaymentRuleRepository.deleteAllByAccountId(oldBank.id)
             creditCardRepository.deleteAllByAccountId(oldBank.id)
@@ -133,6 +138,7 @@ class AccountCategoryDeletionTest {
             events += if (inTransaction) event else "$event, outside the transaction"
         }
         coEvery { transactionRepository.save(any()) } answers { note("transfer kept") }
+        coEvery { baseCurrencyAmounts.convertLoansIn(any()) } answers { note("loans converted") }
         coEvery { transactionRepository.deleteAllByAccountId(any()) } answers { note("transactions deleted") }
         coEvery { plannedPaymentRuleRepository.deleteAllByAccountId(any()) } answers { note("plans deleted") }
         coEvery { creditCardRepository.deleteAllByAccountId(any()) } answers { note("cards deleted") }
@@ -151,6 +157,7 @@ class AccountCategoryDeletionTest {
         // then
         events shouldBe listOf(
             "transfer kept",
+            "loans converted",
             "transactions deleted",
             "plans deleted",
             "cards deleted",

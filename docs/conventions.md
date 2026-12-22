@@ -64,6 +64,9 @@ One that looks smaller than those around it gives way to another drawing, as
 
 - **No exchange rate:** a total leaves out an amount it can't convert, counting it as 0. Never
   add amounts in different currencies (`ExchangeUseCase`'s documentation).
+- **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
+  set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
+  them when that currency changes, and a loan's when its account is deleted; a new one goes there.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many

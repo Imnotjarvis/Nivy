@@ -4,8 +4,6 @@ import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
-import arrow.core.None
-import arrow.core.Some
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.SaveHaptics
@@ -17,14 +15,8 @@ import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.Theme
 import com.nivy.data.file.FileSystem
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.model.Budget
-import com.nivy.data.model.BudgetId
-import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.primitive.AssetCode
-import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
@@ -32,7 +24,7 @@ import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
@@ -60,14 +52,12 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
-import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
 
-    private val budgetRepository = mockk<BudgetRepository>(relaxUnitFun = true)
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxUnitFun = true)
     private val appPreferences = mockk<AppPreferences>(relaxed = true)
-    private val exchangeUseCase = mockk<ExchangeUseCase>()
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
     }
@@ -137,8 +127,7 @@ class SettingsViewModelTest {
             backupDataUseCase = mockk(relaxed = true),
             startDayOfMonthUseCase = mockk(relaxed = true),
             syncExchangeRatesUseCase = syncExchangeRates,
-            budgetRepository = budgetRepository,
-            exchangeUseCase = exchangeUseCase,
+            baseCurrencyAmountsUseCase = baseCurrencyAmounts,
             exportCsvUseCase = exportCsvUseCase,
             timeProvider = mockk(relaxed = true),
             toaster = toaster,
@@ -160,59 +149,27 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `budgets follow the base currency to the new one`() {
-        val budgets = listOf(budget(100.0), budget(40.0))
-        coEvery { budgetRepository.findAll() } returns budgets
-        // 1 EUR = 2 USD
-        coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } answers {
-            Some(PositiveValue(PositiveDouble.unsafe(firstArg<PositiveValue>().amount.value * 2), Usd))
-        }
-
-        viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
-
-        coVerify(timeout = Timeout) { syncExchangeRates.sync(Usd) }
-        // Converted with the rates of the old base currency, before it changes.
-        coVerifyOrder {
-            budgetRepository.saveMany(
-                listOf(
-                    budgets[0].copy(amount = PositiveDouble.unsafe(200.0)),
-                    budgets[1].copy(amount = PositiveDouble.unsafe(80.0)),
-                )
-            )
-            appPreferences.setBaseCurrency("USD")
-        }
-    }
-
-    @Test
     fun `the phone clicks once the currency is saved, without waiting for its rates`() {
-        // given
-        coEvery { budgetRepository.findAll() } returns emptyList()
-
         // when
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
         // then
         coVerify(timeout = Timeout) { syncExchangeRates.sync(Usd) }
         coVerifyOrder {
-            appPreferences.setBaseCurrency("USD")
+            baseCurrencyAmounts.changeBaseCurrency(to = Usd)
             saveHaptics.ended(saved = true)
             syncExchangeRates.sync(Usd)
         }
     }
 
     @Test
-    fun `budgets the database refuses keep the base currency, and the failure shows`() {
-        coEvery { budgetRepository.findAll() } returns listOf(budget(100.0))
-        coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } answers {
-            Some(PositiveValue(PositiveDouble.unsafe(firstArg<PositiveValue>().amount.value * 2), Usd))
-        }
-        coEvery { budgetRepository.saveMany(any()) } throws SQLiteFullException("database or disk is full")
+    fun `a currency the database refuses isn't chosen, and the failure shows`() {
+        coEvery { baseCurrencyAmounts.changeBaseCurrency(any()) } throws SQLiteFullException("database or disk is full")
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved, any()) }
         verify(timeout = Timeout, exactly = 1) { saveHaptics.ended(saved = false) }
-        coVerify(exactly = 0) { appPreferences.setBaseCurrency(any()) }
         coVerify(exactly = 0) { syncExchangeRates.sync(any()) }
     }
 
@@ -346,30 +303,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `budgets without a rate to the new currency keep their amounts`() {
-        coEvery { budgetRepository.findAll() } returns listOf(budget(100.0))
-        coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } returns None
-
-        viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
-
-        coVerify(timeout = Timeout) { syncExchangeRates.sync(Usd) }
-        coVerify { budgetRepository.saveMany(emptyList()) }
-        coVerify { appPreferences.setBaseCurrency("USD") }
-    }
-
-    @Test
-    fun `choosing the current currency again changes no budget`() {
-        coEvery { budgetRepository.findAll() } returns listOf(budget(100.0))
-
-        viewModel.onEvent(SettingsEvent.SetCurrency("EUR"))
-
-        coVerify(timeout = Timeout) { syncExchangeRates.sync(Eur) }
-        coVerify(exactly = 0) { budgetRepository.saveMany(any()) }
-    }
-
-    @Test
     fun `rates that can't be downloaded for the new currency are reported`() {
-        coEvery { budgetRepository.findAll() } returns emptyList()
         coEvery { syncExchangeRates.sync(Usd) } returns "No connection".left()
 
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
@@ -466,15 +400,6 @@ class SettingsViewModelTest {
         coVerify { insightsSettings.setModel("acme/other-model") }
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
-
-    private fun budget(amount: Double) = Budget(
-        id = BudgetId(UUID.randomUUID()),
-        name = NotBlankTrimmedString.unsafe("Budget"),
-        amount = PositiveDouble.unsafe(amount),
-        categories = emptyList(),
-        accounts = emptyList(),
-        orderNum = 0.0,
-    )
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")
