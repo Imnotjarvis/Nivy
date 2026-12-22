@@ -37,6 +37,7 @@ import java.util.UUID
  * outlined in the text's color, forgets it. The key kept is never shown, not even in part, and the
  * field is empty each time the sheet opens.
  */
+@Suppress("DEPRECATION")
 @Composable
 internal fun BoxScope.InsightsKeyModal(
     visible: Boolean,

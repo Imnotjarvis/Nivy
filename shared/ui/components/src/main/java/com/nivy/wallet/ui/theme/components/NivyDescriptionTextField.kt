@@ -29,7 +29,7 @@ import com.nivy.wallet.utils.isNotNullOrBlank
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
 
-@Suppress("ParameterNaming")
+@Suppress("ParameterNaming", "DEPRECATION")
 @Composable
 fun NivyDescriptionTextField(
     value: TextFieldValue,

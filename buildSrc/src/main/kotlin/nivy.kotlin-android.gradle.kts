@@ -12,7 +12,11 @@ android {
     }
 
     // Android
-    compileSdk = catalog.version("compile-sdk").toInt()
+    compileSdk {
+        version = release(catalog.version("compile-sdk").toInt()) {
+            minorApiLevel = catalog.version("compile-minor").toInt()
+        }
+    }
     defaultConfig {
         minSdk = catalog.version("min-sdk").toInt()
     }

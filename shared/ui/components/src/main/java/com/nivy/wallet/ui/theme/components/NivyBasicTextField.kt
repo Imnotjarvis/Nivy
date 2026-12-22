@@ -27,7 +27,7 @@ import com.nivy.wallet.utils.isNotNullOrBlank
 import com.nivy.design.utils.selectEndTextFieldValue
 import androidx.compose.material3.MaterialTheme
 
-@Suppress("ParameterNaming")
+@Suppress("ParameterNaming", "DEPRECATION")
 @Composable
 fun NivyBasicTextField(
     value: TextFieldValue,

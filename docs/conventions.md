@@ -612,6 +612,9 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 ## Checks
 
 - Kotlin compiler warnings fail the build, detekt allows no issue, and lint fails on errors.
+- The text fields call `BasicTextField` with a value and its changes, which Compose 1.13 deprecates
+  for a field that holds its text itself (`TextFieldState`). Until they move to it, each says so with
+  `@Suppress("DEPRECATION")`.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone

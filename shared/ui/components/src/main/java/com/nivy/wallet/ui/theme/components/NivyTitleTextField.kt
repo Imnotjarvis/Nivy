@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
 
-@Suppress("ParameterNaming")
+@Suppress("ParameterNaming", "DEPRECATION")
 @Composable
 fun ColumnScope.NivyTitleTextField(
     value: TextFieldValue,

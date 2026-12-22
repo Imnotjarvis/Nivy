@@ -36,7 +36,7 @@ import androidx.compose.material3.MaterialTheme
 
 // modifier places the text and underlineModifier the line under it (callers pad them
 // differently); the Column only stacks the two.
-@Suppress("ParameterNaming", "ModifierNotUsedAtRoot")
+@Suppress("ParameterNaming", "ModifierNotUsedAtRoot", "DEPRECATION")
 @Composable
 fun NivyNameTextField(
     value: TextFieldValue,

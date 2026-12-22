@@ -123,6 +123,7 @@ fun CurrencyPicker(
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 private fun SearchInput(
     searchTextFieldValue: TextFieldValue,
