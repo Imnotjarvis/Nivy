@@ -444,84 +444,6 @@ class BudgetRangeUseCaseTest {
     }
 
     @Test
-    fun `what the months carried over didn't spend is each one's left added up, one over taking from it`() =
-        runTest {
-            // given: 1,000 of spending money a month, 1,200 of it spent in July, and November running
-            firstPaid = Instant.parse("2026-06-03T09:00:00Z")
-            transactions = listOf(
-                expense(640.0, "2026-06-03"),
-                expense(1_200.0, "2026-07-10"),
-                expense(700.0, "2026-08-12"),
-                expense(900.0, "2026-09-20"),
-                expense(650.0, "2026-10-05"),
-                expense(219.2, "2026-11-04"),
-            )
-
-            // when: from June up to November
-            val carried = carried(since = YearMonth.of(2026, 6), until = YearMonth.of(2026, 11))
-
-            // then: 360, -200, 300, 100 and 350; November isn't counted
-            carried!!.amount shouldBe (910.0 plusOrMinus Tiny)
-            carried.first shouldBe YearMonth.of(2026, 6)
-            coVerify(exactly = 5) { monthSplitUseCase.split(any(), any(), any(), any(), any(), 1.0) }
-            coVerify(exactly = 1) {
-                monthSplitUseCase.split(closed("2026-10-01", "2026-10-31"), any(), any(), any(), any(), 1.0)
-            }
-        }
-
-    @Test
-    fun `the months carried over follow the day they start on`() = runTest {
-        // given: months from the 10th, October's to November 9th, November's running on the 15th
-        firstPaid = Instant.parse("2026-10-12T09:00:00Z")
-        transactions = listOf(expense(100.0, "2026-10-12"), expense(50.0, "2026-11-05"), expense(400.0, "2026-11-12"))
-
-        // when
-        val carried = carried(since = YearMonth.of(2026, 10), until = YearMonth.of(2026, 11), startDayOfMonth = 10)
-
-        // then: October's 1,000 less the 150 spent in it
-        carried!!.amount shouldBe (850.0 plusOrMinus Tiny)
-    }
-
-    @Test
-    fun `from the month carrying stops at or a later one, nothing is carried, and nothing read`() = runTest {
-        // given
-        firstPaid = Instant.parse("2026-06-03T09:00:00Z")
-        transactions = listOf(expense(219.2, "2026-11-04"))
-
-        // then
-        carried(since = YearMonth.of(2026, 11), until = YearMonth.of(2026, 11)) shouldBe null
-        carried(since = YearMonth.of(2026, 12), until = YearMonth.of(2026, 11)) shouldBe null
-        coVerify(exactly = 0) { transactionRepository.findAllBetween(any(), any()) }
-    }
-
-    @Test
-    fun `carrying over never starts before the first recorded month`() = runTest {
-        // given: the first transaction paid in October, a fixed salary every month before it too
-        firstPaid = Instant.parse("2026-10-05T09:00:00Z")
-        transactions = listOf(expense(650.0, "2026-10-05"))
-
-        // when: from June up to November
-        val carried = carried(since = YearMonth.of(2026, 6), until = YearMonth.of(2026, 11))
-
-        // then: October alone, its 1,000 less the 650 spent
-        carried shouldBe Carried(350.0, YearMonth.of(2026, 10))
-        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `without a transaction nothing is carried, and nothing read`() = runTest {
-        carried(since = YearMonth.of(2026, 6), until = YearMonth.of(2026, 11)) shouldBe null
-        coVerify(exactly = 0) { transactionRepository.findAllBetween(any(), any()) }
-    }
-
-    @Test
-    fun `the first transaction paid in the running month leaves nothing before it to carry`() = runTest {
-        firstPaid = Instant.parse("2026-11-03T09:00:00Z")
-
-        carried(since = YearMonth.of(2026, 6), until = YearMonth.of(2026, 11)) shouldBe null
-    }
-
-    @Test
     fun `the first recorded month is the one the first paid transaction's day belongs to`() = runTest {
         useCase.firstMonth(startDayOfMonth = 1) shouldBe null
 
@@ -556,26 +478,6 @@ class BudgetRangeUseCaseTest {
         range.parts.zipWithNext().forEach { (part, next) -> next.first shouldBe part.last.plusDays(1) }
         (range.parts[1].first to range.parts[1].last) shouldBe (day("2027-02-28") to day("2027-03-30"))
         range.parts.map { it.months } shouldBe List(4) { 1.0 }
-    }
-
-    @Test
-    fun `what's carried stops before the running month, with months from the 10th`() = runTest {
-        // given: November's month, from the 10th, runs on the 15th
-        firstPaid = Instant.parse("2026-09-12T09:00:00Z")
-        transactions = listOf(expense(100.0, "2026-09-12"), expense(50.0, "2026-11-05"), expense(400.0, "2026-11-12"))
-
-        // when: up to the running month
-        val carried = carried(since = YearMonth.of(2026, 9), until = YearMonth.of(2026, 11), startDayOfMonth = 10)
-
-        // then: September's and October's months, the last ending on November 9th, the day before
-        // the running one starts
-        carried!!.amount shouldBe (1_850.0 plusOrMinus Tiny)
-        coVerify(exactly = 2) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
-        val october = TimePeriod(Month.fromMonthValue(10), 2026).toRange(10, TestTimeConverter(), FixedTime)
-        october.to().atOffset(ZoneOffset.UTC).toLocalDate() shouldBe day("2026-11-09")
-        coVerify(exactly = 1) {
-            monthSplitUseCase.split(ClosedTimeRange(october.from(), october.to()), any(), any(), any(), any(), 1.0)
-        }
     }
 
     @Test
@@ -681,15 +583,6 @@ class BudgetRangeUseCaseTest {
 
     private suspend fun earlierSalary(month: YearMonth, startDayOfMonth: Int = 1) = useCase.earlierSalary(
         month = month,
-        startDayOfMonth = startDayOfMonth,
-        accounts = Accounts,
-        categories = emptyList(),
-        baseCurrency = "EUR",
-    )
-
-    private suspend fun carried(since: YearMonth, until: YearMonth, startDayOfMonth: Int = 1) = useCase.carried(
-        since = since,
-        until = until,
         startDayOfMonth = startDayOfMonth,
         accounts = Accounts,
         categories = emptyList(),

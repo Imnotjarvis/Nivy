@@ -15,9 +15,9 @@ import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
 import com.nivy.budgets.buckets.SpendingMoneyLeftPanel
 import com.nivy.budgets.buckets.WhereItWentPanel
-import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.design.system.colors.Palette
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar

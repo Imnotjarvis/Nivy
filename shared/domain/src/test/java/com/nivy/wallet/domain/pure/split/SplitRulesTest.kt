@@ -45,6 +45,30 @@ class SplitRulesTest {
     }
 
     @Test
+    fun `what earlier months went over takes from what's left a day in full, what they saved doesn't add to it`() {
+        // given: 520.80 left for the 15 days to come
+        val split = sampleMonth()
+
+        // then
+        split.leftADayWith(carried = 430.0) shouldBe split.leftADay
+        split.leftADayWith(carried = -100.0).shouldNotBeNull() shouldBe (420.8 / 15 plusOrMinus Cent)
+        split.leftADayWith(carried = -600.0).shouldNotBeNull() shouldBe (-79.2 / 15 plusOrMinus Cent)
+        split.leftWith(carried = 430.0) shouldBe (520.8 plusOrMinus Cent)
+        split.leftWith(carried = -600.0) shouldBe (-79.2 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `on the month's last day no day is left to say what's left a day of, whatever was carried`() {
+        // given
+        val split = sampleMonth().let { it.copy(days = it.elapsed) }
+
+        // then
+        split.leftADay shouldBe null
+        split.leftADayWith(carried = -100.0) shouldBe null
+        split.leftWith(carried = -100.0) shouldBe (420.8 plusOrMinus Cent)
+    }
+
+    @Test
     fun `what was spent by choice counts on its day, a bill doesn't`() {
         // when
         val split = split(

@@ -67,7 +67,16 @@ data class MonthSplit(
     val left: Double get() = free - spent
 
     /** What's left for each day still to come; null on the month's last day and after it. */
-    val leftADay: Double? get() = if (daysLeft > 0) left / daysLeft else null
+    val leftADay: Double? get() = leftADayWith(carried = 0.0)
+
+    /**
+     * What's [left] once what earlier months [carried] over counts: what they went over takes from it
+     * in full, while what they saved doesn't add to it, a cushion and not more to spend each day.
+     */
+    fun leftWith(carried: Double): Double = left + minOf(carried, 0.0)
+
+    /** [leftWith] what earlier months [carried], for each day still to come, null as [leftADay] is. */
+    fun leftADayWith(carried: Double): Double? = if (daysLeft > 0) leftWith(carried) / daysLeft else null
 
     /** How far ahead of an even pace, which spends the same every day, the month is: behind it below zero. */
     val aheadOfEvenPace: Double get() = left - free * daysLeft / days

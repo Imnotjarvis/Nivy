@@ -1,7 +1,7 @@
 package com.nivy.budgets.buckets
 
 import com.nivy.base.time.TimeProvider
-import com.nivy.budgets.range.Carried
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import java.time.Month
@@ -93,11 +93,8 @@ internal data class CarriedADay(val aDay: Double, val own: Double, val inAll: Bo
 /** "Left a day" with what the months before carried, [carry]: none from the month's last day, as for its own. */
 internal fun carriedADay(split: MonthSplit, carry: CarryLines): CarriedADay? {
     val own = split.leftADay ?: return null
-    return if (carry.carried >= 0) {
-        CarriedADay(aDay = own, own = own, inAll = false)
-    } else {
-        CarriedADay(aDay = carry.inAll / split.daysLeft, own = own, inAll = true)
-    }
+    val aDay = split.leftADayWith(carry.carried) ?: return null
+    return CarriedADay(aDay = aDay, own = own, inAll = carry.carried < 0)
 }
 
 // Two years of months to pick from.

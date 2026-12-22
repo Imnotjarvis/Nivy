@@ -1,7 +1,9 @@
 package com.nivy.wallet.domain.pure.data
 
+import com.nivy.base.time.TimeConverter
 import com.nivy.wallet.utils.withDayOfMonthSafe
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
@@ -24,6 +26,11 @@ data class PeriodMonth(
 
     /** Whether the period has only some of the month's days. */
     val cut: Boolean get() = first != monthFirst || last != monthLast
+
+    /** The whole month, from its first day's start to its last one's end. */
+    fun range(timeConverter: TimeConverter): ClosedTimeRange = with(timeConverter) {
+        ClosedTimeRange(from = monthFirst.atStartOfDay().toUTC(), to = monthLast.atTime(LocalTime.MAX).toUTC())
+    }
 }
 
 /**

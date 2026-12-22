@@ -85,6 +85,10 @@ class MonthSplitUseCaseTest {
     )
 
     private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findAllBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            paid.filter { it.time in from..to }
+        }
         coEvery { findAllDueToBetween(any(), any()) } answers {
             val (from, to) = firstArg<Instant>() to secondArg<Instant>()
             due.filter { it.time in from..to }
@@ -309,6 +313,36 @@ class MonthSplitUseCaseTest {
         split.salary shouldBe 1_000.0
         split.setAside shouldBe 200.0
         split.spent shouldBe (219.20 plusOrMinus Cent)
+    }
+
+    @Test
+    fun `split together, each month is as it's split alone, from what's read once for all of them`() = runTest {
+        // given: the salary taken from each month's income, and what one month has by its date and the
+        // other counts: made by card in November, a purchase and a transfer charged in December, and
+        // November's bonus, received in it
+        fromIncome = true
+        paid += expense(day = 3, month = 12, amount = 80.0, category = Leisure, account = Card, boughtOn = 12)
+        paid += transfer(day = 15, month = 12, from = MainBank, to = Broker, amount = 200.0, made = at(28))
+        paid += income(day = 1, month = 12, amount = 1_000.0, title = "Bonus", paidFor = at(30))
+        paid += income(day = 2, month = 12, amount = 1_900.0, title = "Salary")
+        due += income(day = 26, amount = 150.0, title = "Refund", paid = false)
+        val november = split()
+        val december = split(range = December)
+
+        // when
+        val together = useCase.splits(listOf(November, December), accounts, categories, baseCurrency = "EUR")
+
+        // then
+        together shouldBe listOf(november, december)
+        together.map { it.salary } shouldBe listOf(3_150.0, 1_900.0)
+        together.map { it.investments.moved } shouldBe listOf(500.0, 0.0)
+        coVerify(exactly = 1) {
+            transactionRepository.findAllBetween(November.from, December.to)
+            transactionRepository.findAllDueToBetween(November.from, December.to)
+            transactionRepository.findAllTransfersMadeBetween(November.from, December.to)
+            transactionRepository.findAllIncomesPaidForBetween(November.from, December.to)
+        }
+        useCase.splits(emptyList(), accounts, categories, baseCurrency = "EUR") shouldBe emptyList()
     }
 
     @Test

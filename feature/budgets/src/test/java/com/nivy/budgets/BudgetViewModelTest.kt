@@ -8,7 +8,6 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.range.BudgetRange
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.budgets.range.BudgetSpent
-import com.nivy.budgets.range.Carried
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.budgets.range.RangePart
 import com.nivy.data.model.Account
@@ -36,6 +35,8 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.split.Carried
+import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runComposeTest
@@ -82,6 +83,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     private val transactionRepository = mockk<TransactionRepository>()
     private val monthSplitUseCase = mockk<MonthSplitUseCase>()
     private val budgetRangeUseCase = mockk<BudgetRangeUseCase>()
+    private val carriedOverUseCase = mockk<CarriedOverUseCase>()
     private var budgets = listOf<Budget>()
     private var transactions = listOf<Transaction>()
 
@@ -136,6 +138,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             userWrites = UserWrites(mockk(relaxed = true)),
             monthSplitUseCase = monthSplitUseCase,
             budgetRangeUseCase = budgetRangeUseCase,
+            carriedOverUseCase = carriedOverUseCase,
         )
     }
 
@@ -278,7 +281,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     @Test
     fun `the running month gets what the months from the one picked didn't spend`() {
         coEvery { appPreferences.carrySince() } returns June
-        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
+        coEvery { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets {
             carrySince shouldBe June
@@ -287,7 +290,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
 
         // From June up to November, the month running on the 15th.
         coVerify(exactly = 1) {
-            budgetRangeUseCase.carried(
+            carriedOverUseCase.carried(
                 since = June,
                 until = YearMonth.of(2026, 11),
                 startDayOfMonth = 1,
@@ -301,7 +304,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     @Test
     fun `another month doesn't ask what the months before it didn't spend`() {
         coEvery { appPreferences.carrySince() } returns June
-        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
+        coEvery { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) } returns Carried(430.0, June)
 
         openBudgets(BudgetScreenEvent.OnPreviousMonth) {
             period shouldBe October
@@ -310,7 +313,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
 
         // Only November, the month the tab opened on, asked.
-        coVerify(exactly = 1) { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -330,7 +333,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         coEvery {
             appPreferences.setBuckets(any(), any(), any(), any(), any())
         } answers { since = arg(4) }
-        coEvery { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) } answers {
+        coEvery { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) } answers {
             val from = firstArg<YearMonth>()
             Carried(if (from == June) 430.0 else 120.0, from)
         }
@@ -342,7 +345,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
 
         coVerify(exactly = 1) {
-            budgetRangeUseCase.carried(August, YearMonth.of(2026, 11), any(), any(), any(), any())
+            carriedOverUseCase.carried(August, YearMonth.of(2026, 11), any(), any(), any(), any())
         }
     }
 
@@ -355,7 +358,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             carried shouldBe null
         }
 
-        coVerify(exactly = 0) { budgetRangeUseCase.carried(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { carriedOverUseCase.carried(any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

@@ -5,9 +5,9 @@ import androidx.compose.runtime.Composable
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.model.Theme
 import com.nivy.budgets.buckets.BucketsSheet
-import com.nivy.budgets.range.Carried
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
+import com.nivy.domain.usecase.split.Carried
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.ui.testing.releaseComposeMainDispatcher
 import com.nivy.ui.testing.rememberScrolledToEnd

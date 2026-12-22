@@ -60,40 +60,66 @@ class MonthSplitUseCase @Inject constructor(
         baseCurrency: String,
         months: Double = 1.0,
     ): MonthSplit = withContext(dispatchers.io) {
-        val lookups = Lookups(
-            rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency)),
-            accounts = accounts.associateBy { it.id },
-            categories = categories.associateBy { it.id },
-        )
-        val settled = paid.filter { it.settled }
-        val due = transactionRepository.findAllDueToBetween(range.from, range.to).filter { !it.settled }
-        // What's moved to investments counts in the month it was made: one paid with a card is dated
-        // when the card charges it, a month later or more, as the statement falls.
-        val made = transactionRepository.findAllTransfersMadeBetween(range.from, range.to).filter { it.settled }
-        // What comes in, but a loan's money: it's borrowed, not earned. One planned counts in the month
-        // it was due, received or not: marked received, it's dated the day it was.
-        val received = transactionRepository.findAllIncomesPaidForBetween(range.from, range.to).filter { it.settled }
-        val incomes = (received + due).filterIsInstance<Income>()
+        lookups(accounts, categories, baseCurrency).split(range, read(range, paid), months)
+    }
+
+    /**
+     * The splits of [months], whole ones that follow each other, each as [split] splits it. What
+     * they're split from is read once for all of them: reading a month's transfers and its incomes
+     * goes through every transaction there is.
+     */
+    suspend fun splits(
+        months: List<ClosedTimeRange>,
+        accounts: List<Account>,
+        categories: List<Category>,
+        baseCurrency: String,
+    ): List<MonthSplit> = withContext(dispatchers.io) {
+        if (months.isEmpty()) return@withContext emptyList()
+        val all = ClosedTimeRange(months.first().from, months.last().to)
+        val read = read(all, paid = transactionRepository.findAllBetween(all.from, all.to))
+        val lookups = lookups(accounts, categories, baseCurrency)
+        months.map { lookups.split(it, read.within(it), months = 1.0) }
+    }
+
+    private fun lookups(accounts: List<Account>, categories: List<Category>, baseCurrency: String) = Lookups(
+        rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency)),
+        accounts = accounts.associateBy { it.id },
+        categories = categories.associateBy { it.id },
+    )
+
+    // What a split of [range] is worked out from, its [paid] transactions read already.
+    private suspend fun read(range: ClosedTimeRange, paid: List<Transaction>) = Read(
+        paid = paid.filter { it.settled },
+        due = transactionRepository.findAllDueToBetween(range.from, range.to).filter { !it.settled },
+        made = transactionRepository.findAllTransfersMadeBetween(range.from, range.to).filter { it.settled },
+        received = transactionRepository.findAllIncomesPaidForBetween(range.from, range.to).filter { it.settled },
+    )
+
+    // The split of [range], [months] of a month, from what's [read] of it.
+    private suspend fun Lookups.split(range: ClosedTimeRange, read: Read, months: Double): MonthSplit {
+        val due = read.due
+        // What comes in, but a loan's money: it's borrowed, not earned.
+        val incomes = (read.received + due).filterIsInstance<Income>()
             .filter { it.metadata.loanId == null && it.metadata.loanRecordId == null }
-        monthSplit(
+        return monthSplit(
             salary = appPreferences.salary() * months,
             setAside = (appPreferences.settings()?.bufferAmount ?: 0.0) * months,
             days = range.days(timeConverter),
             today = timeProvider.localDateNow(),
-            paid = lookups.flows(settled),
-            due = lookups.flows(due.filterIsInstance<Expense>()),
-            moves = lookups.moves(made.countedInStats()),
-            planned = lookups.moves(due.countedInStats()),
+            paid = flows(read.paid),
+            due = flows(due.filterIsInstance<Expense>()),
+            moves = moves(read.made.countedInStats()),
+            planned = moves(due.countedInStats()),
             setAsideShare = appPreferences.setAsideShare(),
             fromIncome = appPreferences.salaryFromIncome(),
-            incomes = lookups.flows(incomes),
+            incomes = flows(incomes),
             // What those left out of the statistics would have counted, for the tab to say.
             leftOut = splitLeftOut(
-                paid = lookups.leftOutFlows(settled),
-                due = lookups.leftOutFlows(due.filterIsInstance<Expense>()),
-                incomes = lookups.leftOutFlows(incomes),
-                moves = lookups.moves(made.leftOutOfStats()),
-                planned = lookups.moves(due.leftOutOfStats()),
+                paid = leftOutFlows(read.paid),
+                due = leftOutFlows(due.filterIsInstance<Expense>()),
+                incomes = leftOutFlows(incomes),
+                moves = moves(read.made.leftOutOfStats()),
+                planned = moves(due.leftOutOfStats()),
             ),
         )
     }
@@ -117,6 +143,30 @@ class MonthSplitUseCase @Inject constructor(
                 received = rates.inBaseOrNull(it.toValue),
             )
         }
+
+    // The transactions a range is split from: [paid] and still [due] in it, the transfers [made] in it,
+    // and the incomes [received] for it.
+    private class Read(
+        val paid: List<Transaction>,
+        val due: List<Transaction>,
+        // What's moved to investments counts in the month it was made: one paid with a card is dated
+        // when the card charges it, a month later or more, as the statement falls.
+        val made: List<Transaction>,
+        // One planned counts in the month it was due, received or not: marked received, it's dated
+        // the day it was.
+        val received: List<Transaction>,
+    ) {
+        /** Those of [month] alone, each by the date it was read by. */
+        fun within(month: ClosedTimeRange): Read {
+            val times = month.from..month.to
+            return Read(
+                paid = paid.filter { it.time in times },
+                due = due.filter { it.time in times },
+                made = made.filter { (it.metadata.purchaseDateTime ?: it.time) in times },
+                received = received.filter { (it.metadata.paidForDateTime ?: it.time) in times },
+            )
+        }
+    }
 
     // What the transactions are read with: the rates to the base currency, the accounts and categories by id.
     private class Lookups(
