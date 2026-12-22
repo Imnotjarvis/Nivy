@@ -1,14 +1,16 @@
 package com.nivy.insights
 
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.IntervalType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
+import com.nivy.data.insights.AnswerRole
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.OpenRouterAnswer
 import com.nivy.data.insights.OpenRouterDataSource
+import com.nivy.data.insights.OpenRouterEnd
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedAnswer
-import com.nivy.data.insights.SavedFact
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.model.primitive.AssetCode
@@ -18,10 +20,12 @@ import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.insights.answer.ModelsKinds
+import com.nivy.insights.answer.answerOf
 import com.nivy.insights.answer.answerWith
 import com.nivy.insights.answer.eur
 import com.nivy.insights.answer.item
 import com.nivy.insights.answer.panel
+import com.nivy.insights.answer.sentence
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
@@ -36,9 +40,13 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Before
 import org.junit.Test
@@ -66,7 +74,7 @@ class InsightsViewModelTest {
         coEvery { saveAnswer(capture(saved)) } just Runs
     }
     private val openRouter = mockk<OpenRouterDataSource> {
-        coEvery { ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(Answer)
+        every { ask(any(), any(), any(), any(), any()) } returns flowOf(done(Answer))
     }
 
     private val viewModel = viewModelWith(lentBy())
@@ -79,6 +87,7 @@ class InsightsViewModelTest {
         appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
         timeProvider = time,
         timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
         lent = lent,
     )
 
@@ -111,36 +120,89 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `get insights sends the payload and the question, then shows the facts the phone wrote and keeps them`() =
+    fun `get insights sends the payload and the question, then shows the answer the phone wrote and keeps it`() =
         test(
             InsightsEvent.ChangeQuestion("  Where did it go?  "),
             InsightsEvent.GetInsights(periodWords = "Last 12 months"),
         ) {
-            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?", ModelsKinds) }
-            val answer = SavedAnswer(
-                facts = listOf(
-                    SavedFact(
-                        text = "Spending was highest in November, at 2,042.66\u00A0EUR",
-                        notes = listOf("Rent was 750.00\u00A0EUR"),
-                    ),
-                ),
-                question = "Where did it go?",
-                period = "Last 12 months",
-                grouping = "month",
-                askedAt = now.toEpochMilli(),
-                model = Model,
-                currency = "EUR",
-            )
-            shows shouldBe InsightsShows.Answer(answer)
+            verify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?", ModelsKinds) }
+            val answer = Asked.copy(lines = listOf("Spending was highest in November, at 2,042.66\u00A0EUR", RentWas))
+            shows shouldBe InsightsShows.Answer(answer, AnswerProgress.Whole)
             saved.captured shouldBe answer
+            // and the box is empty for the next question
+            question shouldBe ""
         }
+
+    @Test
+    fun `until something of the answer comes, the page waits, the question sent in its panel and out of its box`() {
+        still()
+        test(
+            InsightsEvent.ChangeQuestion("Where did it go?"),
+            InsightsEvent.GetInsights("Last 12 months"),
+            InsightsEvent.GetInsights("Last 12 months"),
+        ) {
+            shows shouldBe InsightsShows.Answer(Asked, AnswerProgress.Waiting)
+            question shouldBe ""
+            // and asks only once
+            verify(exactly = 1) { openRouter.ask(any(), any(), any(), any(), any()) }
+        }
+    }
+
+    @Test
+    fun `the answer shows as it's written, nothing else is asked meanwhile, and nothing is kept yet`() {
+        still(answerWith().toString().dropLast(2))
+        test(
+            InsightsEvent.ChangeQuestion("Where did it go?"),
+            InsightsEvent.GetInsights("Last 12 months"),
+            InsightsEvent.GetInsights("Last 12 months"),
+        ) {
+            shows shouldBe InsightsShows.Answer(Asked.copy(lines = listOf(RentWas)), AnswerProgress.Writing)
+            verify(exactly = 1) { openRouter.ask(any(), any(), any(), any(), any()) }
+        }
+        coVerify(exactly = 0) { settings.saveAnswer(any()) }
+    }
+
+    @Test
+    fun `an answer that breaks off shows what came of it, isn't kept, and leaves its question in the box`() {
+        val partway = answerWith().toString().dropLast(2)
+        listOf(
+            OpenRouterAnswer(partway, OpenRouterEnd.TimedOut),
+            // The model ran out of room.
+            OpenRouterAnswer(partway, OpenRouterEnd.Done),
+        ).forEach { ended ->
+            answers(OpenRouterAnswer(partway, ended = null), ended)
+            test(InsightsEvent.ChangeQuestion("Where did it go?"), InsightsEvent.GetInsights("Last 12 months")) {
+                shows shouldBe InsightsShows.Answer(Asked.copy(lines = listOf(RentWas)), AnswerProgress.Stopped)
+                question shouldBe "Where did it go?"
+            }
+        }
+        coVerify(exactly = 0) { settings.saveAnswer(any()) }
+    }
+
+    @Test
+    fun `a question typed while another waits for its answer stays, though that one gets none`() {
+        // given
+        val failed = CompletableDeferred<OpenRouterAnswer>()
+        every { openRouter.ask(any(), any(), any(), any(), any()) } returns flow { emit(failed.await()) }
+
+        // then
+        test(
+            InsightsEvent.ChangeQuestion("Where did it go?"),
+            InsightsEvent.GetInsights("Last 12 months"),
+            InsightsEvent.ChangeQuestion("And in November?"),
+            then = { failed.complete(OpenRouterAnswer("", OpenRouterEnd.Unreachable)) },
+        ) {
+            shows shouldBe InsightsShows.Failed(InsightsFailure.Unreachable)
+            question shouldBe "And in November?"
+        }
+    }
 
     @Test
     fun `no split or progress is offered without a split, and no budgets without a budget`() {
         coEvery { payloadUseCase.payload(any(), any(), any(), any()) } returns
             InsightsSample.Payload.copy(split = null, budgets = null)
         test(InsightsEvent.GetInsights("Last 12 months")) {
-            coVerify {
+            verify {
                 openRouter.ask(
                     Key,
                     Model,
@@ -154,11 +216,10 @@ class InsightsViewModelTest {
 
     @Test
     fun `an answer with panels keeps them, with the currency every amount is in`() {
-        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns
-            OpenRouterAnswer.Answered(answerWith(RentRows))
+        answers(done(answerWith(RentRows)))
         test(InsightsEvent.GetInsights("Last 12 months")) {
             val answer = (shows as InsightsShows.Answer).answer
-            answer.facts shouldBe listOf(SavedFact("Rent was 750.00\u00A0EUR a month", emptyList()))
+            answer.lines shouldBe listOf(RentWas)
             answer.panels shouldBe listOf(Rent)
             answer.currency shouldBe "EUR"
             saved.captured shouldBe answer
@@ -166,25 +227,22 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `panels without a fact that passes still show, and are kept`() {
-        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(
-            """{"facts":[{"text":"You should spend less","notes":[]}],"panels":[$RentRows]}""",
-        )
+    fun `panels without a sentence that passes still show, the answer itself left out, and are kept`() {
+        answers(done(answerOf(listOf(Advice), listOf(RentRows))))
         test(InsightsEvent.GetInsights("Last 12 months")) {
             val answer = (shows as InsightsShows.Answer).answer
-            answer.facts shouldBe emptyList()
+            answer.lines shouldBe emptyList()
+            answer.leftOut shouldBe true
             answer.panels shouldBe listOf(Rent)
             saved.captured shouldBe answer
         }
     }
 
     @Test
-    fun `an answer with neither a fact nor a panel that passes can't be read, and nothing is kept`() {
-        // A fact of advice, and a kind that isn't offered
+    fun `an answer with neither a sentence nor a panel that passes can't be read, and nothing is kept`() {
+        // Advice nobody asked for, and a kind that isn't offered
         val pace = panel("pace", title = "Pace", finding = "Spending ran ahead", month = "2026-11")
-        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(
-            """{"facts":[{"text":"You should spend less","notes":[]}],"panels":[$pace]}""",
-        )
+        answers(done(answerOf(listOf(Advice), listOf(pace))))
         test(InsightsEvent.GetInsights("Last 12 months")) {
             shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
         }
@@ -218,15 +276,14 @@ class InsightsViewModelTest {
     fun `the kinds the screens have ready are offered after the model's, and none of what they show is sent`() {
         // given
         val offered = slot<Set<PanelKind>>()
-        coEvery { openRouter.ask(any(), any(), any(), any(), capture(offered)) } returns
-            OpenRouterAnswer.Answered(Answer)
+        every { openRouter.ask(any(), any(), any(), any(), capture(offered)) } returns flowOf(done(Answer))
         val screens = lentBy(FakeScreenPanels(PanelKind.Pace), FakeScreenPanels(PanelKind.Line, PanelKind.Calendar))
 
         // then
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(screens)) {
             offered.captured.toList() shouldBe
                 ModelsKinds.toList() + listOf(PanelKind.Line, PanelKind.Calendar, PanelKind.Pace)
-            coVerify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), null, any()) }
+            verify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), null, any()) }
         }
     }
 
@@ -235,8 +292,8 @@ class InsightsViewModelTest {
         val worked = CompletableDeferred<Unit>()
         val screen = FakeScreenPanels(PanelKind.Line, working = { worked.await() })
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
-            shows shouldBe InsightsShows.Waiting("fast-model")
-            coVerify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
+            shows shouldBe InsightsShows.Answer(Asked.copy(question = null), AnswerProgress.Waiting)
+            verify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
         }
     }
 
@@ -244,12 +301,12 @@ class InsightsViewModelTest {
     fun `a panel a screen lends is kept with what it shows, even in an answer of such panels alone`() {
         // given
         val screen = FakeScreenPanels(PanelKind.Pace) { _, input -> "Spending in ${input.month}" }
-        answers("""{"facts":[],"panels":[${panel("pace", title = "Pace", month = "2026-11")}]}""")
+        answers(done(panelsAlone(panel("pace", title = "Pace", month = "2026-11"))))
 
         // then
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
             val answer = (shows as InsightsShows.Answer).answer
-            answer.facts shouldBe emptyList()
+            answer.lines shouldBe emptyList()
             answer.panels shouldBe listOf(lent("pace", "Spending in 2026-11").copy(month = "2026-11"))
             saved.captured shouldBe answer
         }
@@ -261,17 +318,16 @@ class InsightsViewModelTest {
         val screen = FakeScreenPanels(PanelKind.MonthBalance, PanelKind.Line) { kind, input ->
             "${kind.key} ${input.month ?: "now"}"
         }
-        answers(
-            answerWith(
-                panel("monthBalance", month = "2026-10"),
-                panel("line"),
-                RentRows,
-                panel("monthBalance", month = "2026-11"),
-                panel("line"),
-                panel("monthBalance", month = "2026-10"),
-                RentRows,
-            ),
+        val written = panelsAlone(
+            panel("monthBalance", month = "2026-10"),
+            panel("line"),
+            RentRows,
+            panel("monthBalance", month = "2026-11"),
+            panel("line"),
+            panel("monthBalance", month = "2026-10"),
+            RentRows,
         )
+        answers(done(written))
 
         // then: and the model's own panels are its to repeat
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
@@ -295,12 +351,12 @@ class InsightsViewModelTest {
         val november = panel("dailyBars", month = "2026-11")
 
         // then
-        answers("""{"facts":[],"panels":[$october,$november]}""")
+        answers(done(panelsAlone(october, november)))
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
             (shows as InsightsShows.Answer).answer.panels shouldBe
                 listOf(lent("dailyBars", "Spending each day").copy(month = "2026-11"))
         }
-        answers("""{"facts":[],"panels":[$october]}""")
+        answers(done(panelsAlone(october)))
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
             shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
         }
@@ -308,47 +364,42 @@ class InsightsViewModelTest {
 
     @Test
     fun `without a question an overview is asked for`() = test(InsightsEvent.GetInsights("Last 12 months")) {
-        coVerify { openRouter.ask(Key, Model, any(), null, any()) }
+        verify { openRouter.ask(Key, Model, any(), null, any()) }
         (shows as InsightsShows.Answer).answer.question shouldBe null
     }
 
     @Test
-    fun `while the answer is on its way the page waits, and asks only once`() {
-        val answer = CompletableDeferred<OpenRouterAnswer>()
-        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } coAnswers { answer.await() }
-        test(InsightsEvent.GetInsights("Last 12 months"), InsightsEvent.GetInsights("Last 12 months")) {
-            shows shouldBe InsightsShows.Waiting("fast-model")
-            coVerify(exactly = 1) { openRouter.ask(any(), any(), any(), any(), any()) }
-        }
-    }
-
-    @Test
-    fun `each way asking fails has its own words on the page, and nothing is kept`() {
+    fun `each way asking fails has its own words on the page, the question back in its box, and nothing kept`() {
         mapOf(
-            OpenRouterAnswer.Unreachable to InsightsFailure.Unreachable,
-            OpenRouterAnswer.TimedOut to InsightsFailure.TimedOut,
-            OpenRouterAnswer.KeyRefused to InsightsFailure.KeyRefused,
-            OpenRouterAnswer.OutOfCredit to InsightsFailure.OutOfCredit,
-            OpenRouterAnswer.TooManyRequests to InsightsFailure.TooManyRequests,
-            OpenRouterAnswer.Failed to InsightsFailure.Failed,
-            OpenRouterAnswer.Unreadable to InsightsFailure.Unreadable,
-            OpenRouterAnswer.Answered("""{"facts":[{"text":"You should save 500 more","notes":[]}]}""") to
-                InsightsFailure.Unreadable,
-        ).forEach { (answer, failure) ->
-            coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns answer
-            test(InsightsEvent.GetInsights("Last 12 months")) {
+            OpenRouterEnd.Unreachable to InsightsFailure.Unreachable,
+            OpenRouterEnd.TimedOut to InsightsFailure.TimedOut,
+            OpenRouterEnd.KeyRefused to InsightsFailure.KeyRefused,
+            OpenRouterEnd.OutOfCredit to InsightsFailure.OutOfCredit,
+            OpenRouterEnd.TooManyRequests to InsightsFailure.TooManyRequests,
+            OpenRouterEnd.Failed to InsightsFailure.Failed,
+            OpenRouterEnd.Done to InsightsFailure.Unreadable,
+        ).forEach { (ended, failure) ->
+            answers(OpenRouterAnswer("", ended))
+            test(InsightsEvent.ChangeQuestion("Where did it go?"), InsightsEvent.GetInsights("Last 12 months")) {
                 shows shouldBe InsightsShows.Failed(failure)
+                question shouldBe "Where did it go?"
             }
         }
         coVerify(exactly = 0) { settings.saveAnswer(any()) }
     }
 
     @Test
-    fun `try again asks once more`() {
-        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.TimedOut andThen
-            OpenRouterAnswer.Answered(Answer)
-        test(InsightsEvent.GetInsights("Last 12 months"), InsightsEvent.GetInsights("Last 12 months")) {
-            (shows as InsightsShows.Answer).answer.facts.size shouldBe 1
+    fun `try again asks the same question once more`() {
+        every { openRouter.ask(any(), any(), any(), any(), any()) } returns
+            flowOf(OpenRouterAnswer("", OpenRouterEnd.TimedOut)) andThen flowOf(done(Answer))
+        test(
+            InsightsEvent.ChangeQuestion("Where did it go?"),
+            InsightsEvent.GetInsights("Last 12 months"),
+            InsightsEvent.GetInsights("Last 12 months"),
+        ) {
+            verify(exactly = 2) { openRouter.ask(any(), any(), any(), "Where did it go?", any()) }
+            (shows as InsightsShows.Answer).progress shouldBe AnswerProgress.Whole
+            question shouldBe ""
         }
     }
 
@@ -360,7 +411,7 @@ class InsightsViewModelTest {
             shows shouldBe InsightsShows.Failed(InsightsFailure.NoKey)
         }
         screen.asked shouldBe emptyList()
-        coVerify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { openRouter.ask(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -409,22 +460,33 @@ class InsightsViewModelTest {
         test(InsightsEvent.ShowSent, InsightsEvent.Dismiss) { showingSent shouldBe false }
     }
 
+    // The state once the page has started, the [events] have come and [then] has run.
     private fun test(
         vararg events: InsightsEvent,
         on: InsightsViewModel = viewModel,
+        then: () -> Unit = {},
         verify: InsightsState.() -> Unit,
     ) = runComposeTest(
         present = { on.uiState() },
         actions = {
             on.start()
             events.forEach(on::onEvent)
+            then()
         },
         verify = verify,
     )
 
-    // OpenRouter answers with [content], whatever it's asked.
-    private fun answers(content: String) {
-        coEvery { openRouter.ask(any(), any(), any(), any(), any()) } returns OpenRouterAnswer.Answered(content)
+    // OpenRouter answers with each of [soFar] in turn, whatever it's asked.
+    private fun answers(vararg soFar: OpenRouterAnswer) {
+        every { openRouter.ask(any(), any(), any(), any(), any()) } returns flowOf(*soFar)
+    }
+
+    // OpenRouter is still at its answer, [written] so far.
+    private fun still(written: String = "") {
+        every { openRouter.ask(any(), any(), any(), any(), any()) } returns flow {
+            emit(OpenRouterAnswer(written, ended = null))
+            awaitCancellation()
+        }
     }
 
     // A panel a screen lends, as an answer keeps it: none of the model's words, and what it [shows].
@@ -455,8 +517,32 @@ class InsightsViewModelTest {
             items = listOf(SavedItem("November", eur(750.0, "750.00"), "As in October")),
         )
 
-        val Answer = """
-            {"facts":[{"text":"Spending was highest in {2026-11}, at {spending.2026-11}.","notes":["Rent was {c.1.avg}"]}]}
-        """.trimIndent()
+        // An answer as a model writes it.
+        val Answer = answerOf(
+            listOf(
+                sentence("Spending was highest in {2026-11}, at {spending.2026-11}", AnswerRole.Answer),
+                sentence("Rent was {c.1.avg} a month"),
+            ),
+        )
+        const val RentWas = "Rent was 750.00\u00A0EUR a month"
+
+        // One that doesn't pass without a question.
+        val Advice = sentence("You should spend less than {spending.avg}", AnswerRole.Answer)
+
+        fun panelsAlone(vararg panels: JsonObject) = answerOf(emptyList(), panels.toList())
+
+        // All of an [answer], as it ends.
+        fun done(answer: JsonObject) = OpenRouterAnswer(answer.toString(), OpenRouterEnd.Done)
+
+        // What was asked, with nothing answered yet.
+        val Asked = SavedAnswer(
+            lines = emptyList(),
+            question = "Where did it go?",
+            period = "Last 12 months",
+            grouping = "month",
+            askedAt = InsightsSample.Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
+            model = Model,
+            currency = "EUR",
+        )
     }
 }

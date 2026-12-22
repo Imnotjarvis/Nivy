@@ -6,7 +6,6 @@ import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.insights.FakeKeyCipher
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
-import com.nivy.data.insights.SavedFact
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.matchers.maps.shouldHaveSize
@@ -38,7 +37,7 @@ class BackupLeavesOutInsightsTest : BackupTestSetup {
         insights.setModel("acme/fast-model")
         insights.saveAnswer(
             SavedAnswer(
-                facts = listOf(SavedFact("Spending was highest in November", listOf("On average a month"))),
+                lines = listOf("Spending was highest in November"),
                 question = "Where did it go",
                 period = "Last 12 months",
                 grouping = "Month",

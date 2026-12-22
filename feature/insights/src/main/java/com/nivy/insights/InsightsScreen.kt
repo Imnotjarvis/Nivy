@@ -57,9 +57,10 @@ internal fun BoxWithConstraintsScope.InsightsUi(
 }
 
 /**
- * Insights: the title, the period sent with how its totals go and what goes, the question, and
- * under it what the page shows, the answer or why there's none. Get insights at the foot sends;
- * while the page waits it can't be tapped, and after an error it's Try again.
+ * Insights: the title, the period sent with how its totals go and what goes, the box for the
+ * question, and under it what the page shows, the last question with its answer or why there's none.
+ * Get insights at the foot sends; while an answer is on its way it can't be tapped, and after one that
+ * never came, or broke off, it's Try again.
  */
 @Composable
 internal fun BoxWithConstraintsScope.InsightsPage(
@@ -103,9 +104,9 @@ internal fun BoxWithConstraintsScope.InsightsPage(
     MainActionBar(bottomInset = bottomInset) {
         NivyButton(
             text = stringResource(
-                if (state.shows is InsightsShows.Failed) R.string.insights_try_again else R.string.insights_get,
+                if (state.shows.fellShort) R.string.insights_try_again else R.string.insights_get,
             ),
-            enabled = state.shows !is InsightsShows.Waiting,
+            enabled = !state.shows.underway,
         ) {
             focus.clearFocus()
             onEvent(InsightsEvent.GetInsights(periodWords))

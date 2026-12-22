@@ -15,10 +15,11 @@ import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.SalarySplit
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
- * The panels of the model's answer, [content], the text [readAnswer] reads, that pass, in order:
- * each of a kind [offered], its words held to the facts' rules and its data checked against the
+ * The panels of the model's answer, [json], the one [readAnswer] reads, that pass, in order: each of
+ * a kind [offered], its words held to a [line]'s rules, without advice, and its data checked against the
  * [payload] that was sent with the [question], never another, and kept as it shows, worked out and
  * written, without an id. A split with a rate keeps none of the model's words, as Nivy writes them.
  * Of a kind Nivy fills only the month and the amounts the model gives for it are read, and kept:
@@ -27,13 +28,13 @@ import kotlinx.serialization.json.JsonElement
  * the answer has no panels to read. It never throws.
  */
 internal fun readPanels(
-    content: String,
+    json: JsonObject,
     payload: InsightsPayload,
     question: String?,
     offered: Set<PanelKind>,
 ): List<SavedPanel> {
     val reader = PanelReader(payload, PanelSlots(payload, question), offered)
-    val panels = panelsIn(content).mapNotNull(reader::read)
+    val panels = panelsIn(json).mapNotNull(reader::read)
     val finding = panels.indexOfFirst { it.kind == PanelKind.Finding.key }
     return panels.filterIndexed { index, panel -> index == finding || panel.kind != PanelKind.Finding.key }
 }

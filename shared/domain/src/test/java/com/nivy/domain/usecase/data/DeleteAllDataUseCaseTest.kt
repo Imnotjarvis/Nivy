@@ -11,7 +11,6 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.insights.FakeKeyCipher
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
-import com.nivy.data.insights.SavedFact
 import com.nivy.data.preferences.LegacySettingsMigration
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
@@ -116,7 +115,7 @@ class DeleteAllDataUseCaseTest {
         insights.setModel("acme/fast-model")
         insights.saveAnswer(
             SavedAnswer(
-                facts = listOf(SavedFact("Spending was highest in November", emptyList())),
+                lines = listOf("Spending was highest in November"),
                 question = null,
                 period = "Last 12 months",
                 grouping = "Month",

@@ -8,19 +8,25 @@ import org.junit.Test
 
 class SystemPromptTest {
     @Test
-    fun `with no kinds offered, the prompt is the facts' prompt alone, as it was before panels`() {
-        systemPrompt(emptySet()) shouldBe SystemPrompt
+    fun `the answer has to answer, rest on the payload's figures, and advise only where it's asked to`() {
+        SystemPrompt shouldContain "- Answer what the person asks, straight away and in your own words"
+        SystemPrompt shouldContain "- Every sentence has to follow from the payload's figures"
+        SystemPrompt shouldContain "- Judge only against the person's own figures"
+        SystemPrompt shouldContain "- Say what the person could do only when they ask what to do"
+        SystemPrompt shouldContain "- Without a question, and in panels always, state facts and never advise"
+        // and each role a sentence can have is explained
+        AnswerRole.entries.forEach { SystemPrompt shouldContain "\n  \"${it.key}\": " }
     }
 
     @Test
-    fun `with kinds offered, the facts' prompt comes first as it is, then the rules for panels`() {
+    fun `the rules for the answer come first, then those for panels`() {
         // when
         val prompt = systemPrompt(ModelsKinds)
 
         // then
-        prompt shouldStartWith "$SystemPrompt\n\nPanels\n- Besides the facts, return panels"
-        prompt shouldContain "With panels, the facts are the answer in words, up to 4"
-        prompt shouldContain "A value is exactly one placeholder, {id}, {calc:...} or {calcPct:...}, and nothing else."
+        prompt shouldStartWith "$SystemPrompt\n\nPanels\n- After the answer, return the panels that show it"
+        prompt shouldContain "A value is exactly one placeholder, {id}, {calc:...} or {calcPct:...}, and nothing " +
+            "else. It stands for an amount, a share or a count, never for a text."
         kindsIn(prompt) shouldBe listOf(
             "finding", "tiles", "bars", "shares", "rows", "split", "budgets", "progress",
             "pairedBars", "savedBars", "rateLine", "stackedBars", "budgetTrack", "addedUp",
@@ -46,7 +52,7 @@ class SystemPromptTest {
         // then
         val (models, nivys) = prompt.split("\n$NivysOwn", limit = 2)
         models shouldBe systemPrompt(ModelsKinds)
-        nivys shouldContain "never say what one shows, in a fact or in another panel"
+        nivys shouldContain "never say what one shows, in the answer or in another panel"
         nivys.substringAfter("\nThe kinds:\n").lines().map(::keyIn) shouldBe listOf(
             "line", "stackedArea", "shift", "punchCard", "calendar", "outlook", "monthBalance", "dailyBars", "pace",
             "spendingLeft", "salaryBars", "bucketsHeld", "nextDays", "accountValue", "whatIfSavings", "pressure",
