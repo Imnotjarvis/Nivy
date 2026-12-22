@@ -240,9 +240,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   isn't filled: a button, a chip, a choice that isn't chosen, a search bar, the month bar. It's
   faint on purpose: the words or the icon in it say what it is, and only what's chosen stands out.
   On a panel or a colored header, where it wouldn't show, a button is filled with the page's color
-  (`surface`) instead, with no outline (`EditorChip` with `onPanel`). A stronger line is only for
-  what can't be told without one: a box not ticked, a switch that's off, today in the calendar, a
-  chart's marks, and, in the accent, a field while it's typed in or what it opens is open.
+  (`surface`) instead, with no outline (`EditorChip` with `onPanel`); the second of two there is
+  outlined in that color, as Budgets' Add a budget is. A stronger line is only for what can't be
+  told without one: a box not ticked, a switch that's off, today in the calendar, a chart's marks,
+  and, in the accent, a field while it's typed in or what it opens is open.
 - **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
   (`readableOn`); one not chosen is outlined. A choice of words alone, like a tag or All time, is a
   `ChoiceChip`. An option holding a picture keeps the picture on its own colors, beside or under its
@@ -264,8 +265,9 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   to the thumb, over what its two ends stand for, in grey. What it's set to is said in words over
   it, never by where the thumb is alone, and TalkBack reads the same words.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
-  outlines it while it's typed in. Until then its outline is grey, a softer one around Insights'
-  question, at 3:1 still.
+  outlines it while it's typed in. Until then it's filled with grey, or has the soft outline, as a
+  search bar has. Only the box of Insights' question has a grey one, 3:1 or more against the page,
+  as nothing but its hint says it's a field.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
   (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its
   own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a
