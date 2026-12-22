@@ -237,11 +237,11 @@ One that looks smaller than those around it gives way to another drawing, as
 
 - **Edges:** blocks (cards, list rows, bars) keep 16 dp from the screen's sides. Page text and the
   round buttons at a header's ends keep 24 dp, and so does everything in a dialog: its title,
-  labels, fields and controls. The pill bar is the exception: centered, 25 dp from each side, so
-  it's narrower than the panels around it, and its add menu ends where it does. In a window too
-  narrow for its tabs to keep 48 dp at that, its margins shrink alike so they do, down to 8 dp.
+  labels, fields and controls. The pill bar is the exception: centered and 282 dp wide, so it's
+  narrower than the panels around it, and its add menu ends where it does. A window too narrow for
+  that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
-  pill bar's 25 dp margin, the one value chosen off it.
+  pill bar's own sizes.
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
   something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's Edit

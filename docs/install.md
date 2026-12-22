@@ -21,7 +21,7 @@ repository's runs.
 ## Versions
 
 An APK's version comes from the commit it's built from (`app/build.gradle.kts`): the version name
-is the commit's date and time, and the version code the minutes since 2024-01-01. A later commit's
+is the commit's date, and the version code the minutes from 2024-01-01 to its time. A later commit's
 APK therefore always installs over an earlier one's, wherever either was built.
 
 ## Building it yourself
