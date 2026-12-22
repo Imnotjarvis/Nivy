@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,10 +50,12 @@ import com.nivy.design.system.haptics.stopPassed
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.Reorderable
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import com.nivy.wallet.utils.numberBetween
-import com.nivy.wallet.utils.swap
 import java.util.UUID
 
+/**
+ * The dialog that puts a page's [initialItems] in another order, each row moved by its handle. Done tells
+ * [onReordered] the order the list shows, each item numbered by its place, if a row was moved.
+ */
 @Suppress("UNCHECKED_CAST", "ParameterNaming")
 @Composable
 fun <T : Reorderable> BoxScope.ReorderModalSingleType(
@@ -71,7 +74,6 @@ fun <T : Reorderable> BoxScope.ReorderModalSingleType(
             )
         )
     },
-    onUpdateItemOrderNum: (item: T, newOrderNum: Double) -> Unit = { _, _ -> },
     onReordered: ((List<T>) -> Unit)? = null,
     itemContent: @Composable (Int, T) -> Unit
 ) {
@@ -82,13 +84,9 @@ fun <T : Reorderable> BoxScope.ReorderModalSingleType(
         initialItems = initialItems,
         titleContent = titleContent,
         dismiss = dismiss,
-        onUpdateItemOrderNum = { _, item, newOrderNum ->
-            onUpdateItemOrderNum(item, newOrderNum)
-        },
         onReordered = { listAny ->
-            onReordered?.invoke(
-                listAny as? List<T> ?: error("List<T> cast exception.")
-            )
+            val shown = listAny as? List<T> ?: error("List<T> cast exception.")
+            onReordered?.invoke(shown.mapIndexed { place, item -> item.withNewOrderNum(place.toDouble()) as T })
         },
         itemContent = { index, itemAny ->
             itemContent(index, itemAny as T)
@@ -114,24 +112,14 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
             )
         )
     },
-    onUpdateItemOrderNum: (
-        itemsInNewOrder: List<Any>,
-        item: T,
-        newOrderNum: Double
-    ) -> Unit = { _, _, _ -> },
     onReordered: ((List<Any>) -> Unit)? = null,
     itemContent: @Composable RowScope.(Int, Any) -> Unit
 ) {
-    // Each opening starts from the current list: an earlier session's order must not be re-sent.
-    var items by remember(id, initialItems, visible) { mutableStateOf(initialItems) }
-    var reOrderedList: List<Any>? by remember(id, initialItems, visible) {
-        mutableStateOf(null)
-    }
-    var orderNumUpdates by remember(id, initialItems, visible) {
-        mutableStateOf(
-            mapOf<T, Double>()
-        )
-    }
+    // The order the list shows once a row has moved, for Done to save. The page may load its items
+    // again meanwhile: the list doesn't show those, so they don't change it.
+    var reordered by remember { mutableStateOf<List<Any>?>(null) }
+    // Each opening starts from the current list: an earlier one's order must not be sent again.
+    LaunchedEffect(visible) { reordered = null }
 
     NivyModal(
         modifier = modifier,
@@ -148,11 +136,7 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
                 icon = R.drawable.ic_check,
                 tint = White
             ) {
-                orderNumUpdates.forEach { (item, newOrderNum) ->
-                    onUpdateItemOrderNum(items, item, newOrderNum)
-                }
-
-                onReordered?.invoke(reOrderedList ?: items)
+                reordered?.let { onReordered?.invoke(it) }
                 dismiss()
             }
         }
@@ -178,22 +162,12 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
                     adapter = Adapter<T>(
                         itemTouchHelper = itemTouchHelper,
                         itemContent = itemContent,
-                        addItemOrderNumUpdate = { item, newOrderNum ->
-                            orderNumUpdates = orderNumUpdates
-                                .toMutableMap()
-                                .apply {
-                                    this[item] = newOrderNum
-                                }
-                        },
-                        onReorderInternalList = { reorderedItems ->
-                            items = reorderedItems
-                            reOrderedList = reorderedItems
-                        }
+                        onReorder = { reordered = it },
                     )
                     layoutManager = LinearLayoutManager(it)
                     itemTouchHelper.attachToRecyclerView(this)
 
-                    adapter<T>().display(items)
+                    adapter<T>().display(initialItems)
                 }
             },
             update = {
@@ -206,8 +180,7 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
 private class Adapter<T : Reorderable>(
     private val itemTouchHelper: ItemTouchHelper,
     private val itemContent: @Composable RowScope.(Int, Any) -> Unit,
-    private val addItemOrderNumUpdate: (item: T, orderNum: Double) -> Unit,
-    private val onReorderInternalList: (List<Any>) -> Unit
+    private val onReorder: (List<Any>) -> Unit,
 ) : RecyclerView.Adapter<Adapter<T>.ItemViewHolder>() {
     val data = mutableListOf<Any>()
 
@@ -218,24 +191,11 @@ private class Adapter<T : Reorderable>(
         notifyDataSetChanged()
     }
 
+    // Past every row between, as a fast finger passes several at once.
     fun moveItem(from: Int, to: Int) {
-        data.swap(from, to)
+        data.add(to, data.removeAt(from))
         notifyItemMoved(from, to)
-    }
-
-    fun onItemMoved(item: T, to: Int) {
-        val newOrderNum = calculateOrderNum<T>(
-            itemsInNewOrder = data,
-            to = to
-        )
-
-        data[to] = item.withNewOrderNum(newOrderNum) as? T
-            ?: error("Incorrect Reorderable implementation for $item")
-        addItemOrderNumUpdate(item, newOrderNum)
-    }
-
-    fun onReorderInternalList() {
-        onReorderInternalList(data)
+        onReorder(data.toList())
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ItemViewHolder {
@@ -292,7 +252,6 @@ private class Adapter<T : Reorderable>(
     }
 }
 
-@Suppress("UNCHECKED_CAST")
 private fun <T : Reorderable> itemTouchHelper(
     colorMedium: Color,
     haptics: HapticFeedback,
@@ -301,9 +260,6 @@ private fun <T : Reorderable> itemTouchHelper(
     //    Specifying START and END also allows
     //    more organic dragging than just specifying UP and DOWN.
     val simpleItemTouchCallback = object : ItemTouchHelper.SimpleCallback(UP or DOWN, 0) {
-        var movedItem: T? = null
-        var finalTo: Int? = null
-
         override fun onMove(
             recyclerView: RecyclerView,
             viewHolder: RecyclerView.ViewHolder,
@@ -314,13 +270,7 @@ private fun <T : Reorderable> itemTouchHelper(
             val from = viewHolder.bindingAdapterPosition
             val to = target.bindingAdapterPosition
 
-            val targetItem = adapter.data[from] as? T ?: return false
-
-            if (movedItem == null) {
-                movedItem = targetItem
-            }
-            finalTo = to
-
+            if (adapter.data[from] !is Reorderable) return false
             adapter.moveItem(from, to)
             haptics.stopPassed()
 
@@ -359,14 +309,6 @@ private fun <T : Reorderable> itemTouchHelper(
         ) {
             super.clearView(recyclerView, viewHolder)
             viewHolder.itemView.background = null
-            val adapter = recyclerView.adapter<T>()
-            if (movedItem != null && finalTo != null) {
-                adapter.onItemMoved(movedItem!!, finalTo!!)
-            }
-            adapter.onReorderInternalList()
-
-            movedItem = null
-            finalTo = null
         }
     }
     return ItemTouchHelper(simpleItemTouchCallback)
@@ -388,34 +330,4 @@ fun ReorderButton(
         contentDescription = stringResource(R.string.reorder),
         onClick = onClick
     )
-}
-
-@Suppress("UNCHECKED_CAST")
-private fun <T : Reorderable> calculateOrderNum(
-    itemsInNewOrder: List<*>,
-    to: Int
-): Double {
-    val itemBefore = itemsInNewOrder.getOrNull(to - 1) as? T
-    val itemAfter = itemsInNewOrder.getOrNull(to + 1) as? T
-
-    return when {
-        itemBefore != null && itemAfter != null -> {
-            numberBetween(
-                itemBefore.getItemOrderNum(),
-                itemAfter.getItemOrderNum()
-            )
-        }
-
-        itemBefore != null && itemAfter == null -> {
-            // It's last in it's priority
-            itemBefore.getItemOrderNum() + 1
-        }
-
-        itemBefore == null && itemAfter != null -> {
-            // It's first in it's priority
-            itemAfter.getItemOrderNum() - 1
-        }
-
-        else -> 0.0
-    }
 }

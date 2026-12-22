@@ -38,8 +38,6 @@ sealed interface QuickAddsEvent {
 
 /** A quick add as the reorder dialog moves it. */
 data class QuickAddItem(val quickAdd: QuickAdd) : Reorderable {
-    override fun getItemOrderNum(): Double = quickAdd.orderNum
-
     override fun withNewOrderNum(newOrderNum: Double): Reorderable =
         copy(quickAdd = quickAdd.copy(orderNum = newOrderNum))
 }
