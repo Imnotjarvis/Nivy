@@ -18,64 +18,23 @@
     <string name="add_budget">Add budget</string>
     <string name="budgets">Budgets</string>
     <string name="add_category">Add category</string>
-    <string name="add_manual_exchange_rate">Add rate</string>
     <string name="expenses">Expenses</string>
     <string name="income">Income</string>
     <string name="categories">Categories</string>
-    <string name="how_to_import">How to import</string>
-    <string name="open">open</string>
-    <string name="steps">Steps</string>
-    <string name="export_data">Export data</string>
     <string name="import_from">Import from</string>
-    <string name="nivy">Nivy</string>
     <string name="nivy_backup">Nivy backup</string>
     <string name="cashew_not_data_file">Not a Cashew data file</string>
     <string name="cashew">Cashew</string>
-    <string name="cashew_export_steps">Settings > Backups > \"Export Cashew Data File\"</string>
-    <string name="upload_cashew_file">Upload the Cashew data file (SQL)</string>
-    <string name="upload_cashew_file_button">Upload data file</string>
-    <string name="importing_the_cashew_file">Importing the Cashew data file</string>
-    <plurals name="planned_payments_imported">
-        <item quantity="one">%1$d planned payment</item>
-        <item quantity="other">%1$d planned payments</item>
-    </plurals>
-    <plurals name="loans_imported">
-        <item quantity="one">%1$d loan</item>
-        <item quantity="other">%1$d loans</item>
-    </plurals>
-    <plurals name="budgets_imported">
-        <item quantity="one">%1$d budget</item>
-        <item quantity="other">%1$d budgets</item>
-    </plurals>
-    <plurals name="tags_imported">
-        <item quantity="one">%1$d tag</item>
-        <item quantity="other">%1$d tags</item>
-    </plurals>
-    <plurals name="cashew_transactions_not_imported">
-        <item quantity="one">%1$d transaction not imported</item>
-        <item quantity="other">%1$d transactions not imported</item>
-    </plurals>
-    <string name="cashew_left_out">Not as in Cashew</string>
-    <string name="cashew_no_amount">Transactions without an amount, left out</string>
-    <string name="cashew_not_paid">Transactions not paid in Cashew, left out</string>
-    <string name="cashew_no_account">Transactions of a wallet not in the file, left out</string>
-    <string name="cashew_cant_repeat">Planned payments with a custom repeat, left out</string>
-    <string name="cashew_budget">Budgets other than monthly spending ones, left out</string>
-    <string name="cashew_category_limits">Budgets whose limits per category didn\'t come over</string>
-    <string name="cashew_budget_without_rate">Budgets in a currency without an exchange rate, left out</string>
+    <string name="importing_the_cashew_file">Importing the Cashew file</string>
+    <string name="cashew_no_amount">Transactions without an amount</string>
+    <string name="cashew_not_paid">Transactions not paid in Cashew</string>
+    <string name="cashew_no_account">Transactions of a wallet that isn\'t in the file</string>
+    <string name="cashew_cant_repeat">Planned payments with a custom repeat</string>
+    <string name="cashew_budget">Budgets other than monthly spending ones</string>
+    <string name="cashew_category_limits">Budgets without their limits per category</string>
+    <string name="cashew_budget_without_rate">Budgets in a currency without an exchange rate</string>
     <string name="cashew_loan_payment_without_rate">Loan payments in another currency, counted without a rate</string>
-    <string name="please_wait">Please wait</string>
     <string name="importing_the_csv_file">Importing the CSV file</string>
-    <string name="success">Success</string>
-    <string name="failure">Failure</string>
-    <string name="imported">Imported</string>
-    <string name="transactions_imported">%1$d transactions</string>
-    <string name="accounts_imported">%1$d accounts</string>
-    <string name="categories_imported">%1$d categories</string>
-    <string name="failed">Failed</string>
-    <string name="rows_from_csv_not_recognized">%1$d rows from the CSV file were not recognized</string>
-    <string name="csv_failed_row">Row %1$d: %2$s</string>
-    <string name="csv_more_failed_rows">And %1$d more</string>
     <string name="finish">Finish</string>
     <string name="add_description">Add description</string>
     <string name="description">Description</string>
@@ -373,7 +332,7 @@
     </plurals>
     <string name="loans_paid_back">Paid back</string>
     <string name="loan_left">left</string>
-    <string name="loan_paid_back_of">%1$s of %2$s paid back</string>
+    <string name="loan_paid_back_of">%1$s of %2$s paid\u00A0back</string>
     <string name="loan_share_of">%1$s of %2$s</string>
     <string name="loan_paid_back_label">Paid back</string>
     <string name="loan_interest_paid_label">Interest paid</string>
@@ -429,7 +388,6 @@
     <string name="suggestions">Suggestions</string>
     <string name="your_personal_money_manager">Your personal money manager</string>
     <string name="get_started">Get started</string>
-    <string name="import_csv_file">Import CSV file</string>
     <string name="from_nivy_backup_or_csv">From a Nivy backup or a CSV file</string>
     <string name="importing_may_take_a_while">Importing a large backup may take a few minutes. You can always import your data later if you wish.</string>
     <string name="import_backup_file">Import backup file</string>
@@ -1331,6 +1289,17 @@
     <string name="tags">Tags</string>
     <string name="search_tags">Search tags</string>
     <string name="exchange_rates">Exchange rates</string>
+    <!-- "%1$s" is the base currency's code: "What 1 EUR buys" -->
+    <string name="rates_what_one_buys">What 1\u00A0%1$s buys</string>
+    <string name="rates_search">Search by code or name</string>
+    <string name="rates_set_by_you">Set by you</string>
+    <string name="rates_set_by_you_note">Kept until you change them</string>
+    <string name="rates_automatic">Automatic</string>
+    <string name="rates_automatic_note">Downloaded once a day</string>
+    <string name="rates_which_currency">Which currency?</string>
+    <string name="rates_no_matches_text">Try a code, like USD, or a name</string>
+    <string name="rates_none">No rates yet</string>
+    <string name="rates_none_text">They\'re downloaded once a day\nAdd one with the Add rate button</string>
     <string name="add_tags">Add tags</string>
     <string name="this_transaction_is_associated_with_loan">* This transaction is associated with loan: %1$s</string>
     <string name="this_transaction_is_associated_with_loan_record">* This transaction is associated with a Loan Record of Loan : %1$s</string>
@@ -1339,11 +1308,6 @@
     <string name="please_type_category_name">Please type \"%1$s\" in order to delete your category.</string>
     <string name="kept_on_this_phone">Kept on this phone</string>
     <string name="your_data_stays_on_this_device">Your data stays on this device. Export a backup now and then, so that a new phone or a reinstall doesn\'t lose it</string>
-    <string name="manual_csv_import">Manual CSV import</string>
-    <string name="csv_import_failed">If this doesn\'t work, consider using manual CSV import</string>
-    <string name="import_a_csv_file_to_continue">Import a CSV file to continue</string>
-    <string name="import_csv_continue">Continue</string>
-    <string name="warning_import_csv_file">"Importing may create duplicate transactions.\nDuplicates can\'t be removed all at once: each one has to be deleted on its own.\nA CSV file doesn\'t carry the IDs Nivy gives its transactions, so a transaction already in Nivy can\'t be recognized.\nIf you\'re starting fresh, you can ignore this."</string>
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
 
     <!-- Insights: a period's totals sent to a model through OpenRouter, on the person's own key,
@@ -1544,49 +1508,132 @@
 
     <string name="select">Select</string>
     <string name="search_categories">Search categories</string>
-    <string name="manual_rates">Manual</string>
-    <string name="automatic_rates">Automatic</string>
     <string name="add_rate">Add rate</string>
     <string name="currency">Currency</string>
-    <string name="sell">Sell</string>
-    <string name="buy">Buy</string>
     <string name="enter_tag_name">Enter tag name</string>
-    <string name="upload_backup_file">Upload backup (ZIP or JSON) file</string>
-    <string name="upload_backup_file_button">Upload backup file</string>
 
-    <!-- CSV import: column mapping screen -->
-    <string name="csv_choose_matching_column">Choose a matching CSV column:</string>
-    <string name="csv_section_help">Match the CSV column with the appropriate Nivy field.\nIf the parsing is successful the border will turn green.</string>
-    <string name="csv_contains">" contains "</string>
-    <string name="csv_section_important">Important</string>
-    <string name="csv_section_transfer_fields">Transfer fields</string>
-    <string name="csv_section_optional_fields">Optional fields</string>
-    <string name="csv_multiplier">Multiplier</string>
-    <string name="csv_multiplier_none">None</string>
-    <string name="csv_optional_in_parentheses">(optional)</string>
-    <string name="csv_which_is_first">Which is first in the format?</string>
-    <string name="csv_date_first">Date/Day (1,2,3…31)</string>
-    <string name="csv_month_first">Month (1,2..12 / Jan, Feb..Dec)</string>
-    <string name="csv_column_amount">Amount</string>
-    <string name="csv_column_amount_help">The amount of the transactions, a positive number. Negative numbers will be made positive.</string>
-    <string name="csv_column_type">Transaction Type</string>
-    <string name="csv_column_type_help">Select the column that determines the transaction type.\nThe type of the transaction. Can be Income, Expense or a Transfer.\nIf the type is determined by the transaction\'s amount -> simply select the\namount column and we\'ll do our best to match it automatically.</string>
-    <string name="csv_column_date">Date</string>
-    <string name="csv_column_date_help">The date of the transaction. To help us parse it just tell us\nwhether the Date or the Month comes first.</string>
-    <string name="csv_column_account">Account</string>
-    <string name="csv_column_account_help">The account of the transaction</string>
-    <string name="csv_column_account_currency">Account Currency</string>
-    <string name="csv_column_account_currency_help">The currency of the account that made the transaction.\nIn Nivy, transactions don\'t have a currency but inherit\nthe ones from their account.</string>
-    <string name="csv_column_to_account">To Account</string>
-    <string name="csv_column_to_account_help">The account receiving the transfer.\nIf you skip it, transfers won\'t be imported.</string>
-    <string name="csv_column_to_account_currency">To Account Currency</string>
-    <string name="csv_column_to_account_currency_help">The currency of the account that receives the transfer.\nSkip it if there\'s no such.</string>
-    <string name="csv_column_to_amount">To Amount</string>
-    <string name="csv_column_to_amount_help">The amount that the \"To Account\" will receive. A transfer between two currencies needs it.\nSkip it if there\'s no such.</string>
-    <string name="csv_column_category">Category</string>
-    <string name="csv_column_category_help">The category of the transaction</string>
-    <string name="csv_column_title">Title</string>
-    <string name="csv_column_title_help">The title of the transaction</string>
-    <string name="csv_column_description">Description</string>
-    <string name="csv_column_description_help">The description of the transaction</string>
+    <!-- The import: where the data comes from, how to get its file, the wait and the result -->
+    <string name="import_backup_note">A file saved with Back up data</string>
+    <string name="import_cashew_note">The data file it exports</string>
+    <string name="import_csv">CSV file</string>
+    <string name="import_csv_note">A table from a bank or another app</string>
+    <string name="import_backup_title">Import a Nivy backup</string>
+    <string name="import_backup_save">Back up the data in Nivy</string>
+    <string name="import_backup_save_note">Settings > \"Back up data\"\nNot \"Export to CSV\", which has only the transactions</string>
+    <string name="import_backup_choose_note">Its name ends in .zip or .json</string>
+    <string name="import_cashew_title">Import from Cashew</string>
+    <string name="import_cashew_open">Open Cashew</string>
+    <string name="import_cashew_export">Export its data file</string>
+    <string name="import_cashew_export_note">Settings > Backups > \"Export Cashew Data File\"</string>
+    <string name="import_cashew_choose_note">Its name ends in .sql</string>
+    <string name="import_choose_that_file">Choose that file here</string>
+    <string name="import_choose_file">Choose file</string>
+    <string name="importing_the_backup">Importing the backup</string>
+    <string name="import_wait_note">A large file can take a few minutes</string>
+    <!-- After a percentage: "49% done" -->
+    <string name="import_done">done</string>
+    <!-- "41 of 48 rows imported"; with all of them in, "48 rows imported" -->
+    <string name="import_result_rows_of">%1$s of %2$s rows imported</string>
+    <plurals name="import_result_rows">
+        <item quantity="one">%1$s row imported</item>
+        <item quantity="other">%1$s rows imported</item>
+    </plurals>
+    <string name="import_result_transactions_of">%1$s of %2$s transactions imported</string>
+    <plurals name="import_result_transactions">
+        <item quantity="one">%1$s transaction imported</item>
+        <item quantity="other">%1$s transactions imported</item>
+    </plurals>
+    <!-- A file with no transactions, whose accounts came in -->
+    <string name="import_result_file">File imported</string>
+    <string name="import_result_nothing">Nothing was imported</string>
+    <string name="import_added">Added to Nivy</string>
+    <string name="import_transactions">Transactions</string>
+    <string name="import_new_accounts">New accounts</string>
+    <string name="import_new_categories">New categories</string>
+    <string name="import_not_imported">Not imported</string>
+    <plurals name="import_rows_of_the_file">
+        <item quantity="one">%1$s\u00A0row of the file</item>
+        <item quantity="other">%1$s\u00A0rows of the file</item>
+    </plurals>
+    <string name="import_row">Row\u00A0%1$d</string>
+    <string name="import_show_all">Show all %1$s</string>
+    <string name="import_csv_instead">Import a CSV file instead</string>
+    <!-- Why a row of a CSV file wasn't imported -->
+    <string name="import_problem_type">No readable type</string>
+    <string name="import_problem_amount">No readable amount</string>
+    <string name="import_problem_zero">Amount of zero</string>
+    <string name="import_problem_date">No readable date</string>
+    <string name="import_problem_account">No account</string>
+    <string name="import_problem_to_account">No account to transfer to</string>
+    <string name="import_problem_same_account">A transfer to its own account</string>
+    <string name="import_problem_to_amount">No amount for what arrived</string>
+    <string name="import_problem_not_added">Couldn\'t be added</string>
+    <!-- What of Cashew's stayed out, and what came over without a part of it -->
+    <string name="import_left_out">Left out</string>
+    <string name="import_in_part">Came over in part</string>
+
+    <!-- The CSV import's page: which column holds what -->
+    <string name="csv_title">Import a CSV file</string>
+    <string name="csv_a_row_each">One row for each transaction</string>
+    <string name="csv_a_row_each_note">With an amount, a date, a type and an account</string>
+    <string name="csv_duplicates">Transactions already in Nivy are added again</string>
+    <string name="csv_duplicates_note">Duplicates can only be deleted one at a time</string>
+    <plurals name="csv_rows">
+        <item quantity="one">%1$s\u00A0row</item>
+        <item quantity="other">%1$s\u00A0rows</item>
+    </plurals>
+    <plurals name="csv_columns">
+        <item quantity="one">%1$d\u00A0column</item>
+        <item quantity="other">%1$d\u00A0columns</item>
+    </plurals>
+    <string name="csv_choose_another_file">Choose another file</string>
+    <string name="csv_needed">Columns Nivy needs</string>
+    <string name="csv_optional">If the file has them</string>
+    <string name="csv_transfers">For transfers</string>
+    <!-- A column with no name in the file's first row, by its place -->
+    <string name="csv_unnamed_column">Column %1$d</string>
+    <string name="csv_choose">Choose</string>
+    <string name="csv_none">None</string>
+    <!-- "Choose a column for Date and Type" -->
+    <string name="csv_columns_missing">Choose a column for %1$s</string>
+    <plurals name="csv_import_rows">
+        <item quantity="one">Import %1$s row</item>
+        <item quantity="other">Import %1$s rows</item>
+    </plurals>
+    <!-- Each field, what it is while no column is chosen, and what its sheet says of the column -->
+    <string name="csv_amount">Amount</string>
+    <string name="csv_amount_what">How much it was</string>
+    <string name="csv_amount_help">A minus sign makes no difference</string>
+    <string name="csv_amount_unread">No readable amount in its first rows</string>
+    <string name="csv_amount_move_point">Move the decimal point</string>
+    <!-- "4120 is read as 41.20" -->
+    <string name="csv_read_as">%1$s is read as %2$s</string>
+    <string name="csv_date">Date</string>
+    <string name="csv_date_what">When it happened</string>
+    <string name="csv_date_help">The column that says when it happened</string>
+    <string name="csv_date_unread">No readable date in its first rows</string>
+    <string name="csv_date_which_first">Which comes first</string>
+    <string name="csv_date_day">Day</string>
+    <string name="csv_date_month">Month</string>
+    <string name="csv_type">Type</string>
+    <string name="csv_type_what">Income, expense or transfer</string>
+    <string name="csv_type_help">Income, expense or transfer, in words\nThe amount\'s column works too, where a minus is an expense</string>
+    <string name="csv_type_unread">Say which words it uses</string>
+    <string name="csv_type_words">The words it uses</string>
+    <string name="csv_type_words_note">Only where they aren\'t Income, Expense and Transfer</string>
+    <string name="csv_account">Account</string>
+    <string name="csv_account_what">Which account it was on</string>
+    <string name="csv_account_help">An account not in Nivy yet is added</string>
+    <string name="csv_category">Category</string>
+    <string name="csv_category_help">A category not in Nivy yet is added</string>
+    <string name="csv_name">Title</string>
+    <string name="csv_description">Description</string>
+    <string name="csv_account_currency">Account currency</string>
+    <string name="csv_account_currency_help">For the accounts that aren\'t in Nivy yet</string>
+    <string name="csv_to_account">To account</string>
+    <string name="csv_to_account_help">Without it, transfers are left out</string>
+    <string name="csv_to_account_currency">To account currency</string>
+    <string name="csv_to_amount">To amount</string>
+    <string name="csv_to_amount_help">What arrives, in another currency</string>
+    <string name="csv_text_unread">Nothing in its first rows</string>
 </resources>

@@ -6,6 +6,7 @@ import arrow.core.left
 import arrow.core.right
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
+import com.nivy.base.model.TransactionType
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.file.FileSystem
 import com.nivy.domain.usecase.csv.ReadCsvUseCase
@@ -31,6 +32,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.time.LocalDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CSVViewModelTest {
@@ -114,7 +116,7 @@ class CSVViewModelTest {
         csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
             // then
             columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
-            important?.amountStatus shouldBe MappingStatus(listOf("12.5"), success = true)
+            important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
         }
     }
 
@@ -153,8 +155,9 @@ class CSVViewModelTest {
         // when
         csv(pickedAndMapped + CSVEvent.MapTitle(4, "Title")) {
             // then
-            important?.amountStatus shouldBe MappingStatus(listOf("12.5", "1000.0"), success = true)
-            important?.typeStatus shouldBe MappingStatus(listOf("EXPENSE", "INCOME"), success = true)
+            important?.amountStatus shouldBe MappingStatus(listOf(12.5, 1000.0), success = true)
+            important?.typeStatus shouldBe
+                MappingStatus(listOf(TransactionType.EXPENSE, TransactionType.INCOME), success = true)
             optional?.titleStatus shouldBe MappingStatus(listOf("Coffee, croissant", "Salary"), success = true)
         }
     }
@@ -171,8 +174,11 @@ class CSVViewModelTest {
         // when
         csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "amount"), CSVEvent.MapDate(4, "date")) {
             // then
-            important?.amountStatus shouldBe MappingStatus(listOf("12.0", "4.125"), success = true)
-            important?.dateStatus shouldBe MappingStatus(listOf("2026-10-05T13:00", "2026-10-06T09:30"), success = true)
+            important?.amountStatus shouldBe MappingStatus(listOf(12.0, 4.125), success = true)
+            important?.dateStatus shouldBe MappingStatus(
+                listOf(LocalDateTime.of(2026, 10, 5, 13, 0), LocalDateTime.of(2026, 10, 6, 9, 30)),
+                success = true,
+            )
         }
     }
 
@@ -186,6 +192,27 @@ class CSVViewModelTest {
         }
         csv(CSVEvent.MapAmount(1, "Amount")) {
             continueEnabled shouldBe true
+        }
+    }
+
+    @Test
+    fun `what each field's sheet applies reaches that field, and how it's read`() {
+        // given a column for every field, and a way to read the ones that ask for it
+        val drafts = CSVField.entries.mapIndexed { index, field -> ColumnDraft(field, index, name = "Column $index") }
+            .map { draft ->
+                when (draft.field) {
+                    CSVField.Amount -> draft.copy(multiplier = 10)
+                    CSVField.Date -> draft.copy(dateOrder = DateMetadata.MonthFirst)
+                    CSVField.Type -> draft.copy(words = TrnTypeMetadata("Credit", "Debit", "Moved"))
+                    CSVField.ToAmount -> draft.copy(multiplier = -100)
+                    else -> draft
+                }
+            }
+
+        // when
+        csv(listOf(CSVEvent.FilePicked(uri)) + drafts.flatMap { it.events() }) {
+            // then
+            fields().map { it.draft() } shouldBe drafts
         }
     }
 
@@ -258,10 +285,22 @@ class CSVViewModelTest {
         verify(exactly = 1) { nav.back() }
     }
 
-    private companion object {
-        /** A field no column is mapped to. */
-        const val NoColumn = -1
+    @Test
+    fun `leaving a result with back leaves the page, which starts over the next time`() {
+        // given
+        csv(pickedAndMapped + CSVEvent.Continue) { uiState shouldBe UIState.Result(imported) }
 
+        // when
+        csv(CSVEvent.LeaveResult) {
+            // then
+            uiState shouldBe UIState.Idle
+            csv shouldBe null
+            fields() shouldBe emptyList()
+        }
+        verify(exactly = 1) { nav.back() }
+    }
+
+    private companion object {
         val BankExport = """
             Date,Amount,Type,Account,Title
             01/11/2026 10:00, 12.50 ,Expense,Bank,"Coffee, croissant"

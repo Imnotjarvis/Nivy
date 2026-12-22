@@ -2,11 +2,17 @@ package com.nivy.importdata.csv.domain
 
 import com.nivy.base.model.AccountType
 import androidx.compose.ui.graphics.toArgb
+import arrow.core.Either
+import arrow.core.flatMap
+import arrow.core.raise.Raise
 import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeConverter
 import com.nivy.data.backup.CSVRow
 import com.nivy.data.backup.ImportResult
+import com.nivy.data.backup.RowProblem
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Account
@@ -32,7 +38,6 @@ import com.nivy.design.system.colors.Palette
 import kotlinx.collections.immutable.toImmutableList
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.absoluteValue
 import com.nivy.importdata.csv.CSVRow as CSVRowNew
 
 // Reading the rows takes the first half of the import's progress, saving them the rest.
@@ -96,25 +101,25 @@ class CSVImporterV2 @Inject constructor(
             }
             onProgress(progressPercent / 2)
 
-            // A row the mapper rejects (e.g. a transfer to its own account) failed too.
-            val transaction = mapToTransaction(
+            mapToTransaction(
                 baseCurrency = baseCurrency,
                 decimals = decimals,
                 importantFields = importantFields,
                 transferFields = transferFields,
                 optionalFields = optionalFields,
                 row = row,
-            )?.let { with(transactionMapper) { it.toDomain().getOrNull() } }
-
-            if (transaction == null) {
+            ).flatMap { entity ->
+                // What the mapper still refuses isn't added either.
+                with(transactionMapper) { entity.toDomain() }.mapLeft { RowProblem.NotAdded }
+            }.onLeft { problem ->
                 failedRows.add(
                     CSVRow(
                         index = index + 2, // + 1 because we skip Header and +1 because they don't start from zero
-                        content = row.values
+                        content = row.values,
+                        problem = problem,
                     )
                 )
-            }
-            transaction
+            }.getOrNull()
         }
 
         for ((index, transaction) in transactions.withIndex()) {
@@ -137,12 +142,10 @@ class CSVImporterV2 @Inject constructor(
     }
 
     /**
-     * The row as a transaction, or null when it's missing a required field or can't be one. The
-     * row is read and checked in full before an account or a category is made for it, so a row
-     * that's refused leaves none behind.
+     * The row as a transaction, or the first [RowProblem], in their order, that keeps it out. The row
+     * is read and checked in full before an account or a category is made for it, so a row that's
+     * refused leaves none behind.
      */
-    // Each `?: return null` refuses the row.
-    @Suppress("ReturnCount")
     private suspend fun mapToTransaction(
         baseCurrency: String,
         decimals: AmountDecimals,
@@ -150,82 +153,64 @@ class CSVImporterV2 @Inject constructor(
         importantFields: ImportantFields,
         transferFields: TransferFields,
         optionalFields: OptionalFields,
-    ): TransactionEntity? {
-        val type = parseTransactionType(
-            value = row.extractValue(importantFields.type),
-            metadata = importantFields.type.metadata,
-        ) ?: return null
-        val transfer = type == TransactionType.TRANSFER
+    ): Either<RowProblem, TransactionEntity> = either {
+        val type = ensureNotNull(
+            parseTransactionType(
+                value = row.extractValue(importantFields.type),
+                metadata = importantFields.type.metadata,
+            )
+        ) { RowProblem.NoType }
 
         // A transfer's Amount is what leaves the account; To Amount, if any, is what arrives.
-        val csvAmount = parseAmount(
-            value = row.extractValue(importantFields.amount),
-            metadata = importantFields.amount.metadata,
-            decimalSeparator = decimals.amount,
-        ) ?: return null
-        val amount = csvAmount.absoluteValue
-
-        // No transaction without an amount above zero, nor with one too large to be a number: what
-        // the mapper would refuse once the row's accounts were made.
-        if (PositiveDouble.from(amount).isLeft()) return null
-
-        val toAmount = if (transfer) {
+        val amount = ensureNotNull(
             parseAmount(
-                value = row.extractValue(transferFields.toAmount),
-                metadata = transferFields.toAmount.metadata,
-                decimalSeparator = decimals.toAmount,
+                value = row.extractValue(importantFields.amount),
+                metadata = importantFields.amount.metadata,
+                decimalSeparator = decimals.amount,
             )
-        } else {
-            null
-        }
+        ) { RowProblem.NoAmount }
+        // One too large to be a number is none.
+        ensure(amount.isFinite()) { RowProblem.NoAmount }
+        ensure(amount > 0) { RowProblem.ZeroAmount }
 
-        val dateTime = parseDate(
-            row.extractValue(importantFields.date),
-            importantFields.date.metadata
-        ) ?: return null
+        val dateTime = ensureNotNull(
+            parseDate(
+                row.extractValue(importantFields.date),
+                importantFields.date.metadata
+            )
+        ) { RowProblem.NoDate }
 
-        val accountName = parseText(
-            value = row.extractValue(importantFields.account),
-            metadata = importantFields.account.metadata
-        )?.takeIf { it.isNotBlank() } ?: return null
+        val accountName = ensureNotNull(
+            parseText(
+                value = row.extractValue(importantFields.account),
+                metadata = importantFields.account.metadata
+            )
+        ) { RowProblem.NoAccount }
         val accountCurrency = parseText(
             value = row.extractValue(importantFields.accountCurrency),
             metadata = importantFields.accountCurrency.metadata
         )
-        val toAccountName = if (transfer) {
-            parseText(
-                value = row.extractValue(transferFields.toAccount),
-                metadata = transferFields.toAccount.metadata
-            )?.takeIf { it.isNotBlank() } ?: return null
+        val arrival = if (type == TransactionType.TRANSFER) {
+            readArrival(accountName, accountCurrency, baseCurrency, decimals, row, transferFields)
         } else {
             null
         }
-        val toAccountCurrency = parseText(
-            value = row.extractValue(transferFields.toAccountCurrency),
-            metadata = transferFields.toAccountCurrency.metadata
-        ) ?: accountCurrency
 
-        if (toAccountName != null) {
-            // A transfer to the account it leaves isn't one.
-            if (nameKey(toAccountName) == nameKey(accountName)) return null
-            // Between two currencies, what arrives isn't what left: without a To Amount, the row
-            // is skipped and listed rather than taken one for one.
-            val currencies = assetOf(accountName, accountCurrency, baseCurrency) to
-                assetOf(toAccountName, toAccountCurrency, baseCurrency)
-            if (toAmount == null && currencies.first != currencies.second) return null
-        }
-
-        val account = mapAccount(
-            baseCurrency = baseCurrency,
-            accountNameString = accountName,
-            currencyRawString = accountCurrency,
-        ) ?: return null
-        val toAccount = toAccountName?.let {
+        val account = ensureNotNull(
             mapAccount(
                 baseCurrency = baseCurrency,
-                accountNameString = it,
-                currencyRawString = toAccountCurrency,
-            ) ?: return null
+                accountNameString = accountName,
+                currencyRawString = accountCurrency,
+            )
+        ) { RowProblem.NotAdded }
+        val toAccount = arrival?.let {
+            ensureNotNull(
+                mapAccount(
+                    baseCurrency = baseCurrency,
+                    accountNameString = it.accountName,
+                    currencyRawString = it.accountCurrency,
+                )
+            ) { RowProblem.NotAdded }
         }
 
         val category = mapCategory(
@@ -243,13 +228,13 @@ class CSVImporterV2 @Inject constructor(
             optionalFields.description.metadata
         )
 
-        return TransactionEntity(
+        TransactionEntity(
             id = UUID.randomUUID(),
             type = type,
             amount = amount,
             accountId = account.id.value,
             toAccountId = toAccount?.id?.value,
-            toAmount = toAmount ?: amount,
+            toAmount = arrival?.amount ?: amount,
             dateTime = with(timeConverter) { dateTime.toUTC() },
             dueDate = null,
             categoryId = category?.id?.value,
@@ -257,6 +242,50 @@ class CSVImporterV2 @Inject constructor(
             description = description
         )
     }
+
+    /** Where a transfer from [accountName] goes, and what arrives there, as its row says. */
+    private fun Raise<RowProblem>.readArrival(
+        accountName: String,
+        accountCurrency: String?,
+        baseCurrency: String,
+        decimals: AmountDecimals,
+        row: CSVRowNew,
+        transferFields: TransferFields,
+    ): Arrival {
+        val toAccountName = ensureNotNull(
+            parseText(
+                value = row.extractValue(transferFields.toAccount),
+                metadata = transferFields.toAccount.metadata
+            )
+        ) { RowProblem.NoToAccount }
+        val toAccountCurrency = parseText(
+            value = row.extractValue(transferFields.toAccountCurrency),
+            metadata = transferFields.toAccountCurrency.metadata
+        ) ?: accountCurrency
+        // A transfer to the account it leaves isn't one.
+        ensure(nameKey(toAccountName) != nameKey(accountName)) { RowProblem.SameAccount }
+
+        val toAmount = parseAmount(
+            value = row.extractValue(transferFields.toAmount),
+            metadata = transferFields.toAmount.metadata,
+            decimalSeparator = decimals.toAmount,
+        )
+        if (toAmount == null) {
+            // Between two currencies, what arrives isn't what left: without a To Amount, the row is
+            // skipped and listed rather than taken one for one.
+            ensure(
+                assetOf(accountName, accountCurrency, baseCurrency) ==
+                    assetOf(toAccountName, toAccountCurrency, baseCurrency)
+            ) { RowProblem.NoToAmount }
+        } else {
+            // Nothing arriving, or more than a number holds, is no amount.
+            ensure(PositiveDouble.from(toAmount).isRight()) { RowProblem.NoToAmount }
+        }
+        return Arrival(toAccountName, toAccountCurrency, toAmount)
+    }
+
+    /** A transfer's other side: its account, and what arrives, null when it's what left. */
+    private data class Arrival(val accountName: String, val accountCurrency: String?, val amount: Double?)
 
     /** The decimal separator of the Amount and To Amount columns, when their amounts tell. */
     private data class AmountDecimals(val amount: Char?, val toAmount: Char?)

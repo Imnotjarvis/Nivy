@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,8 +45,6 @@ import androidx.compose.ui.semantics.Role
 import com.nivy.domain.di.FeaturesEntryPoint
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.utils.amountToDoubleOrNull
-import com.nivy.wallet.utils.format
-import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.formatInputAmount
 import com.nivy.wallet.utils.formatInt
 import com.nivy.design.utils.hideKeyboard
@@ -80,18 +79,15 @@ fun BoxWithConstraintsScope.AmountModal(
     // An amount that can be left empty, as a quick add's: shown while nothing's entered, and Enter
     // then gives 0.
     emptyAmount: String? = null,
+    // What's written after the amount: a rate has the currency it's in.
+    unit: String = currency,
+    // How a number that comes from elsewhere is written, the first one or the calculator's: a rate,
+    // which isn't an amount of money, with the decimals it has.
+    asText: (Double) -> String = { it.formatAmount(currency, decimalCountMax) },
     onAmountChanged: (Double) -> Unit,
 ) {
     var amount by remember(id) {
-        mutableStateOf(
-            if (currency.isNotEmpty()) {
-                initialAmount?.takeIf { it != 0.0 }?.format(currency)
-                    ?: ""
-            } else {
-                initialAmount?.takeIf { it != 0.0 }?.formatDecimals(decimalCountMax)
-                    ?: ""
-            }
-        )
+        mutableStateOf(initialAmount?.takeIf { it != 0.0 }?.let(asText).orEmpty())
     }
 
     var calculatorModalVisible by remember(id) {
@@ -178,7 +174,7 @@ fun BoxWithConstraintsScope.AmountModal(
         } else {
             AmountCurrency(
                 amount = amount,
-                currency = currency
+                currency = unit
             )
         }
 
@@ -203,12 +199,12 @@ fun BoxWithConstraintsScope.AmountModal(
         visible = calculatorModalVisible,
         initialAmount = amount.amountToDoubleOrNull(),
         currency = currency,
-        decimalCountMax = decimalCountMax,
         dismiss = {
             calculatorModalVisible = false
         },
+        asText = asText,
         onCalculation = {
-            amount = it.formatAmount(currency, decimalCountMax)
+            amount = asText(it)
         }
     )
 }
@@ -323,6 +319,22 @@ private fun formatNumber(number: String): String? {
     return null
 }
 
+/**
+ * Whether the setting puts the keypad's numbers as a phone's, 1 2 3 first. The keypad reads it by
+ * itself, so that what shows it passes nothing along; it doesn't change while the keypad is shown.
+ */
+@Composable
+private fun standardLayoutSet(): Boolean {
+    val context = LocalContext.current
+    val features = remember {
+        EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            FeaturesEntryPoint::class.java
+        ).getFeatures()
+    }
+    return features.standardKeypadLayout.asEnabledState()
+}
+
 @Suppress("ParameterNaming")
 @Composable
 internal fun AmountKeyboard(
@@ -337,22 +349,8 @@ internal fun AmountKeyboard(
     fourthRowExtra: (@Composable RowScope.() -> Unit)? = null,
     onBackspace: () -> Unit,
 ) {
-    /**
-     * Retrieve `features` via EntryPointAccessors. `isStandardLayout` is stable and
-     * only changes via settings, so there isn't unnecessary recompositions.
-     * `isStandardLayout` doesn't change while the keyboard is shown.
-     * `AmountKeyboard` is self-contained, making it easy to reuse without passing parameters.
-     * Layout changes are rare, so recomposition has minimal impact on performance.
-     **/
-
-    val context = LocalContext.current
-    val features = remember {
-        EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            FeaturesEntryPoint::class.java
-        ).getFeatures()
-    }
-    val isStandardLayout = features.standardKeypadLayout.asEnabledState()
+    // Drawn without the app, which holds the setting, as a preview is, it's the keypad the app starts with.
+    val isStandardLayout = !LocalInspectionMode.current && standardLayoutSet()
 
     // Decide the order of the numbers based on the keypad layout
     val countButtonValues = if (isStandardLayout) {

@@ -1,0 +1,129 @@
+package com.nivy.importdata.csv
+
+import io.kotest.matchers.shouldBe
+import org.junit.Before
+import org.junit.Test
+import java.util.Locale
+
+/** What the CSV page tells of a file: samples of what's read, what's still missing, the columns to choose from. */
+class CSVFieldsTest {
+
+    @Before
+    fun setUp() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @Test
+    fun `a sample is the first values that differ, a dot between them`() {
+        // given
+        val categories = listOf("Food", "Work", "Food", "Travel", "Home")
+
+        // when
+        val sample = samplesOf(categories, count = 3) { it }
+
+        // then
+        sample shouldBe "Food\u00A0· Work\u00A0· Travel"
+    }
+
+    @Test
+    fun `values written the same are one in a sample`() {
+        // given two times of a day, written as the day
+        val times = listOf("Nov 5, 10:00", "Nov 5, 18:30", "Nov 6, 9:00")
+
+        // when
+        val sample = samplesOf(times, count = 2) { it.substringBefore(",") }
+
+        // then
+        sample shouldBe "Nov 5\u00A0· Nov 6"
+    }
+
+    @Test
+    fun `an amount has two decimals, or as many as it needs, up to nine`() {
+        amountText(2_400.0) shouldBe "2,400.00"
+        amountText(4.125) shouldBe "4.125"
+        amountText(0.000_034_512) shouldBe "0.000034512"
+    }
+
+    @Test
+    fun `the needed fields without a column are missing, in the page's order`() {
+        // given
+        val state = SampleFile.state(without = setOf(CSVField.Type, CSVField.Date, CSVField.Category))
+
+        // when
+        val missing = state.fields().missing()
+
+        // then
+        missing shouldBe listOf(CSVField.Date, CSVField.Type)
+    }
+
+    @Test
+    fun `a needed field whose column can't be read is missing too`() {
+        // given
+        val fields = SampleFile.state().fields().map {
+            if (it.field == CSVField.Amount) {
+                it.copy(status = MappingStatus<Nothing>(emptyList(), success = false))
+            } else {
+                it
+            }
+        }
+
+        // when
+        val missing = fields.missing()
+
+        // then
+        missing shouldBe listOf(CSVField.Amount)
+    }
+
+    @Test
+    fun `the columns to choose from are those with a name or a value, each with its first value`() {
+        // given a column without a name, and one without anything, as a comma at each line's end makes
+        val csv = listOf(
+            CSVRow(listOf("Date", "Amount", "", "Note", "")),
+            CSVRow(listOf("05/11/2026", "", "", "", "")),
+            CSVRow(listOf("06/11/2026")),
+            CSVRow(listOf("07/11/2026", "3.20", "Coffee", "", "")),
+        )
+
+        // when
+        val columns = fileColumns(csv)
+
+        // then
+        columns shouldBe listOf(
+            FileColumn(0, "Date", "05/11/2026"),
+            FileColumn(1, "Amount", "3.20"),
+            FileColumn(2, "", "Coffee"),
+            FileColumn(3, "Note", null),
+        )
+    }
+
+    @Test
+    fun `an amount's sheet reads the first one above zero, as the whole column is read`() {
+        // given a zero first, and "4.125", which alone would be 4,125: the zero's point is a decimal one
+        val csv = amounts("0.00", "4.125", "12.50")
+
+        // when
+        val read = amountDraft(multiplier = 10).readAmount(csv)
+
+        // then
+        read shouldBe ReadAmount(written = "4.125", amount = 41.25)
+    }
+
+    @Test
+    fun `an amount's sheet reads a zero where there's nothing else, and nothing where there's no amount`() {
+        amountDraft().readAmount(amounts("-", "0.00")) shouldBe ReadAmount(written = "0.00", amount = 0.0)
+        amountDraft().readAmount(amounts("-", "")) shouldBe null
+        amountDraft(index = NoColumn).readAmount(amounts("12.50")) shouldBe null
+    }
+
+    @Test
+    fun `a sheet waits for a column where the field needs one`() {
+        amountDraft(index = NoColumn).ready shouldBe false
+        amountDraft().ready shouldBe true
+        ColumnDraft(CSVField.ToAmount, NoColumn, name = "").ready shouldBe true
+    }
+
+    private fun amounts(vararg written: String) = (listOf("Value") + written).map { CSVRow(listOf(it)) }
+
+    private fun amountDraft(index: Int = 0, multiplier: Int = 1) =
+        ColumnDraft(CSVField.Amount, index, name = "Value", multiplier = multiplier)
+}

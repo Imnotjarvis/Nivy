@@ -1,78 +1,79 @@
 package com.nivy.importdata.csv
 
-import android.net.Uri
-import androidx.annotation.StringRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.add
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nivy.design.utils.thenIf
+import com.nivy.design.system.colors.Gray
 import com.nivy.domain.RootScreen
-import com.nivy.importdata.csv.domain.dividedByTen
-import com.nivy.importdata.csv.domain.multipliedByTen
+import com.nivy.importdata.csvimport.flow.ImportAction
+import com.nivy.importdata.csvimport.flow.ImportPage
 import com.nivy.importdata.csvimport.flow.ImportProcessing
 import com.nivy.importdata.csvimport.flow.ImportResultUI
+import com.nivy.importdata.csvimport.flow.ImportRow
+import com.nivy.importdata.csvimport.flow.ImportSectionTitle
+import com.nivy.importdata.csvimport.flow.PanelGap
+import com.nivy.importdata.csvimport.flow.panel
+import com.nivy.importdata.csvimport.flow.readAsOne
+import com.nivy.importdata.csvimport.flow.whileOn
 import com.nivy.navigation.CSVScreen
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
-import kotlin.math.abs
-import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.typography.numberTitleLarge
-import com.nivy.design.system.shapes.PillShape
-
-// Rows of the file the preview shows.
-private const val PreviewRows = 10
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.ui.edit.core.EditorChip
+import com.nivy.wallet.utils.formatInt
 
 @Composable
-fun CSVScreen(
-    screen: CSVScreen,
-) {
+fun BoxWithConstraintsScope.CSVScreen(screen: CSVScreen) {
     val viewModel: CSVViewModel = viewModel()
     val state = viewModel.uiState()
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
-    when (val ui = state.uiState) {
-        UIState.Idle -> ImportUI(
-            state = state,
+    // Back does nothing while the file is imported, and lets go of a result.
+    BackHandler(enabled = state.uiState is UIState.Processing) {}
+    BackHandler(enabled = state.uiState is UIState.Result) { viewModel.onEvent(CSVEvent.LeaveResult) }
+
+    val shown = whileOn(screen, state)
+    when (val ui = shown.uiState) {
+        UIState.Idle -> CSVPage(
+            state = shown,
             launchedFromOnboarding = screen.launchedFromOnboarding,
             onEvent = viewModel::onEvent
         )
 
-        is UIState.Processing -> ImportProcessing(progressPercent = ui.percent)
+        is UIState.Processing -> ImportProcessing(
+            progressPercent = ui.percent,
+            title = R.string.importing_the_csv_file,
+        )
+
         is UIState.Result -> ImportResultUI(
             result = ui.importResult,
             isManualCsvImport = true,
@@ -89,573 +90,201 @@ fun CSVScreen(
     }
 }
 
+/**
+ * The import of a CSV file: what the file needs, then, once there's one, the file and which of its
+ * columns holds what. A field opens the sheet that chooses its column.
+ */
 @Composable
-private fun ImportUI(
+internal fun BoxWithConstraintsScope.CSVPage(
     state: CSVState,
     launchedFromOnboarding: Boolean,
     onEvent: (CSVEvent) -> Unit,
 ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.systemBars
-            .add(WindowInsets(left = 8.dp, top = 16.dp, right = 8.dp, bottom = 16.dp))
-            .asPaddingValues()
-    ) {
-        item(key = "import_btn") {
-            Spacer8()
-            Spacer8()
-            ImportButton(
-                onFilePick = {
-                    onEvent(CSVEvent.FilePicked(it))
-                }
-            )
-            if (!launchedFromOnboarding) {
-                Spacer8()
-                Text(
-                    text = stringResource(R.string.warning_import_csv_file).trimIndent(),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = MaterialTheme.colorScheme.error
-                    ),
-                    fontWeight = FontWeight.Bold,
-                )
-            } else {
-                Spacer8()
-                Spacer8()
-                Text(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    text = stringResource(R.string.import_a_csv_file_to_continue),
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        if (state.csv != null) {
-            spacer8()
-            csvTable(state.csv)
-        }
-        if (state.columns != null && state.important != null) {
-            importantFields(state.columns, importantFields = state.important, onEvent = onEvent)
-        }
-        if (state.columns != null && state.transfer != null) {
-            transferFields(state.columns, state.transfer, onEvent = onEvent)
-        }
-        if (state.columns != null && state.optional != null) {
-            optionalFields(state.columns, state.optional, onEvent = onEvent)
-        }
-        continueButton(state.continueEnabled, onEvent)
-    }
-}
-
-@Composable
-private fun ImportButton(
-    onFilePick: (Uri) -> Unit,
-) {
-    // looked up on tap, so previews without the activity still draw
     val context = LocalContext.current
-    Button(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
-        shape = PillShape,
-        onClick = {
-            (context as RootScreen).openFile {
-                onFilePick(it)
-            }
-        }
-    ) {
-        Text(
-            text = stringResource(R.string.import_csv_file),
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontWeight = FontWeight.Bold
-            ),
-        )
+    val chooseFile = { context.openFile(onEvent) }
+    val csv = state.csv
+    val fields = state.fields()
+    if (csv == null || fields.isEmpty()) {
+        BeforeFile(launchedFromOnboarding, chooseFile)
+        return
     }
+
+    val columns = remember(csv) { fileColumns(csv) }
+    var opened by remember { mutableStateOf<CSVField?>(null) }
+    FilePage(
+        csv = csv,
+        columns = columns,
+        fields = fields,
+        ready = state.continueEnabled,
+        onChooseFile = chooseFile,
+        onOpen = { opened = it },
+        onImport = { onEvent(CSVEvent.Continue) },
+    )
+    ColumnSheet(
+        field = fields.find { it.field == opened },
+        csv = csv,
+        columns = columns,
+        onEvent = onEvent,
+        dismiss = { opened = null },
+    )
 }
 
-private fun LazyListScope.spacer8() {
-    item {
-        Spacer8()
+private fun Context.openFile(onEvent: (CSVEvent) -> Unit) {
+    // Looked up on a tap, so previews without the activity still draw.
+    (this as RootScreen).openFile { onEvent(CSVEvent.FilePicked(it)) }
+}
+
+/** What to have in the file, and what importing it again does, where Nivy already has transactions. */
+@Composable
+private fun BeforeFile(launchedFromOnboarding: Boolean, onChooseFile: () -> Unit) {
+    ImportPage(
+        title = stringResource(R.string.csv_title),
+        foot = { ImportAction(stringResource(R.string.import_choose_file), onClick = onChooseFile) },
+    ) {
+        item { PanelGap() }
+        val notes = listOfNotNull(
+            R.string.csv_a_row_each to R.string.csv_a_row_each_note,
+            (R.string.csv_duplicates to R.string.csv_duplicates_note).takeUnless { launchedFromOnboarding },
+        )
+        panel(notes) { (name, note), piece ->
+            ImportRow(name = stringResource(name), note = stringResource(note), piece = piece)
+        }
     }
 }
 
 @Composable
-internal fun Spacer8(horizontal: Boolean = false) {
-    if (horizontal) {
-        Spacer(modifier = Modifier.width(8.dp))
-    } else {
-        Spacer(modifier = Modifier.height(8.dp))
-    }
-}
-
-private fun LazyListScope.csvTable(
+private fun FilePage(
     csv: List<CSVRow>,
+    columns: List<FileColumn>,
+    fields: List<MappedField>,
+    ready: Boolean,
+    onChooseFile: () -> Unit,
+    onOpen: (CSVField) -> Unit,
+    onImport: () -> Unit,
 ) {
-    item {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-        ) {
-            val visibleRows = remember(csv) { csv.take(PreviewRows) }
-            visibleRows.forEachIndexed { index, row ->
-                CSVRow(row = row, header = index == 0, even = index % 2 == 0)
-            }
-        }
-    }
-}
-
-@Composable
-private fun CSVRow(
-    row: CSVRow,
-    header: Boolean,
-    even: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
+    // The first row names the columns.
+    val rows = csv.size - 1
+    val count = formatInt(rows.toLong())
+    val missing = fields.missing().map { stringResource(it.title) }
+    ImportPage(
+        title = stringResource(R.string.csv_title),
+        note = pluralStringResource(R.plurals.csv_rows, rows, count) + ", " +
+            pluralStringResource(R.plurals.csv_columns, columns.size, columns.size),
+        footNote = if (missing.isEmpty()) null else stringResource(R.string.csv_columns_missing, listed(missing)),
+        foot = {
+            ImportAction(
+                text = pluralStringResource(R.plurals.csv_import_rows, rows, count),
+                enabled = ready,
+                onClick = onImport,
+            )
+        },
     ) {
-        row.values.forEach { value ->
-            CSVCell(text = value, header = header, even = even)
+        item { PanelGap() }
+        item { FirstRows(csv, columns, onChooseFile) }
+        CSVSection.entries.forEach { section ->
+            item { ImportSectionTitle(stringResource(section.title)) }
+            panel(fields.filter { it.field.section == section }) { field, piece ->
+                FieldRow(field, piece) { onOpen(field.field) }
+            }
         }
     }
 }
 
+/** [names] in a sentence: "Amount, Date and Type". */
 @Composable
-private fun CSVCell(
-    text: String,
-    header: Boolean,
-    even: Boolean,
-) {
-    val medium = MaterialTheme.colorScheme.surfaceVariant
-    Text(
-        modifier = Modifier
-            .width(140.dp)
-            .border(1.dp, MaterialTheme.colorScheme.onSurface)
-            .thenIf(even) {
-                this.background(medium)
-            }
-            .padding(all = 4.dp),
-        text = text.ifEmpty { " " },
-        style = MaterialTheme.typography.numberTitleLarge,
-        fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
-        overflow = TextOverflow.Ellipsis,
-        maxLines = 1,
-    )
-}
+private fun listed(names: List<String>): String = names.dropLast(1)
+    .reduceOrNull { list, name -> stringResource(R.string.buckets_list_more, list, name) }
+    ?.let { stringResource(R.string.buckets_list_last, it, names.last()) }
+    ?: names.single()
 
-private fun <M> LazyListScope.mappingRow(
-    columns: CSVRow,
-    mapping: ColumnMapping<M>,
-    status: MappingStatus,
-    onMapTo: (Int, String) -> Unit,
-    metadataContent: (@Composable (M) -> Unit)? = null,
-) {
-    item {
-        Spacer8()
-        Column(
+/**
+ * The file's columns, their names over their first rows, each as wide as what's in it: they scroll
+ * sideways in their panel, which has the way to another file.
+ */
+@Composable
+private fun FirstRows(csv: List<CSVRow>, columns: List<FileColumn>, onChooseFile: () -> Unit) {
+    val rows = remember(csv) { csv.drop(1).take(RowsShown) }
+    Column {
+        Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 2.dp,
-                    color = when {
-                        mapping.required && !status.success -> MaterialTheme.colorScheme.error
-                        status.success -> MaterialTheme.colorScheme.secondary
-                        else -> MaterialTheme.colorScheme.surfaceVariant
-                    },
-                    shape = MaterialTheme.shapes.medium,
-                )
-                .padding(vertical = 8.dp, horizontal = 8.dp)
+                .panelPiece(PanelPiece(first = true, last = false), MaterialTheme.colorScheme.surfaceVariant)
+                .horizontalScroll(remember(csv) { ScrollState(0) })
+                .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(mapping.nivyColumn),
-                style = MaterialTheme.typography.titleLarge.copy(color = MaterialTheme.colorScheme.primary),
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(mapping.helpInfo),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            )
-            Spacer8()
-            Text(text = stringResource(R.string.csv_choose_matching_column), style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                columns.values.forEachIndexed { index, column ->
-                    EnabledButton(
-                        text = column,
-                        enabled = column == mapping.name
-                    ) {
-                        onMapTo(index, column)
+            columns.forEach { column ->
+                Column(Modifier.readAsOne()) {
+                    Cell(columnName(column.name, column.index), MaterialTheme.colorScheme.onSurface, FontWeight.Bold)
+                    rows.forEachIndexed { index, row ->
+                        Spacer(Modifier.height(if (index == 0) 8.dp else 4.dp))
+                        Cell(row.values.getOrElse(column.index) { "" }, Gray, FontWeight.Normal)
                     }
-                    Spacer(Modifier.width(8.dp))
                 }
             }
-
-            if (metadataContent != null) {
-                Spacer8()
-                metadataContent(mapping.metadata)
-            }
-
-            if (status.sampleValues.isNotEmpty()) {
-                Spacer8()
-                CSVRow(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    row = CSVRow(status.sampleValues),
-                    header = false,
-                    even = true
-                )
-            }
         }
-    }
-}
-
-private fun LazyListScope.sectionDivider(@StringRes text: Int) {
-    item {
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(text = stringResource(text), style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = stringResource(R.string.csv_section_help),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer8()
-    }
-}
-
-// region Important
-fun LazyListScope.importantFields(
-    columns: CSVRow,
-    importantFields: ImportantFields,
-    onEvent: (CSVEvent) -> Unit,
-) {
-    sectionDivider(R.string.csv_section_important)
-    mappingRow(
-        columns = columns,
-        mapping = importantFields.amount,
-        status = importantFields.amountStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapAmount(
-                    index,
-                    name
-                )
-            )
-        },
-        metadataContent = { multiplier ->
-            AmountMetadata(multiplier = multiplier, onMetaChange = {
-                onEvent(CSVEvent.AmountMultiplier(it))
-            })
-        }
-    )
-    mappingRow(
-        columns = columns,
-        mapping = importantFields.type,
-        status = importantFields.typeStatus,
-        onMapTo = { index, name -> onEvent(CSVEvent.MapType(index, name)) },
-        metadataContent = {
-            TypeMetadata(metadata = it, onEvent = onEvent)
-        }
-    )
-    mappingRow(
-        columns = columns,
-        mapping = importantFields.date,
-        status = importantFields.dateStatus,
-        onMapTo = { index, name -> onEvent(CSVEvent.MapDate(index, name)) },
-        metadataContent = {
-            DateMetadataUI(metadata = it, onEvent = onEvent)
-        }
-    )
-    mappingRow(
-        columns = columns,
-        mapping = importantFields.account,
-        status = importantFields.accountStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapAccount(
-                    index,
-                    name
-                )
-            )
-        },
-    )
-    mappingRow(
-        columns = columns,
-        mapping = importantFields.accountCurrency,
-        status = importantFields.accountCurrencyStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapAccountCurrency(
-                    index,
-                    name
-                )
-            )
-        },
-    )
-}
-
-@Composable
-private fun AmountMetadata(
-    multiplier: Int,
-    onMetaChange: (Int) -> Unit,
-) {
-    Text(text = stringResource(R.string.csv_multiplier), style = MaterialTheme.typography.bodyLarge)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Button(shape = PillShape, onClick = { onMetaChange(dividedByTen(multiplier)) }) {
-            Text(text = "/10")
-        }
-        Spacer8(horizontal = true)
-        Text(
-            text = when {
-                multiplier < 0 -> "/${abs(multiplier)}"
-                multiplier > 1 -> "*${abs(multiplier)}"
-                else -> stringResource(R.string.csv_multiplier_none)
-            },
-            style = MaterialTheme.typography.numberBodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer8(horizontal = true)
-        Button(shape = PillShape, onClick = { onMetaChange(multipliedByTen(multiplier)) }) {
-            Text(text = "*10")
-        }
-    }
-}
-
-// region Type Metadata
-@Composable
-private fun TypeMetadata(
-    metadata: TrnTypeMetadata,
-    onEvent: (CSVEvent) -> Unit,
-) {
-    val onTypeMetaEvent = { newMeta: TrnTypeMetadata ->
-        onEvent(CSVEvent.TypeMetaChange(newMeta))
-    }
-
-    LabelContainsField(
-        label = stringResource(R.string.income),
-        value = metadata.income,
-        onValueChange = {
-            onTypeMetaEvent(metadata.copy(income = it))
-        }
-    )
-    Spacer8()
-    LabelContainsField(
-        label = stringResource(R.string.expense),
-        value = metadata.expense,
-        onValueChange = {
-            onTypeMetaEvent(metadata.copy(expense = it))
-        }
-    )
-    Spacer8()
-    Text(text = stringResource(R.string.csv_optional_in_parentheses), style = MaterialTheme.typography.labelMedium)
-    LabelContainsField(
-        label = stringResource(R.string.transfer),
-        value = metadata.transfer ?: "",
-        onValueChange = {
-            onTypeMetaEvent(metadata.copy(transfer = it))
-        }
-    )
-}
-
-@Composable
-private fun LabelContainsField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text = label, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.numberTitleLarge)
-        Text(text = stringResource(R.string.csv_contains), style = MaterialTheme.typography.labelMedium)
-        Spacer8(horizontal = true)
-        var textField by remember {
-            // move the cursor at the end of the text
-            mutableStateOf(TextFieldValue(value, TextRange(value.length)))
-        }
-        TextField(
-            value = textField,
-            onValueChange = {
-                textField = it
-                onValueChange(it.text)
-            },
-            singleLine = true
-        )
-    }
-}
-// endregion
-
-@Composable
-private fun DateMetadataUI(
-    metadata: DateMetadata,
-    onEvent: (CSVEvent) -> Unit,
-) {
-    Text(text = stringResource(R.string.csv_which_is_first))
-    Row {
-        EnabledButton(
-            enabled = metadata == DateMetadata.DateFirst,
-            text = stringResource(R.string.csv_date_first),
-            onClick = {
-                onEvent(CSVEvent.DataMetaChange(DateMetadata.DateFirst))
-            }
-        )
-        Spacer8(horizontal = true)
-        EnabledButton(
-            enabled = metadata == DateMetadata.MonthFirst,
-            text = stringResource(R.string.csv_month_first),
-            onClick = {
-                onEvent(CSVEvent.DataMetaChange(DateMetadata.MonthFirst))
-            }
-        )
-    }
-}
-
-@Composable
-private fun EnabledButton(
-    text: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Button(
-        shape = PillShape,
-        colors = if (enabled) {
-            ButtonDefaults.buttonColors()
-        } else {
-            ButtonDefaults.outlinedButtonColors()
-        },
-        onClick = onClick
-    ) {
-        Text(text = text)
-    }
-}
-// endregion
-
-fun LazyListScope.transferFields(
-    columns: CSVRow,
-    transferFields: TransferFields,
-    onEvent: (CSVEvent) -> Unit,
-) {
-    sectionDivider(R.string.csv_section_transfer_fields)
-    mappingRow(
-        columns = columns,
-        mapping = transferFields.toAccount,
-        status = transferFields.toAccountStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapToAccount(
-                    index,
-                    name
-                )
-            )
-        },
-    )
-    mappingRow(
-        columns = columns,
-        mapping = transferFields.toAccountCurrency,
-        status = transferFields.toAccountCurrencyStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapToAccountCurrency(
-                    index,
-                    name
-                )
-            )
-        },
-    )
-    mappingRow(
-        columns = columns,
-        mapping = transferFields.toAmount,
-        status = transferFields.toAmountStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapToAmount(
-                    index,
-                    name
-                )
-            )
-        },
-        metadataContent = { multiplier ->
-            AmountMetadata(
-                multiplier = multiplier,
-                onMetaChange = {
-                    onEvent(CSVEvent.ToAmountMetaChange(it))
-                }
-            )
-        }
-    )
-}
-
-fun LazyListScope.optionalFields(
-    columns: CSVRow,
-    optionalFields: OptionalFields,
-    onEvent: (CSVEvent) -> Unit,
-) {
-    sectionDivider(R.string.csv_section_optional_fields)
-    mappingRow(
-        columns = columns,
-        mapping = optionalFields.category,
-        status = optionalFields.categoryStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapCategory(
-                    index,
-                    name
-                )
-            )
-        },
-    )
-    mappingRow(
-        columns = columns,
-        mapping = optionalFields.title,
-        status = optionalFields.titleStatus,
-        onMapTo = { index, name -> onEvent(CSVEvent.MapTitle(index, name)) },
-    )
-    mappingRow(
-        columns = columns,
-        mapping = optionalFields.description,
-        status = optionalFields.descriptionStatus,
-        onMapTo = { index, name ->
-            onEvent(
-                CSVEvent.MapDescription(
-                    index,
-                    name
-                )
-            )
-        },
-    )
-}
-
-private fun LazyListScope.continueButton(
-    enabled: Boolean,
-    onEvent: (CSVEvent) -> Unit,
-) {
-    item {
-        Spacer8()
-        Spacer8()
-        Button(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            shape = PillShape,
-            enabled = enabled,
-            onClick = {
-                onEvent(CSVEvent.Continue)
-            }
+        Box(
+            Modifier
+                .panelPiece(PanelPiece(first = false, last = true), MaterialTheme.colorScheme.surfaceVariant)
+                // In large text on a narrow phone the chip runs on into the panel's end, to say all of it.
+                .padding(start = 16.dp, end = 4.dp, bottom = 16.dp)
         ) {
-            Text(
-                text = stringResource(R.string.import_csv_continue),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontWeight = FontWeight.Bold
-                ),
+            EditorChip(
+                text = stringResource(R.string.csv_choose_another_file),
+                icon = R.drawable.ic_upload,
+                set = false,
+                onClick = onChooseFile,
             )
         }
-        Spacer8()
-        Spacer8()
+    }
+}
+
+// Rows of the file the page shows.
+private const val RowsShown = 3
+
+@Composable
+private fun Cell(text: String, color: Color, weight: FontWeight) {
+    Text(
+        modifier = Modifier.widthIn(max = 200.dp),
+        text = text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = weight),
+    )
+}
+
+/** A field: what it reads, or what it is while it has no column, and its column at the end. */
+@Composable
+private fun FieldRow(field: MappedField, piece: PanelPiece, onClick: () -> Unit) {
+    val unread = field.mapped && !field.status.success
+    ImportRow(
+        name = stringResource(field.field.title),
+        note = when {
+            unread -> stringResource(field.field.unread)
+            field.mapped -> field.sample()
+            else -> field.field.what?.let { stringResource(it) }
+        },
+        noteColor = if (unread) MaterialTheme.colorScheme.onSurface else Gray,
+        // A line for each value of the sample: a file's texts can be longer.
+        noteLines = if (field.mapped && !unread) 3 else Int.MAX_VALUE,
+        value = when {
+            field.mapped -> columnName(field.mapping.name, field.mapping.index)
+            field.field.needed -> stringResource(R.string.csv_choose)
+            else -> stringResource(R.string.csv_none)
+        },
+        valueColor = if (field.mapped || field.field.needed) MaterialTheme.colorScheme.onSurface else Gray,
+        piece = piece,
+        onClick = onClick,
+    )
+}
+
+@Preview
+@Composable
+private fun Preview() {
+    NivyPreview {
+        CSVPage(
+            state = CSVState(UIState.Idle, null, null, null, null, null, continueEnabled = false),
+            launchedFromOnboarding = false,
+            onEvent = {},
+        )
     }
 }

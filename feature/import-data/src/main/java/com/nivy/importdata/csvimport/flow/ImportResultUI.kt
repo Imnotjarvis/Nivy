@@ -1,48 +1,45 @@
 package com.nivy.importdata.csvimport.flow
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.backup.CSVRow
 import com.nivy.data.backup.ImportResult
-import com.nivy.importdata.csv.Spacer8
+import com.nivy.data.backup.RowProblem
+import com.nivy.importdata.cashew.LeftOut.Reason
 import com.nivy.importdata.usecase.CashewImportResult
-import com.nivy.wallet.utils.formatDecimals
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.White
-import com.nivy.wallet.ui.theme.components.BackButton
-import com.nivy.wallet.ui.theme.components.NivyDividerLine
-import com.nivy.wallet.ui.theme.components.OnboardingButton
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.ui.edit.core.EditorChip
+import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.utils.formatInt
 import kotlinx.collections.immutable.persistentListOf
-import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.design.system.typography.numberHeadlineMedium
-import com.nivy.navigation.rememberOnBack
-import com.nivy.design.system.colors.Palette
-import com.nivy.design.system.shapes.PillShape
 
+/**
+ * What an import brought: how much of the file came in, what it added to Nivy, and what stayed out
+ * and why: a CSV file's rows, or what [cashew]'s import left out. After a Nivy backup that couldn't be
+ * restored it offers a CSV file instead.
+ */
 @Composable
 internal fun ImportResultUI(
     result: ImportResult,
@@ -53,279 +50,176 @@ internal fun ImportResultUI(
     onFinish: () -> Unit,
 ) {
     val nav = navigation()
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-    ) {
-        // Above the buttons, scrolling when the rows not imported don't fit.
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .statusBarsPadding()
-        ) {
-            Spacer(Modifier.height(16.dp))
+    val added = countsAdded(result, isManualCsvImport, cashew)
+    // The rows, and Cashew's reasons, shown whole.
+    var allRows by rememberSaveable { mutableStateOf(false) }
+    var wholeReasons by rememberSaveable { mutableStateOf(emptySet<Reason>()) }
 
-            val onBack = rememberOnBack()
-            BackButton(
-                modifier = Modifier.padding(start = 20.dp)
-            ) {
-                onBack()
-            }
-
-            Spacer(Modifier.height(24.dp))
-
-            val importSuccess = result.succeeded
-            Text(
-                modifier = Modifier.padding(horizontal = 32.dp),
-                text = if (importSuccess) stringResource(R.string.success) else stringResource(R.string.failure),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    color = if (importSuccess) MaterialTheme.colorScheme.onSurface else Palette.Red,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-            result.error?.let { error ->
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                    text = error,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Palette.Red,
-                )
-            }
-
-            Spacer(Modifier.height(32.dp))
-
-            val successPercent = if (result.rowsFound > 0) {
-                (result.transactionsImported / result.rowsFound.toDouble()) * 100
-            } else {
-                0.0
-            }
-
-            SuccessSectionUI(
-                result = result,
-                successPercent = successPercent,
-                cashew = cashew,
-            )
-
-            NivyDividerLine(
-                modifier = Modifier.padding(horizontal = 24.dp)
-            )
-
-            FailedSectionUI(
-                result = result,
-                successPercent = successPercent,
-                fromCashew = cashew != null,
-            )
-
-            cashew?.let { CashewLeftOut(it.leftOut) }
-
+    ImportPage(
+        title = resultTitle(result, nothingAdded = added.isEmpty(), isManualCsvImport),
+        note = result.error,
+        foot = {
             // Cashew's data file holds more than its CSV: no CSV import to fall back on.
-            if (!isManualCsvImport && cashew == null) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 32.dp),
-                    text = stringResource(R.string.csv_import_failed),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .padding(horizontal = 16.dp),
-                    shape = PillShape,
-                    onClick = {
-                        nav.navigateTo(CSVScreen(launchedFromOnboarding = launchedFromOnboarding))
-                    }
+            if (added.isEmpty() && !isManualCsvImport && cashew == null) {
+                NivyOutlinedButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.import_csv_instead),
+                    iconStart = null,
+                    padding = 16.dp,
                 ) {
-                    Text(
-                        text = stringResource(id = R.string.manual_csv_import),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
+                    nav.navigateTo(CSVScreen(launchedFromOnboarding))
                 }
             }
-
-            Spacer(Modifier.height(16.dp))
+            ImportAction(text = stringResource(R.string.finish), onClick = onFinish)
+        },
+    ) {
+        if (added.isNotEmpty()) {
+            item { ImportSectionTitle(stringResource(R.string.import_added)) }
+            panel(added) { (name, count), piece -> CountRow(stringResource(name), count, piece) }
         }
-
-        Spacer8()
-
-        OnboardingButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            text = stringResource(R.string.finish),
-            textColor = White,
-            backgroundColor = Nivy,
-            hasNext = true,
-            enabled = true
-        ) {
-            onFinish()
-        }
-
-        Spacer(Modifier.height(16.dp))
+        rowsNotImported(result.failedRows, whole = allRows, onShowAll = { allRows = true })
+        cashewLeftOut(
+            leftOut = cashew?.leftOut.orEmpty(),
+            whole = wholeReasons,
+            onShowAll = { wholeReasons = wholeReasons + it },
+        )
     }
 }
 
+/** How much of the file came in: rows of a CSV file, transactions of a backup or of Cashew's. */
 @Composable
-private fun SuccessSectionUI(
+internal fun resultTitle(result: ImportResult, nothingAdded: Boolean, isManualCsvImport: Boolean): String {
+    val imported = result.transactionsImported
+    val found = result.rowsFound
+    return when {
+        nothingAdded -> stringResource(R.string.import_result_nothing)
+        // No transactions in the file: what it had besides came in.
+        found == 0 -> stringResource(R.string.import_result_file)
+        imported < found -> stringResource(
+            if (isManualCsvImport) R.string.import_result_rows_of else R.string.import_result_transactions_of,
+            formatInt(imported.toLong()),
+            formatInt(found.toLong()),
+        )
+        else -> pluralStringResource(
+            if (isManualCsvImport) R.plurals.import_result_rows else R.plurals.import_result_transactions,
+            imported,
+            formatInt(imported.toLong()),
+        )
+    }
+}
+
+/**
+ * What the import added, each by its name, without the counts of none. A CSV file's accounts and
+ * categories are those Nivy didn't have yet.
+ */
+internal fun countsAdded(
     result: ImportResult,
-    successPercent: Double,
+    isManualCsvImport: Boolean,
     cashew: CashewImportResult?,
-) {
-    Column {
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.imported),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = Green,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
+): List<Pair<Int, Int>> = listOf(
+    R.string.import_transactions to result.transactionsImported,
+    (if (isManualCsvImport) R.string.import_new_accounts else R.string.accounts) to result.accountsImported,
+    (if (isManualCsvImport) R.string.import_new_categories else R.string.categories) to result.categoriesImported,
+    R.string.planned_payments_inline to (cashew?.plannedPayments ?: 0),
+    R.string.loans to (cashew?.loans ?: 0),
+    R.string.budgets to (cashew?.budgets ?: 0),
+    R.string.tags to (cashew?.tags ?: 0),
+).filter { (_, count) -> count > 0 }
 
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = "${successPercent.formatDecimals(2)}%",
-            style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Normal
-            )
-        )
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.transactions_imported, result.transactionsImported),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.accounts_imported, result.accountsImported),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        Spacer(Modifier.height(4.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.categories_imported, result.categoriesImported),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        cashew?.let { CashewCounts(it) }
-
-        Spacer(Modifier.height(32.dp))
-    }
-}
-
-@Composable
-private fun FailedSectionUI(
-    result: ImportResult,
-    successPercent: Double,
-    fromCashew: Boolean,
-) {
-    Column {
-        Spacer(Modifier.height(32.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = stringResource(R.string.failed),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = Palette.Red,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = "${(100 - successPercent).formatDecimals(2)}%",
-            style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Normal
-            )
-        )
-
-        val notImported = result.rowsFound - result.transactionsImported
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = if (fromCashew) {
-                pluralStringResource(R.plurals.cashew_transactions_not_imported, notImported, notImported)
-            } else {
-                stringResource(R.string.rows_from_csv_not_recognized, notImported)
-            },
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Bold
-            )
-        )
-
-        FailedRows(rows = result.failedRows)
-    }
-}
-
-/** The first rows that weren't imported, by their row in the file, so they can be found there. */
-@Composable
-private fun FailedRows(rows: List<CSVRow>) {
+/** The CSV file's rows that stayed out, each with why, its number in the file and what it holds. */
+private fun LazyListScope.rowsNotImported(rows: List<CSVRow>, whole: Boolean, onShowAll: () -> Unit) {
     if (rows.isEmpty()) return
-    Spacer(Modifier.height(12.dp))
-    rows.take(FailedRowsShown).forEach { row ->
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp, vertical = 2.dp),
-            text = stringResource(R.string.csv_failed_row, row.index, row.content.joinToString(", ")),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+    item {
+        ImportSectionTitle(
+            text = stringResource(R.string.import_not_imported),
+            note = pluralStringResource(
+                R.plurals.import_rows_of_the_file,
+                rows.size,
+                formatInt(rows.size.toLong()),
+            ),
         )
     }
-    if (rows.size > FailedRowsShown) {
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp, vertical = 2.dp),
-            text = stringResource(R.string.csv_more_failed_rows, rows.size - FailedRowsShown),
-            style = MaterialTheme.typography.bodyMedium,
-            color = Gray,
-        )
+    val shown = shownOf(rows, whole)
+    // The chip that shows the rest is the panel's last piece.
+    panel(if (shown.size < rows.size) shown + null else shown) { row, piece ->
+        Column(
+            modifier = Modifier
+                .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 16.dp)
+                .padding(top = if (row != null) 16.dp else 12.dp, bottom = if (piece.last) 16.dp else 0.dp),
+        ) {
+            if (row != null) FailedRow(row) else ShowAll(rows.size, onClick = onShowAll)
+        }
     }
 }
 
-private const val FailedRowsShown = 5
+@Composable
+private fun FailedRow(row: CSVRow) {
+    Column(Modifier.readAsOne()) {
+        Row {
+            RowName(
+                modifier = Modifier
+                    .weight(1f)
+                    .alignByBaseline(),
+                text = stringResource(row.problem.text()),
+            )
+            Spacer(Modifier.width(12.dp))
+            GreyText(text = stringResource(R.string.import_row, row.index), modifier = Modifier.alignByBaseline())
+        }
+        val values = row.content.filter { it.isNotBlank() }
+        if (values.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            // Enough of a long row to know it by: its number finds it in the file.
+            GreyText(text = values.joinToString(BetweenValues), maxLines = 3)
+        }
+    }
+}
 
-@Preview(device = "id:pixel_3", showBackground = true, showSystemUi = true)
+/**
+ * What's shown of a list that can be long: all of it when it's [whole] or has five at most, else its
+ * first four, over the chip that shows the rest ([ShowAll]).
+ */
+internal fun <T> shownOf(items: List<T>, whole: Boolean): List<T> =
+    if (whole || items.size <= MaxShown) items else items.take(MaxShown - 1)
+
+private const val MaxShown = 5
+
+/** Shows a list of [count] whole. */
+@Composable
+internal fun ShowAll(count: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    EditorChip(
+        modifier = modifier,
+        text = stringResource(R.string.import_show_all, formatInt(count.toLong())),
+        icon = R.drawable.ic_expand_more,
+        set = false,
+        onClick = onClick,
+    )
+}
+
+@StringRes
+private fun RowProblem.text(): Int = when (this) {
+    RowProblem.NoType -> R.string.import_problem_type
+    RowProblem.NoAmount -> R.string.import_problem_amount
+    RowProblem.ZeroAmount -> R.string.import_problem_zero
+    RowProblem.NoDate -> R.string.import_problem_date
+    RowProblem.NoAccount -> R.string.import_problem_account
+    RowProblem.NoToAccount -> R.string.import_problem_to_account
+    RowProblem.SameAccount -> R.string.import_problem_same_account
+    RowProblem.NoToAmount -> R.string.import_problem_to_amount
+    RowProblem.NotAdded -> R.string.import_problem_not_added
+}
+
+@Preview
 @Composable
 private fun Preview() {
-    com.nivy.wallet.NivyPreview {
+    NivyPreview {
         ImportResultUI(
             result = ImportResult(
                 rowsFound = 356,
                 transactionsImported = 320,
                 accountsImported = 4,
                 categoriesImported = 13,
-                failedRows = persistentListOf()
+                failedRows = persistentListOf(),
             ),
             launchedFromOnboarding = false,
         ) {

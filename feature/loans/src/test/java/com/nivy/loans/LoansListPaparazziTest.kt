@@ -15,7 +15,7 @@ import com.nivy.loans.loan.UI as LoansList
 /**
  * The loans list: open and paid back, with nothing paid back, with nothing open and with no loans
  * at all, in light and dark, in both color modes; the paid back loans on a tall phone; and, in
- * light alone, a long name on a phone 360 dp wide.
+ * light alone, a long name on a phone 360 dp wide, in the usual text and in text half as large again.
  */
 @RunWith(TestParameterInjector::class)
 class LoansListPaparazziTest : PaparazziScreenshotTest() {
@@ -49,12 +49,14 @@ class LoansListPaparazziTest : PaparazziScreenshotTest() {
     @Test
     fun `snapshot a long name on a phone 360 dp wide`() {
         paparazzi.unsafeUpdateConfig(deviceConfig = NarrowPhone)
-        val open = listOf(
-            LoanSamples.CarShown,
-            LoanSamples.LaptopShown.copy(loan = LoanSamples.LongName),
-            LoanSamples.MumShown,
-        )
-        list(PaparazziTheme.Light, Colors.Default, LoanSamples.listState(open = open))
+        list(PaparazziTheme.Light, Colors.Default, LoanSamples.listState(open = WithLongName))
+    }
+
+    // A name with no room beside its amount has the amount under it. 1,500 dp tall, for every row.
+    @Test
+    fun `snapshot a long name in large text on a phone 360 dp wide`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = NarrowPhone.copy(screenHeight = 5_250, fontScale = 1.5f))
+        list(PaparazziTheme.Light, Colors.Default, LoanSamples.listState(open = WithLongName), paidBackUnfolded = true)
     }
 
     // The list with [state], on the samples' stopped clock.
@@ -72,5 +74,11 @@ class LoansListPaparazziTest : PaparazziScreenshotTest() {
 
         // 1,200 dp tall.
         val TallPhone = DeviceConfig.PIXEL_6_PRO.copy(screenHeight = 4_200)
+
+        val WithLongName = listOf(
+            LoanSamples.CarShown,
+            LoanSamples.LaptopShown.copy(loan = LoanSamples.LongName),
+            LoanSamples.MumShown,
+        )
     }
 }

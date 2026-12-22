@@ -1,8 +1,9 @@
 package com.nivy.importdata.csv
 
-import androidx.annotation.StringRes
+import com.nivy.base.model.TransactionType
 import com.nivy.data.backup.ImportResult
 import kotlinx.collections.immutable.ImmutableList
+import java.time.LocalDateTime
 
 data class CSVState(
     val uiState: UIState,
@@ -22,15 +23,15 @@ sealed interface UIState {
 
 data class ImportantFields(
     val amount: ColumnMapping<Int>,
-    val amountStatus: MappingStatus,
+    val amountStatus: MappingStatus<Double>,
     val type: ColumnMapping<TrnTypeMetadata>,
-    val typeStatus: MappingStatus,
+    val typeStatus: MappingStatus<TransactionType>,
     val date: ColumnMapping<DateMetadata>,
-    val dateStatus: MappingStatus,
+    val dateStatus: MappingStatus<LocalDateTime>,
     val account: ColumnMapping<Unit>,
-    val accountStatus: MappingStatus,
+    val accountStatus: MappingStatus<String>,
     val accountCurrency: ColumnMapping<Unit>,
-    val accountCurrencyStatus: MappingStatus,
+    val accountCurrencyStatus: MappingStatus<String>,
 )
 
 data class TrnTypeMetadata(
@@ -45,33 +46,35 @@ enum class DateMetadata {
 
 data class TransferFields(
     val toAccount: ColumnMapping<Unit>,
-    val toAccountStatus: MappingStatus,
+    val toAccountStatus: MappingStatus<String>,
     val toAccountCurrency: ColumnMapping<Unit>,
-    val toAccountCurrencyStatus: MappingStatus,
+    val toAccountCurrencyStatus: MappingStatus<String>,
     val toAmount: ColumnMapping<Int>,
-    val toAmountStatus: MappingStatus,
+    val toAmountStatus: MappingStatus<Double>,
 )
 
 data class OptionalFields(
     val category: ColumnMapping<Unit>,
-    val categoryStatus: MappingStatus,
+    val categoryStatus: MappingStatus<String>,
     val title: ColumnMapping<Unit>,
-    val titleStatus: MappingStatus,
+    val titleStatus: MappingStatus<String>,
     val description: ColumnMapping<Unit>,
-    val descriptionStatus: MappingStatus,
+    val descriptionStatus: MappingStatus<String>,
 )
 
+/** The file's column a field is read from, by its [index] ([NoColumn] while none is chosen), and how. */
 data class ColumnMapping<M>(
-    @StringRes val nivyColumn: Int,
-    @StringRes val helpInfo: Int,
     val name: String,
     val index: Int,
     val metadata: M,
-    val required: Boolean,
 )
 
-data class MappingStatus(
-    val sampleValues: List<String>,
+/** The index of no column: a field's before one is chosen for it, and once it's let go. */
+const val NoColumn = -1
+
+/** What a field reads in the file's first rows. */
+data class MappingStatus<out T>(
+    val sampleValues: List<T>,
     val success: Boolean,
 )
 

@@ -1,6 +1,5 @@
 package com.nivy.importdata.csvimport.flow
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -10,7 +9,6 @@ import com.nivy.wallet.NivyPreview
 import org.junit.Test
 import org.junit.runner.RunWith
 
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class ImportFromPaparazziTest(
     @TestParameter

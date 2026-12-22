@@ -21,7 +21,7 @@ internal fun BoxWithConstraintsScope.ExchangeRatesBottomBar(
 ) {
     BackBottomBar(onBack = onClose) {
         NivyButton(
-            text = stringResource(R.string.add_manual_exchange_rate),
+            text = stringResource(R.string.add_rate),
             iconStart = R.drawable.ic_plus
         ) {
             onAddRate()

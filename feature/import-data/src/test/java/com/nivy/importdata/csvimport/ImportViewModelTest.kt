@@ -166,6 +166,29 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun `an import starts from zero percent, wherever the one before it got to`() {
+        // given
+        coEvery { backupDataUseCase.importBackupFile(backup, any()) } coAnswers {
+            secondArg<suspend (Double) -> Unit>()(1.0)
+            restored
+        }
+        viewModel.uploadFile(screen)
+        val before = viewModel.importProgressPercent.value
+
+        // when
+        var atStart: Int? = null
+        coEvery { backupDataUseCase.importBackupFile(backup, any()) } answers {
+            atStart = viewModel.importProgressPercent.value
+            restored
+        }
+        viewModel.uploadFile(screen)
+
+        // then
+        before shouldBe 100
+        atStart shouldBe 0
+    }
+
+    @Test
     fun `skipping from onboarding moves it on without a restore`() {
         viewModel.skip(ImportScreen(launchedFromOnboarding = true), onboarding)
 

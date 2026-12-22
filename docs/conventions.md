@@ -310,9 +310,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   its chip, and its row opens nothing.
 - **Loans:** the list has Categories' bottom bar: back, and "+ Add loan". Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
-  in the base currency, each counting its loans; a side with none open is left out. Each open loan
-  is a card, as an account is, saying what's left ("1,100.00 EUR left"), with "X of Y paid back" in
-  grey under its bar. The loans paid back come last, in a panel that folds, a row each. The reorder
+  in the base currency, each counting its loans; a side with none open is left out. The open loans
+  are rows of one panel: the icon on a tint of the loan's color, the name over "Borrowed" or "Lent"
+  in grey, and what's left at the end over a grey "left"; then, under the name, the bar and "X of Y
+  paid back" in grey. The loans paid back come last, in a panel that folds: the same rows without a
+  bar, each with what it came to. A name wraps rather than being cut, and where one of its words has
+  no room beside the amount, the amount goes under it. The reorder
   button orders the open loans, and shows only with two or more. A loan's page has what's left as
   its figure, then a panel with what's been paid back and its share of the total, the interest paid
   ("Not counted as paid back"), and Add payment, the main action. Its payments are rows: what
@@ -322,6 +325,27 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
+- **Exchange rates:** a rate is what 1 of the base currency buys, which a grey line under the page's
+  title says once ("What 1 EUR buys"). The search, by code or by name, stays over the list. "Set by
+  you" and "Automatic" are a panel each, the title its first piece, left out with no rate in it. A
+  rate is a row: the currency's code over its name, and the rate at the end, whole: a downloaded one
+  to 5 significant digits, with 2 decimals at least, and one set by hand as it was typed
+  (`rateText`). A tap opens it on the amount keypad, where one set by hand can go "Back to the
+  market rate", an outlined chip that says what comes instead, not a bin. Add rate asks for the
+  currency first, of all those Nivy knows but the base, then opens the same keypad.
+- **Imports:** every page of an import is an `ImportPage`: back and, in onboarding, Skip in a bar
+  that stays, then the title, panels, and the main action at the foot, as wide as the panels. What
+  to import from is a row each of one panel, and so are the steps to a file, each with its number. A
+  CSV file's page has the file's first rows, then a row a field, in a panel each for the columns
+  Nivy needs, those a file can have, and transfers': the field over what its column reads as, in
+  grey ("41.20 · 2,400.00 · 3.20"), or, in the text's color, that it can't be read, and the column
+  at the end. A line over the main action names the fields still without one ("Choose a column for
+  Date and Type"). A tap on a field opens the file's columns, each with its first value in grey
+  (`ChoiceRow`'s `sample`): a field read in one way applies a tap; an amount, a date and a type also
+  say how they're read, and wait for Done. The wait says how much is done. A result's title counts
+  what came in ("41 of 48 rows imported"), never as a percentage, in green or in red. Under it are
+  the counts of what was added, without those of none, then what stayed out, each with why first and
+  what it holds in grey: up to five of them, else four and "Show all 7".
 - **Settings:** one page holds every option, in titled panels: Money and dates, Appearance, Adding
   transactions, Privacy, Insights, Notifications and Your data. A section's title is over its panel
   as a day's date is over its rows, and the rows are pieces of the panel. A row has its icon in the
@@ -480,7 +504,8 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
-  for a picture that keeps its pixels, and `PanelsFrame` puts panels in it as an answer has them.
+  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them, and
+  `PageTapTest` taps a page and its sheets by what they read.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the
