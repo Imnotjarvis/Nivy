@@ -81,11 +81,11 @@ fun IntervalPicker(
                     imeAction = ImeAction.Done,
                 ),
             ) {
-                val filteredText = it.text.take(RepeatIntervalCharLimit)
-                if (it.text != interNTextFieldValue.text) {
-                    filteredText.toIntOrNull()?.let(onSetIntervalN)
-                }
-                interNTextFieldValue = it.copy(text = filteredText)
+                val digits = it.text.filter(Char::isDigit).take(RepeatIntervalCharLimit)
+                // Emptied it's 0, which no dialog takes: the number before would count out of sight.
+                val number = digits.toIntOrNull() ?: 0
+                if (number != intervalN) onSetIntervalN(number)
+                interNTextFieldValue = it.copy(text = digits)
             }
         }
 

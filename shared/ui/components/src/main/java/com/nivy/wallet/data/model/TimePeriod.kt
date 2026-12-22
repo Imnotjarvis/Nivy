@@ -61,7 +61,7 @@ data class TimePeriod(
     }
 
     fun isValid(): Boolean =
-        month != null || fromToRange != null || lastNRange != null
+        month != null || fromToRange != null || lastNRange != null && lastNRange.periodN > 0
 
     /**
      * Which way this period lies from [other]: 1 when it's a later month, -1 when an earlier one, 0

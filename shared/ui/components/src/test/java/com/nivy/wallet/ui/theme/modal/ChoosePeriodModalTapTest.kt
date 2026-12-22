@@ -49,6 +49,16 @@ class ChoosePeriodModalTapTest : PageTapTest() {
         )
     }
 
+    @Test
+    fun `a number of months that's been emptied doesn't count, and Done waits for another`() {
+        // when
+        onTheSheet(tap("Months"), type("6", field = 0), type("", field = 0), tap(Done))
+        onTheSheet(tap("Months"), type("6", field = 0), type("", field = 0), type("3", field = 0), tap(Done))
+
+        // then
+        sent shouldBe listOf(TimePeriod(lastNRange = LastNTimeRange(periodN = 3, periodType = IntervalType.MONTH)))
+    }
+
     // It's a choice among the others, not a switch: only another one takes its place.
     @Test
     fun `All time stays chosen on a second tap, until another period is`() {
