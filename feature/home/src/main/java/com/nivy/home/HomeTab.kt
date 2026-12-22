@@ -99,6 +99,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
             onEvent = onEvent,
             onSkipAllTransactions = { skipAllModalVisible = true },
             listState = listState,
+            pull = pullToSearch,
             modifier = modifier.nestedScroll(pullToSearch),
             itemModifier = month.modifier,
             header = {
@@ -167,6 +168,7 @@ private fun HomeLazyColumn(
     onEvent: (HomeEvent) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     listState: LazyListState,
+    pull: PullToSearch,
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     itemModifier: Modifier = Modifier,
@@ -237,6 +239,9 @@ private fun HomeLazyColumn(
                 onSkipTransaction = onSkip,
                 onSkipAllTransactions = onSkipAllTransactions,
                 compact = state.compactTransactions,
+                // The search bar moves the rows with the totals as it comes and goes: sliding on their
+                // own, they'd trail behind.
+                animated = !pull.moving,
             )
         }
     }
