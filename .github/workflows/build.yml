@@ -158,6 +158,9 @@ jobs:
       - name: Check that a serious security finding fails CodeQL's check
         run: scripts/testListSarifFindings.sh
 
+      - name: Check that a job saves the results its build used, and no others
+        run: scripts/testTrimBuildCache.sh
+
       # The configuration cache isn't kept between CI runs, so skipping it here costs nothing.
       - name: Detekt and module dependency rules
         run: ./gradlew :detekt :assertModuleGraph --continue --no-configuration-cache
@@ -231,11 +234,13 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleDebug $DEVICE_TASKS $TEST_TASKS --continue 2>&1 | tee gradle-output.log
 
-      # Trimmed and saved even when the build fails: entries of the tasks that succeeded stay valid.
-      # The cap keeps the caches of a run within GitHub's 10 GB (scripts/trimBuildCache.sh).
+      # Trimmed to what the build used, as GitHub keeps 10 GB of caches in all, and saved even when
+      # the build fails: entries of the tasks that succeeded stay valid.
       - name: Trim the build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        run: scripts/trimBuildCache.sh
+        env:
+          SO_FAR: ${{ job.status }}
+        run: scripts/trimBuildCache.sh "$SO_FAR"
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
@@ -340,7 +345,9 @@ jobs:
 
       - name: Trim the build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        run: scripts/trimBuildCache.sh
+        env:
+          SO_FAR: ${{ job.status }}
+        run: scripts/trimBuildCache.sh "$SO_FAR"
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
@@ -439,7 +446,9 @@ jobs:
 
       - name: Trim the build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        run: scripts/trimBuildCache.sh
+        env:
+          SO_FAR: ${{ job.status }}
+        run: scripts/trimBuildCache.sh "$SO_FAR"
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
@@ -600,7 +609,9 @@ jobs:
 
       - name: Trim the build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
-        run: scripts/trimBuildCache.sh
+        env:
+          SO_FAR: ${{ job.status }}
+        run: scripts/trimBuildCache.sh "$SO_FAR"
 
       - name: Save build cache
         if: ${{ !cancelled() && steps.restore-cache.outputs.cache-hit != 'true' }}
