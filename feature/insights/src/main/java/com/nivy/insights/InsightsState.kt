@@ -8,7 +8,7 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 
 /**
  * Insights' page: the [period] whose totals are sent, its own and not the app's, the [payload] of
- * it once it's put together, the [question] typed, and under it what the page [shows]. [model] is
+ * it once it's put together, the [question] being typed, and under it what the page [shows]. [model] is
  * the OpenRouter model's whole id. [choosePeriod] and [showingSent] are the sheets open.
  */
 @Immutable
@@ -22,21 +22,44 @@ data class InsightsState(
     val showingSent: Boolean,
 )
 
-/** What shows under the question. */
+/** What shows under the box the question is typed in. */
 @Immutable
 sealed interface InsightsShows {
     /** Nothing asked yet, and no answer kept from before. */
     data object NothingAsked : InsightsShows
 
-    /** The totals went to [model], its short name, and the page waits for its answer. */
-    data class Waiting(val model: String) : InsightsShows
+    /** The last question asked, and as much of its [answer] as there is, by its [progress]. */
+    data class Answer(
+        val answer: SavedAnswer,
+        val progress: AnswerProgress = AnswerProgress.Whole,
+    ) : InsightsShows
 
-    /** The [answer] to the last question, kept on the phone. */
-    data class Answer(val answer: SavedAnswer) : InsightsShows
-
-    /** Asking went wrong, as the [failure] says. */
+    /** Asking went wrong before anything came, as the [failure] says. */
     data class Failed(val failure: InsightsFailure) : InsightsShows
 }
+
+/** How much of an answer there is. */
+enum class AnswerProgress {
+    /** The totals are on their way, or the model thinks: nothing of it has come yet. */
+    Waiting,
+
+    /** The model is still writing it. */
+    Writing,
+
+    /** All of it, as it's kept on the phone. */
+    Whole,
+
+    /** What came of it before it broke off, which isn't kept. */
+    Stopped,
+}
+
+/** Whether an answer is on its way: nothing else is asked until it's there. */
+internal val InsightsShows.underway: Boolean
+    get() = this is InsightsShows.Answer && (progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing)
+
+/** Whether the last question got no answer, or only part of it, so it can be tried again. */
+internal val InsightsShows.fellShort: Boolean
+    get() = this is InsightsShows.Failed || (this is InsightsShows.Answer && progress == AnswerProgress.Stopped)
 
 /** What can go wrong when asking, each with its own words on the page. */
 enum class InsightsFailure {
@@ -58,7 +81,7 @@ enum class InsightsFailure {
     /** OpenRouter couldn't answer, for another reason. */
     Failed,
 
-    /** An answer came, but no fact or panel of it could be shown. */
+    /** An answer came, but no sentence or panel of it could be shown. */
     Unreadable,
 
     /** The key kept couldn't be opened, as on a phone the app moved to, and was removed. */

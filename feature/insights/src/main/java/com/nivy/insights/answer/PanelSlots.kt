@@ -7,8 +7,6 @@ import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.SeriesKind
 import com.nivy.wallet.domain.pure.data.monthOf
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -56,19 +54,11 @@ internal class RawPanel(private val fields: JsonObject) {
 internal data class RawItem(val label: String, val value: String, val note: String)
 
 /**
- * The panels of [content], the model's answer, as it wrote them: the first [MaxPanels] of its list
- * of panels, whatever they hold; the rest are left out. None when it isn't JSON with a list of
- * panels.
+ * The panels of the model's answer, [json], as it wrote them: the first [MaxPanels] of its list of
+ * panels, whatever they hold; the rest are left out. None when it has no such list.
  */
-internal fun panelsIn(content: String): List<JsonElement> {
-    val json = try {
-        Json.parseToJsonElement(content.withoutFence())
-    } catch (_: SerializationException) {
-        return emptyList()
-    }
-    val panels = (json as? JsonObject)?.get("panels") as? JsonArray
-    return panels.orEmpty().take(MaxPanels)
-}
+internal fun panelsIn(json: JsonObject): List<JsonElement> =
+    (json["panels"] as? JsonArray).orEmpty().take(MaxPanels)
 
 /** The panel this is, as the model wrote it; [leftOut] when it isn't an object. */
 internal fun JsonElement.rawPanel(): RawPanel = RawPanel(this as? JsonObject ?: leftOut())
@@ -79,7 +69,7 @@ internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
 
 /**
  * A panel's slots, read against the [payload] that was sent with the [question], never another:
- * words held to the facts' rules, values worked out and written as a fact's are, and series,
+ * words held to a [line]'s rules, values worked out and written as a sentence's are, and series,
  * buckets, months, rates and amounts typed as the payload and the question hold them. Each is null
  * when it doesn't pass.
  */
@@ -96,7 +86,7 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
     fun words(text: String): String? = text.takeIf { it.length <= MaxChars }?.let { line(it, writer, typed) }
 
     /**
-     * The value [text] stands for, when it's [MaxChars] long at most as written, as a fact is, and
+     * The value [text] stands for, when it's [MaxChars] long at most as written, as a sentence is, and
      * one placeholder with nothing but spaces around it that works out to an amount, a share or a
      * count, as [PlaceholderWriter] works it out; null otherwise, as for words, a bucket's name or two
      * placeholders.
@@ -157,7 +147,7 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
     fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && numbers.measureOf(it) == Measure.Typed }
 
     // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it and
-    // [text] is [MaxChars] long at most, as a fact is.
+    // [text] is [MaxChars] long at most, as a sentence is.
     private fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxChars }
         ?.let(::pieces)
         ?.filterNot { it is Piece.Words && it.text.isBlank() }

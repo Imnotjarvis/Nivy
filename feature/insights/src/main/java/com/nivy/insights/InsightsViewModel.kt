@@ -7,48 +7,43 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.IntervalType
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.insights.OpenRouterAnswer
 import com.nivy.data.insights.OpenRouterDataSource
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedAnswer
-import com.nivy.data.insights.SavedPanel
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.insights.answer.offeredKinds
-import com.nivy.insights.answer.readAnswer
-import com.nivy.insights.answer.readPanels
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.insights.PanelsAsked
-import com.nivy.wallet.ui.insights.ReadyPanel
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonElement
-import java.time.Instant
 import javax.inject.Inject
 
 /**
  * Insights' page. Its period is its own, the last 12 months at first, and the app's shared one
  * never changes with it. The payload of the period is put together as the period changes, and
  * What's sent lists that same object, which Get insights sends, offering the panel kinds it has the
- * data for ([offeredKinds]) and those the screens have something to show in ([lent]). The answer's
- * facts and panels are written by the phone ([readAnswer], [readPanels]), each panel a screen lends
- * with what it shows as of now, and kept, with the payload's currency, to show the next time the
- * page opens; an answer with neither can't be read.
+ * data for ([offeredKinds]) and those the screens have something to show in ([lent]). The question
+ * leaves its box as it's sent, and is back in it when there's no answer, or only part of one. The
+ * answer shows as the model writes it ([AnswerReading]), and is kept once it's whole, to show the next
+ * time the page opens.
  *
- * @property lent the panels the screens lend, which the page draws those of a kept answer with.
+ * @property lent the panels the screens lend, which the page draws those of an answer with.
  */
 @Stable
 @HiltViewModel
@@ -60,6 +55,7 @@ class InsightsViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
+    private val dispatchers: DispatchersProvider,
     val lent: LentPanels,
 ) : ComposeViewModel<InsightsState, InsightsEvent>() {
     private var period by mutableStateOf(DefaultPeriod)
@@ -147,70 +143,48 @@ class InsightsViewModel @Inject constructor(
         return payloadUseCase.payload(days, InsightsGrouping.of(days.days), setup.startDayOfMonth, setup.currency)
     }
 
-    // Sends the payload What's sent lists, and the question, and shows what comes back.
+    // Sends the payload What's sent lists, and the question, and shows what comes back as it comes.
     private fun ask(periodWords: String) {
-        if (shows is InsightsShows.Waiting) return
-        val asked = model
-        val askedAt = timeProvider.utcNow()
-        val typed = question.trim().takeIf { it.isNotEmpty() }
-        shows = InsightsShows.Waiting(InsightsSettings.shortName(asked))
+        if (shows.underway) return
+        val asked = SavedAnswer(
+            lines = emptyList(),
+            question = question.trim().takeIf { it.isNotEmpty() },
+            period = periodWords,
+            // Known once the payload is.
+            grouping = "",
+            askedAt = timeProvider.utcNow().toEpochMilli(),
+            model = model,
+        )
+        question = ""
+        shows = InsightsShows.Answer(asked, AnswerProgress.Waiting)
         val payload = building ?: build()
         viewModelScope.launch {
             val sent = payload.await()
-            shows = answer(sent, Asked(asked, typed, periodWords, askedAt))
+            answer(sent, asked.copy(grouping = sent.grouping.key, currency = sent.currency))
         }
     }
 
-    private suspend fun answer(sent: InsightsPayload, asked: Asked): InsightsShows {
-        val key = settings.key() ?: return InsightsShows.Failed(InsightsFailure.NoKey)
-        val ready = lent.ready(sent.panelsAsked())
-        val models = offeredKinds(sent)
-        val offered = PanelKind.entries.filterTo(LinkedHashSet()) { it in models || it in ready }
-        return when (val answer = openRouter.ask(key, asked.model, sent.toJson(), asked.question, offered)) {
-            is OpenRouterAnswer.Answered -> read(answer.content, sent, asked, offered, ready)
-            OpenRouterAnswer.Unreachable -> InsightsShows.Failed(InsightsFailure.Unreachable)
-            OpenRouterAnswer.TimedOut -> InsightsShows.Failed(InsightsFailure.TimedOut)
-            OpenRouterAnswer.KeyRefused -> InsightsShows.Failed(InsightsFailure.KeyRefused)
-            OpenRouterAnswer.OutOfCredit -> InsightsShows.Failed(InsightsFailure.OutOfCredit)
-            OpenRouterAnswer.TooManyRequests -> InsightsShows.Failed(InsightsFailure.TooManyRequests)
-            OpenRouterAnswer.Failed -> InsightsShows.Failed(InsightsFailure.Failed)
-            OpenRouterAnswer.Unreadable -> InsightsShows.Failed(InsightsFailure.Unreadable)
+    private suspend fun answer(sent: InsightsPayload, asked: SavedAnswer) {
+        shows = InsightsShows.Answer(asked, AnswerProgress.Waiting)
+        val key = settings.key()
+        if (key == null) {
+            shows = InsightsShows.Failed(InsightsFailure.NoKey)
+        } else {
+            val ready = lent.ready(sent.panelsAsked())
+            val models = offeredKinds(sent)
+            val offered = PanelKind.entries.filterTo(LinkedHashSet()) { it in models || it in ready }
+            AnswerReading(asked, sent, offered, lent, ready)
+                .shown(openRouter.ask(key, asked.model, sent.toJson(), asked.question, offered))
+                .flowOn(dispatchers.default)
+                .collect { shows = it }
         }
-    }
-
-    // The answer's facts and panels, kept to show again; unreadable with neither. A panel a screen
-    // lends is kept with what it shows, by those [ready] when it was asked for, and dropped where that
-    // comes to nothing.
-    private suspend fun read(
-        content: String,
-        sent: InsightsPayload,
-        asked: Asked,
-        offered: Set<PanelKind>,
-        ready: Map<PanelKind, ReadyPanel>,
-    ): InsightsShows {
-        val facts = readAnswer(content, sent, asked.question).orEmpty()
-        val panels = readPanels(content, sent, asked.question, offered)
-            .mapNotNull { lent.filled(it, ready) }
-            .withoutRepeats()
-        if (facts.isEmpty() && panels.isEmpty()) return InsightsShows.Failed(InsightsFailure.Unreadable)
-        val saved = SavedAnswer(
-            facts = facts,
-            question = asked.question,
-            period = asked.periodWords,
-            grouping = sent.grouping.key,
-            askedAt = asked.at.toEpochMilli(),
-            model = asked.model,
-            panels = panels,
-            currency = sent.currency,
-        )
-        settings.saveAnswer(saved)
-        return InsightsShows.Answer(saved)
+        // The question is back in its box to be tried again, unless another was typed meanwhile.
+        if (shows.fellShort && question.isBlank()) question = asked.question.orEmpty()
+        (shows as? InsightsShows.Answer)?.takeIf { it.progress == AnswerProgress.Whole }
+            ?.let { settings.saveAnswer(it.answer) }
     }
 
     private data class Setup(val currency: String, val startDayOfMonth: Int)
-
-    // What was asked: of which [model], the [question] if there was one, of what period, and when.
-    private data class Asked(val model: String, val question: String?, val periodWords: String, val at: Instant)
 
     companion object {
         /** The period the page starts on. */
@@ -226,11 +200,4 @@ class InsightsViewModel @Inject constructor(
 private fun InsightsPayload.panelsAsked(): PanelsAsked {
     val last = minOf(period.last, today)
     return PanelsAsked(days = minOf(period.first, last)..last, startDayOfMonth = monthStartDay, currency = currency)
-}
-
-// Of the panels Nivy fills, one that shows the same as one of its kind before it is dropped: asking
-// for the same twice adds nothing.
-private fun List<SavedPanel>.withoutRepeats(): List<SavedPanel> {
-    val shown = mutableSetOf<Pair<String, JsonElement>>()
-    return filter { panel -> panel.data?.let { shown.add(panel.kind to it) } ?: true }
 }

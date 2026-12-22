@@ -6,7 +6,7 @@ import kotlinx.serialization.json.JsonElement
 // A panel of an answer as the phone keeps it: what it shows, worked out and written when the answer
 // was read, never an id. Ids are the payload's own, for one request (categories go by rank), so a
 // panel kept by them would read differently once the ranks change. Every field but a panel's words
-// has a default, so an answer kept by any version reads.
+// has a default, so a panel kept before a field was added still reads.
 
 /**
  * A panel of an answer, as it was shown: its [kind], its [title], its [finding] and its grey
@@ -54,7 +54,7 @@ data class SavedPanel(
 /**
  * A bucket a panel is drawn over: its [key] ("2026-11") and its [name] as the page wrote it, empty
  * for one still to come, [finished] once its last day is gone, and [whole] when the period has all its
- * days. A bucket kept by an earlier version, without them, reads as finished and whole.
+ * days. Without them, a bucket reads as finished and whole.
  */
 @Serializable
 data class SavedBucket(val key: String, val name: String, val finished: Boolean = true, val whole: Boolean = true)

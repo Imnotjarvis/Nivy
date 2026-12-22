@@ -14,14 +14,28 @@ import org.junit.Test
 
 class AnswerSchemaTest {
     @Test
-    fun `with no kinds offered, the schema is the facts alone, as it was before panels`() {
+    fun `the answer comes first, in sentences each with its role, then the panels`() {
         // when
-        val schema = answerSchema(emptySet())
+        val schema = answerSchema(ModelsKinds)
 
-        // then: the same fields in the same order, so the request is the same to the byte
-        schema shouldBe FactsOnly
-        schema.toString() shouldBe FactsOnly.toString()
-        AnswerSchema.toString() shouldBe FactsOnly.toString()
+        // then: a sentence ends in its role, which says it's whole, and what it's for
+        schema.getValue("required").jsonArray.map { it.jsonPrimitive.content } shouldBe listOf("answer", "panels")
+        schema.properties().getValue("answer") shouldBe Json.parseToJsonElement(
+            """
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string" },
+                  "role": { "type": "string", "enum": ["answer", "reason", "missing"] }
+                },
+                "required": ["text", "role"],
+                "additionalProperties": false
+              }
+            }
+            """
+        )
     }
 
     @Test
@@ -58,14 +72,11 @@ class AnswerSchemaTest {
     }
 
     @Test
-    fun `an answer with panels has its facts as before, and a rate is the one field that's a number or null`() {
+    fun `a panel's fields are text, but a rate, a number or null, and an item ends in its value`() {
         // when
-        val schema = answerSchema(ModelsKinds)
+        val fields = panelOf(answerSchema(ModelsKinds)).properties()
 
         // then
-        schema.properties().getValue("facts") shouldBe FactsOnly.properties().getValue("facts")
-        schema.getValue("required").jsonArray.map { it.jsonPrimitive.content } shouldBe listOf("facts", "panels")
-        val fields = panelOf(schema).properties()
         fields.getValue("rate") shouldBe Json.parseToJsonElement("""{"type": ["number", "null"]}""")
         val text = Json.parseToJsonElement("""{"type": "string"}""")
         val texts = Json.parseToJsonElement("""{"type": "array", "items": {"type": "string"}}""")
@@ -81,10 +92,10 @@ class AnswerSchemaTest {
                 "type": "object",
                 "properties": {
                   "label": { "type": "string" },
-                  "value": { "type": "string" },
-                  "note": { "type": "string" }
+                  "note": { "type": "string" },
+                  "value": { "type": "string" }
                 },
-                "required": ["label", "value", "note"],
+                "required": ["label", "note", "value"],
                 "additionalProperties": false
               }
             }
@@ -94,17 +105,15 @@ class AnswerSchemaTest {
 
     @Test
     fun `every object in the schema requires all its fields and allows no other`() {
-        listOf(emptySet(), ModelsKinds, PanelKind.entries.toSet()).forEach { kinds ->
-            // when
-            val objects = objectsIn(answerSchema(kinds))
+        // when
+        val objects = objectsIn(answerSchema(PanelKind.entries.toSet()))
 
-            // then: the answer and a fact, and with panels a panel and an item
-            objects shouldHaveSize (if (kinds.isEmpty()) 2 else 4)
-            objects.forEach { schema ->
-                val required = schema.getValue("required").jsonArray.map { it.jsonPrimitive.content }
-                required shouldBe schema.properties().keys.toList()
-                schema.getValue("additionalProperties") shouldBe JsonPrimitive(false)
-            }
+        // then: the whole, a sentence, a panel and an item
+        objects shouldHaveSize 4
+        objects.forEach { schema ->
+            val required = schema.getValue("required").jsonArray.map { it.jsonPrimitive.content }
+            required shouldBe schema.properties().keys.toList()
+            schema.getValue("additionalProperties") shouldBe JsonPrimitive(false)
         }
     }
 
@@ -126,30 +135,5 @@ class AnswerSchemaTest {
 
     private companion object {
         val ModelsKinds = PanelKind.entries.filterTo(LinkedHashSet()) { it.filledBy == PanelFiller.Model }
-
-        // The schema as it was before panels, facts alone.
-        val FactsOnly = Json.parseToJsonElement(
-            """
-            {
-              "type": "object",
-              "properties": {
-                "facts": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "text": { "type": "string" },
-                      "notes": { "type": "array", "items": { "type": "string" } }
-                    },
-                    "required": ["text", "notes"],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": ["facts"],
-              "additionalProperties": false
-            }
-            """
-        ).jsonObject
     }
 }

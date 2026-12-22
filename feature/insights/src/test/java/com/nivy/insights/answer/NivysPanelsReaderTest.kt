@@ -7,7 +7,9 @@ import com.nivy.data.insights.SavedValue
 import com.nivy.insights.InsightsSample
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -80,8 +82,9 @@ class NivysPanelsReaderTest {
               {"kind": "room", "change": 250},
               {"kind": "punchCard"}
             ]}
-        """.trimIndent()
-        readPanels(content, payload, question = "What about 250?", offered = PanelKind.entries.toSet()) shouldBe
+        """
+        val json = Json.parseToJsonElement(content).jsonObject
+        readPanels(json, payload, question = "What about 250?", offered = PanelKind.entries.toSet()) shouldBe
             listOf(nivys("shift"), nivys("punchCard"))
     }
 
@@ -193,7 +196,7 @@ class NivysPanelsReaderTest {
     }
 
     @Test
-    fun `an amount is 200 characters long at most as written, as a fact is`() {
+    fun `an amount is 200 characters long at most as written, as a sentence is`() {
         // By hand: 24 times 250 is 6,000, in 102 characters; 60 times would take 246.
         val question = "And 250?"
         change("{calc:" + "250+".repeat(23) + "250}", question) shouldBe eur(6_000.0, "6,000.00")
@@ -201,14 +204,14 @@ class NivysPanelsReaderTest {
     }
 
     @Test
-    fun `a number the question holds is an amount nowhere else, in a fact or a panel the model fills`() {
+    fun `a number the question holds is an amount nowhere else, in a sentence or a panel the model fills`() {
         // given
         val question = "What if I spent 250 less a month?"
         val finding = "Rent was {c.1.avg} a month"
-        val fact = """{"facts": [{"text": "That's {calc:250} less", "notes": []}]}"""
+        val sentence = sentence("Rent was {c.1.avg}, that's {calc:250} less")
 
         // then
-        readAnswer(fact, payload, question).shouldBeNull()
+        readAnswer(answerOf(listOf(sentence)), payload, question).lines shouldBe emptyList()
         read(
             panel("finding", finding = "That's {calc:250} less"),
             panel("rows", title = "Less", finding = finding, items = listOf(item("Less", "{calc:250}"))),

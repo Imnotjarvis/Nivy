@@ -7,7 +7,9 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.InsightsSample
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -212,7 +214,7 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `a value is 200 characters long at most as written, as a fact is, however deep its brackets`() {
+    fun `a value is 200 characters long at most as written, as a sentence is, however deep its brackets`() {
         // By hand: 24 times 750.00 is 18,000.00, in 198 characters; 31 times would take 254.
         val longest = "{calc:" + "c.1.avg+".repeat(23) + "c.1.avg}"
         val longer = "{calc:" + "c.1.avg+".repeat(30) + "c.1.avg}"
@@ -387,19 +389,15 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `an answer that isn't JSON, or has no list of panels, has none`() {
+    fun `an answer without a list of panels has none`() {
         listOf(
-            "",
-            "Spending was highest in November",
             "{}",
-            """{"facts":[]}""",
+            """{"answer":[]}""",
             """{"panels":{}}""",
             """{"panels":"bars"}""",
             """{"panels":null}""",
-            """{"panels":[""",
-            """[{"kind":"finding","finding":"Rent"}]""",
         ).forEach { content ->
-            readPanels(content, payload, question = null, offered = ModelsKinds) shouldBe emptyList()
+            readPanels(json(content), payload, question = null, offered = ModelsKinds) shouldBe emptyList()
         }
     }
 
@@ -424,27 +422,27 @@ class PanelLeftOutTest {
             """{"kind": "bars", "title": "Rent", $finding, "series": ["c.1", null]}""",
             """{"kind": "bars", "title": "Rent", $finding, "series": ["c.1"], "highlight": 4}""",
         ).forEach { malformed ->
-            val content = """{"panels": [$malformed, $RentRows]}"""
+            val content = json("""{"panels": [$malformed, $RentRows]}""")
             readPanels(content, payload, InsightsSample.Question, ModelsKinds) shouldBe listOf(Rent)
         }
     }
 
     @Test
-    fun `a field missing reads as empty, one the reader doesn't know is ignored, and a code fence too`() {
+    fun `a field missing reads as empty, and one the reader doesn't know is ignored`() {
         val content = """
-            ```json
             {"panels": [
               {"kind": "finding", "finding": "Rent was {c.1.avg} a month", "mood": "calm"},
               {"kind": "rows", "title": "Rent", "finding": "Rent was {c.1.avg} a month",
                "items": [{"label": "Rent", "value": "{c.1.avg}", "color": "red"}]}
             ]}
-            ```
-        """.trimIndent()
-        readPanels(content, payload, question = null, offered = ModelsKinds) shouldBe listOf(
+        """
+        readPanels(json(content), payload, question = null, offered = ModelsKinds) shouldBe listOf(
             SavedPanel("finding", "", "Rent was 750.00\u00A0EUR a month", emptyList()),
             Rent,
         )
     }
+
+    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
     private companion object {
         // Rows of rent, as a model writes them and as they're kept.

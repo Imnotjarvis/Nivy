@@ -1,7 +1,6 @@
 package com.nivy.insights.answer
 
 import com.nivy.data.insights.SavedBudget
-import com.nivy.data.insights.SavedFact
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedPanel
@@ -16,14 +15,29 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * The panels of the answers the pictures show, read from what a model writes over [InsightsSample]'s
- * payload, as the page reads them: each figure checked against one worked out by hand.
+ * The answers the pictures show, their sentences and panels, read from what a model writes over
+ * [InsightsSample]'s payload, as the page reads them: each figure checked against one worked out by
+ * hand.
  */
 class SampleAnswersTest {
     @Before
     fun setUp() {
         // Amounts and shares as the app writes them in English.
         Locale.setDefault(Locale.US)
+    }
+
+    @Test
+    fun `the answer about setting aside 40 percent says what it leaves short, and what that rests on`() {
+        // By hand: 40% of 2,400.00 is 960.00, which leaves 2,400.00 less 900.00 of bills, 100.00 of
+        // investments and the 960.00, 440.00. Groceries and shopping over August to November take 321.55
+        // and 270.44 a month, 591.99, which is 151.99 more; and 1,400.00 less them, 808.01, is 33.7% of
+        // the salary.
+        InsightsSample.Answer.lines shouldBe listOf(
+            "You'd be 151.99\u00A0EUR a month short for groceries and shopping",
+            "Setting aside 960.00\u00A0EUR leaves 440.00\u00A0EUR of spending money a month",
+            "Groceries and shopping take 591.99\u00A0EUR a month on average",
+            "Setting aside up to 33.7% would still cover them",
+        )
     }
 
     @Test
@@ -76,18 +90,16 @@ class SampleAnswersTest {
     @Test
     fun `the answer about spending holds the figures its payload works out to`() {
         // By hand: spending rose from 1,729.56 in October to 2,042.66 in November, by 313.10, all of
-        // it by choice, 919.56 to 1,232.66, fixed spending 810.00 both months. Shopping rose from
-        // 281.00 to 425.00, by 144.00, 46.0% of the rise, and was 20.8% of November's spending.
+        // it by choice, 919.56 to 1,232.66, in 62 purchases against 59, fixed spending 810.00 both
+        // months. Shopping rose from 281.00 to 425.00, by 144.00, 46.0% of the rise.
         val answer = InsightsSample.SpendingAnswer
 
         // then
-        answer.facts shouldBe listOf(
-            SavedFact(
-                "Spending rose by 313.10\u00A0EUR from October to November",
-                listOf("2,042.66\u00A0EUR in November"),
-            ),
-            SavedFact("All of the rise was spending by choice", listOf("Fixed spending stayed at 810.00\u00A0EUR")),
-            SavedFact("Shopping made up 46.0% of the rise in spending", listOf("20.8% of spending in November")),
+        answer.lines shouldBe listOf(
+            "All of November's 313.10\u00A0EUR rise was spending by choice",
+            "Shopping made up 46.0% of it, up 144.00\u00A0EUR from October",
+            "You made 62 purchases by choice, 59 the month before",
+            "Fixed spending stayed at 810.00\u00A0EUR",
         )
         answer.currency shouldBe "EUR"
     }
@@ -191,12 +203,10 @@ class SampleAnswersTest {
         val answer = InsightsSample.MonthsAnswer
 
         // then
-        answer.facts shouldBe listOf(
-            SavedFact(
-                "You saved 28.4% of your income since July",
-                listOf("13,850.00\u00A0EUR came in and 9,920.67\u00A0EUR was spent"),
-            ),
-            SavedFact("Spending came to 1,826.78\u00A0EUR a month", listOf("Over the 4 finished months")),
+        answer.lines shouldBe listOf(
+            "You saved 28.4% of your income since July",
+            "13,850.00\u00A0EUR came in and 9,920.67\u00A0EUR was spent",
+            "Spending came to 1,826.78\u00A0EUR a month over the 4 finished months",
         )
         answer.currency shouldBe "EUR"
     }

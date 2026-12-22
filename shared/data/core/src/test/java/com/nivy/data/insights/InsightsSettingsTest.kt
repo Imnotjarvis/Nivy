@@ -108,21 +108,6 @@ class InsightsSettingsTest {
     }
 
     @Test
-    fun `an answer kept before panels reads with its facts as they were, and no panels`() = runTest {
-        // given: as the version before panels kept it
-        dataStore.updateData { prefs ->
-            prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = BeforePanels }
-        }
-
-        // when
-        val answer = settings.lastAnswer.first()
-
-        // then
-        answer shouldBe Before
-        answer?.panels shouldBe emptyList()
-    }
-
-    @Test
     fun `an answer with panels is kept and read back as it was`() = runTest {
         // when
         settings.saveAnswer(WithPanels)
@@ -130,42 +115,6 @@ class InsightsSettingsTest {
         // then
         settings.lastAnswer.first() shouldBe WithPanels
     }
-
-    @Test
-    fun `an answer kept by the version before reads its buckets as finished and whole, and no currency`() =
-        runTest {
-            // given: as the version before kept it, its buckets without finished or whole, and no currency
-            val before = BeforePanels.dropLast(1) + """,
-                "panels": [{"kind": "bars", "title": "Shopping by month", "finding": "Highest in November",
-                "notes": [], "buckets": [{"key": "2026-10", "name": "October"}, {"key": "2026-11", "name": "November"}],
-                "series": [{"name": "Shopping", "measure": "Amount", "values": [281.0, 425.0]}], "highlight": 1}]}"""
-            dataStore.updateData { prefs ->
-                prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = before }
-            }
-
-            // when
-            val answer = settings.lastAnswer.first()
-
-            // then
-            answer?.currency shouldBe ""
-            answer?.panels?.single()?.buckets shouldBe listOf(
-                SavedBucket(key = "2026-10", name = "October", finished = true, whole = true),
-                SavedBucket(key = "2026-11", name = "November", finished = true, whole = true),
-            )
-            answer shouldBe Before.copy(
-                panels = listOf(
-                    SavedPanel(
-                        kind = "bars",
-                        title = "Shopping by month",
-                        finding = "Highest in November",
-                        notes = emptyList(),
-                        buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
-                        series = listOf(SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0))),
-                        highlight = 1,
-                    ),
-                ),
-            )
-        }
 
     @Test
     fun `an answer's currency and its buckets cut short or still running are kept as they were`() = runTest {
@@ -190,17 +139,21 @@ class InsightsSettingsTest {
     }
 
     @Test
-    fun `a panel kept by a later version reads with what this version knows of it`() = runTest {
-        // given: a kind and a field this version doesn't know
-        val later = BeforePanels.dropLast(1) + """,
+    fun `an answer kept by a later version reads with what this version knows of it`() = runTest {
+        // given: a kind, and fields of the answer and of a panel, this version doesn't know
+        val later = """
+            {"lines": ["Spending was highest in November, at 2,042.66\u00A0EUR"], "question": null,
+            "period": "Last 12 months", "grouping": "Month", "askedAt": 1797433500000,
+            "model": "~anthropic/claude-opus-latest", "tone": "short",
             "panels": [{"kind": "heatmap", "title": "Spending by day", "finding": "Most on Saturdays",
-            "notes": [], "shading": "days"}]}"""
+            "notes": [], "shading": "days"}]}
+        """
         dataStore.updateData { prefs ->
             prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = later }
         }
 
         // then
-        settings.lastAnswer.first() shouldBe Before.copy(
+        settings.lastAnswer.first() shouldBe Answer.copy(
             panels = listOf(
                 SavedPanel(
                     kind = "heatmap",
@@ -213,14 +166,21 @@ class InsightsSettingsTest {
     }
 
     @Test
-    fun `an answer kept in a form that no longer reads is none`() = runTest {
-        // given
-        dataStore.updateData { prefs ->
-            prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = "{\"facts\":3}" }
-        }
+    fun `an answer kept in a form that no longer reads is none, as one of facts, without an answer`() = runTest {
+        // given: one the versions that answered with facts kept, and others that never read
+        listOf(
+            """{"facts":[{"text":"Spending was highest in November","notes":["In all"]}],"question":null,""" +
+                """"period":"Last 12 months","grouping":"Month","askedAt":1797433500000,"model":"acme/fast-model"}""",
+            """{"lines":3}""",
+            "Spending was highest in November",
+        ).forEach { kept ->
+            dataStore.updateData { prefs ->
+                prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = kept }
+            }
 
-        // then
-        settings.lastAnswer.first() shouldBe null
+            // then
+            settings.lastAnswer.first() shouldBe null
+        }
     }
 
     @Test
@@ -243,26 +203,13 @@ class InsightsSettingsTest {
 
     private companion object {
         val Answer = SavedAnswer(
-            facts = listOf(
-                SavedFact(
-                    text = "Spending was highest in November, at 2,042.66\u00A0EUR",
-                    notes = listOf("1,795.80\u00A0EUR a month"),
-                ),
-            ),
+            lines = listOf("Spending was highest in November, at 2,042.66\u00A0EUR"),
             question = null,
             period = "Last 12 months",
             grouping = "Month",
             askedAt = 1_797_433_500_000L,
             model = "~anthropic/claude-opus-latest",
         )
-
-        // An answer from before panels, as it reads now.
-        val Before = Answer.copy(model = "acme/fast-model")
-
-        // [Before] as the version before panels kept it.
-        const val BeforePanels = """{"facts":[{"text":"Spending was highest in November, at 2,042.66\u00A0EUR",""" +
-            """"notes":["1,795.80\u00A0EUR a month"]}],"question":null,"period":"Last 12 months",""" +
-            """"grouping":"Month","askedAt":1797433500000,"model":"acme/fast-model"}"""
 
         private val Spent = SavedValue(573.16, SavedMeasure.Amount, "573.16\u00A0EUR")
 

@@ -2,6 +2,7 @@ package com.nivy.insights
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import com.nivy.data.insights.AnswerRole
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.model.primitive.ColorInt
@@ -28,18 +29,15 @@ import com.nivy.domain.usecase.insights.ShiftFigures
 import com.nivy.domain.usecase.insights.ShiftMonths
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
+import com.nivy.insights.answer.answerOf
 import com.nivy.insights.answer.item
 import com.nivy.insights.answer.offeredKinds
 import com.nivy.insights.answer.panel
 import com.nivy.insights.answer.readAnswer
 import com.nivy.insights.answer.readPanels
+import com.nivy.insights.answer.sentence
 import com.nivy.wallet.domain.pure.spending.runway
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -188,37 +186,37 @@ object InsightsSample {
     const val Question = "What if I set aside 40% of my salary?"
 
     /**
-     * The answer to [Question], as the page keeps it: facts and panels as a model writes them, each
+     * The answer to [Question], as the page keeps it: sentences and panels as a model writes them, each
      * number a placeholder, read as the page reads an answer, so each figure is the one [Payload]
-     * works out to: the salary split with 40% set aside, its words left to Nivy, as the prompt asks,
-     * and what's saved a month against 40% of the salary. `AnswerReaderTest` and `PanelReaderTest`
-     * check them against figures worked out by hand.
+     * works out to: what 40% would leave short, what that rests on, the salary split with 40% set
+     * aside, its words left to Nivy, as the prompt asks, and what's saved a month against 40% of the
+     * salary. `SampleAnswersTest` checks them against figures worked out by hand.
      */
-    val Answer: SavedAnswer get() = answered(Question, AnswerJson)
+    val Answer: SavedAnswer get() = answered(Question, answerOf(AnswerSentences, AnswerPanels))
 
     /** The question [SpendingAnswer] answers. */
     const val SpendingQuestion = "Why did spending rise in November?"
 
     /**
-     * The answer to [SpendingQuestion], read as [Answer] is: 3 facts, then spending month by month,
-     * what changed, where November's spending went, purchases by choice in tiles, the budgets in
+     * The answer to [SpendingQuestion], read as [Answer] is: what drove the rise, then spending month by
+     * month, what changed, where November's spending went, purchases by choice in tiles, the budgets in
      * November, and the biggest purchase, a finding on its own.
      */
-    val SpendingAnswer: SavedAnswer get() = answered(SpendingQuestion, SpendingJson)
+    val SpendingAnswer: SavedAnswer get() = answered(SpendingQuestion, answerOf(SpendingSentences, SpendingPanels))
 
     /** The question [MonthsAnswer] answers. */
     const val MonthsQuestion = "How did this year go?"
 
     /**
-     * The answer to [MonthsQuestion], read as [Answer] is: 2 facts, then a panel of each kind drawn
-     * over the months from their own figures, income beside spending, what was saved, the share of it,
-     * fixed and flexible spending, groceries against their budget, and income and spending added up.
+     * The answer to [MonthsQuestion], read as [Answer] is: what was saved, then a panel of each kind
+     * drawn over the months from their own figures, income beside spending, what was saved, the share of
+     * it, fixed and flexible spending, groceries against their budget, and income and spending added up.
      */
-    val MonthsAnswer: SavedAnswer get() = answered(MonthsQuestion, MonthsJson)
+    val MonthsAnswer: SavedAnswer get() = answered(MonthsQuestion, answerOf(MonthsSentences, MonthsPanels))
 
     // The answer to a [question], as the page keeps it: the [json] a model writes, read over [Payload].
-    private fun answered(question: String, json: String) = SavedAnswer(
-        facts = checkNotNull(readAnswer(json, Payload, question)) { "The sample answer can't be read" },
+    private fun answered(question: String, json: JsonObject) = SavedAnswer(
+        lines = readAnswer(json, Payload, question).lines,
         question = question,
         period = "Last 12 months",
         grouping = InsightsGrouping.Month.key,
@@ -228,28 +226,57 @@ object InsightsSample {
         currency = Payload.currency,
     )
 
-    // The answer to [SpendingQuestion], as a model writes it: 3 facts, then a panel of each kind it
-    // shows, the finding's without a title.
-    private val SpendingJson: String
-        get() = buildJsonObject {
-            putJsonArray("facts") {
-                add(
-                    fact(
-                        "Spending rose by {calc:spending.2026-11-spending.2026-10} from {2026-10} to {2026-11}",
-                        "{spending.2026-11} in {2026-11}",
-                    ),
-                )
-                add(fact("All of the rise was spending by choice", "Fixed spending stayed at {fixed.2026-11}"))
-                add(
-                    fact(
-                        "{change.1.name} made up {change.1.share} of the rise in spending",
-                        "{calcPct:c.3.2026-11/spending.2026-11} of spending in {2026-11}",
-                    ),
-                )
-            }
-            put("panels", JsonArray(SpendingPanels))
-        }.toString()
+    // The answers' sentences, as a model writes them: the answer itself, then what it rests on.
+    private val AnswerSentences: List<JsonObject>
+        get() = listOf(
+            sentence(
+                "You'd be {calc:c.2.avg+c.3.avg-($SpendingMoney)} a month short for groceries and shopping",
+                AnswerRole.Answer,
+            ),
+            sentence("Setting aside {calc:split.salary*0.4} leaves {calc:$SpendingMoney} of spending money a month"),
+            sentence("Groceries and shopping take {calc:c.2.avg+c.3.avg} a month on average"),
+            sentence(
+                "Setting aside up to " +
+                    "{calcPct:(split.salary-split.bills-split.investments-c.2.avg-c.3.avg)/split.salary} " +
+                    "would still cover them",
+            ),
+        )
 
+    private val SpendingSentences: List<JsonObject>
+        get() = listOf(
+            sentence(
+                "All of {2026-11}'s {calc:spending.2026-11-spending.2026-10} rise was spending by choice",
+                AnswerRole.Answer,
+            ),
+            sentence(
+                "{change.1.name} made up {change.1.share} of it, up {calc:c.3.2026-11-c.3.2026-10} from {2026-10}",
+            ),
+            sentence("You made {purchases.2026-11} purchases by choice, {purchases.2026-10} the month before"),
+            sentence("Fixed spending stayed at {fixed.2026-11}"),
+        )
+
+    private val MonthsSentences: List<JsonObject>
+        get() = listOf(
+            sentence("You saved {savedShare.total} of your income since {2026-07}", AnswerRole.Answer),
+            sentence("{income.total} came in and {spending.total} was spent"),
+            sentence("Spending came to {spending.avg} a month over the {buckets.finished} finished months"),
+        )
+
+    // The panels of the answer to [Question]: the split at the share asked, and what's saved against it.
+    private val AnswerPanels: List<JsonObject>
+        get() = listOf(
+            panel(kind = "split", rate = 0.4),
+            panel(
+                kind = "progress",
+                title = "Saved against 40% of the salary",
+                finding = "You saved {calcPct:saved.avg/(split.salary*0.4)} of what 40% of your salary comes to",
+                notes = listOf("On average over the {buckets.finished} finished months"),
+                items = listOf(item("Saved a month on average", "{saved.avg}")),
+                against = "{calc:split.salary*0.4}",
+            ),
+        )
+
+    // A panel of each kind it shows, the finding's without a title.
     private val SpendingPanels: List<JsonObject>
         get() = listOf(
             panel(
@@ -310,21 +337,7 @@ object InsightsSample {
             ),
         )
 
-    // The answer to [MonthsQuestion], as a model writes it: 2 facts, then the 6 kinds over the months.
-    private val MonthsJson: String
-        get() = buildJsonObject {
-            putJsonArray("facts") {
-                add(
-                    fact(
-                        "You saved {savedShare.total} of your income since {2026-07}",
-                        "{income.total} came in and {spending.total} was spent",
-                    ),
-                )
-                add(fact("Spending came to {spending.avg} a month", "Over the {buckets.finished} finished months"))
-            }
-            put("panels", JsonArray(MonthsPanels))
-        }.toString()
-
+    // The 6 kinds drawn over the months.
     private val MonthsPanels: List<JsonObject>
         get() = listOf(
             panel(
@@ -368,37 +381,8 @@ object InsightsSample {
             ),
         )
 
-    // A fact as a model writes it, and its notes.
-    private fun fact(text: String, vararg notes: String): JsonObject = buildJsonObject {
-        put("text", text)
-        putJsonArray("notes") { notes.forEach { add(it) } }
-    }
-
     // The spending money 40% set aside leaves: the salary less bills, investments and the 40%.
     private const val SpendingMoney = "split.salary-split.bills-split.investments-split.salary*0.4"
-
-    // The answer to the question, as a model writes it.
-    private val AnswerJson = """
-        {"facts": [
-          {"text": "Setting aside 40% of your salary is {calc:split.salary*0.4} a month",
-           "notes": ["{split.setAside} a month now, {split.setAsideShare}"]},
-          {"text": "That leaves {calc:$SpendingMoney} of spending money a month",
-           "notes": ["{split.spendingMoney} a month now"]},
-          {"text": "Groceries and shopping came to {calc:c.2.avg+c.3.avg} a month on average",
-           "notes": ["{calc:c.2.avg+c.3.avg-($SpendingMoney)} more than {calc:$SpendingMoney}"]},
-          {"text": "You saved {saved.avg} a month on average",
-           "notes": ["{savedShare.avg} of your income"]}
-        ],
-        "panels": [
-          {"kind": "split", "title": "", "finding": "", "notes": [], "series": [], "items": [],
-           "highlight": "", "against": "", "month": "", "rate": 0.4, "change": ""},
-          {"kind": "progress", "title": "Saved against 40% of the salary",
-           "finding": "You saved {calcPct:saved.avg/(split.salary*0.4)} of what 40% of your salary comes to",
-           "notes": ["On average over the {buckets.finished} finished months"], "series": [],
-           "items": [{"label": "Saved a month on average", "value": "{saved.avg}", "note": ""}],
-           "highlight": "", "against": "{calc:split.salary*0.4}", "month": "", "rate": null, "change": ""}
-        ]}
-    """.trimIndent()
 
     private fun category(id: String, name: String, color: Color, values: List<Double>) =
         CategorySpending(id, name, values, ColorInt(color.toArgb()))
