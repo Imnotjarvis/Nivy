@@ -35,10 +35,10 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * A wallet from before Nivy's first database change (132), with a row in every table, opened the
- * way the app opens it after an update: Room runs every migration and checks the schema. Everything
- * then reads back through the app's own DAOs as it was, with the new columns at their defaults,
- * and the balances still add up.
+ * A wallet from Nivy's first days (version 132), with a row in every table, opened the way the app
+ * opens it after an update: Room runs every migration and checks the schema. Everything then reads
+ * back through the app's own DAOs as it was, with the new columns at their defaults, and the
+ * balances still add up.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationFrom132DataTest {
@@ -47,7 +47,7 @@ class MigrationFrom132DataTest {
     val helper: MigrationTestHelper = MigrationTestHelper(
         InstrumentationRegistry.getInstrumentation(),
         NivyRoomDatabase::class.java,
-        listOf(NivyRoomDatabase.DeleteSEMigration()),
+        emptyList(),
         FrameworkSQLiteOpenHelperFactory()
     )
 

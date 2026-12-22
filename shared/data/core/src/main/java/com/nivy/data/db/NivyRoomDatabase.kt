@@ -3,7 +3,6 @@ package com.nivy.data.db
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
-import androidx.room.DeleteColumn
 import androidx.room.DeleteTable
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -52,29 +51,6 @@ import com.nivy.data.db.entity.SimulationItemEntity
 import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TagEntity
 import com.nivy.data.db.entity.TransactionEntity
-import com.nivy.data.db.migration.Migration106to107_Wishlist
-import com.nivy.data.db.migration.Migration107to108_Sync
-import com.nivy.data.db.migration.Migration108to109_Users
-import com.nivy.data.db.migration.Migration109to110_PlannedPayments
-import com.nivy.data.db.migration.Migration110to111_PlannedPaymentRule
-import com.nivy.data.db.migration.Migration111to112_User_testUser
-import com.nivy.data.db.migration.Migration112to113_ExchangeRates
-import com.nivy.data.db.migration.Migration113to114_Multi_Currency
-import com.nivy.data.db.migration.Migration114to115_Category_Account_Icons
-import com.nivy.data.db.migration.Migration115to116_Account_Include_In_Balance
-import com.nivy.data.db.migration.Migration116to117_SalteEdgeIntgration
-import com.nivy.data.db.migration.Migration117to118_Budgets
-import com.nivy.data.db.migration.Migration118to119_Loans
-import com.nivy.data.db.migration.Migration119to120_LoanTransactions
-import com.nivy.data.db.migration.Migration120to121_DropWishlistItem
-import com.nivy.data.db.migration.Migration122to123_ExchangeRates
-import com.nivy.data.db.migration.Migration123to124_LoanIncludeDateTime
-import com.nivy.data.db.migration.Migration124to125_LoanEditDateTime
-import com.nivy.data.db.migration.Migration125to126_Tags
-import com.nivy.data.db.migration.Migration126to127_LoanRecordType
-import com.nivy.data.db.migration.Migration127to128_PaidForDateRecord
-import com.nivy.data.db.migration.Migration128to129_DeleteIsDeleted
-import com.nivy.data.db.migration.Migration129to130_LoanIncludeNote
 import com.nivy.data.db.migration.Migration130to131_DropUsers
 import com.nivy.data.db.migration.Migration131to132_DeleteSoftDeleted
 import com.nivy.data.db.migration.Migration135to136_CreditCards
@@ -88,11 +64,6 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         SimulationEntity::class, SimulationItemEntity::class,
     ],
     autoMigrations = [
-        AutoMigration(
-            from = 121,
-            to = 122,
-            spec = NivyRoomDatabase.DeleteSEMigration::class
-        ),
         // 133: indices on transactions (TransactionEntity).
         AutoMigration(from = 132, to = 133),
         // 134: account type, archived, credit limit and charge day; transaction purchase date.
@@ -154,31 +125,8 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     companion object {
         const val DB_NAME = "ivywallet.db"
 
-        // From version 106, the oldest database a migration can start from: see docs/database.md.
+        // From version 130, the one Nivy's first release had: see docs/database.md.
         fun migrations() = arrayOf(
-            Migration106to107_Wishlist(),
-            Migration107to108_Sync(),
-            Migration108to109_Users(),
-            Migration109to110_PlannedPayments(),
-            Migration110to111_PlannedPaymentRule(),
-            Migration111to112_User_testUser(),
-            Migration112to113_ExchangeRates(),
-            Migration113to114_Multi_Currency(),
-            Migration114to115_Category_Account_Icons(),
-            Migration115to116_Account_Include_In_Balance(),
-            Migration116to117_SalteEdgeIntgration(),
-            Migration117to118_Budgets(),
-            Migration118to119_Loans(),
-            Migration119to120_LoanTransactions(),
-            Migration120to121_DropWishlistItem(),
-            Migration122to123_ExchangeRates(),
-            Migration123to124_LoanIncludeDateTime(),
-            Migration124to125_LoanEditDateTime(),
-            Migration125to126_Tags(),
-            Migration126to127_LoanRecordType(),
-            Migration127to128_PaidForDateRecord(),
-            Migration128to129_DeleteIsDeleted(),
-            Migration129to130_LoanIncludeNote(),
             Migration130to131_DropUsers(),
             Migration131to132_DeleteSoftDeleted(),
             Migration135to136_CreditCards(),
@@ -196,12 +144,6 @@ abstract class NivyRoomDatabase : RoomDatabase() {
                 .build()
         }
     }
-
-    @DeleteColumn(tableName = "accounts", columnName = "seAccountId")
-    @DeleteColumn(tableName = "transactions", columnName = "seTransactionId")
-    @DeleteColumn(tableName = "transactions", columnName = "seAutoCategoryId")
-    @DeleteColumn(tableName = "categories", columnName = "seCategoryName")
-    class DeleteSEMigration : AutoMigrationSpec
 
     @DeleteTable(tableName = "payment_notifications")
     @DeleteTable(tableName = "payment_sources")
