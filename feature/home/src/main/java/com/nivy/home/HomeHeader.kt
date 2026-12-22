@@ -1,7 +1,7 @@
 package com.nivy.home
 
-import com.nivy.wallet.ui.theme.components.TabHeaderTop
-import com.nivy.wallet.ui.theme.components.TabHeaderHeight
+import com.nivy.wallet.ui.theme.components.PageHeaderTop
+import com.nivy.wallet.ui.theme.components.PageHeaderHeight
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloatAsState
@@ -66,7 +66,7 @@ internal fun HomeHeader(
     onSelectPeriod: (TimePeriod) -> Unit,
 ) {
     Column {
-        Spacer(Modifier.height(TabHeaderTop))
+        Spacer(Modifier.height(PageHeaderTop))
 
         HeaderRow(
             period = period,
@@ -97,12 +97,12 @@ private fun HeaderRow(
             .padding(horizontal = 24.dp)
             // As tall as the menu button, which sits at the same top, as the tabs' headers have
             // theirs: the month centers on it.
-            .height(TabHeaderHeight),
+            .height(PageHeaderHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The button's room and a gap after it: a month too wide for the row gives way before it
         // reaches the button.
-        Spacer(Modifier.width(TabHeaderHeight + 12.dp))
+        Spacer(Modifier.width(PageHeaderHeight + 12.dp))
 
         Spacer(Modifier.weight(1f))
 

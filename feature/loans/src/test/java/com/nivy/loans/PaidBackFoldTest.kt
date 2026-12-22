@@ -112,6 +112,7 @@ class PaidBackFoldTest {
                 state = LoanSamples.listState(open = listOf(LoanSamples.CarShown)),
                 paidBackUnfolded = unfolded,
                 setPaidBackUnfolded = {},
+                onBack = {},
                 onOpen = {},
                 onReorder = {},
             )

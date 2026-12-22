@@ -15,7 +15,7 @@ import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.ui.testing.HeaderSide
 import com.nivy.ui.testing.PxPerDp
-import com.nivy.ui.testing.assertMainScreenHeader
+import com.nivy.ui.testing.assertPageHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
@@ -67,7 +67,7 @@ class HomeHeaderLayoutTest {
         }
 
         // then
-        frame!!.assertMainScreenHeader(hasTitle = false, buttonSide = HeaderSide.Start)
+        frame!!.assertPageHeader(hasTitle = false, buttonSide = HeaderSide.Start)
     }
 
     @Test

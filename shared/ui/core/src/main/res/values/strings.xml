@@ -298,6 +298,7 @@
     <string name="budget_page_of">Of %1$s</string>
     <!-- The pie chart: clears the slice picked -->
     <string name="piechart_show_all">Show all</string>
+    <string name="piechart_received">Received</string>
     <!-- The budget editor: what its categories and accounts mean, under their titles -->
     <string name="budget_categories_none">None picked, so all spending counts</string>
     <string name="budget_categories_picked">%1$d picked; none means all spending</string>

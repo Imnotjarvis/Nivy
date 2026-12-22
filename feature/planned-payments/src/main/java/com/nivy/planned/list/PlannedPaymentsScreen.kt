@@ -3,13 +3,10 @@ package com.nivy.planned.list
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
@@ -22,6 +19,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewPlannedPaymentRule
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
@@ -33,7 +31,6 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
-import androidx.compose.material3.MaterialTheme
 
 @Composable
 fun BoxWithConstraintsScope.PlannedPaymentsScreen() {
@@ -51,20 +48,12 @@ internal fun BoxWithConstraintsScope.UI(
     state: PlannedPaymentsScreenState,
     onEvent: (PlannedPaymentsScreenEvent) -> Unit = {}
 ) {
+    val nav = navigation()
     PlannedPaymentsLazyColumn(
         header = {
-            Spacer(Modifier.height(32.dp))
+            PageHeader(title = stringResource(R.string.planned_payments_inline), onBack = { nav.back() })
 
-            Text(
-                modifier = Modifier.padding(start = 24.dp),
-                text = stringResource(R.string.planned_payments_inline),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         },
         currency = state.currency,
         categories = state.categories,
@@ -86,11 +75,7 @@ internal fun BoxWithConstraintsScope.UI(
         listState = rememberScrollPositionListState(key = "plannedPayments")
     )
 
-    val nav = navigation()
     PlannedPaymentsBottomBar(
-        onClose = {
-            nav.back()
-        },
         onAdd = {
             nav.navigateTo(
                 EditPlannedScreen(

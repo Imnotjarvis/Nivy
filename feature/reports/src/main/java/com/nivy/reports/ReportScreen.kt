@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Text
@@ -56,13 +55,11 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.GreenDark
 import com.nivy.design.system.colors.Orange
-import com.nivy.wallet.ui.theme.components.BackButtonType
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.components.NivyToolbar
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.design.system.colors.pureBlur
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -129,7 +126,7 @@ internal fun BoxWithConstraintsScope.UI(
         state = listState
     ) {
         stickyHeader {
-            Toolbar(
+            ReportHeader(
                 // Nothing to export before there are results.
                 showExport = state.hasResults,
                 onExport = {
@@ -140,18 +137,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            Text(
-                modifier = Modifier.padding(
-                    start = 24.dp
-                ),
-                text = stringResource(R.string.reports),
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
-            // What the report covers, right under its title; a tap opens the filter.
+            // What the report covers, right under the header; a tap opens the filter.
             state.filter?.let { filter ->
                 ScopeLine(
                     parts = reportScope(
@@ -483,47 +469,37 @@ private fun ReportEmptyState(
     }
 }
 
+// The page's header, which stays as the report scrolls under it, solid.
 @Composable
-private fun Toolbar(
+private fun ReportHeader(
     showExport: Boolean,
     onExport: () -> Unit,
     onFilter: () -> Unit
 ) {
     val nav = navigation()
-    NivyToolbar(
-        modifier = Modifier.statusBarsPadding(),
-        backButtonType = BackButtonType.CLOSE,
-        onBack = {
-            nav.back()
-        }
+    PageHeader(
+        modifier = Modifier
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .padding(bottom = 8.dp),
+        title = stringResource(R.string.reports),
+        onBack = { nav.back() },
     ) {
-        Spacer(Modifier.weight(1f))
-
-        // Export CSV
         if (showExport) {
-            NivyOutlinedButton(
-                text = stringResource(R.string.export),
-                solidBackground = true,
-                minHeight = 40.dp,
-                padding = 8.dp,
-                iconStart = R.drawable.ic_export_csv
-            ) {
-                onExport()
-            }
-
-            Spacer(Modifier.width(16.dp))
+            CircleButtonFilled(
+                icon = R.drawable.ic_export_csv,
+                contentDescription = stringResource(R.string.export),
+                onClick = onExport,
+            )
         }
 
-        // Filter, 48 dp as the headers' other round buttons
+        // Its icon is drawn on 24 dp, the others' on 32: in more room, as big a circle.
         CircleButtonFilled(
             icon = R.drawable.ic_filter_xs,
             contentDescription = stringResource(R.string.filter),
-            clickAreaPadding = 12.dp
-        ) {
-            onFilter()
-        }
-
-        Spacer(Modifier.width(24.dp))
+            clickAreaPadding = 12.dp,
+            onClick = onFilter,
+        )
     }
 }
 

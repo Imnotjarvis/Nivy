@@ -30,7 +30,7 @@ import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.TabHeader
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import kotlin.math.sign
@@ -83,7 +83,7 @@ internal fun TrendsUi(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        TabHeader(title = stringResource(R.string.trends)) {
+        PageHeader(title = stringResource(R.string.trends)) {
             // Its icon is drawn on 24 dp, the reorder buttons' on 32: in more room, as big a circle.
             CircleButtonFilled(
                 modifier = Modifier.testTag("trends_reports"),

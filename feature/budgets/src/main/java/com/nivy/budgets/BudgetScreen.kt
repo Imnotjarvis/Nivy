@@ -35,7 +35,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,7 +62,7 @@ import kotlinx.collections.immutable.persistentListOf
 import com.nivy.budgets.model.DisplayBudget
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
-import com.nivy.wallet.ui.theme.components.TabHeader
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -130,18 +129,16 @@ internal fun BoxWithConstraintsScope.UI(
             .navigationBarsPadding(),
     ) {
         // The bar under it names the period, a month from another day than the 1st by its days.
-        TabHeader(title = stringResource(R.string.budgets)) {
+        PageHeader(title = stringResource(R.string.budgets)) {
             // The tab's own add, a new budget; the bar's + adds transactions.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircleButtonFilled(
-                    modifier = Modifier.testTag("add_budget"),
-                    icon = R.drawable.ic_plus,
-                    contentDescription = stringResource(R.string.add_budget),
-                    onClick = { onEvent(BudgetScreenEvent.OnNewBudget) },
-                )
-                ReorderButton {
-                    onEvent(BudgetScreenEvent.OnReorderModalVisible(true))
-                }
+            CircleButtonFilled(
+                modifier = Modifier.testTag("add_budget"),
+                icon = R.drawable.ic_plus,
+                contentDescription = stringResource(R.string.add_budget),
+                onClick = { onEvent(BudgetScreenEvent.OnNewBudget) },
+            )
+            ReorderButton {
+                onEvent(BudgetScreenEvent.OnReorderModalVisible(true))
             }
         }
 

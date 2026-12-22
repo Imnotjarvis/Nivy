@@ -1,7 +1,7 @@
 package com.nivy.budgets
 
 import com.nivy.ui.testing.PxPerDp
-import com.nivy.ui.testing.assertMainScreenHeader
+import com.nivy.ui.testing.assertPageHeader
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.time.LocalTimeConverter
@@ -11,8 +11,8 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.ui.theme.components.TabHeaderHeight
-import com.nivy.wallet.ui.theme.components.TabHeaderTop
+import com.nivy.wallet.ui.theme.components.PageHeaderHeight
+import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
@@ -37,7 +37,7 @@ class BudgetHeaderLayoutTest {
         paparazzi.snapshot { BudgetScreenUiTest(isDark = false) }
 
         // then
-        frame!!.assertMainScreenHeader()
+        frame!!.assertPageHeader()
     }
 
     @Test
@@ -71,7 +71,7 @@ class BudgetHeaderLayoutTest {
         // and the bar, 16 dp under it, there's only the page
         label shouldBe "Oct 25 - Nov 24"
         val page = frame!!.getRGB(2, 2)
-        val row = (TabHeaderTop + TabHeaderHeight).value
+        val row = (PageHeaderTop + PageHeaderHeight).value
         val under = (px(row + 1)..px(row + 15)).filter { y ->
             (0 until frame!!.width).any { x -> colorDistance(frame!!.getRGB(x, y), page) > Ink }
         }

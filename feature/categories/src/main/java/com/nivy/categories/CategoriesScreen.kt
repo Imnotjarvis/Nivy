@@ -48,6 +48,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 import com.nivy.design.system.colors.categoryColor
@@ -90,39 +91,19 @@ internal fun BoxWithConstraintsScope.UI(
         state = listState
     ) {
         item {
-            Spacer(Modifier.height(32.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Spacer(Modifier.width(24.dp))
-
-                Text(
-                    text = stringResource(R.string.categories),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-
-                Spacer(Modifier.weight(1f))
-
+            PageHeader(title = stringResource(R.string.categories), onBack = { nav.back() }) {
                 CircleButtonFilled(
                     icon = R.drawable.ic_sort_by_alpha_24,
+                    contentDescription = stringResource(R.string.sort_by),
                     onClick = {
                         onEvent(CategoriesScreenEvent.OnSortOrderModalVisible(visible = true))
                     },
                     clickAreaPadding = 12.dp
                 )
 
-                Spacer(modifier = Modifier.width(16.dp))
-
                 ReorderButton {
                     onEvent(CategoriesScreenEvent.OnReorderModalVisible(true))
                 }
-
-                Spacer(Modifier.width(24.dp))
             }
 
             if (state.showCategorySearchBar) {
@@ -180,9 +161,6 @@ internal fun BoxWithConstraintsScope.UI(
                     CategoryModalData(category = null)
                 )
             )
-        },
-        onClose = {
-            nav.back()
         },
     )
 

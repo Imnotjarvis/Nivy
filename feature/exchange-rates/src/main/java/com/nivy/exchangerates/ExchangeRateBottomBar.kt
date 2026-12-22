@@ -11,15 +11,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.nivy.wallet.NivyPreview
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Blue
-import com.nivy.wallet.ui.theme.components.BackBottomBar
+import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
 
 @Composable
 internal fun BoxWithConstraintsScope.ExchangeRatesBottomBar(
-    onClose: () -> Unit,
     onAddRate: () -> Unit
 ) {
-    BackBottomBar(onBack = onClose) {
+    MainActionBar {
         NivyButton(
             text = stringResource(R.string.add_rate),
             iconStart = R.drawable.ic_plus
@@ -41,8 +40,7 @@ private fun PreviewBottomBar() {
         }
 
         ExchangeRatesBottomBar(
-            onAddRate = {},
-            onClose = {}
+            onAddRate = {}
         )
     }
 }

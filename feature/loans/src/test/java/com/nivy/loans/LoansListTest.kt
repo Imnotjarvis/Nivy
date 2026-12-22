@@ -94,6 +94,7 @@ class LoansListTest {
                     state = state,
                     paidBackUnfolded = false,
                     setPaidBackUnfolded = {},
+                    onBack = {},
                     onOpen = {},
                     onReorder = {},
                 )

@@ -8,18 +8,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.navigationBarInset
@@ -27,8 +24,9 @@ import com.nivy.design.utils.toDensityDp
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.BackBottomBar
+import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
@@ -82,15 +80,7 @@ internal fun BoxWithConstraintsScope.InsightsPage(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        Spacer(Modifier.height(32.dp))
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.insights),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
+        PageHeader(title = stringResource(R.string.insights), onBack = { nav.back() })
         Spacer(Modifier.height(16.dp))
         PeriodSelector(
             period = state.period,
@@ -106,11 +96,11 @@ internal fun BoxWithConstraintsScope.InsightsPage(
         Spacer(Modifier.height(16.dp))
         QuestionField(question = state.question) { onEvent(InsightsEvent.ChangeQuestion(it)) }
         UnderQuestion(state.shows, lent)
-        // The back bar's room.
+        // The main action's room.
         Spacer(Modifier.height(96.dp))
     }
 
-    BackBottomBar(onBack = { nav.back() }, bottomInset = bottomInset) {
+    MainActionBar(bottomInset = bottomInset) {
         NivyButton(
             text = stringResource(
                 if (state.shows is InsightsShows.Failed) R.string.insights_try_again else R.string.insights_get,

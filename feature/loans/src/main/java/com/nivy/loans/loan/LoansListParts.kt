@@ -1,66 +1,35 @@
 package com.nivy.loans.loan
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.appearTween
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.TotalTile
 import com.nivy.wallet.ui.component.TotalsTiles
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
 
-/**
- * The list's top row, as Categories' is: its title at the page text's edge and, when there's more
- * than one loan to put in order, [canReorder], the reorder button at the end.
- */
+/** The page's header: when there's more than one loan to put in order, [canReorder], with the reorder button. */
 @Composable
 internal fun LoansHeader(
     canReorder: Boolean,
+    onBack: () -> Unit,
     onReorder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        // As tall with the button as without it, so what's under it stays put.
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = HeaderHeight),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(24.dp))
-
-        Text(
-            modifier = Modifier.weight(1f),
-            text = stringResource(R.string.loans),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
+    PageHeader(title = stringResource(R.string.loans), modifier = modifier, onBack = onBack) {
         if (canReorder) {
             ReorderButton(onClick = onReorder)
         }
-
-        Spacer(Modifier.width(24.dp))
     }
 }
-
-// The reorder button's height, its 32 dp icon and 8 dp around it: the row's with it.
-private val HeaderHeight = 48.dp
 
 /**
  * What's left of the open loans, in the base currency, as Home's tiles: "You owe" for the loans
