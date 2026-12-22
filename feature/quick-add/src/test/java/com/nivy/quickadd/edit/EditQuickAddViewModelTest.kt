@@ -1,5 +1,6 @@
 package com.nivy.quickadd.edit
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
@@ -24,6 +25,7 @@ import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.testing.runTest
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -82,6 +84,7 @@ class EditQuickAddViewModelTest {
         coEvery { save(any()) } answers { saved += firstArg<QuickAdd>() }
     }
     private val nav = mockk<Navigation>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val viewModel = EditQuickAddViewModel(
         accountRepository = mockk<AccountRepository> {
@@ -102,7 +105,7 @@ class EditQuickAddViewModelTest {
         categoryCreator = mockk(relaxed = true),
         accountCreator = mockk(relaxed = true),
         nav = nav,
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
     )
 
     @Before
@@ -252,6 +255,31 @@ class EditQuickAddViewModelTest {
             nav.back()
         }
         coVerify(exactly = 0) { quickAddRepository.save(any()) }
+    }
+
+    @Test
+    fun `the phone clicks once for a quick add its button saves`() {
+        // given
+        newQuickAdd()
+
+        // when
+        viewModel.runTest(events = listOf(EditQuickAddEvent.OnSave)) {}
+
+        // then
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `one saved as it changes, then deleted, is silent`() {
+        // given
+        viewModel.start(EditQuickAddScreen(quickAddId = coffee.id.value, type = TransactionType.EXPENSE))
+
+        // when
+        viewModel.runTest(events = listOf(EditQuickAddEvent.OnTitleChanged("Espresso"), EditQuickAddEvent.OnDelete)) {}
+
+        // then
+        saved.size shouldBe 1
+        verify { saveHaptics wasNot Called }
     }
 
     private fun account(name: String, type: AccountType) = Account(

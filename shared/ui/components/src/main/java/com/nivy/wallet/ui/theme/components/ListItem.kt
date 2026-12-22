@@ -19,11 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 
@@ -41,16 +41,13 @@ fun ListItem(
     onClick: (selected: Boolean) -> Unit
 ) {
     // Picked, it's filled with the accent and has a tick before its icon; the tick, the icon and the
-    // name are readable on it, as on a button. The others are outlined in the grey of the editors'
-    // offers.
+    // name are readable on it, as on a button. The others are outlined.
     val textColor = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-
-    val rFull = PillShape
 
     Row(
         modifier = modifier
             .clip(PillShape)
-            .then(if (selected) Modifier.background(Nivy, rFull) else Modifier.border(1.dp, Gray, rFull))
+            .then(if (selected) Modifier.background(Nivy, PillShape) else Modifier.border(SoftOutline, PillShape))
             .clickable(
                 onClick = {
                     onClick(selected)

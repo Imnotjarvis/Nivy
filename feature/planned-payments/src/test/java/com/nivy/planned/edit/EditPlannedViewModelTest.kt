@@ -1,5 +1,6 @@
 package com.nivy.planned.edit
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
@@ -36,6 +37,7 @@ import com.nivy.navigation.Navigation
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ui.theme.modal.PlanSchedule
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -100,6 +102,7 @@ class EditPlannedViewModelTest {
     private val generator = mockk<PlannedPaymentsGenerator>(relaxUnitFun = true)
     private val transactionRepository = mockk<TransactionRepository>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val viewModel = EditPlannedViewModel(
         accountRepository = mockk<AccountRepository> {
@@ -123,7 +126,7 @@ class EditPlannedViewModelTest {
         transactionRepository = transactionRepository,
         timeConverter = TestTimeConverter(),
         creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
     )
 
     private val firstOfDecember = LocalDateTime.of(2026, 12, 1, 9, 0)
@@ -452,6 +455,33 @@ class EditPlannedViewModelTest {
             transactionRepository.deletedByRecurringRuleIdAndNoDateTime(gym.id.value)
             nav.back()
         }
+    }
+
+    @Test
+    fun `the phone clicks once for a plan its button saves`() {
+        // given
+        newPlan()
+
+        // when
+        viewModel.runTest(events = listOf(monthly, EditPlannedScreenEvent.OnSave)) {}
+
+        // then
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a plan saved as it changes, then deleted, is silent`() {
+        // given
+        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+
+        // when
+        viewModel.runTest(
+            events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0), EditPlannedScreenEvent.OnDelete)
+        ) {}
+
+        // then
+        saved.size shouldBe 1
+        verify { saveHaptics wasNot Called }
     }
 
     @Test

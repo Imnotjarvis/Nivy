@@ -79,8 +79,12 @@ internal class EditorTags(
     }
 
     private fun create(name: String) {
+        // Spaces alone name no tag: there's nothing to save.
+        if (name.isBlank()) return
         scope.launch {
-            val saved = write { withContext(io) { transactionTags.saveTag(name) }?.let { all = it } }
+            val saved = userWrites.save(R.string.msg_change_not_saved) {
+                withContext(io) { transactionTags.saveTag(name) }?.let { all = it }
+            }
 
             if (saved) afterTagAdd()
         }
@@ -130,7 +134,9 @@ internal class EditorTags(
 
     private fun update(tag: Tag) {
         scope.launch {
-            write { all = withContext(io) { transactionTags.updateTag(tag) } }
+            userWrites.save(R.string.msg_change_not_saved) {
+                all = withContext(io) { transactionTags.updateTag(tag) }
+            }
         }
     }
 

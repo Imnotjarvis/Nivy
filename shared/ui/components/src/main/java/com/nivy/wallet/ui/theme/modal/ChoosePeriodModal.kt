@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -12,17 +11,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,25 +35,24 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.Month.Companion.fromMonthValue
-import com.nivy.wallet.data.model.Month.Companion.monthsList
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
-import com.nivy.wallet.ui.theme.components.IntervalPickerRow
-import com.nivy.wallet.ui.theme.components.NivyDividerLine
+import com.nivy.wallet.ui.theme.components.IntervalPicker
+import com.nivy.wallet.ui.theme.components.MonthPicker
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.YearMonth
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberBodyLarge
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +81,13 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
         mutableStateOf(shown?.period)
     }
 
+    // The year whose months are in sight: the period's as the sheet opens, or this one.
+    val timeProvider = LocalTimeProvider.current
+    val thisYear = timeProvider.localDateNow().year
+    var year by remember(shown) {
+        mutableIntStateOf(shown?.period?.year ?: thisYear)
+    }
+
     val modalScrollState = rememberScrollState()
 
     NivyModal(
@@ -109,35 +110,32 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
         Spacer(Modifier.height(32.dp))
 
         ChooseMonth(
-            selectedMonthYear = period?.month?.let {
-                MonthYear(month = it, year = period?.year ?: LocalTimeProvider.current.localDateNow().year)
-            }
+            year = year,
+            onYear = { year = it },
+            selected = period?.month?.let { YearMonth.of(period?.year ?: thisYear, it.monthValue) },
         ) {
             period = TimePeriod(
-                month = it.month,
+                month = fromMonthValue(it.monthValue),
                 year = it.year
             )
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
-        NivyDividerLine(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-        )
-
-        Spacer(Modifier.height(32.dp))
-
+        // All time is a range too, up to this time tomorrow, but no date of it was picked: it has a chip
+        // of its own and leaves the dates empty. A date picked is up to its day's last moment.
+        val range = period?.fromToRange
+        val end = with(LocalTimeConverter.current) { range?.to?.toLocalTime() }
+        val allTime = range?.from == null && end != null && end != LocalTime.MAX
         FromToRange(
-            timeRange = period?.fromToRange
+            timeRange = range.takeUnless { allTime }
         ) {
             period = TimePeriod(
                 fromToRange = it
             )
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
         LastNPeriod(
             modalScrollState = modalScrollState,
@@ -148,13 +146,18 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
             )
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
-        AllTime(
-            timeRange = period?.fromToRange
+        ChoiceChip(
+            modifier = Modifier.padding(start = 24.dp),
+            text = stringResource(R.string.all_time),
+            chosen = allTime,
         ) {
             period = TimePeriod(
-                fromToRange = it
+                fromToRange = FromToTimeRange(
+                    from = null,
+                    to = timeProvider.utcNow().plusSeconds(TimeUnit.HOURS.toSeconds(24L))
+                )
             )
         }
 
@@ -165,134 +168,28 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
 @Composable
 @Suppress("ParameterNaming")
 private fun ColumnScope.ChooseMonth(
-    selectedMonthYear: MonthYear?,
-    onSelected: (MonthYear) -> Unit,
+    year: Int,
+    onYear: (Int) -> Unit,
+    selected: YearMonth?,
+    onSelected: (YearMonth) -> Unit,
 ) {
     Text(
         modifier = Modifier
             .padding(start = 24.dp),
         text = stringResource(R.string.choose_month),
         style = MaterialTheme.typography.titleLarge.copy(
-            color = if (selectedMonthYear != null) MaterialTheme.colorScheme.onSurface else Gray,
+            color = if (selected != null) MaterialTheme.colorScheme.onSurface else Gray,
             fontWeight = FontWeight.ExtraBold
         )
     )
 
     Spacer(Modifier.height(24.dp))
 
-    val today = LocalTimeProvider.current.localDateNow()
-    val currentYear = today.year
-    val months = remember(currentYear) {
-        monthsList()
-            .map {
-                MonthYear(month = it, year = currentYear - 1)
-            }
-            .plus(
-                monthsList().map { MonthYear(month = it, year = currentYear) }
-            )
-            .plus(
-                monthsList().map { MonthYear(month = it, year = currentYear + 1) }
-            )
-    }
-
-    val state = rememberLazyListState()
-
-    val coroutineScope = rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        if (selectedMonthYear != null) {
-            val selectedMonthIndex = months.indexOf(selectedMonthYear)
-            if (selectedMonthIndex != -1) {
-                coroutineScope.launch {
-                    state.scrollToItem(selectedMonthIndex)
-                }
-            }
-        } else {
-            val currentMonthYear = MonthYear(
-                month = fromMonthValue(today.monthValue),
-                year = currentYear
-            )
-            val currentMonthIndex = months.indexOf(currentMonthYear)
-            if (currentMonthIndex != -1) {
-                coroutineScope.launch {
-                    state.scrollToItem(currentMonthIndex)
-                }
-            }
-        }
-    }
-
-    LazyRow(
-        state = state,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        item {
-            Spacer(Modifier.width(12.dp))
-        }
-
-        items(items = months, key = { "${it.year}-${it.month.monthValue}" }) { monthYear ->
-            MonthButton(
-                selected = monthYear == selectedMonthYear,
-                text = monthYear.forDisplay(currentYear = currentYear)
-            ) {
-                onSelected(monthYear)
-            }
-
-            Spacer(Modifier.width(12.dp))
-        }
-    }
-}
-
-private data class MonthYear(
-    val month: com.nivy.wallet.data.model.Month,
-    val year: Int
-) {
-    @Composable
-    @ReadOnlyComposable
-    fun forDisplay(
-        currentYear: Int
-    ): String = monthButtonText(month = month, year = year, currentYear = currentYear)
-}
-
-/**
- * A month as its pill names it: its name, with its [year] when that isn't [currentYear], as English
- * writes a month of a year, "September 2023".
- */
-@Composable
-@ReadOnlyComposable
-fun monthButtonText(month: com.nivy.wallet.data.model.Month, year: Int, currentYear: Int): String =
-    if (year != currentYear) "${month.displayName()} $year" else month.displayName()
-
-/**
- * A month's pill, as the dialog lists the months to pick from: filled in the app's color when it's
- * [selected]. Other lists of months to pick from have it too.
- */
-@Composable
-fun MonthButton(
-    selected: Boolean,
-    text: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val background = if (selected) Nivy else MaterialTheme.colorScheme.surfaceVariant
-    Text(
-        modifier = modifier
-            .clip(PillShape)
-            .background(
-                color = background,
-                shape = PillShape
-            )
-            .clickable {
-                onClick()
-            }
-            .padding(horizontal = 24.dp)
-            .padding(
-                vertical = 12.dp,
-            ),
-        text = text,
-        style = MaterialTheme.typography.bodyLarge.copy(
-            // Readable on the fill, also where minimal colors turn it into the text color.
-            color = if (selected) readableTint(background, White) else Gray,
-            fontWeight = FontWeight.Bold
-        )
+    MonthPicker(
+        year = year,
+        picked = selected,
+        onYear = onYear,
+        onPick = onSelected,
     )
 }
 
@@ -372,7 +269,7 @@ private fun IntervalFromToDate(
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .clip(PillShape)
-            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .border(SoftOutline, PillShape)
             .clickable {
                 (context as RootScreen).pickDate(
                     minDate = if (border == IntervalBorder.TO) {
@@ -471,21 +368,18 @@ private fun ColumnScope.LastNPeriod(
         }
     }
 
-    Text(
-        modifier = Modifier
-            .padding(start = 24.dp),
-        text = stringResource(R.string.or_in_the_last),
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = if (lastNTimeRange != null) MaterialTheme.colorScheme.onSurface else Gray,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
-
-    Spacer(Modifier.height(16.dp))
-
-    IntervalPickerRow(
+    IntervalPicker(
         intervalN = lastNTimeRange?.periodN ?: 0,
-        intervalType = lastNTimeRange?.periodType ?: IntervalType.WEEK,
+        intervalType = lastNTimeRange?.periodType,
+        label = {
+            Text(
+                text = stringResource(R.string.or_in_the_last),
+                style = MaterialTheme.typography.titleLarge.copy(
+                    color = if (lastNTimeRange != null) MaterialTheme.colorScheme.onSurface else Gray,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            )
+        },
         onSetIntervalN = {
             onSelected(
                 lastNTimeRange?.copy(
@@ -507,46 +401,6 @@ private fun ColumnScope.LastNPeriod(
             )
         }
     )
-}
-
-@Composable
-@Suppress("ParameterNaming")
-private fun ColumnScope.AllTime(
-    timeRange: FromToTimeRange?,
-    onSelected: (FromToTimeRange?) -> Unit,
-) {
-    val timeProvider = LocalTimeProvider.current
-    val active = timeRange != null && timeRange.from == null &&
-            timeRange.to != null && timeRange.to.isAfter(timeProvider.utcNow())
-
-    Text(
-        modifier = Modifier
-            .padding(start = 24.dp),
-        text = stringResource(R.string.or_all_time),
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = if (active) MaterialTheme.colorScheme.onSurface else Gray,
-            fontWeight = FontWeight.ExtraBold
-        )
-    )
-
-    Spacer(Modifier.height(16.dp))
-
-    MonthButton(
-        modifier = Modifier.padding(start = 24.dp),
-        selected = active,
-        text = if (active) stringResource(R.string.unselect_all_time) else stringResource(R.string.select_all_time)
-    ) {
-        onSelected(
-            if (active) {
-                null
-            } else {
-                FromToTimeRange(
-                    from = null,
-                    to = timeProvider.utcNow().plusSeconds(TimeUnit.HOURS.toSeconds(24L))
-                )
-            }
-        )
-    }
 }
 
 @Preview

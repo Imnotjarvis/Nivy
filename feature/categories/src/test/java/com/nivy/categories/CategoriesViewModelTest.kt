@@ -1,6 +1,7 @@
 package com.nivy.categories
 
 import android.database.sqlite.SQLiteFullException
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -56,7 +57,7 @@ class CategoriesViewModelTest {
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, SaveHaptics()),
     )
 
     @Test

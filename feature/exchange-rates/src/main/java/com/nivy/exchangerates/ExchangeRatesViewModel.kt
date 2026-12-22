@@ -136,8 +136,8 @@ class ExchangeRatesViewModel @Inject constructor(
                     manualOverride = true
                 )
             }.onRight {
-                userWrites.run(R.string.msg_rate_not_saved) { exchangeRatesRepo.save(it) }
-            }.onLeft { toaster.show(R.string.msg_rate_not_saved) }
+                userWrites.save(R.string.msg_rate_not_saved) { exchangeRatesRepo.save(it) }
+            }.onLeft { userWrites.refuse(R.string.msg_rate_not_saved) }
         }
     }
     // endregion

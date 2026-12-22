@@ -290,9 +290,8 @@ private fun Buttons(
 }
 
 /**
- * A neutral round button, in the grey of the app's cards, with a glyph in the color of what it
- * adds, named for TalkBack by what it adds. Its 1 dp grey ring is its edge: the fill alone hardly
- * stands apart from the widget.
+ * A neutral round button, in the grey of the app's cards and with no ring around it, with a glyph in
+ * the color of what it adds, named for TalkBack by what it adds.
  */
 @Composable
 private fun RowScope.ActionButton(
@@ -315,32 +314,20 @@ private fun RowScope.ActionButton(
                 .background(
                     ImageProvider(WidgetR.drawable.balance_widget_action),
                     ContentScale.FillBounds,
-                    ColorFilter.tint(colors.provider(WidgetTones::gray)),
+                    ColorFilter.tint(colors.provider(WidgetTones::button)),
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                GlanceModifier
-                    .size(ButtonSize - RingWidth * 2)
-                    .background(
-                        ImageProvider(WidgetR.drawable.balance_widget_action),
-                        ContentScale.FillBounds,
-                        ColorFilter.tint(colors.provider(WidgetTones::button)),
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    provider = ImageProvider(glyph),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(glyphColor),
-                )
-            }
+            Image(
+                provider = ImageProvider(glyph),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(glyphColor),
+            )
         }
     }
 }
 
 private val ButtonSize = 52.dp
-private val RingWidth = 1.dp
 private val GlyphSize = 32.dp
 
 // A figure's line on its own: its 16 sp text's height, about 21 dp, and the glyph's ink whole.

@@ -30,10 +30,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
- * One of the editors' chips, 40 dp tall: filled with [fill], something set, or outlined, an offer.
+ * One of the editors' chips, 40 dp tall: filled with [fill], something set, or outlined, an offer;
+ * [onPanel], where the outline wouldn't show, an offer is filled with the page's color instead.
  * Its [content] is one part, or two with [ChipLine] between them, each a tap of its own.
  */
 @Composable
@@ -41,13 +43,18 @@ fun ChipFrame(
     filled: Boolean,
     modifier: Modifier = Modifier,
     fill: Color = MaterialTheme.colorScheme.surfaceVariant,
+    onPanel: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val pill = modifier
         .height(ChipHeight)
         .clip(PillShape)
     Row(
-        modifier = if (filled) pill.background(fill, PillShape) else pill.border(1.dp, Gray, PillShape),
+        modifier = when {
+            filled -> pill.background(fill, PillShape)
+            onPanel -> pill.background(MaterialTheme.colorScheme.surface, PillShape)
+            else -> pill.border(SoftOutline, PillShape)
+        },
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -123,7 +130,10 @@ fun ChipLine(modifier: Modifier = Modifier) {
     )
 }
 
-/** A chip of one part, a tap of its own: filled once [set], outlined while it's an offer. */
+/**
+ * A chip of one part, a tap of its own: filled once [set], outlined while it's an offer, or [onPanel]
+ * in the page's color.
+ */
 @Composable
 fun EditorChip(
     text: String,
@@ -132,8 +142,9 @@ fun EditorChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconInset: Dp = 0.dp,
+    onPanel: Boolean = false,
 ) {
-    ChipFrame(filled = set, modifier = modifier) {
+    ChipFrame(filled = set, modifier = modifier, onPanel = onPanel) {
         ChipPart(
             modifier = Modifier.clickable(onClick = onClick),
             text = text,

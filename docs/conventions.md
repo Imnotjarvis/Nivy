@@ -229,30 +229,49 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   pill bar's 25 dp margin, the one value chosen off it.
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
-  something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's
-  Edit is. A link in a sentence is underlined, so it doesn't lean on the accent, which minimal
-  colors don't have; an editor's amount, its one figure, has no line under it, and a tap on it
-  opens the amount panel. A control that would do nothing, like search's × with nothing typed,
-  isn't shown.
+  something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's Edit
+  is. A link, on its own or in a sentence, is underlined, in the text's color, so it doesn't lean on
+  the accent, which minimal colors don't have; an editor's amount, its one figure, has no line under
+  it, and a tap on it opens the amount panel. A control that would do nothing, like search's × with
+  nothing typed, isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
   A block close inside another one's corners, 8 dp in like a switch's selected half or
   the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
   concentric. Further in, like a card's chips and buttons, it keeps the whole radius: less a wider
   gap, its corners would come out nearly square. The home screen widgets take the radius too, from
   Android 12 (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
+- **Outlines:** one, `SoftOutline`, 2 dp in the panels' color, around whatever can be tapped and
+  isn't filled: a button, a chip, a choice that isn't chosen, a search bar, the month bar. It's
+  faint on purpose: the words or the icon in it say what it is, and only what's chosen stands out.
+  On a panel or a colored header, where it wouldn't show, a button is filled with the page's color
+  (`surface`) instead, with no outline (`EditorChip` with `onPanel`); the second of two there is
+  outlined in that color, as Budgets' Add a budget is. A stronger line is only for what can't be
+  told without one: a box not ticked, a switch that's off, today in the calendar, a chart's marks,
+  and, in the accent, a field while it's typed in or what it opens is open.
 - **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
-  (`readableOn`); one not chosen is outlined. An option holding a picture keeps the picture on its
-  own colors, beside or under its name on the accent; an icon or a month in a grid takes the accent
-  without a tick, as there's no room for one.
+  (`readableOn`); one not chosen is outlined. A choice of words alone, like a tag or All time, is a
+  `ChoiceChip`. An option holding a picture keeps the picture on its own colors, beside or under its
+  name on the accent; an icon, a month or a unit in a grid takes the accent without a tick, as
+  there's no room for one.
 - **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
-  is made of `ChoiceRow`s. Where every one can be chosen at once, as the report filter's accounts,
-  an outlined "Select all" sits at the end of the list's title, and becomes "Clear all" once every
-  one is chosen.
+  is made of `ChoiceRow`s. A few short ones, like the days, weeks, months and years a payment
+  repeats after, are a grid (`ChoiceGrid`), as many a line as fit whole and fill every line, never
+  one at a time behind arrows. Where every one can be chosen at once, as the report filter's
+  accounts, an outlined "Select all" sits at the end of the list's title, and becomes "Clear all"
+  once every one is chosen.
+- **Months to pick:** a month is picked one way everywhere, with `MonthPicker`: the year, between
+  the arrows that change it, over its twelve months, three a line, the one picked filled. They go by
+  their whole names or, where one doesn't fit, all by their short ones ("Sep"), TalkBack still
+  saying each whole. A month that can't be picked is its name alone, in grey.
+- **Sliders:** one slider everywhere, `NivySlider`: a round thumb on a thin track, in the accent up
+  to the thumb, over what its two ends stand for, in grey. What it's set to is said in words over
+  it, never by where the thumb is alone, and TalkBack reads the same words.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
-  outlines it while it's typed in. Until then its outline is grey, a softer one around Insights'
-  question, at 3:1 still.
+  outlines it while it's typed in. Until then it's filled with grey, or has the soft outline, as a
+  search bar has. Only the box of Insights' question has a grey one, 3:1 or more against the page,
+  as nothing but its hint says it's a field.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
   (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its
   own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a
@@ -262,6 +281,16 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   page's sits alone at its foot, at the end, over the page as it fades out (`MainActionBar`). Where
   it sits at the foot with a back or × button, on a sheet or the transaction editor's bar, the two
   stand apart, with no line drawn through them.
+- **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
+  (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
+  the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a
+  stop, or a row being moved passes another or is let go; a firm click, it's picked up. The softest
+  tick: another day, month or amount along a chart or a wheel, where something is seen to change,
+  not where the finger is put down. The rest is silent: taps, typing, scrolling, switching tabs,
+  closing, deleting, and whatever the app saves by itself. They're the phone's own touch feedback
+  (`LocalHapticFeedback`), which its setting turns off, never its vibrator. A save's comes from
+  `UserWrites.save`, or from `SaveHaptics` where it isn't one write, and the app's activity plays
+  it (`SaveClicks`), as the page that saved may be gone by then.
 - **Fades:** what scrolls under a bar fades into the color it's on: a page's into the page's
   (`background`), a sheet's into the sheet's (`surface`). In dark the two differ, and a page fading
   into the sheets' color has a lighter band there. A list ends clear of its fade, so once there's
@@ -554,8 +583,10 @@ package: the entry point and layout, its sections, its dialogs, and its previews
   be thrown. Where any failure has to end the same way (a result, a message), keep the catch-all
   with the reason beside it, and rethrow `CancellationException` in coroutines.
 - A failure of something the user did (a save, an import, a download) is shown, not only
-  logged. A view model writes what the person asked for through `UserWrites.run(message) { }`:
-  when the database refuses, it shows the message, and the screen stays as it was.
+  logged. A view model writes what the person asked for through `UserWrites.save(message) { }`
+  where a button adds, saves or pays, as the phone clicks for it, and through
+  `UserWrites.run(message) { }` for the rest: when the database refuses, they show the message, and
+  the screen stays as it was. `UserWrites.refuse(message)` says why a save isn't tried.
 
 ## Checks
 
@@ -563,8 +594,9 @@ package: the entry point and layout, its sections, its dialogs, and its previews
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
-  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them, and
-  `PageTapTest` taps a page and its sheets by what they read.
+  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them,
+  `PageTapTest` taps a page and its sheets by what they read, and `FingerTest` moves a finger over
+  a page, for what the phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -23,7 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,9 +33,11 @@ import com.nivy.design.system.colors.asItemColor
 import com.nivy.design.system.colors.headerTintOver
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.tinted
+import com.nivy.design.system.haptics.stopPassed
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
+import com.nivy.wallet.ui.theme.components.NivySlider
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
@@ -56,6 +56,7 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
 ) {
     // The choice shown until it's set.
     var choice by remember(visible) { mutableStateOf(ColorMode.strength) }
+    val haptics = LocalHapticFeedback.current
 
     NivyModal(
         id = ModalId,
@@ -95,21 +96,21 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
             ),
         )
 
-        Slider(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .fillMaxWidth()
-                .testTag("color_strength_slider"),
-            value = choice.ordinal.toFloat(),
-            onValueChange = { choice = ColorStrength.entries[it.roundToInt()] },
-            valueRange = 0f..ColorStrength.entries.lastIndex.toFloat(),
+        NivySlider(
+            modifier = Modifier.padding(horizontal = 24.dp),
+            name = stringResource(R.string.color_strength),
+            state = choice.label(),
+            position = choice.ordinal.toFloat(),
+            range = 0f..ColorStrength.entries.lastIndex.toFloat(),
+            least = ColorStrength.entries.first().label(),
+            most = ColorStrength.entries.last().label(),
+            onPosition = {
+                val stop = ColorStrength.entries[it.roundToInt()]
+                if (stop != choice) haptics.stopPassed()
+                choice = stop
+            },
             // A stop for each strength between the two ends.
             steps = ColorStrength.entries.size - 2,
-            // The unfilled part neutral, not Material's secondary green.
-            colors = SliderDefaults.colors(
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            ),
         )
 
         Spacer(Modifier.height(24.dp))

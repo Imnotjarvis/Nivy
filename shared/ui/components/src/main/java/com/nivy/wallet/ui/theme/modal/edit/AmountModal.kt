@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -503,7 +504,7 @@ private fun circleButtonModifier(
             onClick = onClick
         )
         .background(MaterialTheme.colorScheme.surface, PillShape)
-        .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
+        .border(SoftOutline, PillShape)
         .wrapContentHeight()
 }
 

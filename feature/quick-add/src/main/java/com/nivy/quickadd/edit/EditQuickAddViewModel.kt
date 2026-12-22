@@ -184,10 +184,13 @@ class EditQuickAddViewModel @Inject constructor(
         if (editMode) save(closeScreen = false)
     }
 
+    // The button saves and closes; [changed] saves too, and stays open.
     private fun save(closeScreen: Boolean) {
         val quickAdd = quickAdd() ?: return
         viewModelScope.launch {
-            val saved = userWrites.run(R.string.msg_change_not_saved) { quickAddRepository.save(quickAdd) }
+            val saved = userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
+                quickAddRepository.save(quickAdd)
+            }
             if (saved && closeScreen) nav.back()
         }
     }

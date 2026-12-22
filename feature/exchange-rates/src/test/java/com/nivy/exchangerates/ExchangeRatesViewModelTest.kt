@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteFullException
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.data.model.ExchangeRate
@@ -18,11 +19,13 @@ import com.nivy.exchangerates.data.SavedRate
 import com.nivy.ui.R
 import com.nivy.ui.testing.runTest
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
@@ -32,6 +35,7 @@ import java.util.Locale
 
 class ExchangeRatesViewModelTest {
     private val toaster = mockk<Toaster>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private var downloaded: Either<String, Unit> = Unit.right()
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } answers { downloaded }
@@ -58,7 +62,7 @@ class ExchangeRatesViewModelTest {
         exchangeRatesRepo = exchangeRatesRepo,
         dispatchers = TestDispatchersProvider,
         toaster = toaster,
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, saveHaptics),
     )
 
     @Before
@@ -141,7 +145,7 @@ class ExchangeRatesViewModelTest {
     }
 
     @Test
-    fun `a rate added and a rate changed are saved as entered by hand`() {
+    fun `a rate added and a rate changed are saved as entered by hand, each with a click`() {
         viewModel.runTest(
             events = listOf(
                 RatesEvent.AddRate(RateUi("EUR", "CHF", 0.94)),
@@ -154,6 +158,7 @@ class ExchangeRatesViewModelTest {
             exchangeRatesRepo.save(rate(Eur, "USD", 1.1, byHand = true))
         }
         coVerify(exactly = 0) { toaster.show(R.string.msg_rate_not_saved, any()) }
+        verify(exactly = 2) { saveHaptics.ended(saved = true) }
     }
 
     @Test
@@ -163,6 +168,7 @@ class ExchangeRatesViewModelTest {
         coVerify { toaster.show(R.string.msg_rate_not_saved, any()) }
         coVerify(exactly = 0) { toaster.show(any<String>(), any()) }
         coVerify(exactly = 0) { exchangeRatesRepo.save(any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
     @Test
@@ -172,6 +178,7 @@ class ExchangeRatesViewModelTest {
         viewModel.runTest(events = listOf(RatesEvent.AddRate(RateUi("EUR", "CHF", 0.94)))) {}
 
         coVerify(exactly = 1) { toaster.show(R.string.msg_rate_not_saved, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
     @Test
@@ -184,6 +191,7 @@ class ExchangeRatesViewModelTest {
             exchangeRatesRepo.deleteByBaseCurrencyAndCurrency(baseCurrency = Eur, currency = AssetCode.unsafe("GBP"))
             syncExchangeRates.sync(Eur)
         }
+        verify { saveHaptics wasNot Called }
     }
 
     @Test

@@ -1,53 +1,37 @@
 package com.nivy.wallet.ui.component.tags
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.repository.mapper.TagMapper.Companion.createNewTagId
-import com.nivy.design.system.colors.Blue2Dark
-import com.nivy.design.utils.thenIf
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.wallet.ui.edit.core.EditorChip
-import com.nivy.wallet.ui.theme.components.NivyCircleButton
-import com.nivy.design.system.colors.readableOn
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.WrapContentRow
 import kotlinx.collections.immutable.ImmutableList
 import java.util.UUID
-import com.nivy.design.system.shapes.PillShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 
 @ExperimentalFoundationApi
@@ -233,61 +217,14 @@ private fun ExistingTag(
     onLongClick: () -> Unit,
     onDeselect: () -> Unit,
 ) {
-    val tagColor = Blue2Dark
-    val rFull = PillShape
-
-    Row(
-        modifier = Modifier
-            .clip(PillShape)
-            .border(
-                width = 2.dp,
-                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
-                shape = PillShape
-            )
-            .thenIf(selected) {
-                background(tagColor, rFull)
-            }
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
-            .testTag("choose_category_button"),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(if (selected) 12.dp else 8.dp))
-
-        Text(
-            modifier = Modifier
-                .padding(vertical = 12.dp)
-                .padding(
-                    start = if (selected) 12.dp else 12.dp,
-                    end = if (selected) 20.dp else 24.dp
-                )
-                .weight(1f, fill = false),
-            text = "#${tag.name.value}",
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = if (selected) readableOn(tagColor) else MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        if (selected) {
-            val deselectBtnBackground = readableOn(tagColor)
-            NivyCircleButton(
-                modifier = Modifier.size(32.dp),
-                icon = R.drawable.ic_remove,
-                backgroundColor = deselectBtnBackground,
-                tint = readableOn(deselectBtnBackground),
-                contentDescription = stringResource(R.string.remove),
-            ) {
-                onDeselect()
-            }
-
-            Spacer(Modifier.width(8.dp))
-        }
-    }
+    ChoiceChip(
+        text = "#${tag.name.value}",
+        chosen = selected,
+        // More than one can be chosen.
+        role = Role.Checkbox,
+        onLongClick = onLongClick,
+        onClick = if (selected) onDeselect else onClick,
+    )
 }
 
 @Composable

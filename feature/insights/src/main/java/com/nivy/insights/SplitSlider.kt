@@ -1,14 +1,9 @@
 package com.nivy.insights
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,26 +11,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.haptics.stopPassed
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.domain.usecase.insights.setAsideAt
 import com.nivy.insights.answer.savedAmount
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
-import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.SplitBar
+import com.nivy.wallet.ui.theme.components.NivySlider
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -46,20 +37,24 @@ import kotlin.math.roundToInt
 /**
  * The salary [split] with the share the question asked about, [rate], set aside, and a slider over
  * other shares, starting at the one asked: the second bar, the rows and the sentence under them
- * follow it, all in Nivy's words, amounts in [currency]. Moving it changes only what the panel
- * shows: it never asks the model, and nothing is written or saved. The stop it's on is kept while
- * the page is, through a rotation too, for this split and share.
+ * follow it, all in Nivy's words, amounts in [currency], and the phone ticks at each stop. Moving it
+ * changes only what the panel shows: it never asks the model, and nothing is written or saved. The
+ * stop it's on is kept while the page is, through a rotation too, for this split and share.
  */
 @Composable
 internal fun SplitSliderPanel(split: SavedSplit, rate: Double, currency: String) {
     val stops = remember(split, rate) { shareStops(asked = rate, today = split.now.todayShare) }
     var stop by rememberSaveable(split, rate) { mutableIntStateOf(stops.nearest(rate)) }
+    val haptics = LocalHapticFeedback.current
     SplitSliderPanel(
         split = split,
         stops = stops,
         stop = stop.coerceIn(stops.indices),
         currency = currency,
-        onStop = { stop = it },
+        onStop = {
+            if (it != stop) haptics.stopPassed()
+            stop = it
+        },
     )
 }
 
@@ -102,53 +97,23 @@ internal fun SplitSliderPanel(
     }
 }
 
-// The slider over the [stops], on the [stop]-th: its thumb, and its track up to the thumb, in the
-// accent, the rest of the track the page's color, as a progress bar's is. It's 8 dp in, as the bars
-// are, so its thumb at either end stays within their edges, and it still answers touches across
-// 48 dp. Under it, 0% and the top. A drag stops at a stop, and TalkBack moves a stop at a time,
-// saying the share of the salary rather than how far along its track the slider is.
-@OptIn(ExperimentalMaterial3Api::class)
+// The slider over the [stops], on the [stop]-th, on the panel's color. It's 8 dp in, as the bars are,
+// so its thumb at either end stays within their edges, and it still answers touches across 48 dp. A
+// drag stops at a stop, and TalkBack moves a stop at a time.
 @Composable
 private fun ShareSlider(stops: List<Double>, stop: Int, onStop: (Int) -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val colors = SliderDefaults.colors(
-        thumbColor = Nivy,
-        activeTrackColor = Nivy,
-        inactiveTrackColor = MaterialTheme.colorScheme.surface,
-    )
-    val name = stringResource(R.string.insights_set_aside_slider)
-    val state = stringResource(R.string.insights_set_aside_slider_state, ratePercent(stops[stop]))
-    Slider(
-        modifier = Modifier
-            .padding(horizontal = 8.dp)
-            .semantics {
-                contentDescription = name
-                stateDescription = state
-            },
-        value = stop.toFloat(),
-        onValueChange = { onStop(it.roundToInt()) },
-        valueRange = 0f..stops.lastIndex.toFloat(),
+    NivySlider(
+        modifier = Modifier.padding(horizontal = 8.dp),
+        name = stringResource(R.string.insights_set_aside_slider),
+        state = stringResource(R.string.insights_set_aside_slider_state, ratePercent(stops[stop])),
+        position = stop.toFloat(),
+        range = 0f..stops.lastIndex.toFloat(),
+        least = ratePercent(stops.first()),
+        most = ratePercent(stops.last()),
+        onPosition = { onStop(it.roundToInt()) },
         // A stop for each share between the two ends.
         steps = stops.size - 2,
-        colors = colors,
-        interactionSource = interactionSource,
-        thumb = { SliderDefaults.Thumb(interactionSource = interactionSource, colors = colors, thumbSize = ThumbSize) },
-        track = { sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                modifier = Modifier.height(TrackHeight),
-                colors = colors,
-                drawStopIndicator = null,
-                drawTick = { _, _ -> },
-                thumbTrackGapSize = 0.dp,
-            )
-        },
-    )
-    val style = MaterialTheme.typography.labelSmall.copy(color = Gray)
-    EndsLine(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        start = { Text(text = ratePercent(stops.first()), style = style) },
-        end = { Text(text = ratePercent(stops.last()), style = style) },
+        track = MaterialTheme.colorScheme.surface,
     )
 }
 
@@ -232,7 +197,3 @@ private const val Whole = 10_000
 private const val Step = 500
 private const val LeastTop = 5_000
 private const val TopStep = 1_000
-
-// The slider's thumb, round, and its track.
-private val ThumbSize = DpSize(20.dp, 20.dp)
-private val TrackHeight = 4.dp

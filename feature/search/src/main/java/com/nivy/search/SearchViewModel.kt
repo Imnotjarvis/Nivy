@@ -101,15 +101,23 @@ class SearchViewModel @Inject constructor(
             is SearchEvent.Search -> search(event.query)
             is SearchEvent.SetUpcomingExpanded -> upcomingExpanded.value = event.expanded
             is SearchEvent.SetOverdueExpanded -> overdueExpanded.value = event.expanded
-            is SearchEvent.PayOrGet -> write { dueTransactionsUseCase.pay(event.transaction) }
-            is SearchEvent.Skip -> write { dueTransactionsUseCase.skip(event.transactions) }
+            is SearchEvent.PayOrGet -> payOrGet(event.transaction)
+            is SearchEvent.Skip -> skip(event.transactions)
         }
     }
 
-    // A change to what was found, as the account's page makes it; then the search runs again.
-    private fun write(change: suspend () -> Unit) {
+    // Changes to what was found, as the account's page makes them; then the search runs again.
+    private fun payOrGet(transaction: Transaction) {
         viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { change() }) search(searchQuery.value)
+            val paid = userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }
+            if (paid) search(searchQuery.value)
+        }
+    }
+
+    private fun skip(transactions: List<Transaction>) {
+        viewModelScope.launch {
+            val skipped = userWrites.run(R.string.msg_change_not_saved) { dueTransactionsUseCase.skip(transactions) }
+            if (skipped) search(searchQuery.value)
         }
     }
 

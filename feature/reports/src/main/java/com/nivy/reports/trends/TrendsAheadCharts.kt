@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.haptics.pointPassed
 import com.nivy.wallet.domain.pure.forecast.AmountLine
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Curve
@@ -155,7 +157,8 @@ private fun DrawScope.targetWall(layout: RidgeLayout, target: Double, label: Tex
  * The [month] picked, face on across the panel: where its runs end along its own line, cut in the
  * panel's color at the [band]'s low, middle and high, their amounts over it, and the [target] across,
  * its amount, [targetLabel], on top. A tap goes back, to [onBack]; a drag sideways moves the target,
- * snapped by [snap], to [onTarget], and doesn't move the page behind.
+ * snapped by [snap], to [onTarget], with a tick as it passes the low, middle or high, and doesn't move
+ * the page behind.
  */
 @Composable
 internal fun FaceChart(
@@ -179,17 +182,26 @@ internal fun FaceChart(
     val targetText = measurer.measure(targetLabel, targetStyle)
     val curve = month.alone
     val back by rememberUpdatedState(onBack)
-    val move: (Float, Int) -> Unit = { x, width -> onTarget(snap(curve.line.amountAt(x, width))) }
+    val haptics = LocalHapticFeedback.current
+    // Tells how many of the marks the target is then at or past.
+    val move: (Float, Int) -> Int = { x, width ->
+        val amount = snap(curve.line.amountAt(x, width))
+        onTarget(amount)
+        marks.count { (mark, _) -> mark <= amount }
+    }
     val drag by rememberUpdatedState(move)
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(AheadChartHeight)
             .pointerInput(Unit) { detectTapGestures { back() } }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(onDragStart = { drag(it.x, size.width) }) { change, _ ->
+            .pointerInput(haptics) {
+                var past = 0
+                detectHorizontalDragGestures(onDragStart = { past = drag(it.x, size.width) }) { change, _ ->
                     change.consume()
-                    drag(change.position.x, size.width)
+                    val moved = drag(change.position.x, size.width)
+                    if (moved != past) haptics.pointPassed()
+                    past = moved
                 }
             }
     ) {

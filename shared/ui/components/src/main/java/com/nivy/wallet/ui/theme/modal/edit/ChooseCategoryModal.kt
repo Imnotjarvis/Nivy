@@ -37,7 +37,6 @@ import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Orange
 import com.nivy.design.system.colors.Red
@@ -46,6 +45,7 @@ import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.design.utils.thenIf
@@ -211,7 +211,7 @@ private fun SectionLabel(text: String) {
  * A category's row: its icon on a light tint of its color, and its name, with what's [typed] in it
  * marked. The one chosen is filled with the accent, with a tick before its icon and a button to
  * remove it, the tick, the icon, the name and the button readable on it, as the account chips have
- * it; the others are outlined in grey. The one Enter takes is shaded and ticked. Every row keeps the
+ * it; the others are outlined. The one Enter takes is shaded and ticked. Every row keeps the
  * tick's room, as the settings' choices do, so the icons and names line up; rows are 8 dp apart.
  */
 @ExperimentalFoundationApi
@@ -231,7 +231,7 @@ private fun CategoryRow(
     val frame = when {
         selected -> Modifier.background(Nivy, PillShape)
         takenByEnter -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
-        else -> Modifier.border(1.dp, Gray, PillShape)
+        else -> Modifier.border(SoftOutline, PillShape)
     }
 
     Row(

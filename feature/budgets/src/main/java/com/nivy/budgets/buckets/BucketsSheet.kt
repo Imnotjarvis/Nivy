@@ -47,6 +47,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -390,7 +391,7 @@ private fun EditRow(
     }
 }
 
-// An amount at a line's end. With [onClick], a field: a pill to tap, outlined in grey, or in the
+// An amount at a line's end. With [onClick], a field: a pill to tap, outlined softly, or in the
 // accent while what it opens is [open], found by [tag]; without, the same amount, worked out, ending
 // where a field's does, and with no pill to leave room for at its start, so the name beside it has
 // that room.
@@ -425,7 +426,7 @@ private fun ShareField(share: String, tag: String?, onClick: () -> Unit) {
         modifier = Modifier
             .thenIf(tag != null) { testTag(tag.orEmpty()) }
             .clip(PillShape)
-            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .border(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         text = share,

@@ -8,6 +8,7 @@ import arrow.core.None
 import arrow.core.Some
 import arrow.core.left
 import arrow.core.right
+import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
@@ -120,6 +121,8 @@ class SettingsViewModelTest {
         coEvery { saveKey(any()) } returns true
     }
 
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
+
     private lateinit var viewModel: SettingsViewModel
 
     @Before
@@ -140,7 +143,8 @@ class SettingsViewModelTest {
             timeProvider = mockk(relaxed = true),
             toaster = toaster,
             dateFormatState = mockk(relaxed = true),
-            userWrites = UserWrites(toaster),
+            userWrites = UserWrites(toaster, saveHaptics),
+            saveHaptics = saveHaptics,
             features = features,
             insightsSettings = insightsSettings,
             context = context,
@@ -180,6 +184,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `the phone clicks once the currency is saved, without waiting for its rates`() {
+        // given
+        coEvery { budgetRepository.findAll() } returns emptyList()
+
+        // when
+        viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
+
+        // then
+        coVerify(timeout = Timeout) { syncExchangeRates.sync(Usd) }
+        coVerifyOrder {
+            appPreferences.setBaseCurrency("USD")
+            saveHaptics.ended(saved = true)
+            syncExchangeRates.sync(Usd)
+        }
+    }
+
+    @Test
     fun `budgets the database refuses keep the base currency, and the failure shows`() {
         coEvery { budgetRepository.findAll() } returns listOf(budget(100.0))
         coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } answers {
@@ -190,6 +211,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.SetCurrency("USD"))
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved, any()) }
+        verify(timeout = Timeout, exactly = 1) { saveHaptics.ended(saved = false) }
         coVerify(exactly = 0) { appPreferences.setBaseCurrency(any()) }
         coVerify(exactly = 0) { syncExchangeRates.sync(any()) }
     }
@@ -401,6 +423,7 @@ class SettingsViewModelTest {
         // then
         coVerify { insightsSettings.saveKey("sk-or-test") }
         coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
     @Test
@@ -422,6 +445,7 @@ class SettingsViewModelTest {
 
         // then
         coVerify { toaster.show(R.string.insights_key_not_kept, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
     @Test
@@ -440,6 +464,7 @@ class SettingsViewModelTest {
 
         // then
         coVerify { insightsSettings.setModel("acme/other-model") }
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
     private fun budget(amount: Double) = Budget(

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -79,12 +80,13 @@ internal fun NetWorthChart(
     val texts = bubble.map { (text, kind) -> measurer.measure(text, styles.getValue(kind)) }
     val count = values.size + (outlook?.size ?: 0)
     val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(NetWorthHeight)
             .testTag("trends_net_worth_chart")
-            .selects(count, select, last = values.lastIndex)
+            .selects(count, select, haptics, last = values.lastIndex)
     ) {
         if (values.isEmpty()) return@Canvas
         val bubbleHeight = texts.sumOf { it.size.height } + 2 * BubblePaddingY.toPx()

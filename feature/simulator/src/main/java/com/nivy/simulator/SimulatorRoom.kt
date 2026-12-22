@@ -2,7 +2,7 @@ package com.nivy.simulator
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -163,10 +164,14 @@ internal fun RoomChart(
     val limitLabel = stringResource(R.string.simulator_room_one_in_ten)
     val current by rememberUpdatedState(scale)
     val currentOnHold by rememberUpdatedState(onHold)
+    val haptics = LocalHapticFeedback.current
     val holds = if (onHold == null) {
         Modifier
     } else {
-        Modifier.holdPoints(scale.stops + 1, 0..scale.stops) { index -> currentOnHold?.invoke(index?.let(current::at)) }
+        // A tick at each amount written under the line, as its stops are too close to tell apart.
+        Modifier.holdPoints(scale.stops + 1, 0..scale.stops, haptics, mark = { current.labelsUpTo(it) }) { index ->
+            currentOnHold?.invoke(index?.let(current::at))
+        }
     }
     Canvas(
         modifier = Modifier
@@ -237,7 +242,7 @@ private fun FloorRow(floor: Double, currency: String, onFloor: () -> Unit) {
                 modifier = Modifier
                     .testTag("simulator_room_floor")
                     .clip(PillShape)
-                    .border(2.dp, Gray, PillShape)
+                    .background(MaterialTheme.colorScheme.surface, PillShape)
                     .clickable(role = Role.Button, onClick = onFloor)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 text = amountAndCode(floor, currency),
@@ -328,6 +333,9 @@ internal data class RoomScale(val from: Double, val step: Double, val stops: Int
 
     /** The value at the stop [index]. */
     fun at(index: Int): Double = from + index * step
+
+    /** How many multiples of [labelStep] the stop [index] is at or past. */
+    fun labelsUpTo(index: Int): Int = (at(index) / labelStep + Tiny).toInt()
 
     /** The labels' places across the chart, from 0 to 1, and their amounts. */
     fun labels(): List<Pair<Float, Double>> {

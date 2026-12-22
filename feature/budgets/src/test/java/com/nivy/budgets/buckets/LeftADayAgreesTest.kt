@@ -1,5 +1,6 @@
 package com.nivy.budgets.buckets
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
@@ -148,7 +149,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
             exchangeUseCase = mockk<ExchangeUseCase>(),
             timeProvider = today,
             timeConverter = TestTimeConverter(),
-            userWrites = UserWrites(mockk(relaxed = true)),
+            userWrites = UserWrites(mockk(relaxed = true), SaveHaptics()),
             monthSplitUseCase = split(today),
             budgetRangeUseCase = BudgetRangeUseCase(
                 transactionRepository = transactionRepository,

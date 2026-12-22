@@ -79,7 +79,6 @@ internal fun Header(
         modifier = Modifier.background(itemColor)
     ) {
         ItemStatisticToolbar(
-            contrastColor = contrastColor,
             onEdit = onEditLoan,
             onDelete = onDeleteLoan
         )

@@ -19,12 +19,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyBasicTextField
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,7 +51,7 @@ fun SearchInput(
             .padding(horizontal = 16.dp)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Gray, PillShape),
+            .border(SoftOutline, PillShape),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {

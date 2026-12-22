@@ -52,6 +52,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -134,7 +135,7 @@ private fun SearchInput(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(PillShape)
-            .border(2.dp, MaterialTheme.colorScheme.inverseSurface, PillShape)
+            .border(SoftOutline, PillShape)
             .clickable {
                 inputFocus.requestFocus()
             },

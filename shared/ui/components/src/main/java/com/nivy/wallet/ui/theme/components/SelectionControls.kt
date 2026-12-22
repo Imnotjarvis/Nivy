@@ -48,6 +48,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.ui.R
 import kotlin.math.ceil
@@ -232,7 +233,7 @@ fun ChoiceRow(
             .padding(horizontal = 24.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(shape)
-            .then(if (chosen) Modifier.background(Nivy, shape) else Modifier.border(1.dp, Gray, shape))
+            .then(if (chosen) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
             .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
             .padding(start = 4.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

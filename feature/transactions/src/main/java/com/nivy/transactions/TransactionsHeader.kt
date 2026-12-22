@@ -89,7 +89,6 @@ internal fun Header(
             !screen.unspecifiedCategory && screen.transactions.none { it is Transfer }
 
         ItemStatisticToolbar(
-            contrastColor = contrastColor,
             onEdit = onEdit,
             onDelete = onDelete,
             showEditButton = editable,
