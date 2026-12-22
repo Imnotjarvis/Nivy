@@ -60,6 +60,7 @@ class Node:
         self.package, self.id = get("package") or "", get("resource-id") or ""
         self.password = get("password") == "true"
         self.enabled = get("enabled") == "true"
+        self.checkable, self.checked = get("checkable") == "true", get("checked") == "true"
         self.kind = (get("class") or "").rsplit(".", 1)[-1]
         self.box = [int(n) for n in re.findall(r"-?\d+", get("bounds") or "[0,0][0,0]")]
 
@@ -481,16 +482,33 @@ def open_privacy_settings():
     return scroll_to("Lock app")
 
 
+def lock_switch():
+    """The "Lock app" row, once it's in the middle of the page and no longer moves."""
+    width, height = width_and_height()
+    last = None
+    for _ in range(12):
+        nodes = look()
+        label = find("Lock app", nodes)
+        if label and label.center[1] > height * 0.65:
+            sh(f"input swipe {width // 2} {height * 6 // 10} {width // 2} {height * 4 // 10} 1500")
+        elif label and last == label.box:
+            row = next((n for n in nodes if n.checkable and n.box[1] <= label.center[1] <= n.box[3]), None)
+            log("   Lock app:", label.box, "its switch:", row and (row.kind, row.box, row.checked))
+            return label, row
+        last = label and label.box
+        time.sleep(1)
+    raise RuntimeError("Lock app doesn't come to rest")
+
+
 def turn_on_the_lock():
     open_privacy_settings()
-    # A tap on a page that still scrolls only stops it.
     for _ in range(4):
-        time.sleep(1)
-        tap(scroll_to("Lock app"))
-        time.sleep(1.5)
-        if find("Lock after leaving", look()):
+        label, row = lock_switch()
+        if row and row.checked:
             break
-        log("Lock app didn't switch on; again")
+        tap(label)
+        time.sleep(2)
+        shot("tapped Lock app")
     tap(scroll_to("Lock after leaving"))
     time.sleep(1.5)
     tap_on("Immediately")

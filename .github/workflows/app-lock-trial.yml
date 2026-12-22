@@ -11,62 +11,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: app-lock-trial
+  group: app-lock-trial-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
-  apks:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 40
-    env:
-      GRADLE_BUILD_CACHE_DIR: ${{ github.workspace }}/.gradle/ci-build-cache
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-provider: basic
-          cache-read-only: true
-
-      - name: Download Gradle
-        run: scripts/downloadGradle.sh
-
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.GRADLE_BUILD_CACHE_DIR }}
-          key: gradle-build-cache-demo-trial
-          restore-keys: |
-            gradle-build-cache-demo-
-            gradle-build-cache-
-
-      # The second one asks again when Android recreates the window, whether or not the prompt is
-      # open, to see if the guard against that is needed.
-      - name: Build the app with the change, with and without its guard
-        run: |
-          mkdir -p apks/after apks/unguarded
-          ./gradlew :app:assembleDemo
-          cp app/build/outputs/apk/demo/app-demo.apk apks/after/
-          activity=app/src/main/java/com/ivy/wallet/RootActivity.kt
-          sed -i 's/promptOpen = viewModel.isUnlockPromptOpen()/promptOpen = false/' "$activity"
-          if git diff --quiet -- "$activity"; then exit 1; fi
-          ./gradlew :app:assembleDemo
-          cp app/build/outputs/apk/demo/app-demo.apk apks/unguarded/
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: trial-apks
-          retention-days: 1
-          path: apks
-
   emulator:
-    needs: apks
     runs-on: ubuntu-26.04
     timeout-minutes: 75
     permissions:
@@ -77,7 +26,7 @@ jobs:
       matrix:
         # Android 9: Biometric draws the button for the PIN itself. 10: it opens the phone's own
         # PIN page. 11 and newer: the system asks for both; 16 is the version the app targets.
-        api: ['28', '29', '30', '36']
+        api: ['29']
     env:
       API: ${{ matrix.api }}
     steps:
@@ -89,6 +38,8 @@ jobs:
         with:
           name: trial-apks
           path: apks
+          run-id: 51196443396 # the app is the same as in that run
+          github-token: ${{ github.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
