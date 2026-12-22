@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
@@ -27,8 +25,7 @@ import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import kotlinx.collections.immutable.ImmutableSet
 
-// Settings' sections, top to bottom, each a title and a panel of rows. A row's icon is drawn at
-// its own size, so it looks as big as the others' (SettingsRowIcon).
+// Settings' sections, top to bottom, each a title and a panel of rows.
 
 /** The base currency and its rates, how months and dates go, and how transfers count. */
 @Composable
@@ -47,39 +44,34 @@ internal fun MoneyAndDatesSection(
         SettingsSectionTitle(stringResource(R.string.money_and_dates))
         SettingRow(
             icon = R.drawable.ic_currency,
-            iconSize = 46.dp,
             name = stringResource(R.string.currency),
             value = currencyCode,
             piece = First,
             onClick = onChooseCurrency,
         )
         SettingRow(
-            icon = R.drawable.ic_vue_money_transfer,
-            iconSize = 24.dp,
+            icon = R.drawable.ic_exchange_rates,
             name = stringResource(R.string.exchange_rates),
             piece = PanelPiece.Middle,
         ) {
             nav.navigateTo(ExchangeRatesScreen)
         }
         SettingRow(
-            icon = R.drawable.ic_custom_calendar_m,
-            iconSize = 41.dp,
+            icon = R.drawable.ic_calendar,
             name = stringResource(R.string.month_starts_on),
             value = stringResource(R.string.day_of_month, startDateOfMonth.toString()),
             piece = PanelPiece.Middle,
             onClick = onChooseStartDay,
         )
         SettingRow(
-            icon = R.drawable.ic_vue_main_calendar,
-            iconSize = 26.dp,
+            icon = R.drawable.ic_calendar_days,
             name = stringResource(R.string.date_format),
             value = dateFormat.example(),
             piece = PanelPiece.Middle,
             onClick = onChooseDateFormat,
         )
         SettingSwitchRow(
-            icon = R.drawable.ic_custom_transfer_m,
-            iconSize = 48.dp,
+            icon = R.drawable.ic_transfer,
             name = stringResource(R.string.count_transfers),
             description = stringResource(R.string.count_transfers_description),
             on = countTransfers,
@@ -105,28 +97,20 @@ internal fun AppearanceSection(
         SettingsSectionTitle(stringResource(R.string.appearance))
         SettingRow(
             icon = theme.icon,
-            // The sun's rays reach their box's edges; the moon leaves more of it empty.
-            iconSize = when (theme) {
-                Theme.LIGHT, Theme.AUTO -> 27.dp
-                Theme.DARK, Theme.AMOLED_DARK -> 31.dp
-            },
             name = stringResource(R.string.theme),
             value = theme.label(),
             piece = First,
             onClick = onChooseTheme,
         )
         SettingRow(
-            icon = R.drawable.ic_custom_palette_m,
-            // Drawn on a 48 dp grid, with its margins.
-            iconSize = 42.dp,
+            icon = R.drawable.ic_palette,
             name = stringResource(R.string.colors),
             value = if (ColorMode.minimal) stringResource(R.string.colors_minimal) else ColorMode.palette.label(),
             piece = PanelPiece.Middle,
             onClick = onChooseColors,
         )
         SettingRow(
-            icon = R.drawable.ic_vue_weather_drop,
-            iconSize = 30.dp,
+            icon = R.drawable.ic_blend,
             name = stringResource(R.string.color_strength),
             description = stringResource(R.string.color_strength_description),
             value = ColorMode.strength.label(),
@@ -134,16 +118,14 @@ internal fun AppearanceSection(
             onClick = onChooseColorStrength,
         )
         SettingRow(
-            icon = R.drawable.ic_vue_design_bezier,
-            iconSize = 26.dp,
+            icon = R.drawable.ic_corner_radius,
             name = stringResource(R.string.corner_radius),
             value = cornerRadiusValue(AppCornerRadius.setting),
             piece = PanelPiece.Middle,
             onClick = onChooseCornerRadius,
         )
         SettingRow(
-            icon = R.drawable.ic_vue_media_screenmirroring,
-            iconSize = 24.dp,
+            icon = R.drawable.ic_bottom_bar,
             name = stringResource(R.string.bottom_bar),
             value = AppBottomBar.style.label(),
             piece = PanelPiece.Middle,
@@ -203,9 +185,7 @@ internal fun PrivacySection(
     Column {
         SettingsSectionTitle(stringResource(R.string.privacy))
         SettingSwitchRow(
-            icon = R.drawable.ic_custom_fingerprint_m,
-            // Narrow: drawn bigger, it looks as big.
-            iconSize = 54.dp,
+            icon = R.drawable.ic_fingerprint,
             name = stringResource(R.string.lock_app),
             description = stringResource(R.string.lock_app_description),
             on = lockApp,
@@ -215,8 +195,7 @@ internal fun PrivacySection(
         key(if (loaded) null else lockApp) {
             AnimatedVisibility(visible = lockApp, enter = openInPlace(), exit = closeInPlace()) {
                 SettingRow(
-                    icon = R.drawable.ic_vue_main_timer,
-                    iconSize = 28.dp,
+                    icon = R.drawable.ic_hourglass,
                     name = stringResource(R.string.lock_after_leaving),
                     value = lockDelay.label(),
                     piece = PanelPiece.Middle,
@@ -225,8 +204,7 @@ internal fun PrivacySection(
             }
         }
         SettingSwitchRow(
-            icon = R.drawable.ic_hide_m,
-            iconSize = 48.dp,
+            icon = R.drawable.ic_hide,
             name = stringResource(R.string.hide_balance),
             description = stringResource(R.string.hide_balance_description),
             on = hideCurrentBalance,
@@ -234,8 +212,7 @@ internal fun PrivacySection(
             onChange = onSetHideCurrentBalance,
         )
         SettingSwitchRow(
-            icon = R.drawable.ic_hide_m,
-            iconSize = 48.dp,
+            icon = R.drawable.ic_hide,
             name = stringResource(R.string.hide_income),
             description = stringResource(R.string.hide_income_description),
             on = hideIncome,
@@ -259,8 +236,7 @@ internal fun InsightsSection(
     Column {
         SettingsSectionTitle(stringResource(R.string.insights))
         SettingRow(
-            icon = R.drawable.ic_vue_security_key,
-            iconSize = 28.dp,
+            icon = R.drawable.ic_key,
             name = stringResource(R.string.insights_openrouter_key),
             description = stringResource(R.string.insights_key_description),
             value = stringResource(if (keyAdded) R.string.insights_key_added else R.string.insights_key_not_added),
@@ -268,8 +244,7 @@ internal fun InsightsSection(
             onClick = onChooseKey,
         )
         SettingRow(
-            icon = R.drawable.home_more_menu_reports,
-            iconSize = 28.dp,
+            icon = R.drawable.ic_bot,
             name = stringResource(R.string.insights_model),
             value = InsightsSettings.shortName(model),
             piece = Last,
@@ -288,8 +263,7 @@ internal fun NotificationsSection(
     Column {
         SettingsSectionTitle(stringResource(R.string.notifications))
         SettingSwitchRow(
-            icon = R.drawable.ic_vue_main_notification,
-            iconSize = 30.dp,
+            icon = R.drawable.ic_bell,
             name = stringResource(R.string.daily_reminder),
             description = stringResource(R.string.daily_reminder_description, time),
             on = showNotifications,
@@ -313,23 +287,20 @@ internal fun YourDataSection(
     Column {
         SettingsSectionTitle(stringResource(R.string.your_data))
         SettingRow(
-            icon = R.drawable.ic_vue_pc_printer,
-            iconSize = 27.dp,
+            icon = R.drawable.ic_printer,
             name = stringResource(R.string.export_to_csv),
             description = stringResource(R.string.export_to_csv_description),
             piece = First,
             onClick = onExportToCsv,
         )
         SettingRow(
-            icon = R.drawable.ic_vue_security_shield,
-            iconSize = 28.dp,
+            icon = R.drawable.ic_shield,
             name = stringResource(R.string.backup_data),
             piece = PanelPiece.Middle,
             onClick = onBackupData,
         )
         SettingRow(
             icon = R.drawable.ic_export_csv,
-            iconSize = 41.dp,
             name = stringResource(R.string.import_data),
             piece = PanelPiece.Middle,
         ) {
@@ -337,7 +308,6 @@ internal fun YourDataSection(
         }
         SettingRow(
             icon = R.drawable.ic_delete,
-            iconSize = 48.dp,
             name = stringResource(R.string.delete_all_data),
             piece = Last,
             onClick = onDeleteAllData,
@@ -355,7 +325,6 @@ private fun FeatureRow(
 ) {
     SettingSwitchRow(
         icon = feature.icon,
-        iconSize = feature.iconSize,
         name = stringResource(feature.title),
         description = stringResource(feature.description),
         on = on,
@@ -389,27 +358,13 @@ private val SettingFeature.icon: Int
     get() = when (this) {
         SettingFeature.CompactAccounts -> R.drawable.ic_accounts
         SettingFeature.CompactCategories -> R.drawable.home_more_menu_categories
-        SettingFeature.CompactTransactions -> R.drawable.ic_vue_type_textalign_justifycenter
-        SettingFeature.AccountColors -> R.drawable.ic_vue_design_roller
-        SettingFeature.TotalAboveAccounts -> R.drawable.ic_vue_money_coins
+        SettingFeature.CompactTransactions -> R.drawable.ic_text_lines
+        SettingFeature.AccountColors -> R.drawable.ic_paint_roller
+        SettingFeature.TotalAboveAccounts -> R.drawable.ic_coins
         SettingFeature.LeftADayOnHome -> R.drawable.ic_home
-        SettingFeature.CategorySearch -> R.drawable.ic_search
-        SettingFeature.PhoneKeypad -> R.drawable.ic_vue_pc_phone
-        SettingFeature.TitleSuggestions -> R.drawable.ic_vue_design_magicpen
-    }
-
-// The tabs' wallet and house and the search glass are small in their boxes, so they're drawn biggest.
-private val SettingFeature.iconSize: Dp
-    get() = when (this) {
-        SettingFeature.CompactAccounts -> 45.dp
-        SettingFeature.CompactCategories -> 24.dp
-        SettingFeature.CompactTransactions -> 28.dp
-        SettingFeature.AccountColors -> 30.dp
-        SettingFeature.TotalAboveAccounts -> 30.dp
-        SettingFeature.LeftADayOnHome -> 44.dp
-        SettingFeature.CategorySearch -> 48.dp
-        SettingFeature.PhoneKeypad -> 31.dp
-        SettingFeature.TitleSuggestions -> 28.dp
+        SettingFeature.CategorySearch -> R.drawable.ic_search_list
+        SettingFeature.PhoneKeypad -> R.drawable.ic_phone
+        SettingFeature.TitleSuggestions -> R.drawable.ic_magic_wand
     }
 
 @get:StringRes

@@ -104,7 +104,7 @@ fun LazyListScope.transactions(
         item(key = "empty_state") {
             Animated(animated, itemModifier) {
                 EmptyState(
-                    icon = R.drawable.ic_notransactions,
+                    icon = R.drawable.ic_notransactions_l,
                     title = emptyStateTitle,
                     text = emptyStateText
                 )

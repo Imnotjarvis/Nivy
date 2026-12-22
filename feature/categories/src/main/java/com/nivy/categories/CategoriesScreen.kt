@@ -93,12 +93,11 @@ internal fun BoxWithConstraintsScope.UI(
         item {
             PageHeader(title = stringResource(R.string.categories), onBack = { nav.back() }) {
                 CircleButtonFilled(
-                    icon = R.drawable.ic_sort_by_alpha_24,
+                    icon = R.drawable.ic_sort_by_alpha,
                     contentDescription = stringResource(R.string.sort_by),
                     onClick = {
                         onEvent(CategoriesScreenEvent.OnSortOrderModalVisible(visible = true))
                     },
-                    clickAreaPadding = 12.dp
                 )
 
                 ReorderButton {
@@ -257,10 +256,10 @@ private fun BoxWithConstraintsScope.SortModal(
 
 @DrawableRes
 private fun SortOrder.icon(): Int = when (this) {
-    SortOrder.DEFAULT -> R.drawable.ic_custom_star_s
-    SortOrder.BALANCE_AMOUNT -> R.drawable.ic_vue_money_coins
+    SortOrder.DEFAULT -> R.drawable.ic_star
+    SortOrder.BALANCE_AMOUNT -> R.drawable.ic_coins
     SortOrder.EXPENSES -> R.drawable.ic_expense
-    SortOrder.ALPHABETICAL -> R.drawable.ic_sort_by_alpha_24
+    SortOrder.ALPHABETICAL -> R.drawable.ic_sort_by_alpha
 }
 
 // As the settings' choice dialogs, each option a row 24 dp from the dialog's sides, 8 dp apart: the
@@ -283,10 +282,7 @@ private fun SortOption(text: String, @DrawableRes icon: Int, selected: Boolean, 
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             if (selected) NivyIcon(icon = R.drawable.ic_check, tint = content)
         }
-        // The icons are 24 or 32 dp: in a 32 dp box, the names line up.
-        Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            NivyIcon(icon = icon, tint = content)
-        }
+        NivyIcon(icon = icon, tint = content)
         Spacer(Modifier.width(12.dp))
         Text(
             modifier = Modifier.padding(vertical = 16.dp),

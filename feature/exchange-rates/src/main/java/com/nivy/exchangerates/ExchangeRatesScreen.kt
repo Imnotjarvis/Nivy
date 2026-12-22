@@ -151,7 +151,7 @@ private fun RatesList(state: RatesState, onOpen: (String) -> Unit) {
 
             state.rates.isEmpty() -> item(key = "no_rates") {
                 EmptyState(
-                    icon = R.drawable.ic_vue_money_transfer,
+                    icon = R.drawable.ic_exchange_rates_l,
                     title = stringResource(R.string.rates_none),
                     text = stringResource(R.string.rates_none_text),
                 )

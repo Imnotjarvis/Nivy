@@ -9,7 +9,6 @@ import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.edit.core.CardChip
 import com.nivy.wallet.ui.edit.core.CategoryChip
-import com.nivy.wallet.ui.edit.core.ChipIconInset
 import com.nivy.wallet.ui.edit.core.ChipSlot
 import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.edit.core.EditorChipRow
@@ -70,7 +69,6 @@ internal fun PlanChips(
                 onText = stringResource(R.string.planned_added_automatically),
                 icon = R.drawable.ic_refresh,
                 onChange = { onEvent(EditPlannedScreenEvent.OnAutomaticChanged(it)) },
-                iconInset = ChipIconInset,
             )
         }
     }

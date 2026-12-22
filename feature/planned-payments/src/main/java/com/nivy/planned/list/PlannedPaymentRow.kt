@@ -215,6 +215,7 @@ private fun PlannedPaymentChips(
                     category.icon?.id,
                     R.drawable.ic_custom_category_s
                 ),
+                pickedIcon = true,
                 text = category.name.value,
                 backgroundColor = tinted.fill,
                 textStyle = MaterialTheme.typography.labelMedium.copy(
@@ -249,6 +250,7 @@ private fun PlannedPaymentChips(
                 text = account?.name?.value ?: stringResource(R.string.deleted),
                 iconTint = MaterialTheme.colorScheme.onSurface,
                 iconStart = getCustomIconIdS(account?.icon?.id, R.drawable.ic_custom_account_s),
+                pickedIcon = true,
                 textStyle = MaterialTheme.typography.labelMedium.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.ExtraBold

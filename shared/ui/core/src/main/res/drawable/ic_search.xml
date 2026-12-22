@@ -1,12 +1,14 @@
+<!-- Lucide: search -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="32dp"
-    android:height="32dp"
-    android:viewportWidth="32"
-    android:viewportHeight="32">
-  <path
-      android:pathData="M0,0h32v32h-32z"
-      android:fillColor="#00FFFFFF" />
-  <path
-      android:pathData="M23.744,22.501l-3.2,-3.2a7.025,7.025 0,1 0,-1.242 1.24l3.2,3.2a0.88,0.88 0,0 0,1.243 0,0.879 0.879,0 0,0 0,-1.242ZM18.715,18.727a5.249,5.249 0,1 1,1.548 -3.719A5.222,5.222 0,0 1,18.715 18.727Z"
-      android:fillColor="#111114" />
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M21,21l-4.34,-4.34M3,11a8,8 0,1 0,16 0a8,8 0,1 0,-16 0Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

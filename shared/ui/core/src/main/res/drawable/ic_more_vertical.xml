@@ -1,12 +1,14 @@
+<!-- Lucide: ellipsis-vertical -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="32dp"
-    android:height="32dp"
-    android:viewportWidth="32"
-    android:viewportHeight="32">
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
-        android:pathData="M0,0h32v32h-32z"
-        android:fillColor="#00FFFFFF" />
-    <path
-        android:pathData="M16,7.75a2.25,2.25 0,1 1,0 4.5a2.25,2.25 0,1 1,0 -4.5zM16,13.75a2.25,2.25 0,1 1,0 4.5a2.25,2.25 0,1 1,0 -4.5zM16,19.75a2.25,2.25 0,1 1,0 4.5a2.25,2.25 0,1 1,0 -4.5z"
-        android:fillColor="#111114" />
+        android:pathData="M11,12a1,1 0,1 0,2 0a1,1 0,1 0,-2 0ZM11,5a1,1 0,1 0,2 0a1,1 0,1 0,-2 0ZM11,19a1,1 0,1 0,2 0a1,1 0,1 0,-2 0Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

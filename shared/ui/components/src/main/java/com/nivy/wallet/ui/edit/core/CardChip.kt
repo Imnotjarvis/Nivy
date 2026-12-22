@@ -46,9 +46,8 @@ fun CardChip(
             ChipPart(
                 modifier = Modifier.clickable { expanded = true },
                 text = label,
-                icon = R.drawable.ic_vue_money_card,
+                icon = R.drawable.ic_card,
                 style = ChipStyle.Set,
-                iconInset = ChipIconInset,
             )
         }
 

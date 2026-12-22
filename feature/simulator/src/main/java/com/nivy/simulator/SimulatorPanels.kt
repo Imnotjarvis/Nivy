@@ -375,9 +375,9 @@ private fun ItemRow(plan: PlanItem, currency: String, onSwitch: (Boolean) -> Uni
 
 @DrawableRes
 internal fun kindIcon(kind: SimulationItemKind): Int = when (kind) {
-    is SimulationItemKind.Once -> R.drawable.ic_vue_shop_cart
+    is SimulationItemKind.Once -> R.drawable.ic_cart
     is SimulationItemKind.Repeating -> R.drawable.ic_planned_payments
-    is SimulationItemKind.Financing -> R.drawable.ic_custom_loan_m
+    is SimulationItemKind.Financing -> R.drawable.home_more_menu_loans
 }
 
 /**

@@ -129,8 +129,7 @@ internal fun TypeSection(
     ListItemFlowRow {
         TransactionType.entries.forEach { type ->
             ListItem(
-                icon = null,
-                defaultIcon = when (type) {
+                icon = when (type) {
                     TransactionType.INCOME -> R.drawable.ic_income
                     TransactionType.EXPENSE -> R.drawable.ic_expense
                     TransactionType.TRANSFER -> R.drawable.ic_transfer

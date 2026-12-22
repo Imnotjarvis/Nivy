@@ -64,7 +64,7 @@ internal fun WhatIfPanel(simulations: List<SimulationSummary>, currency: String,
                 .fillMaxWidth()
                 .testTag("trends_open_simulator"),
             text = stringResource(R.string.trends_open_simulator),
-            iconStart = R.drawable.ic_vue_edu_calculator,
+            iconStart = R.drawable.ic_calculator,
             solidBackground = true,
         ) { onOpen(null) }
     }
