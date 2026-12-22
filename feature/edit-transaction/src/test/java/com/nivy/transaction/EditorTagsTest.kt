@@ -155,7 +155,7 @@ class EditorTagsTest {
         val tags = editorTags()
 
         // when
-        tags.onEvent(TagEvent.OnTagEdit(oldTag = work, newTag = office))
+        tags.onEvent(TagEvent.OnTagEdit(office))
         advanceUntilIdle()
 
         // then
@@ -190,7 +190,7 @@ class EditorTagsTest {
 
         // when
         tags.onEvent(TagEvent.SaveTag("Work"))
-        tags.onEvent(TagEvent.OnTagEdit(oldTag = work, newTag = work))
+        tags.onEvent(TagEvent.OnTagEdit(work))
         advanceUntilIdle()
 
         // then

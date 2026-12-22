@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import com.nivy.wallet.ui.component.transaction.transactions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -54,7 +53,6 @@ import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 import androidx.compose.material3.MaterialTheme
 
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.PieChartStatisticScreen(
     screen: PieChartStatisticScreen
@@ -73,7 +71,6 @@ fun BoxWithConstraintsScope.PieChartStatisticScreen(
     )
 }
 
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     state: PieChartStatisticState,

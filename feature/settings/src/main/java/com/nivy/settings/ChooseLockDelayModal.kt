@@ -7,7 +7,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.AppLockDelay
 import com.nivy.ui.R
-import java.util.UUID
 
 /** The delay as the settings show it: "Immediately", "1 minute" or "5 minutes". */
 @Composable
@@ -28,7 +27,6 @@ internal fun BoxWithConstraintsScope.ChooseLockDelayModal(
     dismiss: () -> Unit,
     onSelect: (AppLockDelay) -> Unit,
 ) = ChooseOptionModal(
-    id = ModalId,
     visible = visible,
     title = stringResource(R.string.lock_after_leaving),
     options = AppLockDelay.entries,
@@ -39,5 +37,3 @@ internal fun BoxWithConstraintsScope.ChooseLockDelayModal(
     dismiss = dismiss,
     onSelect = onSelect,
 )
-
-private val ModalId = UUID.randomUUID()

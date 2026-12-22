@@ -33,7 +33,6 @@ import java.util.UUID
 import kotlin.math.roundToInt
 
 // The dialog a field opens: the amount pad, the months, or how often.
-@Suppress("LongParameterList")
 @Composable
 internal fun BoxWithConstraintsScope.FieldDialogs(
     draft: ItemDraft,
@@ -146,7 +145,6 @@ private fun ItemDraft.with(field: Field, value: Double): ItemDraft = when (field
  * The months to pick from, a year at a time: those from [first] to [last] can be picked, and with
  * [never], none, for a repeating amount that doesn't end.
  */
-@Suppress("LongParameterList")
 @Composable
 internal fun BoxWithConstraintsScope.MonthModal(
     id: UUID,
@@ -162,7 +160,6 @@ internal fun BoxWithConstraintsScope.MonthModal(
     var chosen by remember(id) { mutableStateOf(selected) }
     var year by remember(id) { mutableIntStateOf((selected ?: first).year) }
     NivyModal(
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -207,7 +204,6 @@ internal fun BoxWithConstraintsScope.EveryModal(
 ) {
     var chosen by remember(id) { mutableIntStateOf(selected) }
     NivyModal(
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

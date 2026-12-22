@@ -37,7 +37,7 @@ import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
-import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
+import com.nivy.wallet.ui.theme.components.ReorderModal
 
 @Composable
 fun BoxWithConstraintsScope.QuickAddsScreen() {
@@ -94,7 +94,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
-    ReorderModalSingleType(
+    ReorderModal(
         visible = state.reorderVisible,
         initialItems = state.quickAdds.map(::QuickAddItem),
         dismiss = { onEvent(QuickAddsEvent.ReorderVisible(false)) },

@@ -38,7 +38,7 @@ class ModalCloseButtonTest {
     fun `a dialog has a close button`() {
         // when
         draw {
-            NivyModal(id = null, visible = true, dismiss = {}, primaryAction = { ModalSave {} }) {
+            NivyModal(visible = true, dismiss = {}, primaryAction = { ModalSave {} }) {
                 Text(modifier = Modifier.padding(24.dp), text = DialogTitle)
             }
         }

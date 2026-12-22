@@ -46,10 +46,12 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
+import com.nivy.wallet.ui.theme.components.MainActionBar
+import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
-import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
+import com.nivy.wallet.ui.theme.components.ReorderModal
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.SoftOutline
@@ -58,7 +60,6 @@ import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 
 @Composable
@@ -153,17 +154,14 @@ internal fun BoxWithConstraintsScope.UI(
             Spacer(Modifier.height(150.dp)) // scroll hack
         }
     }
-    CategoriesBottomBar(
-        onAddCategory = {
-            onEvent(
-                CategoriesScreenEvent.OnCategoryModalVisible(
-                    CategoryModalData(category = null)
-                )
-            )
-        },
-    )
 
-    ReorderModalSingleType(
+    MainActionBar {
+        NivyButton(text = stringResource(R.string.add_category), iconStart = R.drawable.ic_plus) {
+            onEvent(CategoriesScreenEvent.OnCategoryModalVisible(CategoryModalData(category = null)))
+        }
+    }
+
+    ReorderModal(
         visible = state.reorderModalVisible,
         initialItems = state.allCategories,
         dismiss = {
@@ -215,8 +213,6 @@ private fun BoxWithConstraintsScope.SortModal(
     initialType: SortOrder,
     dismiss: () -> Unit,
     onSortOrderChange: (SortOrder) -> Unit,
-    title: String = stringResource(R.string.sort_by),
-    id: UUID = UUID.randomUUID()
 ) {
     var sortOrder by remember(initialType) {
         mutableStateOf(initialType)
@@ -228,7 +224,6 @@ private fun BoxWithConstraintsScope.SortModal(
     }
 
     NivyModal(
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -239,7 +234,7 @@ private fun BoxWithConstraintsScope.SortModal(
     ) {
         Spacer(Modifier.height(32.dp))
 
-        ModalTitle(text = title)
+        ModalTitle(text = stringResource(R.string.sort_by))
 
         Spacer(Modifier.height(16.dp))
 

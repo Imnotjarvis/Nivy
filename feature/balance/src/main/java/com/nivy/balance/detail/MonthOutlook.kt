@@ -116,7 +116,7 @@ data class UnusualPurchase(
 )
 
 /** A month before: its [days], and its [spends]. */
-internal data class PastMonth(val month: YearMonth, val days: List<LocalDate>, val spends: List<Flow>)
+internal data class PastMonth(val days: List<LocalDate>, val spends: List<Flow>)
 
 /**
  * What stands out in the month's [spends] by its [elapsed] days, against the [past] months, oldest

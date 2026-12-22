@@ -90,7 +90,6 @@ fun BoxWithConstraintsScope.ChoosePeriodModal(
 
     NivyModal(
         modifier = modifier,
-        id = shown?.id,
         visible = modal != null,
         dismiss = dismiss,
         scrollState = modalScrollState,

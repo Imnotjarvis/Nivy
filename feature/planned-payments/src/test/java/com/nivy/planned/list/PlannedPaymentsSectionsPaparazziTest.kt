@@ -56,7 +56,6 @@ class PlannedPaymentsSectionsPaparazziTest : PaparazziScreenshotTest() {
         }
     }
 
-    @Suppress("FunctionNaming")
     @androidx.compose.runtime.Composable
     private fun Page(
         oneTime: List<PlannedPaymentRule>,

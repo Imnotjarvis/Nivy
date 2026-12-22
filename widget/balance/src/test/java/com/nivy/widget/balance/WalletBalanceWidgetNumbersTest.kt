@@ -178,7 +178,7 @@ class WalletBalanceWidgetNumbersTest {
             coEvery { hideCurrentBalance() } returns balanceHidden
             coEvery { hideIncome() } returns incomeHidden
             coEvery { settings() } returns theme?.let {
-                AppSettings(theme = it, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+                AppSettings(theme = it, baseCurrency = "EUR", bufferAmount = 0.0)
             }
             every { colorPalette } returns flowOf(palette)
             every { minimalColors } returns flowOf(minimal)

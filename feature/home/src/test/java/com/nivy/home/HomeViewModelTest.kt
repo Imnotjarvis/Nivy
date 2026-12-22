@@ -4,7 +4,6 @@ import android.database.sqlite.SQLiteFullException
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
-import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.DataObserver
@@ -17,7 +16,6 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
@@ -36,7 +34,6 @@ import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.ThemeState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
@@ -90,7 +87,6 @@ class HomeViewModelTest : ComposeViewModelTest() {
 
     private val viewModel = HomeViewModel(
         periodState = periodState,
-        themeState = ThemeState(),
         mainScreenState = mockk(relaxed = true),
         nav = Navigation(),
         dueTransactionsUseCase = dueTransactions,
@@ -104,12 +100,6 @@ class HomeViewModelTest : ComposeViewModelTest() {
         },
         leftADayUseCase = leftADayUseCase,
         appPreferences = mockk<AppPreferences>(relaxed = true) {
-            coEvery { settings() } returns AppSettings(
-                theme = Theme.LIGHT,
-                baseCurrency = "EUR",
-                bufferAmount = 0.0,
-                name = "",
-            )
             coEvery { hideCurrentBalance() } returns false
             coEvery { hideIncome() } returns false
         },

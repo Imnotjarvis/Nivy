@@ -320,7 +320,6 @@ class SettingsViewModel @Inject constructor(
     private fun setTheme(theme: Theme) {
         viewModelScope.launch {
             appPreferences.setTheme(theme)
-            themeState.switchTheme(theme)
             currentTheme.value = theme
         }
     }

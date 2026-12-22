@@ -10,7 +10,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
-// TODO: Migrate to Instant
 // Backups store a LocalDateTime as the epoch millis of that date-time read as UTC.
 @Keep
 object KSerializerLocalDateTime : KSerializer<LocalDateTime> {

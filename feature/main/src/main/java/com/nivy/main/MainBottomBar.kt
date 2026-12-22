@@ -1,5 +1,6 @@
 package com.nivy.main
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
@@ -48,9 +49,7 @@ import com.nivy.wallet.ui.theme.components.BottomBarMenu
 import com.nivy.wallet.ui.theme.components.MainBottomBarTabs
 import com.nivy.wallet.ui.theme.components.MenuRow
 import com.nivy.wallet.ui.theme.components.TabsBottomBar
-import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
 import kotlinx.collections.immutable.ImmutableList
-import java.util.UUID
 
 // The add menu is open while [expanded]; the + and the menu share its animation. The bar and its +
 // slide down off the screen as [hiddenFraction] has them.
@@ -70,14 +69,8 @@ internal fun BoxWithConstraintsScope.BottomBar(
 
     hiddenFraction: () -> Float = { 0f },
 ) {
-    val modalId = remember { UUID.randomUUID() }
-
-    AddModalBackHandling(
-        modalId = modalId,
-        visible = expanded
-    ) {
-        setExpanded(false)
-    }
+    // Registered as the menu opens, after the pages' own, so that back closes it first.
+    if (expanded) BackHandler { setExpanded(false) }
 
     // Like a dialog, the menu comes and goes in 200 ms: over the screen, which dims, the list grows
     // out of the +'s corner as the + turns into an x, all together. The bar stays as it is.

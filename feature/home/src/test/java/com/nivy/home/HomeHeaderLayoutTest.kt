@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -29,7 +27,6 @@ import java.time.LocalDateTime
  * Home's header: its menu button where the tabs' headers have theirs, but at the row's start; the
  * month at the row's end, 24 dp from the screen's edge, centered on the button. Both scroll away.
  */
-@OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 class HomeHeaderLayoutTest {
     private var frame: BufferedImage? = null
     private var root: RootForTest? = null

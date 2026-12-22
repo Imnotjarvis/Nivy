@@ -31,7 +31,6 @@ import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.notkamui.keval.Keval
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.typography.numberHeadlineMedium
 
@@ -43,7 +42,6 @@ internal fun BoxWithConstraintsScope.CalculatorModal(
       // How a number is written: the one it opens on, and each result.
       asText: (Double) -> String,
       dismiss: () -> Unit,
-      id: UUID = UUID.randomUUID(),
       onCalculation: (Double) -> Unit
 ) {
     var expression by remember(dialogOpening(visible)) {
@@ -51,7 +49,6 @@ internal fun BoxWithConstraintsScope.CalculatorModal(
     }
 
     NivyModal(
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

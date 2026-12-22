@@ -1,6 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,7 +49,6 @@ class HomePaparazziTest(
         }
     }
 
-    @OptIn(ExperimentalAnimationApi::class)
     @Test
     fun `snapshot the month's amounts with the income hidden`() {
         snapshot(theme) {
@@ -72,7 +70,6 @@ class HomePaparazziTest(
     }
 
     // What's left a day under the month's cash flow, then once nothing is, and on the month's last day.
-    @OptIn(ExperimentalAnimationApi::class)
     @Test
     fun `snapshot what's left a day under the month's cash flow`(@TestParameter colors: Colors) {
         val months = listOf(
@@ -107,7 +104,6 @@ class HomePaparazziTest(
 
     // Home pulled down at the list's top: the search bar whole, out from under the header, its menu
     // button and the month, as far above the balance's name as the balance is above the tiles.
-    @OptIn(ExperimentalAnimationApi::class)
     @Test
     fun `snapshot the search bar pulled down`(@TestParameter colors: Colors) {
         snapshot(theme, minimal = colors == Colors.Minimal) {

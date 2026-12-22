@@ -42,7 +42,6 @@ import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 import kotlin.math.roundToInt
 
 /**
@@ -60,7 +59,6 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
     val haptics = LocalHapticFeedback.current
 
     NivyModal(
-        id = ModalId,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -205,5 +203,3 @@ private fun PreviewChip(@StringRes name: Int, icon: String, color: Color, streng
         Spacer(Modifier.width(14.dp))
     }
 }
-
-private val ModalId = UUID.randomUUID()

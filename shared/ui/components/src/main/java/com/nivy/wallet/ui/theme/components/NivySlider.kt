@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.components
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -29,7 +28,6 @@ import com.nivy.wallet.ui.component.EndsLine
  * track it is. With [steps], it stops at that many places between its ends. The rest of the track is
  * [track]: the panels' color, or on a panel the page's.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NivySlider(
     name: String,

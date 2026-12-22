@@ -1,6 +1,5 @@
 package com.nivy.onboarding
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
@@ -21,7 +20,6 @@ import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.OnboardingScreen() {
     val viewModel: OnboardingViewModel = viewModel()
@@ -54,7 +52,6 @@ fun BoxWithConstraintsScope.OnboardingScreen() {
     )
 }
 
-@ExperimentalFoundationApi
 @Composable
 private fun BoxWithConstraintsScope.UI(
     onboardingState: OnboardingState,

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -18,7 +19,10 @@ import com.nivy.loans.LoanModal
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.navigation
-import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
+import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.MainActionBar
+import com.nivy.wallet.ui.theme.components.NivyButton
+import com.nivy.wallet.ui.theme.components.ReorderModal
 
 @Composable
 fun BoxWithConstraintsScope.LoansScreen() {
@@ -54,9 +58,13 @@ internal fun BoxWithConstraintsScope.UI(
         onReorder = { onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = true)) },
     )
 
-    LoanBottomBar(onAdd = { onEventHandler.invoke(LoanScreenEvent.OnAddLoan) })
+    MainActionBar {
+        NivyButton(text = stringResource(R.string.add_loan), iconStart = R.drawable.ic_plus) {
+            onEventHandler.invoke(LoanScreenEvent.OnAddLoan)
+        }
+    }
 
-    ReorderModalSingleType(
+    ReorderModal(
         visible = state.reorderModalVisible,
         // Only the open loans are in an order of their own.
         initialItems = state.pendingLoans,

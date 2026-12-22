@@ -37,7 +37,6 @@ import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 
@@ -48,8 +47,6 @@ fun BoxWithConstraintsScope.DescriptionModal(
     description: String?,
     onDescriptionChanged: (String?) -> Unit,
     modifier: Modifier = Modifier,
-
-    id: UUID = UUID.randomUUID(),
     dismiss: () -> Unit,
 ) {
     // The button goes by the description the dialog opened on, which it changes as it closes.
@@ -61,7 +58,6 @@ fun BoxWithConstraintsScope.DescriptionModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

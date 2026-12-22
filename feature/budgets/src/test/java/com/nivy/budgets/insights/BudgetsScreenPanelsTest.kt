@@ -101,7 +101,7 @@ class BudgetsScreenPanelsTest {
         coEvery { setAsideShare() } returns null
         coEvery { carrySince() } answers { carrySince }
         coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 400.0, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 400.0)
     }
     private val monthSplitUseCase = MonthSplitUseCase(
         transactionRepository = transactionRepository,

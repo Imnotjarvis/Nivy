@@ -152,7 +152,7 @@ class ReorderModalTest : FingerTest() {
     // Their numbers aren't in their order, as those of categories listed by name.
     @Composable
     private fun Rows() = NivyPreview {
-        ReorderModalSingleType(
+        ReorderModal(
             visible = open,
             initialItems = "ABCDE".map { Row(name = it, order = ('E' - it).toDouble(), amount = amount) },
             dismiss = { open = false },

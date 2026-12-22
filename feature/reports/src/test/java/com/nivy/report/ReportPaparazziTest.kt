@@ -1,6 +1,5 @@
 package com.nivy.report
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -48,7 +47,6 @@ class ReportPaparazziTest(
         page(ReportSample.TransfersCounted)
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     private fun page(state: ReportScreenState) = snapshot(theme) {
         NivyPreview(
             theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,

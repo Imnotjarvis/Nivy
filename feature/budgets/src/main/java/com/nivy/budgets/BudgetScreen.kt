@@ -76,7 +76,7 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.theme.components.NivyDropdown
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
-import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
+import com.nivy.wallet.ui.theme.components.ReorderModal
 import androidx.compose.material3.MaterialTheme
 
 /**
@@ -172,7 +172,7 @@ internal fun BoxWithConstraintsScope.UI(
         Spacer(Modifier.height(150.dp)) // scroll hack
     }
 
-    ReorderModalSingleType(
+    ReorderModal(
         visible = state.reorderModalVisible,
         initialItems = state.budgets,
         dismiss = {

@@ -21,7 +21,6 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 
 @Suppress("ParameterNaming")
@@ -33,7 +32,6 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.set_transaction_type),
-    id: UUID = UUID.randomUUID(),
     onTransactionTypeChanged: (TransactionType) -> Unit
 ) {
     var transactionType by remember(dialogOpening(visible)) {
@@ -42,7 +40,6 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

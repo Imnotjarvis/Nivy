@@ -92,7 +92,7 @@ class PageCoversBarTest(
 
     @Composable
     private fun BoxWithConstraintsScope.Dialog() =
-        NivyModal(id = null, visible = true, dismiss = {}, primaryAction = {}) {
+        NivyModal(visible = true, dismiss = {}, primaryAction = {}) {
             Spacer(Modifier.height(DialogHeight.dp))
         }
 

@@ -64,8 +64,6 @@ import com.nivy.wallet.utils.unbroken
  * Where the totals count transfers, as Reports' can, [transfersCountedFor] names the accounts they
  * were counted for, and the counts take them in as the totals do (see [tileCounts]).
  */
-// The figures' modifier goes to both tiles' figures, which change together.
-@Suppress("ParameterNaming", "ModifierReused", "ComposeModifierReused")
 @Composable
 fun IncomeExpensesCards(
     history: List<TransactionHistoryItem>,
@@ -131,8 +129,6 @@ fun IncomeExpensesCards(
  * from 100k on. While the income is hidden, [hideIncome], asterisks stand in for it.
  * @param figuresModifier draws the two totals, apart from their tiles and labels.
  */
-// The figures' modifier goes to both tiles' figures, which change together.
-@Suppress("ModifierReused", "ComposeModifierReused")
 @Composable
 fun IncomeExpensesTotals(
     currency: String,
@@ -363,8 +359,8 @@ private fun figureThenWords(figure: String, figureColor: Color, words: String, g
  * @param figureEnd how near the tile's end the figure comes before its code goes on the next line.
  * @param onClick what a tap on the tile does; with none, the tile isn't tappable.
  */
+@Suppress("ModifierNaming")
 @Composable
-@Suppress("ParameterNaming", "ModifierNaming", "ComposeModifierNaming", "ModifierParameter")
 private fun Tile(
     label: String,
     figure: AnnotatedString,

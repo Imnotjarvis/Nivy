@@ -116,7 +116,6 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
     }
 
     NivyModal(
-        id = shown,
         visible = id != null,
         dismiss = dismiss,
         scrollState = scrollState,
@@ -348,8 +347,8 @@ private fun PadHeader(field: PadField?, currency: String, asShare: Boolean, onSh
 }
 
 // A line of the sheet: a bucket's color and name over what it counts, and its amount over its share,
-// or the share a set aside is typed as. With [onClick] one of them is a field to tap and change,
-// found by [tag]: the amount, or the share under it, [fieldUnder]; without, both are worked out.
+// or the share a set aside is typed as. With [onClick] one of them is a field to tap and change: the
+// amount, or the share under it, [fieldUnder]; without, both are worked out.
 @Composable
 private fun EditRow(
     name: String,
@@ -357,7 +356,6 @@ private fun EditRow(
     value: String,
     under: String?,
     dot: Color?,
-    tag: String? = null,
     fieldUnder: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
@@ -373,11 +371,11 @@ private fun EditRow(
         NameOverNote(name = name, note = counts, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(12.dp))
         Column(horizontalAlignment = Alignment.End) {
-            Field(value, tag = tag, onClick = onClick.takeUnless { fieldUnder })
+            Field(value, onClick = onClick.takeUnless { fieldUnder })
             if (under != null) {
                 Spacer(Modifier.height(4.dp))
                 if (fieldUnder && onClick != null) {
-                    ShareField(under, tag = tag, onClick = onClick)
+                    ShareField(under, onClick = onClick)
                 } else {
                     Text(
                         modifier = Modifier.padding(end = FieldPadding),
@@ -421,10 +419,9 @@ private fun Field(value: String, tag: String? = null, open: Boolean = false, onC
 // The share what's set aside is typed as, under its amount: a small field, outlined as the others
 // are, in the size of the shares under the other lines' amounts.
 @Composable
-private fun ShareField(share: String, tag: String?, onClick: () -> Unit) {
+private fun ShareField(share: String, onClick: () -> Unit) {
     Text(
         modifier = Modifier
-            .thenIf(tag != null) { testTag(tag.orEmpty()) }
             .clip(PillShape)
             .border(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)

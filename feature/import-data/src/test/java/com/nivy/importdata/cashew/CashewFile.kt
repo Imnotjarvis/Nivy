@@ -55,7 +55,6 @@ internal class CashewFile(version: Int = 46) : AutoCloseable {
         "date_created" to Created,
     )
 
-    @Suppress("LongParameterList") // one per column a test sets
     fun transaction(
         pk: String,
         amount: Double,
@@ -100,7 +99,6 @@ internal class CashewFile(version: Int = 46) : AutoCloseable {
         "wallet_fk" to "w1", "amount" to 0.0, "order" to 0, "date_created" to seconds("2026-09-01T10:00:00Z"),
     )
 
-    @Suppress("LongParameterList") // one per column a test sets
     fun budget(
         pk: String,
         name: String,

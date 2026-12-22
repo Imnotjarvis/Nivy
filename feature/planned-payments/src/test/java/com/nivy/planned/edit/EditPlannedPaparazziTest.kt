@@ -1,6 +1,5 @@
 package com.nivy.planned.edit
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.graphics.toArgb
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -22,7 +21,6 @@ import org.junit.runner.RunWith
 import java.util.UUID
 
 /** The planned payment editor, its rule not set yet: there's nothing to save. */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class EditPlannedPaparazziTest(
     @TestParameter

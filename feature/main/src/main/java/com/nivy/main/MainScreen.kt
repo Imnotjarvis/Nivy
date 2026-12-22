@@ -1,7 +1,5 @@
 package com.nivy.main
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -18,7 +16,7 @@ import com.nivy.accounts.AccountsTab
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.getFromValue
-import com.nivy.data.temp.migration.getTransactionType
+import com.nivy.data.model.getTransactionType
 import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.home.HomeTab
 import com.nivy.wallet.LocalMainScreenState
@@ -62,8 +60,6 @@ import java.util.UUID
  * [trendsTab], each taking its content's modifier as the other tabs do. The bar hides as the page
  * scrolls down and comes back as it scrolls up.
  */
-@ExperimentalAnimationApi
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.MainScreen(
     budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
@@ -206,8 +202,6 @@ private fun Transaction.name(baseData: AppBaseData): String =
         ?: baseData.categories.find { it.id == category }?.name?.value
         ?: stringResource(getTransactionType().label())
 
-@ExperimentalAnimationApi
-@ExperimentalFoundationApi
 @Composable
 private fun BoxWithConstraintsScope.UI(
     tab: MainTab,

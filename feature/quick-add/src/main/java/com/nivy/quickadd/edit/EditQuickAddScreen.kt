@@ -1,6 +1,5 @@
 package com.nivy.quickadd.edit
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -55,8 +54,6 @@ fun BoxWithConstraintsScope.EditQuickAddScreen(screen: EditQuickAddScreen) {
  * Its type and title, its category and card, and at the bottom its amount and account. A new one
  * with nothing filled in asks for its type, then its amount, then its category, then its title.
  */
-@Suppress("LongMethod")
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     screen: EditQuickAddScreen,

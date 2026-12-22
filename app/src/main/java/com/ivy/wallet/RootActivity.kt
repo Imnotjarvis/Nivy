@@ -17,8 +17,6 @@ import androidx.activity.viewModels
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.AuthenticationRequest.Biometric
 import androidx.biometric.registerForAuthenticationResult
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -114,7 +112,6 @@ class RootActivity : ComponentActivity(), RootScreen {
     // Android recreates the activity under it (a theme change), and answers the new one.
     private val unlockPrompt = registerForAuthenticationResult { viewModel.onUnlockResult(it) }
 
-    @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         enableEdgeToEdge()

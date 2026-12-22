@@ -94,7 +94,6 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     var deleteModalVisible by remember(shown) { mutableStateOf(false) }
 
     NivyModal(
-        id = shown?.id,
         visible = modal != null,
         dismiss = dismiss,
         primaryAction = {

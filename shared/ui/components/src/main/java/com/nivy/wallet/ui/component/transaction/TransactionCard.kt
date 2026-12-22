@@ -29,7 +29,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
-import com.nivy.data.temp.migration.getTransactionType
+import com.nivy.data.model.getTransactionType
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.expenseRed
@@ -58,7 +58,6 @@ import java.util.UUID
  * account, [pageAccountId], and category, [pageCategoryId], which every row there would repeat,
  * but not a transfer's two accounts, which say which way the money went. The row is the tap target.
  */
-@Suppress("LongMethod")
 @Composable
 fun TransactionCard(
     baseData: AppBaseData,

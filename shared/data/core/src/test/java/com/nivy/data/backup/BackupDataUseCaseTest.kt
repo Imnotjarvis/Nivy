@@ -255,7 +255,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
 
     private suspend fun Wallet.shouldHaveTheBackupsSettingsAndBalances() {
         preferences.settings() shouldBe
-            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0, name = "Ana")
+            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0)
         preferences.showNotifications() shouldBe false
         preferences.hideCurrentBalance() shouldBe true
         preferences.transfersAsIncomeExpense() shouldBe true
@@ -303,14 +303,14 @@ class BackupDataUseCaseTest : BackupTestSetup {
 
         // then
         appPreferences.settings() shouldBe
-            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0, name = "Ana")
+            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0)
     }
 
     @Test
     fun `a backup carries the buckets' salary and share set aside, and brings them back`() = runTest {
         // given: 400 of a salary of 2,000 set aside, as a fifth of it
         val made = AppPreferences(InMemoryPreferencesDataStore())
-        made.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = ""))
+        made.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0))
         made.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
 
         // when

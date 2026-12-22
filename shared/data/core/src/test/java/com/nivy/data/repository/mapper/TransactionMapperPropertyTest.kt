@@ -13,7 +13,6 @@ import com.nivy.data.model.testing.transaction
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.validIncomeOrExpense
 import com.nivy.data.validTransfer
-import io.kotest.common.DelicateKotest
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.property.Arb
@@ -27,7 +26,6 @@ import org.junit.Before
 import org.junit.Test
 
 // Arb.next() draws a single random value outside a property check, which Kotest marks delicate.
-@OptIn(DelicateKotest::class)
 class TransactionMapperPropertyTest {
 
     private val accountRepo = mockk<AccountRepository>()

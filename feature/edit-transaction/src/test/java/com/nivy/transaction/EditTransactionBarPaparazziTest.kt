@@ -1,6 +1,5 @@
 package com.nivy.transaction
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -21,7 +20,6 @@ import java.time.LocalDateTime
  * them. Without the phone's bars, which the test would draw over them. In light and dark, in both
  * color modes.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class EditTransactionBarPaparazziTest(
     @TestParameter

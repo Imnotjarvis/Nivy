@@ -2,7 +2,6 @@ package com.nivy.base.resource
 
 import androidx.annotation.StringRes
 
-// TODO: Add unit tests for this class
 class TestResourceProvider : ResourceProvider {
     private val strings = mutableMapOf<Int, String>()
 
@@ -15,7 +14,6 @@ class TestResourceProvider : ResourceProvider {
     }
 
     override fun getString(@StringRes resId: Int, vararg args: Any): String {
-        // TODO: this function might not work, add unit tests to verify correctness
         return strings[resId]?.let { String.format(it, *args) }
             ?: stringNotFoundError(resId)
     }

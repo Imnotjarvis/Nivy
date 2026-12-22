@@ -154,7 +154,7 @@ internal object BalanceSample {
     private val PastMonths = (1..10).map { month ->
         val inMonth = YearMonth.of(2026, month)
         val days = (1..inMonth.lengthOfMonth()).map(inMonth::atDay)
-        PastMonth(inMonth, days, Past.filter { YearMonth.from(it.day) == inMonth })
+        PastMonth(days, Past.filter { YearMonth.from(it.day) == inMonth })
     }
 
     private val Detail: MonthDetail = run {

@@ -15,7 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Transaction
-import com.nivy.data.temp.migration.getTransactionType
+import com.nivy.data.model.getTransactionType
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.navigation.EditTransactionScreen

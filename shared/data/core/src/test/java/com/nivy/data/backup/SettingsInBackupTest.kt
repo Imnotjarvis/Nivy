@@ -25,7 +25,6 @@ class SettingsInBackupTest {
             "settings_theme",
             "settings_base_currency",
             "settings_buffer_amount",
-            "settings_name",
             "buckets_salary",
             "buckets_set_aside_share",
             "buckets_salary_from_income",

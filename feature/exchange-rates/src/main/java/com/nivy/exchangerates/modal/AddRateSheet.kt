@@ -44,7 +44,6 @@ internal fun BoxWithConstraintsScope.AddRateSheet(
     onChoose: (String) -> Unit,
 ) {
     NivyModal(
-        id = null,
         visible = visible,
         dismiss = dismiss,
         // The rows are its action: only × at its foot.

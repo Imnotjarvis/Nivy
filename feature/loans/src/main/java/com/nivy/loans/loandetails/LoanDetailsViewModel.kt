@@ -98,7 +98,6 @@ class LoanDetailsViewModel @Inject constructor(
             progress = progress.value,
             accounts = accounts.value,
             selectedLoanAccount = selectedLoanAccount.value,
-            createLoanTransaction = createLoanTransaction.value,
             loanModalData = loanModalData.value,
             loanRecordModalData = loanRecordModalData.value,
             waitModalVisible = waitModalVisible.value,
@@ -147,12 +146,8 @@ class LoanDetailsViewModel @Inject constructor(
                 editLoanRecord(event.loanRecordData)
             }
 
-            is LoanRecordModalEvent.OnChangeDate -> {
-                handleChangeDate()
-            }
-            is LoanRecordModalEvent.OnChangeTime -> {
-                handleChangeTime()
-            }
+            is LoanRecordModalEvent.OnChangeDate -> changeDate()
+            is LoanRecordModalEvent.OnChangeTime -> changeTime()
             else -> {}
         }
     }
@@ -172,13 +167,9 @@ class LoanDetailsViewModel @Inject constructor(
                 waitModalVisible.value = true
             }
 
-            LoanModalEvent.OnChangeDate -> {
-                handleLoanChangeDate()
-            }
+            LoanModalEvent.OnChangeDate -> changeDate()
 
-            LoanModalEvent.OnChangeTime -> {
-                handleLoanChangeTime()
-            }
+            LoanModalEvent.OnChangeTime -> changeTime()
 
             else -> {}
         }
@@ -391,85 +382,31 @@ class LoanDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun handleChangeDate() {
-        dateTimePicker.pickDate(
-            initialDate = loanRecordModalData.value?.loanRecord?.dateTime?.let {
-                with(timeConverter) { it.toLocalDateTime().toUTC() }
-            } ?: dateTime.value
-        ) { localDate ->
-
-            val localTime = loanRecordModalData.value?.loanRecord?.dateTime?.let {
-                with(timeConverter) { it.toLocalTime() }
-            } ?: with(timeConverter) { dateTime.value.toLocalTime() }
-
-            updateDateTime(localDate.atTime(localTime))
+    // The date of the loan or the payment whose dialog is open: its own, or the one picked for a new
+    // payment.
+    private fun shownDateTime(): LocalDateTime = loanModalData.value?.loan?.dateTime
+        ?: with(timeConverter) {
+            (loanRecordModalData.value?.loanRecord?.dateTime ?: dateTime.value).toLocalDateTime()
         }
+
+    private fun changeDate() = dateTimePicker.pickDate(initialDate = shownDateTime().toLocalDate()) { date ->
+        setDateTime(shownDateTime().with(date))
     }
 
-    private fun handleChangeTime() {
-        dateTimePicker.pickTime(
-            initialTime = loanRecordModalData.value?.loanRecord?.dateTime?.let {
-                with(timeConverter) { it.toLocalTime() }
-            } ?: with(timeConverter) { dateTime.value.toLocalTime() }
-        ) { localTime ->
-            val localDate = loanRecordModalData.value?.loanRecord?.dateTime?.let {
-                with(timeConverter) { it.toLocalDate() }
-            } ?: with(timeConverter) { dateTime.value.toLocalDate() }
-
-            updateDateTime(localDate.atTime(localTime))
-        }
+    private fun changeTime() = dateTimePicker.pickTime(initialTime = shownDateTime().toLocalTime()) { time ->
+        setDateTime(shownDateTime().with(time))
     }
 
-    private fun updateDateTime(newDateTime: LocalDateTime) {
-        val newDateTimeUtc = with(timeConverter) { newDateTime.toUTC() }
-        loanRecordModalData.value?.let { currentData ->
-            loanRecordModalData.value = currentData.copy(
-                loanRecord = currentData.loanRecord?.copy(
-                    dateTime = newDateTimeUtc
-                )
-            )
-            dateTime.value = newDateTimeUtc
+    // A dialog closed meanwhile takes no date: the next one starts from now.
+    private fun setDateTime(picked: LocalDateTime) {
+        val utc = with(timeConverter) { picked.toUTC() }
+        loanModalData.value?.let {
+            loanModalData.value = it.copy(loan = it.loan?.copy(dateTime = picked))
+            dateTime.value = utc
         }
-    }
-
-    private fun handleLoanChangeDate() {
-        dateTimePicker.pickDate(
-            initialDate = loanModalData.value?.loan?.dateTime?.let {
-                with(timeConverter) { it.toUTC() }
-            } ?: dateTime.value
-        ) { localDate ->
-
-            val localTime = loanModalData.value?.loan?.dateTime?.let {
-                with(timeConverter) { it.toLocalTime() }
-            } ?: with(timeConverter) { dateTime.value.toLocalTime() }
-
-            updateLoanDateTime(localDate.atTime(localTime))
-        }
-    }
-
-    private fun handleLoanChangeTime() {
-        dateTimePicker.pickTime(
-            initialTime = loanModalData.value?.loan?.dateTime?.let {
-                with(timeConverter) { it.toLocalTime() }
-            } ?: with(timeConverter) { dateTime.value.toLocalTime() }
-        ) { localTime ->
-            val localDate = loanModalData.value?.loan?.dateTime?.let {
-                with(timeConverter) { it.toLocalDate() }
-            } ?: with(timeConverter) { dateTime.value.toLocalDate() }
-
-            updateLoanDateTime(localDate.atTime(localTime))
-        }
-    }
-
-    private fun updateLoanDateTime(newDateTime: LocalDateTime) {
-        val newDateTimeUtc = with(timeConverter) { newDateTime.toUTC() }
-        loanModalData.value?.let { currentData ->
-            loanModalData.value = currentData.copy(
-                loan = currentData.loan?.copy(
-                    dateTime = newDateTime
-                )
-            )
-            dateTime.value = newDateTimeUtc
+        loanRecordModalData.value?.let {
+            loanRecordModalData.value = it.copy(loanRecord = it.loanRecord?.copy(dateTime = utc))
+            dateTime.value = utc
         }
     }
 

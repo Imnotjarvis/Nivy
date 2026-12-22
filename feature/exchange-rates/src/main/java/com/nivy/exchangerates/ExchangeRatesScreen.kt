@@ -37,6 +37,8 @@ import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.theme.components.EmptyState
+import com.nivy.wallet.ui.theme.components.MainActionBar
+import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.PageHeader
 
 @Composable
@@ -81,7 +83,11 @@ internal fun BoxWithConstraintsScope.UI(
         RatesList(state = state, onOpen = { rateSheet = state.sheetOf(it) })
     }
 
-    ExchangeRatesBottomBar(onAddRate = { addRateVisible = true })
+    MainActionBar {
+        NivyButton(text = stringResource(R.string.add_rate), iconStart = R.drawable.ic_plus) {
+            addRateVisible = true
+        }
+    }
 
     AddRateSheet(
         visible = addRateVisible,

@@ -1,6 +1,5 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import app.cash.paparazzi.Paparazzi
 import com.nivy.base.model.Theme
 import com.nivy.design.system.NivyMaterial3Theme
@@ -43,7 +42,6 @@ class PieChartNarrowPaparazziTest {
     }
 
     // The sample's expenses as [period]'s, seen on November 9, 2026.
-    @OptIn(ExperimentalFoundationApi::class)
     private fun snapshot(period: TimePeriod) {
         paparazzi.snapshot {
             NivyMaterial3Theme(dark = false) {

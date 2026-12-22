@@ -405,7 +405,7 @@ class MonthDetailUseCase @Inject constructor(
         return ranges.map { range ->
             val days = range.days(timeConverter)
             val inMonth = days.toSet()
-            PastMonth(YearMonth.from(days.first()), days, spends.filter { it.day in inMonth })
+            PastMonth(days, spends.filter { it.day in inMonth })
         }
     }
 

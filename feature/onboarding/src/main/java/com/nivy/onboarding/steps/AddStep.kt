@@ -1,6 +1,5 @@
 package com.nivy.onboarding.steps
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -41,7 +40,6 @@ import com.nivy.wallet.ui.theme.components.OnboardingButton
  * added it shows a [picture] and which [step] it is, and can be skipped; with one, a button goes on,
  * or finishes from the [last] step.
  */
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.AddStep(
     title: String,

@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +26,6 @@ import java.time.LocalDateTime
  * transactions move with the totals, as far under them on every frame as at rest. Once the bar is
  * still, they slide to their new places again when what's over them changes.
  */
-@OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 class PullToSearchMotionTest : FingerTest() {
     // Where the totals and the last transaction are on a frame, in px from the screen's top.
     private data class Frame(val totals: Float, val transaction: Float)

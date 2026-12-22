@@ -38,7 +38,7 @@ data class EverydayRest(val other: Double, val card: Double) {
 }
 
 /** A month of the past, with what it still spent after each of its days, [byDay] by the day's index. */
-data class PastRests(val month: YearMonth, val byDay: List<EverydayRest>)
+data class PastRests(val byDay: List<EverydayRest>)
 
 /**
  * Each of [months], with its days as the month's start day has them, and what it still spent after
@@ -56,10 +56,10 @@ fun pastRests(
     val onCards = months.map { (_, days) -> DoubleArray(days.size) }
     flows.chosen().forEach { flow -> at[flow.day]?.let { (m, i) -> spent[m][i] += flow.amount } }
     charged.chosen().forEach { flow -> at[flow.day]?.let { (m, i) -> onCards[m][i] += flow.amount } }
-    return months.mapIndexed { m, (month, days) ->
+    return months.mapIndexed { m, (_, days) ->
         val other = days.indices.map { spent[m][it] - onCards[m][it] }.sumsAfter()
         val card = onCards[m].toList().sumsAfter()
-        PastRests(month, days.indices.map { EverydayRest(other = other[it], card = card[it]) })
+        PastRests(days.indices.map { EverydayRest(other = other[it], card = card[it]) })
     }
 }
 

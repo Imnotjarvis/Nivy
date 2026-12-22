@@ -151,7 +151,6 @@ fun BoxWithConstraintsScope.LoanModal(
 
     NivyModal(
         modifier = modifier,
-        id = shown?.id,
         visible = modal != null,
         dismiss = dismiss,
         shiftIfKeyboardShown = false,

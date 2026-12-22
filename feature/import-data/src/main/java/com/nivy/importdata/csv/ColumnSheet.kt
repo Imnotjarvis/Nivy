@@ -37,7 +37,6 @@ import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
-import java.util.UUID
 
 /**
  * The sheet that chooses a [field]'s column, null while it's closed: the file's [columns], each with
@@ -62,7 +61,6 @@ internal fun BoxWithConstraintsScope.ColumnSheet(
     }
 
     NivyModal(
-        id = opening?.id,
         visible = field != null,
         dismiss = dismiss,
         primaryAction = {
@@ -82,8 +80,8 @@ internal fun BoxWithConstraintsScope.ColumnSheet(
     }
 }
 
-/** A sheet as it opens: what it starts from, and an id of its own, so that Back closes it. */
-private class Opening(val draft: ColumnDraft, val id: UUID = UUID.randomUUID())
+/** A sheet as it opens, another each time: what it starts from. */
+private class Opening(val draft: ColumnDraft)
 
 /** Whether the field's sheet asks how its column is read too, and so waits for Done. */
 private val CSVField.asksHow: Boolean

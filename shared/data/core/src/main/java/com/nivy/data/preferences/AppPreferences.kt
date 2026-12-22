@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import java.time.Instant
 import java.time.YearMonth
 import java.time.format.DateTimeParseException
@@ -134,7 +135,6 @@ class AppPreferences @Inject constructor(
             theme = Theme.stored(prefs[ThemeName]) ?: Theme.AUTO,
             baseCurrency = baseCurrency,
             bufferAmount = prefs[BufferAmount] ?: 0.0,
-            name = prefs[UserName].orEmpty(),
         )
     }
 
@@ -143,7 +143,6 @@ class AppPreferences @Inject constructor(
             it[ThemeName] = settings.theme.name
             it[BaseCurrency] = settings.baseCurrency
             it[BufferAmount] = settings.bufferAmount
-            it[UserName] = settings.name
         }
     }
 
@@ -157,6 +156,8 @@ class AppPreferences @Inject constructor(
         }
     }
 
+    /** The theme picked, or a restored backup's, as it changes: none until one is set. */
+    val theme: Flow<Theme> = dataStore.data.mapNotNull { Theme.stored(it[ThemeName]) }.distinctUntilChanged()
     suspend fun setTheme(theme: Theme) = set(ThemeName, theme.name)
 
     /** The salary each month's buckets split, in the base currency: 0 until it's set. */
@@ -276,7 +277,6 @@ class AppPreferences @Inject constructor(
         internal val ThemeName = stringPreferencesKey("settings_theme")
         internal val BaseCurrency = stringPreferencesKey("settings_base_currency")
         internal val BufferAmount = doublePreferencesKey("settings_buffer_amount")
-        internal val UserName = stringPreferencesKey("settings_name")
         private val Salary = doublePreferencesKey("buckets_salary")
         private val SetAsideShare = doublePreferencesKey("buckets_set_aside_share")
         private val SalaryFromIncome = booleanPreferencesKey("buckets_salary_from_income")

@@ -120,7 +120,6 @@ fun BoxWithConstraintsScope.AccountModal(
 
     NivyModal(
         modifier = modifier,
-        id = shown?.id,
         visible = modal != null,
         dismiss = dismiss,
         shiftIfKeyboardShown = false,

@@ -83,7 +83,6 @@ fun BoxWithConstraintsScope.CategoryModal(
 
     NivyModal(
         modifier = modifier,
-        id = shown?.id,
         visible = modal != null,
         dismiss = dismiss,
         primaryAction = {

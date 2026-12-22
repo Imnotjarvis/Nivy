@@ -2,7 +2,6 @@ package com.nivy.home
 
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.wallet.ui.theme.components.PageHeaderHeight
-import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,7 +51,6 @@ import com.nivy.wallet.utils.keptAmount
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import kotlin.math.absoluteValue
 
-@ExperimentalAnimationApi
 @Composable
 internal fun HomeHeader(
     period: TimePeriod,
@@ -129,7 +127,6 @@ private fun HeaderRow(
     }
 }
 
-@ExperimentalAnimationApi
 @Composable
 fun CashFlowInfo(
     currency: String,

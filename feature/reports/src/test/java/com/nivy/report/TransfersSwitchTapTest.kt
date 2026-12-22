@@ -1,6 +1,5 @@
 package com.nivy.report
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,7 +35,6 @@ class TransfersSwitchTapTest : PageTapTest() {
         words shouldContain TransferredOut
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     private fun onThePage(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview(timeProvider = ReportSample.December14) {
             UI(

@@ -67,7 +67,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -86,7 +85,6 @@ fun BoxWithConstraintsScope.ChooseStartDateOfMonthModal(
     modifier: Modifier = Modifier,
     title: String = stringResource(R.string.start_day_of_month),
     line: (@Composable (Int) -> String)? = null,
-    id: UUID = UUID.randomUUID(),
     onStartDateOfMonthSelected: (Int) -> Unit,
 ) {
     // A new wheel each time it opens, on the day set then; it keeps its day while it fades out.
@@ -100,7 +98,6 @@ fun BoxWithConstraintsScope.ChooseStartDateOfMonthModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

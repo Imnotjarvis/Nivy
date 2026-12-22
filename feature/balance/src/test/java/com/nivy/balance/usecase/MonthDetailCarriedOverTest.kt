@@ -78,7 +78,7 @@ class MonthDetailCarriedOverTest {
         coEvery { salaryFromIncome() } returns false
         coEvery { setAsideShare() } returns null
         coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
         coEvery { carrySince() } answers { carrySince }
     }
     private val monthSplitUseCase = MonthSplitUseCase(

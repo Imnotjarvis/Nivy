@@ -11,7 +11,6 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeProvider
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.UUID
 
 /** Today's date in this format, with its year, to show what the format looks like. */
 @Composable
@@ -26,7 +25,6 @@ internal fun BoxWithConstraintsScope.ChooseDateFormatModal(
     dismiss: () -> Unit,
     onSelect: (DateDisplayFormat) -> Unit,
 ) = ChooseOptionModal(
-    id = ModalId,
     visible = visible,
     title = stringResource(R.string.date_format),
     options = DateDisplayFormat.entries,
@@ -37,5 +35,3 @@ internal fun BoxWithConstraintsScope.ChooseDateFormatModal(
     dismiss = dismiss,
     onSelect = onSelect,
 )
-
-private val ModalId = UUID.randomUUID()

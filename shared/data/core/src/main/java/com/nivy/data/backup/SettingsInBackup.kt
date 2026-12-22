@@ -8,8 +8,8 @@ import kotlin.enums.enumEntries
 /**
  * The settings a backup carries as text, under the names the app keeps them under. Restored, they
  * replace the current ones; one that the file doesn't mention, or with a value it can't have, stays
- * as it is. The theme, the base currency and the name come in [SettingsBackup] instead, as older
- * versions read them, and [BackupDataUseCase] brings the buckets.
+ * as it is. The theme and the base currency come in [SettingsBackup] instead, as older versions
+ * read them, and [BackupDataUseCase] brings the buckets.
  */
 internal class SettingsInBackup(private val preferences: AppPreferences) {
     private val settings = with(preferences) {

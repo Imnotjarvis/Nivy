@@ -109,7 +109,6 @@ internal fun CashewPlanner.planLongTermLoan(objective: CashewObjective, rows: Li
     }
 }
 
-@Suppress("LongParameterList") // a loan's fields
 private fun CashewPlanner.loan(
     name: String,
     amount: PositiveDouble,

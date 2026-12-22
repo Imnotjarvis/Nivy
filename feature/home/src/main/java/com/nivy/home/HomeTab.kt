@@ -1,8 +1,6 @@
 package com.nivy.home
 
 import androidx.activity.compose.ReportDrawnWhen
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,8 +38,6 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 
-@ExperimentalAnimationApi
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
     val viewModel: HomeViewModel = screenScopedViewModel()
@@ -54,9 +50,6 @@ fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
 
 // Its modifier goes to its content and to its menu's button, which is drawn beside the content to
 // stay over the menu's panel.
-@Suppress("ModifierReused", "ComposeModifierReused")
-@ExperimentalAnimationApi
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.HomeUi(
     uiState: HomeState,
@@ -161,7 +154,6 @@ internal fun BoxWithConstraintsScope.HomeUi(
     }
 }
 
-@ExperimentalAnimationApi
 @Composable
 private fun HomeLazyColumn(
     state: HomeState,

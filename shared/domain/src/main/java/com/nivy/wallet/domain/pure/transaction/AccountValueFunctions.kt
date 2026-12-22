@@ -4,8 +4,8 @@ import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
-import com.nivy.data.temp.migration.getAccountId
-import com.nivy.data.temp.migration.getValue
+import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getFromValue
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -20,14 +20,14 @@ object AccountValueFunctions {
     ): BigDecimal = with(transaction) {
         when (this) {
             is Transfer -> handleTransfer(accountId)
-            is Expense -> getValue().negate()
-            is Income -> getValue()
+            is Expense -> amount().negate()
+            is Income -> amount()
         }
     }
 
     // Out of the account, or into it. A transfer to its own account can't be read (TransactionMapper).
     private fun Transfer.handleTransfer(accountId: UUID): BigDecimal = when (accountId) {
-        getAccountId() -> getValue().negate()
+        fromAccount.value -> amount().negate()
         toAccount.value -> toValue.amount.value.toBigDecimal()
         else -> BigDecimal.ZERO
     }
@@ -36,8 +36,8 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (!metadata.leftOut && this.getAccountId() == accountId && this is Income) {
-            getValue()
+        if (!metadata.leftOut && this.getFromAccount().value == accountId && this is Income) {
+            amount()
         } else {
             BigDecimal.ZERO
         }
@@ -58,8 +58,8 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (!metadata.leftOut && this.getAccountId() == accountId && this is Expense) {
-            getValue()
+        if (!metadata.leftOut && this.getFromAccount().value == accountId && this is Expense) {
+            amount()
         } else {
             BigDecimal.ZERO
         }
@@ -69,10 +69,12 @@ object AccountValueFunctions {
         transaction: Transaction,
         accountId: UUID
     ): BigDecimal = with(transaction) {
-        if (!metadata.leftOut && this.getAccountId() == accountId && this is Transfer) {
-            getValue()
+        if (!metadata.leftOut && this.getFromAccount().value == accountId && this is Transfer) {
+            amount()
         } else {
             BigDecimal.ZERO
         }
     }
+
+    private fun Transaction.amount(): BigDecimal = getFromValue().amount.value.toBigDecimal()
 }

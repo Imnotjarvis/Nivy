@@ -13,10 +13,8 @@ import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.dao.read.TransactionDao
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
@@ -41,7 +39,6 @@ import com.nivy.ui.LoadTimer
 import com.nivy.ui.R
 import com.nivy.wallet.MainScreenState
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.ThemeState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.data.model.MainTab
@@ -74,7 +71,6 @@ private val RevealHiddenFor = 5.seconds
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val periodState: PeriodState,
-    private val themeState: ThemeState,
     private val mainScreenState: MainScreenState,
     private val nav: Navigation,
     private val dueTransactionsUseCase: DueTransactionsUseCase,
@@ -225,15 +221,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun load(timePeriod: TimePeriod) {
         val timer = LoadTimer("Home")
-        val settings = timer.step("settings") {
-            val stored = appPreferences.settings()
-            AppSettings(
-                theme = stored?.theme ?: themeState.theme,
-                baseCurrency = currencyRepository.getBaseCurrency().code,
-                bufferAmount = stored?.bufferAmount ?: 0.0,
-                name = stored?.name.orEmpty(),
-            )
-        }
+        val baseCurrency = timer.step("settings") { currencyRepository.getBaseCurrency().code }
         val hideBalance = appPreferences.hideCurrentBalance()
         val hideIncome = appPreferences.hideIncome()
 
@@ -243,25 +231,27 @@ class HomeViewModel @Inject constructor(
         this.hideBalance = hideBalance
         this.hideIncome = hideIncome
 
-        // This method is used to restore the theme when user imports locally backed up data
-        themeState.switchTheme(theme = settings.theme)
-
         val timeRange = period.toRange(
             startDateOfMonth = periodState.startDayOfMonth,
             timeConverter = timeConverter,
             timeProvider = timeProvider
         ).toUTCCloseTimeRange()
 
-        val withAccounts = timer.step("accounts") { loadAppBaseData(settings to timeRange) }
-        val currencyAndRange = settings.baseCurrency to timeRange
+        timer.step("accounts") {
+            baseData = AppBaseData(
+                baseCurrency = baseCurrency,
+                accounts = accountRepository.findAll().toImmutableList(),
+                categories = categoryRepository.findAll().toImmutableList(),
+            )
+        }
         // First what shows above the transactions, so that nothing comes in over them and pushes
         // them down; then the transactions; last the balance, which reads every transaction there is.
         timer.step("cards") { loadCustomerJourney() }
-        timer.step("planned") { loadDueTrns(currencyAndRange) }
-        val leftADay = timer.step("left a day") { runningMonthsLeftADay(timePeriod, settings.baseCurrency) }
-        timer.step("month totals") { loadMonthTotals(withAccounts, leftADay) }
-        timer.step("transactions") { loadTrnHistory(currencyAndRange) }
-        timer.step("balance") { loadBalance(settings.baseCurrency) }
+        timer.step("planned") { loadDueTrns(baseCurrency, timeRange) }
+        val leftADay = timer.step("left a day") { runningMonthsLeftADay(timePeriod, baseCurrency) }
+        timer.step("month totals") { loadMonthTotals(baseCurrency, timeRange, leftADay) }
+        timer.step("transactions") { loadTrnHistory(baseCurrency, timeRange) }
+        timer.step("balance") { loadBalance(baseCurrency) }
         timer.done()
         // Written last: Home shows the period's content once all of it is there.
         contentPeriod = timePeriod
@@ -270,22 +260,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io) {
             syncExchangeRatesUseCase.syncIfDue(currencyRepository.getBaseCurrency())
         }
-    }
-
-    private suspend fun loadAppBaseData(
-        input: Pair<AppSettings, ClosedTimeRange>
-    ): Triple<AppSettings, ClosedTimeRange, List<Account>> {
-        val (settings, timeRange) = input
-        val accounts = accountRepository.findAll()
-        val categories = categoryRepository.findAll()
-
-        baseData = AppBaseData(
-            baseCurrency = settings.baseCurrency,
-            categories = categories.toImmutableList(),
-            accounts = accounts.toImmutableList()
-        )
-
-        return Triple(settings, timeRange, accounts)
     }
 
     // What's left to spend a day while [period] is the running month: none on any other.
@@ -301,14 +275,10 @@ class HomeViewModel @Inject constructor(
     }
 
     // [leftADay] shows under the totals and comes with them: after, it would push down what's under it.
-    private suspend fun loadMonthTotals(
-        input: Triple<AppSettings, ClosedTimeRange, List<Account>>,
-        leftADay: LeftADay?,
-    ) {
-        val (settings, timeRange, accounts) = input
+    private suspend fun loadMonthTotals(baseCurrency: String, timeRange: ClosedTimeRange, leftADay: LeftADay?) {
         stats = walletIncomeExpenseUseCase.incomeExpense(
-            baseCurrency = settings.baseCurrency,
-            accounts = accounts,
+            baseCurrency = baseCurrency,
+            accounts = baseData.accounts,
             range = timeRange
         )
         this.leftADay = leftADay
@@ -320,9 +290,7 @@ class HomeViewModel @Inject constructor(
         balanceLoaded = true
     }
 
-    private suspend fun loadTrnHistory(input: Pair<String, ClosedTimeRange>) {
-        val (baseCurrency, timeRange) = input
-
+    private suspend fun loadTrnHistory(baseCurrency: String, timeRange: ClosedTimeRange) {
         history = historyWithDateDividersUseCase.history(
             range = timeRange,
             baseCurrency = baseCurrency
@@ -330,8 +298,7 @@ class HomeViewModel @Inject constructor(
         historyLoaded = true
     }
 
-    private suspend fun loadDueTrns(input: Pair<String, ClosedTimeRange>) {
-        val (baseCurrency, timeRange) = input
+    private suspend fun loadDueTrns(baseCurrency: String, timeRange: ClosedTimeRange) {
         val upcomingResult = upcomingTransactionsUseCase.upcoming(baseCurrency = baseCurrency, range = timeRange)
         upcoming = DueSection(
             trns = upcomingResult.upcomingTrns.toImmutableList(),

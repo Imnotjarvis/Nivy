@@ -47,7 +47,6 @@ class ScheduleDialogCasesPaparazziTest : PaparazziScreenshotTest() {
         }
     }
 
-    @Suppress("FunctionNaming")
     @androidx.compose.runtime.Composable
     private fun Dialog(data: RecurringRuleModalData) {
         NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {

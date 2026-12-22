@@ -7,8 +7,8 @@ import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
 import com.nivy.data.model.getToAccount
+import com.nivy.data.model.getTransactionType
 import com.nivy.data.repository.mapper.TransactionMapper
-import com.nivy.data.temp.migration.getTransactionType
 import java.time.Instant
 import java.util.UUID
 

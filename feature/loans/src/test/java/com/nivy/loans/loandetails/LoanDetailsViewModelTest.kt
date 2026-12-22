@@ -27,13 +27,16 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.wallet.domain.pure.loan.LoanProgress
+import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
+import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
 import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
 import com.nivy.ui.testing.runTest
+import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
 import com.nivy.wallet.domain.logic.model.EditLoanRecordData
 import io.kotest.matchers.shouldBe
@@ -41,12 +44,15 @@ import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.UUID
 
 class LoanDetailsViewModelTest {
@@ -94,6 +100,14 @@ class LoanDetailsViewModelTest {
         }
     }
     private val nav = mockk<Navigation>(relaxed = true)
+
+    // November 20 and 18:45 are picked, as soon as the pickers open.
+    private val dateTimePicker = mockk<DateTimePicker> {
+        every { pickDate(any<LocalDate>(), any(), any(), any()) } answers {
+            arg<(LocalDate) -> Unit>(3)(LocalDate.of(2026, 11, 20))
+        }
+        every { pickTime(any(), any()) } answers { secondArg<(LocalTime) -> Unit>()(LocalTime.of(18, 45)) }
+    }
     private val toaster = mockk<Toaster>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
@@ -107,7 +121,7 @@ class LoanDetailsViewModelTest {
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, dollars) },
         timeConverter = TestTimeConverter(),
         timeProvider = FixedTime,
-        dateTimePicker = mockk(relaxed = true),
+        dateTimePicker = dateTimePicker,
         dispatchers = TestDispatchersProvider,
         userWrites = UserWrites(toaster, saveHaptics),
     ).also { it.screen = LoanDetailsScreen(loanId = loan.id.value) }
@@ -312,6 +326,69 @@ class LoanDetailsViewModelTest {
         // then
         coVerify(exactly = 1) { loanTransactionsUseCase.deleteLoan(loan.id) }
         verify { saveHaptics wasNot Called }
+    }
+
+    @Test
+    fun `a date picked for a payment keeps its time, and a time picked keeps its date`() {
+        // given: its dialog, open
+        val open = LoanRecordModalEvent.OnClickLoanRecord(
+            DisplayLoanRecord(payment, account = bank, loanCurrencyCode = "EUR", loanRecordCurrencyCode = "EUR")
+        )
+
+        // when
+        viewModel.runTest(events = listOf(open, LoanRecordModalEvent.OnChangeDate)) {
+            // then
+            loanRecordModalData?.loanRecord?.dateTime shouldBe Instant.parse("2026-11-20T10:00:00Z")
+            loanModalData shouldBe null
+        }
+        verify { dateTimePicker.pickDate(LocalDate.of(2026, 11, 1), any(), any(), any()) }
+
+        // when
+        viewModel.runTest(events = listOf(open, LoanRecordModalEvent.OnChangeTime)) {
+            // then
+            loanRecordModalData?.loanRecord?.dateTime shouldBe Instant.parse("2026-11-01T18:45:00Z")
+        }
+        verify { dateTimePicker.pickTime(LocalTime.of(10, 0), any()) }
+    }
+
+    @Test
+    fun `a date and a time picked for the loan, which had none, start from now`() {
+        // when
+        viewModel.runTest(
+            events = listOf(LoanDetailsScreenEvent.OnEditLoanClick, LoanModalEvent.OnChangeDate)
+        ) {
+            // then
+            loanModalData?.loan?.dateTime shouldBe LocalDateTime.of(2026, 11, 20, 12, 0)
+        }
+
+        // when
+        viewModel.runTest(events = listOf(LoanModalEvent.OnChangeTime)) {
+            // then
+            loanModalData?.loan?.dateTime shouldBe LocalDateTime.of(2026, 11, 20, 18, 45)
+        }
+    }
+
+    @Test
+    fun `a new payment has the date and the time picked, and the next one is from now again`() {
+        // when
+        viewModel.runTest(
+            events = listOf(
+                LoanDetailsScreenEvent.OnAddRecord,
+                LoanRecordModalEvent.OnChangeDate,
+                LoanRecordModalEvent.OnChangeTime,
+            )
+        ) {
+            // then
+            dateTime shouldBe Instant.parse("2026-11-20T18:45:00Z")
+        }
+
+        // when: closed, with a picker left open
+        viewModel.runTest(
+            events = listOf(LoanRecordModalEvent.OnDismissLoanRecord, LoanRecordModalEvent.OnChangeDate)
+        ) {
+            // then
+            dateTime shouldBe Instant.parse("2026-11-15T12:00:00Z")
+        }
     }
 
     private fun record(

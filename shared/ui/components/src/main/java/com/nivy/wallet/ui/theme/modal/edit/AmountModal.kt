@@ -95,7 +95,6 @@ fun BoxWithConstraintsScope.AmountModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

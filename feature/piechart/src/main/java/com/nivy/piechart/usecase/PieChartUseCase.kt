@@ -14,8 +14,8 @@ import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
-import com.nivy.data.temp.migration.getAccountId
-import com.nivy.data.temp.migration.getTransactionType
+import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getTransactionType
 import com.nivy.design.system.colors.RedLight
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
@@ -188,10 +188,10 @@ class PieChartUseCase @Inject constructor(
         transactions: List<Transaction>,
         accountsUsed: List<Account>,
     ): List<AccountAmount> {
-        val byAccount = transactions.groupBy { it.getAccountId() }
+        val byAccount = transactions.groupBy { it.getFromAccount() }
         return accountsUsed.map { account ->
             val totals = transactionsIncomeExpenseUseCase.incomeExpense(
-                transactions = byAccount[account.id.value].orEmpty(),
+                transactions = byAccount[account.id].orEmpty(),
                 baseCurrency = baseCurrency,
                 accounts = listOf(account),
             )

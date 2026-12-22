@@ -61,11 +61,9 @@ import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.ShapeTop
 import androidx.activity.compose.BackHandler
-import androidx.compose.runtime.key
 
 @Composable
 fun BoxScope.NivyModal(
-    id: UUID?,
     visible: Boolean,
     dismiss: () -> Unit,
     primaryAction: @Composable () -> Unit,
@@ -149,11 +147,8 @@ fun BoxScope.NivyModal(
                 }
                 .zIndex(1000f)
         ) {
-            ModalBackHandling(
-                modalId = id,
-                visible = visible,
-                dismiss = dismiss
-            )
+            // Registered as the dialog opens: back closes the one opened last first.
+            BackHandler(enabled = visible, onBack = dismiss)
 
             content()
 
@@ -211,35 +206,6 @@ private class Kept<T>(var value: T)
 @Composable
 fun dialogOpening(visible: Boolean, id: UUID? = null): UUID =
     dialogData(remember(visible, id) { UUID.randomUUID() }, visible)
-
-@Composable
-private fun ModalBackHandling(
-    modalId: UUID?,
-    visible: Boolean,
-    dismiss: () -> Unit
-) {
-    AddModalBackHandling(
-        modalId = modalId,
-        visible = visible,
-        action = {
-            dismiss()
-        }
-    )
-}
-
-// While visible, back runs [action] (e.g. closes the dialog). The handler that registered last
-// runs first, and keying it on [modalId] registers it again whenever a dialog opens with a new
-// id, so the dialog opened last closes first.
-@Composable
-fun AddModalBackHandling(
-    modalId: UUID?,
-    visible: Boolean,
-    action: () -> Unit
-) {
-    key(modalId) {
-        BackHandler(enabled = visible, onBack = action)
-    }
-}
 
 @Suppress("ParameterNaming")
 @Composable

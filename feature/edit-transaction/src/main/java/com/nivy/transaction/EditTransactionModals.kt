@@ -1,6 +1,5 @@
 package com.nivy.transaction
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -47,7 +46,6 @@ internal class OpenModals {
 }
 
 /** The editor's modals, each shown while [open] says so; [afterCategoryChoice] runs once one is chosen. */
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.EditTransactionModals(
     open: OpenModals,
@@ -157,7 +155,7 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
         allTagList = state.tags,
         selectedTagList = state.transactionAssociatedTags,
         onTagAdd = { onEvent(TagEvent.SaveTag(name = it)) },
-        onTagEdit = { oldTag, newTag -> onEvent(TagEvent.OnTagEdit(oldTag, newTag)) },
+        onTagEdit = { onEvent(TagEvent.OnTagEdit(it)) },
         onTagDelete = { onEvent(TagEvent.OnTagDelete(it)) },
         onTagSelected = { onEvent(TagEvent.OnTagSelect(it)) },
         onTagDeSelected = { onEvent(TagEvent.OnTagDeSelect(it)) },

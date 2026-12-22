@@ -118,7 +118,6 @@ class OnboardingViewModel @Inject constructor(
             appPreferences.saveSettings(
                 AppSettings(
                     theme = if (isSystemDarkMode) Theme.DARK else Theme.LIGHT,
-                    name = "",
                     baseCurrency = defaultCurrency.code,
                     // The savings goal: none until the user sets one, in Budgets.
                     bufferAmount = 0.0,

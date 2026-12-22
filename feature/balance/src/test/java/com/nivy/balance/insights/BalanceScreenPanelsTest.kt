@@ -117,7 +117,7 @@ class BalanceScreenPanelsTest {
         coEvery { setAsideShare() } returns null
         coEvery { salaryFromIncome() } returns false
         coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
     }
 
     private val panels = panels(today = november(9))

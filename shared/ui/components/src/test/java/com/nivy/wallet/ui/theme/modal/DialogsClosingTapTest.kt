@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.modal
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -137,7 +136,6 @@ class DialogsClosingTapTest : PageTapTest() {
         savedCurrency shouldBe "USD"
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun BoxWithConstraintsScope.CategoryPicker() = ChooseCategoryModal(
         visible = open,

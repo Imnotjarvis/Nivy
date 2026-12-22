@@ -1,5 +1,6 @@
 package com.nivy.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -50,8 +51,6 @@ import com.nivy.wallet.ui.theme.components.MenuPanel
 import com.nivy.wallet.ui.theme.components.MenuRow
 import com.nivy.wallet.ui.theme.components.PageHeaderHeight
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
-import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
-import java.util.UUID
 
 /**
  * Home's quick access, opened by the round button at the start of its header: the screens it
@@ -82,10 +81,7 @@ fun BoxWithConstraintsScope.MoreMenu(
     val shown by remember { derivedStateOf { progress.value > 0f } }
 
     if (shown) {
-        val modalId = remember { UUID.randomUUID() }
-        AddModalBackHandling(modalId = modalId, visible = expanded) {
-            setExpanded(false)
-        }
+        BackHandler(enabled = expanded) { setExpanded(false) }
 
         // The dim and the panel read the animated value while drawing, not in composition.
         Spacer(

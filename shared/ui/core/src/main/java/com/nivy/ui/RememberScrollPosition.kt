@@ -13,7 +13,7 @@ private val saveMap = mutableMapOf<String, KeyParams>()
 
 @Immutable
 private data class KeyParams(
-    val params: String = "",
+    val params: String,
     val index: Int,
     val scrollOffset: Int
 )
@@ -22,25 +22,12 @@ private data class KeyParams(
  * Save scroll state on all time.
  * @param key value for comparing screen
  * @param params arguments for find different between equals screen
- * @param initialFirstVisibleItemIndex see [LazyListState.firstVisibleItemIndex]
- * @param initialFirstVisibleItemScrollOffset see [LazyListState.firstVisibleItemScrollOffset]
  */
 @Composable
-fun rememberScrollPositionListState(
-    key: String,
-    params: String = "",
-    initialFirstVisibleItemIndex: Int = 0,
-    initialFirstVisibleItemScrollOffset: Int = 0
-): LazyListState {
+fun rememberScrollPositionListState(key: String, params: String = ""): LazyListState {
     val scrollState = rememberSaveable(saver = LazyListState.Saver) {
-        var savedValue = saveMap[key]
-        if (savedValue?.params != params) savedValue = null
-        val savedIndex = savedValue?.index ?: initialFirstVisibleItemIndex
-        val savedOffset = savedValue?.scrollOffset ?: initialFirstVisibleItemScrollOffset
-        LazyListState(
-            savedIndex,
-            savedOffset
-        )
+        val saved = saveMap[key]?.takeIf { it.params == params }
+        LazyListState(saved?.index ?: 0, saved?.scrollOffset ?: 0)
     }
     DisposableEffect(Unit) {
         onDispose {

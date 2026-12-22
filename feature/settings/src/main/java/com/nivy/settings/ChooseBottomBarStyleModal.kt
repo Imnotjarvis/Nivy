@@ -35,7 +35,6 @@ import com.nivy.wallet.ui.theme.components.BottomBarStylePreview
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import java.util.UUID
 
 /**
  * The bottom bar's styles, each with Home's bar drawn in it: pill-shaped, its tabs and the + button
@@ -47,7 +46,7 @@ internal fun BoxWithConstraintsScope.ChooseBottomBarStyleModal(
     dismiss: () -> Unit,
     onChoose: (BottomBarStyle) -> Unit,
 ) {
-    NivyModal(id = ModalId, visible = visible, dismiss = dismiss, primaryAction = { }) {
+    NivyModal(visible = visible, dismiss = dismiss, primaryAction = { }) {
         Spacer(Modifier.height(32.dp))
         ModalTitle(text = stringResource(R.string.bottom_bar))
         Spacer(Modifier.height(12.dp))
@@ -112,4 +111,3 @@ private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () ->
 }
 
 private val SelectedOutline = 2.dp
-private val ModalId = UUID.randomUUID()

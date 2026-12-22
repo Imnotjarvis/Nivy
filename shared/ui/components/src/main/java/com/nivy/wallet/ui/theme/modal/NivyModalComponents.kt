@@ -139,7 +139,6 @@ fun ModalPositiveButton(
 @Composable
 fun ModalDelete(
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     testTag: String = "modal_delete",
     onClick: () -> Unit
 ) {
@@ -149,7 +148,6 @@ fun ModalDelete(
             .testTag(testTag),
         icon = R.drawable.ic_delete,
         backgroundColor = deleteRed(),
-        enabled = enabled,
         tint = White,
         contentDescription = stringResource(R.string.delete),
         onClick = onClick

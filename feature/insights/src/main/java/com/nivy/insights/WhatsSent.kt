@@ -45,7 +45,6 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.utils.unbroken
 import java.time.LocalDate
-import java.util.UUID
 
 /** A group of What's sent: its [title], the grey [lines] under it where it needs any, and its [rows]. */
 @Immutable
@@ -63,7 +62,7 @@ internal fun BoxScope.WhatsSentSheet(
     periodWords: String,
     dismiss: () -> Unit,
 ) {
-    NivyModal(id = SentSheetId, visible = visible && payload != null, dismiss = dismiss, primaryAction = {}) {
+    NivyModal(visible = visible && payload != null, dismiss = dismiss, primaryAction = {}) {
         if (payload != null) WhatsSent(payload, periodWords)
     }
 }
@@ -538,8 +537,6 @@ private fun SheetLine(text: String) {
         style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
     )
 }
-
-private val SentSheetId: UUID = UUID.randomUUID()
 
 // The most names written out in a list, before how many more there are.
 private const val Named = 3

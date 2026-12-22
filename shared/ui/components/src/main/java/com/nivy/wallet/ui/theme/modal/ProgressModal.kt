@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -24,7 +23,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.shapes.PillShape
-import java.util.UUID
 
 @Composable
 fun BoxWithConstraintsScope.ProgressModal(
@@ -35,7 +33,6 @@ fun BoxWithConstraintsScope.ProgressModal(
 ) {
     NivyModal(
         modifier = modifier,
-        id = remember { UUID.randomUUID() },
         visible = visible,
         dismiss = {},
         primaryAction = {},

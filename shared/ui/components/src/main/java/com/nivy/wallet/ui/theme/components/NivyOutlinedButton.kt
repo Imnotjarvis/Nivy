@@ -18,7 +18,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,17 +41,16 @@ fun NivyOutlinedButton(
     // A × at the end, read as [clearLabel], when there's something to clear.
     onClear: (() -> Unit)? = null,
     clearLabel: String? = null,
-    shape: Shape = PillShape,
     onClick: () -> Unit,
 ) {
     val pure = MaterialTheme.colorScheme.surface
     Row(
         modifier = modifier
-            .clip(shape)
+            .clip(PillShape)
             .defaultMinSize(minWidth, minHeight)
-            .border(2.dp, borderColor, shape)
+            .border(2.dp, borderColor, PillShape)
             .thenIf(solidBackground) {
-                background(pure, shape)
+                background(pure, PillShape)
             }
             .clickable(
                 onClick = onClick,
@@ -121,23 +119,13 @@ fun NivyOutlinedButtonFillMaxWidth(
     text: String,
     @DrawableRes iconStart: Int?,
     modifier: Modifier = Modifier,
-    solidBackground: Boolean = false,
-    iconTint: Color = MaterialTheme.colorScheme.onSurface,
-    borderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    textColor: Color = MaterialTheme.colorScheme.onSurface,
-    padding: Dp = 16.dp,
     onClick: () -> Unit,
 ) {
-    val pure = MaterialTheme.colorScheme.surface
-    val rFull = PillShape
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(PillShape)
-            .border(2.dp, borderColor, PillShape)
-            .thenIf(solidBackground) {
-                background(pure, rFull)
-            }
+            .border(2.dp, MaterialTheme.colorScheme.surfaceVariant, PillShape)
             .clickable(
                 onClick = onClick,
             ),
@@ -148,17 +136,17 @@ fun NivyOutlinedButtonFillMaxWidth(
 
             NivyIcon(
                 icon = iconStart,
-                tint = iconTint,
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
 
         Spacer(Modifier.weight(1f))
 
         Text(
-            modifier = Modifier.padding(vertical = padding),
+            modifier = Modifier.padding(vertical = 16.dp),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = textColor,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold
             ),
         )

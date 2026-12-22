@@ -1,7 +1,6 @@
 package com.nivy.onboarding.steps
 
 import com.nivy.design.system.colors.tinted
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -35,7 +34,6 @@ import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
 import com.nivy.design.system.colors.categoryColor
 import androidx.compose.material3.MaterialTheme
 
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.OnboardingCategories(
     suggestions: List<CreateCategoryData>,

@@ -61,7 +61,7 @@ internal class EditorTags(
             is TagEvent.OnTagDeSelect -> removeAssociation(event.selectedTag)
             is TagEvent.OnTagSearch -> search(event.query)
             is TagEvent.OnTagDelete -> delete(event.selectedTag)
-            is TagEvent.OnTagEdit -> update(event.newTag)
+            is TagEvent.OnTagEdit -> update(event.tag)
         }
     }
 

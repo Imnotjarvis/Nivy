@@ -33,7 +33,6 @@ class ModalClosingTest : FingerTest() {
     private fun AddDialog() = NivyPreview {
         Box(Modifier.fillMaxSize()) {
             NivyModal(
-                id = null,
                 visible = open,
                 dismiss = { open = false },
                 primaryAction = {

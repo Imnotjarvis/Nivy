@@ -144,7 +144,7 @@ class BackupDataUseCaseAndroidTest {
 
     private suspend fun shouldHaveTheBackupsSettingsAndBalances() {
         appPreferences.settings() shouldBe
-            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0, name = "Ana")
+            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0)
         appPreferences.showNotifications() shouldBe false
         appPreferences.hideCurrentBalance() shouldBe true
         appPreferences.transfersAsIncomeExpense() shouldBe true

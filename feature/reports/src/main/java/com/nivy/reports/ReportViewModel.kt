@@ -26,6 +26,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromValue
+import com.nivy.data.model.getTransactionType
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -34,7 +35,6 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.data.temp.migration.getTransactionType
 import com.nivy.design.system.colors.Gray
 import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
