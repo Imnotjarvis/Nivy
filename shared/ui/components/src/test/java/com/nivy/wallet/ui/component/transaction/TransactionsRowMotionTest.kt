@@ -159,7 +159,7 @@ class TransactionsRowMotionTest {
     // As on Home: room under what's over the list, then payments to come and the history.
     @Composable
     private fun TransactionList(state: ListState, animated: Boolean) {
-        NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+        NivyMaterial3Theme(dark = false) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {
                 LazyColumn {
                     item { Spacer(Modifier.height(16.dp)) }

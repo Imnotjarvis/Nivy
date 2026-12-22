@@ -32,12 +32,12 @@ class WalletBalanceWidgetColorsTest {
     }
 
     @Test
-    fun `the dark theme draws white on the app's black, whether the phone is light or dark`() {
+    fun `the dark theme draws white on the app's true black, whether the phone is light or dark`() {
         val colors = widgetColors(Theme.DARK, nivy, minimal = false)
 
         colors.night shouldBe colors.day
         colors.day shouldBe WidgetTones(
-            surface = Black,
+            surface = TrueBlack,
             text = White,
             gray = GrayOnDark,
             button = CardDark,
@@ -45,14 +45,6 @@ class WalletBalanceWidgetColorsTest {
             expense = White,
             accent = nivy.accent.dark,
         )
-    }
-
-    @Test
-    fun `AMOLED dark is the dark theme on true black, its buttons in the cards' grey`() {
-        val colors = widgetColors(Theme.AMOLED_DARK, nivy, minimal = false)
-
-        colors.night shouldBe colors.day
-        colors.day shouldBe widgetColors(Theme.DARK, nivy, minimal = false).day.copy(surface = TrueBlack)
     }
 
     @Test

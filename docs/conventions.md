@@ -304,10 +304,18 @@ One that looks smaller than those around it gives way to another drawing, as
   (`LocalHapticFeedback`), which its setting turns off, never its vibrator. A save's comes from
   `UserWrites.save`, or from `SaveHaptics` where it isn't one write, and the app's activity plays
   it (`SaveClicks`), as the page that saved may be gone by then.
+- **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
+  over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
+  show where it starts over black, so what opens over a page has an edge in the panels' grey: a
+  sheet along its top and round its corners (`topOutline`), a menu all round (`NivyDropdown`,
+  `MenuPanel`), as the pill bar has. In light, a sheet has the dimmed page behind it and a dropdown
+  its shadow, and neither an edge. A color's tint starts a shade above the black (`tintOver`), or it
+  would be too dark to tell the color.
 - **Fades:** what scrolls under a bar fades into the color it's on: a page's into the page's
-  (`background`), a sheet's into the sheet's (`surface`). In dark the two differ, and a page fading
-  into the sheets' color has a lighter band there. A list ends clear of its fade, so once there's
-  nothing more to scroll the fade covers nothing, and doesn't show.
+  (`background`), a sheet's into the sheet's (`surface`). In dark both are black, but in light they
+  differ by a shade, and a page fading into the sheets' color has a band of it there. A list ends
+  clear of its fade, so once there's nothing more to scroll the fade covers nothing, and doesn't
+  show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
   action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things

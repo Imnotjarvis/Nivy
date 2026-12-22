@@ -41,7 +41,7 @@ class SettingsScrollTest {
     fun `the back button and build number scroll away with the Settings title`() {
         paparazzi.gif(start = 0, end = 680, fps = 10) {
             WithNavigationBar(24.dp, statusBar = 42.dp) {
-                NivyPreview(theme = Theme.AMOLED_DARK) {
+                NivyPreview(theme = Theme.DARK) {
                     root = LocalView.current as RootForTest
                     activity = ActivityStandIn(LocalContext.current)
                     LaunchedEffect(Unit) {
@@ -51,7 +51,7 @@ class SettingsScrollTest {
                         checkNotNull(list.config[SemanticsActions.ScrollBy].action)(0f, (228 * PxPerDp).toFloat())
                     }
                     CompositionLocalProvider(LocalContext provides activity) {
-                        UI(currencyCode = "EUR", theme = Theme.AMOLED_DARK, lockApp = false, onSetCurrency = {})
+                        UI(currencyCode = "EUR", theme = Theme.DARK, lockApp = false, onSetCurrency = {})
                     }
                 }
             }

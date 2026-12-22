@@ -255,11 +255,11 @@ class SettingsViewModelTest {
     @Test
     fun `choosing a theme saves it, and the app takes it`() {
         // when
-        viewModel.onEvent(SettingsEvent.SetTheme(Theme.AMOLED_DARK))
+        viewModel.onEvent(SettingsEvent.SetTheme(Theme.DARK))
 
         // then
-        coVerify { appPreferences.setTheme(Theme.AMOLED_DARK) }
-        verify { themeState.switchTheme(Theme.AMOLED_DARK) }
+        coVerify { appPreferences.setTheme(Theme.DARK) }
+        verify { themeState.switchTheme(Theme.DARK) }
     }
 
     @Test

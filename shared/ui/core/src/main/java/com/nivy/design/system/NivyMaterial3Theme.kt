@@ -11,7 +11,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import com.nivy.design.system.colors.BackgroundDark
 import com.nivy.design.system.colors.BackgroundLight
 import com.nivy.design.system.colors.Black
 import com.nivy.design.system.colors.CardDark
@@ -51,7 +50,6 @@ import com.nivy.design.system.typography.NivyTypography
 //   secondaryContainer    the theme's soft green ("green1")
 @Composable
 fun NivyMaterial3Theme(
-    isTrueBlack: Boolean,
     dark: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
@@ -65,7 +63,7 @@ fun NivyMaterial3Theme(
             wallpaperColors(dynamicLightColorScheme(context), dynamicDarkColorScheme(context))
         }
     }
-    val colorScheme = if (dark) nivyDarkColorScheme(isTrueBlack) else nivyLightColorScheme()
+    val colorScheme = if (dark) nivyDarkColorScheme() else nivyLightColorScheme()
     MaterialTheme(
         colorScheme = if (ColorMode.minimal) colorScheme.monochrome() else colorScheme,
         typography = NivyTypography,
@@ -122,7 +120,9 @@ private fun nivyLightColorScheme(): ColorScheme = lightColorScheme(
     surfaceContainerLowest = White,
 )
 
-private fun nivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = darkColorScheme(
+// On true black: the page, and what opens over it, are off on an OLED screen. What opens over a
+// page has an edge, as its color doesn't set it apart.
+private fun nivyDarkColorScheme(): ColorScheme = darkColorScheme(
     primary = Nivy,
     // White, or black on a light accent: the wallpaper's on dark themes.
     onPrimary = readableOn(Nivy),
@@ -144,30 +144,28 @@ private fun nivyDarkColorScheme(isTrueBlack: Boolean): ColorScheme = darkColorSc
     errorContainer = Palette.RedDark,
     onErrorContainer = Palette.RedLight,
 
-    background = if (isTrueBlack) TrueBlack else BackgroundDark,
+    background = TrueBlack,
     onBackground = White,
-    surface = darkSurface(isTrueBlack),
+    surface = TrueBlack,
     onSurface = White,
     surfaceVariant = CardDark,
     onSurfaceVariant = Gray,
     surfaceTint = White,
     inverseSurface = MediumWhite,
-    inverseOnSurface = darkSurface(isTrueBlack),
+    inverseOnSurface = TrueBlack,
 
     outline = Gray,
     outlineVariant = CardDark,
     scrim = MediumWhite.copy(alpha = 0.8f),
 
-    surfaceBright = darkSurface(isTrueBlack),
-    surfaceDim = darkSurface(isTrueBlack),
-    surfaceContainer = darkSurface(isTrueBlack),
-    surfaceContainerHigh = darkSurface(isTrueBlack),
-    surfaceContainerHighest = darkSurface(isTrueBlack),
-    surfaceContainerLow = darkSurface(isTrueBlack),
-    surfaceContainerLowest = darkSurface(isTrueBlack),
+    surfaceBright = TrueBlack,
+    surfaceDim = TrueBlack,
+    surfaceContainer = TrueBlack,
+    surfaceContainerHigh = TrueBlack,
+    surfaceContainerHighest = TrueBlack,
+    surfaceContainerLow = TrueBlack,
+    surfaceContainerLowest = TrueBlack,
 )
-
-private fun darkSurface(isTrueBlack: Boolean) = if (isTrueBlack) TrueBlack else Black
 
 // Minimal colors, as Material's monochrome scheme: the primary roles are the text color (the hues
 // turn into it), with the background's color on them; the containers are the cards' grey, with

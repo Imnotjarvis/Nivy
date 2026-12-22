@@ -75,7 +75,7 @@ class TransactionsAtRestTest {
     // As on Home: room under what's over the list, then payments to come and two days of history.
     @Composable
     private fun HomeList(animated: Boolean, compact: Boolean) {
-        NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+        NivyMaterial3Theme(dark = false) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {
                 LazyColumn {
                     item { Spacer(Modifier.height(16.dp)) }

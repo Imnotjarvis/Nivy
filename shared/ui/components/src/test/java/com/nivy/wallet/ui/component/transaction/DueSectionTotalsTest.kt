@@ -66,7 +66,7 @@ class DueSectionTotalsTest {
     // Upcoming's header, open, with 750.00 EUR of expenses and 2,100.00 EUR of income.
     private fun drawHeader() {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 NivyPreview(theme = Theme.LIGHT) {
                     panel = MaterialTheme.colorScheme.surfaceVariant.toArgb()
                     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

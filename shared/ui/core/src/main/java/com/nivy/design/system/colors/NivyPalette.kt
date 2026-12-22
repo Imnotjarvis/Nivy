@@ -26,12 +26,13 @@ private val GrayMinimal = Color(0xFF666666)
 
 val MediumBlack = Color(0xFF2B2C2D)
 val Black = Color(0xFF111114)
+
+// The dark theme's screens, and what opens over them.
 val TrueBlack = Color(0xFF000000)
 
-// The screen backgrounds behind everything, a shade apart from White and Black so cards and
-// modals drawn in those stand out.
+// The light theme's screen background behind everything, a shade apart from White so cards and
+// modals drawn in it stand out.
 val BackgroundLight = Color(0xFFFAFAFC)
-val BackgroundDark = Color(0xFF09090A)
 val Transparent = Color(0x00000000)
 
 // The dark theme's cards, a step lighter than its page; the light theme's are MediumWhite, a step

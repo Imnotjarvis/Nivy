@@ -26,7 +26,7 @@ import java.awt.image.BufferedImage
 
 /**
  * What scrolls under a page's foot fades into the page's own color, so where nothing's under it the
- * fade can't be seen: not as a band lighter than the page, as one into the sheets' color is in dark.
+ * fade can't be seen: not as a band a shade off the page, as one into the sheets' color is in light.
  * Measured on every pixel, over an empty page and over one of another color.
  */
 @RunWith(TestParameterInjector::class)

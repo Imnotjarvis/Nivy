@@ -92,7 +92,7 @@ class AppColorsTest {
     @Test
     fun `the accent and second color stand 3 to 1 on the light cards and page, and the dark page`() = everyPalette {
         val backgrounds = if (ColorMode.dark) {
-            listOf(Black, BackgroundDark, TrueBlack)
+            listOf(Black, TrueBlack)
         } else {
             listOf(MediumWhite, BackgroundLight)
         }

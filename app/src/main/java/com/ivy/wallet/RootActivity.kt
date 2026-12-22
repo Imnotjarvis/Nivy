@@ -31,7 +31,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.NivyNavGraph
 import com.nivy.base.SaveHaptics
-import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.design.system.NivyMaterial3Theme
@@ -182,10 +181,7 @@ class RootActivity : AppCompatActivity(), RootScreen {
                 }
             }
 
-            NivyMaterial3Theme(
-                dark = isDarkTheme(themeState.theme, isSystemInDarkTheme),
-                isTrueBlack = themeState.theme == Theme.AMOLED_DARK
-            ) {
+            NivyMaterial3Theme(dark = isDarkTheme(themeState.theme, isSystemInDarkTheme)) {
                 val background = MaterialTheme.colorScheme.background
                 LaunchedEffect(background) {
                     recentsCard(background.toArgb())
@@ -325,10 +321,10 @@ class RootActivity : AppCompatActivity(), RootScreen {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(shows)
     }
 
-    // That card: the screens' background in the app's own theme (light, dark or Amoled, whatever
-    // the phone's), with its bars in the same color. Android takes a transparent bar color as no
-    // color and keeps the starting theme's, a band of the system's own color. Before Android 13,
-    // the window theme gives these colors.
+    // That card: the screens' background in the app's own theme (light or dark, whatever the
+    // phone's), with its bars in the same color. Android takes a transparent bar color as no color
+    // and keeps the starting theme's, a band of the system's own color. Before Android 13, the
+    // window theme gives these colors.
     private fun recentsCard(background: Int) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         setTaskDescription(

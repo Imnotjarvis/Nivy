@@ -141,6 +141,18 @@ class TintTest {
     }
 
     @Test
+    fun `on the dark theme's true black a tint starts a shade above it, so that it shows its color`() {
+        for (strength in ColorStrength.entries) {
+            for (color in PickerColors) {
+                withClue("$color, $strength") {
+                    color.tintOver(TrueBlack, strength) shouldBe color.tintOver(Black, strength)
+                    color.headerTintOver(TrueBlack, strength) shouldBe color.headerTintOver(Black, strength)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `text on a header reads at 4,5 to 1, for every color the picker gives, on both themes`() {
         for (surface in listOf(White, Black, TrueBlack)) {
             for (color in PickerColors) {

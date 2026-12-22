@@ -46,7 +46,7 @@ class PieChartNarrowPaparazziTest {
     @OptIn(ExperimentalFoundationApi::class)
     private fun snapshot(period: TimePeriod) {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 NivyPreview(Theme.LIGHT, timeProvider = PieChartSample.November9) {
                     UI(state = PieChartSample.State.copy(period = period, contentPeriod = period))
                 }

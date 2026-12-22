@@ -12,10 +12,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
-import com.nivy.wallet.ui.edit.core.EditorDropdown
 import com.nivy.wallet.ui.edit.core.EditorMenuItem
 import com.nivy.wallet.ui.theme.components.CircleButton
 import com.nivy.wallet.ui.theme.components.IconSize
+import com.nivy.wallet.ui.theme.components.NivyDropdown
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
 
@@ -34,7 +34,7 @@ internal fun EditorMenu(actions: ImmutableList<EditorAction>, onAction: (EditorA
             expanded = true
         }
 
-        EditorDropdown(expanded = expanded, onDismiss = { expanded = false }) {
+        NivyDropdown(expanded = expanded, onDismiss = { expanded = false }) {
             EditorMenuItems(actions) {
                 expanded = false
                 onAction(it)

@@ -71,9 +71,6 @@ class WalletBalanceWidgetPaparazziTest {
     fun `snapshot the balance widget in the dark theme`() = snapshot(theme = Theme.DARK)
 
     @Test
-    fun `snapshot the balance widget in the AMOLED dark theme`() = snapshot(theme = Theme.AMOLED_DARK)
-
-    @Test
     fun `snapshot the balance widget in minimal colors`() = snapshot(minimal = true)
 
     @Test

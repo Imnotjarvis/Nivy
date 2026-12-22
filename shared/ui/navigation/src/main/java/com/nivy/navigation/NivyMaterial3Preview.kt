@@ -9,6 +9,6 @@ fun NivyMaterial3Preview(
     content: @Composable () -> Unit,
 ) {
     NavigationRoot(navigation = Navigation()) {
-        NivyMaterial3Theme(dark = dark, isTrueBlack = false, content = content)
+        NivyMaterial3Theme(dark = dark, content = content)
     }
 }

@@ -107,7 +107,7 @@ class WalletBalanceWidgetNumbersTest {
         val numbers = numbers(
             today = November20,
             startDay = 15,
-            theme = Theme.AMOLED_DARK,
+            theme = Theme.DARK,
             palette = ColorPalette.SUNSET,
             minimal = true,
             balanceHidden = true,
@@ -122,7 +122,7 @@ class WalletBalanceWidgetNumbersTest {
         shown.appLocked shouldBe true
         shown.hideBalance shouldBe true
         shown.hideIncome shouldBe true
-        shown.theme shouldBe Theme.AMOLED_DARK
+        shown.theme shouldBe Theme.DARK
         shown.palette shouldBe ColorPalette.SUNSET
         shown.minimalColors shouldBe true
     }

@@ -59,7 +59,7 @@ class BudgetNarrowPaparazziTest {
     @Test
     fun `snapshot the whole page on a narrow phone`() {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 BudgetScreenUiTest(isDark = false, state = state)
             }
         }
@@ -81,7 +81,7 @@ class BudgetNarrowPaparazziTest {
             salaryFromIncome = true,
         )
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 BudgetScreenUiTest(isDark = false, state = fromIncome)
             }
         }
@@ -109,7 +109,7 @@ class BudgetNarrowPaparazziTest {
     fun `snapshot the running month carrying over on a narrow phone`() {
         paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600))
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 BudgetScreenUiTest(
                     isDark = false,
                     state = state.copy(
@@ -169,7 +169,7 @@ class BudgetNarrowPaparazziTest {
         paparazzi.unsafeUpdateConfig(deviceConfig = narrowPhone(height = 1600, width = width))
         releaseComposeMainDispatcher()
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 NivyPreview(Theme.LIGHT, timeProvider = SampleToday) {
                     UI(state = state)
                     sheet()

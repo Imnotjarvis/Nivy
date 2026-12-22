@@ -40,23 +40,19 @@ internal data class WidgetColors(val day: WidgetTones, val night: WidgetTones)
 
 /**
  * The widget's colors in the app's [theme], from its [palette]'s accent, as the app's screens draw
- * them: AUTO follows the phone's light or dark, as the app does; AMOLED dark is the dark theme on
- * true black. In [minimal] colors the accent is the text's color, while income's green keeps its
- * own, as on Home; expenses are in the text's color everywhere.
+ * them, on true black in the dark one: AUTO follows the phone's light or dark, as the app does. In
+ * [minimal] colors the accent is the text's color, while income's green keeps its own, as on Home;
+ * expenses are in the text's color everywhere.
  */
 internal fun widgetColors(theme: Theme, palette: AppColors, minimal: Boolean): WidgetColors {
-    fun tones(dark: Boolean, trueBlack: Boolean = false): WidgetTones {
-        val surface = when {
-            !dark -> White
-            trueBlack -> TrueBlack
-            else -> Black
-        }
+    fun tones(dark: Boolean): WidgetTones {
+        val surface = if (dark) TrueBlack else White
         val text = if (dark) White else Black
         return WidgetTones(
             surface = surface,
             text = text,
             gray = gray(dark = dark, minimal = minimal),
-            // The cards' grey, on true black too.
+            // The cards' grey.
             button = if (dark) CardDark else MediumWhite,
             income = incomeGreen(surface),
             // Money out, in the text's color, as the app's amounts and expense icons are.
@@ -71,7 +67,6 @@ internal fun widgetColors(theme: Theme, palette: AppColors, minimal: Boolean): W
     return when (theme) {
         Theme.LIGHT -> tones(dark = false).let { WidgetColors(day = it, night = it) }
         Theme.DARK -> tones(dark = true).let { WidgetColors(day = it, night = it) }
-        Theme.AMOLED_DARK -> tones(dark = true, trueBlack = true).let { WidgetColors(day = it, night = it) }
         Theme.AUTO -> WidgetColors(day = tones(dark = false), night = tones(dark = true))
     }
 }

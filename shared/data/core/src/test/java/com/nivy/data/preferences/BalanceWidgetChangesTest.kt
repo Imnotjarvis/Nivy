@@ -22,7 +22,7 @@ class BalanceWidgetChangesTest {
         val changes = changes()
 
         // when
-        preferences.setTheme(Theme.AMOLED_DARK)
+        preferences.setTheme(Theme.DARK)
         preferences.setColorPalette(ColorPalette.OCEAN)
         preferences.setMinimalColors(true)
         preferences.setHideCurrentBalance(true)

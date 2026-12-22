@@ -49,7 +49,7 @@ fun rootScreen(): RootScreen = LocalContext.current as RootScreen
 /** Whether [theme] is dark; AUTO follows the system setting. */
 fun isDarkTheme(theme: Theme, systemDark: Boolean): Boolean = when (theme) {
     Theme.LIGHT -> false
-    Theme.DARK, Theme.AMOLED_DARK -> true
+    Theme.DARK -> true
     Theme.AUTO -> systemDark
 }
 
@@ -77,10 +77,7 @@ fun NivyTheme(
         LocalTimeProvider provides timeProvider,
         LocalTimeFormatter provides timeFormatter,
     ) {
-        NivyMaterial3Theme(
-            isTrueBlack = theme == Theme.AMOLED_DARK,
-            dark = dark,
-        ) {
+        NivyMaterial3Theme(dark = dark) {
             WrapWithSurface(includeSurface = includeSurface) {
                 BoxWithConstraints(modifier = modifier.fillMaxSize()) {
                     val screenSize = IntSize(constraints.maxWidth, constraints.maxHeight)

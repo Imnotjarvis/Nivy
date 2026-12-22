@@ -2,6 +2,7 @@ package com.nivy.widget.balance
 
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.Theme
 import io.kotest.matchers.shouldBe
@@ -20,7 +21,7 @@ class WalletBalanceWidgetStateTest {
             period = "Nov 15 - Dec 14",
             hideBalance = true,
             hideIncome = true,
-            theme = Theme.AMOLED_DARK,
+            theme = Theme.DARK,
             palette = ColorPalette.SUNSET,
             minimalColors = true,
         )
@@ -30,6 +31,15 @@ class WalletBalanceWidgetStateTest {
 
         // then
         kept.shown() shouldBe shown
+    }
+
+    @Test
+    fun `a widget kept in Black, the second dark theme there was, is drawn in Dark`() {
+        // given: drawn before the app was updated, and not since
+        val kept = mutablePreferencesOf(stringPreferencesKey(PrefsKey.THEME) to "AMOLED_DARK")
+
+        // then
+        kept.shown().theme shouldBe Theme.DARK
     }
 
     @Test

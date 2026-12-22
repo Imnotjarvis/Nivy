@@ -45,7 +45,6 @@ open class PaparazziScreenshotTest(showSystemUi: Boolean = true, useDeviceResolu
                         PaparazziTheme.Light -> false
                         PaparazziTheme.Dark -> true
                     },
-                    isTrueBlack = false
                 ) {
                     content()
                 }
