@@ -23,8 +23,6 @@ data class AccountData(
     val gain: Double? = null,
     val cash: Double? = null,
 ) : Reorderable {
-    override fun getItemOrderNum() = account.orderNum
-
     override fun withNewOrderNum(newOrderNum: Double) = this.copy(
         account = account.copy(
             orderNum = newOrderNum

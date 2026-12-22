@@ -10,10 +10,6 @@ data class DisplayBudget(
     val budget: Budget,
     val spentAmount: Double,
 ) : Reorderable {
-    override fun getItemOrderNum(): Double {
-        return budget.orderNum
-    }
-
     override fun withNewOrderNum(newOrderNum: Double): Reorderable {
         return this.copy(
             budget = budget.copy(

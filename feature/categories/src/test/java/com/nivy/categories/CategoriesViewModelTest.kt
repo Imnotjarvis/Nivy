@@ -134,8 +134,9 @@ class CategoriesViewModelTest {
     private fun stateAfter(vararg events: CategoriesScreenEvent, verify: CategoriesScreenState.() -> Unit) =
         viewModel.runTest(events = events.toList(), verify = verify)
 
-    // What the reorder dialog sends: the list in its new order, the moved one numbered before the first.
-    private fun salaryMovedToTheTop() = listOf(salary.copy(orderNum = -1.0), transport, food).data()
+    // What the reorder dialog sends: the list in its new order, each category numbered by its place.
+    private fun salaryMovedToTheTop() =
+        listOf(salary.copy(orderNum = 0.0), transport.copy(orderNum = 1.0), food.copy(orderNum = 2.0)).data()
 
     private fun List<Category>.data() = map {
         CategoryData(category = it, monthlyBalance = 0.0, monthlyExpenses = 0.0, monthlyIncome = 0.0)

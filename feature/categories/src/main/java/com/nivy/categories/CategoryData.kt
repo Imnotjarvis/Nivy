@@ -9,8 +9,6 @@ data class CategoryData(
     val monthlyExpenses: Double,
     val monthlyIncome: Double
 ) : Reorderable {
-    override fun getItemOrderNum() = category.orderNum
-
     override fun withNewOrderNum(newOrderNum: Double) = this.copy(
         category = category.copy(
             orderNum = newOrderNum

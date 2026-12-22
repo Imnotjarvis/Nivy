@@ -37,6 +37,7 @@ import io.kotest.property.arbitrary.next
 import io.kotest.property.arbitrary.string
 import io.kotest.property.checkAll
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -164,7 +165,8 @@ class TransactionRepositoryTest {
 
     @Test
     fun `find all by ids`() {
-        val ids = Arb.list(Arb.transactionId()).next()
+        // At least one: with none, the database isn't asked.
+        val ids = Arb.list(Arb.transactionId(), 1..100).next()
         transactionsTestCase(
             daoMethod = {
                 transactionDao.findByIds(ids.map { it.value })
@@ -173,6 +175,16 @@ class TransactionRepositoryTest {
                 repository.findByIds(ids)
             }
         )
+    }
+
+    @Test
+    fun `no ids find no transaction, without asking the database`() = runTest {
+        // when
+        val trns = repository.findByIds(emptyList())
+
+        // then
+        trns shouldBe emptyList()
+        coVerify(exactly = 0) { transactionDao.findByIds(any()) }
     }
 
     @Test
