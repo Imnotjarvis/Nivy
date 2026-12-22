@@ -77,6 +77,20 @@ class AccountNumbersTest {
         home.transactions.findAll().size shouldBe 1
     }
 
+    @Test
+    fun `the balance as it's shown adds nothing, though the sum of its cents is a hair off`() = runTest {
+        // given: 41.30 less ten times 1.10 comes to 30.299999999999983, shown as 30.30
+        val bank = home.account("Bank")
+        home.income(bank, 41.3)
+        repeat(10) { home.expense(bank, 1.1) }
+
+        // when
+        adjust.adjust(bank, newBalance = 30.30)
+
+        // then
+        home.transactions.findAll().size shouldBe 11
+    }
+
     private companion object {
         const val Cent = 0.005
     }
