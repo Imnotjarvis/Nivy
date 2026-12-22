@@ -42,7 +42,7 @@ class BudgetPagePaparazziTest(
     @Test
     fun `snapshot the whole page`() {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark) {
                 BudgetScreenUiTest(theme == PaparazziTheme.Dark)
             }
         }
@@ -57,7 +57,7 @@ class BudgetPagePaparazziTest(
             leftOut = LeftOut(spending = 10_000.0, bills = 120.0, income = 10_000.0, invested = 500.0),
         )
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark) {
                 BudgetScreenUiTest(
                     theme == PaparazziTheme.Dark,
                     SampleBudgetState.copy(split = split, salaryFromIncome = true),
@@ -74,7 +74,7 @@ class BudgetPagePaparazziTest(
             leftOut = LeftOut(spending = 10_000.0),
         )
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = theme == PaparazziTheme.Dark) {
                 BudgetScreenUiTest(theme == PaparazziTheme.Dark, SampleBudgetState.copy(split = split))
             }
         }

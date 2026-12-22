@@ -14,6 +14,7 @@ import com.nivy.data.model.CreditCard
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.ui.theme.components.NivyDropdown
 import kotlinx.collections.immutable.ImmutableList
 import java.time.LocalDateTime
 
@@ -51,7 +52,7 @@ fun CardChip(
             )
         }
 
-        EditorDropdown(expanded = expanded, onDismiss = { expanded = false }) {
+        NivyDropdown(expanded = expanded, onDismiss = { expanded = false }) {
             CardMenuItems(
                 cards = cards,
                 selected = selected,

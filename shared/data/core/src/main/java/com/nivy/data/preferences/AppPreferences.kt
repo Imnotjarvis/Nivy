@@ -131,7 +131,7 @@ class AppPreferences @Inject constructor(
         val prefs = dataStore.data.first()
         val baseCurrency = prefs[BaseCurrency] ?: return null
         return AppSettings(
-            theme = prefs[ThemeName]?.let { name -> Theme.entries.find { it.name == name } } ?: Theme.AUTO,
+            theme = Theme.stored(prefs[ThemeName]) ?: Theme.AUTO,
             baseCurrency = baseCurrency,
             bufferAmount = prefs[BufferAmount] ?: 0.0,
             name = prefs[UserName].orEmpty(),

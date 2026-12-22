@@ -1,5 +1,6 @@
 package com.nivy.transaction
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
+import com.nivy.design.system.colors.isLight
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.R
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -221,13 +223,16 @@ private fun BoxWithConstraintsScope.Editor(
     UI(screen = screen, state = state, onEvent = {})
 }
 
-// A menu's items as the dropdown draws them: in its shape and color, raised as it is.
+// A menu's items as the dropdown draws them: in its shape and color, with its edge in dark, raised as
+// it is.
 @Composable
 private fun InPlaceMenu(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
+        color = colors.surface,
+        border = if (colors.isLight()) null else BorderStroke(1.dp, colors.surfaceVariant),
         tonalElevation = MenuDefaults.TonalElevation,
         shadowElevation = MenuDefaults.ShadowElevation,
     ) {

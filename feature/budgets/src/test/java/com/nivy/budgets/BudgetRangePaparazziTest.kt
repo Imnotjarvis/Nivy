@@ -110,7 +110,7 @@ class BudgetRangePaparazziTest {
 
     private fun snapshot(state: BudgetScreenState, dark: Boolean = false) {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = dark, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = dark) {
                 BudgetScreenUiTest(isDark = dark, state = state)
             }
         }

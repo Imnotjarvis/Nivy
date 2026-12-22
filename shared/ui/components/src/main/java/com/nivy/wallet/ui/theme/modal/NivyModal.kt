@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,7 +52,9 @@ import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.navigation.rememberSwipeBack
 import com.nivy.navigation.swipeBack
 import com.nivy.wallet.ui.theme.components.CloseButton
+import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.design.system.colors.gradientCutBackgroundTop
+import com.nivy.design.system.colors.isLight
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
@@ -129,6 +132,7 @@ fun BoxScope.NivyModal(
             .zIndex(1000f)
     ) {
         var actionsRowHeight by remember { mutableIntStateOf(0) }
+        val colors = MaterialTheme.colorScheme
 
         Column(
             modifier = Modifier
@@ -136,7 +140,9 @@ fun BoxScope.NivyModal(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(top = 24.dp)
-                .background(MaterialTheme.colorScheme.surface, ShapeTop)
+                // In dark, the sheet and the page it covers are the same black: a line parts them.
+                .thenIf(!colors.isLight()) { clip(ShapeTop).topOutline(colors.surfaceVariant) }
+                .background(colors.surface, ShapeTop)
                 .consumeClicks(rememberInteractionSource())
                 .thenIf(scrollState != null) {
                     verticalScroll(scrollState!!)

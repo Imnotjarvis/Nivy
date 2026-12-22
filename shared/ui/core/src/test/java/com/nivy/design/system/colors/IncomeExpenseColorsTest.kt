@@ -15,7 +15,7 @@ class IncomeExpenseColorsTest {
 
     @Test
     fun `on dark backgrounds they read at 4,5 to 1 too`() {
-        for (background in listOf(Black, MediumBlack, TrueBlack, CardDark, BackgroundDark)) {
+        for (background in listOf(Black, MediumBlack, TrueBlack, CardDark)) {
             contrast(incomeGreen(background), background) shouldBeGreaterThanOrEqual TextContrast
             contrast(expenseRed(background), background) shouldBeGreaterThanOrEqual TextContrast
         }

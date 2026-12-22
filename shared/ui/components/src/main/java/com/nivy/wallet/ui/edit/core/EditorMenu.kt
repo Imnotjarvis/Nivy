@@ -2,11 +2,9 @@ package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -24,24 +22,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
-
-/** A menu of an editor's, as the budget's: in the medium shape, on the surface. */
-@Composable
-fun EditorDropdown(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        containerColor = MaterialTheme.colorScheme.surface,
-        content = content,
-    )
-}
 
 /**
  * The card menu's items: "Debit" and each of the [cards], the [selected] one checked, each choosing

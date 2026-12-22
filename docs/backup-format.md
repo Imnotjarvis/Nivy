@@ -17,7 +17,7 @@ empty, so a backup from an older version imports, and an older version can impor
 |---|---|
 | `accounts`, `categories`, `transactions`, `budgets`, `loans`, `loanRecords`, `plannedPaymentRules`, `tags`, `tagAssociations`, `creditCards`, `accountValues`, `quickAdds`, `simulations`, `simulationItems` | The database's rows, field for field (the entities' `@SerialName`s). |
 | `exchangeRates` | The exchange rates entered by hand (`manualOverride`). Downloaded ones aren't kept: they're downloaded again. |
-| `settings` | One entry: `theme`, `currency` (the base currency), `bufferAmount` (what's set aside of each month's salary; the savings goal, before the buckets) and `name`. |
+| `settings` | One entry: `theme` (`LIGHT`, `DARK` or `AUTO`, the phone's; `AMOLED_DARK`, from when there were two dark themes, is read as `DARK`), `currency` (the base currency), `bufferAmount` (what's set aside of each month's salary; the savings goal, before the buckets) and `name`. |
 | `sharedPrefs` | A few settings as strings. The display ones under their old SharedPreferences names: notifications, hiding the balance, transfers as income and expense, and the app lock. The buckets' under `buckets_salary` and, when what's set aside is a share of the salary, `buckets_set_aside_share` (0 to 1). |
 
 In the rows, IDs are UUID strings and times (`Instant` and `LocalDateTime` alike) are epoch

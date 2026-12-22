@@ -32,7 +32,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.annotation.DrawableRes
@@ -73,6 +72,7 @@ import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
+import com.nivy.wallet.ui.theme.components.NivyDropdown
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
@@ -383,12 +383,7 @@ private fun BudgetMenu(
             contentDescription = stringResource(R.string.more_options),
         )
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            shape = MaterialTheme.shapes.medium,
-            containerColor = MaterialTheme.colorScheme.surface,
-        ) {
+        NivyDropdown(expanded = expanded, onDismiss = { expanded = false }) {
             BudgetMenuItem(
                 icon = R.drawable.ic_edit,
                 text = stringResource(R.string.edit),

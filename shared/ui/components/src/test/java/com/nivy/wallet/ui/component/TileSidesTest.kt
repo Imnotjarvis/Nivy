@@ -85,7 +85,7 @@ class TileSidesTest {
     // The tiles of [history], with totals of 0, on the page.
     private fun draw(history: List<TransactionHistoryItem>, hasAddButtons: Boolean) {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 NivyPreview(theme = Theme.LIGHT) {
                     Column {
                         IncomeExpensesCards(

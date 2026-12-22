@@ -32,7 +32,7 @@ private const val DarkenedSaturation = 0.6f
 private const val DarkenedValue = 0.5f
 private const val HsvComponents = 3
 
-/** True for the light Nivy theme, false for the dark and true-black ones. */
+/** True for the light Nivy theme, false for the dark one. */
 fun ColorScheme.isLight(): Boolean = surface.luminance() > DarkLuminance
 
 /**
@@ -194,28 +194,35 @@ private fun Color.softened(): Color {
 
 /**
  * A tint of this color over [surface]: a chip's or an icon's fill. At the [strength] chosen in the
- * settings: soft, a sixth of the way from the surface to the color, calmer than the color; full,
- * the color itself.
+ * settings: soft, a sixth of the way from the surface (see [tintStart]) to the color, calmer than
+ * the color; full, the color itself.
  */
 fun Color.tintOver(surface: Color, strength: ColorStrength = ColorMode.strength): Color =
-    lerp(surface, this, strength.shares().tint)
+    lerp(surface.tintStart(), this, strength.shares().tint)
+
+/**
+ * Where a tint over this surface starts: the surface itself, or a shade above the dark theme's true
+ * black, from which a tint this soft would be too dark to show its color.
+ */
+private fun Color.tintStart(): Color = if (this == TrueBlack) Black else this
 
 /**
  * A big header's fill (an account's or a category's card, its page): this color's tint over
  * [surface], as chips have it on light themes, and a stronger one on dark themes, where a light
- * tint shows little of the color. It stands 1.15:1 or more off the surface, so that it doesn't
- * melt into the page: a tint nearer the surface goes as little further toward the color as that
- * takes, and where even the color is nearer, on from the color toward the text color on the
- * surface ([readableOn]).
+ * tint shows little of the color. It stands 1.15:1 or more off where it starts (see [tintStart]),
+ * so off the surface too, and doesn't melt into the page: a tint nearer goes as little further
+ * toward the color as that takes, and where even the color is nearer, on from the color toward the
+ * text color on the surface ([readableOn]).
  */
 fun Color.headerTintOver(surface: Color, strength: ColorStrength = ColorMode.strength): Color {
+    val start = surface.tintStart()
     val shares = strength.shares()
-    val share = if (isDarkColor(surface)) shares.darkHeader else shares.tint
-    val tint = lerp(surface, this, share)
+    val share = if (isDarkColor(start)) shares.darkHeader else shares.tint
+    val tint = lerp(start, this, share)
     return when {
-        contrastOf(tint, surface) >= HeaderContrast -> tint
-        contrastOf(this, surface) >= HeaderContrast -> apartFrom(surface, from = surface, to = this, after = share)
-        else -> apartFrom(surface, from = this, to = readableOn(surface), after = 0f)
+        contrastOf(tint, start) >= HeaderContrast -> tint
+        contrastOf(this, start) >= HeaderContrast -> apartFrom(start, from = start, to = this, after = share)
+        else -> apartFrom(start, from = this, to = readableOn(start), after = 0f)
     }
 }
 

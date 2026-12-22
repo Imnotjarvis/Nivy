@@ -94,7 +94,7 @@ class TransactionCardChipsTest {
 
     private fun chipsOf(transaction: Transaction): List<DrawnChip> {
         paparazzi.snapshot {
-            NivyMaterial3Theme(dark = false, isTrueBlack = false) {
+            NivyMaterial3Theme(dark = false) {
                 NivyPreview(theme = Theme.LIGHT) {
                     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         TransactionCard(

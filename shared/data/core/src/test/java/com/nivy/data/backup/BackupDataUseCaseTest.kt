@@ -288,6 +288,20 @@ class BackupDataUseCaseTest : BackupTestSetup {
         }
 
     @Test
+    fun `a backup made in Black, the second dark theme there was, brings back Dark`() = runTest {
+        // given
+        val appPreferences = AppPreferences(InMemoryPreferencesDataStore())
+        val settings = """{"theme": "AMOLED_DARK", "currency": "EUR", "bufferAmount": 150.0, "name": "Ana"}"""
+
+        // when
+        newBackupDataUseCase(appPreferences = appPreferences).importJson("""{"settings": [$settings]}""")
+
+        // then
+        appPreferences.settings() shouldBe
+            AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0, name = "Ana")
+    }
+
+    @Test
     fun `a backup carries the buckets' salary and share set aside, and brings them back`() = runTest {
         // given: 400 of a salary of 2,000 set aside, as a fifth of it
         val made = AppPreferences(InMemoryPreferencesDataStore())

@@ -349,7 +349,6 @@ private val Theme.icon: Int
     get() = when (this) {
         Theme.LIGHT -> R.drawable.home_more_menu_light_mode
         Theme.DARK -> R.drawable.home_more_menu_dark_mode
-        Theme.AMOLED_DARK -> R.drawable.home_more_menu_amoled_dark_mode
         Theme.AUTO -> R.drawable.home_more_menu_auto_mode
     }
 

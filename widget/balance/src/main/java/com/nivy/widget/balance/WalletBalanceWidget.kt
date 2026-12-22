@@ -80,7 +80,7 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     period = this[stringPreferencesKey(PrefsKey.PERIOD)].orEmpty(),
     hideBalance = this[booleanPreferencesKey(PrefsKey.HIDE_BALANCE)] ?: false,
     hideIncome = this[booleanPreferencesKey(PrefsKey.HIDE_INCOME)] ?: false,
-    theme = Theme.entries.find { it.name == this[stringPreferencesKey(PrefsKey.THEME)] } ?: Theme.AUTO,
+    theme = Theme.stored(this[stringPreferencesKey(PrefsKey.THEME)]) ?: Theme.AUTO,
     palette = ColorPalette.entries.find { it.name == this[stringPreferencesKey(PrefsKey.PALETTE)] }
         ?: ColorPalette.NIVY,
     minimalColors = this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] ?: false,

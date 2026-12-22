@@ -9,14 +9,13 @@ import com.nivy.base.model.Theme
 import com.nivy.ui.R
 import java.util.UUID
 
-/** The theme as Settings names it: "Light", "Dark", "Black" or "Like my phone". */
+/** The theme as Settings names it: "Light", "Dark" or "Like my phone". */
 @Composable
 @ReadOnlyComposable
 internal fun Theme.label(): String = stringResource(
     when (this) {
         Theme.LIGHT -> R.string.theme_light
         Theme.DARK -> R.string.theme_dark
-        Theme.AMOLED_DARK -> R.string.theme_black
         Theme.AUTO -> R.string.like_my_phone
     }
 )
@@ -32,7 +31,7 @@ internal fun BoxWithConstraintsScope.ChooseThemeModal(
     id = ModalId,
     visible = visible,
     title = stringResource(R.string.theme),
-    options = ThemeChoices,
+    options = Theme.entries,
     selected = selected,
     label = { it.label() },
     style = MaterialTheme.typography.bodyLarge,
@@ -41,6 +40,4 @@ internal fun BoxWithConstraintsScope.ChooseThemeModal(
     onSelect = onSelect,
 )
 
-// The themes as the dialog lists them: the phone's last, as it's one of the others in turn.
-private val ThemeChoices = listOf(Theme.LIGHT, Theme.DARK, Theme.AMOLED_DARK, Theme.AUTO)
 private val ModalId = UUID.randomUUID()
