@@ -279,8 +279,6 @@
     <string name="buckets_carrying_over_from">Carrying over from %1$s</string>
     <string name="buckets_carrying_over_off">Carrying over is off</string>
     <string name="buckets_carry_months_to_come">Months still to come can\'t be picked</string>
-    <string name="buckets_carry_year_earlier">A year earlier</string>
-    <string name="buckets_carry_year_later">A year later</string>
     <string name="buckets_saved_from">%1$s saved from\u00A0%2$s</string>
     <string name="buckets_over_in">%1$s over in\u00A0%2$s</string>
     <string name="buckets_in_all">In all</string>
@@ -755,6 +753,7 @@
     <string name="corner_radius_square">Square</string>
     <string name="corner_radius_slight">Slight</string>
     <string name="corner_radius_round">Round</string>
+    <string name="corner_radius_fully_round">Fully round</string>
     <string name="compact_accounts">Compact accounts</string>
     <string name="compact_accounts_description">Leaves out each account\'s income and expenses</string>
     <string name="compact_categories">Compact categories</string>
@@ -797,12 +796,12 @@
     <string name="confirm_budget_deletion_warning">Are you sure you want to delete the \"%1$s\" budget?</string>
     <string name="choose_icon">Select an icon</string>
     <string name="choose_month">Choose month</string>
+    <string name="year_earlier">A year earlier</string>
+    <string name="year_later">A year later</string>
     <string name="or_custom_range">or custom range</string>
     <string name="add_date">Add date</string>
     <string name="or_in_the_last">or in the last</string>
-    <string name="or_all_time">or all time</string>
-    <string name="unselect_all_time">Unselect all time</string>
-    <string name="select_all_time">Select all time</string>
+    <string name="all_time">All time</string>
     <string name="start_day_of_month">Start day of the month</string>
     <string name="start_day_calendar_months">Months are calendar months</string>
     <string name="start_day_from_to">Months run from the %1$s to the %2$s</string>
@@ -1332,7 +1331,6 @@
     <string name="insights_question_hint">Ask about these totals, or leave it empty for an overview</string>
     <string name="insights_get">Get insights</string>
     <string name="insights_try_again">Try again</string>
-    <string name="insights_all_time">All time</string>
     <string name="insights_nothing_asked">Nothing asked yet</string>
     <string name="insights_nothing_asked_text">What the model finds in these totals shows here\nTap Get insights to send them</string>
     <string name="insights_waiting">Waiting for %1$s</string>

@@ -58,7 +58,7 @@ val InsightsIcon = R.drawable.home_more_menu_reports
 internal fun periodWords(period: TimePeriod): String {
     val range = period.fromToRange
     return if (range != null && range.from == null && range.to?.isAfter(LocalTimeProvider.current.utcNow()) == true) {
-        stringResource(R.string.insights_all_time)
+        stringResource(R.string.all_time)
     } else {
         period.toDisplayShort(
             startDateOfMonth = LocalPeriodState.current.startDayOfMonth,

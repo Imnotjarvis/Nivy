@@ -40,6 +40,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.colors
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
@@ -147,7 +148,7 @@ private fun Section(title: String) {
 
 // The chosen one is filled with the accent and has a tick before its name, the tick, the name and the
 // line under it readable on it; its colors sit on a patch of the dialog's color, so the accent's own
-// swatch still shows. The others are outlined in grey, 8 dp apart. Every option keeps the tick's
+// swatch still shows. The others are outlined, 8 dp apart. Every option keeps the tick's
 // room, so the names line up.
 @Composable
 private fun Option(
@@ -165,7 +166,7 @@ private fun Option(
             .padding(horizontal = 24.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(shape)
-            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(1.dp, Gray, shape))
+            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(start = 4.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
             .testTag(tag),

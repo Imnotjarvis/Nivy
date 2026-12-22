@@ -2,7 +2,7 @@ package com.nivy.simulator
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -237,7 +237,7 @@ private fun FloorRow(floor: Double, currency: String, onFloor: () -> Unit) {
                 modifier = Modifier
                     .testTag("simulator_room_floor")
                     .clip(PillShape)
-                    .border(2.dp, Gray, PillShape)
+                    .background(MaterialTheme.colorScheme.surface, PillShape)
                     .clickable(role = Role.Button, onClick = onFloor)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 text = amountAndCode(floor, currency),

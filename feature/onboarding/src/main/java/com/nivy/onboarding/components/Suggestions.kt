@@ -26,8 +26,8 @@ import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.WrapContentRow
-import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 
 @Composable
@@ -110,7 +110,7 @@ private fun AddNewButton(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .border(1.dp, Gray, PillShape)
+            .border(SoftOutline, PillShape)
             .clickable {
                 onClick()
             },

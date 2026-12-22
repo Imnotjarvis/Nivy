@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.SimulatorEvent
@@ -246,7 +245,7 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
                     if (payment == null) R.string.simulator_type_payment else R.string.simulator_type_rate
                 ),
                 style = MaterialTheme.typography.labelSmall.copy(
-                    color = Nivy,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
                     textDecoration = TextDecoration.Underline,
                 ),
