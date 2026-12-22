@@ -16,10 +16,6 @@ data class DisplayLoan(
     val percentPaid: Double = 0.0,
     val paidOff: Boolean = false,
 ) : Reorderable {
-    override fun getItemOrderNum(): Double {
-        return loan.orderNum
-    }
-
     override fun withNewOrderNum(newOrderNum: Double): Reorderable {
         return this.copy(
             loan = loan.copy(

@@ -21,8 +21,8 @@ import androidx.compose.ui.semantics.getOrNull
 import org.junit.Rule
 
 /**
- * A test that puts a finger on a page and moves it, as the phone sends it, for what the phone clicks
- * or ticks meanwhile ([felt]).
+ * A test that puts a finger on a page and moves it, as the phone sends it, for what the page does and
+ * what the phone clicks or ticks meanwhile ([felt]).
  */
 abstract class FingerTest {
     private lateinit var root: RootForTest
@@ -33,25 +33,26 @@ abstract class FingerTest {
     @get:Rule
     val paparazzi = measuringPaparazzi {}
 
-    /**
-     * Draws [page] and, once it's at rest, puts a finger down at the first point of [path], takes it
-     * straight to each of the others, and lifts it at the last, still by then, so nothing is flung. One
-     * point alone is a tap.
-     */
-    protected fun touch(page: @Composable () -> Unit, path: () -> List<Offset>) {
-        var lifted = false
+    /** Draws [page] and, once it's at rest, takes a finger along [path], as [Finger.touch] does. */
+    protected fun touch(page: @Composable () -> Unit, path: () -> List<Offset>) = touches(page) { touch(path()) }
+
+    /** Draws [page] and, once it's at rest, does what [finger] says, which can touch it more than once. */
+    protected fun touches(page: @Composable () -> Unit, finger: suspend Finger.() -> Unit) {
+        var done = false
         paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x())
         paparazzi.gif(start = 0, end = TouchMillis, fps = Fps) {
             val view = LocalView.current
             root = view as RootForTest
             LaunchedEffect(view) {
-                repeat(RestFrames) { withFrameNanos {} }
-                view.follow(path())
-                lifted = true
+                Finger(view).run {
+                    rest()
+                    finger()
+                }
+                done = true
             }
             CompositionLocalProvider(LocalHapticFeedback provides Felt()) { page() }
         }
-        check(lifted) { "The finger was still down on the last frame: its path takes more than $TouchMillis ms" }
+        check(done) { "The finger wasn't done on the last frame: its touches take more than $TouchMillis ms" }
     }
 
     /** Where on the page the last part tagged or described as [name] is, as a sheet comes after its page. */
@@ -66,21 +67,31 @@ abstract class FingerTest {
     protected fun Rect.at(across: Float, down: Float = Half): Offset =
         Offset(left + width * across, top + height * down)
 
-    // Each event on a frame of its own.
-    private suspend fun View.follow(path: List<Offset>) {
-        val down = SystemClock.uptimeMillis()
-        suspend fun send(action: Int, at: Offset) {
-            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
-            dispatchTouchEvent(event)
-            event.recycle()
-            withFrameNanos {}
+    /** The finger, on the page drawn in [view]. */
+    protected class Finger(private val view: View) {
+        /**
+         * Goes down at the first point of [path], straight to each of the others in [legFrames], the
+         * fewer the faster, and up at the last, still by then, so nothing is flung. One point alone is a
+         * tap. Each event is on a frame of its own.
+         */
+        suspend fun touch(path: List<Offset>, legFrames: Int = LegFrames) {
+            val down = SystemClock.uptimeMillis()
+            suspend fun send(action: Int, at: Offset) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, at.x, at.y, 0)
+                view.dispatchTouchEvent(event)
+                event.recycle()
+                withFrameNanos {}
+            }
+            send(MotionEvent.ACTION_DOWN, path.first())
+            path.zipWithNext { from, to ->
+                for (step in 1..legFrames) send(MotionEvent.ACTION_MOVE, lerp(from, to, step.toFloat() / legFrames))
+            }
+            if (path.size > 1) repeat(StillFrames) { send(MotionEvent.ACTION_MOVE, path.last()) }
+            send(MotionEvent.ACTION_UP, path.last())
         }
-        send(MotionEvent.ACTION_DOWN, path.first())
-        path.zipWithNext { from, to ->
-            for (step in 1..LegFrames) send(MotionEvent.ACTION_MOVE, lerp(from, to, step.toFloat() / LegFrames))
-        }
-        if (path.size > 1) repeat(StillFrames) { send(MotionEvent.ACTION_MOVE, path.last()) }
-        send(MotionEvent.ACTION_UP, path.last())
+
+        /** Leaves the page time to come to rest. */
+        suspend fun rest() = repeat(RestFrames) { withFrameNanos {} }
     }
 
     private inner class Felt : HapticFeedback {
