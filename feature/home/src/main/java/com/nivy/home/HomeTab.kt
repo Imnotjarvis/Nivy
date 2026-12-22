@@ -148,6 +148,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
             },
 
             listState = listState,
+            pull = pullToSearch,
 
             baseData = shown.baseData,
 
@@ -218,6 +219,7 @@ private fun HomeLazyColumn(
     hideIncome: Boolean,
     header: @Composable () -> Unit,
     listState: LazyListState,
+    pull: PullToSearch,
 
     baseData: AppBaseData,
     shouldShowAccountSpecificColorInTransactions: Boolean,
@@ -309,6 +311,9 @@ private fun HomeLazyColumn(
                 onSkipTransaction = onSkipTransaction,
                 onSkipAllTransactions = onSkipAllTransactions,
                 compact = compactTransactions,
+                // The search bar moves the rows with the totals as it comes and goes: sliding on their
+                // own, they'd trail behind.
+                animated = !pull.moving,
             )
         }
     }
