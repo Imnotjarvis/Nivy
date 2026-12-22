@@ -146,6 +146,9 @@ jobs:
       - name: Check that only the app's own crash fails the smoke test
         run: scripts/testSmokeTestApks.sh
 
+      - name: Check that a serious security finding fails CodeQL's check
+        run: scripts/testListSarifFindings.sh
+
       # The configuration cache isn't kept between CI runs, so skipping it here costs nothing.
       - name: Detekt and module dependency rules
         run: ./gradlew :detekt :assertModuleGraph --continue --no-configuration-cache

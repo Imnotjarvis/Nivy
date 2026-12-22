@@ -623,6 +623,8 @@ uses becomes `internal`.
   it (`@3d3c42e5… # v7.0.1`), as a version can be moved to other code; Dependabot raises both, once
   a release is a week old. A checkout doesn't keep the run's token (`persist-credentials: false`).
   `uvx zizmor .` runs it on your machine.
+- CodeQL fails on a critical or high finding. A false alarm passes once
+  `config/codeql/false-alarms.txt` says why it is one.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
