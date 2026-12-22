@@ -22,7 +22,6 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.data.NivyCurrency
 import kotlinx.coroutines.withContext
-import org.apache.commons.text.StringEscapeUtils
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
@@ -122,8 +121,10 @@ class ExportCsvUseCase @Inject constructor(
      * Quotes the cell per RFC 4180 and keeps it from being run as a formula; see [CsvFormulaGuard].
      * [ReadCsvUseCase] reverses both, so the data comes back exactly as it went out.
      */
-    private fun escapeCsvCell(value: String): String =
-        StringEscapeUtils.escapeCsv(CsvFormulaGuard.escape(value))
+    private fun escapeCsvCell(value: String): String {
+        val cell = CsvFormulaGuard.escape(value)
+        return if (cell.any { it in ",\"\r\n" }) "\"${cell.replace("\"", "\"\"")}\"" else cell
+    }
 
     private fun Transaction.toNivyCsvRow(): NivyCsvRow = when (this) {
         is Expense -> expenseCsvRow()
