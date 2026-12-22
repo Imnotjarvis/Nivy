@@ -62,9 +62,11 @@ jobs:
 
   submit:
     needs: changes
+    # Skipped only when the changes job says no build file changed. When that job fails, its answer
+    # is missing and this and the review run: a skipped check counts as passed.
     if: >-
-      needs.changes.outputs.dependencies == 'true' &&
-      (github.event_name == 'push' || !github.event.pull_request.head.repo.fork)
+      ${{ !cancelled() && needs.changes.outputs.dependencies != 'false' &&
+      (github.event_name == 'push' || !github.event.pull_request.head.repo.fork) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -95,8 +97,12 @@ jobs:
           cache-read-only: true
 
   review:
-    if: github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork
     needs: submit
+    # GitHub skips a job when any job before it failed, the changes job too, unless its condition
+    # says otherwise.
+    if: >-
+      ${{ !cancelled() && needs.submit.result == 'success' &&
+      github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:

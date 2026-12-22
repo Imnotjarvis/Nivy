@@ -113,13 +113,23 @@ jobs:
 
   checks:
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    # Also when the plan failed, to fail with it: the jobs it decides on are then skipped, and a
+    # skipped check counts as passed.
+    if: ${{ !cancelled() && needs.plan.outputs.run != 'false' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
       security-events: write
     steps:
+      - name: The plan was made
+        env:
+          PLAN: ${{ needs.plan.result }}
+        run: |
+          [ "$PLAN" = success ] && exit 0
+          echo "::error::The plan job failed, so the jobs it decides on didn't run. Run it again."
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
