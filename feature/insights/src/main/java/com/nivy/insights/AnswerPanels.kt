@@ -110,8 +110,8 @@ private fun KindPanel(kind: PanelKind, panel: SavedPanel, currency: String) {
         PanelKind.Bars -> if (panel.series.isEmpty()) ItemBarsPanel(panel) else BucketBarsPanel(panel)
         PanelKind.Shares -> panel.against?.let { SharesPanel(panel, it) }
         PanelKind.Rows -> ChartPanel(title = panel.title, legend = {}) { ItemRows(panel) }
-        // With a share asked about, the slider's panel, whose words are all Nivy's, even on an answer
-        // kept before it, which held the model's title and finding; without one, the split now.
+        // With a share asked about, the slider's panel, whose words are all Nivy's; without one, the
+        // split now.
         PanelKind.Split -> panel.split?.let { split ->
             val rate = panel.rate
             if (split.asked != null && rate != null) {

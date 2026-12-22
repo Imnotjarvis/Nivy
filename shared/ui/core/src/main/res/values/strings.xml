@@ -1320,7 +1320,7 @@
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
 
     <!-- Insights: a period's totals sent to a model through OpenRouter, on the person's own key,
-         and the facts it finds in them, every number written by the phone. "%1$s" in "A total a
+         and the answer it gives from them, every number written by the phone. "%1$s" in "A total a
          %1$s" is a unit: day, month or year. -->
     <string name="insights">Insights</string>
     <string name="insights_unit_day">day</string>
@@ -1334,7 +1334,7 @@
     <string name="insights_nothing_asked">Nothing asked yet</string>
     <string name="insights_nothing_asked_text">What the model finds in these totals shows here\nTap Get insights to send them</string>
     <string name="insights_waiting">Waiting for %1$s</string>
-    <string name="insights_waiting_text">Sending the totals through OpenRouter\nAn answer can take up to 2 minutes</string>
+    <string name="insights_waiting_text">Sending the totals through OpenRouter\nThe answer shows as it\'s written</string>
     <string name="insights_unreachable">Couldn\'t reach OpenRouter</string>
     <string name="insights_unreachable_text">Nothing was sent\nTap Try again once you\'re online</string>
     <string name="insights_timed_out">No answer in time</string>
@@ -1353,6 +1353,10 @@
     <string name="insights_period_and_total">%1$s, a total a %2$s</string>
     <string name="insights_asked">Asked %1$s at %2$s</string>
     <string name="insights_on_openrouter">%1$s on OpenRouter</string>
+    <string name="insights_overview">Overview</string>
+    <string name="insights_writing">%1$s is still writing</string>
+    <string name="insights_stopped">The answer stopped partway</string>
+    <string name="insights_left_out">The model\'s answer didn\'t check out, so it\'s left out</string>
     <!-- Insights' What's sent: the payload, group by group, as it goes -->
     <string name="insights_sent_line">%1$s, a total a %2$s, in %3$s</string>
     <string name="insights_sent_nothing_named">No titles, notes or tags, and no account or loan names</string>

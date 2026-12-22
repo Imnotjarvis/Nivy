@@ -33,13 +33,14 @@ import java.time.ZoneOffset
 
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
- * the answer, unable to reach OpenRouter, the answer to a question with its panels, the salary
- * split with its slider on the 40% asked and what's saved against it, the answer to a question
- * about spending with a panel of each other kind (spending month by month, July cut and December
- * running, rows of what changed, shares of November's spending, tiles with lines over whole months,
- * the budgets in November and a finding on its own), the answer to a question about the months with a
- * panel of each kind drawn over them (income beside spending, what was saved, the share of it, fixed
- * and flexible spending, groceries against their budget, and income and spending added up), panels
+ * the answer to a question, unable to reach OpenRouter, the question back in its box, an answer two
+ * sentences in, one that broke off, its own sentence left out, the answer to a question with its
+ * panels, the salary split with its slider on the 40% asked and what's saved against it, the answer
+ * to a question about spending with a panel of each other kind (spending month by month, July cut and
+ * December running, rows of what changed, shares of November's spending, tiles with lines over whole
+ * months, the budgets in November and a finding on its own), the answer to a question about the months
+ * with a panel of each kind drawn over them (income beside spending, what was saved, the share of it,
+ * fixed and flexible spending, groceries against their budget, and income and spending added up), panels
  * alone (over the 13 months the last 12 touch, last December cut and March below zero, spending by
  * category, and December added up day by day), the salary split's panel alone with its slider on
  * today's 10%, on 25% and on its top, 50%, and What's sent over the page, also with every account in
@@ -64,13 +65,43 @@ class InsightsPaparazziTest(
     @Test
     fun `snapshot waiting for the answer to a question`() = page(
         state(
-            question = Question,
-            shows = InsightsShows.Waiting(InsightsSettings.shortName(InsightsSettings.DefaultModel)),
+            shows = InsightsShows.Answer(
+                InsightsSample.Answer.copy(lines = emptyList(), panels = emptyList()),
+                AnswerProgress.Waiting,
+            ),
         ),
     )
 
     @Test
-    fun `snapshot OpenRouter out of reach`() = page(state(shows = InsightsShows.Failed(InsightsFailure.Unreachable)))
+    fun `snapshot OpenRouter out of reach`() = page(
+        state(question = InsightsSample.Question, shows = InsightsShows.Failed(InsightsFailure.Unreachable)),
+    )
+
+    @Test
+    fun `snapshot an answer as it's written`() = page(
+        state(
+            shows = InsightsShows.Answer(
+                InsightsSample.Answer.copy(lines = InsightsSample.Answer.lines.take(2), panels = emptyList()),
+                AnswerProgress.Writing,
+            ),
+        ),
+    )
+
+    // Its own answer left out too, as it didn't pass.
+    @Test
+    fun `snapshot an answer that broke off`() = page(
+        state(
+            question = InsightsSample.Question,
+            shows = InsightsShows.Answer(
+                InsightsSample.Answer.copy(
+                    lines = InsightsSample.Answer.lines.subList(1, 3),
+                    leftOut = true,
+                    panels = emptyList(),
+                ),
+                AnswerProgress.Stopped,
+            ),
+        ),
+    )
 
     @Test
     fun `snapshot the answer to a question`() = page(
@@ -193,19 +224,19 @@ class InsightsPaparazziTest(
     )
 
     private companion object {
-        // 1,633 dp: the page with the whole answer under the question, its panels too.
-        const val AnswerPage = 3_266
+        // 1,609.5 dp: the page with the whole answer under the question, its panels too.
+        const val AnswerPage = 3_219
 
         // The salary split's panel alone, 16 dp under the frame's top and 16 dp over the navigation
         // bar: 559.5 dp at today's share, with no row's amount now under it, and 606 dp at another.
         const val SliderAtToday = 1_119
         const val SliderPanel = 1_212
 
-        // 2,347.5 dp: the page with the whole answer about spending.
-        const val SpendingPage = 4_695
+        // 2,392.5 dp: the page with the whole answer about spending.
+        const val SpendingPage = 4_785
 
-        // 2,607 dp: the page with the whole answer about the months.
-        const val MonthsPage = 5_214
+        // 2,674.5 dp: the page with the whole answer about the months.
+        const val MonthsPage = 5_349
 
         // 2,702 dp: the panels over 13 months, by category and day by day, 16 dp over the navigation bar.
         const val YearPanels = 5_404
@@ -220,8 +251,6 @@ class InsightsPaparazziTest(
         const val SixFullMonthsPage = 6_666
 
         val NavigationBar = 48.dp
-
-        const val Question = "What if I set aside 40% of my salary?"
 
         val FixedTime = FixedTimeProvider(InsightsSample.Now)
 

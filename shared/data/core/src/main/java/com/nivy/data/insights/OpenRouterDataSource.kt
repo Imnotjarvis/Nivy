@@ -6,14 +6,22 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
-import io.ktor.client.request.post
+import io.ktor.client.request.preparePost
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readLine
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -43,79 +51,97 @@ class OpenRouterDataSource internal constructor(private val client: HttpClient) 
 
     /**
      * Sends the [payload], the person's totals in JSON, and their [question], or none for an
-     * overview, to [model] with [key], offering the panel [kinds], none for facts alone, and reads
-     * the answer: the model's JSON as it wrote it.
+     * overview, to [model] with [key], offering the panel [kinds], and gives the answer as the model
+     * writes it: all of it so far each time more comes, and how it [ended][OpenRouterAnswer.ended]
+     * with the last. It asks each time it's collected.
      */
-    suspend fun ask(
+    fun ask(
         key: String,
         model: String,
         payload: String,
         question: String?,
-        kinds: Set<PanelKind> = emptySet(),
-    ): OpenRouterAnswer {
-        val request = Format.encodeToString(ChatRequest.serializer(), chatRequest(model, payload, question, kinds))
-        return try {
-            val response = client.post(CompletionsUrl) {
-                header(HttpHeaders.Authorization, "Bearer $key")
-                setBody(TextContent(request, ContentType.Application.Json))
+        kinds: Set<PanelKind>,
+    ): Flow<OpenRouterAnswer> = flow {
+        var content = ""
+        emitAll(
+            answerTo(chatRequest(model, payload, question, kinds), key)
+                .onEach { content = it.content }
+                .catch { e -> emit(OpenRouterAnswer(content, ended = endOf(e) ?: throw e)) },
+        )
+    }
+
+    // The answer to [request]. Not every model takes a limit on its thinking, and OpenRouter refuses a
+    // request with one before the model sees it: it's sent once more without.
+    private fun answerTo(request: ChatRequest, key: String): Flow<OpenRouterAnswer> = flow {
+        val body = Format.encodeToString(ChatRequest.serializer(), request)
+        val withoutLimit = client.preparePost(CompletionsUrl) {
+            header(HttpHeaders.Authorization, "Bearer $key")
+            setBody(TextContent(body, ContentType.Application.Json))
+        }.execute { response ->
+            val refused = request.reasoning != null && response.status in RefusedAsAsked
+            when {
+                response.status.isSuccess() -> emitWritten(response.bodyAsChannel())
+                !refused -> emit(OpenRouterAnswer(content = "", ended = endOf(response.status.value)))
             }
-            read(response.status, response.bodyAsText())
-        } catch (e: IOException) {
-            failed(e)
+            refused
         }
+        if (withoutLimit) emitAll(answerTo(request.copy(reasoning = null), key))
     }
 }
 
-/** What OpenRouter answered, or why there's no answer. */
-sealed interface OpenRouterAnswer {
-    /** The model's answer, [content] as it wrote it. */
-    data class Answered(val content: String) : OpenRouterAnswer
+/**
+ * An answer as it comes from OpenRouter: its [content], all the model has written so far, as it wrote
+ * it, and how it [ended], null while there may be more. One that ended badly partway keeps what came.
+ */
+data class OpenRouterAnswer(val content: String, val ended: OpenRouterEnd?)
+
+/** How an answer from OpenRouter ended. */
+enum class OpenRouterEnd {
+    /** The model wrote all it would. */
+    Done,
 
     /** OpenRouter couldn't be reached: nothing was sent. */
-    data object Unreachable : OpenRouterAnswer
+    Unreachable,
 
-    /** No answer came in time. */
-    data object TimedOut : OpenRouterAnswer
+    /** No answer, or no more of it, came in time. */
+    TimedOut,
 
     /** OpenRouter refused the key (401). */
-    data object KeyRefused : OpenRouterAnswer
+    KeyRefused,
 
     /** The key is out of credit, or past its limit (402). */
-    data object OutOfCredit : OpenRouterAnswer
+    OutOfCredit,
 
     /** Too many requests at once (429). */
-    data object TooManyRequests : OpenRouterAnswer
+    TooManyRequests,
 
     /** OpenRouter, or the model's provider, failed otherwise. */
-    data object Failed : OpenRouterAnswer
-
-    /** An answer came, but without anything in it to read. */
-    data object Unreadable : OpenRouterAnswer
+    Failed,
 }
 
 /**
  * The client OpenRouter is asked through, over [engine]: no logging at all, and long enough for a
- * model to think. A model writes its whole answer before sending any of it, so a socket that's
- * quiet for a while isn't a sign of trouble: only the request's own limit ends it.
+ * model to think and write. OpenRouter sends a comment now and then while the model thinks, so a
+ * socket that stays quiet for long is a sign of trouble.
  */
 internal fun openRouterClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
     install(HttpTimeout) {
         connectTimeoutMillis = ConnectTimeoutMs
         requestTimeoutMillis = RequestTimeoutMs
-        socketTimeoutMillis = RequestTimeoutMs
+        socketTimeoutMillis = SocketTimeoutMs
     }
 }
 
 /**
  * The request that asks [model] about the [payload] and the [question], offering the panel [kinds]:
- * the system prompt and the answer's schema with the rules and fields of those kinds. Without kinds
- * it's the request for facts alone, as before panels.
+ * the system prompt and the answer's schema with the rules and fields of those kinds, the answer sent
+ * as it's written.
  */
 internal fun chatRequest(
     model: String,
     payload: String,
     question: String?,
-    kinds: Set<PanelKind> = emptySet(),
+    kinds: Set<PanelKind>,
 ) = ChatRequest(
     model = model,
     messages = listOf(
@@ -129,40 +155,68 @@ internal fun chatRequest(
     // Only providers that keep no data and don't train on it, and that can hold to the schema.
     provider = ProviderPreferences(zdr = true, dataCollection = "deny", requireParameters = true),
     maxTokens = MaxTokens,
+    reasoning = Reasoning(maxTokens = MaxThinkingTokens),
+    stream = true,
 )
 
-// The answer in [body], as OpenRouter sent it with [status]: an error can come as a status, or in
-// a successful answer's body, as a provider's does.
-private fun read(status: HttpStatusCode, body: String): OpenRouterAnswer {
-    if (!status.isSuccess()) return failed(status.value)
-    val response = try {
-        Format.decodeFromString(ChatResponse.serializer(), body)
-    } catch (_: IllegalArgumentException) {
-        // Not JSON, or not an answer's: kotlinx.serialization's exceptions are among these.
-        null
+// Emits the answer in [stream], server-sent events, each time a chunk brings more of it, then how it
+// ended: with an error in a chunk, as a provider's failure comes once OpenRouter has answered 200, or
+// with the stream.
+private suspend fun FlowCollector<OpenRouterAnswer>.emitWritten(stream: ByteReadChannel) {
+    val written = StringBuilder()
+    var ended: OpenRouterEnd? = null
+    while (ended == null) {
+        val chunk = stream.nextData()?.let(::chunkIn)
+        val choice = chunk?.choices?.firstOrNull()
+        val error = chunk?.error ?: choice?.error
+        val more = choice?.delta?.content.orEmpty()
+        ended = when {
+            chunk == null -> OpenRouterEnd.Done
+            error != null -> endOf((error.code as? JsonPrimitive)?.intOrNull)
+            else -> null
+        }
+        written.append(more)
+        if (ended != null || more.isNotEmpty()) emit(OpenRouterAnswer(written.toString(), ended))
     }
-    val error = response?.error ?: response?.choices?.firstOrNull()?.error
-    val content = response?.choices?.firstOrNull()?.message?.content
+}
+
+// The data of the stream's next event; null once it's done. Whatever isn't data is passed over: the
+// comments that keep the connection open (": OPENROUTER PROCESSING") and the blank lines between events.
+private suspend fun ByteReadChannel.nextData(): String? {
+    var line = readLine()
+    while (line != null && !line.startsWith(DataPrefix)) line = readLine()
+    return line?.removePrefix(DataPrefix)?.trim()?.takeIf { it != DoneMark }
+}
+
+// The chunk in an event's [data]; one that isn't JSON, or not a chunk's, has nothing in it.
+private fun chunkIn(data: String): ChatChunk = try {
+    Format.decodeFromString(ChatChunk.serializer(), data)
+} catch (_: IllegalArgumentException) {
+    // kotlinx.serialization's exceptions are among these.
+    ChatChunk()
+}
+
+// How an error of OpenRouter's, by its [code], an HTTP status, ends an answer.
+private fun endOf(code: Int?): OpenRouterEnd = when (code) {
+    HttpStatusCode.Unauthorized.value -> OpenRouterEnd.KeyRefused
+    HttpStatusCode.PaymentRequired.value -> OpenRouterEnd.OutOfCredit
+    HttpStatusCode.TooManyRequests.value -> OpenRouterEnd.TooManyRequests
+    HttpStatusCode.RequestTimeout.value -> OpenRouterEnd.TimedOut
+    else -> OpenRouterEnd.Failed
+}
+
+// How [e] ends an answer, by it or what's behind it, as one that comes while the answer is read is
+// wrapped: a connection that never opened sent nothing; one that opened and then went quiet is a
+// timeout. Null when it isn't the connection's.
+private fun endOf(e: Throwable): OpenRouterEnd? {
+    val causes = generateSequence(e) { it.cause }.take(MaxCauses).toList()
     return when {
-        error != null -> failed((error.code as? JsonPrimitive)?.intOrNull)
-        content.isNullOrBlank() -> OpenRouterAnswer.Unreadable
-        else -> OpenRouterAnswer.Answered(content)
+        causes.any { it is UnknownHostException || it is ConnectException || it is NoRouteToHostException } ->
+            OpenRouterEnd.Unreachable
+        causes.any { it is SocketTimeoutException || it is HttpRequestTimeoutException } -> OpenRouterEnd.TimedOut
+        causes.any { it is IOException } -> OpenRouterEnd.Failed
+        else -> null
     }
-}
-
-private fun failed(code: Int?): OpenRouterAnswer = when (code) {
-    HttpStatusCode.Unauthorized.value -> OpenRouterAnswer.KeyRefused
-    HttpStatusCode.PaymentRequired.value -> OpenRouterAnswer.OutOfCredit
-    HttpStatusCode.TooManyRequests.value -> OpenRouterAnswer.TooManyRequests
-    HttpStatusCode.RequestTimeout.value -> OpenRouterAnswer.TimedOut
-    else -> OpenRouterAnswer.Failed
-}
-
-// A connection that never opened sent nothing; one that opened and then went quiet is a timeout.
-private fun failed(e: IOException): OpenRouterAnswer = when (e) {
-    is UnknownHostException, is ConnectException, is NoRouteToHostException -> OpenRouterAnswer.Unreachable
-    is SocketTimeoutException, is HttpRequestTimeoutException -> OpenRouterAnswer.TimedOut
-    else -> OpenRouterAnswer.Failed
 }
 
 private val Format = Json {
@@ -172,8 +226,26 @@ private val Format = Json {
 
 private const val CompletionsUrl = "https://openrouter.ai/api/v1/chat/completions"
 private const val ConnectTimeoutMs = 15_000L
-private const val RequestTimeoutMs = 120_000L
-private const val MaxTokens = 8_000
+private const val SocketTimeoutMs = 60_000L
+private const val RequestTimeoutMs = 300_000L
+
+// Room for the answer and for what the model thinks before it writes, which counts too, and how much of
+// it may go on thinking. A model left to itself can think for minutes, and through all of its room, with
+// nothing written. A fifth is OpenRouter's low effort, for the models that take an effort, not a number;
+// a model that takes neither thinks as long as it finds it needs to.
+private const val MaxTokens = 16_000
+private const val MaxThinkingTokens = MaxTokens / 5
+
+// How OpenRouter refuses a request it can't send on as it is: a setting it doesn't take, or no provider
+// that takes them all.
+private val RefusedAsAsked = setOf(HttpStatusCode.BadRequest, HttpStatusCode.NotFound)
+
+// What a line of the stream with data starts with, and the data that says it's done.
+private const val DataPrefix = "data:"
+private const val DoneMark = "[DONE]"
+
+// How far back what's behind an exception is looked for: enough, and never round a loop.
+private const val MaxCauses = 10
 
 @Serializable
 internal data class ChatRequest(
@@ -182,6 +254,8 @@ internal data class ChatRequest(
     @SerialName("response_format") val responseFormat: ResponseFormat,
     val provider: ProviderPreferences,
     @SerialName("max_tokens") val maxTokens: Int,
+    val reasoning: Reasoning?,
+    val stream: Boolean,
 )
 
 @Serializable
@@ -196,6 +270,10 @@ internal data class ResponseFormat(
 @Serializable
 internal data class JsonSchemaFormat(val name: String, val strict: Boolean, val schema: JsonObject)
 
+// How much of the request's tokens the model may spend thinking.
+@Serializable
+internal data class Reasoning(@SerialName("max_tokens") val maxTokens: Int)
+
 @Serializable
 internal data class ProviderPreferences(
     val zdr: Boolean,
@@ -203,17 +281,18 @@ internal data class ProviderPreferences(
     @SerialName("require_parameters") val requireParameters: Boolean,
 )
 
+// A piece of the answer, as OpenRouter streams it.
 @Serializable
-private data class ChatResponse(
+private data class ChatChunk(
     val choices: List<Choice> = emptyList(),
     val error: ApiError? = null,
 )
 
 @Serializable
-private data class Choice(val message: ResponseMessage? = null, val error: ApiError? = null)
+private data class Choice(val delta: Delta? = null, val error: ApiError? = null)
 
 @Serializable
-private data class ResponseMessage(val content: String? = null)
+private data class Delta(val content: String? = null)
 
 // OpenRouter's error: its code is an HTTP status, as a number.
 @Serializable

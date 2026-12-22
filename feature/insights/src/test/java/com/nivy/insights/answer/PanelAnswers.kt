@@ -1,5 +1,6 @@
 package com.nivy.insights.answer
 
+import com.nivy.data.insights.AnswerRole
 import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedBucket
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-// Panels as a model writes them, for the panel reader's tests, and the values they're kept as.
+// Answers as a model writes them, for the readers' tests, and the values their panels are kept as.
 
 /** The kinds the model fills, all of them. */
 internal val ModelsKinds: Set<PanelKind> =
@@ -50,15 +51,26 @@ internal fun panel(
 /** A panel's figure as a model writes it. */
 internal fun item(label: String, value: String, note: String = ""): JsonObject = buildJsonObject {
     put("label", label)
-    put("value", value)
     put("note", note)
+    put("value", value)
 }
 
-/** An answer as a model writes it: a fact, then its [panels]. */
-internal fun answerWith(vararg panels: JsonObject): String = buildJsonObject {
-    put("facts", JsonArray(listOf(Fact)))
-    put("panels", JsonArray(panels.toList()))
-}.toString()
+/** A sentence of an answer as a model writes it. */
+internal fun sentence(text: String, role: AnswerRole = AnswerRole.Reason): JsonObject = buildJsonObject {
+    put("text", text)
+    put("role", role.key)
+}
+
+/** An answer as a model writes it: its [sentences], then its [panels]. */
+internal fun answerOf(sentences: List<JsonObject>, panels: List<JsonObject> = emptyList()): JsonObject =
+    buildJsonObject {
+        put("answer", JsonArray(sentences))
+        put("panels", JsonArray(panels))
+    }
+
+/** An answer of one sentence, "Rent was 750.00 EUR a month", and its [panels]. */
+internal fun answerWith(vararg panels: JsonObject): JsonObject =
+    answerOf(listOf(sentence("Rent was {c.1.avg} a month", AnswerRole.Answer)), panels.toList())
 
 /**
  * [InsightsSample]'s months, as charts keep them: July cut short, as the period starts on Jul 10, and
@@ -85,8 +97,3 @@ internal fun share(value: Double, written: String) = SavedValue(value, SavedMeas
 
 /** A count, and as it's [written]. */
 internal fun count(value: Double, written: String) = SavedValue(value, SavedMeasure.Count, written)
-
-private val Fact = buildJsonObject {
-    put("text", "Rent was {c.1.avg} a month")
-    putJsonArray("notes") {}
-}

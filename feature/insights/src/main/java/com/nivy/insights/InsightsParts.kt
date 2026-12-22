@@ -3,7 +3,6 @@ package com.nivy.insights
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,9 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -44,10 +45,15 @@ import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.theme.components.EmptyState
+import com.nivy.wallet.ui.theme.components.SectionTitle
 import java.time.Instant
 
 /** Insights' icon, in quick access and wherever the page shows nothing else. */
 val InsightsIcon = R.drawable.home_more_menu_reports
+
+// Softer than a field's grey, as the page is mostly the box and what's under it, and still 3:1 against
+// the page in light, dark and minimal.
+private val BoxOutline: Color get() = Gray.copy(alpha = .75f)
 
 /**
  * The [period]'s words, as its bar names it: "Last 12 months", "November". All time, which the
@@ -109,8 +115,8 @@ internal fun WhatsSentLink(onClick: () -> Unit) {
 }
 
 /**
- * The question, a field of several lines, outlined in grey, in the accent only while it's typed in;
- * its hint in grey. Left empty, the model gives an overview.
+ * The box a question is typed in, a field of several lines, outlined in a soft grey, in the accent only
+ * while it's typed in; its hint in grey. Left empty, the model gives an overview.
  */
 @Composable
 internal fun QuestionField(question: String, onChange: (String) -> Unit) {
@@ -130,7 +136,7 @@ internal fun QuestionField(question: String, onChange: (String) -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .border(1.dp, if (typing) Nivy else Gray, MaterialTheme.shapes.extraLarge)
+                    .border(1.dp, if (typing) Nivy else BoxOutline, MaterialTheme.shapes.extraLarge)
                     .padding(16.dp),
             ) {
                 if (question.isEmpty()) {
@@ -146,8 +152,8 @@ internal fun QuestionField(question: String, onChange: (String) -> Unit) {
 }
 
 /**
- * What shows under the question: nothing asked yet, the wait, the answer, its facts and then its
- * panels, those a screen lends drawn by [lent], or why there's none.
+ * What shows under the box: nothing asked yet, the last question and under it the wait or the answer,
+ * its words and then its panels, those a screen lends drawn by [lent], or why there's none.
  */
 @Composable
 internal fun UnderQuestion(shows: InsightsShows, lent: LentPanels) {
@@ -156,18 +162,23 @@ internal fun UnderQuestion(shows: InsightsShows, lent: LentPanels) {
             title = stringResource(R.string.insights_nothing_asked),
             text = stringResource(R.string.insights_nothing_asked_text),
         )
-        is InsightsShows.Waiting -> NoAnswer(
-            title = stringResource(R.string.insights_waiting, shows.model),
-            text = stringResource(R.string.insights_waiting_text),
-        )
         is InsightsShows.Failed -> {
             val (title, text) = shows.failure.words()
             NoAnswer(title = stringResource(title), text = stringResource(text))
         }
         is InsightsShows.Answer -> {
             Spacer(Modifier.height(24.dp))
-            AnswerPanel(shows.answer)
-            AnswerPanels(shows.answer.panels, shows.answer.currency, lent)
+            QuestionPanel(shows.answer)
+            if (shows.progress == AnswerProgress.Waiting) {
+                NoAnswer(
+                    title = stringResource(R.string.insights_waiting, InsightsSettings.shortName(shows.answer.model)),
+                    text = stringResource(R.string.insights_waiting_text),
+                )
+            } else {
+                Spacer(Modifier.height(16.dp))
+                AnswerPanel(shows.answer, shows.progress)
+                AnswerPanels(shows.answer.panels, shows.answer.currency, lent)
+            }
         }
     }
 }
@@ -192,41 +203,52 @@ private fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
 }
 
 /**
- * The answer, in a panel titled with the question as it was asked, or the period's words without
- * one: each fact bold with its grey notes, 4 dp apart, 12 dp over the next fact; then, grey, what
- * was sent, when it was asked, and of which model.
+ * What was [asked], in a panel of its own over its answer: the question as it was typed, or that it was
+ * an overview, then, grey, the period it was asked of, with how its totals go once they're put
+ * together, and when.
  */
 @Composable
-internal fun AnswerPanel(answer: SavedAnswer) {
-    ChartPanel(title = answer.question ?: answer.period, legend = {}) {
-        answer.facts.forEach { fact ->
-            PanelNote(fact.text)
-            fact.notes.forEach { note ->
-                Spacer(Modifier.height(4.dp))
-                ContextNote(note)
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-        val grouping = InsightsGrouping.entries.find { it.key == answer.grouping }
-        AnswerContext(
-            listOfNotNull(
-                grouping?.let { stringResource(R.string.insights_period_and_total, answer.period, unitWord(it)) },
-                askedWords(Instant.ofEpochMilli(answer.askedAt)),
-                stringResource(
-                    R.string.insights_on_openrouter,
-                    InsightsSettings.shortName(answer.model),
-                ),
-            ),
+internal fun QuestionPanel(asked: SavedAnswer) {
+    val grouping = InsightsGrouping.entries.find { it.key == asked.grouping }
+    ChartPanel(title = "", legend = {}) {
+        Text(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            text = asked.question ?: stringResource(R.string.insights_overview),
+            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         )
+        Spacer(Modifier.height(8.dp))
+        ContextNote(
+            grouping?.let { stringResource(R.string.insights_period_and_total, asked.period, unitWord(it)) }
+                ?: asked.period,
+        )
+        Spacer(Modifier.height(4.dp))
+        ContextNote(askedWords(Instant.ofEpochMilli(asked.askedAt)))
     }
 }
 
-// Grey lines, 4 dp apart.
+/**
+ * The [answer] in words: the answer itself as the panel's title, or, in Nivy's words, that it's left
+ * out, then what it rests on, a line each, 12 dp apart, and, grey, the model that gave it or, while
+ * it's in [progress], that it's still writing. One that broke off says so.
+ */
 @Composable
-private fun ColumnScope.AnswerContext(lines: List<String>) {
-    lines.forEachIndexed { index, line ->
-        if (index > 0) Spacer(Modifier.height(4.dp))
-        ContextNote(line)
+internal fun AnswerPanel(answer: SavedAnswer, progress: AnswerProgress) {
+    val leftOut = answer.leftOut || answer.lines.isEmpty()
+    val lines = if (leftOut) listOf(stringResource(R.string.insights_left_out)) + answer.lines else answer.lines
+    val stopped = stringResource(R.string.insights_stopped).takeIf { progress == AnswerProgress.Stopped }
+    ChartPanel(title = "", legend = {}) {
+        SectionTitle(lines.first(), Modifier.padding(horizontal = 8.dp))
+        (lines.drop(1) + listOfNotNull(stopped)).forEach { line ->
+            Spacer(Modifier.height(12.dp))
+            PanelNote(line, fontWeight = FontWeight.Normal)
+        }
+        Spacer(Modifier.height(12.dp))
+        ContextNote(
+            stringResource(
+                if (progress == AnswerProgress.Writing) R.string.insights_writing else R.string.insights_on_openrouter,
+                InsightsSettings.shortName(answer.model),
+            ),
+        )
     }
 }
 

@@ -98,28 +98,46 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
 
 ## Insights
 
-- **The phone writes every number:** the model answers with facts that point at the payload's
-  figures, by id (`{spending.total}`) or by a formula of ids (`{calc:...}`, `{calcPct:...}`). The
-  phone works each one out (`calc`, a parser of + - * / and brackets, never an evaluator of code)
-  and writes it as the app writes numbers, an amount with `keptAmount`, on a line with its code. A
-  number in a fact's words is allowed only when the question holds it.
+- **An answer, resting on the figures:** the model answers in its own words, a sentence at a time,
+  each with what it's for (`AnswerRole`): the answer itself, up to three reasons, and what the
+  question needs that the totals don't hold. The page shows the answer first, in bold, or without
+  one what's missing, then the rest, five sentences at most. An answer or a reason with no figure of
+  the payload's in it is left out, so the model can't answer from what it knows of other people's
+  money, and so is any sentence with a placeholder the phone can't work out or a number it didn't
+  write. Where the answer itself is left out, the page says so, in Nivy's words, over the reasons
+  that passed. The phone checks the figures, never whether one sentence follows from another: the
+  instructions hold the model to that, and to the person's own figures. It says what the person
+  could do only when they ask: without a question, and in a panel always, a line with a word of
+  advice ("should", "consider", "try to", "you could") is left out. Emoji, exclamation marks and
+  final periods are taken out. With no sentence and no panel left, the page says the answer couldn't
+  be read, never shows the model's text.
+- **The phone writes every number:** a sentence points at the payload's figures, by id
+  (`{spending.total}`) or by a formula of ids (`{calc:...}`, `{calcPct:...}`). The phone works each
+  one out (`calc`, a parser of + - * / and brackets, never an evaluator of code) and writes it as
+  the app writes numbers, an amount with `keptAmount`, on a line with its code. A number in a
+  sentence's words is allowed only when the question holds it.
+- **As it's written:** the answer comes as a stream, and the page shows each sentence and each panel
+  once it's whole (`answerSoFar`), never half of one, read by the rules the whole answer is read by.
+  The question leaves its box as it's sent, for a panel of its own over the answer. When no answer
+  comes, or it breaks off, the question is back in its box, unless another was typed meanwhile, and
+  the page says what happened, with Try again. Only a whole answer is kept. The model has 16,000
+  tokens, and may think for 3,200 of them, as one that thinks for longer may never write; one that
+  takes no such limit is asked once more without it.
 - **Formulas check what they measure:** each value in one is an amount, a share or a count
   (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
   plain number any value; two of a kind divide into a share, and an amount over a count is an amount
   each. A `calc` has to come out as an amount and a `calcPct` as a share. Its plain numbers are
   those the question holds, as typed or as a percent's fraction (0.4 for 40%), and 12, the months in
   a year, which only scales an amount or a count. A count added to money, or a number the model made
-  up, can't be worked out, and its fact is dropped. A number typed in the question counts as an
+  up, can't be worked out, and its sentence is left out; so is one whose formula comes out below
+  zero, as the words around it go the other way. A number typed in the question counts as an
   amount by itself only where a panel Nivy fills takes one, the change in spending or the price it
   tries and the floor it keeps to (`{calc:250}`, `{calc:-1200/12}`), and never when it was typed as
   a percent.
-- **Sample answers are read, never typed:** the pictures' answers go through the reader from facts
-  and panels as a model writes them, over a sample payload, and a test checks their figures against
-  ones worked out by hand, so a calculation that goes wrong can't move its own expected result.
-- **Facts only:** a fact with a placeholder the phone can't work out, a number it didn't write, or
-  a word of advice ("should", "consider", "try to", "you could") is dropped, with its notes; a
-  note is dropped alone. Emoji, exclamation marks and final periods are taken out. With no fact
-  and no panel left, the page says the answer couldn't be read, never shows the model's text.
+- **Sample answers are read, never typed:** the pictures' answers go through the reader from
+  sentences and panels as a model writes them, over a sample payload, and a test checks their
+  figures against ones worked out by hand, so a calculation that goes wrong can't move its own
+  expected result.
 - **Panels:** an answer can hold panels too: Nivy's own charts and rows, each of a kind in
   `PanelKind`: first those the model fills, by references to the payload that was sent, then those
   Nivy fills, from what's on the phone. Every kind has the same slots (a title, a finding and notes,
@@ -127,11 +145,11 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   kind doesn't use stay empty. A panel the model fills is left out for a kind not offered, a slot
   its kind doesn't use, a reference the payload sent doesn't hold, a value of the wrong measure, a
   bucket that isn't one, a rate the question doesn't hold, or more than its kind allows. Its words
-  are held to the facts' rules, and each value, one placeholder, to a fact's 200 characters; a split
-  with a share asked holds no words of the model's, whatever it wrote, as Nivy writes all of them.
-  An answer keeps 10 panels at most, and one `finding` at most. A saved panel keeps its names and
-  its values as written, never an id, so it reads the same after categories change rank; an answer
-  saved before panels reads as it did.
+  are held to a sentence's rules, a note that doesn't pass dropped alone, and each value, one
+  placeholder, to a sentence's 200 characters; a split with a share asked holds no words of the
+  model's, whatever it wrote, as Nivy writes all of them. An answer keeps 10 panels at most, and one
+  `finding` at most. A saved panel keeps its names and its values as written, never an id, so it
+  reads the same after categories change rank.
 - **Panels Nivy fills:** a screen lends its own (`ScreenPanels`, in `shared:ui:components`, bound
   into Hilt's set): Trends, the net worth screen, What if, Budgets and the account page. Each says,
   before the model is asked, which of its panels have something to show (`ReadyPanel`), and only
@@ -151,8 +169,9 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   and what was saved, over 2 to 37 months or years with some of either, and the share of it saved
   with 3 whole ones that have a share; stacked spending over 2 to 37 buckets, with fixed or chosen
   spending or 2 categories or more; a budget's months over 2 to 37 of them; and income and spending
-  added up over 2 buckets or more. With panels the model is asked for 4 facts at most, and the facts
-  come first; then each panel, in the answer's order: its title, its chart, its finding, its notes.
+  added up over 2 buckets or more. The question's panel comes first, with the period it was asked
+  of and when, then the answer in words, then each panel, in the answer's order: its title, its
+  chart, its finding, its notes. The model is asked for 3 at most, and for an overview up to 10.
   Tiles sit under their panel, as Budgets has them. A month cut short or still running is drawn as
   Budgets draws it, with its key, and is never a point of a line: a tile's, or the saved share's. A
   budget's month cut short is set against the share of its amount for its days, and this month
@@ -245,7 +264,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   to the thumb, over what its two ends stand for, in grey. What it's set to is said in words over
   it, never by where the thumb is alone, and TalkBack reads the same words.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
-  outlines it while it's typed in.
+  outlines it while it's typed in. Until then its outline is grey, a softer one around Insights'
+  question, at 3:1 still.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
   (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its
   own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a

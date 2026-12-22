@@ -2,7 +2,6 @@ package com.nivy.insights.answer
 
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.insights.SavedBudget
-import com.nivy.data.insights.SavedFact
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplit
@@ -515,7 +514,7 @@ class PanelReaderTest {
     }
 
     @Test
-    fun `with no kind offered, as the app is today, an answer's panels are none and its facts as they were`() {
+    fun `an answer's sentences read the same whatever panels come with them, and none is kept of kinds not offered`() {
         // given
         val panels = arrayOf(
             panel("finding", finding = "Rent was {c.1.avg} a month"),
@@ -523,14 +522,11 @@ class PanelReaderTest {
             panel("bars", title = "Shopping", finding = "Shopping peaked in {2026-11}", series = listOf("c.3")),
         )
         val withPanels = answerWith(*panels)
-        val without = """{"facts":[{"text":"Rent was {c.1.avg} a month","notes":[]}]}"""
 
         // then
         readPanels(withPanels, payload, question = null, offered = emptySet()) shouldBe emptyList()
-        readAnswer(withPanels, payload, question = null) shouldBe listOf(
-            SavedFact("Rent was 750.00\u00A0EUR a month", emptyList()),
-        )
-        readAnswer(withPanels, payload, question = null) shouldBe readAnswer(without, payload, question = null)
+        readAnswer(withPanels, payload, question = null).lines shouldBe listOf("Rent was 750.00\u00A0EUR a month")
+        readAnswer(withPanels, payload, question = null) shouldBe readAnswer(answerWith(), payload, question = null)
     }
 
     @Test
