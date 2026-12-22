@@ -6,8 +6,8 @@
 # swipes it down, which goes back to Accounts. Then it opens the app the way app shortcuts do
 # (straight on the add-transaction screen, waiting for its keypad) and presses back twice, which
 # goes through the OnBackPressedDispatcher: Android 16 no longer calls Activity.onBackPressed()
-# for apps targeting it. It fails if the app process dies, anything lands in the crash log, or a
-# screen it waits for doesn't show.
+# for apps targeting it. It fails if the app process dies, the crash log names the app, or a screen
+# it waits for doesn't show.
 # Screenshots of each step go to build/smoke/ for a visual check.
 # Usage: scripts/smokeTestApks.sh path/to/app-debug.apk [more.apk ...]
 set -u
@@ -25,12 +25,14 @@ adb logcat -v threadtime '*:W' > "$OUT/logcat.txt" 2>&1 &
 logcat_pid=$!
 trap 'kill "$logcat_pid" 2>/dev/null || true' EXIT
 
-# Fails the APK if something landed in the crash log or, except after back (which may leave
-# the app), its process is gone.
+# Fails the APK if the crash log names the app or, except after back (which may leave the app), its
+# process is gone. Any process that crashes is in that log, named in full: in run 1094 it was the
+# emulator's radio, and the app got the blame.
 check() {
     local name=$1 step=$2 crashes
     crashes=$(adb logcat -d -b crash)
-    if [ -n "$crashes" ] || { [ "$step" != back ] && ! adb shell pidof "$PACKAGE" >/dev/null; }; then
+    if grep -qF "$PACKAGE" <<< "$crashes" \
+        || { [ "$step" != back ] && ! adb shell pidof "$PACKAGE" >/dev/null; }; then
         echo "FAIL [$name] $step: crashed or exited"
         echo "$crashes" | head -80
         adb logcat -d | grep -E "AndroidRuntime|$PACKAGE" | tail -80

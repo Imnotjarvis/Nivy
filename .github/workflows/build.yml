@@ -143,6 +143,9 @@ jobs:
       - name: Check that a missing emulator cannot stall crash log collection
         run: scripts/testCheckInstrumentedTestsRan.sh
 
+      - name: Check that only the app's own crash fails the smoke test
+        run: scripts/testSmokeTestApks.sh
+
       # The configuration cache isn't kept between CI runs, so skipping it here costs nothing.
       - name: Detekt and module dependency rules
         run: ./gradlew :detekt :assertModuleGraph --continue --no-configuration-cache
