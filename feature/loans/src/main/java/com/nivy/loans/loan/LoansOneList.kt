@@ -1,49 +1,34 @@
 package com.nivy.loans.loan
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.loans.loan.data.DisplayLoan
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
-import com.nivy.wallet.humanReadableType
 import com.nivy.wallet.ui.component.transaction.FoldingSectionHeader
 import com.nivy.wallet.ui.component.transaction.PanelPiece
-import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.EmptyState
-import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.getDefaultFIATCurrency
 
 /**
- * The loans list: the header, the tiles of what's left of the open loans and the open loans' cards;
- * then the loans paid back, in a section that folds, unfolded while [paidBackUnfolded]: a panel
- * whose header says how many there are, and a row each. With no loans at all, or none open, a
- * message says so.
+ * The loans list: the header, the tiles of what's left of the open loans and the open loans, a panel
+ * with a row each; then the loans paid back, in a section that folds, unfolded while
+ * [paidBackUnfolded]: a panel whose header says how many there are, and a row each. With no loans at
+ * all, or none open, a message says so.
  */
 @Composable
 internal fun LoansOneList(
@@ -78,12 +63,14 @@ internal fun LoansOneList(
         }
 
         // A loan added or paid back shows where it is at once, as before.
-        items(open, key = { it.loan.id.value }) { loan ->
-            Column {
-                LoanCard(displayLoan = loan, onClick = { onOpen(loan) })
-
-                Spacer(Modifier.height(16.dp))
-            }
+        itemsIndexed(open, key = { _, item -> item.loan.id.value }) { index, loan ->
+            val last = index == open.lastIndex
+            LoanRow(
+                modifier = Modifier.padding(bottom = if (last) 16.dp else 0.dp),
+                displayLoan = loan,
+                piece = PanelPiece(first = index == 0, last = last),
+                onClick = { onOpen(loan) },
+            )
         }
 
         if (open.isEmpty()) {
@@ -103,7 +90,7 @@ internal fun LoansOneList(
 
         if (paidBack.isNotEmpty()) {
             item(key = "paid_back_header") {
-                // 24 dp under the cards, as a section is under the panel before it.
+                // 24 dp under the open loans, as a section is under the panel before it.
                 Spacer(Modifier.height(8.dp))
 
                 FoldingSectionHeader(
@@ -128,7 +115,7 @@ internal fun LoansOneList(
             if (paidBackUnfolded) {
                 itemsIndexed(paidBack, key = { _, item -> item.loan.id.value }) { index, loan ->
                     Animated {
-                        PaidBackRow(
+                        LoanRow(
                             displayLoan = loan,
                             piece = PanelPiece(first = false, last = index == paidBack.lastIndex),
                             onClick = { onOpen(loan) },
@@ -137,64 +124,5 @@ internal fun LoansOneList(
                 }
             }
         }
-    }
-}
-
-/**
- * A loan paid back, as a row of its section's panel, 48 dp tall at least: its name, in bold, over its
- * type in grey, and at the end what it came to. The row opens the loan.
- */
-@Composable
-private fun PaidBackRow(
-    displayLoan: DisplayLoan,
-    piece: PanelPiece,
-    onClick: () -> Unit,
-) {
-    val loan = displayLoan.loan
-    Row(
-        modifier = Modifier
-            .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .testTag("loan_paid_back_row")
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp)
-            .padding(top = 12.dp, bottom = if (piece.last) 16.dp else 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = loan.name.value,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold
-                ),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = loan.humanReadableType(),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Normal
-                )
-            )
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        Text(
-            text = amountAndCode(
-                displayLoan.loanTotalAmount,
-                displayLoan.currencyCode ?: getDefaultFIATCurrency().currencyCode
-            ),
-            style = MaterialTheme.typography.numberBodyLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.End
-            )
-        )
     }
 }

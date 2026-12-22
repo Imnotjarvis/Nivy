@@ -39,7 +39,6 @@ import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.wallet.domain.pure.loan.LoanProgress
-import com.nivy.loans.loan.FigureAndWord
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
@@ -48,6 +47,7 @@ import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.humanReadableType
 import com.nivy.wallet.ui.component.ItemStatisticToolbar
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -119,6 +119,40 @@ internal fun Header(
         )
 
         Spacer(Modifier.height(20.dp))
+    }
+}
+
+/**
+ * The loan's [figure], a page's, with the [word] that says what it is after it, on its baseline, in
+ * [wordColor]: "1,100.00 EUR left".
+ */
+@Composable
+private fun FigureAndWord(
+    currency: String,
+    figure: Double,
+    figureColor: Color,
+    word: String,
+    wordColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier) {
+        BalanceRow(
+            modifier = Modifier.alignByBaseline(),
+            textColor = figureColor,
+            currency = currency,
+            balance = figure,
+        )
+
+        Spacer(Modifier.width(8.dp))
+
+        Text(
+            modifier = Modifier.alignByBaseline(),
+            text = word,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                color = wordColor,
+                fontWeight = FontWeight.Bold
+            )
+        )
     }
 }
 

@@ -310,9 +310,12 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   its chip, and its row opens nothing.
 - **Loans:** the list has Categories' bottom bar: back, and "+ Add loan". Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
-  in the base currency, each counting its loans; a side with none open is left out. Each open loan
-  is a card, as an account is, saying what's left ("1,100.00 EUR left"), with "X of Y paid back" in
-  grey under its bar. The loans paid back come last, in a panel that folds, a row each. The reorder
+  in the base currency, each counting its loans; a side with none open is left out. The open loans
+  are rows of one panel: the icon on a tint of the loan's color, the name over "Borrowed" or "Lent"
+  in grey, and what's left at the end over a grey "left"; then, under the name, the bar and "X of Y
+  paid back" in grey. The loans paid back come last, in a panel that folds: the same rows without a
+  bar, each with what it came to. A name wraps rather than being cut, and where one of its words has
+  no room beside the amount, the amount goes under it. The reorder
   button orders the open loans, and shows only with two or more. A loan's page has what's left as
   its figure, then a panel with what's been paid back and its share of the total, the interest paid
   ("Not counted as paid back"), and Add payment, the main action. Its payments are rows: what

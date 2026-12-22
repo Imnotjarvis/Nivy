@@ -373,7 +373,7 @@
     </plurals>
     <string name="loans_paid_back">Paid back</string>
     <string name="loan_left">left</string>
-    <string name="loan_paid_back_of">%1$s of %2$s paid back</string>
+    <string name="loan_paid_back_of">%1$s of %2$s paid\u00A0back</string>
     <string name="loan_share_of">%1$s of %2$s</string>
     <string name="loan_paid_back_label">Paid back</string>
     <string name="loan_interest_paid_label">Interest paid</string>

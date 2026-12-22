@@ -44,7 +44,7 @@ internal object LoanSamples {
     val Deposit = loan(4, "Flat deposit", 1_500.0, LoanType.LEND, Palette.Purple1, "house", date(2025, 9, 1))
     val Bike = loan(5, "Bike", 600.0, LoanType.BORROW, Palette.Red, "transport", date(2025, 4, 12))
 
-    /** For the narrow phone: the laptop's loan under a name too long for a card. */
+    /** For the narrow phone: the laptop's loan under a name too long for its line. */
     val LongName = Laptop.copy(name = NotBlankTrimmedString.unsafe("Deposit for the flat in Lisbon"))
 
     // On the list: what each one's records come to.

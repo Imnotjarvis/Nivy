@@ -156,9 +156,9 @@ private const val FillProbe = 20
 private const val Blending = 6
 
 // Where a loan's bar starts, in px: on its page 32 dp in, its panel's 16 dp and its own 16, and on
-// the list 36 dp, its card's 16 dp and its own 20.
+// the list 84 dp, its panel's 16 dp, its row's 16 and the 52 its icon takes before the name.
 private const val PageBarStart = 112
-private const val ListBarStart = 126
+private const val ListBarStart = 294
 
 // A car borrowed, part paid back, as the loan's page screenshot shows it.
 private val Car = previewLoan("Car", amount = 1_300.0, color = Palette.Blue, type = LoanType.BORROW)
