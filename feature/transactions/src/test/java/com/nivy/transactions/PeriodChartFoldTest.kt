@@ -34,7 +34,7 @@ class PeriodChartFoldTest {
     @Test
     fun `folding the chart slides the history up`() {
         // given
-        val open = atRest(PageSample.State.copy(chartExpanded = true))
+        val open = atRest(PageSample.State.copy(periodChartExpanded = true))
         val rest = atRest(PageSample.State)
 
         // when
@@ -45,7 +45,7 @@ class PeriodChartFoldTest {
                     withFrameNanos {}
                     expanded = false
                 }
-                PageSample.State.copy(chartExpanded = expanded)
+                PageSample.State.copy(periodChartExpanded = expanded)
             }
         }
 
@@ -67,13 +67,13 @@ class PeriodChartFoldTest {
     }
 
     // [state] drawn as it rests, the frames taken so far dropped.
-    private fun atRest(state: PageState): BufferedImage {
+    private fun atRest(state: TransactionsState): BufferedImage {
         paparazzi.snapshot { Page { state } }
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
     @Composable
-    private fun Page(state: @Composable () -> PageState) {
+    private fun Page(state: @Composable () -> TransactionsState) {
         NivyPreview(theme = Theme.LIGHT, timeProvider = PageSample.Today24) {
             NivyMaterial3Preview {
                 page = MaterialTheme.colorScheme.surface.toArgb()

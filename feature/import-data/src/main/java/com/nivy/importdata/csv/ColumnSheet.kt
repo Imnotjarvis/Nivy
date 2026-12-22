@@ -176,7 +176,6 @@ private fun WordField(type: String, word: String, last: Boolean = false, onChang
     Spacer(Modifier.height(4.dp))
     NivyNameTextField(
         modifier = Modifier.padding(horizontal = 24.dp),
-        underlineModifier = Modifier.padding(horizontal = 24.dp),
         value = typed,
         hint = null,
         keyboardOptions = KeyboardOptions(

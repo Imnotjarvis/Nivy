@@ -2,24 +2,15 @@ package com.nivy.onboarding.steps
 
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import com.nivy.design.system.shapes.PillShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,22 +26,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Category
-import com.nivy.onboarding.components.OnboardingProgressSlider
-import com.nivy.onboarding.components.OnboardingToolbar
-import com.nivy.onboarding.components.Suggestions
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.NivyDark
-import com.nivy.design.system.colors.White
-import com.nivy.wallet.ui.theme.components.GradientCutBottom
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
-import com.nivy.wallet.ui.theme.components.OnboardingButton
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
 import com.nivy.design.system.colors.categoryColor
 import androidx.compose.material3.MaterialTheme
-import com.nivy.navigation.rememberOnBack
 
 @ExperimentalFoundationApi
 @Composable
@@ -66,118 +49,22 @@ internal fun BoxWithConstraintsScope.OnboardingCategories(
 ) {
     var categoryModalData: CategoryModalData? by remember { mutableStateOf(null) }
 
-    val onBack = rememberOnBack()
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = WindowInsets.navigationBars.asPaddingValues(),
+    AddStep(
+        title = stringResource(R.string.add_categories),
+        picture = painterResource(R.drawable.onboarding_illustration_categories),
+        step = 3,
+        stepColor = NivyDark,
+        last = true,
+        added = categories.map { it.name.value },
+        suggestions = suggestions.associate { it.name to { onCreateCategory(it) } },
+        onAddNew = { categoryModalData = CategoryModalData(category = null) },
+        onSkip = onSkip,
+        onNext = onDoneClick,
     ) {
-        stickyHeader {
-            OnboardingToolbar(
-                modifier = Modifier.statusBarsPadding(),
-                hasSkip = categories.isEmpty(),
-                onBack = { onBack() },
-                onSkip = onSkip
-            )
-        }
+        for (category in categories) {
+            CategoryCard(category) { categoryModalData = CategoryModalData(category = category) }
 
-        item {
-            Column {
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                    text = stringResource(R.string.add_categories),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-
-                if (categories.isEmpty()) {
-                    Spacer(Modifier.height(16.dp))
-
-                    Image(
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                        painter = painterResource(id = R.drawable.onboarding_illustration_categories),
-                        contentDescription = null
-                    )
-
-                    OnboardingProgressSlider(
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                        selectedStep = 3,
-                        stepsCount = 4,
-                        selectedColor = NivyDark
-                    )
-
-                    Spacer(Modifier.height(48.dp))
-                } else {
-                    Spacer(Modifier.height(24.dp))
-                }
-
-                Categories(
-                    categories = categories,
-                    onClick = {
-                        categoryModalData = CategoryModalData(
-                            category = it
-                        )
-                    }
-                )
-
-                if (categories.isNotEmpty()) {
-                    Spacer(Modifier.height(20.dp))
-                }
-
-                Text(
-                    modifier = Modifier.padding(horizontal = 32.dp),
-                    text = stringResource(R.string.suggestions),
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                )
-
-                Spacer(Modifier.height(16.dp))
-
-                Suggestions(
-                    suggestions = suggestions.filter { suggestion ->
-                        categories.map { it.name.value.lowercase() }
-                            .contains(suggestion.name.lowercase()).not()
-                    },
-                    onAddSuggestion = {
-                        onCreateCategory(it as CreateCategoryData)
-                    },
-                    onAddNew = {
-                        categoryModalData = CategoryModalData(
-                            category = null
-                        )
-                    }
-                )
-
-                Spacer(Modifier.height(96.dp))
-            }
-        }
-    }
-
-    GradientCutBottom(
-        height = 96.dp
-    )
-
-    if (categories.isNotEmpty()) {
-        OnboardingButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = 20.dp),
-
-            text = stringResource(R.string.finish),
-            textColor = White,
-            backgroundColor = Nivy,
-            hasNext = false,
-            enabled = true
-        ) {
-            onDoneClick()
+            Spacer(Modifier.height(8.dp))
         }
     }
 
@@ -189,22 +76,6 @@ internal fun BoxWithConstraintsScope.OnboardingCategories(
             categoryModalData = null
         }
     )
-}
-
-@Composable
-private fun Categories(
-    categories: List<Category>,
-    onClick: (Category) -> Unit
-) {
-    for (category in categories) {
-        CategoryCard(
-            category = category
-        ) {
-            onClick(category)
-        }
-
-        Spacer(Modifier.height(8.dp))
-    }
 }
 
 @Composable

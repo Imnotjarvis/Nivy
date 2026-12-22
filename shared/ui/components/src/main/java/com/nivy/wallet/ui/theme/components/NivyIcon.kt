@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
  * One of the app's own icons, drawn [size] big in the middle of its box: the size's own, unless
  * [modifier] gives it another or there's less room. They're one set, drawn alike, so at the same
  * size each looks as big as the others and none needs a size of its own. The icons people pick for
- * their accounts and categories aren't of it: ItemIconS and ItemIconM draw those.
+ * their accounts and categories aren't of it: ItemIcon.kt draws those.
  */
 @Composable
 fun NivyIcon(

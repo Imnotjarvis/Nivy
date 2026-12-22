@@ -2,8 +2,6 @@ package com.nivy.importdata.csvimport
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.data.backup.ImportResult
@@ -20,28 +18,21 @@ import com.nivy.ui.R
 @Composable
 fun ImportCSVScreen(screen: ImportScreen) {
     val viewModel: ImportViewModel = viewModel()
-
-    val importStep by viewModel.importStep.observeAsState(ImportStep.IMPORT_FROM)
-    val importProgressPercent by viewModel.importProgressPercent.observeAsState(0)
-    val importResult by viewModel.importResult.observeAsState()
-    val source by viewModel.source.observeAsState(ImportSource.NIVY)
-    val cashewResult by viewModel.cashewResult.observeAsState()
-
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
     // Past the first step, back returns to it (and does nothing while importing).
-    BackHandler(enabled = importStep != ImportStep.IMPORT_FROM) {
+    BackHandler(enabled = viewModel.importStep != ImportStep.IMPORT_FROM) {
         viewModel.onBack()
     }
     val context = LocalContext.current
 
     UI(
         screen = screen,
-        importStep = whileOn(screen, importStep),
-        importProgressPercent = importProgressPercent,
-        importResult = importResult,
-        source = source,
-        cashewResult = cashewResult,
+        importStep = whileOn(screen, viewModel.importStep),
+        importProgressPercent = viewModel.importProgressPercent,
+        importResult = viewModel.importResult,
+        source = viewModel.source,
+        cashewResult = viewModel.cashewResult,
 
         onChooseNivyBackup = viewModel::chooseNivyBackup,
         onChooseCashew = viewModel::chooseCashew,

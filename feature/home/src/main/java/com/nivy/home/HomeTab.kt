@@ -27,25 +27,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import com.nivy.data.model.Transaction
 import com.nivy.design.system.motion.rememberFadeThrough
-import com.nivy.domain.usecase.split.LeftADay
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.home.customerjourney.CustomerJourney
-import com.nivy.home.customerjourney.CustomerJourneyCardModel
 import com.nivy.wallet.LocalMainScreenState
-import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
-import com.nivy.wallet.domain.data.TransactionHistoryItem
-import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
-import kotlinx.collections.immutable.ImmutableList
-import java.math.BigDecimal
 
 @ExperimentalAnimationApi
 @ExperimentalFoundationApi
@@ -89,8 +82,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
     // What the list shows is the last state whose month was whole: while another month's content is
     // on its way, the one before stays, then fades through to it, sliding the way time goes. The
     // same month loading again changes where it is. A whole state's period is its content's.
-    var whole by remember { mutableStateOf(uiState) }
-    if (uiState.contentPeriod != null) whole = uiState
+    val whole = rememberLastWhole(uiState) { uiState.contentPeriod != null }
     val month = rememberFadeThrough(
         target = whole,
         contentKey = { it.contentPeriod },
@@ -103,10 +95,12 @@ internal fun BoxWithConstraintsScope.HomeUi(
     // later fade in.
     key(shown.contentPeriod) {
         HomeLazyColumn(
+            state = shown,
+            onEvent = onEvent,
+            onSkipAllTransactions = { skipAllModalVisible = true },
+            listState = listState,
             modifier = modifier.nestedScroll(pullToSearch),
             itemModifier = month.modifier,
-            hideBalance = shown.hideBalance,
-            hideIncome = shown.hideIncome,
             header = {
                 HomeHeader(
                     period = uiState.period,
@@ -129,43 +123,6 @@ internal fun BoxWithConstraintsScope.HomeUi(
                     nav.navigateTo(SearchScreen)
                 }
             },
-            balance = shown.balance,
-            onBalanceClick = {
-                onEvent(HomeEvent.BalanceClick)
-            },
-            onHiddenBalanceClick = {
-                onEvent(HomeEvent.HiddenBalanceClick)
-            },
-            onHiddenIncomeClick = {
-                onEvent(HomeEvent.HiddenIncomeClick)
-            },
-
-            listState = listState,
-
-            baseData = shown.baseData,
-
-            upcoming = shown.upcoming,
-            overdue = shown.overdue,
-
-            stats = shown.stats,
-            statsLoaded = shown.statsLoaded,
-            leftADay = shown.leftADay.takeIf { shown.showsLeftADay },
-            balanceLoaded = shown.balanceLoaded,
-            history = shown.history,
-            historyLoaded = shown.historyLoaded,
-
-            customerJourneyCards = shown.customerJourneyCards,
-            shouldShowAccountSpecificColorInTransactions = shown.shouldShowAccountSpecificColorInTransactions,
-            compactTransactions = shown.compactTransactions,
-
-            onPayOrGet = { onEvent(HomeEvent.PayOrGetPlanned(it)) },
-            onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
-            onSkipTransaction = { onEvent(HomeEvent.SkipPlanned(it)) },
-            setUpcomingExpanded = { onEvent(HomeEvent.SetUpcomingExpanded(it)) },
-            setOverdueExpanded = { onEvent(HomeEvent.SetOverdueExpanded(it)) },
-            onSkipAllTransactions = {
-                skipAllModalVisible = true
-            }
         )
     }
 
@@ -203,48 +160,26 @@ internal fun BoxWithConstraintsScope.HomeUi(
     }
 }
 
-@Suppress("LongParameterList")
 @ExperimentalAnimationApi
 @Composable
 private fun HomeLazyColumn(
-    hideBalance: Boolean,
-    hideIncome: Boolean,
-    header: @Composable () -> Unit,
-    listState: LazyListState,
-
-    baseData: AppBaseData,
-    shouldShowAccountSpecificColorInTransactions: Boolean,
-
-    upcoming: DueSection,
-    overdue: DueSection,
-    balance: BigDecimal,
-    balanceLoaded: Boolean,
-    stats: IncomeExpensePair,
-    statsLoaded: Boolean,
-    leftADay: LeftADay?,
-    history: ImmutableList<TransactionHistoryItem>,
-    historyLoaded: Boolean,
-
-    customerJourneyCards: ImmutableList<CustomerJourneyCardModel>,
-
-    setUpcomingExpanded: (Boolean) -> Unit,
-    setOverdueExpanded: (Boolean) -> Unit,
-
-    onBalanceClick: () -> Unit,
-
-    onPayOrGet: (Transaction) -> Unit,
-    onDismiss: (CustomerJourneyCardModel) -> Unit,
-    onHiddenBalanceClick: () -> Unit,
-    onHiddenIncomeClick: () -> Unit,
-    onSkipTransaction: (Transaction) -> Unit,
+    state: HomeState,
+    onEvent: (HomeEvent) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
+    listState: LazyListState,
+    header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     itemModifier: Modifier = Modifier,
-    compactTransactions: Boolean = false,
 ) {
     val emptyStateTitle = stringResource(R.string.no_transactions)
     // One step: the month is in the header already.
     val emptyStateText = stringResource(R.string.no_transactions_description)
+    // The rows' actions are made here, as the list's content isn't composable and can't remember
+    // them: given new ones each time, every row would be composed again.
+    val onPayOrGet = { transaction: Transaction -> onEvent(HomeEvent.PayOrGetPlanned(transaction)) }
+    val onSkip = { transaction: Transaction -> onEvent(HomeEvent.SkipPlanned(transaction)) }
+    val setUpcomingExpanded = { expanded: Boolean -> onEvent(HomeEvent.SetUpcomingExpanded(expanded)) }
+    val setOverdueExpanded = { expanded: Boolean -> onEvent(HomeEvent.SetOverdueExpanded(expanded)) }
 
     LazyColumn(
         modifier = modifier
@@ -259,49 +194,49 @@ private fun HomeLazyColumn(
         item {
             CashFlowInfo(
                 modifier = itemModifier,
-                currency = baseData.baseCurrency,
-                balance = balance.toDouble(),
+                currency = state.baseData.baseCurrency,
+                balance = state.balance.toDouble(),
 
-                hideBalance = hideBalance,
+                hideBalance = state.hideBalance,
 
-                monthlyIncome = stats.income.toDouble(),
-                monthlyExpenses = stats.expense.toDouble(),
-                leftADay = leftADay,
+                monthlyIncome = state.stats.income.toDouble(),
+                monthlyExpenses = state.stats.expense.toDouble(),
+                leftADay = state.leftADay.takeIf { state.showsLeftADay },
 
-                onBalanceClick = onBalanceClick,
-                onHiddenBalanceClick = onHiddenBalanceClick,
-                hideIncome = hideIncome,
-                onHiddenIncomeClick = onHiddenIncomeClick,
-                balanceLoaded = balanceLoaded,
-                statsLoaded = statsLoaded,
+                onBalanceClick = { onEvent(HomeEvent.BalanceClick) },
+                onHiddenBalanceClick = { onEvent(HomeEvent.HiddenBalanceClick) },
+                hideIncome = state.hideIncome,
+                onHiddenIncomeClick = { onEvent(HomeEvent.HiddenIncomeClick) },
+                balanceLoaded = state.balanceLoaded,
+                statsLoaded = state.statsLoaded,
             )
         }
         item {
             CustomerJourney(
                 modifier = itemModifier,
-                customerJourneyCards = customerJourneyCards,
-                onDismiss = onDismiss
+                customerJourneyCards = state.customerJourneyCards,
+                onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
             )
         }
 
         // Nothing until the month's transactions are loaded, rather than "No transactions" while
         // they are; then they fade in.
-        if (historyLoaded) {
+        if (state.historyLoaded) {
             transactions(
                 itemModifier = itemModifier,
-                baseData = baseData,
-                upcoming = upcoming,
+                baseData = state.baseData,
+                upcoming = state.upcoming,
                 setUpcomingExpanded = setUpcomingExpanded,
-                overdue = overdue,
+                overdue = state.overdue,
                 setOverdueExpanded = setOverdueExpanded,
-                history = history,
+                history = state.history,
                 onPayOrGet = onPayOrGet,
                 emptyStateTitle = emptyStateTitle,
                 emptyStateText = emptyStateText,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-                onSkipTransaction = onSkipTransaction,
+                shouldShowAccountSpecificColorInTransactions = state.shouldShowAccountSpecificColorInTransactions,
+                onSkipTransaction = onSkip,
                 onSkipAllTransactions = onSkipAllTransactions,
-                compact = compactTransactions,
+                compact = state.compactTransactions,
             )
         }
     }

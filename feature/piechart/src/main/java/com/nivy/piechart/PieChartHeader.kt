@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineLarge
-import com.nivy.wallet.ui.theme.components.BalanceRowMini
+import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.shortenAmount
@@ -84,7 +84,7 @@ private fun FittingBalanceMini(
     SubcomposeLayout(modifier) { constraints ->
         val loose = constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity)
         val full = subcompose("full") {
-            BalanceRowMini(currency = currency, balance = amount)
+            BalanceRow(currency = currency, balance = amount, balanceFontSize = 22.sp)
         }.map { it.measure(loose) }
         val placeables = if (full.maxOf { it.width } <= constraints.maxWidth) {
             full

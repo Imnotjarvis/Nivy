@@ -17,49 +17,32 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
-import com.nivy.wallet.domain.logic.model.CreateAccountData
-import com.nivy.wallet.domain.logic.model.CreateCategoryData
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.WrapContentRow
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.material3.MaterialTheme
 
+/** The [suggestions] left, by name, each with what a tap on it does, and Add new after them. */
 @Composable
 internal fun Suggestions(
-    suggestions: List<Any>,
-
-    onAddSuggestion: (Any) -> Unit,
+    suggestions: Map<String, () -> Unit>,
     onAddNew: () -> Unit
 ) {
-    val items = suggestions.plus(AddNew())
-
     WrapContentRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp),
-        items = items,
+        // Add new is the one that's null.
+        items = suggestions.toList() + null,
         horizontalMarginBetweenItems = 8.dp,
         verticalMarginBetweenRows = 12.dp
-    ) {
-        when (it) {
-            is CreateAccountData -> {
-                Suggestion(name = it.name) {
-                    onAddSuggestion(it)
-                }
-            }
-
-            is CreateCategoryData -> {
-                Suggestion(name = it.name) {
-                    onAddSuggestion(it)
-                }
-            }
-
-            is AddNew -> {
-                AddNewButton {
-                    onAddNew()
-                }
-            }
+    ) { suggestion ->
+        if (suggestion == null) {
+            AddNewButton(onClick = onAddNew)
+        } else {
+            val (name, onAdd) = suggestion
+            Suggestion(name = name, onClick = onAdd)
         }
     }
 }
@@ -132,5 +115,3 @@ private fun AddNewButton(
         Spacer(Modifier.width(32.dp))
     }
 }
-
-private class AddNew

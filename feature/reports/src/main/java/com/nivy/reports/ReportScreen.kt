@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -25,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -33,7 +31,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.ui.component.IncomeExpensesCards
-import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.transactions
@@ -47,8 +44,8 @@ import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
+import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.design.system.colors.pureBlur
 import androidx.compose.material3.MaterialTheme
@@ -415,41 +412,8 @@ private fun ReportEmptyState(
     button: String,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(48.dp))
-
-        NivyIcon(
-            icon = icon,
-            size = IconSize.Page,
-            tint = Gray
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center
-            )
-        )
-
-        Spacer(Modifier.height(32.dp))
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyState(icon = icon, title = title, text = text, spaceAbove = 48.dp, spaceBelow = 32.dp)
 
         NivyButton(
             iconStart = R.drawable.ic_filter,

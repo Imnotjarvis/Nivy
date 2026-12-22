@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.res.stringResource
-import com.nivy.base.model.AppLockDelay
-import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.colors.ColorMode
@@ -22,22 +20,19 @@ import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
+import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.component.transaction.PanelPiece
-import kotlinx.collections.immutable.ImmutableSet
 
 // Settings' sections, top to bottom, each a title and a panel of rows.
 
 /** The base currency and its rates, how months and dates go, and how transfers count. */
 @Composable
 internal fun MoneyAndDatesSection(
-    currencyCode: String,
-    startDateOfMonth: Int,
-    dateFormat: DateDisplayFormat,
-    countTransfers: Boolean,
+    state: SettingsState,
+    onEvent: (SettingsEvent) -> Unit,
     onChooseCurrency: () -> Unit,
     onChooseStartDay: () -> Unit,
     onChooseDateFormat: () -> Unit,
-    onSetCountTransfers: (Boolean) -> Unit,
 ) {
     val nav = navigation()
     Column {
@@ -45,7 +40,7 @@ internal fun MoneyAndDatesSection(
         SettingRow(
             icon = R.drawable.ic_currency,
             name = stringResource(R.string.currency),
-            value = currencyCode,
+            value = state.currencyCode,
             piece = First,
             onClick = onChooseCurrency,
         )
@@ -59,14 +54,14 @@ internal fun MoneyAndDatesSection(
         SettingRow(
             icon = R.drawable.ic_calendar,
             name = stringResource(R.string.month_starts_on),
-            value = stringResource(R.string.day_of_month, startDateOfMonth.toString()),
+            value = stringResource(R.string.day_of_month, state.startDateOfMonth.toString()),
             piece = PanelPiece.Middle,
             onClick = onChooseStartDay,
         )
         SettingRow(
             icon = R.drawable.ic_calendar_days,
             name = stringResource(R.string.date_format),
-            value = dateFormat.example(),
+            value = state.dateFormat.example(),
             piece = PanelPiece.Middle,
             onClick = onChooseDateFormat,
         )
@@ -74,9 +69,9 @@ internal fun MoneyAndDatesSection(
             icon = R.drawable.ic_transfer,
             name = stringResource(R.string.count_transfers),
             description = stringResource(R.string.count_transfers_description),
-            on = countTransfers,
+            on = state.treatTransfersAsIncomeExpense,
             piece = Last,
-            onChange = onSetCountTransfers,
+            onChange = { onEvent(SettingsEvent.SetTransfersAsIncomeExpense(it)) },
         )
     }
 }
@@ -84,21 +79,20 @@ internal fun MoneyAndDatesSection(
 /** How the app looks: its theme, colors and shapes, and how much its lists show. */
 @Composable
 internal fun AppearanceSection(
-    theme: Theme,
-    featuresOn: ImmutableSet<SettingFeature>,
+    state: SettingsState,
+    onEvent: (SettingsEvent) -> Unit,
     onChooseTheme: () -> Unit,
     onChooseColors: () -> Unit,
     onChooseColorStrength: () -> Unit,
     onChooseCornerRadius: () -> Unit,
     onChooseBottomBar: () -> Unit,
-    onSetFeature: (SettingFeature, Boolean) -> Unit,
 ) {
     Column {
         SettingsSectionTitle(stringResource(R.string.appearance))
         SettingRow(
-            icon = theme.icon,
+            icon = state.currentTheme.icon,
             name = stringResource(R.string.theme),
-            value = theme.label(),
+            value = state.currentTheme.label(),
             piece = First,
             onClick = onChooseTheme,
         )
@@ -132,55 +126,32 @@ internal fun AppearanceSection(
             onClick = onChooseBottomBar,
         )
         for (feature in AppearanceFeatures) {
-            FeatureRow(
-                feature = feature,
-                on = feature in featuresOn,
-                piece = if (feature == AppearanceFeatures.last()) Last else PanelPiece.Middle,
-                onSetFeature = onSetFeature,
-            )
+            val piece = if (feature == AppearanceFeatures.last()) Last else PanelPiece.Middle
+            FeatureRow(feature, piece, state, onEvent)
         }
     }
 }
 
 /** How the amount's keypad is laid out, and whether a title can be picked from those used before. */
 @Composable
-internal fun AddingTransactionsSection(
-    featuresOn: ImmutableSet<SettingFeature>,
-    onSetFeature: (SettingFeature, Boolean) -> Unit,
-) {
+internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
     Column {
         SettingsSectionTitle(stringResource(R.string.adding_transactions))
-        FeatureRow(
-            feature = SettingFeature.PhoneKeypad,
-            on = SettingFeature.PhoneKeypad in featuresOn,
-            piece = First,
-            onSetFeature = onSetFeature,
-        )
-        FeatureRow(
-            feature = SettingFeature.TitleSuggestions,
-            on = SettingFeature.TitleSuggestions in featuresOn,
-            piece = Last,
-            onSetFeature = onSetFeature,
-        )
+        FeatureRow(SettingFeature.PhoneKeypad, First, state, onEvent)
+        FeatureRow(SettingFeature.TitleSuggestions, Last, state, onEvent)
     }
 }
 
 /**
  * The lock and what's hidden on Home. "Lock after leaving" is there while Lock app is on: once the
- * settings are [loaded], switching Lock app opens and closes it in place, the rows under it
- * following; before, as they're read, it's drawn at once.
+ * settings are [loaded][SettingsState.loaded], switching Lock app opens and closes it in place, the
+ * rows under it following; before, as they're read, it's drawn at once.
  */
 @Composable
 internal fun PrivacySection(
-    lockApp: Boolean,
-    loaded: Boolean,
-    lockDelay: AppLockDelay,
-    hideCurrentBalance: Boolean,
-    hideIncome: Boolean,
-    onSetLockApp: (Boolean) -> Unit,
+    state: SettingsState,
+    onEvent: (SettingsEvent) -> Unit,
     onChooseLockDelay: () -> Unit,
-    onSetHideCurrentBalance: (Boolean) -> Unit,
-    onSetHideIncome: (Boolean) -> Unit,
 ) {
     Column {
         SettingsSectionTitle(stringResource(R.string.privacy))
@@ -188,16 +159,16 @@ internal fun PrivacySection(
             icon = R.drawable.ic_fingerprint,
             name = stringResource(R.string.lock_app),
             description = stringResource(R.string.lock_app_description),
-            on = lockApp,
+            on = state.lockApp,
             piece = First,
-            onChange = onSetLockApp,
+            onChange = { onEvent(SettingsEvent.SetLockApp(it)) },
         )
-        key(if (loaded) null else lockApp) {
-            AnimatedVisibility(visible = lockApp, enter = openInPlace(), exit = closeInPlace()) {
+        key(if (state.loaded) null else state.lockApp) {
+            AnimatedVisibility(visible = state.lockApp, enter = openInPlace(), exit = closeInPlace()) {
                 SettingRow(
                     icon = R.drawable.ic_hourglass,
                     name = stringResource(R.string.lock_after_leaving),
-                    value = lockDelay.label(),
+                    value = state.lockDelay.label(),
                     piece = PanelPiece.Middle,
                     onClick = onChooseLockDelay,
                 )
@@ -207,17 +178,17 @@ internal fun PrivacySection(
             icon = R.drawable.ic_hide,
             name = stringResource(R.string.hide_balance),
             description = stringResource(R.string.hide_balance_description),
-            on = hideCurrentBalance,
+            on = state.hideCurrentBalance,
             piece = PanelPiece.Middle,
-            onChange = onSetHideCurrentBalance,
+            onChange = { onEvent(SettingsEvent.SetHideCurrentBalance(it)) },
         )
         SettingSwitchRow(
             icon = R.drawable.ic_hide,
             name = stringResource(R.string.hide_income),
             description = stringResource(R.string.hide_income_description),
-            on = hideIncome,
+            on = state.hideIncome,
             piece = Last,
-            onChange = onSetHideIncome,
+            onChange = { onEvent(SettingsEvent.SetHideIncome(it)) },
         )
     }
 }
@@ -255,10 +226,7 @@ internal fun InsightsSection(
 
 /** The daily reminder, and when it comes, in the phone's 12 or 24 hours. */
 @Composable
-internal fun NotificationsSection(
-    showNotifications: Boolean,
-    onSetShowNotifications: (Boolean) -> Unit,
-) {
+internal fun NotificationsSection(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
     val time = with(LocalTimeFormatter.current) { TransactionReminderScheduler.ReminderTime.format() }
     Column {
         SettingsSectionTitle(stringResource(R.string.notifications))
@@ -266,9 +234,9 @@ internal fun NotificationsSection(
             icon = R.drawable.ic_bell,
             name = stringResource(R.string.daily_reminder),
             description = stringResource(R.string.daily_reminder_description, time),
-            on = showNotifications,
+            on = state.showNotifications,
             piece = PanelPiece.Alone,
-            onChange = onSetShowNotifications,
+            onChange = { onEvent(SettingsEvent.SetShowNotifications(it)) },
         )
     }
 }
@@ -278,12 +246,9 @@ internal fun NotificationsSection(
  * deleting it all, after two confirmations.
  */
 @Composable
-internal fun YourDataSection(
-    onExportToCsv: () -> Unit,
-    onBackupData: () -> Unit,
-    onDeleteAllData: () -> Unit,
-) {
+internal fun YourDataSection(onEvent: (SettingsEvent) -> Unit, onDeleteAllData: () -> Unit) {
     val nav = navigation()
+    val rootScreen = rootScreen()
     Column {
         SettingsSectionTitle(stringResource(R.string.your_data))
         SettingRow(
@@ -291,13 +256,13 @@ internal fun YourDataSection(
             name = stringResource(R.string.export_to_csv),
             description = stringResource(R.string.export_to_csv_description),
             piece = First,
-            onClick = onExportToCsv,
+            onClick = { onEvent(SettingsEvent.ExportToCsv(rootScreen)) },
         )
         SettingRow(
             icon = R.drawable.ic_shield,
             name = stringResource(R.string.backup_data),
             piece = PanelPiece.Middle,
-            onClick = onBackupData,
+            onClick = { onEvent(SettingsEvent.BackupData(rootScreen)) },
         )
         SettingRow(
             icon = R.drawable.ic_export_csv,
@@ -319,17 +284,17 @@ internal fun YourDataSection(
 @Composable
 private fun FeatureRow(
     feature: SettingFeature,
-    on: Boolean,
     piece: PanelPiece,
-    onSetFeature: (SettingFeature, Boolean) -> Unit,
+    state: SettingsState,
+    onEvent: (SettingsEvent) -> Unit,
 ) {
     SettingSwitchRow(
         icon = feature.icon,
         name = stringResource(feature.title),
         description = stringResource(feature.description),
-        on = on,
+        on = feature in state.featuresOn,
         piece = piece,
-        onChange = { onSetFeature(feature, it) },
+        onChange = { onEvent(SettingsEvent.SetFeature(feature, it)) },
     )
 }
 

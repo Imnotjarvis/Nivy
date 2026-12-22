@@ -44,7 +44,6 @@ import java.util.UUID
  * filter, or on where a new one starts, each time; × closes it, the page's filter as it was. The
  * period, the amounts, the keywords and the tags each open a dialog of their own over it.
  */
-@Suppress("LongMethod")
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BoxWithConstraintsScope.FilterSheet(
@@ -193,141 +192,53 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     ChoosePeriodModal(
         modal = choosePeriodModal,
         dismiss = { choosePeriodModal = null },
-    ) { selectedPeriod ->
-        localFilter = localFilter.copy(
-            period = selectedPeriod
-        )
-    }
+    ) { selectedPeriod -> localFilter = localFilter.copy(period = selectedPeriod) }
 
-    val minAmountModalId = remember(
-        localFilter.id,
-        localFilter.minAmount
-    ) {
-        UUID.randomUUID()
-    }
-    // 0 clears the minimum, as the × does.
+    // 0 clears a bound, as its × does.
     AmountModal(
-        id = minAmountModalId,
+        id = remember(localFilter.id, localFilter.minAmount) { UUID.randomUUID() },
         visible = minAmountModalShown,
         currency = baseCurrency,
         initialAmount = localFilter.minAmount?.takeIf { it > 0 },
-        dismiss = {
-            minAmountModalShown = false
-        }
-    ) {
-        localFilter = localFilter.copy(
-            minAmount = it.takeIf { it > 0 }
-        )
-    }
+        dismiss = { minAmountModalShown = false },
+    ) { amount -> localFilter = localFilter.copy(minAmount = amount.takeIf { it > 0 }) }
 
-    val maxAmountModalId = remember(
-        localFilter.id,
-        localFilter.maxAmount
-    ) {
-        UUID.randomUUID()
-    }
     AmountModal(
-        id = maxAmountModalId,
+        id = remember(localFilter.id, localFilter.maxAmount) { UUID.randomUUID() },
         visible = maxAmountModalShown,
         currency = baseCurrency,
         initialAmount = localFilter.maxAmount?.takeIf { it > 0 },
-        dismiss = {
-            maxAmountModalShown = false
-        }
-    ) {
-        localFilter = localFilter.copy(
-            maxAmount = it.takeIf { it > 0 }
-        )
+        dismiss = { maxAmountModalShown = false },
+    ) { amount -> localFilter = localFilter.copy(maxAmount = amount.takeIf { it > 0 }) }
+
+    AddKeywordModal(visible = includeKeywordModalShown, dismiss = { includeKeywordModalShown = false }) { keyword ->
+        localFilter = localFilter.copy(includeKeywords = (localFilter.includeKeywords + keyword).distinct())
     }
 
-    AddKeywordModal(
-        visible = includeKeywordModalShown,
-        dismiss = { includeKeywordModalShown = false }
-    ) { keyword ->
-        localFilter = localFilter.copy(
-            includeKeywords = localFilter
-                .includeKeywords.plus(keyword)
-                .toSet().toList() // filter duplicated
-        )
-    }
-
-    AddKeywordModal(
-        visible = excludeKeywordModalShown,
-        dismiss = { excludeKeywordModalShown = false }
-    ) { keyword ->
-        localFilter = localFilter.copy(
-            excludeKeywords = localFilter
-                .excludeKeywords.plus(keyword)
-                .toSet().toList() // filter duplicated
-        )
+    AddKeywordModal(visible = excludeKeywordModalShown, dismiss = { excludeKeywordModalShown = false }) { keyword ->
+        localFilter = localFilter.copy(excludeKeywords = (localFilter.excludeKeywords + keyword).distinct())
     }
 
     ShowTagModal(
         visible = includedTagModalVisible,
         selectOnlyMode = true,
-        onDismiss = {
-            includedTagModalVisible = false
-            // Reset TagList, avoids showing incorrect tag list if user had searched for a tag previously
-            onTagSearch("")
-        },
+        onDismiss = { includedTagModalVisible = false },
         allTagList = allTags,
         selectedTagList = localFilter.includedTags.toImmutableList(),
-        onTagAdd = {
-            // Do Nothing
-        },
-        onTagEdit = { _, _ ->
-            // Do Nothing
-        },
-        onTagDelete = {
-            // Do Nothing
-        },
-        onTagSelected = {
-            localFilter = localFilter.copy(
-                includedTags = localFilter.includedTags.plus(it.id)
-            )
-        },
-        onTagDeSelected = {
-            localFilter = localFilter.copy(
-                includedTags = localFilter.includedTags.minus(it.id)
-            )
-        },
-        onTagSearch = {
-            onTagSearch(it)
-        }
+        onTagSelected = { localFilter = localFilter.copy(includedTags = localFilter.includedTags + it.id) },
+        onTagDeSelected = { localFilter = localFilter.copy(includedTags = localFilter.includedTags - it.id) },
+        onTagSearch = onTagSearch,
     )
 
     ShowTagModal(
         visible = excludedTagModalVisible,
         selectOnlyMode = true,
-        onDismiss = {
-            excludedTagModalVisible = false
-            // Reset TagList, avoids showing incorrect tag list if user had searched for a tag previously
-            onTagSearch("")
-        },
+        onDismiss = { excludedTagModalVisible = false },
         allTagList = allTags,
         selectedTagList = localFilter.excludedTags.toImmutableList(),
-        onTagAdd = {
-            // Do Nothing
-        },
-        onTagEdit = { _, _ ->
-            // Do Nothing
-        },
-        onTagDelete = {
-            // Do Nothing
-        },
-        onTagSelected = {
-            localFilter = localFilter.copy(
-                excludedTags = localFilter.excludedTags.plus(it.id)
-            )
-        },
-        onTagDeSelected = {
-            localFilter = localFilter.copy(
-                excludedTags = localFilter.excludedTags.minus(it.id)
-            )
-        },
-        onTagSearch = {
-            onTagSearch(it)
-        }
+        onTagSelected = { localFilter = localFilter.copy(excludedTags = localFilter.excludedTags + it.id) },
+        onTagDeSelected = { localFilter = localFilter.copy(excludedTags = localFilter.excludedTags - it.id) },
+        onTagSearch = onTagSearch,
     )
 }
 

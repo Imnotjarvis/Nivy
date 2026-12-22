@@ -1,24 +1,25 @@
 package com.nivy.piechart
 
-import android.annotation.SuppressLint
-import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import android.os.SystemClock
-import android.view.MotionEvent
-import android.view.View
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.toOffset
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.design.system.colors.ColorMode
@@ -27,23 +28,23 @@ import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import timber.log.Timber
-import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.sqrt
-import androidx.compose.material3.MaterialTheme
 
 // Angles in degrees; slices start at the top, a quarter turn before 0 (3 o'clock).
 private const val FullTurn = 360.0
 private const val QuarterTurn = 90.0
 
-// In minimal colors, the gap between slices.
-private const val GapWidthDp = 3f
-
 // The donut's outer edge, and the hole's: inside it the page shows.
-private const val RADIUS_DP = 112f
-private const val HOLE_RADIUS_DP = 50f
+private val Radius = 112.dp
+private val HoleRadius = 50.dp
+
+// In minimal colors, the gap between slices.
+private val GapWidth = 3.dp
+
+// How much of its color a slice keeps while another one is picked.
+private const val FadedAlpha = 0.15f
 
 /** A slice of the chart: what it stands for, a category or an account, in its color, for its amount. */
 @Immutable
@@ -77,198 +78,71 @@ internal fun accountSlices(accountAmounts: List<AccountAmount>): ImmutableList<P
  * aren't null, so that no slice reads as a tap off the chart.
  */
 @Composable
-fun <T : Any> PieChart(
+internal fun <T : Any> PieChart(
     slices: ImmutableList<PieSlice<T>>,
     selected: T?,
-    modifier: Modifier = Modifier,
-    onSliceClick: (T?) -> Unit = {}
+    onSliceClick: (T?) -> Unit,
 ) {
+    val arcs = remember(slices) { arcs(slices) }
+    val onClick by rememberUpdatedState(onSliceClick)
     // In minimal colors slices are greys, two maybe alike: gaps in the page's color set them apart.
-    val gapColor = MaterialTheme.colorScheme.background.takeIf { ColorMode.minimal }
-    val bySize = slices.sortedByDescending { it.amount }
-    val colors = bySize.map { slice ->
-        if (selected == null || slice.item == selected) slice.color else slice.color.copy(alpha = 0.15f)
-    }
-    Box(
-        modifier = modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
-        AndroidView(
-            modifier = Modifier.size((2 * RADIUS_DP).dp),
-            factory = {
-                PieChartView(it)
+    val gapColor = MaterialTheme.colorScheme.background.takeIf { ColorMode.minimal && arcs.size > 1 }
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentWidth()
+            .size(Radius * 2)
+            .pointerInput(arcs) {
+                detectTapGestures { tap ->
+                    val fromCenter = tap - size.center.toOffset()
+                    val onRing = fromCenter.getDistance() in HoleRadius.toPx()..Radius.toPx()
+                    onClick(if (onRing) arcs.under(fromCenter)?.item else null)
+                }
             },
-            update = { view ->
-                view.display(
-                    amounts = bySize.map { it.amount },
-                    colors = colors,
-                    gapColor = gapColor,
-                    onSliceClicked = { index -> onSliceClick(index?.let { bySize[it].item }) }
+    ) {
+        // Each slice is a stroke as wide as the ring, along the circle halfway between its edges.
+        val ring = Radius.toPx() - HoleRadius.toPx()
+        arcs.forEach { arc ->
+            val start = arc.start - QuarterTurn
+            drawArc(
+                color = arc.slice.color,
+                alpha = if (selected == null || arc.slice.item == selected) 1f else FadedAlpha,
+                startAngle = start.toFloat(),
+                sweepAngle = arc.sweep.toFloat(),
+                useCenter = false,
+                topLeft = Offset(ring / 2, ring / 2),
+                size = Size(size.width - ring, size.height - ring),
+                style = Stroke(ring),
+            )
+            // A gap across the ring where each slice starts, so it ends where the next starts.
+            if (gapColor != null) {
+                val angle = Math.toRadians(start)
+                val outward = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                drawLine(
+                    color = gapColor,
+                    start = center + outward * HoleRadius.toPx(),
+                    end = center + outward * Radius.toPx(),
+                    strokeWidth = GapWidth.toPx(),
                 )
             }
-        )
+        }
     }
 }
 
-private class PieChartView(context: Context) : View(context) {
-    private var amounts = emptyList<Double>()
-    private var paints = emptyList<Paint>()
-    private var gapPaint: Paint? = null
-    private var totalAmount = 0.0
+// A slice's place on the ring, in degrees clockwise from the top.
+private class Arc<T>(val slice: PieSlice<T>, val start: Double, val sweep: Double)
 
-    private val radius = com.nivy.design.utils.convertDpToPixel(context, RADIUS_DP)
-    private val hole = com.nivy.design.utils.convertDpToPixel(context, HOLE_RADIUS_DP)
-
-    // Each slice is drawn as a stroke this wide along a circle halfway between the donut's edges.
-    private val ringWidth = radius - hole
-    private val rectangle = RectF(ringWidth / 2, ringWidth / 2, 2 * radius - ringWidth / 2, 2 * radius - ringWidth / 2)
-
-    // The tapped slice's index in [amounts], or null for a tap off the slices.
-    var onSliceClicked: (Int?) -> Unit = {}
-
-    fun display(
-        amounts: List<Double>,
-        colors: List<Color>,
-        gapColor: Color?,
-        onSliceClicked: (Int?) -> Unit
-    ) {
-        this.onSliceClicked = onSliceClicked
-        this.gapPaint = gapColor?.let(::gapPaintFor)
-        this.amounts = amounts
-        this.totalAmount = amounts.sum()
-        this.paints = colors.map(::paintFor)
-
-        invalidate()
+private fun <T> arcs(slices: List<PieSlice<T>>): List<Arc<T>> {
+    val drawn = slices.filter { it.amount != 0.0 }.sortedByDescending { it.amount }
+    val total = drawn.sumOf { it.amount }
+    var start = 0.0
+    return drawn.map { slice ->
+        Arc(slice, start, sweep = FullTurn * slice.amount / total).also { start += it.sweep }
     }
+}
 
-    private fun paintFor(color: Color): Paint {
-        return Paint().apply {
-            this.color = color.toArgb()
-            this.style = Paint.Style.STROKE
-            this.strokeWidth = ringWidth
-            this.strokeCap = Paint.Cap.BUTT
-            this.isAntiAlias = true
-        }
-    }
-
-    private fun gapPaintFor(color: Color): Paint {
-        return Paint().apply {
-            this.color = color.toArgb()
-            this.style = Paint.Style.STROKE
-            this.strokeWidth = com.nivy.design.utils.convertDpToPixel(context, GapWidthDp)
-            this.isAntiAlias = true
-        }
-    }
-
-    private val zones = mutableListOf<Zone>()
-
-    // A Zone per slice, recorded while drawing so touches can find the slice under them.
-    @SuppressLint("DrawAllocation")
-    override fun onDraw(canvas: Canvas) {
-        var startAngle = -QuarterTurn
-
-        zones.clear()
-        val drawn = amounts.withIndex().count { (index, amount) -> paints.getOrNull(index) != null && amount != 0.0 }
-
-        for ((index, amount) in amounts.withIndex()) {
-            val paint = paints.getOrNull(index)
-            if (paint == null || amount == 0.0) continue
-
-            val percent = amount / totalAmount
-            val sweepAngle = FullTurn * percent
-
-            zones.add(
-                Zone(
-                    startAngle = startAngle,
-                    endAngle = startAngle + sweepAngle,
-                    index = index
-                )
-            )
-
-            canvas.drawArc(rectangle, startAngle.toFloat(), sweepAngle.toFloat(), false, paint)
-            // A gap across the donut where each slice starts, so it ends where the next starts.
-            gapPaint?.takeIf { drawn > 1 }?.let { gap ->
-                val angle = Math.toRadians(startAngle)
-                val x = cos(angle).toFloat()
-                val y = sin(angle).toFloat()
-                canvas.drawLine(radius + hole * x, radius + hole * y, radius + radius * x, radius + radius * y, gap)
-            }
-
-            startAngle += sweepAngle
-        }
-    }
-
-    private var startClickTime = 0L
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                startClickTime = SystemClock.elapsedRealtime()
-            }
-
-            MotionEvent.ACTION_UP -> {
-                val clickDuration: Long =
-                    SystemClock.elapsedRealtime() - startClickTime
-                if (clickDuration < MAX_CLICK_DURATION) {
-                    val touchX = event.x
-                    val touchY = event.y
-
-                    val centerX = width / 2f
-                    val centerY = height / 2f
-                    Timber.d("click: x = $touchX, y = $touchY (width = $width, height = $height)")
-
-                    val angle = getAngle(
-                        touchX = touchX,
-                        touchY = touchY,
-                        centerX = centerX,
-                        centerY = centerY
-                    )
-
-                    Timber.d("degrees = $angle")
-
-                    val clickedSlice = zones
-                        .firstOrNull { zone ->
-                            zone.contains(angle = angle)
-                        }?.index
-                    Timber.i("clicked slice = $clickedSlice")
-
-                    onSliceClicked(clickedSlice)
-                }
-            }
-        }
-        return true
-    }
-
-    private fun getAngle(
-        touchX: Float,
-        touchY: Float,
-        centerX: Float,
-        centerY: Float
-    ): Double {
-        val angle: Double
-        val x2 = touchX - centerX
-        val y2 = touchY - centerY
-        val d1 = sqrt((centerY * centerY).toDouble())
-        val d2 = sqrt((x2 * x2 + y2 * y2).toDouble())
-        angle = if (touchX >= centerX) {
-            Math.toDegrees(acos((-centerY * y2) / (d1 * d2)))
-        } else {
-            FullTurn - Math.toDegrees(acos((-centerY * y2) / (d1 * d2)))
-        }
-        return angle - QuarterTurn
-    }
-
-    companion object {
-        private const val MAX_CLICK_DURATION = 200
-    }
-
-    private data class Zone(
-        val startAngle: Double,
-        val endAngle: Double,
-        val index: Int
-    ) {
-        fun contains(angle: Double): Boolean =
-            angle > startAngle && angle < endAngle
-    }
+// The slice a point is on, by its angle from the ring's center: 0 at 3 o'clock, as atan2 counts it.
+private fun <T> List<Arc<T>>.under(point: Offset): PieSlice<T>? {
+    val angle = (Math.toDegrees(atan2(point.y, point.x).toDouble()) + QuarterTurn).mod(FullTurn)
+    return lastOrNull { it.start <= angle }?.slice
 }

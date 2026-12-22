@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,10 +18,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.wallet.forDisplay
 import com.nivy.wallet.utils.capitalizeLocal
@@ -56,14 +63,23 @@ fun IntervalPicker(
         ) {
             Box(Modifier.weight(1f)) { label() }
 
-            NivyNumberTextField(
+            NivyTextField(
                 modifier = Modifier
                     .onFocusChanged { typing = it.hasFocus }
                     .background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
                     .then(if (typing) Modifier.border(2.dp, Nivy, PillShape) else Modifier)
                     .padding(vertical = 12.dp),
                 value = interNTextFieldValue,
-                hint = "0"
+                hint = "0",
+                style = MaterialTheme.typography.numberBodyLarge
+                    .copy(fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center),
+                hintColor = Color.Gray,
+                contentAlignment = Alignment.Center,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done,
+                ),
             ) {
                 val filteredText = it.text.take(RepeatIntervalCharLimit)
                 if (it.text != interNTextFieldValue.text) {

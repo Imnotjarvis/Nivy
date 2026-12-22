@@ -26,7 +26,7 @@ class AmountFormattingTest {
             formatInputAmount(currency = "USD", amount = amount, newSymbol = key) ?: amount
         }
 
-        typed.amountToDouble() shouldBe 123.0
+        typed.amountToDoubleOrNull() shouldBe 123.0
     }
 
     @Test
@@ -35,7 +35,7 @@ class AmountFormattingTest {
             formatInputAmount(currency = "VND", amount = amount, newSymbol = key) ?: amount
         }
 
-        typed.amountToDouble() shouldBe 3_000_000_000.0
+        typed.amountToDoubleOrNull() shouldBe 3_000_000_000.0
     }
 
     @Test

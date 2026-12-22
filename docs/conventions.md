@@ -460,9 +460,9 @@ One that looks smaller than those around it gives way to another drawing, as
   colors its grey as a mark, `asMark`, the same as the chart draws it), the name, the amount and
   its share. A part picked on the chart is chosen on its row (the accent, a tick in the dot's
   place) and comes first; the other rows stay plain rather than outlined, as they're the chart's
-  key first. "Show all" under the chart lets go of the pick. Rows that open something are 48 dp
-  tall, so all of a row answers a tap. A long name goes on onto a second line, the dot beside its
-  first, never cut.
+  key first. "Show all" under the chart lets go of the pick, and so does a tap in the chart's hole.
+  Rows that open something are 48 dp tall, so all of a row answers a tap. A long name goes on onto a
+  second line, the dot beside its first, never cut.
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is

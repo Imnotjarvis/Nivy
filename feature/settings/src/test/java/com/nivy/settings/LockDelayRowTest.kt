@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
@@ -125,17 +124,11 @@ class LockDelayRowTest {
         NivyPreview(theme = Theme.LIGHT) {
             Column {
                 PrivacySection(
-                    lockApp = lockApp,
-                    loaded = loaded,
-                    lockDelay = AppLockDelay.Default,
-                    hideCurrentBalance = false,
-                    hideIncome = false,
-                    onSetLockApp = {},
+                    state = SampleSettingsState.copy(lockApp = lockApp, loaded = loaded),
+                    onEvent = {},
                     onChooseLockDelay = {},
-                    onSetHideCurrentBalance = {},
-                    onSetHideIncome = {},
                 )
-                NotificationsSection(showNotifications = true, onSetShowNotifications = {})
+                NotificationsSection(SampleSettingsState, onEvent = {})
             }
         }
     }

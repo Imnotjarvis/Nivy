@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -19,9 +18,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import arrow.core.raise.either
@@ -117,17 +113,8 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .focusRequester(titleFocus),
-            dividerModifier = Modifier
-                .padding(horizontal = 24.dp),
             value = titleTextFieldValue,
             hint = stringResource(R.string.enter_tag_name),
-            // Enter confirms the name and closes the keyboard, as the field does by default.
-            keyboardOptions = KeyboardOptions(
-                autoCorrectEnabled = true,
-                keyboardType = KeyboardType.Text,
-                imeAction = ImeAction.Done,
-                capitalization = KeyboardCapitalization.Sentences
-            ),
         ) {
             titleTextFieldValue = it
             filename = it.text

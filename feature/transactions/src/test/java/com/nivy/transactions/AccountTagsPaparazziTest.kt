@@ -11,15 +11,12 @@ import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.NivyMaterial3Preview
-import com.nivy.navigation.TransactionsScreen
+import com.nivy.transactions.PageSample.Bank
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
-import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
 import kotlinx.collections.immutable.persistentListOf
@@ -46,40 +43,19 @@ class AccountTagsPaparazziTest(
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = November7) {
                 NivyMaterial3Preview(dark) {
-                    UI(
-                        screen = TransactionsScreen(accountId = Bank.id.value),
-                        period = TimePeriod(month = Month.monthsList()[10], year = 2026),
-                        baseCurrency = "EUR",
-                        currency = "EUR",
-                        skipAllModalVisible = false,
-                        onSkipAllModalVisible = {},
-                        account = Bank,
-                        category = null,
-                        updateAccountNameConfirmation = {},
-                        enableDeletionButton = true,
-                        categories = persistentListOf(Food, Transport),
-                        accounts = persistentListOf(Bank),
-                        balance = 2_419.5,
-                        balanceBaseCurrency = null,
-                        income = 0.0,
-                        expenses = 80.5,
-                        choosePeriodModal = null,
-                        history = persistentListOf(
-                            TransactionHistoryDateDivider(LocalDate.of(2026, 11, 5), income = 0.0, expenses = 32.5),
-                            TransactionHistoryEntry(Dinner, tags = persistentListOf(Holiday, Family)),
-                            TransactionHistoryDateDivider(LocalDate.of(2026, 11, 3), income = 0.0, expenses = 48.0),
-                            TransactionHistoryEntry(Train, tags = persistentListOf(Holiday)),
-                        ),
-                        shouldShowAccountSpecificColorInTransactions = false,
-                        onPreviousMonth = {},
-                        onNextMonth = {},
-                        onSetPeriod = {},
-                        onEditAccount = { _, _, _ -> },
-                        onEditCategory = {},
-                        onDelete = {},
-                        deleteModal1Visible = false,
-                        onDeleteModal1Visible = {},
-                        onChoosePeriodModal = {},
+                    SamplePage(
+                        PageSample.State.copy(
+                            categories = persistentListOf(Food, Transport),
+                            income = 0.0,
+                            expenses = 80.5,
+                            history = persistentListOf(
+                                TransactionHistoryDateDivider(LocalDate.of(2026, 11, 5), income = 0.0, expenses = 32.5),
+                                TransactionHistoryEntry(Dinner, tags = persistentListOf(Holiday, Family)),
+                                TransactionHistoryDateDivider(LocalDate.of(2026, 11, 3), income = 0.0, expenses = 48.0),
+                                TransactionHistoryEntry(Train, tags = persistentListOf(Holiday)),
+                            ),
+                            periodChart = null,
+                        )
                     )
                 }
             }
@@ -88,7 +64,6 @@ class AccountTagsPaparazziTest(
 
     private companion object {
         // Stored colors are the palette's own: minimal colors turn them grey where they're drawn.
-        val Bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(0, 10))
         val Food = category("Restaurants", Palette.Orange, "restaurant", 1)
         val Transport = category("Transport", Palette.Nivy, "transport", 2)
 

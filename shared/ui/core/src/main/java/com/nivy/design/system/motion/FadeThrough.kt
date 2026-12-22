@@ -72,6 +72,20 @@ fun <T> rememberFadeThrough(
 }
 
 /**
+ * The last [state] that was whole: [isWhole] says whether this one is, given the one returned until
+ * now. What a page shows while the content of another month or range is on its way.
+ */
+@Composable
+fun <T> rememberLastWhole(state: T, isWhole: (last: T) -> Boolean): T {
+    // Not a snapshot state: written as the page composes, it would have each change compose it twice.
+    val last = remember { Holder(state) }
+    if (isWhole(last.value)) last.value = state
+    return last.value
+}
+
+private class Holder<T>(var value: T)
+
+/**
  * What a fade through has on screen, [shown], and the [modifier] that fades what draws it. [changing]
  * from the moment a change starts until the new content is at rest, through interruptions: for what
  * would animate on its own as the content changes, as a list's rows, to hold still while the change

@@ -179,7 +179,6 @@ fun CashFlowInfo(
                 .testTag("home_balance"),
             currency = currency,
             balance = balance,
-            shortenBigNumbers = false,
             hiddenMode = hideBalance
         )
 

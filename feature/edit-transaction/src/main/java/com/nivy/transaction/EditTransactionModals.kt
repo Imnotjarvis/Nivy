@@ -153,11 +153,7 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
 
     ShowTagModal(
         visible = open.tags,
-        onDismiss = {
-            open.tags = false
-            // Reset TagList, avoids showing incorrect tag list when user has searched for a tag
-            onEvent(TagEvent.OnTagSearch(""))
-        },
+        onDismiss = { open.tags = false },
         allTagList = state.tags,
         selectedTagList = state.transactionAssociatedTags,
         onTagAdd = { onEvent(TagEvent.SaveTag(name = it)) },

@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
-import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.InsightsSettings
@@ -64,24 +63,14 @@ class SettingsPaparazziTest(
                         .background(MaterialTheme.colorScheme.background)
                         .padding(top = 8.dp)
                 ) {
-                    PrivacySection(
-                        lockApp = false,
-                        loaded = true,
-                        lockDelay = AppLockDelay.Default,
-                        hideCurrentBalance = false,
-                        hideIncome = false,
-                        onSetLockApp = {},
-                        onChooseLockDelay = {},
-                        onSetHideCurrentBalance = {},
-                        onSetHideIncome = {},
-                    )
+                    PrivacySection(SampleSettingsState, onEvent = {}, onChooseLockDelay = {})
                     InsightsSection(
                         keyAdded = true,
                         model = InsightsSettings.DefaultModel,
                         onChooseKey = {},
                         onChooseModel = {},
                     )
-                    NotificationsSection(showNotifications = true, onSetShowNotifications = {})
+                    NotificationsSection(SampleSettingsState, onEvent = {})
                 }
             }
         }
@@ -95,11 +84,12 @@ class SettingsPaparazziTest(
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
                 CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
                     UI(
-                        currencyCode = "EUR",
-                        theme = if (dark) Theme.DARK else Theme.LIGHT,
-                        lockApp = lockApp,
-                        onSetCurrency = {},
-                        featuresOn = FeaturesOn,
+                        state = SampleSettingsState.copy(
+                            currentTheme = if (dark) Theme.DARK else Theme.LIGHT,
+                            lockApp = lockApp,
+                            featuresOn = FeaturesOn,
+                        ),
+                        onEvent = {},
                     )
                 }
             }

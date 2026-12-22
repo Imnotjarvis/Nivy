@@ -38,7 +38,6 @@ class RoomTest {
         under.count(275.5) shouldBe 3
         under.count(325.0) shouldBe 3
         under.count(325.5) shouldBe 4
-        under.allUnderPast shouldBe 325.0
         under.largest(share = 0.25) shouldBe 200.0
         under.largest(share = 0.0) shouldBe 175.0
     }
@@ -158,7 +157,7 @@ class RoomTest {
         // then
         val prices = (0..60).map { it * 100.0 }
         prices.map { under.count(it) } shouldBe prices.map { before.count(it) }
-        under.allUnderPast shouldBe before.allUnderPast
+        under.underPast(share = 1.0) shouldBe before.underPast(share = 1.0)
         under.largest(share = 0.1) shouldBe before.largest(share = 0.1)
         under.least shouldBe 0.0
     }

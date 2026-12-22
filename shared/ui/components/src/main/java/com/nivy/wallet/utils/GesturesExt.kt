@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 
 @Immutable
 data class SwipeListenerState(
@@ -16,10 +17,10 @@ data class SwipeListenerState(
     val gestureConsumed: Boolean,
 )
 
+private val NoDrag = SwipeListenerState(swipeOffset = 0f, gestureConsumed = false)
+
 @Composable
-fun rememberSwipeListenerState(): MutableState<SwipeListenerState> = remember {
-    mutableStateOf(SwipeListenerState(swipeOffset = 0f, gestureConsumed = false))
-}
+fun rememberSwipeListenerState(): MutableState<SwipeListenerState> = remember { mutableStateOf(NoDrag) }
 
 /**
  * sensitivity - the lower the number, the higher the sensitivity
@@ -29,41 +30,11 @@ fun Modifier.verticalSwipeListener(
     state: MutableState<SwipeListenerState>,
     onSwipeUp: () -> Unit = {},
     onSwipeDown: () -> Unit = {}
-): Modifier {
-    return this.pointerInput(Unit) {
-        detectVerticalDragGestures(
-            onDragEnd = {
-                state.value = SwipeListenerState(
-                    swipeOffset = 0f,
-                    gestureConsumed = false,
-                )
-            },
-            onVerticalDrag = { _, dragAmount ->
-                // dragAmount: positive when scrolling down; negative when scrolling up
-                val swipeOffset = state.value.swipeOffset + dragAmount
-                var gestureConsumed = state.value.gestureConsumed
-
-                when {
-                    swipeOffset > sensitivity -> {
-                        // offset > 0 when swipe down
-                        if (!gestureConsumed) {
-                            onSwipeDown()
-                            gestureConsumed = true
-                        }
-                    }
-
-                    swipeOffset < -sensitivity -> {
-                        // offset < 0 when swipe up
-                        if (!gestureConsumed) {
-                            onSwipeUp()
-                            gestureConsumed = true
-                        }
-                    }
-                }
-                state.value = SwipeListenerState(swipeOffset, gestureConsumed)
-            }
-        )
-    }
+): Modifier = pointerInput(Unit) {
+    detectVerticalDragGestures(
+        onDragEnd = { state.value = NoDrag },
+        onVerticalDrag = { _, dragAmount -> state.drag(dragAmount, sensitivity, onSwipeUp, onSwipeDown) },
+    )
 }
 
 /**
@@ -74,39 +45,24 @@ fun Modifier.horizontalSwipeListener(
     state: MutableState<SwipeListenerState>,
     onSwipeLeft: () -> Unit = {},
     onSwipeRight: () -> Unit = {}
-): Modifier {
-    return this.pointerInput(Unit) {
-        detectHorizontalDragGestures(
-            onDragEnd = {
-                state.value = SwipeListenerState(
-                    swipeOffset = 0f,
-                    gestureConsumed = false,
-                )
-            },
-            onHorizontalDrag = { _, dragAmount ->
-                // dragAmount: positive when scrolling down; negative when scrolling up
-                val swipeOffset = state.value.swipeOffset + dragAmount
-                var gestureConsumed = state.value.gestureConsumed
+): Modifier = pointerInput(Unit) {
+    detectHorizontalDragGestures(
+        onDragEnd = { state.value = NoDrag },
+        onHorizontalDrag = { _, dragAmount -> state.drag(dragAmount, sensitivity, onSwipeLeft, onSwipeRight) },
+    )
+}
 
-                when {
-                    swipeOffset > sensitivity -> {
-                        // offset > 0 when swipe right
-                        if (!gestureConsumed) {
-                            onSwipeRight()
-                            gestureConsumed = true
-                        }
-                    }
-
-                    swipeOffset < -sensitivity -> {
-                        // offset < 0 when swipe left
-                        if (!gestureConsumed) {
-                            onSwipeLeft()
-                            gestureConsumed = true
-                        }
-                    }
-                }
-                state.value = SwipeListenerState(swipeOffset, gestureConsumed)
-            }
-        )
+// A swipe is told once, when the drag gets past [sensitivity]; [amount] is above 0 down or to the right.
+private fun MutableState<SwipeListenerState>.drag(
+    amount: Float,
+    sensitivity: Int,
+    onSwipeUpOrLeft: () -> Unit,
+    onSwipeDownOrRight: () -> Unit,
+) {
+    val swipeOffset = value.swipeOffset + amount
+    val swiped = abs(swipeOffset) > sensitivity
+    if (swiped && !value.gestureConsumed) {
+        if (swipeOffset > 0) onSwipeDownOrRight() else onSwipeUpOrLeft()
     }
+    value = SwipeListenerState(swipeOffset, gestureConsumed = value.gestureConsumed || swiped)
 }

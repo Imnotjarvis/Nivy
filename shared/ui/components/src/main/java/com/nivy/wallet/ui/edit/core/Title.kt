@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,9 +16,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
@@ -67,20 +63,12 @@ fun ColumnScope.Title(
         modifier = modifier
             .padding(horizontal = 32.dp)
             .focusRequester(titleFocus),
-        dividerModifier = Modifier
-            .padding(horizontal = 24.dp),
         value = titleTextFieldValue,
         hint = when (type) {
             TransactionType.INCOME -> stringResource(R.string.income_title)
             TransactionType.EXPENSE -> stringResource(R.string.expense_title)
             TransactionType.TRANSFER -> stringResource(R.string.transfer_title)
         },
-        keyboardOptions = KeyboardOptions(
-            autoCorrectEnabled = true,
-            keyboardType = KeyboardType.Text,
-            imeAction = ImeAction.Done,
-            capitalization = KeyboardCapitalization.Sentences
-        ),
         // Enter confirms the title: the keyboard closes, and the rest is still to fill in.
         keyboardActions = KeyboardActions(
             onDone = {

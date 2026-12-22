@@ -33,6 +33,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.dayLabel
@@ -69,8 +70,7 @@ internal fun BoxWithConstraintsScope.UI(
     // What the screen shows of a month is the last state whose month was whole: while another month's
     // content is on its way, the one before stays, then fades through to it, sliding the way time
     // goes. The same month loading again changes where it is. A whole state's period is its content's.
-    var whole by remember { mutableStateOf(state) }
-    if (state.contentPeriod != null) whole = state
+    val whole = rememberLastWhole(state) { state.contentPeriod != null }
     val month = rememberFadeThrough(
         target = whole,
         contentKey = { it.contentPeriod },

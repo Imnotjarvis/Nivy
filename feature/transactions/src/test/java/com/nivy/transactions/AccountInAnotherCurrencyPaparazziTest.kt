@@ -7,12 +7,9 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.NivyMaterial3Preview
-import com.nivy.navigation.TransactionsScreen
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.previewAccount
@@ -44,39 +41,26 @@ class AccountInAnotherCurrencyPaparazziTest(
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = November7) {
                 NivyMaterial3Preview(dark) {
-                    UI(
-                        screen = TransactionsScreen(accountId = Abroad.id.value),
-                        period = TimePeriod(month = Month.monthsList()[10], year = 2026),
-                        baseCurrency = "EUR",
-                        currency = "USD",
-                        skipAllModalVisible = false,
-                        onSkipAllModalVisible = {},
-                        account = Abroad,
-                        category = null,
-                        updateAccountNameConfirmation = {},
-                        enableDeletionButton = true,
-                        categories = persistentListOf(),
-                        accounts = persistentListOf(Abroad),
-                        balance = 1_200.0,
-                        balanceBaseCurrency = 1_104.6,
-                        income = 0.0,
-                        expenses = 45.2,
-                        choosePeriodModal = null,
-                        history = persistentListOf(
-                            // The day's total is in the base currency.
-                            TransactionHistoryDateDivider(LocalDate.of(2026, 11, 5), income = 0.0, expenses = 41.61),
-                            TransactionHistoryEntry(Groceries),
-                        ),
-                        shouldShowAccountSpecificColorInTransactions = false,
-                        onPreviousMonth = {},
-                        onNextMonth = {},
-                        onSetPeriod = {},
-                        onEditAccount = { _, _, _ -> },
-                        onEditCategory = {},
-                        onDelete = {},
-                        deleteModal1Visible = false,
-                        onDeleteModal1Visible = {},
-                        onChoosePeriodModal = {},
+                    SamplePage(
+                        PageSample.State.copy(
+                            currency = "USD",
+                            accounts = persistentListOf(Abroad),
+                            account = Abroad,
+                            balance = 1_200.0,
+                            balanceBaseCurrency = 1_104.6,
+                            income = 0.0,
+                            expenses = 45.2,
+                            history = persistentListOf(
+                                // The day's total is in the base currency.
+                                TransactionHistoryDateDivider(
+                                    date = LocalDate.of(2026, 11, 5),
+                                    income = 0.0,
+                                    expenses = 41.61,
+                                ),
+                                TransactionHistoryEntry(Groceries),
+                            ),
+                            periodChart = null,
+                        )
                     )
                 }
             }

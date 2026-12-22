@@ -41,9 +41,6 @@ fun BoxWithConstraintsScope.ShowTagModal(
     onDismiss: () -> Unit,
     allTagList: ImmutableList<Tag>,
     selectedTagList: ImmutableList<TagId>,
-    onTagAdd: (String) -> Unit,
-    onTagEdit: (oldTag: Tag, newTag: Tag) -> Unit,
-    onTagDelete: (Tag) -> Unit,
     onTagSelected: (Tag) -> Unit,
     onTagDeSelected: (Tag) -> Unit,
     modifier: Modifier = Modifier,
@@ -52,8 +49,18 @@ fun BoxWithConstraintsScope.ShowTagModal(
     selectOnlyMode: Boolean = false,
     // Off only where a keyboard can't show: the screenshot tests.
     focusSearch: Boolean = true,
+    // Not in selectOnlyMode, which only picks from the tags there are.
+    onTagAdd: (String) -> Unit = {},
+    onTagEdit: (oldTag: Tag, newTag: Tag) -> Unit = { _, _ -> },
+    onTagDelete: (Tag) -> Unit = {},
     onTagSearch: (String) -> Unit
 ) {
+    // The search narrows the list its caller keeps: closed, the dialog leaves it whole for the next time.
+    val close = {
+        onDismiss()
+        onTagSearch("")
+    }
+
     var showTagAddModal by remember {
         mutableStateOf(false)
     }
@@ -78,9 +85,9 @@ fun BoxWithConstraintsScope.ShowTagModal(
         modifier = modifier,
         id = id,
         visible = visible,
-        dismiss = onDismiss,
+        dismiss = close,
         primaryAction = {
-            ModalDone(onClick = onDismiss)
+            ModalDone(onClick = close)
         },
         scrollState = null
     ) {
