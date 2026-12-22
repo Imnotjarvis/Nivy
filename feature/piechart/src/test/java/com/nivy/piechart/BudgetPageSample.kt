@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.tooling.preview.Preview
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.DeviceTimeProvider
@@ -41,196 +40,13 @@ import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Green
 import com.nivy.design.system.colors.NivyDark
-import com.nivy.design.system.colors.NivyLight
 import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.Red
-import com.nivy.design.system.colors.RedLight
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toPersistentList
 import java.util.UUID
 
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview_Expense() {
-    com.nivy.wallet.NivyPreview {
-        val state = PieChartStatisticState(
-            transactionType = TransactionType.EXPENSE,
-            period = com.nivy.wallet.data.model.TimePeriod.currentMonth(
-                startDayOfMonth = 1,
-                timeProvider = DeviceTimeProvider(),
-            ), // preview
-            baseCurrency = "BGN",
-            totalAmount = 1828.0,
-            categoryAmounts = persistentListOf(
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Bills"),
-                        color = ColorInt(Green.toArgb()),
-                        icon = IconAsset.unsafe("bills"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 791.0
-                ),
-                CategoryAmount(
-                    category = null,
-                    amount = 497.0,
-                    isCategoryUnspecified = true
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Shisha"),
-                        color = ColorInt(Orange.toArgb()),
-                        icon = IconAsset.unsafe("trees"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 411.93
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Food & Drink"),
-                        color = ColorInt(NivyDark.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 260.03
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Gifts"),
-                        color = ColorInt(RedLight.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 160.0
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Clothes & Jewelery Fancy"),
-                        color = ColorInt(Red.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 2.0
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Finances, Burocracy & Governance"),
-                        color = ColorInt(NivyLight.toArgb()),
-                        icon = IconAsset.unsafe("work"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 2.0
-                ),
-            ),
-            selectedCategory = null,
-            accountIdFilterList = persistentListOf(),
-            choosePeriodModal = null,
-            showCloseButtonOnly = false,
-        )
-
-        UI(state = state)
-    }
-}
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview_Income() {
-    com.nivy.wallet.NivyPreview {
-        val state = PieChartStatisticState(
-            transactionType = TransactionType.INCOME,
-            period = com.nivy.wallet.data.model.TimePeriod.currentMonth(
-                startDayOfMonth = 1,
-                timeProvider = DeviceTimeProvider(),
-            ), // preview
-            baseCurrency = "BGN",
-            totalAmount = 1828.0,
-            categoryAmounts = persistentListOf(
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Bills"),
-                        color = ColorInt(Green.toArgb()),
-                        icon = IconAsset.unsafe("bills"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 791.0
-                ),
-                CategoryAmount(
-                    category = null,
-                    amount = 497.0,
-                    isCategoryUnspecified = true
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Shisha"),
-                        color = ColorInt(Orange.toArgb()),
-                        icon = IconAsset.unsafe("trees"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 411.93
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Food & Drink"),
-                        color = ColorInt(NivyDark.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 260.03
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Gifts"),
-                        color = ColorInt(RedLight.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 160.0
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Clothes & Jewelery Fancy"),
-                        color = ColorInt(Red.toArgb()),
-                        icon = null,
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 2.0
-                ),
-                CategoryAmount(
-                    category = Category(
-                        name = NotBlankTrimmedString.unsafe("Finances, Burocracy & Governance"),
-                        color = ColorInt(NivyLight.toArgb()),
-                        icon = IconAsset.unsafe("work"),
-                        id = CategoryId(UUID.randomUUID()),
-                        orderNum = 0.0,
-                    ),
-                    amount = 2.0
-                ),
-            ),
-            selectedCategory = null,
-            accountIdFilterList = persistentListOf(),
-            choosePeriodModal = null,
-            showCloseButtonOnly = false,
-        )
-
-        UI(state = state)
-    }
-}
-
 /**
- * For screenshot testing: a budget's page, its two categories and its transactions of the month,
+ * A budget's page, its two categories and its transactions of the month,
  * 318.40 EUR spent of its [limit].
  */
 @Composable
@@ -259,7 +75,7 @@ fun BudgetPageUiTest(isDark: Boolean, limit: Double = 400.0) {
 }
 
 /**
- * For screenshot testing: a 100.00 EUR budget's page over the six months from June 1 to November 30,
+ * A 100.00 EUR budget's page over the six months from June 1 to November 30,
  * 2026, as Budgets' range opens it, seen on November 15: 550.00 EUR spent in its two categories.
  */
 @Composable

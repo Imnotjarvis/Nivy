@@ -3,10 +3,7 @@ package com.nivy.planned.list
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.navigationBarInset
 import com.nivy.design.utils.toDensityDp
 import com.nivy.ui.R
@@ -25,16 +22,5 @@ internal fun BoxWithConstraintsScope.PlannedPaymentsBottomBar(
         ) {
             onAdd()
         }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewBottomBar() {
-    NivyPreview {
-        PlannedPaymentsBottomBar(
-            bottomInset = 16.dp,
-            onAdd = {}
-        )
     }
 }

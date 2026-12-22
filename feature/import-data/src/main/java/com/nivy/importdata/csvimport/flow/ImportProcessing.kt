@@ -13,12 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.ProgressBar
@@ -62,13 +60,5 @@ private fun Done(percent: Int) {
         }
         Spacer(Modifier.height(12.dp))
         ProgressBar(percent = percent / 100.0)
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        ImportProcessing(progressPercent = 49, title = R.string.importing_the_csv_file)
     }
 }

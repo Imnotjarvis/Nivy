@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,7 +21,6 @@ import com.nivy.data.model.getFromValue
 import com.nivy.data.temp.migration.getTransactionType
 import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.home.HomeTab
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.navigation.EditPlannedScreen
@@ -56,7 +54,6 @@ import com.nivy.wallet.ui.theme.components.rememberBottomBarScroll
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 
 /**
@@ -315,25 +312,4 @@ private fun BoxWithConstraintsScope.UI(
             accountModalData = null
         }
     )
-}
-
-@ExperimentalAnimationApi
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun PreviewMainScreen() {
-    NivyPreview {
-        UI(
-            tab = MainTab.HOME,
-            barScroll = rememberBottomBarScroll(),
-            budgetTab = {},
-            trendsTab = {},
-            selectTab = {},
-            onCreateAccount = { },
-            quickAdds = persistentListOf(),
-            baseData = AppBaseData("BGN", persistentListOf(), persistentListOf()),
-            onQuickAdd = {},
-            onEditQuickAdd = {},
-        )
-    }
 }

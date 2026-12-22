@@ -24,9 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -200,17 +198,4 @@ private fun Icon(
         iconName = icon,
         tint = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.inverseSurface
     )
-}
-
-@Preview
-@Composable
-private fun ChooseIconModal() {
-    NivyPreview {
-        ChooseIconModal(
-            visible = true,
-            initialIcon = "gift",
-            dismiss = {}
-        ) {
-        }
-    }
 }

@@ -20,9 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
@@ -69,8 +67,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
     // range's projection is on its way, the one before stays, then fades through to it, sliding the
     // way the selector's fill went. The same range's projection changes where it is. A whole state's
     // projection, if it has one, is its range's. Without a projection the page follows the latest.
-    var whole by remember { mutableStateOf(state) }
-    if (state.projection == null || state.projection.range == state.range) whole = state
+    val whole = rememberLastWhole(state) { state.projection == null || state.projection.range == state.range }
     val range = rememberFadeThrough(
         target = whole,
         contentKey = { it.projection?.range },

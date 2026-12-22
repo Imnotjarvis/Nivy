@@ -15,19 +15,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color.Companion.Red
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nivy.base.model.Theme
-import com.nivy.base.model.LoanRecordType
-import com.nivy.base.model.LoanType
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.ui.previewLoan
-import com.nivy.wallet.ui.previewLoanRecord
-import com.nivy.wallet.domain.pure.loan.LoanProgress
-import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
 import com.nivy.loans.loandetails.events.LoanModalEvent
@@ -39,10 +29,6 @@ import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.loans.LoanModal
 import com.nivy.wallet.ui.theme.modal.ProgressModal
 import com.nivy.design.system.colors.toComposeColor
-import kotlinx.collections.immutable.persistentListOf
-import java.time.Instant
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeTop
@@ -203,89 +189,4 @@ internal fun BoxWithConstraintsScope.UI(
         description = stringResource(R.string.loan_recalculating_payments_description),
         visible = state.waitModalVisible
     )
-}
-
-@Preview
-@Composable
-private fun Preview_Empty() {
-    NivyPreview {
-        UI(
-            LoanDetailsScreenState(
-                baseCurrency = "BGN",
-                loan = previewLoan(
-                    name = "Loan 1",
-                    amount = 4023.54,
-                    color = Red,
-                    type = LoanType.LEND,
-                    dateTime = LocalDateTime.now(),
-                ),
-                displayLoanRecords = persistentListOf(),
-                progress = LoanProgress(total = 4023.54, paid = 3821.00, interestPaid = 100.0),
-                accounts = persistentListOf(),
-                selectedLoanAccount = null,
-                createLoanTransaction = false,
-                isDeleteModalVisible = false,
-                loanModalData = null,
-                loanRecordModalData = null,
-                waitModalVisible = false,
-                dateTime = Instant.now()
-            )
-        ) {}
-    }
-}
-
-/** For Preview purpose **/
-private val testDateTime = LocalDateTime.of(2023, 4, 27, 0, 35)
-
-@Preview
-@Composable
-private fun Preview_Records(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        UI(
-            LoanDetailsScreenState(
-                baseCurrency = "BGN",
-                loan = previewLoan(
-                    name = "Loan 1",
-                    amount = 4023.54,
-                    color = Red,
-                    type = LoanType.LEND,
-                    dateTime = testDateTime,
-                ),
-                displayLoanRecords = persistentListOf(
-                    DisplayLoanRecord(
-                        previewLoanRecord(
-                            amount = 123.45,
-                            dateTime = testDateTime.minusDays(1).toInstant(ZoneOffset.UTC),
-                            type = LoanRecordType.INCREASE,
-                            note = "Cash",
-                        )
-                    ),
-                    DisplayLoanRecord(
-                        previewLoanRecord(
-                            amount = 0.50,
-                            dateTime = testDateTime.minusYears(1).toInstant(ZoneOffset.UTC),
-                            type = LoanRecordType.DECREASE,
-                        )
-                    ),
-                    DisplayLoanRecord(
-                        previewLoanRecord(
-                            amount = 1000.00,
-                            dateTime = testDateTime.minusMonths(1).toInstant(ZoneOffset.UTC),
-                            type = LoanRecordType.INCREASE,
-                            note = "Revolut",
-                        )
-                    ),
-                ),
-                progress = LoanProgress(total = 4023.54, paid = 3821.00, interestPaid = 100.0),
-                accounts = persistentListOf(),
-                selectedLoanAccount = null,
-                createLoanTransaction = false,
-                isDeleteModalVisible = false,
-                loanModalData = null,
-                loanRecordModalData = null,
-                waitModalVisible = false,
-                dateTime = Instant.now()
-            )
-        ) {}
-    }
 }

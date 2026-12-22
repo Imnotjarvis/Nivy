@@ -25,7 +25,6 @@ import com.nivy.reports.trends.TrendsDetail
 import com.nivy.reports.trends.TrendsRange
 import com.nivy.reports.trends.TrendsSample
 import com.nivy.reports.usecase.TrendsUseCase
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.AmountLine
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.Curve
@@ -233,14 +232,17 @@ class TrendsScreenPanelsTest {
         transactionRepository = mockk<TransactionRepository> {
             coEvery { findFirstPaidTime() } returns since
             coEvery { findAllBetween(any(), any()) } returns emptyList()
-            coEvery { balance(any(), any(), any()) } returns 0.0
+            coEvery { balanceChanges(any(), any()) } returns emptyList()
         },
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns accounts },
         categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
         accountBalanceUseCase = mockk<AccountBalanceUseCase> {
-            coEvery { balance(any(), any()) } answers {
-                val held = since != null && !secondArg<ClosedTimeRange>().to.isBefore(since)
-                AccountBalanceDetails(firstArg(), if (held) BigDecimal(1_000) else BigDecimal.ZERO)
+            coEvery { balances(any(), any()) } answers {
+                firstArg<List<Account>>().map { account ->
+                    secondArg<List<Instant>>().map {
+                        AccountBalanceDetails(account, BigDecimal(if (since != null && it >= since) 1_000 else 0))
+                    }
+                }
             }
         },
         exchangeUseCase = mockk<ExchangeUseCase> { coEvery { convert(any<PositiveValue>(), any()) } returns None },

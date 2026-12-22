@@ -1,7 +1,10 @@
 package com.nivy.importdata.csvimport
 
 import android.content.Context
-import androidx.lifecycle.MutableLiveData
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nivy.data.backup.BackupDataUseCase
@@ -12,7 +15,7 @@ import com.nivy.importdata.usecase.ImportCashewUseCase
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.Navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
-import com.nivy.wallet.utils.asLiveData
+import com.nivy.wallet.utils.uiThread
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,26 +36,26 @@ class ImportViewModel @Inject internal constructor(
     private val backupDataUseCase: BackupDataUseCase,
     private val importCashew: ImportCashewUseCase,
 ) : ViewModel() {
-    private val _source = MutableLiveData(ImportSource.NIVY)
-    val source = _source.asLiveData()
+    var source by mutableStateOf(ImportSource.NIVY)
+        private set
 
-    private val _importStep = MutableLiveData<ImportStep>()
-    val importStep = _importStep.asLiveData()
+    var importStep by mutableStateOf(ImportStep.IMPORT_FROM)
+        private set
 
-    private val _importProgressPercent = MutableLiveData<Int>()
-    val importProgressPercent = _importProgressPercent.asLiveData()
+    var importProgressPercent by mutableIntStateOf(0)
+        private set
 
-    private val _importResult = MutableLiveData<ImportResult>()
-    val importResult = _importResult.asLiveData()
+    var importResult by mutableStateOf<ImportResult?>(null)
+        private set
 
     /** What Cashew's import brought besides the counts every import has, and what it left out. */
-    private val _cashewResult = MutableLiveData<CashewImportResult?>()
-    val cashewResult = _cashewResult.asLiveData()
+    var cashewResult by mutableStateOf<CashewImportResult?>(null)
+        private set
 
     fun onBack() {
-        when (importStep.value) {
-            ImportStep.INSTRUCTIONS, ImportStep.RESULT -> _importStep.value = ImportStep.IMPORT_FROM
-            ImportStep.IMPORT_FROM, ImportStep.LOADING, null -> {
+        when (importStep) {
+            ImportStep.INSTRUCTIONS, ImportStep.RESULT -> importStep = ImportStep.IMPORT_FROM
+            ImportStep.IMPORT_FROM, ImportStep.LOADING -> {
                 // the first step leaves the screen; back is disabled while importing
             }
         }
@@ -62,25 +65,23 @@ class ImportViewModel @Inject internal constructor(
         (context as RootScreen).openFile { fileUri ->
             viewModelScope.launch {
                 // From the start: the last import's 100% would show until this one says how far it is.
-                _importProgressPercent.value = 0
-                _importStep.value = ImportStep.LOADING
+                importProgressPercent = 0
+                importStep = ImportStep.LOADING
                 val onProgress: suspend (Double) -> Unit = { progressPercent ->
-                    com.nivy.wallet.utils.uiThread {
-                        _importProgressPercent.value = (progressPercent * Percent).roundToInt()
-                    }
+                    uiThread { importProgressPercent = (progressPercent * Percent).roundToInt() }
                 }
-                if (_source.value == ImportSource.CASHEW) {
+                if (source == ImportSource.CASHEW) {
                     val imported = importCashew.import(fileUri, onProgress)
-                    _cashewResult.value = imported
-                    _importResult.value = imported.result
+                    cashewResult = imported
+                    importResult = imported.result
                 } else {
-                    _cashewResult.value = null
-                    _importResult.value = backupDataUseCase.importBackupFile(
+                    cashewResult = null
+                    importResult = backupDataUseCase.importBackupFile(
                         backupFileUri = fileUri,
                         onProgress = onProgress,
                     )
                 }
-                _importStep.value = ImportStep.RESULT
+                importStep = ImportStep.RESULT
             }
         }
     }
@@ -90,8 +91,8 @@ class ImportViewModel @Inject internal constructor(
     fun chooseCashew() = choose(ImportSource.CASHEW)
 
     private fun choose(source: ImportSource) {
-        _source.value = source
-        _importStep.value = ImportStep.INSTRUCTIONS
+        this.source = source
+        importStep = ImportStep.INSTRUCTIONS
     }
 
     fun skip(
@@ -111,7 +112,7 @@ class ImportViewModel @Inject internal constructor(
         onboardingViewModel: OnboardingViewModel
     ) {
         if (screen.launchedFromOnboarding) {
-            val importSuccess = importResult.value?.succeeded ?: false
+            val importSuccess = importResult?.succeeded ?: false
             onboardingViewModel.importFinished(
                 success = importSuccess
             )
@@ -122,6 +123,6 @@ class ImportViewModel @Inject internal constructor(
     }
 
     private fun resetState() {
-        _importStep.value = ImportStep.IMPORT_FROM
+        importStep = ImportStep.IMPORT_FROM
     }
 }

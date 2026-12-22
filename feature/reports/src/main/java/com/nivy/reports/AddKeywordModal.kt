@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,17 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyPreview
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyTitleTextField
 import com.nivy.wallet.ui.theme.modal.ModalAdd
+import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 
 @Suppress("ParameterNaming")
@@ -53,14 +49,7 @@ fun BoxWithConstraintsScope.AddKeywordModal(
     ) {
         Spacer(Modifier.height(32.dp))
 
-        Text(
-            modifier = Modifier.padding(start = 24.dp),
-            text = stringResource(R.string.add_keyword),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
+        ModalTitle(text = stringResource(R.string.add_keyword))
 
         Spacer(Modifier.height(32.dp))
 
@@ -74,7 +63,6 @@ fun BoxWithConstraintsScope.AddKeywordModal(
             modifier = Modifier
                 .padding(horizontal = 24.dp)
                 .focusRequester(inputFocus),
-            dividerModifier = Modifier.padding(horizontal = 24.dp),
             value = modalKeyword,
             hint = stringResource(R.string.keyword)
         ) {
@@ -82,17 +70,5 @@ fun BoxWithConstraintsScope.AddKeywordModal(
         }
 
         Spacer(Modifier.height(48.dp))
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        AddKeywordModal(
-            visible = true,
-            dismiss = {}
-        ) {
-        }
     }
 }

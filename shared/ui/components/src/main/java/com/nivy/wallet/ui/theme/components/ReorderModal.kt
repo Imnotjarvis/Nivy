@@ -11,11 +11,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +30,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -49,6 +46,7 @@ import com.nivy.design.system.haptics.pickedUp
 import com.nivy.design.system.haptics.stopPassed
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.Reorderable
+import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import java.util.UUID
 
@@ -64,16 +62,7 @@ fun <T : Reorderable> BoxScope.ReorderModalSingleType(
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
     id: UUID = UUID.randomUUID(),
-    titleContent: @Composable ColumnScope.() -> Unit = {
-        Text(
-            modifier = Modifier.padding(start = 24.dp),
-            text = stringResource(R.string.reorder),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-    },
+    titleContent: @Composable ColumnScope.() -> Unit = { ModalTitle(text = stringResource(R.string.reorder)) },
     onReordered: ((List<T>) -> Unit)? = null,
     itemContent: @Composable (Int, T) -> Unit
 ) {
@@ -100,18 +89,9 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
     visible: Boolean,
     initialItems: List<Any>,
     dismiss: () -> Unit,
+    titleContent: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     id: UUID = UUID.randomUUID(),
-    titleContent: @Composable ColumnScope.() -> Unit = {
-        Text(
-            modifier = Modifier.padding(start = 24.dp),
-            text = stringResource(R.string.reorder),
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-    },
     onReordered: ((List<Any>) -> Unit)? = null,
     itemContent: @Composable RowScope.(Int, Any) -> Unit
 ) {

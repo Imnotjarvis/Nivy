@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,8 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,23 +25,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.keyboardHeight
-import com.nivy.design.utils.hideKeyboard
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Green
@@ -150,50 +139,23 @@ private fun SearchInput(
 
         Spacer(Modifier.width(8.dp))
 
-        Box(
-            contentAlignment = Alignment.CenterStart
-        ) {
-            if (searchTextFieldValue.text.isEmpty()) {
-                // Hint
-                Text(
-                    text = stringResource(R.string.search_currency),
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
-
-            val view = LocalView.current
-            BasicTextField(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp)
-                    .focusRequester(inputFocus)
-                    .testTag("search_input"),
-                value = searchTextFieldValue,
-                onValueChange = {
-                    onSetSearchTextFieldValue(it.copy(it.text.trim()))
-                },
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Start
-                ),
-                singleLine = true,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.onSurface),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        hideKeyboard(view)
-                    }
-                ),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Done,
-                    keyboardType = KeyboardType.Text
-                ),
-            )
-        }
+        NivyTextField(
+            textModifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp)
+                .focusRequester(inputFocus),
+            value = searchTextFieldValue,
+            hint = stringResource(R.string.search_currency),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+            hintStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            hintColor = MaterialTheme.colorScheme.onSurface,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                imeAction = ImeAction.Done,
+            ),
+            onValueChange = { onSetSearchTextFieldValue(it.copy(it.text.trim())) },
+        )
     }
 }
 
@@ -403,18 +365,6 @@ private fun LetterDividerItem(
     )
 
     Spacer(Modifier.height(8.dp))
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        CurrencyPicker(
-            initialSelectedCurrency = null,
-            includeKeyboardShownInsetSpacer = true
-        ) {
-        }
-    }
 }
 
 private data class LetterDivider(

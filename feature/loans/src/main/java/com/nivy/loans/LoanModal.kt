@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.LoanType
 import com.nivy.data.model.Account
@@ -49,7 +48,6 @@ import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.loans.loandetails.alsoAddText
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateLoanData
 import com.nivy.wallet.ui.NivyColorPicker
@@ -501,23 +499,4 @@ private fun save(
     }
 
     dismiss()
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        LoanModal(
-            modal = LoanModalData(
-                loan = null,
-                baseCurrency = "BGN",
-            ),
-            onCreateLoan = { },
-            onEditLoan = { _, _ -> },
-            onSetTime = { },
-            onSetDate = { },
-            dateTime = Instant.now()
-        ) {
-        }
-    }
 }

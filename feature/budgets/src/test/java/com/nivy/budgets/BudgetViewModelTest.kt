@@ -655,7 +655,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             )
         }
         // Only the month the tab opened on was split.
-        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { monthSplitUseCase.split(any(), any(), any(), any(), any()) }
     }
 
     @Test

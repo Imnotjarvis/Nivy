@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -25,45 +24,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.base.model.TransactionType
-import com.nivy.base.time.impl.DeviceTimeProvider
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
-import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.ui.component.IncomeExpensesCards
-import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.ui.edit.core.SwitchChip
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
-import com.nivy.wallet.ui.previewAccount
-import com.nivy.wallet.ui.previewCategory
-import com.nivy.wallet.ui.previewTransaction
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Green
-import com.nivy.design.system.colors.GreenDark
-import com.nivy.design.system.colors.Orange
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
+import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.design.system.colors.pureBlur
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.material3.MaterialTheme
 
 @ExperimentalFoundationApi
@@ -428,41 +412,8 @@ private fun ReportEmptyState(
     button: String,
     onClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.height(48.dp))
-
-        NivyIcon(
-            icon = icon,
-            size = IconSize.Page,
-            tint = Gray
-        )
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                color = Gray,
-                fontWeight = FontWeight.Medium,
-                textAlign = TextAlign.Center
-            )
-        )
-
-        Spacer(Modifier.height(32.dp))
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        EmptyState(icon = icon, title = title, text = text, spaceAbove = 48.dp, spaceBelow = 32.dp)
 
         NivyButton(
             iconStart = R.drawable.ic_filter,
@@ -504,53 +455,4 @@ private fun ReportHeader(
             onClick = onFilter,
         )
     }
-}
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        UI(state = previewReport())
-    }
-}
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun Preview_NO_FILTER() {
-    NivyPreview {
-        UI(state = previewReport().copy(filter = null))
-    }
-}
-
-// This month on two accounts, adding up: 2,500.00 in, 1,286.40 out, +1,213.60 BGN.
-private fun previewReport(): ReportScreenState {
-    val cash = previewAccount("Cash", color = Green)
-    val dsk = previewAccount("DSK", color = GreenDark)
-    val home = previewCategory("Home", color = Green, icon = "house")
-    val groceries = previewCategory("Groceries", color = Orange, icon = "groceries")
-    val paid = persistentListOf(
-        previewTransaction(TransactionType.INCOME, dsk, amount = 2_500.0, title = "Salary"),
-        previewTransaction(TransactionType.EXPENSE, dsk, amount = 1_200.0, title = "Rent", category = home.id),
-        previewTransaction(TransactionType.EXPENSE, cash, amount = 86.4, title = "Lidl", category = groceries.id),
-    )
-    val accounts = persistentListOf(cash, dsk)
-    val categories = persistentListOf(home, groceries)
-    return ReportScreenState(
-        baseCurrency = "BGN",
-        balance = 1_213.6,
-        income = 2_500.0,
-        expenses = 1_286.4,
-        history = paid.map { TransactionHistoryEntry(it) }.toImmutableList(),
-        categories = categories,
-        accounts = accounts,
-        filter = ReportFilter.everything(
-            accounts = accounts,
-            categories = categories,
-            period = TimePeriod.currentMonth(startDayOfMonth = 1, timeProvider = DeviceTimeProvider()),
-        ),
-        accountIdFilters = accounts.map { it.id.value }.toImmutableList(),
-        transactions = paid,
-    )
 }

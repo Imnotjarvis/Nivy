@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import com.nivy.design.system.shapes.PillShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,14 +24,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import arrow.core.raise.either
 import com.nivy.data.model.Category
@@ -41,8 +34,6 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.ui.NivyColorPicker
-import com.nivy.wallet.NivyPreview
-import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.isNotNullOrBlank
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
@@ -220,40 +211,13 @@ fun IconNameRow(
             defaultIcon = defaultIcon
         )
 
-        val view = LocalView.current
         NivyNameTextField(
             modifier = Modifier
                 .padding(start = 28.dp, end = 28.dp)
                 .focusRequester(nameFocus),
-            underlineModifier = Modifier.padding(start = 24.dp, end = 24.dp),
             value = nameTextFieldValue,
             hint = hint,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Done,
-                keyboardType = KeyboardType.Text,
-                autoCorrectEnabled = true
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    hideKeyboard(view)
-                }
-            ),
-        ) { newValue ->
-            setNameTextFieldValue(newValue)
-        }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewCategoryModal() {
-    NivyPreview {
-        CategoryModal(
-            modal = CategoryModalData(null),
-            onCreateCategory = { },
-            onEditCategory = { }
-        ) {
-        }
+            onValueChange = setNameTextFieldValue,
+        )
     }
 }

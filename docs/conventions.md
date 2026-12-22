@@ -66,8 +66,10 @@ One that looks smaller than those around it gives way to another drawing, as
   add amounts in different currencies (`ExchangeUseCase`'s documentation).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
-- **An account's balance:** the database sums it (`TransactionDao.balance`). Its copy in
-  `FakeTransactionDao` passes the same `BalanceCases` as the query.
+- **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
+  times, as Net worth's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
+  them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
+  copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
@@ -235,11 +237,11 @@ One that looks smaller than those around it gives way to another drawing, as
 
 - **Edges:** blocks (cards, list rows, bars) keep 16 dp from the screen's sides. Page text and the
   round buttons at a header's ends keep 24 dp, and so does everything in a dialog: its title,
-  labels, fields and controls. The pill bar is the exception: centered, 25 dp from each side, so
-  it's narrower than the panels around it, and its add menu ends where it does. In a window too
-  narrow for its tabs to keep 48 dp at that, its margins shrink alike so they do, down to 8 dp.
+  labels, fields and controls. The pill bar is the exception: centered and 282 dp wide, so it's
+  narrower than the panels around it, and its add menu ends where it does. A window too narrow for
+  that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
-  pill bar's 25 dp margin, the one value chosen off it.
+  pill bar's own sizes.
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
   something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's Edit
@@ -458,9 +460,9 @@ One that looks smaller than those around it gives way to another drawing, as
   colors its grey as a mark, `asMark`, the same as the chart draws it), the name, the amount and
   its share. A part picked on the chart is chosen on its row (the accent, a tick in the dot's
   place) and comes first; the other rows stay plain rather than outlined, as they're the chart's
-  key first. "Show all" under the chart lets go of the pick. Rows that open something are 48 dp
-  tall, so all of a row answers a tap. A long name goes on onto a second line, the dot beside its
-  first, never cut.
+  key first. "Show all" under the chart lets go of the pick, and so does a tap in the chart's hole.
+  Rows that open something are 48 dp tall, so all of a row answers a tap. A long name goes on onto a
+  second line, the dot beside its first, never cut.
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
@@ -595,8 +597,8 @@ One that looks smaller than those around it gives way to another drawing, as
 ## Files
 
 Keep a file under about 600 lines; none is over 800. Split a screen by part, in the same
-package: the entry point and layout, its sections, its dialogs, and its previews
-(`...Previews.kt`). What another file of the split uses becomes `internal`.
+package: the entry point and layout, its sections and its dialogs. What another file of the split
+uses becomes `internal`.
 
 ## Errors
 
@@ -628,6 +630,8 @@ package: the entry point and layout, its sections, its dialogs, and its previews
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the
   repository root with `git apply screenshots.patch`, then commit and push. CI never pushes
   itself: a pull request only counts the checks of a push like yours.
+- What a screenshot test draws, a page with sample data, lives with the tests (`...Sample.kt`), never
+  in the app's code, and there are no `@Preview` functions: the pictures show more, and are checked.
 - To see a UI change before recording anything, `scripts/previewScreenshots.sh AccountsPanel`
   runs only the screenshot tests whose class matches, in seconds once the build is warm. It
   records nothing, and writes a sheet a test to `build/screenshots/`: each picture beside its

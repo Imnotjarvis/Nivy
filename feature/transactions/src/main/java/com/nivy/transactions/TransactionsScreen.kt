@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,20 +30,16 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.nivy.data.model.Account
-import com.nivy.data.model.Category
-import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Transaction
 import com.nivy.design.system.colors.isLight
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.thenIf
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
-import com.nivy.wallet.data.model.TimePeriod
 import androidx.compose.foundation.lazy.items
-import com.nivy.data.model.AccountValue
 import com.nivy.design.system.colors.Nivy
 import com.nivy.wallet.ui.component.transaction.SectionDivider
 import com.nivy.wallet.ui.component.transaction.transactions
@@ -58,18 +53,14 @@ import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
-import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
 import com.nivy.design.system.colors.categoryColor
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.ShapeTop
 import androidx.compose.runtime.DisposableEffect
@@ -96,182 +87,23 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
         }
     }
 
-    UI(
-        screen = screen,
-        period = uiState.period,
-        contentPeriod = uiState.contentPeriod,
-        baseCurrency = uiState.baseCurrency,
-        currency = uiState.currency,
-
-        categories = uiState.categories,
-        accounts = uiState.accounts,
-
-        account = uiState.account,
-        creditCards = uiState.creditCards,
-        category = uiState.category,
-
-        balance = uiState.balance,
-        balanceBaseCurrency = uiState.balanceBaseCurrency,
-        income = uiState.income,
-        expenses = uiState.expenses,
-
-        initWithTransactions = uiState.initWithTransactions,
-        treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
-
-        history = uiState.history,
-        shouldShowAccountSpecificColorInTransactions = uiState.showAccountColorsInTransactions,
-        compactTransactions = uiState.compactTransactions,
-
-        upcoming = uiState.upcoming,
-        upcomingExpanded = uiState.upcomingExpanded,
-        setUpcomingExpanded = {
-            viewModel.onEvent(TransactionsEvent.SetUpcomingExpanded(it))
-        },
-        upcomingIncome = uiState.upcomingIncome,
-        upcomingExpenses = uiState.upcomingExpenses,
-
-        overdue = uiState.overdue,
-        overdueExpanded = uiState.overdueExpanded,
-        setOverdueExpanded = {
-            viewModel.onEvent(TransactionsEvent.SetOverdueExpanded(it))
-        },
-        overdueIncome = uiState.overdueIncome,
-        overdueExpenses = uiState.overdueExpenses,
-
-        onSetPeriod = {
-            viewModel.onEvent(
-                TransactionsEvent.SetPeriod(
-                    screen = screen,
-                    period = it
-                )
-            )
-        },
-        onNextMonth = {
-            viewModel.onEvent(TransactionsEvent.NextMonth(screen))
-        },
-        onPreviousMonth = {
-            viewModel.onEvent(TransactionsEvent.PreviousMonth(screen))
-        },
-        onDelete = {
-            viewModel.onEvent(TransactionsEvent.Delete(screen))
-        },
-        onEditCategory = {
-            viewModel.onEvent(TransactionsEvent.EditCategory(it))
-        },
-        onEditAccount = { acc, newBalance, creditCards ->
-            viewModel.onEvent(TransactionsEvent.EditAccount(screen, acc, newBalance, creditCards))
-        },
-        onPayOrGet = { transaction ->
-            viewModel.onEvent(TransactionsEvent.PayOrGet(screen, transaction))
-        },
-        onSkipTransaction = { transaction ->
-            viewModel.onEvent(TransactionsEvent.SkipTransaction(screen, transaction))
-        },
-        onSkipAllTransactions = { transactions ->
-            viewModel.onEvent(TransactionsEvent.SkipTransactions(screen, transactions))
-        },
-        updateAccountNameConfirmation = {
-            viewModel.onEvent(TransactionsEvent.UpdateAccountDeletionState(it))
-        },
-        enableDeletionButton = uiState.enableDeletionButton,
-        skipAllModalVisible = uiState.skipAllModalVisible,
-        onSkipAllModalVisible = {
-            viewModel.onEvent(TransactionsEvent.SetSkipAllModalVisible(it))
-        },
-        deleteModal1Visible = uiState.deleteModal1Visible,
-        onDeleteModal1Visible = {
-            viewModel.onEvent(TransactionsEvent.OnDeleteModal1Visible(it))
-        },
-        onChoosePeriodModal = {
-            viewModel.onEvent(TransactionsEvent.OnChoosePeriodModalData(it))
-        },
-        choosePeriodModal = uiState.choosePeriodModal,
-        investment = uiState.investment,
-        setValuesExpanded = {
-            viewModel.onEvent(TransactionsEvent.SetValuesExpanded(it))
-        },
-        periodChart = uiState.periodChart,
-        periodChartExpanded = uiState.periodChartExpanded,
-        setPeriodChartExpanded = {
-            viewModel.onEvent(TransactionsEvent.SetPeriodChartExpanded(it))
-        },
-        nextDays = uiState.nextDays,
-        onSaveValue = {
-            viewModel.onEvent(TransactionsEvent.SaveValue(screen, it))
-        },
-        onDeleteValue = {
-            viewModel.onEvent(TransactionsEvent.DeleteValue(screen, it))
-        },
-    )
+    UI(screen = screen, state = uiState, onEvent = viewModel::onEvent)
 }
 
-@Suppress("LongMethod", "LongParameterList")
+@Suppress("LongMethod")
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     screen: TransactionsScreen,
-    period: TimePeriod,
-    baseCurrency: String,
-    currency: String,
-    skipAllModalVisible: Boolean,
-    onSkipAllModalVisible: (Boolean) -> Unit,
-
-    account: Account?,
-    category: Category?,
-
-    updateAccountNameConfirmation: (String) -> Unit,
-    enableDeletionButton: Boolean,
-
-    categories: ImmutableList<Category>,
-    accounts: ImmutableList<Account>,
-
-    balance: Double,
-    balanceBaseCurrency: Double?,
-    income: Double,
-    expenses: Double,
-    choosePeriodModal: ChoosePeriodModalData?,
-
-    history: ImmutableList<TransactionHistoryItem>,
-    shouldShowAccountSpecificColorInTransactions: Boolean,
-
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onSetPeriod: (TimePeriod) -> Unit,
-    onEditAccount: (Account, Double, List<CreditCard>?) -> Unit,
-    onEditCategory: (Category) -> Unit,
-    onDelete: () -> Unit,
-    deleteModal1Visible: Boolean,
-    onDeleteModal1Visible: (Boolean) -> Unit,
-
-    contentPeriod: TimePeriod? = period,
-    initWithTransactions: Boolean = false,
-    treatTransfersAsIncomeExpense: Boolean = false,
-    upcomingExpanded: Boolean = true,
-    setUpcomingExpanded: (Boolean) -> Unit = {},
-    upcomingIncome: Double = 0.0,
-    upcomingExpenses: Double = 0.0,
-    upcoming: ImmutableList<Transaction> = persistentListOf(),
-
-    overdueExpanded: Boolean = true,
-    setOverdueExpanded: (Boolean) -> Unit = {},
-    overdueIncome: Double = 0.0,
-    overdueExpenses: Double = 0.0,
-    overdue: ImmutableList<Transaction> = persistentListOf(),
-
-    onPayOrGet: (Transaction) -> Unit = {},
-    onSkipTransaction: (Transaction) -> Unit = {},
-    onSkipAllTransactions: (List<Transaction>) -> Unit = {},
-    compactTransactions: Boolean = false,
-    creditCards: ImmutableList<CreditCard> = persistentListOf(),
-    investment: InvestmentData? = null,
-    setValuesExpanded: (Boolean) -> Unit = {},
-    onSaveValue: (AccountValue) -> Unit = {},
-    onDeleteValue: (AccountValue) -> Unit = {},
-    periodChart: PeriodChart? = null,
-    periodChartExpanded: Boolean = true,
-    setPeriodChartExpanded: (Boolean) -> Unit = {},
-    nextDays: NextDays? = null,
-    onChoosePeriodModal: (ChoosePeriodModalData?) -> Unit,
+    state: TransactionsState,
+    onEvent: (TransactionsEvent) -> Unit,
 ) {
+    // Taken out of the state, so that the actions below change only when what they use does.
+    val account = state.account
+    val category = state.category
+    val creditCards = state.creditCards
+    val currency = state.currency
+    val balance = state.balance
+    val investment = state.investment
     val periodState = LocalPeriodState.current
     val screenSize = LocalScreenSize.current
     val pickedColor = account?.let { accountColor(it.color.value) }
@@ -288,54 +120,55 @@ internal fun BoxWithConstraintsScope.UI(
             valueModalData = AccountValueModalData(value = null, account = investmentAccount.id, currency = currency)
         }
     }
+    val editAccount = { adjustBalance: Boolean ->
+        accountModalData = AccountModalData(
+            account = account,
+            creditCards = creditCards,
+            baseCurrency = currency,
+            balance = balance,
+            adjustBalanceMode = adjustBalance,
+            autoFocusKeyboard = false,
+        )
+    }
 
     // What the page shows of a month is the last of it that was whole: while another month's content
     // is on its way, the one before stays, then fades through to it, sliding the way time goes. The
     // same month loading again changes where it is. Before any was whole, it's what there is, and the
     // first whole content takes its place at once.
-    val content = PeriodContent(
-        period = contentPeriod ?: period,
-        contentPeriod = contentPeriod,
-        balance = balance,
-        income = income,
-        expenses = expenses,
-        history = history,
-        upcoming = upcoming,
-        upcomingIncome = upcomingIncome,
-        upcomingExpenses = upcomingExpenses,
-        overdue = overdue,
-        overdueIncome = overdueIncome,
-        overdueExpenses = overdueExpenses,
-        periodChart = periodChart,
-    )
-    var whole by remember { mutableStateOf(content) }
-    if (contentPeriod != null) whole = content
+    val whole = rememberLastWhole(state) { state.contentPeriod != null }
     val month = rememberFadeThrough(
         target = whole,
         contentKey = { it.contentPeriod },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
+    // For what changes with the month: the rest, as an account's balance, is the latest state's.
     val shown = month.shown
     // While the chart folds or opens, the rows under it hold still and follow its edge: sliding on
     // their own, they'd trail behind it.
     var chartFolding by remember { mutableStateOf(false) }
-    val rowsAnimated = rowsAnimated(whole = contentPeriod != null, changing = month.changing, folding = chartFolding)
+    val rowsAnimated = rowsAnimated(
+        whole = state.contentPeriod != null,
+        changing = month.changing,
+        folding = chartFolding,
+    )
+    // The rows' actions are made here, as the list's content isn't composable and can't remember
+    // them: given new ones each time, every row would be composed again.
+    val onPayOrGet = { transaction: Transaction -> onEvent(TransactionsEvent.PayOrGet(screen, transaction)) }
+    val onSkip = { transaction: Transaction -> onEvent(TransactionsEvent.SkipTransaction(screen, transaction)) }
+    val setUpcomingExpanded = { expanded: Boolean -> onEvent(TransactionsEvent.SetUpcomingExpanded(expanded)) }
+    val setOverdueExpanded = { expanded: Boolean -> onEvent(TransactionsEvent.SetOverdueExpanded(expanded)) }
 
     val swipeListenerState = rememberSwipeListenerState()
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(itemColor)
-            .thenIf(!initWithTransactions) {
+            .thenIf(!state.initWithTransactions) {
                 horizontalSwipeListener(
                     sensitivity = 150,
                     state = swipeListenerState,
-                    onSwipeLeft = {
-                        onNextMonth()
-                    },
-                    onSwipeRight = {
-                        onPreviousMonth()
-                    }
+                    onSwipeLeft = { onEvent(TransactionsEvent.NextMonth(screen)) },
+                    onSwipeRight = { onEvent(TransactionsEvent.PreviousMonth(screen)) },
                 )
             }
     ) {
@@ -373,76 +206,26 @@ internal fun BoxWithConstraintsScope.UI(
                 Spacer(Modifier.statusBarsPadding())
                 Header(
                     screen = screen,
+                    state = state,
                     month = month,
-                    income = income,
-                    expenses = expenses,
-                    currency = currency,
-                    baseCurrency = baseCurrency,
                     itemColor = itemColor,
                     pickedColor = pickedColor,
-                    account = account,
-                    category = category,
-                    balance = balance,
-                    balanceBaseCurrency = balanceBaseCurrency,
-                    treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense,
-                    investment = investment,
-                    onUpdateValue = updateValue,
-
-                    onDelete = {
-                        onDeleteModal1Visible(true)
-                    },
                     onEdit = {
                         when {
-                            account != null -> {
-                                accountModalData = AccountModalData(
-                                    account = account,
-                                    creditCards = creditCards,
-                                    baseCurrency = currency,
-                                    balance = balance,
-                                    autoFocusKeyboard = false
-                                )
-                            }
-
+                            account != null -> editAccount(false)
                             category != null -> {
-                                categoryModalData = CategoryModalData(
-                                    category = category,
-                                    autoFocusKeyboard = false
-                                )
+                                categoryModalData = CategoryModalData(category, autoFocusKeyboard = false)
                             }
                         }
                     },
-
+                    onDelete = { onEvent(TransactionsEvent.OnDeleteModal1Visible(true)) },
                     onBalanceClick = {
                         when {
                             updateValue != null -> updateValue()
-                            account != null -> {
-                                accountModalData = AccountModalData(
-                                    account = account,
-                                    creditCards = creditCards,
-                                    baseCurrency = currency,
-                                    balance = balance,
-                                    adjustBalanceMode = true,
-                                    autoFocusKeyboard = false
-                                )
-                            }
+                            account != null -> editAccount(true)
                         }
                     },
-                    showCategoryModal = {
-                        categoryModalData = CategoryModalData(
-                            category = category,
-                            autoFocusKeyboard = false
-                        )
-                    },
-                    showAccountModal = {
-                        accountModalData = AccountModalData(
-                            account = account,
-                            creditCards = creditCards,
-                            baseCurrency = currency,
-                            balance = balance,
-                            adjustBalanceMode = false,
-                            autoFocusKeyboard = false
-                        )
-                    }
+                    onUpdateValue = updateValue,
                 )
             }
 
@@ -462,11 +245,11 @@ internal fun BoxWithConstraintsScope.UI(
                                 expanded = investment.valuesExpanded,
                                 title = stringResource(R.string.value_updates),
                                 titleColor = Nivy,
-                                baseCurrency = baseCurrency,
+                                baseCurrency = state.baseCurrency,
                                 income = 0.0,
                                 expenses = 0.0,
                                 showIncomeExpenseRow = false,
-                                setExpanded = setValuesExpanded,
+                                setExpanded = { onEvent(TransactionsEvent.SetValuesExpanded(it)) },
                             )
                         }
                     }
@@ -485,21 +268,15 @@ internal fun BoxWithConstraintsScope.UI(
                 }
             }
 
-            nextDaysItem(nextDays, screen.accountId, itemColor) { chartFolding = it }
+            nextDaysItem(state.nextDays, screen.accountId, itemColor) { chartFolding = it }
 
             choosePeriodModal(
-                period = period,
+                screen = screen,
+                period = state.period,
+                initWithTransactions = state.initWithTransactions,
                 // After the values or the next days the surface has started: no header color behind its corners.
-                itemColor = when {
-                    valuesShown -> surface
-                    nextDays != null -> surface
-                    else -> itemColor
-                },
-                initWithTransactions = initWithTransactions,
-                onPreviousMonth = onPreviousMonth,
-                onNextMonth = onNextMonth,
-                onChoosePeriodModal = onChoosePeriodModal,
-                onSetPeriod = onSetPeriod,
+                itemColor = if (valuesShown || state.nextDays != null) surface else itemColor,
+                onEvent = onEvent,
             )
 
             if (shown.periodChart != null) {
@@ -509,26 +286,22 @@ internal fun BoxWithConstraintsScope.UI(
                         chart = shown.periodChart,
                         period = shown.period,
                         currency = currency,
-                        expanded = periodChartExpanded,
-                        onExpandedChange = setPeriodChartExpanded,
+                        expanded = state.periodChartExpanded,
+                        onExpandedChange = { onEvent(TransactionsEvent.SetPeriodChartExpanded(it)) },
                         onFoldingChange = { chartFolding = it },
                     )
                 }
             }
 
             transactions(
-                baseData = AppBaseData(
-                    baseCurrency,
-                    accounts,
-                    categories
-                ),
+                baseData = AppBaseData(state.baseCurrency, state.accounts, state.categories),
                 upcoming = DueSection(
                     trns = shown.upcoming,
                     stats = IncomeExpensePair(
                         income = shown.upcomingIncome.toBigDecimal(),
                         expense = shown.upcomingExpenses.toBigDecimal()
                     ),
-                    expanded = upcomingExpanded
+                    expanded = state.upcomingExpanded
                 ),
                 setUpcomingExpanded = setUpcomingExpanded,
 
@@ -538,7 +311,7 @@ internal fun BoxWithConstraintsScope.UI(
                         income = shown.overdueIncome.toBigDecimal(),
                         expense = shown.overdueExpenses.toBigDecimal()
                     ),
-                    expanded = overdueExpanded
+                    expanded = state.overdueExpanded
                 ),
                 setOverdueExpanded = setOverdueExpanded,
 
@@ -548,14 +321,12 @@ internal fun BoxWithConstraintsScope.UI(
                 },
 
                 onPayOrGet = onPayOrGet,
-                onSkipTransaction = onSkipTransaction,
-                onSkipAllTransactions = {
-                    onSkipAllModalVisible(true)
-                },
+                onSkipTransaction = onSkip,
+                onSkipAllTransactions = { onEvent(TransactionsEvent.SetSkipAllModalVisible(true)) },
                 emptyStateTitle = emptyStateTitle,
                 emptyStateText = emptyStateText,
-                shouldShowAccountSpecificColorInTransactions = shouldShowAccountSpecificColorInTransactions,
-                compact = compactTransactions,
+                shouldShowAccountSpecificColorInTransactions = state.showAccountColorsInTransactions,
+                compact = state.compactTransactions,
                 // The page's own account or category isn't repeated on each of its rows.
                 pageAccountId = screen.accountId,
                 pageCategoryId = screen.categoryId,
@@ -565,26 +336,12 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
-    DeleteModals(
-        account = account,
-        category = category,
-        updateAccountNameConfirmation = updateAccountNameConfirmation,
-        enableDeletionButton = enableDeletionButton,
-        onDelete = onDelete,
-        skipAllModalVisible = skipAllModalVisible,
-        onSkipAllModalVisible = {
-            onSkipAllModalVisible(it)
-        },
-        onSkipAllTransactions = onSkipAllTransactions,
-        overdue = overdue,
-        deleteModal1Visible = deleteModal1Visible,
-        setDeleteModal1Visible = onDeleteModal1Visible
-    )
+    DeleteModals(screen = screen, state = state, onEvent = onEvent)
 
     CategoryModal(
         modal = categoryModalData,
         onCreateCategory = { },
-        onEditCategory = onEditCategory,
+        onEditCategory = { onEvent(TransactionsEvent.EditCategory(it)) },
         dismiss = {
             categoryModalData = null
         }
@@ -593,25 +350,25 @@ internal fun BoxWithConstraintsScope.UI(
     AccountModal(
         modal = accountModalData,
         onCreateAccount = { },
-        onEditAccount = onEditAccount,
+        onEditAccount = { edited, newBalance, cards ->
+            onEvent(TransactionsEvent.EditAccount(screen, edited, newBalance, cards))
+        },
         dismiss = {
             accountModalData = null
         }
     )
 
     ChoosePeriodModal(
-        modal = choosePeriodModal,
-        dismiss = {
-            onChoosePeriodModal(null)
-        }
+        modal = state.choosePeriodModal,
+        dismiss = { onEvent(TransactionsEvent.OnChoosePeriodModalData(null)) },
     ) {
-        onSetPeriod(it)
+        onEvent(TransactionsEvent.SetPeriod(screen, it))
     }
 
     AccountValueModal(
         modal = valueModalData,
-        onSave = onSaveValue,
-        onDelete = onDeleteValue,
+        onSave = { onEvent(TransactionsEvent.SaveValue(screen, it)) },
+        onDelete = { onEvent(TransactionsEvent.DeleteValue(screen, it)) },
         dismiss = {
             valueModalData = null
         }
@@ -632,28 +389,6 @@ private fun rowsAnimated(whole: Boolean, changing: Boolean, folding: Boolean): B
     }
     return whole && wasWhole && !changing && !folding
 }
-
-/**
- * What the page shows of a [period]: what changes with the month. [contentPeriod] is the [period]
- * when this is all of its content, null while it isn't whole. A category's [balance], or the
- * unspecified one's, is the month's too; an account's isn't, and is drawn from the latest state.
- */
-@Immutable
-internal data class PeriodContent(
-    val period: TimePeriod,
-    val contentPeriod: TimePeriod?,
-    val balance: Double,
-    val income: Double,
-    val expenses: Double,
-    val history: ImmutableList<TransactionHistoryItem>,
-    val upcoming: ImmutableList<Transaction>,
-    val upcomingIncome: Double,
-    val upcomingExpenses: Double,
-    val overdue: ImmutableList<Transaction>,
-    val overdueIncome: Double,
-    val overdueExpenses: Double,
-    val periodChart: PeriodChart?,
-)
 
 // Rounded corners top effect: the list's surface starts under the header, its corners over the
 // header's color.

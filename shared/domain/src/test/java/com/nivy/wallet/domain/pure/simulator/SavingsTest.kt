@@ -192,7 +192,7 @@ class SavingsTest {
         under.count(151.0) shouldBe 2
         under.count(400.0) shouldBe 3
         under.count(401.0) shouldBe 4
-        under.allUnderPast shouldBe 400.0
+        under.underPast(share = 1.0) shouldBe 400.0
     }
 
     @Test
@@ -213,7 +213,7 @@ class SavingsTest {
 
         UnderFloor(lows, floor = 800.0, paid = 0.0).count(0.0) shouldBe 1
         // Every run is under whatever it costs: past nothing.
-        UnderFloor(lows, floor = 1_100.0, paid = 0.0).allUnderPast shouldBe 0.0
+        UnderFloor(lows, floor = 1_100.0, paid = 0.0).underPast(share = 1.0) shouldBe 0.0
     }
 
     @Test

@@ -35,7 +35,6 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
@@ -83,11 +82,10 @@ class MonthDetailLeftOutTest {
 
     // 10,000 euros before any of these, and what was paid by then, left out of the statistics or not.
     private val walletBalanceUseCase = mockk<WalletBalanceUseCase> {
-        coEvery { balance(any(), any()) } answers {
-            val to = secondArg<ClosedTimeRange?>()?.to ?: Instant.MAX
-            BigDecimal.valueOf(
-                10_000.0 + transactions.filter { it.settled && !it.time.isAfter(to) }.sumOf { it.signed() }
-            )
+        coEvery { balances(any(), any()) } answers {
+            secondArg<List<Instant>>().map { to ->
+                10_000.0 + transactions.filter { it.settled && it.time <= to }.sumOf { it.signed() }
+            }
         }
     }
 

@@ -19,8 +19,8 @@ import com.nivy.design.system.colors.Gray
 
 /**
  * A list with nothing in it yet: a grey [icon], one drawn for empty pages (`_l`), a title in the
- * text's color, and a grey line on what would be there or how to add it, with [spaceBelow] under
- * it: less where more of the page follows.
+ * text's color, and a grey line on what would be there or how to add it, with [spaceAbove] over it
+ * and [spaceBelow] under it: less where more of the page follows.
  */
 @Composable
 fun EmptyState(
@@ -28,13 +28,14 @@ fun EmptyState(
     title: String,
     text: String,
     modifier: Modifier = Modifier,
+    spaceAbove: Dp = 32.dp,
     spaceBelow: Dp = 96.dp,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(spaceAbove))
 
         NivyIcon(
             icon = icon,

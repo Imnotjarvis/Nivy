@@ -1,8 +1,9 @@
 # Nivy
 
 A very low effort spiritual successor to [Ivy Wallet](https://github.com/Ivy-Apps/ivy-wallet).
-It is the same Android money manager, made to run fully offline: no account, no Firebase and no
-analytics. Its only network call fetches exchange rates.
+It is the same Android money manager, made to run offline: no account, no Firebase and no analytics.
+It goes online for exchange rates, for Italy's consumer prices, which Trends adjusts your net worth's
+change by, and, only once you add an OpenRouter key of your own, for Insights.
 
 Licensed under GPL-3.0, like the original (see [LICENSE](LICENSE)).
 

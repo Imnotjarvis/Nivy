@@ -97,7 +97,7 @@ class BudgetsScreenPanelsPaparazziTest(
                 coEvery { wholeMonths(any(), any(), any(), any(), any(), any()) } returns range
             },
             monthSplitUseCase = mockk<MonthSplitUseCase> {
-                coEvery { split(any(), any(), any(), any(), any(), any()) } returns split
+                coEvery { split(any(), any(), any(), any(), any()) } returns split
             },
             carriedOverUseCase = mockk<CarriedOverUseCase> {
                 coEvery { carriedInto(any(), any(), any(), any(), any()) } returns carried

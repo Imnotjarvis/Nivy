@@ -44,6 +44,26 @@ class WalletNumbersTest {
     }
 
     @Test
+    fun `asked for at many times, the balance is each time's own`() = runTest {
+        val bank = home.account("Bank")
+        val dollars = home.account("Dollars", currency = "USD")
+        val savings = home.account("Savings", included = false)
+        home.rate("USD", perEuro = 1.1)
+        home.income(bank, 1_000.0, on = Oct20)
+        home.income(savings, 500.0, on = Oct20)
+        home.income(dollars, 110.0, on = Nov1)
+        home.expense(bank, 40.0, on = Nov30)
+
+        val times = listOf(Oct20.minusMillis(1), Oct20, Nov30, Nov1, Nov30.minusMillis(1))
+        val balances = balance.balances(Euros, times)
+        balances shouldBe times.map { balance.balance(Euros, ClosedTimeRange.to(it)).toDouble() }
+        balances.zip(listOf(0.0, 1_000.0, 1_060.0, 1_100.0, 1_100.0)) { balance, expected ->
+            balance shouldBe (expected plusOrMinus Cent)
+        }
+        balance.balances(Euros, emptyList()) shouldBe emptyList()
+    }
+
+    @Test
     fun `an account in a currency without a rate counts as nothing`() = runTest {
         val bank = home.account("Bank")
         val pounds = home.account("Pounds", currency = "GBP")

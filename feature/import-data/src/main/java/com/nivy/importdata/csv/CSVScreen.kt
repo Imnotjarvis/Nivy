@@ -28,7 +28,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.design.system.colors.Gray
@@ -46,7 +45,6 @@ import com.nivy.importdata.csvimport.flow.whileOn
 import com.nivy.navigation.CSVScreen
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.edit.core.EditorChip
@@ -131,7 +129,7 @@ internal fun BoxWithConstraintsScope.CSVPage(
 }
 
 private fun Context.openFile(onEvent: (CSVEvent) -> Unit) {
-    // Looked up on a tap, so previews without the activity still draw.
+    // Looked up on a tap, so the screenshot tests, without the activity, still draw.
     (this as RootScreen).openFile { onEvent(CSVEvent.FilePicked(it)) }
 }
 
@@ -278,16 +276,4 @@ private fun FieldRow(field: MappedField, piece: PanelPiece, onClick: () -> Unit)
         piece = piece,
         onClick = onClick,
     )
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        CSVPage(
-            state = CSVState(UIState.Idle, null, null, null, null, null, continueEnabled = false),
-            launchedFromOnboarding = false,
-            onEvent = {},
-        )
-    }
 }

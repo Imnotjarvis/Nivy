@@ -29,10 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.base.time.impl.DeviceTimeProvider
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.ui.R
@@ -188,21 +185,4 @@ fun backToThisMonth(period: TimePeriod, select: (TimePeriod) -> Unit): (() -> Un
     // back to this month then dropped a slot from the caller's state (the crash in Insights).
     val back = remember(thisMonth, select) { { select(thisMonth) } }
     return if (period == thisMonth) null else back
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyComponentPreview {
-        PeriodSelector(
-            period = TimePeriod.currentMonth(
-                startDayOfMonth = 1,
-                timeProvider = DeviceTimeProvider(),
-            ), // preview
-            onPreviousMonth = { },
-            onNextMonth = { },
-            onShowChoosePeriodModal = {},
-            onThisMonth = null,
-        )
-    }
 }

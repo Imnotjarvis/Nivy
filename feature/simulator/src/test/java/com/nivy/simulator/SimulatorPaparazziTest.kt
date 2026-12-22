@@ -85,7 +85,8 @@ class SimulatorPaparazziTest(
 
     @Test
     fun `snapshot renaming the simulation`() {
-        val state = SimulatorSample.state(naming = Naming(SimulatorSample.Car))
+        // Without the keyboard: asking for it can crash the test's renderer.
+        val state = SimulatorSample.state(naming = Naming(SimulatorSample.Car, autoFocusKeyboard = false))
         page(0) { SimulatorUi(state = state, onEvent = {}, scrollState = it) }
     }
 

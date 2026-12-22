@@ -8,6 +8,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
+import com.nivy.domain.usecase.spending.balanceMoves
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.forecast.InAndCharged
 import com.nivy.wallet.domain.pure.forecast.KnownAhead
@@ -31,17 +32,16 @@ internal suspend fun TransactionRepository.knownAhead(
 ): KnownAhead {
     val after = now.plusMillis(1)
     val ids = accounts.map { it.id }.toSet()
+    val moves = balanceMoves(after, steps.last().to(), accounts, rates)
+    if (moves.isEmpty()) return KnownAhead.None
     val ahead = paid(ids, after, steps.last().to())
-    // Only a step something is dated in can move: a card charges a purchase after it's made.
-    val dated = ahead.flatMap { listOfNotNull(it.time, it.metadata.purchaseDateTime) }.filter { !it.isBefore(after) }
-    val moving = steps.withIndex().filter { (_, range) -> dated.any(range::includes) }
-    if (moving.isEmpty()) return KnownAhead.None
-    val known = moving.associate { (step, range) ->
-        val from = maxOf(after, range.from())
-        val cash = accounts.sumOf { rates.inBase(balance(it.id, from, range.to()), it.asset) }
-        val moved = ahead.dated(from, range.to()).inAndCharged(rates)
-        step to KnownStep(cash = cash, income = moved.income, card = moved.card)
-    }
+    // Only a step something moves the balances in is known.
+    val known = steps.withIndex().filter { (_, range) -> moves.any { (time, _) -> range.includes(time) } }
+        .associate { (step, range) ->
+            val cash = moves.filter { (time, _) -> range.includes(time) }.sumOf { (_, amount) -> amount }
+            val moved = ahead.dated(range.from(), range.to()).inAndCharged(rates)
+            step to KnownStep(cash = cash, income = moved.income, card = moved.card)
+        }
     val past = if (months.isEmpty()) emptyList() else paid(ids, months.first().from(), months.last().to())
     return KnownAhead(
         steps = known,

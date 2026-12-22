@@ -43,15 +43,8 @@ fun BoxWithConstraintsScope.ProgressModal(
     ) {
         Spacer(Modifier.height(32.dp))
 
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = title,
-            // A wait, in the text's color: red means over or below zero.
-            style = MaterialTheme.typography.titleLarge.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
+        // A wait, in the text's color: red means over or below zero.
+        ModalTitle(text = title)
 
         Spacer(Modifier.height(24.dp))
 

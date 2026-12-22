@@ -24,22 +24,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.balance.detail.MonthDetail
 import com.nivy.balance.detail.MonthSections
-import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.Month
-import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageHeader
@@ -74,8 +70,7 @@ internal fun BoxWithConstraintsScope.UI(
     // What the screen shows of a month is the last state whose month was whole: while another month's
     // content is on its way, the one before stays, then fades through to it, sliding the way time
     // goes. The same month loading again changes where it is. A whole state's period is its content's.
-    var whole by remember { mutableStateOf(state) }
-    if (state.contentPeriod != null) whole = state
+    val whole = rememberLastWhole(state) { state.contentPeriod != null }
     val month = rememberFadeThrough(
         target = whole,
         contentKey = { it.contentPeriod },
@@ -263,21 +258,3 @@ private fun FigureLabel(text: String) {
 
 // Less than this reads as 0.00.
 private const val HalfACent = 0.005
-
-@Preview
-@Composable
-private fun Preview(theme: Theme = Theme.LIGHT) {
-    NivyPreview(theme) {
-        UI(
-            state = BalanceState(
-                period = TimePeriod(month = Month.monthsList().first()),
-                contentPeriod = TimePeriod(month = Month.monthsList().first()),
-                baseCurrencyCode = "BGN",
-                currentBalance = 9326.55,
-                balanceAfterPlannedPayments = 8426.0,
-                plannedPaymentsAmount = -900.55,
-                plannedBy = LocalDate.of(2026, 1, 31),
-            )
-        )
-    }
-}

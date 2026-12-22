@@ -1,16 +1,9 @@
 package com.nivy.exchangerates
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import com.nivy.wallet.NivyPreview
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Blue
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
 
@@ -25,22 +18,5 @@ internal fun BoxWithConstraintsScope.ExchangeRatesBottomBar(
         ) {
             onAddRate()
         }
-    }
-}
-
-@Preview
-@Composable
-private fun PreviewBottomBar() {
-    NivyPreview {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Blue)
-        ) {
-        }
-
-        ExchangeRatesBottomBar(
-            onAddRate = {}
-        )
     }
 }

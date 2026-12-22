@@ -4,17 +4,14 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.data.model.Category
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
-import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
 import java.time.LocalDate
@@ -49,15 +46,41 @@ internal object PageSample {
         ),
     )!!
 
-    val State = PageState(
+    val State = TransactionsState(
         period = November,
+        contentPeriod = November,
+        baseCurrency = "EUR",
+        currency = "EUR",
+        categories = persistentListOf(),
+        accounts = persistentListOf(Bank),
+        account = Bank,
+        creditCards = persistentListOf(),
+        category = null,
+        balance = 2_419.5,
+        balanceBaseCurrency = null,
         income = 1_910.0,
         expenses = 1_255.59,
+        initWithTransactions = false,
+        treatTransfersAsIncomeExpense = false,
         history = persistentListOf(
             TransactionHistoryDateDivider(LocalDate.of(2026, 11, 24), income = 0.0, expenses = 3.8),
             TransactionHistoryEntry(Coffee),
         ),
+        upcoming = persistentListOf(),
+        upcomingExpanded = true,
+        upcomingIncome = 0.0,
+        upcomingExpenses = 0.0,
+        overdue = persistentListOf(),
+        overdueExpanded = true,
+        overdueIncome = 0.0,
+        overdueExpenses = 0.0,
+        enableDeletionButton = true,
+        skipAllModalVisible = false,
+        deleteModal1Visible = false,
+        choosePeriodModal = null,
+        showAccountColorsInTransactions = false,
         periodChart = AccountChart,
+        periodChartExpanded = false,
     )
 
     fun nov(day: Int): LocalDate = LocalDate.of(2026, 11, day)
@@ -66,57 +89,12 @@ internal object PageSample {
     val Today24 = FixedTimeProvider(LocalDateTime.of(2026, 11, 24, 12, 0))
 }
 
-/**
- * What the sample page shows of a period: [contentPeriod]'s content, or a mix while it's null, under
- * [period]'s switcher. Bank's page, or [category]'s with it, its chart open when [chartExpanded].
- */
-internal data class PageState(
-    val period: TimePeriod,
-    val income: Double,
-    val expenses: Double,
-    val history: ImmutableList<TransactionHistoryItem>,
-    val periodChart: PeriodChart?,
-    val contentPeriod: TimePeriod? = period,
-    val balance: Double = 2_419.5,
-    val category: Category? = null,
-    val chartExpanded: Boolean = false,
-)
-
-/** Bank's page, or the category's, showing [state]. */
+/** The page of [state]'s account, or category. */
 @Composable
-internal fun BoxWithConstraintsScope.SamplePage(state: PageState) {
+internal fun BoxWithConstraintsScope.SamplePage(state: TransactionsState) {
     UI(
-        screen = state.category?.let { TransactionsScreen(categoryId = it.id.value) }
-            ?: TransactionsScreen(accountId = PageSample.Bank.id.value),
-        period = state.period,
-        contentPeriod = state.contentPeriod,
-        baseCurrency = "EUR",
-        currency = "EUR",
-        skipAllModalVisible = false,
-        onSkipAllModalVisible = {},
-        account = PageSample.Bank.takeIf { state.category == null },
-        category = state.category,
-        updateAccountNameConfirmation = {},
-        enableDeletionButton = true,
-        categories = persistentListOf(),
-        accounts = persistentListOf(PageSample.Bank),
-        balance = state.balance,
-        balanceBaseCurrency = null,
-        income = state.income,
-        expenses = state.expenses,
-        choosePeriodModal = null,
-        history = state.history,
-        shouldShowAccountSpecificColorInTransactions = false,
-        onPreviousMonth = {},
-        onNextMonth = {},
-        onSetPeriod = {},
-        onEditAccount = { _, _, _ -> },
-        onEditCategory = {},
-        onDelete = {},
-        deleteModal1Visible = false,
-        onDeleteModal1Visible = {},
-        periodChart = state.periodChart,
-        periodChartExpanded = state.chartExpanded,
-        onChoosePeriodModal = {},
+        screen = TransactionsScreen(accountId = state.account?.id?.value, categoryId = state.category?.id?.value),
+        state = state,
+        onEvent = {},
     )
 }

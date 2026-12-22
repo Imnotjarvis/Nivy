@@ -5,6 +5,7 @@ import com.nivy.data.db.dao.read.AccountDao
 import com.nivy.data.db.dao.read.TransactionDao
 import com.nivy.data.db.dao.write.WriteTransactionDao
 import com.nivy.data.db.entity.TransactionEntity
+import com.nivy.data.model.BalanceChange
 import org.jetbrains.annotations.VisibleForTesting
 import java.time.Instant
 import java.util.UUID
@@ -77,17 +78,6 @@ class FakeTransactionDao(
         }.sortedByDescending { it.dateTime }
     }
 
-    override suspend fun findAllUnspecifiedAndTypeAndBetween(
-        type: TransactionType,
-        startDate: Instant,
-        endDate: Instant
-    ): List<TransactionEntity> {
-        return items.filter {
-            val dateTime = it.dateTime ?: return@filter false
-            isBetween(dateTime, startDate, endDate) && it.type == type
-        }.sortedByDescending { it.dateTime }
-    }
-
     override suspend fun findAllToAccountAndBetween(
         toAccountId: UUID,
         startDate: Instant,
@@ -122,35 +112,42 @@ class FakeTransactionDao(
         }.sortedByDescending { it.dateTime }
     }
 
-    // As the query does; BalanceCases holds the cases both must pass.
     override suspend fun balance(
         accountId: UUID,
         startDate: Instant,
         endDate: Instant
-    ): Double {
-        val there = accounts.findAll().map { it.id }.toSet()
-        fun TransactionEntity.counts(at: Instant?): Boolean =
-            at?.let { isBetween(it, startDate, endDate) } == true && amount.isPositiveAndFinite()
+    ): Double = balanceChanges(startDate, endDate).filter { it.accountId == accountId }.sumOf { it.amount }
 
-        val out = items
-            .filter { it.accountId == accountId && it.counts(it.dateTime) }
-            .filter { it.type != TransactionType.TRANSFER || it.toAccountId != accountId && it.toAccountId in there }
-            .sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
-        val received = items
-            .filter {
-                it.toAccountId == accountId && it.counts(it.purchaseDateTime ?: it.dateTime) && it.accountId in there
+    // As the query does; BalanceCases holds the cases both must pass.
+    override suspend fun balanceChanges(
+        startDate: Instant,
+        endDate: Instant
+    ): List<BalanceChange> {
+        val there = accounts.findAll().map { it.id }.toSet()
+        val counted = items.filter { it.amount.isPositiveAndFinite() }
+        val out = counted
+            .filter { it.type != TransactionType.TRANSFER || it.toAccountId != it.accountId && it.toAccountId in there }
+            .mapNotNull {
+                val amount = if (it.type == TransactionType.INCOME) it.amount else -it.amount
+                change(it.accountId, it.dateTime, amount)
             }
-            .filter { !(it.type == TransactionType.TRANSFER && it.accountId == accountId) }
-            .sumOf {
-                when (it.type) {
+        val received = counted
+            .filter { it.accountId in there }
+            .filter { it.type != TransactionType.TRANSFER || it.accountId != it.toAccountId }
+            .mapNotNull {
+                val amount = when (it.type) {
                     TransactionType.TRANSFER -> it.toAmount?.takeIf { amount -> amount.isPositiveAndFinite() }
                         ?: it.amount
                     TransactionType.INCOME -> it.amount
                     TransactionType.EXPENSE -> -it.amount
                 }
+                change(it.toAccountId, it.purchaseDateTime ?: it.dateTime, amount)
             }
-        return out + received
+        return (out + received).filter { isBetween(it.time, startDate, endDate) }.sortedBy { it.time }
     }
+
+    private fun change(accountId: UUID?, time: Instant?, amount: Double): BalanceChange? =
+        if (accountId != null && time != null) BalanceChange(accountId, time, amount) else null
 
     private fun Double.isPositiveAndFinite(): Boolean = this > 0 && isFinite()
 

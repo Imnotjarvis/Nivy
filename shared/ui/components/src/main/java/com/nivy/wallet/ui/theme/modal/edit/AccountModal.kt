@@ -24,7 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -36,7 +35,6 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.wallet.ui.NivyColorPicker
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.utils.isNotNullOrBlank
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
@@ -539,22 +537,5 @@ private fun AccountCurrency(
         )
 
         Spacer(Modifier.width(24.dp))
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        AccountModal(
-            modal = AccountModalData(
-                account = null,
-                baseCurrency = "BGN",
-                balance = 0.0
-            ),
-            onCreateAccount = { },
-            onEditAccount = { _, _, _ -> }
-        ) {
-        }
     }
 }

@@ -1,6 +1,5 @@
 package com.nivy.search
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,21 +20,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.nivy.base.model.Theme
-import com.nivy.wallet.NivyComponentPreview
 import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.data.DueSection
-import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.design.utils.selectEndTextFieldValue
-import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.MaterialTheme
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Expense
@@ -170,39 +162,4 @@ private fun Totals(uiState: SearchState) {
             }
         },
     )
-}
-
-@Preview
-@Composable
-private fun Preview(isDark: Boolean = false) {
-    NivyMaterial3Preview(isDark) {
-        SearchUi(
-            uiState = SearchState(
-                searchQuery = "",
-                transactions = persistentListOf(),
-                upcoming = DueSection(trns = persistentListOf(), expanded = false, stats = IncomeExpensePair.zero()),
-                overdue = DueSection(trns = persistentListOf(), expanded = false, stats = IncomeExpensePair.zero()),
-                income = 0.0,
-                expenses = 0.0,
-                baseCurrency = "",
-                accounts = persistentListOf(),
-                categories = persistentListOf(),
-                shouldShowAccountSpecificColorInTransactions = false
-            ),
-            // Focusing asks for the keyboard, and the screenshot tests' renderer can crash
-            // starting it (the input method's latency tracker, on a thread it starts).
-            focusSearch = false,
-            onEvent = {}
-        )
-    }
-}
-
-/** For screenshot testing */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun SearchUiTest(isDark: Boolean) {
-    val theme = if (isDark) Theme.DARK else Theme.LIGHT
-    NivyComponentPreview(theme = theme) {
-        Preview(isDark)
-    }
 }

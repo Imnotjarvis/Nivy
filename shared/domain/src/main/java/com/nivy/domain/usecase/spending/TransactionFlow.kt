@@ -69,3 +69,19 @@ private suspend fun Transaction.asFlow(
  */
 suspend fun TransactionRepository.paidBetween(from: Instant, to: Instant, accounts: Set<AccountId>): List<Transaction> =
     findAllBetween(from, to).filter { it.settled && it.getFromAccount() in accounts }.countedInStats()
+
+/**
+ * What moves the [accounts]' balances from [from] to [to], each amount in the base currency with when:
+ * a card's purchase on the day the card charges it.
+ */
+suspend fun TransactionRepository.balanceMoves(
+    from: Instant,
+    to: Instant,
+    accounts: Collection<Account>,
+    rates: BaseCurrencyRates,
+): List<Pair<Instant, Double>> {
+    val held = accounts.associateBy { it.id.value }
+    return balanceChanges(from, to).mapNotNull { change ->
+        held[change.accountId]?.let { change.time to rates.inBase(change.amount, it.asset) }
+    }
+}

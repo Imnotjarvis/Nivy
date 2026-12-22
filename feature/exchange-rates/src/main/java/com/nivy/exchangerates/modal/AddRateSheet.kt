@@ -16,7 +16,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.isKeyboardVisible
@@ -26,9 +25,7 @@ import com.nivy.exchangerates.CurrencyRow
 import com.nivy.exchangerates.CurrencySearch
 import com.nivy.exchangerates.NoMatches
 import com.nivy.exchangerates.addableCurrencies
-import com.nivy.exchangerates.currencyNames
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
@@ -103,19 +100,5 @@ internal fun BoxWithConstraintsScope.AddRateSheet(
                 }
             }
         }
-    }
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        AddRateSheet(
-            visible = true,
-            baseCurrency = "EUR",
-            names = currencyNames(),
-            dismiss = {},
-            onChoose = {},
-        )
     }
 }

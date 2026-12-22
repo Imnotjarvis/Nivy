@@ -4,6 +4,7 @@ import com.nivy.data.db.dao.BalanceCases
 import com.nivy.data.db.dao.fake.FakeAccountDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import io.kotest.assertions.withClue
+import io.kotest.matchers.collections.shouldBeSortedBy
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -21,6 +22,7 @@ class FakeTransactionDaoBalanceTest {
         BalanceCases.cases.forEach {
             withClue(it.description) {
                 dao.balance(it.account, it.start, it.end) shouldBe it.balance.plusOrMinus(BalanceCases.Cents)
+                dao.balanceChanges(it.start, it.end).shouldBeSortedBy { change -> change.time }
             }
         }
     }

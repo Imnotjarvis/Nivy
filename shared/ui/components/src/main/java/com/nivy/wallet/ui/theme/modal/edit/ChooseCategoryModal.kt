@@ -25,21 +25,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Category
-import com.nivy.data.model.CategoryId
-import com.nivy.data.model.primitive.ColorInt
-import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.Orange
-import com.nivy.design.system.colors.Red
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.readableOn
@@ -50,7 +43,6 @@ import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyCircleButton
@@ -296,47 +288,6 @@ private fun CategoryRow(
             }
         } else if (takenByEnter) {
             NivyIcon(icon = R.drawable.ic_check)
-        }
-    }
-}
-
-@ExperimentalFoundationApi
-@Preview
-@Composable
-private fun PreviewChooseCategoryModal() {
-    NivyPreview {
-        val categories = mutableListOf(
-            Category(
-                name = NotBlankTrimmedString.unsafe("Test"),
-                color = ColorInt(Nivy.toArgb()),
-                icon = null,
-                id = CategoryId(UUID.randomUUID()),
-                orderNum = 0.0,
-            ),
-            Category(
-                name = NotBlankTrimmedString.unsafe("Second"),
-                color = ColorInt(Orange.toArgb()),
-                icon = null,
-                id = CategoryId(UUID.randomUUID()),
-                orderNum = 0.0,
-            ),
-            Category(
-                name = NotBlankTrimmedString.unsafe("Third"),
-                color = ColorInt(Red.toArgb()),
-                icon = null,
-                id = CategoryId(UUID.randomUUID()),
-                orderNum = 0.0,
-            ),
-        )
-
-        ChooseCategoryModal(
-            visible = true,
-            initialCategory = categories.first(),
-            categories = categories,
-            mostUsed = categories.take(2),
-            showCategoryModal = { },
-            onCategoryChanged = { }
-        ) {
         }
     }
 }

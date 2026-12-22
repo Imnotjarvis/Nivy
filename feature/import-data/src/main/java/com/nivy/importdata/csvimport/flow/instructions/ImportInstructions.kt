@@ -3,7 +3,6 @@ package com.nivy.importdata.csvimport.flow.instructions
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import com.nivy.importdata.csvimport.ImportSource
 import com.nivy.importdata.csvimport.flow.ImportAction
 import com.nivy.importdata.csvimport.flow.ImportPage
@@ -12,7 +11,6 @@ import com.nivy.importdata.csvimport.flow.PanelGap
 import com.nivy.importdata.csvimport.flow.StepNumber
 import com.nivy.importdata.csvimport.flow.panel
 import com.nivy.ui.R
-import com.nivy.wallet.NivyPreview
 
 /** How to get the [source]'s file, a step a row, with the choice of the file at the page's foot. */
 @Composable
@@ -59,12 +57,4 @@ private fun stepsOf(source: ImportSource): List<Step> = when (source) {
         Step(R.string.import_cashew_export, R.string.import_cashew_export_note),
         Step(R.string.import_choose_that_file, R.string.import_cashew_choose_note),
     )
-}
-
-@Preview
-@Composable
-private fun Preview() {
-    NivyPreview {
-        ImportInstructions(hasSkip = true, onSkip = {}, onChooseFile = {}, source = ImportSource.NIVY)
-    }
 }

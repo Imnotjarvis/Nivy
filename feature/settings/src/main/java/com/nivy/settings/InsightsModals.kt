@@ -63,7 +63,6 @@ internal fun BoxScope.InsightsKeyModal(
         Spacer(Modifier.height(24.dp))
         NivyNameTextField(
             modifier = Modifier.padding(horizontal = 28.dp),
-            underlineModifier = Modifier.padding(horizontal = 24.dp),
             value = pasted,
             hint = stringResource(R.string.insights_paste_key),
             visualTransformation = PasswordVisualTransformation(),
@@ -125,7 +124,6 @@ internal fun BoxScope.InsightsModelModal(
         Spacer(Modifier.height(24.dp))
         NivyNameTextField(
             modifier = Modifier.padding(horizontal = 28.dp),
-            underlineModifier = Modifier.padding(horizontal = 24.dp),
             value = typed,
             hint = InsightsSettings.DefaultModel,
             keyboardOptions = KeyboardOptions(

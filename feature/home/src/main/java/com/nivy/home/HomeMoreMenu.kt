@@ -15,9 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -32,7 +30,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -43,7 +40,6 @@ import com.nivy.design.utils.thenIf
 import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.InsightsScreen
 import com.nivy.navigation.LoansScreen
-import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.PlannedPaymentsScreen
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.SettingsScreen
@@ -245,30 +241,3 @@ private const val QuarterTurn = 90f
 private const val DimZIndex = 500f
 private const val PanelZIndex = 510f
 private const val ButtonZIndex = 520f
-
-@Preview
-@Composable
-private fun BoxWithConstraintsScope.Preview_Expanded() {
-    NivyMaterial3Preview {
-        MoreMenu(
-            expanded = true,
-            setExpanded = {
-            },
-        )
-    }
-}
-
-@Preview
-@Composable
-private fun BoxWithConstraintsScope.Preview() {
-    NivyMaterial3Preview {
-        var expanded by remember { mutableStateOf(false) }
-
-        MoreMenu(
-            expanded = expanded,
-            setExpanded = {
-                expanded = it
-            },
-        )
-    }
-}

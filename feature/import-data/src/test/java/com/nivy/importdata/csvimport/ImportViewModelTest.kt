@@ -2,7 +2,6 @@ package com.nivy.importdata.csvimport
 
 import android.content.Context
 import android.net.Uri
-import android.os.Looper
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.ImportResult
 import com.nivy.domain.RootScreen
@@ -17,8 +16,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -65,24 +62,20 @@ class ImportViewModelTest {
 
     @Before
     fun setUp() {
-        // LiveData takes its values on the main thread only: here that's the test's.
-        mockkStatic(Looper::class)
-        every { Looper.getMainLooper() } returns mockk { every { thread } returns Thread.currentThread() }
         Dispatchers.setMain(UnconfinedTestDispatcher())
     }
 
     @After
     fun tearDown() {
         Dispatchers.resetMain()
-        unmockkStatic(Looper::class)
     }
 
     @Test
     fun `a picked backup is restored, and its result shown`() {
         viewModel.uploadFile(screen)
 
-        viewModel.importStep.value shouldBe ImportStep.RESULT
-        viewModel.importResult.value shouldBe restored
+        viewModel.importStep shouldBe ImportStep.RESULT
+        viewModel.importResult shouldBe restored
     }
 
     @Test
@@ -93,7 +86,7 @@ class ImportViewModelTest {
 
         verify(exactly = 1) { onboarding.importFinished(success = true) }
         verify(exactly = 1) { nav.back() }
-        viewModel.importStep.value shouldBe ImportStep.IMPORT_FROM
+        viewModel.importStep shouldBe ImportStep.IMPORT_FROM
     }
 
     @Test
@@ -123,16 +116,16 @@ class ImportViewModelTest {
         viewModel.chooseCashew()
 
         // then
-        viewModel.source.value shouldBe ImportSource.CASHEW
-        viewModel.importStep.value shouldBe ImportStep.INSTRUCTIONS
+        viewModel.source shouldBe ImportSource.CASHEW
+        viewModel.importStep shouldBe ImportStep.INSTRUCTIONS
 
         // when
         viewModel.uploadFile(screen)
 
         // then
-        viewModel.importStep.value shouldBe ImportStep.RESULT
-        viewModel.importResult.value shouldBe fromCashew.result
-        viewModel.cashewResult.value shouldBe fromCashew
+        viewModel.importStep shouldBe ImportStep.RESULT
+        viewModel.importResult shouldBe fromCashew.result
+        viewModel.cashewResult shouldBe fromCashew
         coVerify(exactly = 0) { backupDataUseCase.importBackupFile(any(), any()) }
     }
 
@@ -147,8 +140,8 @@ class ImportViewModelTest {
         viewModel.uploadFile(screen)
 
         // then
-        viewModel.importResult.value shouldBe restored
-        viewModel.cashewResult.value shouldBe null
+        viewModel.importResult shouldBe restored
+        viewModel.cashewResult shouldBe null
         coVerify(exactly = 0) { importCashew.import(any(), any()) }
     }
 
@@ -173,12 +166,12 @@ class ImportViewModelTest {
             restored
         }
         viewModel.uploadFile(screen)
-        val before = viewModel.importProgressPercent.value
+        val before = viewModel.importProgressPercent
 
         // when
         var atStart: Int? = null
         coEvery { backupDataUseCase.importBackupFile(backup, any()) } answers {
-            atStart = viewModel.importProgressPercent.value
+            atStart = viewModel.importProgressPercent
             restored
         }
         viewModel.uploadFile(screen)

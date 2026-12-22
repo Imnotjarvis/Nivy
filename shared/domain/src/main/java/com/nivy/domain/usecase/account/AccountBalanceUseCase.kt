@@ -4,6 +4,7 @@ import com.nivy.base.model.AccountType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
+import com.nivy.data.model.AccountValue
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
@@ -26,26 +27,56 @@ class AccountBalanceUseCase @Inject constructor(
         account: Account,
         range: ClosedTimeRange? = null,
     ): AccountBalanceDetails = withContext(dispatchers.io) {
-        val timeRange = range ?: ClosedTimeRange.allTimeNivy(timeProvider)
-        val balance = balanceOf(account, timeRange.from, timeRange.to)
-        val last = if (account.type == AccountType.INVESTMENT) {
-            accountValueRepository.findByAccount(account.id).lastOrNull { it.time <= timeRange.to }
-        } else {
-            null
+        val (from, to) = range ?: ClosedTimeRange.allTimeNivy(timeProvider)
+        details(account, to, valuesOf(account)) { time ->
+            transactionRepository.balance(accountId = account.id, startDate = from, endDate = time)
         }
-        if (last == null) return@withContext AccountBalanceDetails(account = account, balance = balance)
+    }
 
-        val putInThen = balanceOf(account, timeRange.from, last.time)
+    /**
+     * Each of the [accounts]' [balance] at each of the [times], in their order. What moved them is read
+     * once: asked for one at a time, each goes through its account's history again.
+     */
+    suspend fun balances(
+        accounts: List<Account>,
+        times: List<Instant>,
+    ): List<List<AccountBalanceDetails>> = withContext(dispatchers.io) {
+        val (from, to) = ClosedTimeRange.to(times.maxOrNull() ?: return@withContext accounts.map { emptyList() })
+        val changes = transactionRepository.balanceChanges(from, to).groupBy { it.accountId }
+        accounts.map { account ->
+            val moved = changes[account.id.value].orEmpty()
+            val sums = moved.runningFold(0.0) { sum, change -> sum + change.amount }
+            val values = valuesOf(account)
+            times.map { time ->
+                // Those by a time come first: the search gives how many they are.
+                details(account, time, values) { by ->
+                    sums[moved.binarySearch { if (it.time <= by) -1 else 1 }.inv()]
+                }
+            }
+        }
+    }
+
+    // The [account]'s balance at [time], from the [values] entered and what its transactions come to by a time.
+    private inline fun details(
+        account: Account,
+        time: Instant,
+        values: List<AccountValue>,
+        sumAt: (Instant) -> Double,
+    ): AccountBalanceDetails {
+        val balance = sumAt(time).toBigDecimal()
+        val last = values.lastOrNull { it.time <= time }
+            ?: return AccountBalanceDetails(account = account, balance = balance)
+        val putInThen = sumAt(last.time).toBigDecimal()
         val gain = last.total.toBigDecimal() - putInThen
         // Money moved in since waits as cash, until it's invested; money taken out comes from the
         // cash, and from the investments once it's spent.
         val cash = last.cash?.let { (it.value.toBigDecimal() + balance - putInThen).max(BigDecimal.ZERO) }
-        AccountBalanceDetails(account = account, balance = balance + gain, gain = gain, cash = cash)
+        return AccountBalanceDetails(account = account, balance = balance + gain, gain = gain, cash = cash)
     }
 
-    // What the account's transactions from [from] to [to] add up to, summed by the database.
-    private suspend fun balanceOf(account: Account, from: Instant, to: Instant): BigDecimal =
-        transactionRepository.balance(accountId = account.id, startDate = from, endDate = to).toBigDecimal()
+    // The values entered, which only an investment account has.
+    private suspend fun valuesOf(account: Account): List<AccountValue> =
+        if (account.type == AccountType.INVESTMENT) accountValueRepository.findByAccount(account.id) else emptyList()
 }
 
 /**
