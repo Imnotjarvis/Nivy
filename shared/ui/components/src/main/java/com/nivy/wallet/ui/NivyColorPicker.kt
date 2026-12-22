@@ -287,6 +287,7 @@ private fun ToneSlider(position: WheelPosition, grey: Boolean, color: Color, onT
 }
 
 // The color's code, which a color typed in replaces once it's six hex digits.
+@Suppress("DEPRECATION")
 @Composable
 private fun CodeField(color: Color, onColor: (Color) -> Unit) {
     var code by remember { mutableStateOf(color.code()) }

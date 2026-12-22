@@ -31,7 +31,11 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.nivy.wallet"
-    compileSdk = libs.versions.compile.sdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compile.sdk.get().toInt()) {
+            minorApiLevel = libs.versions.compile.minor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.ivy.wallet.offline"

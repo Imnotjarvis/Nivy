@@ -7,6 +7,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -48,16 +49,18 @@ fun NivySlider(
         activeTrackColor = Nivy,
         inactiveTrackColor = track,
     )
+    // Where the thumb is stays the caller's to say: the slider reports each move, and shows what
+    // comes back.
+    val slider = remember(steps, range) { SliderState(position, steps, range) }
+    slider.value = position
     Column(modifier) {
         Slider(
+            state = slider,
+            onValueChange = onPosition,
             modifier = Modifier.semantics {
                 contentDescription = name
                 stateDescription = state
             },
-            value = position,
-            onValueChange = onPosition,
-            valueRange = range,
-            steps = steps,
             colors = colors,
             interactionSource = interactionSource,
             thumb = {

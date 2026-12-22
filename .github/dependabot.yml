@@ -11,6 +11,10 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+      # Google's store dates only the newest version of a library, often a test version of the next
+      # one, and a version without a date is never proposed while it has to wait. So what comes from
+      # there, where only Google publishes, doesn't wait.
+      exclude: ['androidx.*', 'com.android.*']
     open-pull-requests-limit: 5
     groups:
       # Minor and patch updates come as one PR; each major update gets its own.

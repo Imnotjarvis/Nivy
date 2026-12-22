@@ -33,6 +33,7 @@ import com.nivy.design.utils.hideKeyboard
  * while there's none its [hint] in the same place. The keyboard's Done closes the keyboard, unless
  * [keyboardActions] say what else it does.
  */
+@Suppress("DEPRECATION")
 @Composable
 internal fun NivyTextField(
     value: TextFieldValue,
@@ -107,7 +108,7 @@ fun ColumnScope.NivyTitleTextField(
  * A name to type, over a line: [modifier] places the text and [underlineModifier] the line under it,
  * since dialogs pad them differently; the Column only stacks the two.
  */
-@Suppress("ModifierNotUsedAtRoot")
+@Suppress("ModifierNotUsedAtRoot", "DEPRECATION")
 @Composable
 fun NivyNameTextField(
     value: TextFieldValue,
