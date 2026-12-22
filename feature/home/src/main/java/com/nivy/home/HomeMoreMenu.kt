@@ -52,8 +52,8 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.MenuPanel
 import com.nivy.wallet.ui.theme.components.MenuRow
-import com.nivy.wallet.ui.theme.components.TabHeaderHeight
-import com.nivy.wallet.ui.theme.components.TabHeaderTop
+import com.nivy.wallet.ui.theme.components.PageHeaderHeight
+import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.wallet.ui.theme.modal.AddModalBackHandling
 import java.util.UUID
 
@@ -138,7 +138,7 @@ private fun BoxWithConstraintsScope.QuickAccess(
             .navigationBarsPadding()
             .padding(
                 start = PageMargin,
-                top = TabHeaderTop + TabHeaderHeight + PanelGap,
+                top = PageHeaderTop + PageHeaderHeight + PanelGap,
                 end = PageMargin,
                 bottom = PanelBottomMargin,
             )
@@ -200,7 +200,7 @@ private fun MenuButton(
         CircleButtonFilled(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(start = PageMargin, top = TabHeaderTop)
+                .padding(start = PageMargin, top = PageHeaderTop)
                 // What TalkBack reads, on the button as it stands: not on the turning lines, so that
                 // its bounds stay the button's.
                 .semantics(mergeDescendants = true) {
@@ -216,7 +216,7 @@ private fun MenuButton(
                     )
                 }
                 .testTag("home_more_menu_button")
-                .size(TabHeaderHeight)
+                .size(PageHeaderHeight)
                 // Read as it's drawn, so that turning doesn't recompose the button. The circle turns
                 // too, which shows only in its lines.
                 .graphicsLayer { rotationZ = turn * progress.value },

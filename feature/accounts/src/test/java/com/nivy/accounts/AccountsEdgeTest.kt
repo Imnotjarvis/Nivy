@@ -7,7 +7,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.WithNavigationBar
-import com.nivy.ui.testing.assertMainScreenHeader
+import com.nivy.ui.testing.assertPageHeader
 import com.nivy.ui.testing.measuringPaparazzi
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -24,7 +24,7 @@ class AccountsEdgeTest {
         assertEquals(frame.height, list.size.height)
 
         val top = (StatusBar * PxPerDp).toInt()
-        frame.getSubimage(0, top, frame.width, frame.height - top).assertMainScreenHeader()
+        frame.getSubimage(0, top, frame.width, frame.height - top).assertPageHeader()
     }
 
     @Test

@@ -76,7 +76,13 @@ fun NivyOutlinedButton(
         }
 
         Text(
-            modifier = Modifier.padding(vertical = padding, horizontal = 4.dp),
+            // The room at the end is the text's own, so a text on more than one line keeps it too.
+            modifier = Modifier.padding(
+                start = 4.dp,
+                top = padding,
+                end = if (onClear == null) 28.dp else 4.dp,
+                bottom = padding,
+            ),
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = textColor,
@@ -86,8 +92,6 @@ fun NivyOutlinedButton(
 
         if (onClear != null) {
             ClearIcon(onClear = onClear, label = clearLabel, tint = iconTint)
-        } else {
-            Spacer(Modifier.width(24.dp))
         }
     }
 }

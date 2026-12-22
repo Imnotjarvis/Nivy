@@ -370,7 +370,7 @@ internal fun BoxWithConstraintsScope.UI(
             state = listState,
         ) {
             item {
-                Spacer(Modifier.statusBarsPadding().height(16.dp))
+                Spacer(Modifier.statusBarsPadding())
                 Header(
                     screen = screen,
                     month = month,

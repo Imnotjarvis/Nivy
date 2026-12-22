@@ -42,6 +42,7 @@ fun CircleButton(
     backgroundColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     tint: Color? = MaterialTheme.colorScheme.onSurface,
+    clickAreaPadding: Dp = 6.dp,
     onClick: () -> Unit,
 ) {
     Icon(
@@ -50,7 +51,7 @@ fun CircleButton(
             .background(backgroundColor, PillShape)
             .border(2.dp, borderColor, PillShape)
             .clickable(onClick = onClick) // enlarge click area
-            .padding(6.dp),
+            .padding(clickAreaPadding),
         painter = painterResource(id = icon),
         contentDescription = contentDescription,
         tint = tint ?: Color.Unspecified,

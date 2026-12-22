@@ -16,7 +16,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
-import com.nivy.wallet.ui.theme.components.TabHeader
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
@@ -25,7 +25,6 @@ import com.nivy.design.system.typography.numberBodyLarge
 import kotlinx.collections.immutable.ImmutableList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -112,18 +111,16 @@ internal fun BoxWithConstraintsScope.UI(
         state = listState
     ) {
         item {
-            TabHeader(title = stringResource(R.string.accounts)) {
+            PageHeader(title = stringResource(R.string.accounts)) {
                 // The tab's own add, a new account; the bar's + adds transactions.
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CircleButtonFilled(
-                        modifier = Modifier.testTag("add_account"),
-                        icon = R.drawable.ic_plus,
-                        contentDescription = stringResource(R.string.add_account),
-                        onClick = onAddAccount,
-                    )
-                    ReorderButton {
-                        onEvent(AccountsEvent.OnReorderModalVisible(reorderVisible = true))
-                    }
+                CircleButtonFilled(
+                    modifier = Modifier.testTag("add_account"),
+                    icon = R.drawable.ic_plus,
+                    contentDescription = stringResource(R.string.add_account),
+                    onClick = onAddAccount,
+                )
+                ReorderButton {
+                    onEvent(AccountsEvent.OnReorderModalVisible(reorderVisible = true))
                 }
             }
             if (!state.hideTotalBalance) {

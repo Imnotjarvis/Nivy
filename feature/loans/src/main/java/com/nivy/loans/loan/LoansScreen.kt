@@ -40,7 +40,7 @@ fun BoxWithConstraintsScope.LoansScreen() {
 }
 
 /**
- * The loans list, with the bar under it: back, and Add loan.
+ * The loans list, with Add loan at its foot.
  * @param paidBackUnfolded whether the loans paid back start unfolded.
  */
 @Composable
@@ -56,16 +56,14 @@ internal fun BoxWithConstraintsScope.UI(
         state = state,
         paidBackUnfolded = unfolded,
         setPaidBackUnfolded = { unfolded = it },
+        onBack = { nav.back() },
         onOpen = { item: DisplayLoan ->
             nav.navigateTo(screen = LoanDetailsScreen(loanId = item.loan.id.value))
         },
         onReorder = { onEventHandler.invoke(LoanScreenEvent.OnReOrderModalShow(show = true)) },
     )
 
-    LoanBottomBar(
-        onBack = { nav.back() },
-        onAdd = { onEventHandler.invoke(LoanScreenEvent.OnAddLoan) }
-    )
+    LoanBottomBar(onAdd = { onEventHandler.invoke(LoanScreenEvent.OnAddLoan) })
 
     ReorderModalSingleType(
         visible = state.reorderModalVisible,

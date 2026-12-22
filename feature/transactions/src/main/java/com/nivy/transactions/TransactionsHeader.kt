@@ -83,8 +83,6 @@ internal fun Header(
     Column(
         modifier = Modifier.background(itemColor)
     ) {
-        Spacer(Modifier.height(20.dp))
-
         // Only an account, or a category of the person's, can be edited or deleted: not the
         // Unspecified page, nor the account transfers Reports opens.
         val editable = (account != null || category != null) &&

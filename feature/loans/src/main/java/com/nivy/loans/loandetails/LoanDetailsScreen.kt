@@ -83,7 +83,7 @@ internal fun BoxWithConstraintsScope.UI(
             state = listState,
         ) {
             item(key = "header") {
-                Spacer(Modifier.fillMaxWidth().background(itemColor).statusBarsPadding().height(16.dp))
+                Spacer(Modifier.fillMaxWidth().background(itemColor).statusBarsPadding())
                 if (state.loan != null) {
                     Header(
                         loan = state.loan,

@@ -35,6 +35,7 @@ internal fun LoansOneList(
     state: LoanScreenState,
     paidBackUnfolded: Boolean,
     setPaidBackUnfolded: (Boolean) -> Unit,
+    onBack: () -> Unit,
     onOpen: (DisplayLoan) -> Unit,
     onReorder: () -> Unit,
 ) {
@@ -46,10 +47,8 @@ internal fun LoansOneList(
         contentPadding = WindowInsets.systemBars.add(WindowInsets(bottom = BarRoom)).asPaddingValues(),
     ) {
         item(key = "header") {
-            Spacer(Modifier.height(32.dp))
-
             // Only the open loans are in an order of their own.
-            LoansHeader(canReorder = open.size > 1, onReorder = onReorder)
+            LoansHeader(canReorder = open.size > 1, onBack = onBack, onReorder = onReorder)
 
             Spacer(Modifier.height(16.dp))
         }

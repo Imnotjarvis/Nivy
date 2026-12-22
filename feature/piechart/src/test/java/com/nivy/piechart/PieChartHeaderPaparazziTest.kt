@@ -27,11 +27,12 @@ class PieChartHeaderPaparazziTest(
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 Header(
-                    percentExpanded = 0f,
+                    title = stringResource(R.string.expenses),
+                    folded = true,
                     label = stringResource(R.string.expenses),
                     currency = "EUR",
                     amount = 123_456_789.0,
-                    onClose = {},
+                    onBack = {},
                 )
             }
         }

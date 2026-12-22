@@ -3,7 +3,6 @@ package com.nivy.quickadd.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -33,9 +31,10 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.quickadd.QuickAddRow
 import com.nivy.wallet.ui.component.quickadd.name
-import com.nivy.wallet.ui.theme.components.BackBottomBar
+import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ReorderButton
 import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
 
@@ -58,23 +57,13 @@ internal fun BoxWithConstraintsScope.UI(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Spacer(Modifier.height(32.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(24.dp))
-                Text(
-                    text = stringResource(R.string.quick_adds),
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold,
-                    ),
-                )
-                Spacer(Modifier.weight(1f))
+            PageHeader(title = stringResource(R.string.quick_adds), onBack = { nav.back() }) {
                 if (state.quickAdds.size > 1) {
                     ReorderButton { onEvent(QuickAddsEvent.ReorderVisible(true)) }
                 }
-                Spacer(Modifier.width(24.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            // With the list's own 8 dp, 16 under the row.
+            Spacer(Modifier.height(8.dp))
         }
 
         if (state.quickAdds.isEmpty()) {
@@ -98,7 +87,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
-    BackBottomBar(onBack = { nav.back() }) {
+    MainActionBar {
         NivyButton(text = stringResource(R.string.new_quick_add), iconStart = R.drawable.ic_plus) {
             nav.navigateTo(EditQuickAddScreen(quickAddId = null, type = TransactionType.EXPENSE))
         }

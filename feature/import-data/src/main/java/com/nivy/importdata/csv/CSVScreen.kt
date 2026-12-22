@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -192,6 +193,7 @@ private fun FilePage(
 
 /** [names] in a sentence: "Amount, Date and Type". */
 @Composable
+@ReadOnlyComposable
 private fun listed(names: List<String>): String = names.dropLast(1)
     .reduceOrNull { list, name -> stringResource(R.string.buckets_list_more, list, name) }
     ?.let { stringResource(R.string.buckets_list_last, it, names.last()) }

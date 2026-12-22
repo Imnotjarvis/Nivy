@@ -18,12 +18,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * A page's back bar along the bottom, as Categories has it: back at the start and the main action
- * at the end, apart, with no line drawn through them. Without the phone's bars, which the test
- * would draw over it. In light and dark, in both color modes.
+ * A page's main action at its foot, as Categories has it, at the end. Without the phone's bars, which
+ * the test would draw over it. In light and dark, in both color modes.
  */
 @RunWith(TestParameterInjector::class)
-class BackBottomBarPaparazziTest(
+class MainActionBarPaparazziTest(
     @TestParameter
     private val theme: PaparazziTheme,
     @TestParameter
@@ -32,11 +31,11 @@ class BackBottomBarPaparazziTest(
     enum class Colors { Default, Minimal }
 
     @Test
-    fun `snapshot a page's back bar with its main action`() {
+    fun `snapshot a page's main action`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
                 BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    BackBottomBar(onBack = {}, bottomInset = 0.dp) {
+                    MainActionBar(bottomInset = 0.dp) {
                         NivyButton(text = stringResource(R.string.add_category), iconStart = R.drawable.ic_plus) {}
                     }
                 }

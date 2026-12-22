@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -33,11 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -54,19 +57,19 @@ import com.nivy.design.utils.densityScope
 import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.rememberOnBack
-import com.nivy.onboarding.components.OnboardingToolbar
+import com.nivy.ui.R
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.NivyButton
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import com.nivy.wallet.utils.formatInt
 
 /**
- * A page of the import, laid out as Settings is: back and, in onboarding, Skip in its toolbar, then
- * its [title] at the page text's edge, a grey [note] under it, and its [content], a list, as a result
- * can hold thousands of rows. Its main action stays at its [foot], over the list's end, with a
- * [footNote] over it where something is still needed. A wait has no way back ([hasBack]): its title
- * is where its result's will be.
+ * A page of the import: its header, which stays, with its [title] and, in onboarding, Skip; then a
+ * grey [note] and its [content], a list, as a result can hold thousands of rows. Its main action stays
+ * at its [foot], over the list's end, with a [footNote] over it where something is still needed. A
+ * wait has no way back ([hasBack]).
  */
 @Composable
 internal fun ImportPage(
@@ -88,29 +91,23 @@ internal fun ImportPage(
             .navigationBarsPadding()
     ) {
         Column {
-            if (hasBack) {
-                OnboardingToolbar(
-                    modifier = Modifier.statusBarsPadding(),
-                    hasSkip = hasSkip,
-                    onBack = rememberOnBack(),
-                    onSkip = onSkip,
-                )
-            } else {
-                Spacer(
-                    Modifier
-                        .statusBarsPadding()
-                        .height(ToolbarHeight)
-                )
+            PageHeader(
+                modifier = Modifier.statusBarsPadding(),
+                title = title,
+                onBack = rememberOnBack().takeIf { hasBack },
+            ) {
+                if (hasSkip) Skip(onSkip)
             }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
-                    top = 8.dp,
+                    // The note close under the title; a panel or a section's title brings its own room.
+                    top = if (note != null) 8.dp else 0.dp,
                     bottom = densityScope { footHeight.toDp() } + 8.dp,
                 ),
             ) {
-                item { PageTitle(title, note) }
+                if (note != null) item { PageNote(note) }
                 content()
             }
         }
@@ -148,24 +145,28 @@ internal fun ImportPage(
     }
 }
 
+// In grey at the header's end, its word at the page's edge: the room a tap lights up around it goes
+// past it.
 @Composable
-private fun PageTitle(title: String, note: String?) {
-    Column(Modifier.padding(horizontal = 24.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
-        if (note != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
-            )
-        }
-    }
+private fun Skip(onSkip: () -> Unit) {
+    Text(
+        modifier = Modifier
+            .offset(x = 12.dp)
+            .clip(PillShape)
+            .clickable(role = Role.Button, onClick = onSkip)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        text = stringResource(R.string.skip),
+        style = MaterialTheme.typography.bodyLarge.copy(color = Gray, fontWeight = FontWeight.Bold),
+    )
+}
+
+@Composable
+private fun PageNote(note: String) {
+    Text(
+        modifier = Modifier.padding(horizontal = 24.dp),
+        text = note,
+        style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
+    )
 }
 
 /**
@@ -199,10 +200,10 @@ internal fun ImportAction(
     )
 }
 
-/** The room over a page's first panel, where no section's title gives it. */
+/** The room over a page's first panel, as every page's has, where no section's title gives it. */
 @Composable
 internal fun PanelGap() {
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(16.dp))
 }
 
 /** A section's title over its panel, as Settings has them, with a grey [note] on what it holds. */
@@ -404,6 +405,3 @@ internal fun StepNumber(number: Int, modifier: Modifier = Modifier) {
 
 /** Between a file's values on one line, never at the start of the next. */
 internal const val BetweenValues = "\u00A0· "
-
-/** How tall the toolbar is: a wait keeps its room. */
-private val ToolbarHeight = 76.dp

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -78,6 +79,7 @@ internal fun linesOf(leftOut: LeftOut, whole: Boolean): List<Line> = buildList {
 
 /** A name, with its day when it has one: "Free coffee, Mar 8, 2026". */
 @Composable
+@ReadOnlyComposable
 private fun LeftOut.Item.text(): String {
     val day = date?.let {
         with(LocalTimeFormatter.current) {

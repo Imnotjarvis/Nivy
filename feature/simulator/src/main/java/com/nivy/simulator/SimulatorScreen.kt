@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.Gray
@@ -39,9 +38,8 @@ import com.nivy.simulator.plan.PlanSheetModal
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.GroupTitle
-import com.nivy.wallet.ui.theme.components.BackButtonType
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
-import com.nivy.wallet.ui.theme.components.NivyToolbar
+import com.nivy.wallet.ui.theme.components.PageHeader
 import kotlin.math.sign
 
 @Composable
@@ -54,9 +52,9 @@ fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
 }
 
 /**
- * The close button, the simulation shown in a pill that opens the others, the title and the range
- * to look ahead over; then the money pressure, a usual month, the simulation's items, the months
- * one by one, the savings, how much an expense can cost, and each financing's numbers.
+ * The title, the simulation shown, by its name in a bar that opens the others, and the range to look
+ * ahead over; then the money pressure, a usual month, the simulation's items, the months one by one,
+ * the savings, how much an expense can cost, and each financing's numbers.
  * Another range picked, what's under its selector changes once that range's months are worked out.
  * Its dialogs open over it.
  */
@@ -89,27 +87,20 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
             .verticalScroll(scrollState)
             .systemBarsPadding(),
     ) {
-        NivyToolbar(backButtonType = BackButtonType.CLOSE, onBack = { nav.back() }) {
-            Spacer(Modifier.weight(1f))
-            state.simulation?.let { simulation ->
-                NivyOutlinedButton(
-                    modifier = Modifier.testTag("simulator_simulation"),
-                    text = simulation.name.value,
-                    iconStart = R.drawable.ic_vue_edu_calculator,
-                    solidBackground = true,
-                ) { onEvent(SimulatorEvent.Choose) }
-                Spacer(Modifier.width(24.dp))
-            }
-        }
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.simulator),
-            style = MaterialTheme.typography.headlineSmall.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.ExtraBold,
-            ),
-        )
+        PageHeader(title = stringResource(R.string.simulator), onBack = { nav.back() })
         Spacer(Modifier.height(16.dp))
+        state.simulation?.let { simulation ->
+            NivyOutlinedButton(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag("simulator_simulation"),
+                text = simulation.name.value,
+                iconStart = R.drawable.ic_vue_edu_calculator,
+                minHeight = 48.dp,
+            ) { onEvent(SimulatorEvent.Choose) }
+            Spacer(Modifier.height(12.dp))
+        }
         RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
         SimulatorContent(state = range.shown, modifier = range.modifier, onEvent = onEvent)
         Spacer(Modifier.height(48.dp))

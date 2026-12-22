@@ -9,8 +9,8 @@ How the code is laid out, and the rules the checks enforce or that keep numbers 
 A module only depends on those to its right, and features don't depend on each other, with two
 exceptions:
 - `feature:main` shows `feature:home` and `feature:accounts` as its two tabs.
-- `feature:import-data` uses `feature:onboarding`, its view model and toolbar: an import made
-  during onboarding finishes it, or is skipped.
+- `feature:import-data` uses `feature:onboarding`'s view model: an import made during onboarding
+  finishes it, or is skipped.
 
 The rules are in the root `build.gradle.kts`, checked by `./gradlew :assertModuleGraph`, and
 allow only these two links.
@@ -226,9 +226,10 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a
   setting's dialog with what's chosen (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks
   Add or Save); Pay, Get and Transfer say what happens to the money. A list of settings applies a
-  tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was. Where
-  it sits at the foot with a back or × button, on a sheet, a page's back bar (`BackBottomBar`) or
-  the transaction editor's bar, the two stand apart, with no line drawn through them.
+  tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was. A
+  page's sits alone at its foot, at the end, over the page as it fades out (`MainActionBar`). Where
+  it sits at the foot with a back or × button, on a sheet or the transaction editor's bar, the two
+  stand apart, with no line drawn through them.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. Its × and its main
   action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves things
@@ -241,9 +242,9 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   that changes it and the × that takes it away.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. A small label over an amount is in regular weight and the
-  secondary grey, so the amount leads.
+  secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
-  16 dp from the screen's sides under the page's top row: ‹ and › step a month, and the label, the
+  16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
   Away from this month, a × after the label goes back to it, as on Home's month chip, so nothing
   under the bar moves; TalkBack reads it as "This month". The arrows and the × always keep their
@@ -308,7 +309,7 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   falls, in orange ("Every month from Dec 1", "Planned for Dec 12"), and, for one that ends, a grey
   one ("Ends Nov 30, 2027"); then its chips. A plan whose account is gone says "Deleted account" on
   its chip, and its row opens nothing.
-- **Loans:** the list has Categories' bottom bar: back, and "+ Add loan". Under its title, "You
+- **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans
   are rows of one panel: the icon on a tint of the loan's color, the name over "Borrowed" or "Lent"
@@ -333,8 +334,8 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   (`rateText`). A tap opens it on the amount keypad, where one set by hand can go "Back to the
   market rate", an outlined chip that says what comes instead, not a bin. Add rate asks for the
   currency first, of all those Nivy knows but the base, then opens the same keypad.
-- **Imports:** every page of an import is an `ImportPage`: back and, in onboarding, Skip in a bar
-  that stays, then the title, panels, and the main action at the foot, as wide as the panels. What
+- **Imports:** every page of an import is an `ImportPage`: a header that stays, in onboarding with
+  Skip at its end, panels, and the main action at the foot, as wide as the panels. What
   to import from is a row each of one panel, and so are the steps to a file, each with its number. A
   CSV file's page has the file's first rows, then a row a field, in a panel each for the columns
   Nivy needs, those a file can have, and transfers': the field over what its column reads as, in
@@ -425,12 +426,24 @@ settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them
   bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
   (`LegendMark`), and a legend lists only what its chart draws. In minimal colors, category and
   account greys keep 3:1 against the panel (`asMark`).
+- **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
+  next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
+  from another has the arrow that leaves it at the row's start, where Home has its menu button, and
+  its title 8 dp after it; a tab has its title there. At the end are the page's own round buttons,
+  48 dp each and 8 dp apart, whose names TalkBack reads. What's under the row starts 16 dp below it,
+  or 8 dp for a grey line that goes with the title. A title is never cut or made smaller: too long
+  for its room, it goes on onto a second line, and where one of its words has no room beside the
+  buttons, it goes under them. The header scrolls away with its page; where it stays, as in Reports
+  and Expenses, it's solid, and once Expenses' total has scrolled away, the total takes the title's
+  place ("Expenses 1,480.00 EUR"). An account's, a category's or a loan's page has its arrow in the
+  same place, on its color, and its name under it. The arrow leaves a page; a × closes what lies
+  over one, an editor or a sheet. The page that only searches has the arrow in its field.
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the
   page's text color.
 - **Home's header:** the menu button, three lines, at the start and the month at the end, each 24 dp
-  from the screen's edge, on the row the tabs' headers have their buttons on. Both scroll away
+  from the screen's edge, on the row every page's header is on. Both scroll away
   with the list and return at the top. The button opens quick access in the add
   menu's panel (`MenuPanel`), grown down out of the button's corner: its start the button's, its
   top 8 dp under it, as wide as its widest row but stopping 24 dp from the end edge, and 16 dp above

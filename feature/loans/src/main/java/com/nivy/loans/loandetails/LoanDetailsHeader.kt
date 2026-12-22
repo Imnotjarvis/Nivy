@@ -80,8 +80,6 @@ internal fun Header(
     Column(
         modifier = Modifier.background(itemColor)
     ) {
-        Spacer(Modifier.height(20.dp))
-
         ItemStatisticToolbar(
             contrastColor = contrastColor,
             onEdit = onEditLoan,

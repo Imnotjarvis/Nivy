@@ -3,7 +3,6 @@ package com.nivy.balance
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,7 +42,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
-import com.nivy.wallet.ui.theme.components.CloseButton
+import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
@@ -70,6 +68,7 @@ internal fun BoxWithConstraintsScope.UI(
     onEvent: (BalanceEvent) -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
 ) {
+    val nav = navigation()
     var choosePeriodModal: ChoosePeriodModalData? by remember { mutableStateOf(null) }
 
     // What the screen shows of a month is the last state whose month was whole: while another month's
@@ -91,9 +90,7 @@ internal fun BoxWithConstraintsScope.UI(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Spacer(Modifier.height(16.dp))
-
-        TopBar()
+        PageHeader(title = stringResource(R.string.net_worth), onBack = { nav.back() })
 
         Spacer(Modifier.height(16.dp))
 
@@ -132,20 +129,6 @@ internal fun BoxWithConstraintsScope.UI(
         }
     ) {
         onEvent(BalanceEvent.OnSetPeriod(it))
-    }
-}
-
-// Close, alone at the start, 24 dp from the edge: the month's bar is under it.
-@Composable
-private fun TopBar() {
-    val nav = navigation()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        CloseButton { nav.back() }
     }
 }
 

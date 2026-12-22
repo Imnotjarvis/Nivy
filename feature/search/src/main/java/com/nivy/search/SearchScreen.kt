@@ -30,6 +30,7 @@ import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.component.transaction.transactions
+import com.nivy.wallet.ui.theme.components.PageHeaderTop
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.navigation.NivyMaterial3Preview
 import com.nivy.navigation.screenScopedViewModel
@@ -67,7 +68,7 @@ internal fun SearchUi(
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(PageHeaderTop))
 
         val listState = rememberLazyListState()
 

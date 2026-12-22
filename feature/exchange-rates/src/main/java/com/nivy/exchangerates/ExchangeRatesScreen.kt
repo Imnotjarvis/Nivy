@@ -41,6 +41,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.SearchInput
 import com.nivy.wallet.ui.theme.components.EmptyState
+import com.nivy.wallet.ui.theme.components.PageHeader
 import kotlinx.collections.immutable.persistentListOf
 
 @Composable
@@ -72,9 +73,11 @@ internal fun BoxWithConstraintsScope.UI(
             .fillMaxSize()
             .statusBarsPadding()
     ) {
-        Spacer(Modifier.height(32.dp))
+        PageHeader(title = stringResource(R.string.exchange_rates), onBack = { nav.back() })
 
-        Title(state.baseCurrency)
+        Spacer(Modifier.height(8.dp))
+
+        WhatOneBuys(state.baseCurrency)
 
         Spacer(Modifier.height(16.dp))
 
@@ -83,10 +86,7 @@ internal fun BoxWithConstraintsScope.UI(
         RatesList(state = state, onOpen = { rateSheet = state.sheetOf(it) })
     }
 
-    ExchangeRatesBottomBar(
-        onClose = { nav.back() },
-        onAddRate = { addRateVisible = true }
-    )
+    ExchangeRatesBottomBar(onAddRate = { addRateVisible = true })
 
     AddRateSheet(
         visible = addRateVisible,
@@ -104,18 +104,7 @@ internal fun BoxWithConstraintsScope.UI(
 }
 
 @Composable
-private fun Title(baseCurrency: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResource(R.string.exchange_rates),
-        style = MaterialTheme.typography.headlineSmall.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
-    )
-
-    Spacer(Modifier.height(4.dp))
-
+private fun WhatOneBuys(baseCurrency: String) {
     Text(
         modifier = Modifier.padding(horizontal = 24.dp),
         // Empty until the base currency is read, its line there already: nothing moves once it is.

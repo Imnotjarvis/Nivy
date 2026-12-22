@@ -82,12 +82,12 @@ internal fun BoxWithConstraintsScope.UI(
     onEvent: (PieChartStatisticEvent) -> Unit = {}
 ) {
     val nav = navigation()
-    // The month's bar comes first under the header, where the month can change; the title's item
-    // after it. Recomposes when this flips, not on every scrolled item: once the title's item reaches
-    // the header, the total folds into it.
+    // The month's bar comes first under the header, where the month can change; the total's item
+    // after it. Recomposes when this flips, not on every scrolled item: once the total's item reaches
+    // the header, the total takes the title's place in it.
     val showsBar = !state.showCloseButtonOnly
-    val titleIndex = if (showsBar) 2 else 1
-    val expanded by remember(titleIndex) { derivedStateOf { lazyState.firstVisibleItemIndex < titleIndex } }
+    val totalIndex = if (showsBar) 2 else 1
+    val expanded by remember(totalIndex) { derivedStateOf { lazyState.firstVisibleItemIndex < totalIndex } }
     val percentExpanded by animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
         animationSpec = com.nivy.wallet.utils.springBounce(),
@@ -121,7 +121,12 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         stickyHeader {
             Header(
-                percentExpanded = percentExpanded,
+                title = when {
+                    budgetPage != null -> budgetPage.budget.name.value
+                    state.transactionType == TransactionType.EXPENSE -> stringResource(R.string.expenses)
+                    else -> stringResource(R.string.income)
+                },
+                folded = !expanded,
                 label = when {
                     budgetPage != null -> stringResource(R.string.month_spent)
                     state.transactionType == TransactionType.EXPENSE -> stringResource(R.string.expenses)
@@ -129,9 +134,7 @@ internal fun BoxWithConstraintsScope.UI(
                 },
                 currency = state.baseCurrency,
                 amount = month.shown.totalAmount,
-                onClose = {
-                    nav.back()
-                },
+                onBack = { nav.back() },
             )
         }
 
@@ -150,24 +153,10 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            Spacer(Modifier.height(if (showsBar) 24.dp else 20.dp))
-
-            Text(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .testTag("piechart_title"),
-                text = when {
-                    budgetPage != null -> budgetPage.budget.name.value
-                    state.transactionType == TransactionType.EXPENSE -> stringResource(R.string.expenses)
-                    else -> stringResource(R.string.income)
-                },
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
+            if (showsBar) Spacer(Modifier.height(24.dp))
 
             if (budgetPage != null) {
+                // The budget's name is the page's title; this is what the page is of it.
                 Text(
                     modifier = Modifier.padding(horizontal = 24.dp),
                     text = budgetPage.month,
@@ -186,6 +175,19 @@ internal fun BoxWithConstraintsScope.UI(
                         .alpha(percentExpanded),
                 )
             } else {
+                Text(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .alpha(percentExpanded),
+                    text = when (state.transactionType) {
+                        TransactionType.EXPENSE -> stringResource(R.string.month_spent)
+                        else -> stringResource(R.string.piechart_received)
+                    },
+                    style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Normal)
+                )
+
+                Spacer(Modifier.height(4.dp))
+
                 BalanceRow(
                     modifier = month.modifier
                         .padding(horizontal = 24.dp)
