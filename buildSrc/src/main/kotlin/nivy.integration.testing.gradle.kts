@@ -30,13 +30,18 @@ dependencies {
 }
 
 // CI's test job runs this after its tests, with resolveDetektTools and for the same reason: the
-// Gradle caches it saves then hold the libraries of this module's instrumented tests. The lint job
-// reads these tests and the build job builds them for the emulator; both downloaded the libraries
-// from Maven Central every run, and lint failed when it answered "429 Too Many Requests". Only
-// downloaded libraries: this build's own modules on these classpaths would have to be built first.
+// Gradle caches it saves then hold the libraries of this module's instrumented tests, and those of
+// the Android plugin's runner that starts them. The lint job reads these tests, the build job
+// builds them and the device job runs them; each downloaded its libraries from Maven Central every
+// run, and lint and device failed when it answered "429 Too Many Requests". Only downloaded
+// libraries: this build's own modules on these classpaths would have to be built first.
 tasks.register("resolveInstrumentedTestLibraries") {
     val libraries = files(
-        listOf("debugAndroidTestCompileClasspath", "debugAndroidTestRuntimeClasspath").map { name ->
+        listOf(
+            "debugAndroidTestCompileClasspath",
+            "debugAndroidTestRuntimeClasspath",
+            "unified-test-platform-gradle-work-action",
+        ).map { name ->
             // The Android plugin creates a variant's configurations after this script runs.
             provider {
                 configurations.getByName(name).incoming
