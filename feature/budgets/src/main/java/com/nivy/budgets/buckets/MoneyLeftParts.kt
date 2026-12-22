@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -87,6 +88,7 @@ internal fun LeftChart(byDay: LeftByDay, held: Int? = null, onHold: ((Int?) -> U
     val pace = Gray
     val ring = MaterialTheme.colorScheme.surfaceVariant
     val hold by rememberUpdatedState(onHold)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,7 +99,7 @@ internal fun LeftChart(byDay: LeftByDay, held: Int? = null, onHold: ((Int?) -> U
                 if (onHold == null) {
                     Modifier
                 } else {
-                    Modifier.holdPoints(byDay.days + 1, 1..byDay.elapsed) { hold?.invoke(it) }
+                    Modifier.holdPoints(byDay.days + 1, 1..byDay.elapsed, haptics) { hold?.invoke(it) }
                 }
             )
     ) {

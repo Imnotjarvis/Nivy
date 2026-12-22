@@ -341,7 +341,7 @@ class BudgetViewModel @Inject constructor(
     }
 
     // Set as a share, what's set aside is that part of the salary.
-    private fun saveBuckets(event: BudgetScreenEvent.OnSaveBuckets) = change {
+    private fun saveBuckets(event: BudgetScreenEvent.OnSaveBuckets) = save {
         val setAside = event.share?.let { it * event.salary } ?: event.setAside
         appPreferences.setBuckets(
             salary = event.salary,
@@ -357,7 +357,7 @@ class BudgetViewModel @Inject constructor(
         amount: PositiveDouble,
         categories: List<CategoryId>,
         accounts: List<AccountId>,
-    ) = change {
+    ) = save {
         budgetRepository.save(
             Budget(
                 id = BudgetId(UUID.randomUUID()),
@@ -370,7 +370,7 @@ class BudgetViewModel @Inject constructor(
         )
     }
 
-    private fun editBudget(budget: Budget) = change { budgetRepository.save(budget) }
+    private fun editBudget(budget: Budget) = save { budgetRepository.save(budget) }
 
     private fun deleteBudget(budget: Budget) = change { budgetRepository.deleteById(budget.id) }
 
@@ -382,7 +382,14 @@ class BudgetViewModel @Inject constructor(
         )
     }
 
-    // A change the person made, then the budgets as they are now; a failure is shown instead.
+    // What a dialog's button saves, then the budgets as they are now; a failure is shown instead.
+    private fun save(write: suspend () -> Unit) {
+        viewModelScope.launch {
+            if (userWrites.save(R.string.msg_change_not_saved, write = write)) start()
+        }
+    }
+
+    // As [save], for what's deleted or reordered.
     private fun change(write: suspend () -> Unit) {
         viewModelScope.launch {
             if (userWrites.run(R.string.msg_change_not_saved, write)) start()

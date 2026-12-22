@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -40,12 +41,13 @@ internal fun StackedArea(
     val ring = MaterialTheme.colorScheme.surfaceVariant
     val count = (owned.firstOrNull() ?: owed.firstOrNull())?.size ?: 0
     val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (owed.isEmpty()) AreaHeight else OwedAreaHeight)
             .testTag("trends_accounts_chart")
-            .selects(count, select)
+            .selects(count, select, haptics)
     ) {
         if (count < 2) return@Canvas
         val width = size.width / count

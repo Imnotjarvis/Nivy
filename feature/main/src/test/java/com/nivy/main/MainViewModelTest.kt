@@ -1,5 +1,8 @@
 package com.nivy.main
 
+import android.database.sqlite.SQLiteFullException
+import com.nivy.base.SaveHaptics
+import io.mockk.Called
 import kotlinx.collections.immutable.persistentListOf
 import com.nivy.domain.usecase.planned.AutomaticPaymentsUseCase
 import com.nivy.domain.usecase.planned.AutoPaid
@@ -44,6 +47,7 @@ class MainViewModelTest {
     private val quickAddUseCase = mockk<QuickAddUseCase>(relaxUnitFun = true)
     private val automaticPaymentsUseCase = mockk<AutomaticPaymentsUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val viewModel = MainViewModel(
         mainScreenState = mockk(relaxed = true),
@@ -54,7 +58,8 @@ class MainViewModelTest {
         quickAddRepository = mockk(relaxed = true),
         quickAddUseCase = quickAddUseCase,
         automaticPaymentsUseCase = automaticPaymentsUseCase,
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+        saveHaptics = saveHaptics,
         nav = nav,
     )
 
@@ -103,6 +108,7 @@ class MainViewModelTest {
 
             // then
             viewModel.autoAdded shouldBe persistentListOf(salary)
+            verify { saveHaptics wasNot Called }
 
             // when
             viewModel.undo()
@@ -158,8 +164,9 @@ class MainViewModelTest {
         viewModel.quickAdd(Metro)
         runCurrent()
 
-        // then
+        // then: nothing is saved yet, so nothing clicks
         viewModel.added shouldBe null
+        verify { saveHaptics wasNot Called }
         verify {
             nav.navigateTo(
                 EditTransactionScreen(
@@ -172,6 +179,36 @@ class MainViewModelTest {
                 )
             )
         }
+    }
+
+    @Test
+    fun `the phone clicks once a quick add is added, not when it's taken back`() = runTest(dispatcher) {
+        // given
+        coEvery { quickAddUseCase.add(Metro, null) } returns MetroAdded
+
+        // when
+        viewModel.quickAdd(Metro)
+        runCurrent()
+        viewModel.undo()
+        runCurrent()
+
+        // then
+        verify(exactly = 1) { saveHaptics.ended(any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a quick add the database refuses gives the two clicks`() = runTest(dispatcher) {
+        // given
+        coEvery { quickAddUseCase.add(Metro, null) } throws SQLiteFullException("database or disk is full")
+
+        // when
+        viewModel.quickAdd(Metro)
+        runCurrent()
+
+        // then
+        verify(exactly = 1) { saveHaptics.ended(any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
     @Test

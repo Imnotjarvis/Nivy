@@ -237,7 +237,7 @@ class LoanViewModel @Inject constructor(
                     orderNum = loanRepository.findMaxOrderNum() + 1,
                 )
             }.getOrNull() ?: return@launch
-            val saved = userWrites.run(R.string.msg_change_not_saved) {
+            val saved = userWrites.save(R.string.msg_change_not_saved) {
                 // A new loan has no records to convert.
                 loanTransactionsUseCase.saveLoan(
                     loan,

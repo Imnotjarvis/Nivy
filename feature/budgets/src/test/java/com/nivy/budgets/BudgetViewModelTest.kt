@@ -1,6 +1,7 @@
 package com.nivy.budgets
 
 import arrow.core.Some
+import com.nivy.base.SaveHaptics
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -53,9 +54,11 @@ import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CompletableDeferred
@@ -87,6 +90,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     private var budgets = listOf<Budget>()
     private var transactions = listOf<Transaction>()
 
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private lateinit var viewModel: BudgetViewModel
 
     @Before
@@ -135,7 +139,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             },
             timeProvider = FixedTime,
             timeConverter = TestTimeConverter(),
-            userWrites = UserWrites(mockk(relaxed = true)),
+            userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
             monthSplitUseCase = monthSplitUseCase,
             budgetRangeUseCase = budgetRangeUseCase,
             carriedOverUseCase = carriedOverUseCase,
@@ -276,6 +280,33 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         openBudgets(BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = June))
 
         coVerify { appPreferences.setBuckets(salary = 2000.0, setAside = 400.0, share = null, carrySince = June) }
+    }
+
+    @Test
+    fun `the phone clicks for a budget added or edited, and for the buckets saved`() {
+        openBudgets(
+            BudgetScreenEvent.OnCreateBudget(
+                name = NotBlankTrimmedString.unsafe("Food"),
+                amount = PositiveDouble.unsafe(300.0),
+                categories = emptyList(),
+                accounts = emptyList(),
+            ),
+            BudgetScreenEvent.OnEditBudget(budget("Food")),
+            BudgetScreenEvent.OnSaveBuckets(salary = 2000.0, setAside = 400.0, share = null),
+        )
+
+        verify(exactly = 3) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `a budget deleted, or the budgets put in another order, is silent`() {
+        openBudgets(
+            BudgetScreenEvent.OnDeleteBudget(budget("Food")),
+            BudgetScreenEvent.OnReorder(emptyList()),
+        )
+
+        coVerify(exactly = 1) { budgetRepository.deleteById(any()) }
+        verify { saveHaptics wasNot Called }
     }
 
     @Test

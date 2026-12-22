@@ -11,10 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
+import com.nivy.design.system.haptics.stopPassed
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.domain.usecase.insights.setAsideAt
 import com.nivy.insights.answer.savedAmount
@@ -35,20 +37,24 @@ import kotlin.math.roundToInt
 /**
  * The salary [split] with the share the question asked about, [rate], set aside, and a slider over
  * other shares, starting at the one asked: the second bar, the rows and the sentence under them
- * follow it, all in Nivy's words, amounts in [currency]. Moving it changes only what the panel
- * shows: it never asks the model, and nothing is written or saved. The stop it's on is kept while
- * the page is, through a rotation too, for this split and share.
+ * follow it, all in Nivy's words, amounts in [currency], and the phone ticks at each stop. Moving it
+ * changes only what the panel shows: it never asks the model, and nothing is written or saved. The
+ * stop it's on is kept while the page is, through a rotation too, for this split and share.
  */
 @Composable
 internal fun SplitSliderPanel(split: SavedSplit, rate: Double, currency: String) {
     val stops = remember(split, rate) { shareStops(asked = rate, today = split.now.todayShare) }
     var stop by rememberSaveable(split, rate) { mutableIntStateOf(stops.nearest(rate)) }
+    val haptics = LocalHapticFeedback.current
     SplitSliderPanel(
         split = split,
         stops = stops,
         stop = stop.coerceIn(stops.indices),
         currency = currency,
-        onStop = { stop = it },
+        onStop = {
+            if (it != stop) haptics.stopPassed()
+            stop = it
+        },
     )
 }
 

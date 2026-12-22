@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import arrow.core.Some
 import arrow.core.left
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
@@ -50,6 +51,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewCategory
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -100,6 +102,7 @@ class ReportViewModelTest {
 
     private val exportCsvUseCase = mockk<ExportCsvUseCase>()
     private val toaster = mockk<Toaster>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val tagRepository = mockk<TagRepository> {
         coEvery { findAll() } returns emptyList()
@@ -139,7 +142,7 @@ class ReportViewModelTest {
         resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Unspecified" },
         dispatchers = dispatchers,
         toaster = toaster,
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, saveHaptics),
     )
 
     /** The report's own "Unspecified" category, for transactions without one. */
@@ -216,6 +219,17 @@ class ReportViewModelTest {
 
         coVerify { toaster.show(R.string.msg_export_failed, any()) }
         verify(exactly = 0) { screen.shareCSVFile(any()) }
+    }
+
+    @Test
+    fun `the phone clicks for a payment paid, not for one skipped`() {
+        report(ReportScreenEvent.SkipTransaction(overdue)) {}
+
+        verify { saveHaptics wasNot Called }
+
+        report(ReportScreenEvent.OnPayOrGet(overdue)) {}
+
+        verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
     /** The activity, which Reports is given as a Context and uses as the RootScreen. */

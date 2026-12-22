@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.SaveHaptics
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.QuickAdd
 import com.nivy.data.model.TransactionId
@@ -49,6 +50,7 @@ class MainViewModel @Inject constructor(
     private val quickAddUseCase: QuickAddUseCase,
     private val automaticPaymentsUseCase: AutomaticPaymentsUseCase,
     private val userWrites: UserWrites,
+    private val saveHaptics: SaveHaptics,
     private val nav: Navigation,
 ) : ViewModel() {
 
@@ -167,10 +169,13 @@ class MainViewModel @Inject constructor(
             }
             val done = saved
             when {
-                !wrote -> Unit
+                !wrote -> saveHaptics.ended(saved = false)
                 // A transfer between currencies without a rate: the editor asks for one.
                 done == null -> edit(quickAdd, amount)
-                else -> showUndo(done)
+                else -> {
+                    saveHaptics.ended(saved = true)
+                    showUndo(done)
+                }
             }
         }
     }

@@ -530,7 +530,7 @@ class ReportViewModel @Inject constructor(
     }
 
     private suspend fun payOrGet(transaction: Transaction) {
-        if (userWrites.run(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) reloadReport()
+        if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) reloadReport()
     }
 
     private fun setFilterOverlayVisibleValue(visible: Boolean) {

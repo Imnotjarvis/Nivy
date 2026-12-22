@@ -1,12 +1,15 @@
 package com.nivy.transactions
 
 import arrow.core.Some
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.AccountValue
+import com.nivy.data.model.AccountValueId
 import com.nivy.data.model.Budget
 import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
@@ -20,6 +23,7 @@ import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
+import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
@@ -46,6 +50,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -119,6 +124,7 @@ class TransactionsViewModelTest {
         coEvery { periodChartExpanded() } answers { chartExpanded }
     }
     private val nav = mockk<Navigation>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private val accountLogic = mockk<AccountTransactionsLogic> {
         coEvery { calculateUpcomingIncome(any(), any()) } returns 0.0
         coEvery { calculateUpcomingExpenses(any(), any()) } returns 0.0
@@ -166,7 +172,7 @@ class TransactionsViewModelTest {
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         features = mockk(relaxed = true),
-        userWrites = UserWrites(mockk(relaxed = true)),
+        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
         dispatchers = TestDispatchersProvider,
         nav = nav,
     )
@@ -513,6 +519,35 @@ class TransactionsViewModelTest {
     }
 
     @Test
+    fun `the phone clicks for a due transaction paid and for a value saved`() {
+        // given
+        viewModel.start(bankPage)
+
+        // when
+        viewModel.onEvent(TransactionsEvent.PayOrGet(bankPage, expense(bank, settled = false)))
+        viewModel.onEvent(TransactionsEvent.SaveValue(bankPage, worth(bank)))
+
+        // then
+        verify(exactly = 2) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `skipping a due transaction, and deleting a value or the account, is silent`() {
+        // given
+        val due = expense(bank, settled = false)
+        viewModel.start(bankPage)
+
+        // when
+        viewModel.onEvent(TransactionsEvent.SkipTransaction(bankPage, due))
+        viewModel.onEvent(TransactionsEvent.DeleteValue(bankPage, worth(bank)))
+        viewModel.onEvent(TransactionsEvent.Delete(bankPage))
+
+        // then
+        coVerify(exactly = 1) { dueTransactionsUseCase.skip(listOf(due)) }
+        verify { saveHaptics wasNot Called }
+    }
+
+    @Test
     fun `a category's page loads its own figures, or those Reports passed`() {
         // given
         val food = Category(
@@ -785,6 +820,14 @@ class TransactionsViewModelTest {
         metadata = Metadata,
         value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
         account = account.id,
+    )
+
+    private fun worth(account: Account) = AccountValue(
+        id = AccountValueId(UUID.randomUUID()),
+        account = account.id,
+        time = FixedTime.utcNow(),
+        value = NonNegativeDouble.unsafe(1_200.0),
+        cash = null,
     )
 
     private companion object {

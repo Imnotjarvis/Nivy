@@ -1,5 +1,6 @@
 package com.nivy.loans.loandetails
 
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AccountType
@@ -36,11 +37,13 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
 import com.nivy.wallet.domain.logic.model.EditLoanRecordData
 import io.kotest.matchers.shouldBe
+import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDateTime
@@ -92,6 +95,7 @@ class LoanDetailsViewModelTest {
     }
     private val nav = mockk<Navigation>(relaxed = true)
     private val toaster = mockk<Toaster>(relaxed = true)
+    private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val viewModel = LoanDetailsViewModel(
         loanRepository = loanRepository,
@@ -105,8 +109,7 @@ class LoanDetailsViewModelTest {
         timeProvider = FixedTime,
         dateTimePicker = mockk(relaxed = true),
         dispatchers = TestDispatchersProvider,
-        toaster = toaster,
-        userWrites = UserWrites(toaster),
+        userWrites = UserWrites(toaster, saveHaptics),
     ).also { it.screen = LoanDetailsScreen(loanId = loan.id.value) }
 
     @Test
@@ -165,6 +168,7 @@ class LoanDetailsViewModelTest {
         // then
         coVerify(exactly = 0) { loanTransactionsUseCase.saveRecord(any(), any(), any()) }
         coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
     }
 
     @Test
@@ -182,6 +186,7 @@ class LoanDetailsViewModelTest {
             waitModalVisible shouldBe false
         }
         coVerify(exactly = 1) { toaster.show(R.string.msg_no_loan_exchange_rate, any()) }
+        verify(exactly = 1) { saveHaptics.ended(saved = false) }
         // Loaded once, when the page opened.
         coVerify(exactly = 1) { loanRepository.findRecordsByLoanId(loan.id) }
     }
@@ -271,6 +276,42 @@ class LoanDetailsViewModelTest {
             loanTransactionsUseCase.deleteLoan(loan.id)
             nav.back()
         }
+    }
+
+    @Test
+    fun `the phone clicks for a record added, one edited and the loan edited`() {
+        // given
+        val newPayment = CreateLoanRecordData(
+            note = null,
+            amount = 100.0,
+            dateTime = Instant.parse("2026-11-10T10:00:00Z"),
+            loanRecordType = LoanRecordType.DECREASE,
+        )
+        val edited = EditLoanRecordData(newLoanRecord = payment, originalLoanRecord = payment)
+
+        // when
+        viewModel.runTest(
+            events = listOf(
+                LoanRecordModalEvent.OnCreateLoanRecord(newPayment),
+                LoanRecordModalEvent.OnEditLoanRecord(edited),
+                LoanModalEvent.OnEditLoanModal(loan, false),
+            )
+        ) {}
+
+        // then
+        verify(exactly = 3) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `deleting a record, then the loan, is silent`() {
+        // when
+        viewModel.runTest(
+            events = listOf(LoanRecordModalEvent.OnDeleteLoanRecord(payment), DeleteLoanModalEvent.OnDeleteLoan)
+        ) {}
+
+        // then
+        coVerify(exactly = 1) { loanTransactionsUseCase.deleteLoan(loan.id) }
+        verify { saveHaptics wasNot Called }
     }
 
     private fun record(

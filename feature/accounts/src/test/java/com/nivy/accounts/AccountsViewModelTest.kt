@@ -1,6 +1,7 @@
 package com.nivy.accounts
 
 import com.nivy.accounts.usecase.AccountDataUseCase
+import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -69,7 +70,7 @@ class AccountsViewModelTest {
             timeProvider = FixedTime,
             timeConverter = TestTimeConverter(),
             dispatchers = TestDispatchersProvider,
-            userWrites = UserWrites(mockk(relaxed = true)),
+            userWrites = UserWrites(mockk(relaxed = true), SaveHaptics()),
         )
     }
 

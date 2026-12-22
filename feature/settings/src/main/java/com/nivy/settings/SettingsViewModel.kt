@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
@@ -68,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     private val toaster: Toaster,
     private val dateFormatState: DateFormatState,
     private val userWrites: UserWrites,
+    private val saveHaptics: SaveHaptics,
     private val features: Features,
     private val insightsSettings: InsightsSettings,
     @ApplicationContext
@@ -228,7 +230,10 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SaveInsightsKey -> saveInsightsKey(event.key)
             // Gone, Insights leaves quick access, which reads whether a key is kept.
             SettingsEvent.RemoveInsightsKey -> viewModelScope.launch { insightsSettings.removeKey() }
-            is SettingsEvent.SetInsightsModel -> viewModelScope.launch { insightsSettings.setModel(event.id) }
+            is SettingsEvent.SetInsightsModel -> viewModelScope.launch {
+                insightsSettings.setModel(event.id)
+                saveHaptics.ended(saved = true)
+            }
 
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
         }
@@ -238,7 +243,9 @@ class SettingsViewModel @Inject constructor(
     private fun saveInsightsKey(key: String) {
         if (key.isBlank()) return
         viewModelScope.launch {
-            if (!insightsSettings.saveKey(key)) toaster.show(R.string.insights_key_not_kept)
+            val kept = insightsSettings.saveKey(key)
+            saveHaptics.ended(saved = kept)
+            if (!kept) toaster.show(R.string.insights_key_not_kept)
         }
     }
 
@@ -248,18 +255,18 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             val switched = ioThread {
-                // Before the switch: the stored rates are relative to the old base currency.
-                val converted = userWrites.run(R.string.msg_change_not_saved) {
+                val saved = userWrites.save(R.string.msg_change_not_saved) {
+                    // Before the switch: the stored rates are relative to the old base currency.
                     AssetCode.from(newCurrency).onRight { convertBudgets(to = it) }
-                }
-                if (converted) {
                     appPreferences.setBaseCurrency(newCurrency)
+                }
+                if (saved) {
                     AssetCode.from(newCurrency).onRight {
                         syncExchangeRatesUseCase.sync(it)
                             .onLeft { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
                     }
                 }
-                converted
+                saved
             }
             // The base currency stays as it was, and the screen shows it again.
             if (!switched) currencyCode.value = previous

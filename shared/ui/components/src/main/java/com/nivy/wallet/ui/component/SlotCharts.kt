@@ -15,7 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -24,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.haptics.pointPassed
 import kotlin.math.abs
 
 // Charts of equal slots, a month's each on Trends, a bucket's in Insights' answers: income beside
@@ -32,20 +35,30 @@ import kotlin.math.abs
 
 /**
  * The slot under a tap, or a drag across, a chart of [count] equal slots goes to [onSelect], those after
- * the [last] that can be chosen as that one. The latest callback is read each time, as gestures started
+ * the [last] that can be chosen as that one. The phone ticks through [haptics] at each slot a drag moves
+ * to, not at a tap or where a drag starts. The latest callback is read each time, as gestures started
  * anew for each would end a drag; a chart without one takes no gestures.
  */
-fun Modifier.selects(count: Int, onSelect: State<((Int) -> Unit)?>, last: Int = count - 1): Modifier {
+fun Modifier.selects(
+    count: Int,
+    onSelect: State<((Int) -> Unit)?>,
+    haptics: HapticFeedback,
+    last: Int = count - 1,
+): Modifier {
     if (onSelect.value == null || count == 0) return this
-    fun select(x: Float, width: Int) {
-        val slot = (x / width * count).toInt().coerceIn(0, count - 1)
-        onSelect.value?.invoke(slot.coerceAtMost(last))
+    fun select(x: Float, width: Int): Int {
+        val slot = (x / width * count).toInt().coerceIn(0, count - 1).coerceAtMost(last)
+        onSelect.value?.invoke(slot)
+        return slot
     }
     return this
         .pointerInput(count, last) { detectTapGestures { select(it.x, size.width) } }
-        .pointerInput(count, last) {
-            detectHorizontalDragGestures(onDragStart = { select(it.x, size.width) }) { change, _ ->
-                select(change.position.x, size.width)
+        .pointerInput(count, last, haptics) {
+            var slot = 0
+            detectHorizontalDragGestures(onDragStart = { slot = select(it.x, size.width) }) { change, _ ->
+                val moved = select(change.position.x, size.width)
+                if (moved != slot) haptics.pointPassed()
+                slot = moved
             }
         }
 }
@@ -79,12 +92,13 @@ fun PairedBars(
     val expenseColor = MaterialTheme.colorScheme.onSurface
     val highlight = MaterialTheme.colorScheme.surface
     val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(BarsHeight)
             .testTag("income_expense_chart")
-            .selects(income.size, select)
+            .selects(income.size, select, haptics)
     ) {
         if (income.isEmpty()) return@Canvas
         val width = size.width / income.size
@@ -124,12 +138,13 @@ fun SavedBars(
     val down = expenseRed(panel)
     val highlight = MaterialTheme.colorScheme.surface
     val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(BarsHeight)
             .testTag("saved_chart")
-            .selects(saved.size, select)
+            .selects(saved.size, select, haptics)
     ) {
         if (saved.isEmpty()) return@Canvas
         val width = size.width / saved.size
@@ -183,12 +198,13 @@ fun RateLine(
     )
     val chosen = selected?.let(rates::getOrNull)?.let { measurer.measure(written(it), label) }
     val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(RateHeight)
             .testTag("rate_chart")
-            .selects(rates.size, select)
+            .selects(rates.size, select, haptics)
     ) {
         val known = rates.filterNotNull()
         if (known.isEmpty()) return@Canvas
@@ -264,12 +280,13 @@ fun StackedBars(
     val highlight = MaterialTheme.colorScheme.surface
     val count = series.firstOrNull()?.size ?: 0
     val select = rememberUpdatedState(onSelect)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
             .testTag(tag)
-            .selects(count, select)
+            .selects(count, select, haptics)
     ) {
         if (count == 0) return@Canvas
         val width = size.width / count

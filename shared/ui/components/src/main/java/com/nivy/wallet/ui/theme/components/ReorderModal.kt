@@ -25,8 +25,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,12 +36,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
+import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_IDLE
 import androidx.recyclerview.widget.ItemTouchHelper.DOWN
 import androidx.recyclerview.widget.ItemTouchHelper.UP
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
+import com.nivy.design.system.haptics.letGo
+import com.nivy.design.system.haptics.pickedUp
+import com.nivy.design.system.haptics.stopPassed
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.Reorderable
 import com.nivy.wallet.ui.theme.modal.NivyModal
@@ -158,6 +164,7 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
         Spacer(Modifier.height(24.dp))
 
         val colorMedium = MaterialTheme.colorScheme.surfaceVariant
+        val haptics = LocalHapticFeedback.current
         AndroidView(
             modifier = Modifier
                 .fillMaxWidth()
@@ -165,7 +172,8 @@ private fun <T : Reorderable> BoxScope.ReorderModal(
             factory = {
                 RecyclerView(it).apply {
                     val itemTouchHelper = itemTouchHelper<T>(
-                        colorMedium = colorMedium
+                        colorMedium = colorMedium,
+                        haptics = haptics,
                     )
                     adapter = Adapter<T>(
                         itemTouchHelper = itemTouchHelper,
@@ -287,6 +295,7 @@ private class Adapter<T : Reorderable>(
 @Suppress("UNCHECKED_CAST")
 private fun <T : Reorderable> itemTouchHelper(
     colorMedium: Color,
+    haptics: HapticFeedback,
 ): ItemTouchHelper {
     // 1. Note that I am specifying all 4 directions.
     //    Specifying START and END also allows
@@ -313,6 +322,7 @@ private fun <T : Reorderable> itemTouchHelper(
             finalTo = to
 
             adapter.moveItem(from, to)
+            haptics.stopPassed()
 
             return true
         }
@@ -326,7 +336,7 @@ private fun <T : Reorderable> itemTouchHelper(
             //    it is not relevant with reordering. Ignoring here.
         }
 
-        // 1. This callback is called when a ViewHolder is selected.
+        // 1. This callback is called when a ViewHolder is selected, and with none once it's let go.
         //    We highlight the ViewHolder here.
         override fun onSelectedChanged(
             viewHolder: RecyclerView.ViewHolder?,
@@ -334,8 +344,12 @@ private fun <T : Reorderable> itemTouchHelper(
         ) {
             super.onSelectedChanged(viewHolder, actionState)
 
-            if (actionState == ACTION_STATE_DRAG) {
-                viewHolder?.itemView?.setBackgroundColor(colorMedium.toArgb())
+            when (actionState) {
+                ACTION_STATE_DRAG -> {
+                    viewHolder?.itemView?.setBackgroundColor(colorMedium.toArgb())
+                    haptics.pickedUp()
+                }
+                ACTION_STATE_IDLE -> haptics.letGo()
             }
         }
 

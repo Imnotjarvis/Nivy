@@ -316,7 +316,7 @@ class SimulatorViewModel @Inject constructor(
         if (rules.isEmpty()) return
         plan = null
         viewModelScope.launch {
-            val added = userWrites.run(R.string.msg_change_not_saved) {
+            val added = userWrites.save(R.string.msg_change_not_saved) {
                 addAsPlannedPayments.add(rules, items.map { it.item })
             }
             if (added) {
@@ -383,7 +383,9 @@ class SimulatorViewModel @Inject constructor(
             orderNum = draft.orderNum,
         )
         sheet = null
-        write { simulationRepository.saveItem(item) }
+        viewModelScope.launch {
+            if (userWrites.save(R.string.msg_change_not_saved) { simulationRepository.saveItem(item) }) loadItems()
+        }
     }
 
     private fun deleteItem() {
@@ -403,7 +405,7 @@ class SimulatorViewModel @Inject constructor(
                 currency = AssetCode.unsafe(currency),
                 orderNum = (simulations.maxOfOrNull { it.orderNum } ?: -1.0) + 1,
             )
-            if (userWrites.run(R.string.msg_change_not_saved) { simulationRepository.save(saved) }) show(saved.id)
+            if (userWrites.save(R.string.msg_change_not_saved) { simulationRepository.save(saved) }) show(saved.id)
         }
     }
 
@@ -415,7 +417,7 @@ class SimulatorViewModel @Inject constructor(
         }
     }
 
-    // Writes a change to the items, then reads them back and works the months out with them.
+    // An item switched on or off, or deleted: then the items are read back, and the months worked out.
     private fun write(change: suspend () -> Unit) {
         viewModelScope.launch {
             if (userWrites.run(R.string.msg_change_not_saved, change)) loadItems()

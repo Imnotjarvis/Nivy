@@ -20,11 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.haptics.stopPassed
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceChip
@@ -46,6 +48,7 @@ internal fun BoxWithConstraintsScope.ChooseCornerRadiusModal(
     // The choice shown until it's set: a radius in dp, or null to match the phone.
     var choice by remember(visible) { mutableStateOf(AppCornerRadius.setting?.value?.roundToInt()) }
     val radius = choice ?: matchPhone
+    val haptics = LocalHapticFeedback.current
 
     NivyModal(
         id = ModalId,
@@ -85,7 +88,12 @@ internal fun BoxWithConstraintsScope.ChooseCornerRadiusModal(
             range = 0f..maxOf(MaxRadius, matchPhone).toFloat(),
             least = stringResource(R.string.corner_radius_square),
             most = stringResource(R.string.corner_radius_fully_round),
-            onPosition = { choice = it.roundToInt() },
+            onPosition = {
+                val dp = it.roundToInt()
+                // At a new word, the only stops it has.
+                if (cornerRadiusWord(dp) != cornerRadiusWord(choice ?: matchPhone)) haptics.stopPassed()
+                choice = dp
+            },
         )
 
         Spacer(Modifier.height(16.dp))

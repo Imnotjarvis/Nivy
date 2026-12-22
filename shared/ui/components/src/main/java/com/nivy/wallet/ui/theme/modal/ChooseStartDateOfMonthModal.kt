@@ -20,11 +20,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -56,6 +59,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
+import com.nivy.design.system.haptics.pointPassed
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberHeadlineMedium
@@ -63,6 +67,7 @@ import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.util.UUID
 import kotlin.math.abs
@@ -170,13 +175,20 @@ private fun ordinal(day: Int): String {
 }
 
 // The days in a column, five in sight: the middle one the day picked, large, on the accent with
-// a tick; its neighbours smaller and grey, the outer two fainter. It snaps to a day when it stops,
-// and a tap on another day scrolls it to the middle. To accessibility it's one control that's
-// adjusted, the day its value.
+// a tick; its neighbours smaller and grey, the outer two fainter. The phone ticks as each day comes
+// to the middle. It snaps to a day when it stops, and a tap on another day scrolls it to the middle.
+// To accessibility it's one control that's adjusted, the day its value.
 @Composable
 private fun DayWheel(state: LazyListState, day: Int, rowPx: Int) {
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val rowHeight = with(LocalDensity.current) { rowPx.toDp() }
+    // The day it opens on isn't one that came to the middle.
+    LaunchedEffect(state, rowPx, haptics) {
+        snapshotFlow { wheelDay(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, rowPx) }
+            .drop(1)
+            .collect { haptics.pointPassed() }
+    }
     val scrollTo: (Int) -> Unit = { target ->
         val by = (target - FirstDay - state.firstVisibleItemIndex) * rowPx - state.firstVisibleItemScrollOffset
         scope.launch { state.animateScrollBy(by.toFloat(), tween(DurationMs)) }

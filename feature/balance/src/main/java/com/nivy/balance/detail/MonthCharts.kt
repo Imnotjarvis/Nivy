@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -73,12 +75,13 @@ internal fun MonthBalanceChart(
     val endText = if (actual < balances.size) measurer.measure(wholeAmount(balances.last()), label) else null
     val likelyText = likely?.lastOrNull()?.let { measurer.measure(approxAmount(it.likely), label) }
     val hold = rememberUpdatedState(onHold)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (likely != null) 184.dp else 160.dp)
             .testTag("month_balance_chart")
-            .holds(balances.size, hold)
+            .holds(balances.size, haptics, hold)
     ) {
         if (balances.size < 2) return@Canvas
         val values = balances + likely?.flatMap { listOf(it.low, it.high) }.orEmpty()
@@ -119,8 +122,8 @@ internal fun MonthBalanceChart(
 }
 
 // The one of [points] a finger on the chart holds goes to the latest [onHold]; no gesture without one.
-private fun Modifier.holds(points: Int, onHold: State<((Int?) -> Unit)?>): Modifier =
-    if (onHold.value == null) this else holdPoints(points, 0 until points) { onHold.value?.invoke(it) }
+private fun Modifier.holds(points: Int, haptics: HapticFeedback, onHold: State<((Int?) -> Unit)?>): Modifier =
+    if (onHold.value == null) this else holdPoints(points, 0 until points, haptics) { onHold.value?.invoke(it) }
 
 // Today's balance and the end's over their points, the likely end's under its own: [labels] in
 // that order, those with no text or point left out, apart and off the [lines]. Where today's, by
