@@ -1,493 +1,199 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
-import com.nivy.design.system.shapes.PillShape
-import com.nivy.design.system.shapes.SoftOutline
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.semantics.Role
-import com.nivy.domain.di.FeaturesEntryPoint
-import com.nivy.wallet.ui.theme.components.IconSize
-import com.nivy.wallet.utils.amountToDoubleOrNull
-import com.nivy.wallet.utils.formatInputAmount
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.hideKeyboard
-import com.nivy.wallet.utils.localDecimalSeparator
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Red
-import com.nivy.wallet.ui.theme.components.NivyIcon
-import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.component.amount.AmountFigure
+import com.nivy.wallet.ui.component.amount.AmountKey
+import com.nivy.wallet.ui.component.amount.AmountRules
+import com.nivy.wallet.ui.component.amount.NumberKeys
+import com.nivy.wallet.ui.component.amount.TypedAmount
+import com.nivy.wallet.ui.component.amount.formatAmount
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
+import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
-import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.typography.numberHeadlineMedium
-import androidx.compose.runtime.LaunchedEffect
 
+/**
+ * A sheet an amount is typed on, or a sum that comes to it: [title] says what the amount is. Enter takes
+ * it, and × leaves the one there was.
+ */
 @Suppress("ParameterNaming")
 @Composable
 fun BoxWithConstraintsScope.AmountModal(
     id: UUID,
     visible: Boolean,
+    title: String,
     currency: String,
     initialAmount: Double?,
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    showPlusMinus: Boolean = false,
+    // As an account's balance can: a button turns its sign. Any other isn't entered below zero.
+    canBeBelowZero: Boolean = false,
     decimalCountMax: Int = 2,
+    // What comes under the title, with its own room above it.
     header: (@Composable () -> Unit)? = null,
-    amountSpacerTop: Dp = 64.dp,
     // An amount that can be left empty, as a quick add's: shown while nothing's entered, and Enter
     // then gives 0.
     emptyAmount: String? = null,
     // What's written after the amount: a rate has the currency it's in.
     unit: String = currency,
-    // How a number that comes from elsewhere is written, the first one or the calculator's: a rate,
-    // which isn't an amount of money, with the decimals it has.
+    // How a number that isn't typed is written, the first one or what a sum comes to: a rate, which
+    // isn't an amount of money, with the decimals it has.
     asText: (Double) -> String = { it.formatAmount(currency, decimalCountMax) },
     onAmountChanged: (Double) -> Unit,
 ) {
+    val rules = AmountRules(currency, decimalCountMax, canBeBelowZero, asText)
     // Each time it opens, and on a new id while it's open, it starts from the amount it's given.
-    val opening = dialogOpening(visible, id)
-    var amount by remember(opening) {
-        mutableStateOf(initialAmount?.takeIf { it != 0.0 }?.let(asText).orEmpty())
+    var typed by remember(dialogOpening(visible, id)) {
+        mutableStateOf(TypedAmount.of(initialAmount, rules))
     }
 
-    var calculatorModalVisible by remember(opening) {
-        mutableStateOf(false)
-    }
+    AmountSheet(
+        visible = visible,
+        title = title,
+        // Its currency can change while it's open, as when an account is picked over it.
+        typed = typed.withRules(rules),
+        unit = unit,
+        onKey = { typed = typed.withRules(rules).press(it) },
+        onEnter = {
+            // Something that isn't an amount, as a sum divided by zero, keeps the sheet open.
+            val entered = typed.withRules(rules).entered ?: 0.0.takeIf { emptyAmount != null && typed.isEmpty }
+            if (entered != null) {
+                onAmountChanged(entered)
+                dismiss()
+            }
+        },
+        dismiss = dismiss,
+        modifier = modifier,
+        canBeBelowZero = canBeBelowZero,
+        header = header,
+        emptyAmount = emptyAmount,
+    )
+}
 
+/** The sheet as it looks with [typed] on it. */
+@Composable
+internal fun BoxScope.AmountSheet(
+    visible: Boolean,
+    title: String,
+    typed: TypedAmount,
+    unit: String,
+    onKey: (AmountKey) -> Unit,
+    onEnter: () -> Unit,
+    dismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    canBeBelowZero: Boolean = false,
+    header: (@Composable () -> Unit)? = null,
+    emptyAmount: String? = null,
+) {
     NivyModal(
         modifier = modifier,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
-            NivyIcon(
-                modifier = circleButtonModifier(
-                    size = 52.dp,
-                    onClick = {
-                        calculatorModalVisible = true
-                    }
-                )
-                    .testTag("btn_calculator")
-                    .padding(all = 4.dp),
-                icon = R.drawable.ic_calculator,
-                size = IconSize.Large,
-                tint = MaterialTheme.colorScheme.onSurface,
-                contentDescription = stringResource(R.string.calculator),
-            )
-
-            Spacer(Modifier.width(16.dp))
-
             ModalPositiveButton(
                 text = stringResource(R.string.enter),
-                iconStart = R.drawable.ic_check
-            ) {
-                // An amount that isn't a number yet ("." alone, say) keeps the dialog open.
-                (amount.amountToDoubleOrNull() ?: 0.0.takeIf { emptyAmount != null && amount.isEmpty() })?.let {
-                    onAmountChanged(it)
-                    dismiss()
-                }
-            }
+                iconStart = R.drawable.ic_check,
+                onClick = onEnter,
+            )
         },
         secondaryActions = {
-            if (showPlusMinus) {
-                Row {
-                    Spacer(modifier = Modifier.width(24.dp))
-                    KeypadCircleButton(
-                        text = "+/-",
-                        testTag = "plus_minus",
-                        fontSize = 22.sp,
-                        btnSize = 52.dp,
-                        onClick = {
-                            when {
-                                amount.firstOrNull() == '-' -> {
-                                    amount = amount.drop(1)
-                                }
-
-                                amount.isNotEmpty() -> {
-                                    amount = "-$amount"
-                                }
-                            }
-                        }
-                    )
-                }
+            if (canBeBelowZero) {
+                Spacer(Modifier.width(12.dp))
+                PlusMinusButton(onClick = { onKey(AmountKey.PlusMinus) })
             }
-        }
+        },
+        // It scrolls by itself, from its end: see below.
+        scrollState = null,
     ) {
-        header?.invoke()
-
-        Spacer(Modifier.height(amountSpacerTop))
-
         val rootView = LocalView.current
         LaunchedEffect(Unit) {
             hideKeyboard(rootView)
         }
 
-        if (emptyAmount != null && amount.isEmpty()) {
-            Text(
-                modifier = Modifier.fillMaxWidth(),
-                text = emptyAmount,
-                style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                    color = Gray,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                ),
-            )
-        } else {
-            AmountCurrency(
-                amount = amount,
-                currency = unit
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // As the amount is: on a new id, while the dialog stays open too, the first key replaces
-        // what's shown again.
-        key(opening) {
-            AmountInput(
-                currency = currency,
-                decimalCountMax = decimalCountMax,
-                amount = amount
-            ) {
-                amount = it
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-    }
-
-    CalculatorModal(
-        visible = calculatorModalVisible,
-        initialAmount = amount.amountToDoubleOrNull(),
-        currency = currency,
-        dismiss = {
-            calculatorModalVisible = false
-        },
-        asText = asText,
-        onCalculation = {
-            amount = asText(it)
-        }
-    )
-}
-
-@Composable
-private fun AmountCurrency(
-    amount: String,
-    currency: String,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.weight(1f))
-
-        Text(
-            text = amount.ifBlank { "0" },
-            style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Bold
-            )
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = currency,
-            style = MaterialTheme.typography.numberHeadlineMedium.copy(
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Normal
-            )
-        )
-
-        Spacer(Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun AmountInput(
-    currency: String,
-    amount: String,
-    decimalCountMax: Int = 2,
-    setAmount: (String) -> Unit,
-) {
-    var firstInput by remember { mutableStateOf(true) }
-
-    AmountKeyboard(
-        horizontalPadding = 40.dp,
-        forCalculator = false,
-        onNumberPressed = {
-            if (firstInput) {
-                setAmount(it)
-                firstInput = false
-            } else {
-                val formattedAmount = formatInputAmount(
-                    currency = currency,
-                    amount = amount,
-                    newSymbol = it,
-                    decimalCountMax = decimalCountMax
-                )
-                if (formattedAmount != null) {
-                    setAmount(formattedAmount)
-                }
-            }
-        },
-        onDecimalPoint = {
-            if (firstInput) {
-                setAmount("0${localDecimalSeparator()}")
-                firstInput = false
-            } else {
-                val newlyEnteredString = if (amount.isEmpty()) {
-                    "0${localDecimalSeparator()}"
-                } else {
-                    "$amount${localDecimalSeparator()}"
-                }
-                if (newlyEnteredString.amountToDoubleOrNull() != null) {
-                    setAmount(newlyEnteredString)
-                }
-            }
-        },
-        onBackspace = {
-            if (firstInput) {
-                setAmount("")
-                firstInput = false
-            } else {
-                if (amount.isNotEmpty()) {
-                    // Removing a digit never adds decimals, so any count is fine.
-                    val shorter = formatInputAmount(
-                        currency = currency,
-                        amount = amount.dropLast(1),
-                        newSymbol = "",
-                        decimalCountMax = Int.MAX_VALUE,
-                    )
-                    setAmount(shorter ?: "")
-                }
-            }
-        }
-    )
-}
-
-/**
- * Whether the setting puts the keypad's numbers as a phone's, 1 2 3 first. The keypad reads it by
- * itself, so that what shows it passes nothing along; it doesn't change while the keypad is shown.
- */
-@Composable
-private fun standardLayoutSet(): Boolean {
-    val context = LocalContext.current
-    val features = remember {
-        EntryPointAccessors.fromApplication(
-            context.applicationContext,
-            FeaturesEntryPoint::class.java
-        ).getFeatures()
-    }
-    return features.standardKeypadLayout.asEnabledState()
-}
-
-@Suppress("ParameterNaming")
-@Composable
-internal fun AmountKeyboard(
-    forCalculator: Boolean,
-    onNumberPressed: (String) -> Unit,
-    onDecimalPoint: () -> Unit,
-    horizontalPadding: Dp = 0.dp,
-    zeroRow: (@Composable RowScope.() -> Unit)? = null,
-    firstRowExtra: (@Composable RowScope.() -> Unit)? = null,
-    secondRowExtra: (@Composable RowScope.() -> Unit)? = null,
-    thirdRowExtra: (@Composable RowScope.() -> Unit)? = null,
-    fourthRowExtra: (@Composable RowScope.() -> Unit)? = null,
-    onBackspace: () -> Unit,
-) {
-    // Drawn without the app, which holds the setting, as a screenshot test is, it's the keypad the
-    // app starts with.
-    val isStandardLayout = !LocalInspectionMode.current && standardLayoutSet()
-
-    // Decide the order of the numbers based on the keypad layout
-    val countButtonValues = if (isStandardLayout) {
-        listOf(
-            listOf("1", "2", "3"),
-            listOf("4", "5", "6"),
-            listOf("7", "8", "9"),
-        )
-    } else { // Calculator like numeric keypad layout
-        listOf(
-            listOf("7", "8", "9"),
-            listOf("4", "5", "6"),
-            listOf("1", "2", "3"),
-        )
-    }
-
-    if (zeroRow != null) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                // The first lines of a sum too long for the screen go up out of it, so that the keys stay
+                // where they are, under the finger.
+                .verticalScroll(rememberScrollState(), reverseScrolling = true)
         ) {
-            zeroRow.invoke(this)
+            Spacer(Modifier.height(32.dp))
+
+            ModalTitle(text = title)
+
+            header?.invoke()
+
+            Spacer(Modifier.height(16.dp))
+
+            AmountFigure(
+                modifier = Modifier.padding(horizontal = 24.dp),
+                typed = typed,
+                unit = unit,
+                emptyAmount = emptyAmount,
+                keepsSumLine = true,
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            NumberKeys(onKey = onKey, hasSeparator = typed.takesDecimals)
+
+            Spacer(Modifier.height(4.dp))
         }
-
-        Spacer(Modifier.height(8.dp))
     }
+}
 
-    // Loop through the rows to create CircleNumberButtons
-    countButtonValues.forEachIndexed { rowIndex, rowNumbers ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            rowNumbers.forEach { num ->
-                CircleNumberButton(
-                    forCalculator = forCalculator,
-                    value = num,
-                    onNumberPressed = onNumberPressed
-                )
-            }
-
-            when (rowIndex) {
-                0 -> firstRowExtra?.invoke(this)
-                1 -> secondRowExtra?.invoke(this)
-                2 -> thirdRowExtra?.invoke(this)
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-    }
-
-    Row(
+// As big as the × beside it, and wider where larger text needs it.
+@Composable
+private fun PlusMinusButton(onClick: () -> Unit) {
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = horizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+            .clip(PillShape)
+            .border(SoftOutline, PillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        KeypadCircleButton(
-            text = localDecimalSeparator(),
-            testTag = if (forCalculator) {
-                "calc_key_decimal_separator"
-            } else {
-                "key_decimal_separator"
-            }
-        ) {
-            onDecimalPoint()
-        }
-
-        CircleNumberButton(
-            forCalculator = forCalculator,
-            value = "0",
-            onNumberPressed = onNumberPressed
+        Text(
+            text = "+/-",
+            style = MaterialTheme.typography.numberBodyLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+            ),
         )
-
-        NivyIcon(
-            modifier = circleButtonModifier(onClick = onBackspace)
-                .padding(all = 24.dp)
-                .testTag("key_del"),
-            icon = R.drawable.ic_backspace,
-            size = IconSize.Large,
-            tint = Red,
-            contentDescription = stringResource(R.string.backspace),
-        )
-
-        fourthRowExtra?.invoke(this)
     }
-}
-
-@Composable
-@Suppress("ParameterNaming")
-private fun CircleNumberButton(
-    forCalculator: Boolean,
-    value: String,
-    onNumberPressed: (String) -> Unit,
-) {
-    KeypadCircleButton(
-        text = value,
-        testTag = if (forCalculator) {
-            "calc_key_$value"
-        } else {
-            "key_$value"
-        },
-        onClick = {
-            onNumberPressed(value)
-        }
-    )
-}
-
-@Composable
-internal fun KeypadCircleButton(
-    text: String,
-    testTag: String,
-    textColor: Color = MaterialTheme.colorScheme.onSurface,
-    fontSize: TextUnit = 32.sp,
-    btnSize: Dp = 80.dp,
-    onClick: () -> Unit,
-) {
-    Text(
-        modifier = circleButtonModifier(size = btnSize, onClick = onClick)
-            .testTag(testTag),
-        text = text,
-        fontSize = fontSize,
-        style = MaterialTheme.typography.numberHeadlineMedium.copy(
-            color = textColor,
-            fontWeight = FontWeight.Bold
-        ).copy(
-            textAlign = TextAlign.Center
-        )
-    )
-}
-
-@SuppressLint("ModifierFactoryExtensionFunction")
-@Composable
-@ReadOnlyComposable
-private fun circleButtonModifier(
-    size: Dp = 80.dp,
-    onClick: () -> Unit,
-): Modifier {
-    return Modifier
-        .size(size)
-        .clip(PillShape)
-        .clickable(
-            role = Role.Button,
-            onClick = onClick
-        )
-        .background(MaterialTheme.colorScheme.surface, PillShape)
-        .border(SoftOutline, PillShape)
-        .wrapContentHeight()
 }

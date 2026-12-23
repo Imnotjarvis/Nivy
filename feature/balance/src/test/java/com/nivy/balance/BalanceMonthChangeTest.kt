@@ -23,10 +23,10 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Another month picked, the net worth screen keeps what it shows of the old one whole while the
+ * Another month picked, the Balance page keeps what it shows of the old one whole while the
  * state says it isn't, until the new month's content is all there; then what belongs to the month,
- * under the current balance, changes by a fade through, sliding the way time goes: a later month
- * comes in from the end, an earlier one from the start. The current balance stays as it is. The
+ * under the active balance, changes by a fade through, sliding the way time goes: a later month
+ * comes in from the end, an earlier one from the start. The active balance stays as it is. The
  * same month's content changes where it is. Content left from another month, which the state says
  * isn't whole, is replaced at once. Measured on frames 20 ms apart, the state changing once the
  * first frame is drawn, on a day none of the months is in, so that the × stays in the month's bar.
@@ -121,7 +121,7 @@ class BalanceMonthChangeTest {
     }
 
     // What a month change has in common, checked against [rest], [label] the month's label and
-    // [balance] the current balance's figure: the figures fade out, the current balance's staying as
+    // [balance] the active balance's figure: the figures fade out, the active balance's staying as
     // it is, and the new month comes in to its place. Returns where the figures start on their
     // middle row, 100 ms in and at rest.
     private fun changing(rest: BufferedImage, label: IntRange, balance: IntRange): Pair<Int, Int> {
@@ -133,7 +133,7 @@ class BalanceMonthChangeTest {
         val leaving = frames.after(change, 40)
         val fading = leaving.ink(figures, page) / old.ink(figures, page)
         assertTrue("40 ms in, the figures are fading: %.2f".format(fading), fading in Partly)
-        assertTrue("40 ms in, the current balance is as it was", leaving.same(old, balance))
+        assertTrue("40 ms in, the active balance is as it was", leaving.same(old, balance))
         val arriving = frames.after(change, 100)
         val coming = arriving.ink(figures, page) / rest.ink(figures, page)
         assertTrue("100 ms in, the new figures are coming in: %.2f".format(coming), coming in Partly)
@@ -150,7 +150,7 @@ class BalanceMonthChangeTest {
         return rows.first()..rows.last()
     }
 
-    // The rows of the current balance's figure: the first that change with it.
+    // The rows of the active balance's figure: the first that change with it.
     private fun currentBalanceRows(): IntRange = rowsChangedBy(November.copy(currentBalance = 6_101.25)).runs().first()
 
     // The rows that differ between November's screen and [state], drawn at rest.

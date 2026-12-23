@@ -46,7 +46,7 @@ import java.util.UUID
 import kotlin.random.Random
 
 /**
- * The net worth screen on November 9th, 2026, a Monday, for its screenshots: nine days of a
+ * The Balance page on November 9th, 2026, a Monday, for its screenshots: nine days of a
  * month's purchases and the planned payments still to come, after a made-up year's, figured as the
  * screen figures them.
  */
@@ -217,10 +217,10 @@ internal object BalanceSample {
             holdings = Holdings(
                 assets = holdings.filter { it.amount > 0 }.toImmutableList(),
                 debts = holdings.filter { it.amount < 0 }.toImmutableList(),
-                netWorth = holdings.sumOf { it.amount },
+                balance = holdings.sumOf { it.amount },
             ),
             runway = runway(
-                netWorth = holdings.sumOf { it.amount },
+                balance = holdings.sumOf { it.amount },
                 monthlySpending = (8..10).map { month ->
                     Past.filter { it.day.monthValue == month }.sumOf { it.amount }
                 },

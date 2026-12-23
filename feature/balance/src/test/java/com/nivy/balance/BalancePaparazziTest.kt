@@ -12,7 +12,7 @@ import com.nivy.wallet.NivyPreview
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The net worth screen with the month in detail, scrolled part by part. */
+/** The Balance page with the month in detail, scrolled part by part. */
 @RunWith(TestParameterInjector::class)
 class BalancePaparazziTest(
     @TestParameter
@@ -37,7 +37,7 @@ class BalancePaparazziTest(
     }
 
     @Test
-    fun `snapshot the net worth screen with the month in detail`() {
+    fun `snapshot the Balance page with the month in detail`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(
                 theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,

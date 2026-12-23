@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.modal
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -28,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -39,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.design.utils.LocalScreenSize
+import com.nivy.design.utils.PageDim
 import com.nivy.design.utils.blockTouches
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.keyboardHeight
@@ -54,7 +52,6 @@ import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.design.system.colors.gradientCutBackgroundTop
 import com.nivy.design.system.colors.isLight
 import com.nivy.design.system.motion.AppearRiseFraction
-import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -99,23 +96,16 @@ fun BoxScope.NivyModal(
         },
     )
 
-    Box(
+    PageDim(
+        shown = { progress.value },
+        open = visible,
         modifier = Modifier
-            .fillMaxSize()
-            .drawBehind { drawRect(Color.Black, alpha = CoveredDimAlpha * progress.value) }
             .testTag("modal_outside_blur")
-            // No ripple: on the dim it would wash over the whole screen as the dialog closes.
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                onClick = {
-                    hideKeyboard(rootView)
-                    dismiss()
-                },
-                enabled = visible
-            )
             .zIndex(1000f)
-    )
+    ) {
+        hideKeyboard(rootView)
+        dismiss()
+    }
 
     Box(
         modifier = modifier

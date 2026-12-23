@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -22,8 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,9 +34,9 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.shown
-import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.utils.PageDim
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.MainTab
@@ -87,17 +84,9 @@ internal fun BoxWithConstraintsScope.BottomBar(
     )
 
     if (shown) {
-        // The animated values are read while drawing, not in composition.
-        Spacer(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind { drawRect(Color.Black, alpha = CoveredDimAlpha * appeared.value) }
-                // No ripple: on the dim it would wash over the whole screen as the menu closes.
-                .clickable(interactionSource = null, indication = null, enabled = expanded) {
-                    setExpanded(false)
-                }
-                .zIndex(100f)
-        )
+        PageDim(shown = { appeared.value }, open = expanded, modifier = Modifier.zIndex(100f)) {
+            setExpanded(false)
+        }
 
         BottomBarMenu(shown = { appeared.value }, open = expanded) {
             // The ways to add, expenses first. Income's icon in its green, whatever the palette, as

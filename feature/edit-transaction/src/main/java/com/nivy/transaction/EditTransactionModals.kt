@@ -139,6 +139,7 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
             UUID.randomUUID()
         },
         visible = open.exchangeRate,
+        title = stringResource(R.string.exchange_rate),
         currency = "",
         initialAmount = state.customExchangeRateState.exchangeRate,
         dismiss = { open.exchangeRate = false },

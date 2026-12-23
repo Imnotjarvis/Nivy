@@ -293,21 +293,11 @@ internal fun BoxWithConstraintsScope.FloorPad(state: SimulatorState, onEvent: (S
     AmountModal(
         id = id,
         visible = state.settingFloor,
+        title = stringResource(R.string.simulator_room_keep),
         currency = state.currency,
         initialAmount = state.floor,
         dismiss = { onEvent(SimulatorEvent.Dismiss) },
         emptyAmount = formatAmount(0.0, state.currency),
-        header = {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = stringResource(R.string.simulator_room_keep),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
-        },
         onAmountChanged = { onEvent(SimulatorEvent.SetFloor(it)) },
     )
 }
