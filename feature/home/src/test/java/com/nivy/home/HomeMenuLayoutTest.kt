@@ -50,12 +50,12 @@ import kotlin.math.ceil
 /**
  * Home's quick access, open: a panel 8 dp under the menu button, its start on the button's, 24 dp
  * from the screen's start edge, mirrored right to left. Its rows, each at least 48 dp tall and a
- * button to TalkBack: Settings, Categories, Planned payments and Loans, which open their screens.
- * The menu is as wide as its widest row, but stops 24 dp from the end edge, where a long name wraps;
- * with more rows than fit, it stops 16 dp above the navigation bar and they scroll. It's over the
- * dim, which closes it at a tap, as Back does, and under the button, which isn't dimmed. The button
- * reads what a tap on it does, Quick access or Close, and does it; open or closed, TalkBack can
- * search from it. Measured on the panel's fill's pixels, and on the nodes as laid out, what they
+ * button to TalkBack: Search, Settings, Categories, Planned payments and Loans, which open their
+ * screens. The menu is as wide as its widest row, but stops 24 dp from the end edge, where a long
+ * name wraps; with more rows than fit, it stops 16 dp above the navigation bar and they scroll. It's
+ * over the dim, which closes it at a tap, as Back does, and under the button, which isn't dimmed. The
+ * button reads what a tap on it does, Quick access or Close, and does it; open or closed, TalkBack
+ * can search from it. Measured on the panel's fill's pixels, and on the nodes as laid out, what they
  * read and what they do.
  */
 @RunWith(TestParameterInjector::class)
@@ -108,7 +108,7 @@ class HomeMenuLayoutTest {
     }
 
     @Test
-    fun `its rows open Settings, Categories, Planned payments and Loans, the menu as wide as the widest`() {
+    fun `its rows open Search, Settings, Categories, Planned payments and Loans, the menu as wide as the widest`() {
         // given
         val opened = mutableMapOf<String, Screen?>()
         whileDrawn = { Rows.forEach { name -> opened[name] = navigating { button(name).click() } } }
@@ -128,7 +128,7 @@ class HomeMenuLayoutTest {
         val widest = Rows.maxOf { name -> checkNotNull(text(name).layout).width() }
         assertDp("the menu's width, its widest row's", RowRoom + widest, panel.width)
         assertEquals("$PlannedPayments's lines", 1, checkNotNull(text(PlannedPayments).layout).lineCount)
-        val screens = listOf(SettingsScreen, CategoriesScreen, PlannedPaymentsScreen, LoansScreen)
+        val screens = listOf(SearchScreen, SettingsScreen, CategoriesScreen, PlannedPaymentsScreen, LoansScreen)
         Rows.zip(screens).forEach { (name, screen) ->
             assertEquals("a tap on $name", screen, opened[name])
         }
@@ -383,10 +383,10 @@ class HomeMenuLayoutTest {
 // it; the button's tag.
 private const val PlannedPayments = "Planned payments"
 private const val Loans = "Loans"
-private val Rows = listOf("Settings", "Categories", PlannedPayments, Loans)
+private val Rows = listOf("Search", "Settings", "Categories", PlannedPayments, Loans)
 private const val QuickAccess = "Quick access"
 private const val Close = "Close"
-private const val SearchTransactions = "Search transactions…"
+private const val SearchTransactions = "Search transactions"
 private const val ButtonTag = "home_more_menu_button"
 
 // What's done: the dim tapped, Back pressed.

@@ -6,10 +6,13 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
+import com.nivy.data.db.dao.read.TagAssociationDao
 import com.nivy.data.db.dao.write.WriteTagAssociationDao
 import com.nivy.data.db.dao.write.WriteTagDao
+import com.nivy.data.db.entity.TagAssociationEntity
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Tag
+import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -99,6 +102,39 @@ class TagRepositoryTest {
         tags.findByAssociatedId(lunch) shouldBe listOf(trip, work)
         tags.findByAssociatedId(listOf(lunch, dinner)) shouldBe
             mapOf(lunch to listOf(trip, work), dinner to listOf(trip))
+    }
+
+    @Test
+    fun `the links of many tags are read as many tags at a time as an older phone's database takes`() = runTest {
+        // given
+        val lunch = AssociationId(UUID.randomUUID())
+        val many = List(2_000) { TagId(UUID.randomUUID()) }
+        many.forEach { tags.associateTagToEntity(lunch, it) }
+        val asked = mutableListOf<Int>()
+        val readInParts = TagRepository(
+            mapper = TagMapper(),
+            tagDao = tagDao,
+            tagAssociationDao = object : TagAssociationDao by linkDao {
+                override suspend fun findByAllAssociatedIdForTagId(
+                    tagIds: List<UUID>
+                ): Map<UUID, List<TagAssociationEntity>> {
+                    asked += tagIds.size
+                    return linkDao.findByAllAssociatedIdForTagId(tagIds)
+                }
+            },
+            writeTagDao = tagDao,
+            writeTagAssociationDao = linkDao,
+            dispatchersProvider = TestDispatchersProvider,
+            memoFactory = fakeRepositoryMemoFactory(),
+            databaseTransaction = databaseTransaction,
+        )
+
+        // when
+        val links = readInParts.findByAllAssociatedIdForTagId(many)
+
+        // then
+        links shouldBe many.associateWith { listOf(TagAssociation(it, lunch)) }
+        asked shouldBe listOf(999, 999, 2)
     }
 
     @Test
