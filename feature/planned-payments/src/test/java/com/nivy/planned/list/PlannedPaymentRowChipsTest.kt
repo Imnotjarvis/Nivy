@@ -75,7 +75,7 @@ class PlannedPaymentRowChipsTest {
                             baseCurrency = "EUR",
                             categories = persistentListOf(housing),
                             accounts = persistentListOf(bank),
-                            plannedPayment = rent,
+                            plan = listed(rent),
                             piece = PanelPiece.Alone,
                             onClick = {},
                         )

@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -22,6 +21,7 @@ import com.nivy.design.utils.navigationBarInset
 import com.nivy.design.utils.toDensityDp
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -33,8 +33,8 @@ import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 @Composable
 fun BoxWithConstraintsScope.InsightsScreen() {
     val viewModel: InsightsViewModel = screenScopedViewModel()
-    LaunchedEffect(Unit) {
-        viewModel.start()
+    PageLoadEffect { opening ->
+        if (opening) viewModel.start() else viewModel.readAgain()
     }
     InsightsUi(state = viewModel.uiState(), lent = viewModel.lent, onEvent = viewModel::onEvent)
 }

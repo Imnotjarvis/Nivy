@@ -65,6 +65,7 @@ import com.nivy.data.repository.mapper.TransactionMapper
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
+import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -186,6 +187,7 @@ class DeleteAllDataTest {
                 dispatchersProvider = dispatchers,
             ),
             insightsSettings = InsightsSettings(dataStore, KeystoreKeyCipher(), dispatchers),
+            weeklyBackupUseCase = mockk(relaxUnitFun = true),
         )
     }
 
