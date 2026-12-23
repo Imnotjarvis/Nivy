@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 import java.time.LocalDate
 
 /**
- * The net worth screen's charts over a range rather than a month: a year's, a month a point, and
+ * The Balance page's charts over a range rather than a month: a year's, a month a point, and
  * three months', a day a point, labeled by their dates. In light and dark.
  */
 @RunWith(TestParameterInjector::class)

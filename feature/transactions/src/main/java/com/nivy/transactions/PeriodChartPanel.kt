@@ -32,7 +32,7 @@ import kotlin.math.abs
 /**
  * The period's money added up, under its switcher, its title folding it: on an account's page what
  * came in and what went out, each line's end with what it came to; on a category's, its one line
- * over the period before's, as the net worth screen's pace. [onFoldingChange] as [ChartPanel]'s.
+ * over the period before's, as the Balance page's pace. [onFoldingChange] as [ChartPanel]'s.
  */
 @Composable
 internal fun PeriodChartPanel(
