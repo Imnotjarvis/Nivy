@@ -67,6 +67,21 @@ class UndoOffersTest {
         coVerify(exactly = 0) { dataObserver.post(any()) }
     }
 
+    @Test
+    fun `with much deleted for good, whatever was offered ends`() = runTest {
+        // given
+        offers.offer(Skipped) { takenBack += "phone" }
+        val phone = offers.current.value!!
+
+        // when
+        offers.withdraw()
+        offers.accept(phone)
+
+        // then
+        offers.current.value shouldBe null
+        takenBack shouldBe emptyList()
+    }
+
     private companion object {
         val Skipped = Undoable.Skipped(emptyList())
     }

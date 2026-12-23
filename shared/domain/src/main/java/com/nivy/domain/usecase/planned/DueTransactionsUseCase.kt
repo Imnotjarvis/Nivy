@@ -110,7 +110,8 @@ class DueTransactionsUseCase @Inject constructor(
     /**
      * Makes what was [handled] due again, as it was: a rule removed as it ended with it comes back,
      * and the occurrences planned after it go. The automatic ones whose day has come aren't added
-     * again by themselves until they are paid or skipped by hand.
+     * again by themselves until they are paid or skipped by hand, unless they were still to add
+     * themselves ([Handled.addsItself]).
      */
     internal suspend fun takeBack(handled: List<Handled>) {
         databaseTransaction.run {
@@ -122,7 +123,9 @@ class DueTransactionsUseCase @Inject constructor(
             tagRepository.associateMany(handled.flatMap { it.tags })
         }
         val endOfToday = with(timeConverter) { timeProvider.localDateNow().atEndOfDay().toUTC() }
-        val byHand = handled.filter { it.rule?.automatic == true && it.due.time <= endOfToday }
+        val byHand = handled.filter {
+            it.rule?.automatic == true && !it.addsItself && !it.due.settled && it.due.time <= endOfToday
+        }
         if (byHand.isNotEmpty()) {
             val declined = appPreferences.declinedAutomaticPayments()
             appPreferences.setDeclinedAutomaticPayments(declined + byHand.map { it.due.automaticKey() })
@@ -163,13 +166,15 @@ class DueTransactionsUseCase @Inject constructor(
 
     /**
      * A transaction that was [due], paid or skipped, and what that changed: its [rule] as it was,
-     * the occurrences [planned] after it, and the [tags] it lost.
+     * the occurrences [planned] after it, and the [tags] it lost. An automatic one deleted before the
+     * app added it [addsItself] still, once it's back.
      */
     internal data class Handled(
         val due: Transaction,
         val rule: PlannedPaymentRule?,
         val planned: List<TransactionId> = emptyList(),
         val tags: List<TagAssociation> = emptyList(),
+        val addsItself: Boolean = false,
     )
 }
 

@@ -61,10 +61,13 @@ class CategoryPeriodLoaderTest {
     private val bankOverdue = expense(bank, 60.0, "2026-11-10T10:00:00Z")
     private val cashOverdue = expense(cash, 5.0, "2026-11-10T10:00:00Z")
 
+    // Those a pie chart gives, as they are now.
+    private var stored = listOf<Transaction>()
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllDueToBetweenByCategory(any(), any(), any()) } returns
             listOf(bankUpcoming, cashUpcoming, bankOverdue, cashOverdue)
         coEvery { findAllByCategoryAndBetween(any(), any(), any()) } returns emptyList()
+        coEvery { findByIds(any()) } answers { stored.filter { it.id in firstArg<List<TransactionId>>() } }
     }
     private val amounts = mockk<TransactionAmountsUseCase> {
         coEvery { total(any(), any()) } answers {
@@ -174,7 +177,7 @@ class CategoryPeriodLoaderTest {
     @Test
     fun `a category opened from Reports charts the transactions it was given, over the month before's`() = runTest {
         // given
-        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"))
+        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z")).also { stored = it }
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
             listOf(spent(8.0, "2026-10-05T10:00:00Z"))
         val state = newState()
@@ -186,6 +189,31 @@ class CategoryPeriodLoaderTest {
         val chart = state.chart.value!!
         chart.expenses!!.last() shouldBe 12.0
         chart.before!!.bySameDay shouldBe 8.0
+    }
+
+    @Test
+    fun `a pie chart's slice leaves out a transaction deleted from it, and is empty without its last one`() = runTest {
+        // given: two transactions, and one of them deleted
+        val lunch = spent(12.0, "2026-11-05T10:00:00Z")
+        val dinner = spent(30.0, "2026-11-06T10:00:00Z")
+        stored = listOf(dinner)
+        // The category has others in the month, which the chart didn't count.
+        coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
+            listOf(spent(500.0, "2026-11-07T10:00:00Z"))
+        val state = newState()
+
+        // when
+        loader.initForCategory(state, food, accountFilterList = emptyList(), given = listOf(lunch, dinner))
+
+        // then
+        state.expenses.doubleValue shouldBe 30.0
+
+        // when: the other one goes too
+        stored = emptyList()
+        loader.initForCategory(state, food, accountFilterList = emptyList(), given = listOf(lunch, dinner))
+
+        // then
+        state.expenses.doubleValue shouldBe 0.0
     }
 
     @Test
@@ -213,6 +241,7 @@ class CategoryPeriodLoaderTest {
     fun `a pie chart's slice leaves out what's left out of the statistics`() = runTest {
         // given
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"), spent(10_000.0, "2026-11-06T10:00:00Z").leftOut())
+        stored = given
         val state = newState()
 
         // when
@@ -253,7 +282,7 @@ class CategoryPeriodLoaderTest {
         coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
         coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
             listOf(cashUpcoming)
-        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z").copy(category = null))
+        val given = listOf(spent(12.0, "2026-11-05T10:00:00Z").copy(category = null)).also { stored = it }
         val state = newState()
         loader.initForCategory(state, food, accountFilterList = emptyList())
 

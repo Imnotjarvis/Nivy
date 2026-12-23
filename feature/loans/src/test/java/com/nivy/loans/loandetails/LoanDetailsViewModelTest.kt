@@ -24,6 +24,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.wallet.domain.pure.loan.LoanProgress
@@ -99,6 +100,7 @@ class LoanDetailsViewModelTest {
             records = records.filterNot { it.id == saved.id } + saved
         }
     }
+    private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
 
     // November 20 and 18:45 are picked, as soon as the pickers open.
@@ -117,6 +119,7 @@ class LoanDetailsViewModelTest {
         transactionRepository = transactionRepository,
         accountCreator = mockk(relaxed = true),
         loanTransactionsUseCase = loanTransactionsUseCase,
+        deleteWithUndo = deleteWithUndo,
         nav = nav,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, dollars) },
         timeConverter = TestTimeConverter(),
@@ -253,12 +256,12 @@ class LoanDetailsViewModelTest {
     }
 
     @Test
-    fun `deleting a record deletes it with its transaction, and reloads the page`() {
+    fun `deleting a record deletes it, to be undone, and reloads the page`() {
         // when
         viewModel.runTest(events = listOf(LoanRecordModalEvent.OnDeleteLoanRecord(payment))) {}
 
         // then
-        coVerify(exactly = 1) { loanTransactionsUseCase.deleteRecord(payment.id) }
+        coVerify(exactly = 1) { deleteWithUndo.loanPayment(payment.id, Eur) }
         coVerify(exactly = 2) { loanRepository.findRecordsByLoanId(loan.id) }
     }
 

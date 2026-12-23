@@ -34,6 +34,8 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import io.kotest.assertions.throwables.shouldThrow
@@ -73,6 +75,8 @@ class LoanTransactionsUseCaseTest {
         }
     }
 
+    private val undoOffers = UndoOffers(mockk())
+
     private val useCase = LoanTransactionsUseCase(
         transactionRepository = transactionRepository,
         loanRepository = loanRepository,
@@ -83,6 +87,7 @@ class LoanTransactionsUseCaseTest {
         timeProvider = timeProvider,
         creditCardChargeUseCase = CreditCardChargeUseCase(creditCardRepository, TestTimeConverter()),
         databaseTransaction = databaseTransaction,
+        undoOffers = undoOffers,
     )
 
     init {
@@ -369,6 +374,8 @@ class LoanTransactionsUseCaseTest {
             coEvery { transactionRepository.findAllByLoanId(BorrowedLoan.id.value) } returns
                 listOf(mockk<Expense>(relaxed = true))
             coEvery { loanRepository.findRecordsByLoanId(BorrowedLoan.id) } returns listOf(repaid)
+            // A payment of it deleted just before, which could still be taken back.
+            undoOffers.offer(Undoable.DeletedLoanPayment(repaid, Bgn)) {}
 
             // when
             useCase.deleteLoan(BorrowedLoan.id)
@@ -377,6 +384,7 @@ class LoanTransactionsUseCaseTest {
             coVerify { loanRepository.deleteRecordById(repaid.id) }
             coVerify { loanRepository.deleteById(BorrowedLoan.id) }
             writes shouldBe listOf(true, true, true)
+            undoOffers.current.value shouldBe null
         }
 
     @Test

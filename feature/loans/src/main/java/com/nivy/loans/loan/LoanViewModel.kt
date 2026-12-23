@@ -32,6 +32,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.loans.LoanModalData
 import com.nivy.loans.loan.data.DisplayLoan
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.domain.pure.loan.progress
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
@@ -86,7 +87,7 @@ class LoanViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): LoanScreenState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
         }
 

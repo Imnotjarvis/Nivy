@@ -26,6 +26,8 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.Navigation
 import io.kotest.matchers.shouldBe
@@ -92,6 +94,8 @@ class AccountCategoryDeletionTest {
         }
     }
 
+    private val undoOffers = UndoOffers(mockk())
+
     private val deletion = AccountCategoryDeletion(
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
@@ -103,6 +107,7 @@ class AccountCategoryDeletionTest {
         budgetRepository = budgetRepository,
         baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         transaction = transaction,
+        undoOffers = undoOffers,
         nav = nav,
     )
 
@@ -125,6 +130,27 @@ class AccountCategoryDeletionTest {
             accountRepository.deleteById(oldBank.id)
             nav.back()
         }
+    }
+
+    @Test
+    fun `an account or a category deleted for good ends the Undo of what was deleted from it`() = runTest {
+        // given
+        undoOffers.offer(Undoable.Skipped(emptyList())) {}
+
+        // when
+        deletion.deleteAccount(oldBank.id.value)
+
+        // then
+        undoOffers.current.value shouldBe null
+
+        // given
+        undoOffers.offer(Undoable.Skipped(emptyList())) {}
+
+        // when
+        deletion.deleteCategory(UUID.randomUUID())
+
+        // then
+        undoOffers.current.value shouldBe null
     }
 
     @Test

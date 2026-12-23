@@ -14,6 +14,7 @@ import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.BudgetPageScreen
 import com.nivy.navigation.MainScreen
@@ -52,7 +53,9 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
             val saved = firstArg<Budget>()
             budgets = budgets.map { if (it.id == saved.id) saved else it }
         }
-        coEvery { deleteById(any()) } answers { budgets = budgets.filter { it.id != firstArg<BudgetId>() } }
+    }
+    private val deleteWithUndo = mockk<DeleteWithUndoUseCase> {
+        coEvery { budget(any()) } answers { budgets = budgets.filter { it.id != firstArg<BudgetId>() } }
     }
     private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true) {
         coEvery { startDayOfMonth() } returns 1
@@ -66,6 +69,7 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
         budgetsPeriod = budgetsPeriod,
         budgetPageUseCase = budgetPageUseCase(transactionRepository),
         budgetRepository = budgetRepository,
+        deleteWithUndo = deleteWithUndo,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Card, Cash) },
         categoryRepository = mockk<CategoryRepository> {
             coEvery { findAll() } returns listOf(Groceries, EatingOut, Rent)
@@ -281,12 +285,12 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `deleted, the budget's page closes`() {
+    fun `deleted, to be undone, the budget's page closes`() {
         // when
         open(BudgetPageEvent.OnDelete(food))
 
         // then
-        coVerify(exactly = 1) { budgetRepository.deleteById(food.id) }
+        coVerify(exactly = 1) { deleteWithUndo.budget(food.id) }
         nav.currentScreen shouldBe MainScreen
     }
 
@@ -294,7 +298,7 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
     fun `a budget gone under a page opened over its own closes once it's back, and not before`() {
         // given: the database takes its time
         val deleted = CompletableDeferred<Unit>()
-        coEvery { budgetRepository.deleteById(any()) } coAnswers {
+        coEvery { deleteWithUndo.budget(any()) } coAnswers {
             deleted.await()
             budgets = emptyList()
         }
@@ -319,7 +323,7 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
     fun `a budget gone after its page was left closes no other page`() {
         // given: the page left as its budget is being deleted
         val deleted = CompletableDeferred<Unit>()
-        coEvery { budgetRepository.deleteById(any()) } coAnswers {
+        coEvery { deleteWithUndo.budget(any()) } coAnswers {
             deleted.await()
             budgets = emptyList()
         }
@@ -360,7 +364,7 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
     @Test
     fun `a budget the database can't delete is said, and its page stays`() {
         // given
-        coEvery { budgetRepository.deleteById(any()) } throws SQLiteFullException()
+        coEvery { deleteWithUndo.budget(any()) } throws SQLiteFullException()
 
         // when
         open(BudgetPageEvent.OnDelete(food)) {

@@ -12,6 +12,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
+import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.getFromValue
 import com.nivy.data.model.getTransactionType
@@ -26,6 +27,7 @@ import com.nivy.wallet.ui.theme.components.BottomBarMessage
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.ImmutableList
+import java.time.Instant
 
 /**
  * What was just [done], with Undo, over the page while it can be taken back; null hides it. A
@@ -70,6 +72,33 @@ private fun Undoable.text(categories: List<Category>): String = when (this) {
     is Undoable.Skipped -> transactions.singleOrNull()?.let {
         stringResource(R.string.undo_skipped, it.nameAndAmount(categories))
     } ?: pluralStringResource(R.plurals.undo_skipped_several, transactions.size, transactions.size)
+    is Undoable.DeletedTransaction ->
+        stringResource(R.string.undo_deleted, transaction.nameAndAmount(categories))
+    is Undoable.DeletedPlannedPayment -> {
+        val name = rule.title?.value ?: categories.nameOf(rule.category)
+        val amount = currency?.let { amountAndCode(rule.amount.value, it.code) }
+        stringResource(
+            R.string.undo_deleted_planned_payment,
+            listOfNotNull(name, amount).joinToString().ifEmpty { stringResource(rule.type.label()) },
+        )
+    }
+    is Undoable.DeletedQuickAdd -> stringResource(
+        R.string.undo_deleted_quick_add,
+        quickAdd.title?.value ?: categories.nameOf(quickAdd.category) ?: stringResource(quickAdd.type.label()),
+    )
+    is Undoable.DeletedBudget -> stringResource(R.string.undo_deleted_budget, budget.name.value)
+    is Undoable.DeletedLoanPayment -> stringResource(
+        R.string.undo_deleted_loan_payment,
+        record.dateTime.day(),
+        amountAndCode(record.amount.value, currency.code),
+    )
+    is Undoable.DeletedSimulation -> stringResource(R.string.undo_deleted_simulation, simulation.name.value)
+    is Undoable.DeletedSimulationItem -> stringResource(R.string.undo_deleted, item.title.value)
+    is Undoable.DeletedAccountValue -> stringResource(
+        R.string.undo_deleted_value,
+        value.time.day(),
+        amountAndCode(value.total, currency.code),
+    )
 }
 
 // The verb of the button that paid it, and, when it counts on another day than today, that day.
@@ -86,11 +115,15 @@ private fun Transaction.paid(categories: List<Category>): String {
     )
     val day = with(LocalTimeConverter.current) { time.toLocalDate() }
     if (day == LocalTimeProvider.current.localDateNow()) return paid
-    val date = with(LocalTimeFormatter.current) {
-        time.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
-    }
-    return stringResource(R.string.undo_on_day, paid, date.unbroken())
+    return stringResource(R.string.undo_on_day, paid, time.day())
 }
+
+// "Nov 1", kept on one line.
+@Composable
+@ReadOnlyComposable
+private fun Instant.day(): String = with(LocalTimeFormatter.current) {
+    formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+}.unbroken()
 
 // Its amount alone when it has no name.
 private fun Transaction.nameAndAmount(categories: List<Category>): String =
@@ -102,7 +135,9 @@ private fun Transaction.nameOrType(categories: List<Category>): String =
     name(categories) ?: stringResource(getTransactionType().label())
 
 private fun Transaction.name(categories: List<Category>): String? =
-    title?.value ?: categories.find { it.id == category }?.name?.value
+    title?.value ?: categories.nameOf(category)
+
+private fun List<Category>.nameOf(id: CategoryId?): String? = find { it.id == id }?.name?.value
 
 private fun Transaction.amount(): String =
     getFromValue().let { amountAndCode(it.amount.value, it.asset.code) }

@@ -18,6 +18,7 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.wallet.utils.ioThread
@@ -36,6 +37,7 @@ class AccountCategoryDeletion @Inject constructor(
     private val budgetRepository: BudgetRepository,
     private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val transaction: DatabaseTransaction,
+    private val undoOffers: UndoOffers,
     private val nav: Navigation,
 ) {
     /** The budgets that count nothing but this account, or this category: they're deleted with it. */
@@ -57,6 +59,7 @@ class AccountCategoryDeletion @Inject constructor(
                 takeOutOfBudgets(account = AccountId(accountId))
                 accountRepository.deleteById(AccountId(accountId))
             }
+            undoOffers.withdraw()
 
             nav.back()
         }
@@ -92,6 +95,7 @@ class AccountCategoryDeletion @Inject constructor(
                 takeOutOfBudgets(category = CategoryId(categoryId))
                 categoryRepository.deleteById(CategoryId(categoryId))
             }
+            undoOffers.withdraw()
 
             nav.back()
         }

@@ -2,8 +2,6 @@ package com.nivy.transaction
 
 import android.database.sqlite.SQLiteException
 import com.nivy.base.model.TransactionType
-import com.nivy.data.model.Expense
-import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.R
 import io.mockk.Called
 import io.mockk.coEvery
@@ -142,23 +140,19 @@ class EditTransactionHapticsTest : EditTransactionViewModelFixture() {
     }
 
     @Test
-    fun `deleting a transaction is silent`() {
+    fun `deleting a transaction, to be undone, is silent and closes the editor, once for two taps`() {
         // given
-        open(lunch())
+        val lunch = lunch()
+        open(lunch)
 
         // when
         viewModel.onEvent(EditTransactionViewEvent.Delete)
+        viewModel.onEvent(EditTransactionViewEvent.Delete)
 
         // then
-        verify { nav.back() }
+        coVerify(exactly = 1) { deleteWithUndo.transaction(lunch.id) }
+        verify(exactly = 1) { nav.back() }
         verify { saveHaptics wasNot Called }
-    }
-
-    private fun open(transaction: Expense) {
-        coEvery { transactionRepo.findById(transaction.id) } returns transaction
-        viewModel.start(
-            EditTransactionScreen(initialTransactionId = transaction.id.value, type = TransactionType.EXPENSE)
-        )
     }
 
     // One save, felt once: [saved], or refused.
