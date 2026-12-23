@@ -15,7 +15,6 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.system.colors.Palette
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.Bills
@@ -25,7 +24,6 @@ import com.nivy.wallet.domain.pure.split.Investments
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -93,10 +91,6 @@ internal val SampleBudgetState = BudgetScreenState(
     accounts = persistentListOf(),
     split = SampleSplit,
     setAsideShare = 0.2,
-    timeRange = FromToTimeRange(
-        from = Instant.parse("2026-11-01T00:00:00Z"),
-        to = Instant.parse("2026-11-30T23:59:59Z"),
-    ),
     period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
     // Long before the months the sheet offers: all of them are there to pick.

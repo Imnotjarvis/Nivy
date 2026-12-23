@@ -544,7 +544,7 @@ class TransactionsViewModel @Inject constructor(
                     initForAccount(pageAccount, screen.budgetPage?.budget)
                 }
 
-                // The pie chart's account transfers slice also has a category id: it's "unspecified".
+                // Expenses' and Income's account transfers also have a category id: it's "unspecified".
                 screen.unspecifiedCategory && screen.categoryId != null && screen.transactions.isNotEmpty() -> {
                     categoryPeriodLoader.initForAccountTransfersCategory(
                         categoryLoadState,

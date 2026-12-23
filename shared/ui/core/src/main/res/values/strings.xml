@@ -298,9 +298,43 @@
     <string name="budget_no_expenses">Nothing spent in this budget in %1$s</string>
     <!-- A budget's page: what it allows, under its bar -->
     <string name="budget_page_of">Of %1$s</string>
-    <!-- The pie chart: clears the slice picked -->
-    <string name="piechart_show_all">Show all</string>
+    <!-- A month's budget among its finished months: "Within its limit in 4 of the last 5 months" -->
+    <plurals name="budget_page_within_last_months">
+        <item quantity="one">Within its limit in %1$d\u00A0of\u00A0the\u00A0last\u00A0%2$d\u00A0month</item>
+        <item quantity="other">Within its limit in %1$d\u00A0of\u00A0the\u00A0last\u00A0%2$d\u00A0months</item>
+    </plurals>
+    <plurals name="budget_page_within_months">
+        <item quantity="one">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0month</item>
+        <item quantity="other">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0months</item>
+    </plurals>
+    <plurals name="budget_page_within_years">
+        <item quantity="one">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0year</item>
+        <item quantity="other">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0years</item>
+    </plurals>
     <string name="piechart_received">Received</string>
+    <string name="piechart_where_it_came_from">Where it came from</string>
+    <string name="piechart_paid_from">Paid from</string>
+    <string name="piechart_paid_into">Paid into</string>
+    <!-- What the page's month comes to next to the one before: "86.00 EUR more than in October", or,
+         while the month runs, "86.00 EUR more than by Oct 9". The last two for months that start on
+         another day than the 1st, which have no name -->
+    <string name="piechart_more_than_in">%1$s more than in %2$s</string>
+    <string name="piechart_less_than_in">%1$s less than in %2$s</string>
+    <string name="piechart_more_than_by">%1$s more than by %2$s</string>
+    <string name="piechart_less_than_by">%1$s less than by %2$s</string>
+    <string name="piechart_more_than_before">%1$s more than the month before</string>
+    <string name="piechart_less_than_before">%1$s less than the month before</string>
+    <string name="piechart_no_expenses">No expenses</string>
+    <string name="piechart_no_expenses_in">Nothing spent in %1$s</string>
+    <string name="piechart_no_income">No income</string>
+    <string name="piechart_no_income_in">Nothing received in %1$s</string>
+    <!-- After "Nothing spent in" and "Nothing received in", for dates the bar over it names -->
+    <string name="piechart_this_period">this period</string>
+    <!-- The largest part of a total, by category or by account, and its share: "Groceries took the most, 41.6%" -->
+    <string name="shares_took_the_most">%1$s took the most, %2$s</string>
+    <string name="shares_brought_in_the_most">%1$s brought in the most, %2$s</string>
+    <string name="shares_paid_the_most">%1$s paid the most, %2$s</string>
+    <string name="shares_received_the_most">%1$s received the most, %2$s</string>
     <!-- The budget editor: what its categories and accounts mean, under their titles -->
     <string name="budget_categories_none">None picked, so all spending counts</string>
     <string name="budget_categories_picked">%1$d picked; none means all spending</string>
@@ -865,7 +899,7 @@
     <string name="did_you_know">Did you know?</string>
     <string name="widget_description">Nivy offers a convenient widget that allows you to add transactions with just one tap from your home screen.\n\nNote: If the \"Add widget\" button isn\’t working, please add it manually from your launcher\’s widgets menu.</string>
     <string name="add_widget">Add widget</string>
-    <string name="expenses_piechart">Expenses pie chart</string>
+    <string name="see_your_expenses">See your expenses</string>
     <string name="authentication_required">Authentication required</string>
     <string name="authentication_required_description">Authenticate to access the application</string>
     <string name="account_type">Account type</string>
@@ -1312,7 +1346,7 @@
     <string name="this_transaction_is_associated_with_loan">* This transaction is associated with loan: %1$s</string>
     <string name="this_transaction_is_associated_with_loan_record">* This transaction is associated with a Loan Record of Loan : %1$s</string>
     <string name="done">Done</string>
-    <string name="you_can_see_a_piechart">Tap the appropriate card above to view a pie chart of your income and expenses</string>
+    <string name="where_your_money_went_hint">Tap Income or Expenses above to see where your money came from and where it went</string>
     <string name="please_type_category_name">Please type \"%1$s\" in order to delete your category.</string>
     <string name="kept_on_this_phone">Kept on this phone</string>
     <string name="your_data_stays_on_this_device">Your data stays on this device. Export a backup now and then, so that a new phone or a reinstall doesn\'t lose it</string>

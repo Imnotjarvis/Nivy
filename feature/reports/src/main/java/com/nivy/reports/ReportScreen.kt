@@ -200,7 +200,7 @@ internal fun BoxWithConstraintsScope.UI(
 
 /**
  * The report's figures: its net, named by a grey "Cash flow" over it, the income and expense cards,
- * which open their pie charts, and, with transfers in the report, the switch of whether the cards
+ * which open Expenses and Income, and, with transfers in the report, the switch of whether the cards
  * count them. The net always counts them, so while the cards don't, a grey line under it says what
  * they moved, and the figures add up. The first day follows, with no line between.
  */

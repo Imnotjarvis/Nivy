@@ -1,66 +1,133 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.geometry.Rect
+import com.nivy.base.model.TransactionType
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.Screen
+import com.nivy.navigation.TransactionsScreen
+import com.nivy.navigation.navigation
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.Breakdown
+import com.nivy.wallet.ui.previewTransaction
+import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
-import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
-import kotlin.math.cos
-import kotlin.math.sin
 
-/** What a tap on the donut reports, its ring 50 to 112 dp from its center. */
+/** What a tap on Expenses does: on a part's row, all across it, and on the toggle. */
 class PieChartTapTest : FingerTest() {
-    // From the top: Rent down to 6 o'clock, Food on to 9 o'clock, then Bus and Gym, an eighth each.
-    private val slices = listOf("Bus" to 1.0, "Rent" to 4.0, "Gifts" to 0.0, "Food" to 2.0, "Gym" to 1.0)
-        .map { (item, amount) -> PieSlice(item, Color.Red, amount) }
-        .toImmutableList()
+    private lateinit var nav: Navigation
+    private val events = mutableListOf<PieChartStatisticEvent>()
 
     @Test
-    fun `a tap reports the slice under it`() {
-        // when
-        val reported = tap(1 to 80, 90 to 55, 179 to 80, 181 to 80, 269 to 107, 292 to 80, 359 to 80)
+    fun `a tap on a category opens its transactions, from the room over its name to that under its bar`() {
+        // given: in the middle of each of the row's sides, 1 dp in, and in its own
+        val places = listOf(Rect::topCenter, Rect::centerLeft, Rect::center, Rect::centerRight, Rect::bottomCenter)
 
-        // then
-        reported shouldBe listOf("Rent", "Rent", "Rent", "Food", "Food", "Bus", "Gym")
-    }
-
-    @Test
-    fun `a tap in the hole or past the edge reports none`() {
-        // when: at the center, inside the hole's edge, and in a corner of the square around the donut
-        val reported = tap(0 to 0, 90 to 45, 45 to 120)
-
-        // then
-        reported shouldBe listOf(null, null, null)
-    }
-
-    // What the donut reports as each of [points] is tapped: degrees clockwise from its top, and dp
-    // from its center.
-    private fun tap(vararg points: Pair<Int, Int>): List<String?> {
-        val reported = mutableListOf<String?>()
-        touches({
-            NivyPreview {
-                Box(Modifier.testTag(Donut)) {
-                    PieChart(slices = slices, selected = null, onSliceClick = { reported += it })
-                }
+        places.forEach { place ->
+            // when
+            var row = Rect.Zero
+            val opened = open(PieChartSample.State) {
+                row = row("Eating out", share = "30.4%", next = "Transport")
+                place.get(row.deflate(PxPerDp))
             }
-        }) {
-            val donut = part(Donut)
-            points.forEach { (degrees, dp) ->
-                val angle = Math.toRadians(degrees - 90.0)
-                val outward = Offset(cos(angle).toFloat(), sin(angle).toFloat())
-                touch(listOf(donut.center + outward * (dp * donut.height / DonutHeight)))
-            }
+
+            // then
+            opened shouldBe TransactionsScreen(categoryId = PieChartSample.EatingOut.id.value)
+            row.height shouldBeGreaterThanOrEqual 48 * PxPerDp
         }
-        return reported
+    }
+
+    @Test
+    fun `each category opens its own`() {
+        listOf(PieChartSample.Bills, PieChartSample.Groceries, PieChartSample.Transport).forEach { category ->
+            // when
+            val opened = open(PieChartSample.State) { part(category.name.value).center }
+
+            // then
+            opened shouldBe TransactionsScreen(categoryId = category.id.value)
+        }
+    }
+
+    @Test
+    fun `Unspecified opens those without a category the page was given, in its accounts`() {
+        // given: a page of a report's transactions
+        val gift = previewTransaction(TransactionType.EXPENSE, PieChartSample.Cash, 45.0)
+        val accounts = persistentListOf(PieChartSample.Cash.id.value)
+        val state = PieChartSample.State.copy(
+            categoryAmounts = persistentListOf(
+                CategoryAmount(category = PieChartSample.Groceries, amount = 520.0),
+                CategoryAmount(
+                    category = null,
+                    amount = 45.0,
+                    associatedTransactions = listOf(gift),
+                    isCategoryUnspecified = true,
+                ),
+            ),
+            accountIdFilterList = accounts,
+        )
+
+        // when
+        val opened = open(state) { part("Unspecified").center }
+
+        // then
+        opened shouldBe TransactionsScreen(
+            unspecifiedCategory = true,
+            accountIdFilterList = accounts,
+            transactions = listOf(gift),
+        )
+    }
+
+    @Test
+    fun `a tap on an account opens its page`() {
+        // when
+        val opened = open(PieChartSample.State.copy(breakdown = Breakdown.Accounts)) { part("Credit Card").center }
+
+        // then
+        opened shouldBe TransactionsScreen(accountId = PieChartSample.CreditCard.id.value)
+    }
+
+    @Test
+    fun `a tap on Accounts splits the total by account`() {
+        // when
+        open(PieChartSample.State) { part("Accounts").center }
+
+        // then
+        events shouldBe listOf(PieChartStatisticEvent.OnBreakdownSelected(Breakdown.Accounts))
+    }
+
+    // The screen a tap at [point] opens from the page, once that's at rest.
+    private fun open(state: PieChartStatisticState, point: () -> Offset): Screen? {
+        touch({ Page(state) }) { listOf(point()) }
+        return nav.currentScreen
+    }
+
+    // All of the row of [name], down to the one of [next]: what answers a tap reaches 8 dp around its
+    // name, its share and its bar.
+    private fun row(name: String, share: String, next: String): Rect {
+        val room = 8 * PxPerDp
+        val start = part(name)
+        return Rect(
+            left = start.left - room,
+            top = start.top - room,
+            right = part(share).right + room,
+            bottom = part(next).top - room,
+        )
+    }
+
+    @Composable
+    private fun Page(state: PieChartStatisticState) {
+        NivyPreview(timeProvider = PieChartSample.November9) {
+            nav = navigation()
+            UI(state = state, onEvent = { events += it })
+        }
     }
 
     private companion object {
-        const val Donut = "donut"
-        const val DonutHeight = 224
+        // The phone's the finger touches.
+        const val PxPerDp = 2f
     }
 }

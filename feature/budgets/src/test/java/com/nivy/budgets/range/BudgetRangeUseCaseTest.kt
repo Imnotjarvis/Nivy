@@ -22,6 +22,7 @@ import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.MonthPart
 import com.nivy.domain.usecase.split.MonthSplitUseCase
@@ -96,20 +97,22 @@ class BudgetRangeUseCaseTest {
         }
     }
 
+    private val exchangeUseCase = mockk<ExchangeUseCase> {
+        // 1 USD = 0.5 EUR
+        coEvery { convert(any<PositiveValue>(), Eur) } answers {
+            val value = firstArg<PositiveValue>()
+            val rate = if (value.asset == Usd) 0.5 else 1.0
+            Some(PositiveValue(PositiveDouble.unsafe(value.amount.value * rate), Eur))
+        }
+    }
+
     private val useCase = useCaseOn(FixedTime)
 
     // The use case as it is on the day [time] gives.
     private fun useCaseOn(time: FixedTimeProvider) = BudgetRangeUseCase(
         transactionRepository = transactionRepository,
         monthSplitUseCase = monthSplitUseCase,
-        exchangeUseCase = mockk<ExchangeUseCase> {
-            // 1 USD = 0.5 EUR
-            coEvery { convert(any<PositiveValue>(), Eur) } answers {
-                val value = firstArg<PositiveValue>()
-                val rate = if (value.asset == Usd) 0.5 else 1.0
-                Some(PositiveValue(PositiveDouble.unsafe(value.amount.value * rate), Eur))
-            }
-        },
+        exchangeUseCase = exchangeUseCase,
         timeProvider = time,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
@@ -591,6 +594,44 @@ class BudgetRangeUseCaseTest {
             )
         }
     }
+
+    @Test
+    fun `a budget alone has the range's months and its own spending in them, as beside the others`() = runTest {
+        // given: a range that cuts September and has the running month
+        val dollars = budget("Dollars", accounts = listOf(DollarsAccount.id))
+        transactions = listOf(
+            expense(30.0, "2026-09-20", account = DollarsAccount),
+            expense(40.0, "2026-10-20", account = DollarsAccount),
+            expense(25.0, "2026-10-21"),
+            expense(90.0, "2026-11-02", account = DollarsAccount).leftOut(),
+        )
+        val beside = useCase.range(
+            period = TimePeriod(fromToRange = FromToTimeRange(start("2026-09-16"), end("2026-11-30"))),
+            startDayOfMonth = 1,
+            accounts = Accounts,
+            categories = emptyList(),
+            budgets = listOf(budget("All"), dollars),
+            baseCurrency = "EUR",
+        )
+
+        // when
+        val alone = useCase.ofBudget(
+            budget = dollars,
+            dates = closed("2026-09-16", "2026-11-30"),
+            transactions = transactions,
+            rates = BaseCurrencyRates(exchangeUseCase, Eur),
+            startDayOfMonth = 1,
+        )
+
+        // then
+        alone.step shouldBe beside.step
+        alone.parts.map { it.withoutBuckets() } shouldBe beside.parts.map { it.withoutBuckets() }
+        alone.budgets shouldBe listOf(beside.budgets[1])
+        alone.budgets.single().spent shouldBe listOf(15.0, 20.0, 0.0)
+    }
+
+    private fun RangePart.withoutBuckets() =
+        copy(salary = 0.0, bills = 0.0, investments = 0.0, setAside = 0.0, spent = 0.0)
 
     private suspend fun earlierSalary(month: YearMonth, startDayOfMonth: Int = 1) = useCase.earlierSalary(
         month = month,

@@ -34,7 +34,7 @@ class CustomerJourneyCardsProviderTest {
     }
 
     @Test
-    fun `the widget is suggested from the third transaction, the pie chart from the seventh`() = runTest {
+    fun `the widget is suggested from the third transaction, the Expenses page from the seventh`() = runTest {
         cardsFor(transactions = 2, plannedPayments = 1) shouldBe emptyList()
         cardsFor(transactions = 3, plannedPayments = 1) shouldBe listOf("add_transaction_widget")
         cardsFor(transactions = 6, plannedPayments = 1) shouldBe listOf("add_transaction_widget")
@@ -51,7 +51,7 @@ class CustomerJourneyCardsProviderTest {
 
     @Test
     fun `dismissing a card remembers it by its id`() = runTest {
-        provider.dismissCard(CustomerJourneyCardsProvider.didYouKnowExpensesPieChart())
+        provider.dismissCard(CustomerJourneyCardsProvider.didYouKnowExpenses())
 
         coVerify(exactly = 1) { appPreferences.setCardDismissed("expenses_pie_chart") }
     }

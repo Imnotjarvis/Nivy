@@ -198,7 +198,7 @@ private val LegendUnder = 8.dp
  * minimal colors.
  */
 enum class LegendMark {
-    /** A dot: bars, slices and points. */
+    /** A dot: bars and points. */
     Dot,
 
     /** A short line: a chart's solid line. */

@@ -16,10 +16,12 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewCategory
 import kotlinx.collections.immutable.persistentListOf
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.util.UUID
 
-/** November 2026's expenses, for the screenshots: four categories, paid from three accounts. */
+/** November 2026's expenses and income, for the screenshots, each in a few categories and accounts. */
 internal object PieChartSample {
     /** November 9, 2026, noon, in UTC. */
     val November9 = FixedTimeProvider(LocalDateTime.of(2026, 11, 9, 12, 0))
@@ -33,7 +35,10 @@ internal object PieChartSample {
     val CreditCard = account("Credit Card", Palette.Purple1, null, 2)
     val Cash = account("Cash", Palette.Green, "cash", 3)
 
-    /** The month split by category, the toggle showing. */
+    val Salary = category("Salary", Palette.Green, "work", 5)
+    val Freelance = category("Freelance", Palette.Blue3, "computer", 6)
+
+    /** The month's expenses split by category, the toggle showing, against October's by the same day. */
     val State = PieChartStatisticState(
         transactionType = TransactionType.EXPENSE,
         period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
@@ -45,7 +50,6 @@ internal object PieChartSample {
             CategoryAmount(category = Transport, amount = 230.0),
             CategoryAmount(category = Bills, amount = 120.0),
         ),
-        selectedCategory = null,
         accountIdFilterList = persistentListOf(),
         showCloseButtonOnly = false,
         choosePeriodModal = null,
@@ -55,6 +59,32 @@ internal object PieChartSample {
             AccountAmount(account = CreditCard, amount = 250.0),
             AccountAmount(account = Cash, amount = 125.0),
         ),
+        change = ChangeFromBefore(86.0, month = YearMonth.of(2026, 10), sameDay = LocalDate.of(2026, 10, 9)),
+    )
+
+    /** The month's income, some of it without a category. */
+    val Income = State.copy(
+        transactionType = TransactionType.INCOME,
+        totalAmount = 3_045.0,
+        categoryAmounts = persistentListOf(
+            CategoryAmount(category = Salary, amount = 2_400.0),
+            CategoryAmount(category = Freelance, amount = 600.0),
+            CategoryAmount(category = null, amount = 45.0, isCategoryUnspecified = true),
+        ),
+        accountAmounts = persistentListOf(
+            AccountAmount(account = MainBank, amount = 2_445.0),
+            AccountAmount(account = CreditCard, amount = 600.0),
+        ),
+        change = ChangeFromBefore(-150.0, month = YearMonth.of(2026, 10), sameDay = LocalDate.of(2026, 10, 9)),
+    )
+
+    /** A month with nothing spent. */
+    val NothingSpent = State.copy(
+        totalAmount = 0.0,
+        categoryAmounts = persistentListOf(),
+        accountAmounts = persistentListOf(),
+        showBreakdownToggle = false,
+        change = null,
     )
 
     private fun category(name: String, color: Color, icon: String, n: Long) =

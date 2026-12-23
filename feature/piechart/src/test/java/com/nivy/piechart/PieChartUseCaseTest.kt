@@ -52,18 +52,17 @@ class PieChartUseCaseTest {
     )
 
     @Test
-    fun `a budget's page charts only its transactions, even none`() = runBlocking {
-        val output = pieChart(onlyExisting = true)
+    fun `without transactions given, the page reads the month's, and nothing else`() = runBlocking {
+        val output = useCase.pieChart(
+            baseCurrency = "EUR",
+            range = FromToTimeRange(from = Instant.EPOCH, to = Instant.EPOCH),
+            type = TransactionType.EXPENSE,
+            accountIdFilterList = emptyList(),
+        )
 
         output.totalAmount shouldBe 0.0
         output.categoryAmounts.shouldBeEmpty()
-        coVerify(exactly = 0) { trnsInRange.transactions(any(), any()) }
-    }
-
-    @Test
-    fun `without transactions given, the chart reads the month's`() = runBlocking {
-        pieChart(onlyExisting = false)
-
+        output.change shouldBe null
         coVerify(exactly = 1) { trnsInRange.transactions(any(), any()) }
     }
 
@@ -84,7 +83,7 @@ class PieChartUseCaseTest {
     }
 
     @Test
-    fun `left out of the statistics, a transaction is in no slice and no total, and the chart says how much`() =
+    fun `left out of the statistics, a transaction is in no part and no total, and the page says how much`() =
         runBlocking<Unit> {
             // given: with transfers as income and expenses, one of each kind counted and one left out
             val incomeExpense = TransactionsIncomeExpenseUseCase(mockk<ExchangeUseCase>(), TestDispatchersProvider)
@@ -127,6 +126,71 @@ class PieChartUseCaseTest {
             income.leftOut shouldBe 9_700.0
         }
 
+    @Test
+    fun `transfers are no part of income when they only take money out`() = runBlocking<Unit> {
+        // given: the page of an account that sent money away, with transfers as income and expenses
+        val incomeExpense = TransactionsIncomeExpenseUseCase(mockk<ExchangeUseCase>(), TestDispatchersProvider)
+        val useCase = PieChartUseCase(
+            accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank, Card) },
+            transactionsInRangeUseCase = trnsInRange,
+            transactionsIncomeExpenseUseCase = incomeExpense,
+            categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
+            categoryIncomeExpenseUseCase = CategoryIncomeExpenseUseCase(incomeExpense, TestDispatchersProvider),
+            resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Account transfers" },
+            dispatchers = TestDispatchersProvider,
+        )
+
+        // when
+        val output = useCase.pieChart(
+            baseCurrency = "EUR",
+            range = FromToTimeRange(from = Instant.EPOCH, to = Instant.EPOCH),
+            type = TransactionType.INCOME,
+            accountIdFilterList = listOf(Bank.id.value),
+            treatTransferAsIncExp = true,
+            existingTransactions = listOf(
+                previewTransaction(TransactionType.INCOME, Bank, 500.0),
+                previewTransaction(TransactionType.TRANSFER, Bank, 100.0, toAccount = Card),
+            ),
+        )
+
+        // then
+        output.categoryAmounts.map { it.amount } shouldBe listOf(500.0)
+    }
+
+    @Test
+    fun `given its transactions, the page splits them all, those of an account out of the balance too`() =
+        runBlocking<Unit> {
+            // given: what a search found, some of it paid from an account out of the balance
+            val incomeExpense = TransactionsIncomeExpenseUseCase(mockk<ExchangeUseCase>(), TestDispatchersProvider)
+            val shared = Card.copy(includeInBalance = false)
+            val useCase = PieChartUseCase(
+                accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank, shared) },
+                transactionsInRangeUseCase = trnsInRange,
+                transactionsIncomeExpenseUseCase = incomeExpense,
+                categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
+                categoryIncomeExpenseUseCase = CategoryIncomeExpenseUseCase(incomeExpense, TestDispatchersProvider),
+                resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Account transfers" },
+                dispatchers = TestDispatchersProvider,
+            )
+
+            // when
+            val output = useCase.pieChart(
+                baseCurrency = "EUR",
+                range = FromToTimeRange(from = Instant.EPOCH, to = Instant.EPOCH),
+                type = TransactionType.EXPENSE,
+                accountIdFilterList = emptyList(),
+                existingTransactions = listOf(
+                    previewTransaction(TransactionType.EXPENSE, Bank, 60.0),
+                    previewTransaction(TransactionType.EXPENSE, shared, 40.0),
+                ),
+            )
+
+            // then
+            output.totalAmount shouldBe 100.0
+            output.categoryAmounts.sumOf { it.amount } shouldBe 100.0
+            output.accountAmounts.map { it.account to it.amount } shouldBe listOf(Bank to 60.0, shared to 40.0)
+        }
+
     // The month: two expenses from the bank, one from the card, a transfer between them, a salary
     // into the bank, and nothing in cash.
     private suspend fun byAccount(type: TransactionType) = PieChartUseCase(
@@ -163,16 +227,6 @@ class PieChartUseCaseTest {
             previewTransaction(TransactionType.TRANSFER, Bank, 100.0, toAccount = Card),
             previewTransaction(TransactionType.INCOME, Bank, 500.0),
         ),
-    )
-
-    private suspend fun pieChart(onlyExisting: Boolean) = useCase.pieChart(
-        baseCurrency = "EUR",
-        range = FromToTimeRange(from = Instant.EPOCH, to = Instant.EPOCH),
-        type = TransactionType.EXPENSE,
-        accountIdFilterList = emptyList(),
-        treatTransferAsIncExp = false,
-        existingTransactions = emptyList(),
-        onlyExisting = onlyExisting,
     )
 
     private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))

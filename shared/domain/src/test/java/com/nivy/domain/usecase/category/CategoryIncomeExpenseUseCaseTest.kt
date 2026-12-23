@@ -14,7 +14,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.util.UUID
 
-/** A category's income and expenses, as the categories and the pie chart show them. */
+/** A category's income and expenses, as Categories and the Expenses page show them. */
 class CategoryIncomeExpenseUseCaseTest {
     private val home = HomeNumbers()
     private val useCase = CategoryIncomeExpenseUseCase(
@@ -48,7 +48,7 @@ class CategoryIncomeExpenseUseCaseTest {
     }
 
     @Test
-    fun `the transactions without a category, for the Unspecified slice`() = runTest {
+    fun `the transactions without a category, for Unspecified`() = runTest {
         val bank = home.account("Bank")
         home.expense(bank, 12.0)
         home.expense(bank, 40.0, category = food.id.value)

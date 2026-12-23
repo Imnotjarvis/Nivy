@@ -254,7 +254,7 @@ class ReportViewModel @Inject constructor(
                 filter = reportFilter
             )
 
-            // History, totals and the pie charts count what was paid, as Home does. Unpaid planned
+            // History, totals, Expenses and Income count what was paid, as Home does. Unpaid planned
             // payments are listed under Upcoming and Overdue below.
             val settledTransactions = transactionsList.filter { it.settled }.toImmutableList()
             val tempHistory = settledTransactions

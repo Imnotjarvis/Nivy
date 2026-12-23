@@ -6,7 +6,6 @@ import com.nivy.budgets.range.EarlierSalary
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.domain.usecase.split.Carried
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.MonthSplit
 import kotlinx.collections.immutable.ImmutableList
@@ -39,10 +38,10 @@ data class BudgetScreenState(
     // month before it whose income came in, and how much, for its split to be planned from. Null
     // otherwise, and without one.
     val earlierSalary: EarlierSalary? = null,
-    val timeRange: FromToTimeRange?,
+    // The period picked, on the tab or on a budget's page: null until the first load ends.
     val period: TimePeriod?,
-    // The period whose content the state holds in full, or null while another month's content is on
-    // its way, the state then a mix of two, and until the first load ends.
+    // The period whose content the state holds: null until the first load ends, and while another's is
+    // on its way, the state then holding none of the budgets, the split or the range.
     val contentPeriod: TimePeriod?,
     val reorderModalVisible: Boolean,
     val budgetModalData: BudgetModalData?

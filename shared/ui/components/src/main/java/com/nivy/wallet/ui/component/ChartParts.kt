@@ -38,9 +38,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.IconSize
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
@@ -343,12 +340,11 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
 }
 
 /**
- * A row of a list in a panel: a [dot] of color, or a tick in its place where the row is [ticked], as
- * a chosen one is, or a short [lead], a [title], in [titleColor], over a [note] of
- * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
- * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
- * goes on onto more lines, as a name is never cut. With a note of several lines, or a note or a
- * title that wraps, the row lines up at its top.
+ * A row of a list in a panel: a [dot] of color or a short [lead], a [title], in [titleColor], over a
+ * [note] of up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or
+ * change. A note too long ends in an ellipsis, and so does a title, unless it's a name that
+ * [wrapsTitle]: that goes on onto more lines, as a name is never cut. With a note of several lines, or
+ * a note or a title that wraps, the row lines up at its top.
  */
 @Composable
 fun InfoRow(
@@ -359,7 +355,6 @@ fun InfoRow(
     noteLines: Int = 1,
     lead: String? = null,
     dot: Color? = null,
-    ticked: Boolean = false,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     trailing: String? = null,
@@ -386,19 +381,14 @@ fun InfoRow(
         modifier = modifier.padding(horizontal = 8.dp),
         verticalAlignment = alignment,
     ) {
-        if (dot != null || ticked) {
-            val fill = dot?.takeUnless { ticked } ?: Color.Transparent
+        if (dot != null) {
             Box(
                 modifier = Modifier
                     // Beside the title's line, when the row lines up at its top.
                     .offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) }
                     .size(10.dp)
-                    .background(fill, MaterialTheme.shapes.extraSmall),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Its mark where the dot would be, about as wide.
-                if (ticked) NivyIcon(R.drawable.ic_check, size = IconSize.Small, tint = titleColor)
-            }
+                    .background(dot, MaterialTheme.shapes.extraSmall),
+            )
             Spacer(Modifier.width(8.dp))
         }
         if (lead != null) {

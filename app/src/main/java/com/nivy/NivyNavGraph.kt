@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.balance.BalanceScreen
 import com.nivy.budgets.BudgetTab
+import com.nivy.budgets.page.BudgetPageScreen
 import com.nivy.categories.CategoriesScreen
 import com.nivy.exchangerates.ExchangeRatesScreen
 import com.nivy.importdata.csv.CSVScreen
@@ -13,6 +14,7 @@ import com.nivy.loans.loan.LoansScreen
 import com.nivy.loans.loandetails.LoanDetailsScreen
 import com.nivy.main.MainScreen
 import com.nivy.navigation.BalanceScreen
+import com.nivy.navigation.BudgetPageScreen
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.EditPlannedScreen
@@ -64,6 +66,7 @@ fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)
         is TransactionsScreen -> TransactionsScreen(screen = screen)
         is PieChartStatisticScreen -> PieChartStatisticScreen(screen = screen)
+        is BudgetPageScreen -> BudgetPageScreen(screen = screen)
         is CategoriesScreen -> CategoriesScreen()
         is SettingsScreen -> SettingsScreen()
         is PlannedPaymentsScreen -> PlannedPaymentsScreen()

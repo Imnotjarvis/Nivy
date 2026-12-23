@@ -8,7 +8,6 @@ import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.theme.components.PageHeaderHeight
@@ -18,7 +17,6 @@ import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
-import java.time.Instant
 
 /**
  * Budget's title and reorder button sit where Home's and the other tabs' headers do; nothing goes
@@ -45,10 +43,6 @@ class BudgetHeaderLayoutTest {
         // given: months that start on the 25th, the one running on the 15th from October 25 to November 24
         val october = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         val state = SampleBudgetState.copy(
-            timeRange = FromToTimeRange(
-                from = Instant.parse("2026-10-25T00:00:00Z"),
-                to = Instant.parse("2026-11-24T23:59:59Z"),
-            ),
             period = october,
             contentPeriod = october,
         )

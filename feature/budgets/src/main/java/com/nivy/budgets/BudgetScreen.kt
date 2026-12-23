@@ -12,19 +12,12 @@ import com.nivy.budgets.range.RangeSections
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
-import com.nivy.wallet.LocalPeriodState
-import com.nivy.ui.time.LocalTimeProvider
-import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.navigation.PieChartStatisticScreen
-import com.nivy.navigation.BudgetPage
-import com.nivy.wallet.data.model.toCloseTimeRange
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.navigation.BudgetPageScreen
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.colors.deleteRed
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.data.model.Budget
-import com.nivy.base.model.TransactionType
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.setValue
@@ -70,7 +63,6 @@ import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.theme.components.NivyDropdown
@@ -112,7 +104,8 @@ internal fun BoxWithConstraintsScope.UI(
     // What the tab shows of a month is the last state whose month was whole: while another month's
     // content is on its way, the one before stays, then fades through to it, sliding the way time
     // goes. The same month loading again changes where it is. A whole state's period is its content's.
-    // Until the first load ends no state is whole, and the tab shows the latest: it fills in as it loads.
+    // With none whole yet, as on the first load, or back from a budget's page that went to another
+    // month, the tab shows the latest: it fills in as it loads.
     val whole = rememberLastWhole(state) { state.contentPeriod != null || it.contentPeriod == null }
     val month = rememberFadeThrough(
         target = whole,
@@ -173,8 +166,10 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     ReorderModal(
-        visible = state.reorderModalVisible,
-        initialItems = state.budgets,
+        // Over those shown, once they're there: while another month's are on their way, the state holds
+        // none, and the dialog keeps the ones it opened with.
+        visible = state.reorderModalVisible && whole.contentPeriod != null,
+        initialItems = whole.budgets,
         dismiss = {
             onEvent(BudgetScreenEvent.OnReorderModalVisible(false))
         },
@@ -240,7 +235,7 @@ internal fun BoxWithConstraintsScope.UI(
 }
 
 // What belongs to the month: its buckets, or the way to set them up, then the budgets' panel, with
-// what was spent in it. A budget's tap opens its page on this month. Another period has its range's
+// what was spent in it. A budget's tap opens its page, on this month too. Another period has its range's
 // sections, without the budgets' panel. With no budget and no salary, the way to set up the buckets
 // is the tab's one empty state, with the way to add a budget in it.
 @Composable
@@ -252,23 +247,9 @@ private fun MonthContent(
     modifier: Modifier = Modifier,
 ) {
     val nav = navigation()
-    // What a budget's page names its period: a month as the bar does; a range by the first and last
-    // days it has, so that all time and the last N say which days they are too.
-    val month = if (state.range != null) {
-        state.timeRange?.toDisplay(LocalTimeFormatter.current)
-    } else {
-        state.period?.toDisplayLong(
-            startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-            timeProvider = LocalTimeProvider.current,
-            timeConverter = LocalTimeConverter.current,
-            timeFormatter = LocalTimeFormatter.current,
-        )
-    }.orEmpty()
-
     Column(modifier = modifier.fillMaxWidth()) {
         val split = state.split
         val range = state.range
-        val timeRange = state.timeRange?.toCloseTimeRange()
         val onAddBudget = { onEvent(BudgetScreenEvent.OnNewBudget) }.takeIf { state.budgets.isEmpty() }
         when {
             range != null -> RangeSections(
@@ -276,7 +257,7 @@ private fun MonthContent(
                 currency = state.baseCurrency,
                 salaryFromIncome = state.salaryFromIncome,
                 onSetUp = onBuckets,
-                onBudget = { budget -> timeRange?.let { nav.navigateTo(budgetPage(budget, month, it)) } },
+                onBudget = { budget -> nav.navigateTo(BudgetPageScreen(budget)) },
                 onAddBudget = onAddBudget,
             )
             split == null -> Unit
@@ -324,7 +305,7 @@ private fun MonthContent(
                         },
                         onDelete = { onDelete(item.budget) },
                     ) {
-                        timeRange?.let { nav.navigateTo(budgetPage(item.budget, month, it)) }
+                        nav.navigateTo(BudgetPageScreen(item.budget))
                     }
                 }
             }
@@ -422,9 +403,3 @@ private fun BudgetMenuItem(
         onClick = onClick,
     )
 }
-
-/** The budget's page: the pie chart of its expenses in [month], which [range] covers, listed under it. */
-private fun budgetPage(budget: Budget, month: String, range: ClosedTimeRange) = PieChartStatisticScreen(
-    type = TransactionType.EXPENSE,
-    budgetPage = BudgetPage(budget = budget, month = month, range = range),
-)

@@ -44,8 +44,8 @@ class CategoryPeriodLoader @Inject constructor(
 ) {
     /**
      * The page of [pageCategory], or without one that of the transactions without a category, in the
-     * accounts listed, in all of them when none is. A pie chart's slice gives its transactions in the
-     * period, [given]: any other page reads them.
+     * accounts listed, in all of them when none is. A budget's page, and Expenses or Income opened on a
+     * search's or a report's transactions, give the category's among theirs, [given]: otherwise they're read.
      */
     internal suspend fun initForCategory(
         state: CategoryLoadState,
