@@ -412,11 +412,19 @@ One that looks smaller than those around it gives way to another drawing, as
   income under the expenses. A date is 24 dp under the panel before it, and its panel 12 dp under
   it. Compact rows make panels the same way.
 - **Planned payments:** the plans' list is made as Upcoming is: One-time payments, then Recurring
-  payments, a panel each, its folding header the first piece. A plan's row is laid out as a
-  transaction's: its title and signed amount, then, in its editor's words, a line for when it
-  falls, in orange ("Every month from Dec 1", "Planned for Dec 12"), and, for one that ends, a grey
-  one ("Ends Nov 30, 2027"); then its chips. A plan whose account is gone says "Deleted account" on
-  its chip, and its row opens nothing.
+  payments, a panel each, its folding header the first piece, the plan due soonest first; those due
+  on the same day go by amount, the largest first. Under a section's title is what its plans come
+  to, out and in, in the text's color ("486.20 EUR out, 312.00 EUR in"); a recurring plan's amount
+  counts spread over a month, and the line says so ("750.00 EUR out, 2,100.00 EUR in each month"). A
+  plan's row is laid out as a transaction's: its title and signed amount, then a line for when it's
+  due next, in orange, and how often, in grey ("Next on Dec 1, every month"), or "Planned for Dec
+  12" for a one-time one; then its chips. Next is the first payment still to pay from today on, or,
+  with none planned ahead, the next one by the plan's schedule; never the day the plan started. A
+  payment whose day has passed, neither paid nor skipped, puts its plan first, with a line over the
+  next one in red ("Overdue since Nov 3"). A plan that isn't monthly has what it comes to a month at
+  the line's end, in grey ("40.52 EUR a month"), so the rows add up to the section's line; one that
+  ends has a grey line under it ("Ends Nov 30, 2027"). A plan whose account is gone says "Deleted
+  account" on its chip, and its row opens nothing.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans
