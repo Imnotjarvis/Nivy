@@ -25,6 +25,7 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.SimulationRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.navigation.SimulatorScreen
@@ -45,6 +46,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
@@ -58,8 +60,8 @@ import kotlin.random.Random
  * month panel details, of the projection's months; null for the one under the most pressure.
  * [floor] is the lowest the savings may go with the expense the panel "How much it can cost"
  * explores, nothing at first and kept while the page is; [room] is that panel's figures, worked out
- * at a floor. [sheet], [naming], [deleting], [choosing], [plan] and [settingFloor], the floor's
- * amount pad, are the dialogs open.
+ * at a floor. [sheet], [naming], [choosing], [plan] and [settingFloor], the floor's amount pad, are
+ * the dialogs open.
  */
 @Immutable
 data class SimulatorState(
@@ -73,7 +75,6 @@ data class SimulatorState(
     val selectedMonth: Int?,
     val sheet: ItemSheet?,
     val naming: Naming?,
-    val deleting: Boolean,
     val choosing: Boolean,
     val plan: PlanSheet?,
     val floor: Double,
@@ -97,7 +98,6 @@ sealed interface SimulatorEvent {
     data object Rename : SimulatorEvent
     data class SaveName(val name: String) : SimulatorEvent
     data object Delete : SimulatorEvent
-    data object ConfirmDelete : SimulatorEvent
 
     // The add and edit sheet.
     data object AddItem : SimulatorEvent
@@ -133,6 +133,7 @@ class SimulatorViewModel @Inject constructor(
     private val simulatorUseCase: SimulatorUseCase,
     private val addAsPlannedPayments: AddAsPlannedPaymentsUseCase,
     private val simulationRepository: SimulationRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val accountRepository: AccountRepository,
     private val accountCreator: AccountCreator,
     private val currencyRepository: CurrencyRepository,
@@ -153,7 +154,6 @@ class SimulatorViewModel @Inject constructor(
     private var selectedMonth by mutableStateOf<Int?>(null)
     private var sheet by mutableStateOf<ItemSheet?>(null)
     private var naming by mutableStateOf<Naming?>(null)
-    private var deleting by mutableStateOf(false)
     private var choosing by mutableStateOf(false)
     private var plan by mutableStateOf<PlanSheet?>(null)
     private var floor by mutableDoubleStateOf(0.0)
@@ -162,6 +162,10 @@ class SimulatorViewModel @Inject constructor(
 
     // The expense the panel "How much it can cost" was asked to explore, while the page is.
     private var exploring: SimulationItemId? = null
+
+    // The simulation deleted last, which Undo brings back.
+    private var deleted: SimulationId? = null
+    private var deleting: Job? = null
 
     // The projections drawn for the plan, by range: the one shown, and those an expense is judged over.
     private var drawn: Drawn? = null
@@ -183,7 +187,6 @@ class SimulatorViewModel @Inject constructor(
         selectedMonth = selectedMonth,
         sheet = sheet,
         naming = naming,
-        deleting = deleting,
         choosing = choosing,
         plan = plan,
         floor = floor,
@@ -195,8 +198,19 @@ class SimulatorViewModel @Inject constructor(
         viewModelScope.launch {
             val base = currencyRepository.getBaseCurrency()
             currency = base.code
+            selectedMonth = null
             show(screen.simulationId?.let(::SimulationId))
             startDayOfMonth = appPreferences.startDayOfMonth()
+            readAhead()
+        }
+    }
+
+    /** Reads everything again, as after Undo: the simulation it brought back shows, or the same one. */
+    fun reload() {
+        viewModelScope.launch {
+            val back = simulationRepository.findAll().find { it.id == deleted }
+            deleted = null
+            show(back?.id ?: simulation?.id)
             readAhead()
         }
     }
@@ -221,8 +235,7 @@ class SimulatorViewModel @Inject constructor(
             }
             SimulatorEvent.Rename -> naming = Naming(simulation)
             is SimulatorEvent.SaveName -> saveName(event.name)
-            SimulatorEvent.Delete -> deleting = true
-            SimulatorEvent.ConfirmDelete -> deleteSimulation()
+            SimulatorEvent.Delete -> deleteSimulation()
             SimulatorEvent.AddItem -> openSheet(ItemDraft.new(firstMonth(), orderNum = nextItemOrder()))
             is SimulatorEvent.EditItem ->
                 items.find { it.item.id == event.item }?.let { openSheet(ItemDraft.of(it.item)) }
@@ -245,7 +258,6 @@ class SimulatorViewModel @Inject constructor(
             SimulatorEvent.Dismiss -> {
                 sheet = null
                 naming = null
-                deleting = false
                 choosing = false
                 plan = null
                 settingFloor = false
@@ -258,9 +270,10 @@ class SimulatorViewModel @Inject constructor(
         val all = simulationRepository.findAll()
         simulations = all.toImmutableList()
         val shown = all.find { it.id == id } ?: all.firstOrNull()
+        // The month picked stays while the same one shows, as when Undo brings back an item.
+        if (shown?.id != simulation?.id) selectedMonth = null
         simulation = shown
         factor = shown?.let { BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(currency)).factor(it.currency) }
-        selectedMonth = null
         loadItems()
     }
 
@@ -395,8 +408,9 @@ class SimulatorViewModel @Inject constructor(
 
     private fun deleteItem() {
         val id = sheet?.draft?.id ?: return
+        val item = items.find { it.item.id == id }?.item ?: return
         sheet = null
-        write { simulationRepository.deleteItemById(id) }
+        write { deleteWithUndo.simulationItem(item) }
     }
 
     private fun saveName(typed: String) {
@@ -416,9 +430,14 @@ class SimulatorViewModel @Inject constructor(
 
     private fun deleteSimulation() {
         val shown = simulation ?: return
-        deleting = false
-        viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { simulationRepository.deleteById(shown.id) }) show(null)
+        // The next simulation shows in its place: a second tap would delete that one too.
+        if (deleting?.isActive == true) return
+        deleting = viewModelScope.launch {
+            if (userWrites.run(R.string.msg_change_not_saved) { deleteWithUndo.simulation(shown) }) {
+                deleted = shown.id
+                show(null)
+                delay(SecondTapMillis)
+            }
         }
     }
 
@@ -433,6 +452,11 @@ class SimulatorViewModel @Inject constructor(
     private fun firstMonth() = ahead?.first ?: YearMonth.from(timeProvider.localDateNow()).plusMonths(1)
 
     private fun nextItemOrder(): Double = (items.maxOfOrNull { it.item.orderNum } ?: -1.0) + 1
+
+    private companion object {
+        // Two taps closer than this are one, meant once.
+        const val SecondTapMillis = 500L
+    }
 }
 
 // The projections drawn for [plan] on the months [ahead] with the day's [seed], by range.

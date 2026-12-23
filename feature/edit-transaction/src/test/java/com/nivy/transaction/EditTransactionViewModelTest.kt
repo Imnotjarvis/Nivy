@@ -23,6 +23,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -580,6 +581,46 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         transfer.metadata.creditCard shouldBe visa.id
         transfer.metadata.purchaseDateTime shouldBe FixedTime.utcNow()
         transfer.time shouldBe Instant.parse("2026-12-15T12:00:00Z")
+    }
+
+    @Test
+    fun `deleted, it isn't saved again as its title leaves the screen`() {
+        // given
+        val lunch = lunch()
+        open(lunch)
+
+        // when: the title's field says its text once more as the editor closes
+        viewModel.onEvent(EditTransactionViewEvent.Delete)
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Lunch"))
+
+        // then
+        coVerify(exactly = 1) { deleteWithUndo.transaction(lunch.id) }
+        coVerify(exactly = 0) { transactionRepo.save(any()) }
+    }
+
+    @Test
+    fun `a change still being saved is saved before Delete, not after it`() {
+        // given: a slow phone
+        val lunch = lunch()
+        val written = CompletableDeferred<Unit>()
+        coEvery { transactionRepo.save(any()) } coAnswers { written.await() }
+        open(lunch)
+        viewModel.onEvent(EditTransactionViewEvent.OnTitleChanged("Dinner"))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.Delete)
+
+        // then
+        coVerify(exactly = 0) { deleteWithUndo.transaction(any()) }
+
+        // when
+        written.complete(Unit)
+
+        // then
+        coVerifyOrder {
+            transactionRepo.save(any())
+            deleteWithUndo.transaction(lunch.id)
+        }
     }
 
     @Test

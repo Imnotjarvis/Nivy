@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.accounts.AccountsTab
 import com.nivy.base.model.TransactionType
 import com.nivy.home.HomeTab
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.navigation.EditPlannedScreen
@@ -52,7 +53,7 @@ fun BoxWithConstraintsScope.MainScreen(
     val viewModel: MainViewModel = viewModel()
     val barScroll = rememberBottomBarScroll()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(LocalOutsideChanges.current) {
         viewModel.start()
     }
     // Each time the app opens or comes back to the main screen: what came due adds itself, and the

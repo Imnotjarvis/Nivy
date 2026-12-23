@@ -10,7 +10,9 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Simulation
+import com.nivy.data.model.SimulationId
 import com.nivy.data.model.SimulationItem
+import com.nivy.data.model.SimulationItemId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
@@ -20,7 +22,9 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.SimulationRepository
+import com.nivy.domain.UndoOffers
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.usecase.AddAsPlannedPaymentsUseCase
@@ -38,6 +42,7 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.YearMonth
 import java.util.UUID
@@ -71,6 +76,26 @@ class SimulatorViewModelTest {
             coEvery { deleteItemById(any()) } answers { items.removeAll { it.id.value == uuid(firstArg()) } }
     }
 
+    private val undoOffers = UndoOffers(mockk(relaxed = true))
+    private val deleteWithUndo = DeleteWithUndoUseCase(
+        transactionRepository = mockk(),
+        tagRepository = mockk(),
+        plannedPaymentRuleRepository = mockk(),
+        dueTransactionsUseCase = mockk(),
+        quickAddRepository = mockk(),
+        budgetRepository = mockk(),
+        loanRepository = mockk(),
+        loanTransactionsUseCase = mockk(),
+        simulationRepository = repository,
+        accountRepository = mockk(),
+        accountValueRepository = mockk(),
+        appPreferences = mockk(),
+        databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
+            override suspend fun <R> run(block: suspend () -> R): R = block()
+        },
+        undoOffers = undoOffers,
+    )
+
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private val viewModel = viewModel(TestDispatchersProvider)
@@ -90,6 +115,7 @@ class SimulatorViewModelTest {
             timeConverter = TestTimeConverter(),
         ),
         simulationRepository = repository,
+        deleteWithUndo = deleteWithUndo,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(Bank) },
         accountCreator = mockk(relaxed = true),
         currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },
@@ -290,11 +316,52 @@ class SimulatorViewModelTest {
 
     @Test
     fun `deleting the only simulation leaves none`() =
-        test(SimulatorEvent.Delete, SimulatorEvent.ConfirmDelete) {
-            deleting shouldBe false
+        test(SimulatorEvent.Delete) {
             simulation.shouldBeNull()
             simulations.shouldBeEmpty()
             items.shouldBeEmpty()
+        }
+
+    @Test
+    fun `a simulation deleted and brought back shows again, with its items`() {
+        // given: the second of two
+        val second = SimulatorSample.Car.copy(id = SimulationId(UUID.randomUUID()), orderNum = 5.0)
+        simulations += second
+        items += fuel.copy(id = SimulationItemId(UUID.randomUUID()), simulation = second.id)
+
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when
+            actions = {
+                viewModel.start(SimulatorScreen(simulationId = second.id.value))
+                viewModel.onEvent(SimulatorEvent.Delete)
+                simulations shouldBe listOf(SimulatorSample.Car)
+                undo()
+            },
+        ) {
+            // then
+            simulation shouldBe second
+            items.map { it.item.title } shouldBe listOf(fuel.title)
+        }
+    }
+
+    @Test
+    fun `an item deleted and brought back is there again, the simulation and the month shown the same`() =
+        runComposeTest(
+            present = { viewModel.uiState() },
+            // when
+            actions = {
+                viewModel.start(SimulatorScreen())
+                viewModel.onEvent(SimulatorEvent.SelectMonth(5))
+                viewModel.onEvent(SimulatorEvent.EditItem(loan.id))
+                viewModel.onEvent(SimulatorEvent.DeleteItem)
+                undo()
+            },
+        ) {
+            // then
+            simulation shouldBe SimulatorSample.Car
+            items.map { it.item }.toSet() shouldBe SimulatorSample.Items.toSet()
+            selectedMonth shouldBe 5
         }
 
     @Test
@@ -336,7 +403,6 @@ class SimulatorViewModelTest {
             SimulatorEvent.EditItem(loan.id),
             SimulatorEvent.DeleteItem,
             SimulatorEvent.Delete,
-            SimulatorEvent.ConfirmDelete,
         ) {
             simulation.shouldBeNull()
             verify { saveHaptics wasNot Called }
@@ -370,6 +436,12 @@ class SimulatorViewModelTest {
             archived = false,
             orderNum = 0.0,
         )
+    }
+
+    // As the message's Undo does, and the page after it.
+    private fun undo() {
+        runBlocking { undoOffers.accept(undoOffers.current.value!!) }
+        viewModel.reload()
     }
 
     private fun test(vararg events: SimulatorEvent, verify: SimulatorState.() -> Unit) = runComposeTest(

@@ -30,8 +30,6 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
-import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
 import com.nivy.wallet.domain.logic.model.EditLoanRecordData
@@ -51,8 +49,6 @@ import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.utils.keptAmount
-import com.nivy.wallet.utils.unbroken
 import java.time.Instant
 import java.util.UUID
 
@@ -122,7 +118,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     val pickedTime = dialogData(dateTime, visible = modal != null)
     val dateTime = shown?.loanRecord?.dateTime ?: pickedTime
     var amountModalVisible by remember { mutableStateOf(false) }
-    var deleteModalVisible by remember(shown?.id) { mutableStateOf(false) }
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
     var accountChangeConformationModal by remember { mutableStateOf(false) }
 
@@ -181,7 +176,8 @@ fun BoxWithConstraintsScope.LoanRecordModal(
                 Spacer(Modifier.weight(1f))
 
                 ModalDelete {
-                    deleteModalVisible = true
+                    onDelete(initialRecord)
+                    dismiss()
                 }
 
                 Spacer(Modifier.width(24.dp))
@@ -324,20 +320,6 @@ fun BoxWithConstraintsScope.LoanRecordModal(
         amount = newAmount
     }
 
-    PaymentDeleteModal(
-        visible = deleteModalVisible,
-        record = initialRecord,
-        currency = shown?.baseCurrency ?: "",
-        dismiss = { deleteModalVisible = false }
-    ) {
-        if (initialRecord != null) {
-            onDelete(initialRecord)
-        }
-        deleteModalVisible = false
-        reCalculate = false
-        dismiss()
-    }
-
     AccountModal(
         modal = accountModalData,
         onCreateAccount = onCreateAccount,
@@ -450,39 +432,6 @@ private fun PaymentTypeTrack(
     ) {
         onTypeChanged(types[it])
     }
-}
-
-/**
- * Asks before a payment is deleted: "Delete the 200.00 EUR payment of Nov 7?", the [record]'s
- * amount in its [currency] and its date.
- */
-@Composable
-internal fun BoxWithConstraintsScope.PaymentDeleteModal(
-    visible: Boolean,
-    record: LoanRecord?,
-    currency: String,
-    dismiss: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val timeFormatter = LocalTimeFormatter.current
-    DeleteModal(
-        visible = visible,
-        title = stringResource(R.string.confirm_deletion),
-        description = if (record != null) {
-            // The amount and the date each kept on one line.
-            stringResource(
-                R.string.loan_delete_payment,
-                keptAmount(record.amount.value, currency),
-                with(timeFormatter) {
-                    record.dateTime.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
-                }.unbroken()
-            )
-        } else {
-            ""
-        },
-        dismiss = dismiss,
-        onDelete = onDelete,
-    )
 }
 
 /**

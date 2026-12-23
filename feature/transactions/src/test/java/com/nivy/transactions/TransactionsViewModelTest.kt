@@ -36,6 +36,7 @@ import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
@@ -137,6 +138,8 @@ class TransactionsViewModelTest {
         coEvery { load(any(), any()) } returns null
     }
 
+    private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
+
     private val viewModel = TransactionsViewModel(
         accountRepository = accountRepository,
         categoryRepository = categoryRepository,
@@ -169,6 +172,7 @@ class TransactionsViewModelTest {
             coEvery { findByAccount(any()) } returns emptyList()
         },
         accountValueRepository = mockk(relaxUnitFun = true),
+        deleteWithUndo = deleteWithUndo,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         features = mockk(relaxed = true),
@@ -555,15 +559,17 @@ class TransactionsViewModelTest {
     fun `skipping a due transaction, and deleting a value or the account, is silent`() {
         // given
         val due = expense(bank, settled = false)
+        val worth = worth(bank)
         viewModel.start(bankPage)
 
         // when
         viewModel.onEvent(TransactionsEvent.SkipTransaction(bankPage, due))
-        viewModel.onEvent(TransactionsEvent.DeleteValue(bankPage, worth(bank)))
+        viewModel.onEvent(TransactionsEvent.DeleteValue(bankPage, worth))
         viewModel.onEvent(TransactionsEvent.Delete(bankPage))
 
         // then
         coVerify(exactly = 1) { dueTransactionsUseCase.skip(listOf(due)) }
+        coVerify(exactly = 1) { deleteWithUndo.accountValue(worth, bank.asset) }
         verify { saveHaptics wasNot Called }
     }
 

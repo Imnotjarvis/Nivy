@@ -33,6 +33,7 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.DueTransactionsUseCase.Handled
 import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -314,6 +315,17 @@ class DueTransactionsUseCaseTest {
 
         // then: the later one still adds itself on its day
         declined shouldBe setOf(yesterday.id.value.toString(), tonight.id.value.toString())
+    }
+
+    @Test
+    fun `an automatic payment deleted before the app added it adds itself still, once back`() = runTest {
+        // when: one due yesterday, deleted and taken back
+        val yesterday = expense(rule = AutomaticRule.id, settled = false)
+        useCase.takeBack(listOf(Handled(yesterday, AutomaticRule, addsItself = true)))
+
+        // then
+        coVerify { transactionRepository.saveMany(listOf(yesterday)) }
+        declined shouldBe emptySet()
     }
 
     @Test

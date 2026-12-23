@@ -12,6 +12,10 @@ import com.nivy.design.system.colors.Palette
 import com.nivy.domain.Undoable
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.UndoMessagePaparazziTest.Companion.CarPayment
+import com.nivy.wallet.ui.component.UndoMessagePaparazziTest.Companion.Eur
+import com.nivy.wallet.ui.component.UndoMessagePaparazziTest.Companion.FundsWorth
+import com.nivy.wallet.ui.component.UndoMessagePaparazziTest.Companion.Rent
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.collections.shouldContain
@@ -36,6 +40,10 @@ class UndoMessageHiddenTest(@TestParameter private val case: Case) : HiddenAmoun
         ),
         Nameless(Undoable.Paid(payment(title = null, 25.0)), "Paid **** EUR"),
         Skipped(Undoable.Skipped(listOf(payment("Phone bill", 25.0))), "Skipped Phone bill, **** EUR"),
+        Deleted(Undoable.DeletedTransaction(payment("Lunch", 12.5)), "Deleted Lunch, **** EUR"),
+        PlanDeleted(Undoable.DeletedPlannedPayment(Rent, Eur), "Deleted the planned payment: Rent, **** EUR"),
+        LoanPaymentDeleted(Undoable.DeletedLoanPayment(CarPayment, Eur), "Deleted the payment of Oct 7, **** EUR"),
+        ValueDeleted(Undoable.DeletedAccountValue(FundsWorth, Eur), "Deleted the value of Nov 1, **** EUR"),
     }
 
     @Test

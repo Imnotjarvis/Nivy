@@ -3,8 +3,6 @@ package com.nivy.transaction
 import androidx.compose.ui.graphics.Color
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.AccountId
-import com.nivy.data.model.Expense
-import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -201,13 +199,6 @@ class EditTransactionAccountsTest : EditTransactionViewModelFixture() {
             creditCard shouldBe visa
             charge shouldBe null
         }
-    }
-
-    private fun open(transaction: Expense) {
-        coEvery { transactionRepo.findById(transaction.id) } returns transaction
-        viewModel.start(
-            EditTransactionScreen(initialTransactionId = transaction.id.value, type = TransactionType.EXPENSE)
-        )
     }
 
     private companion object {

@@ -2,7 +2,15 @@ package com.nivy.domain
 
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
+import com.nivy.data.model.AccountValue
+import com.nivy.data.model.Budget
+import com.nivy.data.model.LoanRecord
+import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.data.model.QuickAdd
+import com.nivy.data.model.Simulation
+import com.nivy.data.model.SimulationItem
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.primitive.AssetCode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,6 +30,26 @@ sealed interface Undoable {
 
     /** Due [transactions] left out without paying them, one or more. */
     data class Skipped(val transactions: List<Transaction>) : Undoable
+
+    /** One [transaction] deleted, paid or due. */
+    data class DeletedTransaction(val transaction: Transaction) : Undoable
+
+    /** A planned payment deleted, with what it had still to pay, its amount in [currency] when known. */
+    data class DeletedPlannedPayment(val rule: PlannedPaymentRule, val currency: AssetCode?) : Undoable
+
+    data class DeletedQuickAdd(val quickAdd: QuickAdd) : Undoable
+
+    data class DeletedBudget(val budget: Budget) : Undoable
+
+    /** A loan's payment deleted, its amount in [currency]. */
+    data class DeletedLoanPayment(val record: LoanRecord, val currency: AssetCode) : Undoable
+
+    data class DeletedSimulation(val simulation: Simulation) : Undoable
+
+    data class DeletedSimulationItem(val item: SimulationItem) : Undoable
+
+    /** What an investment account was worth on a day deleted, in its [currency]. */
+    data class DeletedAccountValue(val value: AccountValue, val currency: AssetCode) : Undoable
 }
 
 /** What was [done], while it can still be taken back. */
@@ -44,6 +72,14 @@ class UndoOffers @Inject constructor(private val dataObserver: DataObserver) {
     /** Ends [offer], unless another has replaced it. */
     fun withdraw(offer: UndoOffer) {
         offered.compareAndSet(offer, null)
+    }
+
+    /**
+     * Ends the offer there is, if any: what takes much away for good, as an account or a loan with its
+     * payments, can take what it would be put back into.
+     */
+    fun withdraw() {
+        offered.value = null
     }
 
     /** Takes [offer] back, once: a second tap, or one after it ended, does nothing. */

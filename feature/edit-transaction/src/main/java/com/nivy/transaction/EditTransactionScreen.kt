@@ -83,7 +83,7 @@ internal fun BoxWithConstraintsScope.UI(
                 // A loan record's type is the loan's: the toolbar names it without offering a change.
                 typeEditable = !state.displayLoanHelper.isLoanRecord,
                 initialTransactionId = screen.initialTransactionId,
-                onDeleteTrnModal = typing.closing { open.delete = true },
+                onDeleteTrnModal = typing.closing { onEvent(EditTransactionViewEvent.Delete) },
                 onChangeTransactionTypeModal = typing.closing { open.changeType = true },
                 menu = toolbarMenu(screen, state, typing, title = { titleTextFieldValue.text }, onEvent),
             )

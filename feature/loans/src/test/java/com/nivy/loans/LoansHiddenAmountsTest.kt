@@ -9,7 +9,6 @@ import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanRecord
 import com.nivy.loans.loandetails.LoanRecordModal
 import com.nivy.loans.loandetails.LoanRecordModalData
-import com.nivy.loans.loandetails.PaymentDeleteModal
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.utils.AmountPrivacy
@@ -96,23 +95,10 @@ class LoansHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
-    fun `a payment's dialog hides its saved amount, also as it's asked whether to delete it`() {
+    fun `a payment's dialog hides its saved amount`() {
         amountsLeftOn { On { PaymentDialog(LoanSamples.CarPayment) } } shouldBe emptySet()
-        said shouldContain "Hidden"
 
-        amountsLeftOn {
-            On {
-                PaymentDialog(LoanSamples.CarPayment)
-                PaymentDeleteModal(
-                    visible = true,
-                    record = LoanSamples.CarPayment,
-                    currency = "EUR",
-                    dismiss = {},
-                    onDelete = {},
-                )
-            }
-        } shouldBe emptySet()
-        words.any { "**** EUR" in it.replace('\u00A0', ' ') } shouldBe true
+        said shouldContain "Hidden"
     }
 
     @Test

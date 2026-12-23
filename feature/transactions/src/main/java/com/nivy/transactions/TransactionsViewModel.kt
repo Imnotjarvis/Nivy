@@ -28,6 +28,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.account.AccountIncomeExpenseUseCase
 import com.nivy.domain.usecase.account.AccountTransactionsUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
@@ -82,6 +83,7 @@ class TransactionsViewModel @Inject constructor(
     private val exchangeUseCase: ExchangeUseCase,
     private val creditCardRepository: CreditCardRepository,
     private val accountValueRepository: AccountValueRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
     private val features: Features,
@@ -465,8 +467,9 @@ class TransactionsViewModel @Inject constructor(
     }
 
     private fun deleteValue(screen: TransactionsScreen, value: AccountValue) {
+        val currency = account.value?.asset ?: return
         viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { accountValueRepository.deleteById(value.id) }) {
+            if (userWrites.run(R.string.msg_change_not_saved) { deleteWithUndo.accountValue(value, currency) }) {
                 start(screen = screen, timePeriod = period.value, reset = false)
             }
         }

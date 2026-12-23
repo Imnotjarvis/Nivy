@@ -177,7 +177,6 @@ internal object SimulatorSample {
             selectedMonth = selected,
             sheet = sheet,
             naming = naming,
-            deleting = false,
             choosing = choosing,
             plan = plan,
             floor = floor,

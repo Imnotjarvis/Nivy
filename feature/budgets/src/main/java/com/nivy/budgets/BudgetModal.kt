@@ -32,7 +32,6 @@ import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
@@ -91,7 +90,6 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     }
 
     var amountModalVisible by remember(shown) { mutableStateOf(false) }
-    var deleteModalVisible by remember(shown) { mutableStateOf(false) }
 
     NivyModal(
         visible = modal != null,
@@ -140,7 +138,8 @@ internal fun BoxWithConstraintsScope.BudgetModal(
                 Spacer(Modifier.weight(1f))
 
                 ModalDelete {
-                    deleteModalVisible = true
+                    onDelete(initialBudget)
+                    dismiss()
                 }
 
                 Spacer(Modifier.width(24.dp))
@@ -204,22 +203,6 @@ internal fun BoxWithConstraintsScope.BudgetModal(
         dismiss = { amountModalVisible = false }
     ) {
         amount = it
-    }
-
-    DeleteModal(
-        visible = deleteModalVisible,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(
-            R.string.confirm_budget_deletion_warning,
-            nameTextFieldValue.text
-        ),
-        dismiss = { deleteModalVisible = false }
-    ) {
-        if (initialBudget != null) {
-            onDelete(initialBudget)
-        }
-        deleteModalVisible = false
-        dismiss()
     }
 }
 

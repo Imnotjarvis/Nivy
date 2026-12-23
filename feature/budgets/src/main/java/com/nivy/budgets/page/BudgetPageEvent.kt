@@ -23,6 +23,6 @@ sealed interface BudgetPageEvent {
     data object OnDismissDialog : BudgetPageEvent
     data class OnSave(val budget: Budget) : BudgetPageEvent
 
-    /** The budget deleted from its dialog, once the dialog's question is answered. */
+    /** The budget deleted from its dialog, at once: its message offers Undo. */
     data class OnDelete(val budget: Budget) : BudgetPageEvent
 }

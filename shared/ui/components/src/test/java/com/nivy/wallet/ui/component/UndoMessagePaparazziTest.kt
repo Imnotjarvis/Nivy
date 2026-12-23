@@ -11,10 +11,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.LoanRecordType
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.model.AccountValue
+import com.nivy.data.model.AccountValueId
+import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
+import com.nivy.data.model.LoanId
+import com.nivy.data.model.LoanRecord
+import com.nivy.data.model.LoanRecordId
+import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.data.model.PlannedPaymentRuleId
+import com.nivy.data.model.QuickAdd
+import com.nivy.data.model.QuickAddId
+import com.nivy.data.model.Simulation
+import com.nivy.data.model.SimulationId
+import com.nivy.data.model.SimulationItem
+import com.nivy.data.model.SimulationItemId
+import com.nivy.data.model.SimulationItemKind
+import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.model.primitive.NonNegativeDouble
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.Undoable
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -23,6 +44,8 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
+import java.time.YearMonth
+import java.util.UUID
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +81,22 @@ class UndoMessagePaparazziTest(
         Undoable.QuickAdded(payment(title = null, 2.2)),
     )
 
+    @Test
+    fun `snapshot what was deleted, by its name, its amount or both`() = snapshotMessages(
+        Undoable.DeletedTransaction(payment("Lunch", 12.5)),
+        Undoable.DeletedPlannedPayment(Rent, Eur),
+        Undoable.DeletedQuickAdd(coffee),
+        Undoable.DeletedBudget(food),
+    )
+
+    @Test
+    fun `snapshot what was deleted off a loan, an investment and the simulator`() = snapshotMessages(
+        Undoable.DeletedLoanPayment(CarPayment, Eur),
+        Undoable.DeletedAccountValue(FundsWorth, Eur),
+        Undoable.DeletedSimulation(newCar),
+        Undoable.DeletedSimulationItem(solarPanels),
+    )
+
     // One under the other, each as over the foot of a page of its own.
     private fun snapshotMessages(vararg done: Undoable) {
         val dark = theme == PaparazziTheme.Dark
@@ -74,11 +113,81 @@ class UndoMessagePaparazziTest(
         }
     }
 
-    private companion object {
+    private val coffee = QuickAdd(
+        id = QuickAddId(UUID.randomUUID()),
+        type = TransactionType.EXPENSE,
+        account = Bank.id,
+        toAccount = null,
+        amount = null,
+        category = null,
+        title = NotBlankTrimmedString.unsafe("Coffee"),
+        creditCard = null,
+        orderNum = 0.0,
+    )
+    private val food = Budget(
+        id = BudgetId(UUID.randomUUID()),
+        name = NotBlankTrimmedString.unsafe("Food"),
+        amount = PositiveDouble.unsafe(400.0),
+        categories = emptyList(),
+        accounts = emptyList(),
+        orderNum = 0.0,
+    )
+    private val newCar = Simulation(
+        id = SimulationId(UUID.randomUUID()),
+        name = NotBlankTrimmedString.unsafe("New car"),
+        currency = Eur,
+        orderNum = 0.0,
+    )
+    private val solarPanels = SimulationItem(
+        id = SimulationItemId(UUID.randomUUID()),
+        simulation = newCar.id,
+        title = NotBlankTrimmedString.unsafe("Solar panels"),
+        on = true,
+        kind = SimulationItemKind.Once(PositiveDouble.unsafe(6_000.0), YearMonth.of(2027, 3), income = false),
+        orderNum = 0.0,
+    )
+
+    internal companion object {
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 6, 12, 0))
         val Bank = previewAccount("Bank", Palette.Blue3, currency = "EUR")
         val Savings = previewAccount("Savings", Palette.Purple1, currency = "EUR")
         val Gym = previewCategory("Gym", Palette.Orange3)
+        val Eur = AssetCode.EUR
+
+        val Rent = PlannedPaymentRule(
+            id = PlannedPaymentRuleId(UUID.randomUUID()),
+            type = TransactionType.EXPENSE,
+            account = Bank.id,
+            toAccount = null,
+            amount = PositiveDouble.unsafe(650.0),
+            category = null,
+            title = NotBlankTrimmedString.unsafe("Rent"),
+            description = null,
+            startDate = FixedTime.utcNow(),
+            interval = null,
+            endDate = null,
+            creditCard = null,
+        )
+
+        val CarPayment = LoanRecord(
+            id = LoanRecordId(UUID.randomUUID()),
+            loan = LoanId(UUID.randomUUID()),
+            amount = PositiveDouble.unsafe(200.0),
+            note = null,
+            dateTime = Instant.parse("2026-10-07T09:00:00Z"),
+            interest = false,
+            account = null,
+            convertedAmount = null,
+            type = LoanRecordType.DECREASE,
+        )
+
+        val FundsWorth = AccountValue(
+            id = AccountValueId(UUID.randomUUID()),
+            account = Savings.id,
+            time = Instant.parse("2026-11-01T09:00:00Z"),
+            value = NonNegativeDouble.unsafe(10_000.0),
+            cash = NonNegativeDouble.unsafe(250.0),
+        )
 
         fun payment(
             title: String?,
