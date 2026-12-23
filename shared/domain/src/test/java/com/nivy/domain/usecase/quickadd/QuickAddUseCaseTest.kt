@@ -16,7 +16,6 @@ import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.QuickAdd
 import com.nivy.data.model.QuickAddId
 import com.nivy.data.model.Transaction
-import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.AssetCode
@@ -25,12 +24,13 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
@@ -71,6 +71,7 @@ class QuickAddUseCaseTest {
     }
     private val timeProvider = mockk<TimeProvider> { every { utcNow() } returns Now }
     private val dataObserver = mockk<DataObserver>(relaxUnitFun = true)
+    private val undoOffers = UndoOffers(dataObserver)
 
     private val useCase = QuickAddUseCase(
         accountRepository = accountRepository,
@@ -79,6 +80,7 @@ class QuickAddUseCaseTest {
         creditCardChargeUseCase = creditCardChargeUseCase,
         timeProvider = timeProvider,
         dataObserver = dataObserver,
+        undoOffers = undoOffers,
     )
 
     @Test
@@ -120,6 +122,7 @@ class QuickAddUseCaseTest {
         // then
         added shouldBe null
         saved shouldBe emptyList()
+        undoOffers.current.value shouldBe null
     }
 
     @Test
@@ -183,19 +186,21 @@ class QuickAddUseCaseTest {
     }
 
     @Test
-    fun `taking it back deletes the transaction, and Home hears of it`() = runTest {
+    fun `taken back, the transaction is deleted, and Home hears of it`() = runTest {
         // given
-        val id = TransactionId(UUID.randomUUID())
+        val added = useCase.add(Metro)!!
+        val offer = undoOffers.current.value!!
+        offer.done shouldBe Undoable.QuickAdded(added)
 
         // when
-        useCase.undo(id)
+        undoOffers.accept(offer)
 
         // then
         coVerifyOrder {
-            transactionRepository.deleteById(id)
+            transactionRepository.deleteById(added.id)
             dataObserver.post(DataWriteEvent.TransactionsChanged)
         }
-        coVerify(exactly = 0) { transactionRepository.save(any()) }
+        saved shouldBe listOf(added)
     }
 
     private companion object {

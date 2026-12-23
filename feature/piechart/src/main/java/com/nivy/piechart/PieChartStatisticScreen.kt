@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,6 +34,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.design.system.colors.Gray
@@ -60,8 +60,8 @@ fun BoxWithConstraintsScope.PieChartStatisticScreen(
     val viewModel: PieChartStatisticViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
-    LaunchedEffect(Unit) {
-        viewModel.onEvent(PieChartStatisticEvent.OnStart(screen))
+    PageLoadEffect { opening ->
+        viewModel.onEvent(PieChartStatisticEvent.OnStart(screen, opening))
     }
 
     UI(

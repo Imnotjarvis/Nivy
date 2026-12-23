@@ -67,6 +67,10 @@ One that looks smaller than those around it gives way to another drawing, as
 - **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
   them when that currency changes, and a loan's when its account is deleted; a new one goes there.
+- **The day a planned payment counts on:** its due day, however late it's paid, by a tap or by
+  itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
+  With a credit card, it's the day the card charges that purchase
+  (`DueTransactionsUseCase.settle`).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
@@ -320,6 +324,19 @@ One that looks smaller than those around it gives way to another drawing, as
   (`LocalHapticFeedback`), which its setting turns off, never its vibrator. A save's comes from
   `UserWrites.save`, or from `SaveHaptics` where it isn't one write, and the app's activity plays
   it (`SaveClicks`), as the page that saved may be gone by then.
+- **Undo:** a tap that takes something off a page, or adds it, without asking first says what it did
+  in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
+  and the automatic payments added as the app opens. The use case that does it offers it
+  (`UndoOffers`), with what puts everything back as it was, and the app's root shows it
+  (`UndoViewModel`, `UndoMessage`), one at a time, the latest. It says what, how much and, for a
+  payment that doesn't count today, the day it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5
+  seconds, 8 for what the app added by itself, and goes with the person from page to page, but not
+  into an editor. It sits above the bottom bar, in the same place on a page without one, and above
+  the keyboard. A page that loads as it opens takes `LocalOutsideChanges` as its key, so Undo loads
+  it again, or loads in `PageLoadEffect`, which says whether it's opening, where a month, a row or a
+  search would otherwise be lost. A second tap, before the page shows the first one's change, does
+  nothing: what the use case takes away is read again first. What takes away several at once, as
+  Skip all, asks first too.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a
@@ -487,8 +504,10 @@ One that looks smaller than those around it gives way to another drawing, as
   few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
   never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
   switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
-  point, as Privacy's "Hide balance". Deleting everything is Your data's last row, in the text's
-  color, behind two confirmations: no red, and no Danger zone.
+  point, as Privacy's "Hide balance". When what a switch turns on has failed, its grey line says so
+  instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
+  folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
+  often, in the text's color, behind two confirmations: no red, and no Danger zone.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
   which way the money went, one over the other where both names don't fit on a line. A compact row
