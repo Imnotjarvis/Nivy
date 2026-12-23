@@ -36,9 +36,9 @@ class PlannedPaymentsGenerator @Inject constructor(
 ) {
     /**
      * Replaces the rule's unpaid transactions: one for a one-time rule, and for a recurring one,
-     * up to [GeneratedInstancesLimit] within three years and up to its end date. The occurrences
-     * already handled stay as they are: the paid ones, and the skipped ones (a skip deletes its
-     * transaction).
+     * up to [GeneratedInstancesLimit] within three years, or the next one alone when it's further
+     * away, and up to its end date. The occurrences already handled stay as they are: the paid ones,
+     * and the skipped ones (a skip deletes its transaction).
      *
      * On the dates of [previous], the rule as it was, an occurrence gone from up to the last one
      * planned was handled, and an unpaid one moved to another day stays there. On new dates, or for a
@@ -126,16 +126,17 @@ class PlannedPaymentsGenerator @Inject constructor(
             Occurrences(listOfNotNull(plannedTransaction(rule, values, date).takeIf { paidDates.isEmpty() }))
         } else if (sameDates != null) {
             val last = sameDates.plannedUntil ?: existing.maxOfOrNull { it.dueDate() }
-            // Those moved count to the limit, and it drops none there is.
+            // Those moved count to the limits, and neither drops any there is.
             val moved = existing.count { !it.settled } - onDates.size
             val limit = maxOf(GeneratedInstancesLimit - moved, onDates.size)
-            occurrences(rule, interval, values, limit) { date ->
+            val atLeast = maxOf(1 - moved, onDates.size)
+            occurrences(rule, interval, values, limit, atLeast) { date ->
                 date in unpaidDates || (last == null || date.isPlannedAfter(last)) && date !in paidDates
             }
         } else {
             val lastPaid = paidDates.maxOrNull()
             val firstUnpaid = unpaidDates.minOrNull()
-            occurrences(rule, interval, values, limit = GeneratedInstancesLimit) { date ->
+            occurrences(rule, interval, values, limit = GeneratedInstancesLimit, atLeast = 1) { date ->
                 val afterHandled = lastPaid == null || date > lastPaid
                 val stillUnpaid = firstUnpaid != null && date >= firstUnpaid
                 date !in paidDates && (afterHandled || stillUnpaid)
@@ -176,9 +177,8 @@ class PlannedPaymentsGenerator @Inject constructor(
         val unpaid = existing.count { !it.settled }
         val last = rule.plannedUntil
             ?: maxOf(handledUpTo, existing.maxOfOrNull { it.dueDate() } ?: handledUpTo)
-        val added = occurrences(rule, interval, values, limit = GeneratedInstancesLimit - unpaid) {
-            it.isPlannedAfter(last)
-        }
+        val limit = GeneratedInstancesLimit - unpaid
+        val added = occurrences(rule, interval, values, limit, atLeast = 1 - unpaid) { it.isPlannedAfter(last) }
         // One database transaction: a top-up cut short adds none and removes nothing.
         databaseTransaction.run {
             transactionRepository.saveMany(added.payments)
@@ -188,7 +188,8 @@ class PlannedPaymentsGenerator @Inject constructor(
         return added.payments
     }
 
-    // A rule with an end date and nothing [left] to pay has ended, and goes; one without one never does.
+    // A rule with an end date and nothing [left] to pay has ended, and goes, as its next payment is
+    // planned however far away; one without an end date never does.
     private suspend fun saveOrEnd(rule: PlannedPaymentRule, left: Int) {
         if (left == 0 && rule.endDate != null) {
             plannedPaymentRuleRepository.deleteById(rule.id)
@@ -223,20 +224,23 @@ class PlannedPaymentsGenerator @Inject constructor(
 
     /**
      * The rule's occurrences that [include] accepts, up to [limit] of them, three years from now
-     * (or from its start, if that is later), and the day of its end date.
+     * (or from its start, if that is later), and the day of its end date. It goes on past those three
+     * years until there are [atLeast] as many: a passport every ten years has its next one planned.
      */
     private fun occurrences(
         rule: PlannedPaymentRule,
         interval: PlannedPaymentInterval,
         values: Values,
         limit: Int,
+        atLeast: Int,
         include: (Instant) -> Boolean,
     ): Occurrences {
         val end = maxOf(rule.startDate, timeProvider.utcNow()).plusSeconds(GenerationPeriodSeconds)
         val planned = mutableListOf<Transaction>()
         var until: Instant? = null
         for (date in dates(rule, interval)) {
-            if (planned.size >= limit || !date.isBefore(end) || date.isAfterEndOf(rule)) break
+            val enough = if (date.isBefore(end)) limit else minOf(limit, atLeast)
+            if (planned.size >= enough || date.isAfterEndOf(rule)) break
             until = date
             if (include(date)) planned += plannedTransaction(rule, values, dueDate = date)
         }
