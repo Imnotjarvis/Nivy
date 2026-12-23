@@ -42,7 +42,7 @@ class SpentEachDayPaparazziTest(
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = BalanceSample.November9) {
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
-                    SpentEachDayPanel(detail, currency = "EUR")
+                    SpentEachDayPanel(detail, "EUR", detail.links("November 2026"), picked = null, onPick = {})
                     Spacer(Modifier.height(16.dp))
                     HabitTiles(checkNotNull(detail.habits), currency = "EUR", leftOut = detail.leftOut)
                 }

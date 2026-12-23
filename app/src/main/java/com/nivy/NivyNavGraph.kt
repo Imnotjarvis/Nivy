@@ -18,6 +18,7 @@ import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.ExchangeRatesScreen
+import com.nivy.navigation.FigureScreen
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.InsightsScreen
 import com.nivy.navigation.LoanDetailsScreen
@@ -47,6 +48,7 @@ import com.nivy.search.SearchScreen
 import com.nivy.settings.SettingsScreen
 import com.nivy.transaction.EditTransactionScreen
 import com.nivy.transactions.TransactionsScreen
+import com.nivy.transactions.figure.FigureScreen
 
 /**
  * The page of [screen], and over it [undoMessage], what was just done with Undo: on every page but
@@ -82,6 +84,7 @@ private fun BoxWithConstraintsScope.Page(screen: Screen?) {
         is ExchangeRatesScreen -> ExchangeRatesScreen()
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)
         is TransactionsScreen -> TransactionsScreen(screen = screen)
+        is FigureScreen -> FigureScreen(screen = screen)
         is PieChartStatisticScreen -> PieChartStatisticScreen(screen = screen)
         is CategoriesScreen -> CategoriesScreen()
         is SettingsScreen -> SettingsScreen()

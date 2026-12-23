@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import com.nivy.balance.detail.DayByDayPanel
 import com.nivy.balance.detail.MonthDetail
+import com.nivy.balance.detail.SpentEachDayPanel
+import com.nivy.balance.detail.links
 import com.nivy.balance.insights.LentDailyBars
 import com.nivy.balance.insights.LentMonthBalance
 import com.nivy.balance.insights.LentPace
@@ -66,6 +68,24 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
         // then
         left shouldBe emptySet()
         said shouldContain "Nov 18 · **** EUR planned"
+    }
+
+    @Test
+    fun `a day picked among those spent keeps its day, and hides what it took`() {
+        // given
+        val links = november.links("November 2026")
+        val third = LocalDate.of(2026, 11, 3)
+
+        // when
+        val left = amountsLeftOn {
+            NivyPreview(timeProvider = BalanceSample.November9) {
+                SpentEachDayPanel(november, "EUR", links, picked = third, onPick = {})
+            }
+        }
+
+        // then
+        left shouldBe emptySet()
+        said shouldContain "**** EUR spent"
     }
 
     @Test
