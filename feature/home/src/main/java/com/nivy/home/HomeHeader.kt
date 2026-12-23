@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.shown
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.clickableNoIndication
@@ -229,16 +228,15 @@ private fun MonthLines(cashflow: Double, leftADay: LeftADay?, currency: String, 
                     cashflow.format(currency),
                     currency,
                 ).amountsUnbroken(currency),
-                // A gain green, a loss red, as amounts are; readable on light pages, the text color in
-                // minimal colors.
-                color = if (cashflow < 0) expenseRed(page).shown() else incomeGreen(page).shown(),
+                // A gain green, a loss red, as amounts are; readable on light pages.
+                color = if (cashflow < 0) expenseRed(page) else incomeGreen(page),
             )
         }
         if (leftADay != null) {
             MonthLine(
                 text = leftADayText(leftADay, currency),
                 // Red once nothing is left, as in Budgets.
-                color = if (leftADay.amount < 0) expenseRed(page).shown() else MaterialTheme.colorScheme.onSurface,
+                color = if (leftADay.amount < 0) expenseRed(page) else MaterialTheme.colorScheme.onSurface,
             )
         }
     }

@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
 import com.nivy.loans.loandetails.events.LoanDetailsScreenEvent
@@ -25,6 +24,7 @@ import com.nivy.loans.loandetails.events.LoanRecordModalEvent
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.loans.LoanModal
 import com.nivy.wallet.ui.theme.modal.ProgressModal
@@ -122,11 +122,10 @@ internal fun BoxWithConstraintsScope.UI(
             }
 
             item(key = "end") {
-                // Room under the last row, clear of the navigation bar.
                 Spacer(
                     Modifier
                         .navigationBarsPadding()
-                        .height(24.dp)
+                        .height(PageEnd)
                 )
             }
         }

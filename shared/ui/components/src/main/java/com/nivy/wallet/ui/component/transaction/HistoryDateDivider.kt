@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.shown
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
@@ -75,9 +74,9 @@ internal fun HistoryDateDivider(
             Text(
                 text = (if (cashflow > 0) "+" else "") + amountAndCode(cashflow, baseCurrency),
                 style = MaterialTheme.typography.numberBodyLarge.copy(
-                    // Readable on light pages; the text color in minimal colors.
+                    // Readable on light pages.
                     color = if (cashflow > 0) {
-                        incomeGreen(MaterialTheme.colorScheme.background).shown()
+                        incomeGreen(MaterialTheme.colorScheme.background)
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },

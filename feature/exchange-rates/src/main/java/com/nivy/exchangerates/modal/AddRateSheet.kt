@@ -20,13 +20,13 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.uncoveredNavigationBar
-import com.nivy.exchangerates.BarRoom
 import com.nivy.exchangerates.CurrencyRow
 import com.nivy.exchangerates.CurrencySearch
 import com.nivy.exchangerates.NoMatches
 import com.nivy.exchangerates.addableCurrencies
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.SheetLine

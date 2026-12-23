@@ -137,6 +137,8 @@ internal fun LeftLabels(byDay: LeftByDay, today: String?, endsGiveWay: Boolean =
     }
     AxisLabels(
         labels = labels,
+        // As far in as the chart.
+        modifier = Modifier.padding(horizontal = 8.dp),
         selectedIndex = if (today != null) 1 else null,
         optional = if (endsGiveWay) setOf(0, labels.lastIndex) else emptySet(),
     )

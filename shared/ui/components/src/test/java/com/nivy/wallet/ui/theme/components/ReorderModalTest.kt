@@ -167,6 +167,33 @@ class ReorderModalTest : FingerTest() {
         open shouldBe true
     }
 
+    @Test
+    fun `the sheet its list pulls down closes, though the finger rests before it lifts`() {
+        // when: 120 dp down, past where it closes
+        touch({ Rows() }) { listOf(row(), row() + Offset(x = 0f, y = 240f)) }
+
+        // then
+        open shouldBe false
+    }
+
+    @Test
+    fun `one pulled down less goes back to its place`() {
+        var before = 0f
+        var after = 0f
+
+        // when: 60 dp down
+        touches({ Rows() }) {
+            before = part(Title).top
+            touch(listOf(row(), row() + Offset(x = 0f, y = 120f)))
+            rest()
+            after = part(Title).top
+        }
+
+        // then
+        open shouldBe true
+        after shouldBe before
+    }
+
     // Their numbers aren't in their order, as those of categories listed by name.
     @Composable
     private fun Rows() = NivyPreview {
@@ -182,6 +209,9 @@ class ReorderModalTest : FingerTest() {
     // The middle of the handle of the [row]-th from the top, at 2 pixels a dp: it's 24 dp in and 24 dp
     // wide, and the list starts 24 dp under its title.
     private fun handle(row: Float) = Offset(x = 72f, y = part(Title).bottom + 48f + (row + 0.5f) * RowHeight * 2)
+
+    // A row, off its handle.
+    private fun row() = handle(row = 1f) + Offset(x = 300f, y = 0f)
 
     private fun done() = part("reorder_done").center
 

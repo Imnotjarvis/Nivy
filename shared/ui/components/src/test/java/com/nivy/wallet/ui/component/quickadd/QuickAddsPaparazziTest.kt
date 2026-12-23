@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -21,6 +20,7 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewQuickAdd
@@ -52,15 +52,19 @@ class QuickAddsPaparazziTest(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.surface)
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        .padding(vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
                     // As the add menu holds them: as wide as its widest one.
-                    Column(Modifier.width(IntrinsicSize.Max)) {
+                    Column(Modifier.padding(start = 16.dp).width(IntrinsicSize.Max)) {
                         QuickAdds.forEach { QuickAddMenuRow(it, BaseData, onClick = {}, onLongClick = {}) }
                     }
-                    Spacer(Modifier.padding(8.dp))
-                    QuickAdds.forEach { QuickAddRow(it, BaseData, onClick = {}) }
+                    Column {
+                        QuickAdds.forEachIndexed { index, quickAdd ->
+                            val piece = PanelPiece(first = index == 0, last = index == QuickAdds.lastIndex)
+                            QuickAddRow(quickAdd, BaseData, piece, onClick = {})
+                        }
+                    }
                 }
                 BottomBarMessage(visible = true, text = "Added Metro, 2.20 EUR", action = "Undo", onAction = {})
             }

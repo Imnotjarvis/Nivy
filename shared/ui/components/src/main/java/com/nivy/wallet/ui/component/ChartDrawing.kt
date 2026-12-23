@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -31,21 +30,16 @@ val ChartPointRing = 7.dp
 /** The alpha of the band an outlook's likely values stay within. */
 const val LikelyBandAlpha = 0.2f
 
-/**
- * A line through [points] in [color], over an area in that color that fades out from [top] down to
- * [bottom], where it ends.
- */
-fun DrawScope.lineOverArea(points: List<Offset>, color: Color, top: Float = 0f, bottom: Float = size.height) {
+/** A line through [points] in [color], over a light, even fill in that color down to [bottom]. */
+fun DrawScope.lineOverArea(points: List<Offset>, color: Color, bottom: Float = size.height) {
     if (points.isEmpty()) return
-    val line = linePath(points)
-    val area = Path().apply {
-        addPath(line)
+    val area = linePath(points).apply {
         lineTo(points.last().x, bottom)
         lineTo(points.first().x, bottom)
         close()
     }
-    drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = AreaAlpha), Color.Transparent), top, bottom))
-    drawPath(line, color, style = Stroke(ChartLineWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(area, color.copy(alpha = AreaAlpha))
+    chartLine(points, color)
 }
 
 /** A line through [points] in [color], [width] wide, with round ends and corners. */
@@ -132,7 +126,7 @@ private fun linePath(points: List<Offset>) = Path().apply {
     for (index in 1..points.lastIndex) lineTo(points[index].x, points[index].y)
 }
 
-private const val AreaAlpha = 0.25f
+private const val AreaAlpha = 0.12f
 private val PlannedWidth = 2.5.dp
 private val PlannedDash = 4.dp
 private const val DotLength = 0.01f

@@ -40,6 +40,7 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
@@ -110,9 +111,10 @@ internal fun FigureUi(screen: FigureScreen, state: FigureState) {
                 compact = state.compactTransactions,
                 pageCategoryId = (screen.figure.categories as? FigureCategories.Only)?.category?.value,
             )
-        }
-        item(key = "end") {
-            Spacer(Modifier.height(24.dp))
+        } else {
+            item(key = "end") {
+                Spacer(Modifier.height(PageEnd))
+            }
         }
     }
 }
