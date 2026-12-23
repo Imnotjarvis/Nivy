@@ -119,7 +119,7 @@ class AppPreferences @Inject constructor(
     suspend fun categorySortOrder(default: Int): Int = get(CategorySortOrder, default)
     suspend fun setCategorySortOrder(order: Int) = set(CategorySortOrder, order)
 
-    /** Whether Expenses, Income and a budget's page split by account, as last chosen on any, not by category. */
+    /** Whether the pie chart splits its total by account, as last chosen, rather than by category. */
     suspend fun pieChartByAccount(): Boolean = get(PieChartByAccount, false)
     suspend fun setPieChartByAccount(byAccount: Boolean) = set(PieChartByAccount, byAccount)
 

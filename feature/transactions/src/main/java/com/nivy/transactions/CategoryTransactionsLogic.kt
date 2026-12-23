@@ -63,7 +63,7 @@ class CategoryTransactionsLogic @Inject constructor(
             else -> transactionRepository.findAllByCategoryAndBetween(category.id.value, range.from(), range.to())
         }.inAccounts(accounts)
 
-    /** Those of the [transactions] the category's page was given, as [inPeriod] would have read them. */
+    /** Those of the [transactions] a pie chart gave its slice's page, as [inPeriod] would have read them. */
     fun among(transactions: List<Transaction>, category: Category?, accounts: Set<UUID>): List<Transaction> =
         transactions.filter { it !is Transfer && it.category == category?.id }.inAccounts(accounts)
 

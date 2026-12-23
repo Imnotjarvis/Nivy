@@ -10,7 +10,7 @@ import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A month's expenses, some without a category: Unspecified's bar is grey, on a page with one account. */
+/** A month's expenses, some without a category: Unspecified's slice is grey, on a page with one account. */
 @RunWith(TestParameterInjector::class)
 class PieChartUnspecifiedPaparazziTest(
     @TestParameter

@@ -39,7 +39,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       adjustBalanceCard(),
       addPlannedPaymentCard(),
       didYouKnowPinAddTransactionWidgetCard(),
-      didYouKnowExpenses(),
+      didYouKnowExpensesPieChart(),
     )
 
     fun adjustBalanceCard() = CustomerJourneyCardModel(
@@ -96,14 +96,14 @@ class CustomerJourneyCardsProvider @Inject constructor(
       }
     )
 
-    fun didYouKnowExpenses() = CustomerJourneyCardModel(
+    fun didYouKnowExpensesPieChart() = CustomerJourneyCardModel(
       id = "expenses_pie_chart",
       condition = { trnCount, _ ->
         trnCount >= 7
       },
       title = R.string.did_you_know,
-      description = R.string.where_your_money_went_hint,
-      cta = R.string.see_your_expenses,
+      description = R.string.you_can_see_a_piechart,
+      cta = R.string.expenses_piechart,
       ctaIcon = R.drawable.home_more_menu_reports,
       // A tip, an action, in the accent: red means over or below zero.
       background = Nivy,

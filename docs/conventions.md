@@ -493,21 +493,24 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Day totals:** a day's total is what came in less what went out: green with a + when more came
   in, otherwise in the text's color. A day where nothing came in or went out, only transfers or
   rows left out, shows none.
-- **A chart's parts:** what a total splits into is one panel with a bar for each part
-  (`SharesPanel`), as Expenses, Income and a budget's page have it by category or by account: the
-  name, the amount and its share, over a bar in the part's color (in minimal colors its grey as a
-  mark, `asMark`), most first, the largest's as long as its track. Their lengths tell the parts
-  apart, so the panel reads as well in minimal colors, where a donut's slices came out nearly the
-  same grey. A name goes on onto more lines, never cut, and where one of its words has no room
-  beside the figures, they go under it. The title says how they split it ("Where it went", "Where
-  it came from"; by account, "Paid from", "Paid into") and the legend counts them ("4 categories").
-  The finding is the part that took the most and its share ("Groceries took the most, 41.6%"), left
-  out when it's the only one or another took as much. Under it, in grey, Expenses and Income say how
-  a month compares with the one before: a finished one with all of it ("86.00 EUR more than in
-  October"), the one running with the same days of it ("86.00 EUR more than by Oct 9"). A part's tap
-  opens its transactions, across 48 dp or more, half the gap to the next one with it. Budgets' Where
-  it went is one bar split into its parts, over a row for each: a dot in its color, the name, the
-  amount and the share. A long name there goes on onto a second line, never cut.
+- **A chart's parts:** what a total splits into is one panel (`SharesPanel`), as Expenses, Income
+  and a budget's page have it by category or by account: a donut with a slice for each part,
+  clockwise from the top, the largest first, over a row for each: a dot in its slice's color, its
+  name, its amount and its share. In minimal colors a part's grey goes by its place, not by its own
+  color, two of which can come out alike: from the largest, which stands most off the panel, on to
+  the smallest, at 3:1 (`partGreys`), its dot the same. Two slices that are greys, or of the same
+  color, have a gap in the panel's color between them. A part picked on the donut is chosen on its
+  row (the accent, a tick in the dot's place) and comes first; the other rows stay plain rather than
+  outlined, as they're the donut's key first. "Show all" under the donut lets go of the pick, and so
+  does a tap in the donut's hole. Rows that open something are 48 dp tall, so all of a row answers a
+  tap. A long name goes on onto more lines, the dot beside its first, never cut. The title says how
+  they split it ("Where it went", "Where it came from"; by account, "Paid from", "Paid into") and
+  the legend counts them ("4 categories"). The finding is the part that took the most and its share
+  ("Groceries took the most, 41.6%"), left out when it's the only one or another took as much. Under
+  it, in grey, Expenses and Income say how a month compares with the one before: a finished one with
+  all of it ("86.00 EUR more than in October"), the one running with the same days of it ("86.00 EUR
+  more than by Oct 9"). Budgets' Where it went is one bar split into its parts, over rows made the
+  same way.
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is

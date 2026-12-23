@@ -90,6 +90,8 @@ internal fun BoxWithConstraintsScope.UI(
         contentKey = { it.content?.run { period to splitBy(it.breakdown) } },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
+    // The part picked on the chart, of what it shows: another month or split starts with none.
+    var picked by remember(split.shown.content, split.shown.breakdown) { mutableStateOf<Int?>(null) }
     // The toggle stays where it is as the month changes, and comes or goes with the rows it splits.
     val toggle = rememberFadeThrough(
         target = whole,
@@ -171,7 +173,13 @@ internal fun BoxWithConstraintsScope.UI(
             item(key = "shares") {
                 // 16 dp from the panel over it, 24 from the toggle or the budget's own bar.
                 val room = if (showsParts && !splits) 16.dp else 24.dp
-                Shares(split.shown, split.modifier.padding(top = room), open = nav::navigateTo)
+                Shares(
+                    state = split.shown,
+                    picked = picked,
+                    onPick = { picked = it },
+                    open = nav::navigateTo,
+                    modifier = split.modifier.padding(top = room),
+                )
             }
         }
 

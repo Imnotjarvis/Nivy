@@ -5,6 +5,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.asMark
@@ -105,6 +106,9 @@ fun weekdayName(day: DayOfWeek, style: TextStyle): String =
 
 /** A category's own color, in minimal colors its grey as a mark ([asMark]), and grey for none. */
 fun categoryColor(category: Category?): Color = category?.color?.value?.toComposeColor()?.asMark() ?: Gray
+
+/** An account's own color, in minimal colors its grey as a mark ([asMark]). */
+fun accountColor(account: Account): Color = account.color.value.toComposeColor().asMark()
 
 /** An amount without its decimals when it's whole, as a size band's edge. */
 fun wholeOrCents(amount: Double): String =

@@ -210,7 +210,7 @@ class CategoryPeriodLoaderTest {
         }
 
     @Test
-    fun `a category opened from Expenses leaves out what's left out of the statistics`() = runTest {
+    fun `a pie chart's slice leaves out what's left out of the statistics`() = runTest {
         // given
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"), spent(10_000.0, "2026-11-06T10:00:00Z").leftOut())
         val state = newState()
@@ -248,8 +248,8 @@ class CategoryPeriodLoaderTest {
     }
 
     @Test
-    fun `Expenses' parts without a category list what's due without one, never another page's`() = runTest {
-        // given: the page of a category, with its bills due, then Unspecified and the transfers, opened from Expenses
+    fun `a pie chart's slices without a category list what's due without one, never another page's`() = runTest {
+        // given: the page of a category, with its bills due, then two slices of a pie chart
         coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
         coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
             listOf(cashUpcoming)

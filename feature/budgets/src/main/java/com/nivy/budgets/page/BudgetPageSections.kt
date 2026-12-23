@@ -31,8 +31,8 @@ import com.nivy.wallet.ui.component.BudgetLine
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.SharePart
 import com.nivy.wallet.ui.component.SharesPanel
-import com.nivy.wallet.ui.component.accountMark
-import com.nivy.wallet.ui.component.categoryMark
+import com.nivy.wallet.ui.component.accountColor
+import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.utils.amountAndCode
@@ -91,11 +91,18 @@ internal fun BudgetSpent(content: BudgetPageContent, modifier: Modifier = Modifi
 }
 
 /**
- * What a whole [state]'s budget spent by category, or by account where that's chosen, each opening what
- * it spent there through [open]: the category's expenses, or the account's, of the budget in the period.
+ * What a whole [state]'s budget spent by category, or by account where that's chosen, the part [picked] on
+ * the chart chosen, each opening what it spent there through [open]: the category's expenses, or the
+ * account's, of the budget in the period.
  */
 @Composable
-internal fun Shares(state: BudgetPageState, modifier: Modifier = Modifier, open: (TransactionsScreen) -> Unit) {
+internal fun Shares(
+    state: BudgetPageState,
+    picked: Int?,
+    onPick: (Int?) -> Unit,
+    open: (TransactionsScreen) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val content = state.content ?: return
     val budget = state.budget ?: return
     val page = BudgetPage(budget, content.range)
@@ -108,11 +115,13 @@ internal fun Shares(state: BudgetPageState, modifier: Modifier = Modifier, open:
                     pluralStringResource(R.plurals.report_scope_categories, it, it)
                 },
                 parts = content.categories.map { (category, amount) ->
-                    SharePart(category?.name?.value ?: unspecified, categoryMark(category), amount)
+                    SharePart(category?.name?.value ?: unspecified, categoryColor(category), amount)
                 }.toImmutableList(),
                 total = content.spent,
                 currency = content.baseData.baseCurrency,
                 most = R.string.shares_took_the_most,
+                picked = picked,
+                onPick = onPick,
                 onOpen = { index ->
                     val (category, _, expenses) = content.categories[index]
                     open(
@@ -133,11 +142,13 @@ internal fun Shares(state: BudgetPageState, modifier: Modifier = Modifier, open:
             title = stringResource(R.string.piechart_paid_from),
             legend = content.accounts.size.let { pluralStringResource(R.plurals.report_scope_accounts, it, it) },
             parts = content.accounts.map { (account, amount) ->
-                SharePart(account.name.value, accountMark(account), amount)
+                SharePart(account.name.value, accountColor(account), amount)
             }.toImmutableList(),
             total = content.spent,
             currency = content.baseData.baseCurrency,
             most = R.string.shares_paid_the_most,
+            picked = picked,
+            onPick = onPick,
             onOpen = { index ->
                 open(TransactionsScreen(accountId = content.accounts[index].account.id.value, budgetPage = page))
             },

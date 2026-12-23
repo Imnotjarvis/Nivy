@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
@@ -100,6 +102,10 @@ internal fun BoxWithConstraintsScope.UI(
         contentKey = { it.contentPeriod?.to(it.breakdown) },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
+    // The part picked on the chart, of what it shows: another month or split starts with none.
+    var picked by remember(split.shown.contentPeriod, split.shown.breakdown, split.shown.categoryAmounts) {
+        mutableStateOf<Int?>(null)
+    }
     // The toggle stays where it is as the month changes, and comes or goes with the panel only next to a
     // month with nothing to split.
     val toggle = rememberFadeThrough(
@@ -191,7 +197,13 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         item(key = "shares") {
-            Shares(state = split.shown, nav = nav, modifier = split.modifier)
+            Shares(
+                state = split.shown,
+                picked = picked,
+                onPick = { picked = it },
+                nav = nav,
+                modifier = split.modifier,
+            )
         }
 
         // The list already keeps clear of the navigation bar.

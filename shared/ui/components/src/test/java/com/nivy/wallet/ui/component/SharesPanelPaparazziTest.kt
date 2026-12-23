@@ -22,8 +22,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * What a total splits into, where the panel has less to say: two parts as large as each other over one
- * so small that its bar is a dot, with a note but no finding; and a part alone, with neither.
+ * What a total splits into: with one part picked of nine, two beside each other of the same color; and where
+ * the panel has less to say, two parts as large as each other over one too small to see, with a note but
+ * no finding, and a part alone, with neither.
  */
 @RunWith(TestParameterInjector::class)
 class SharesPanelPaparazziTest(
@@ -52,21 +53,44 @@ class SharesPanelPaparazziTest(
         }
     }
 
+    @Test
+    fun `snapshot one part picked of nine`() {
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
+                Panel(
+                    "Rent" to 720.0,
+                    "Groceries" to 520.0,
+                    "Eating out" to 380.0,
+                    "Transport" to 230.0,
+                    "Bills" to 120.0,
+                    "Health" to 90.0,
+                    "Gifts" to 80.0,
+                    "Sport" to 45.0,
+                    "Books" to 20.0,
+                    picked = 2,
+                    note = "86.00 EUR more than in October",
+                )
+            }
+        }
+    }
+
     @Composable
-    private fun Panel(vararg parts: Pair<String, Double>, note: String? = null) = SharesPanel(
+    private fun Panel(vararg parts: Pair<String, Double>, picked: Int? = null, note: String? = null) = SharesPanel(
         title = "Where it went",
         legend = pluralStringResource(R.plurals.report_scope_categories, parts.size, parts.size),
         parts = parts.mapIndexed { index, (name, amount) ->
-            SharePart(name, categoryMark(previewCategory(name, PartColors[index])), amount)
+            SharePart(name, categoryColor(previewCategory(name, PartColors[index % PartColors.size])), amount)
         }.toImmutableList(),
         total = parts.sumOf { it.second },
         currency = "EUR",
         most = R.string.shares_took_the_most,
         note = note,
+        picked = picked,
+        onPick = {},
         onOpen = {},
     )
 
     private companion object {
-        val PartColors = listOf(Palette.Orange, Palette.Red, Palette.Blue)
+        val PartColors = listOf(Palette.Orange, Palette.Red, Palette.Blue, Palette.Green, Palette.Green)
     }
 }

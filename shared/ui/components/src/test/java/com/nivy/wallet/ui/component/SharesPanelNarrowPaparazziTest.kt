@@ -21,7 +21,7 @@ import java.util.Locale
 class SharesPanelNarrowPaparazziTest {
     @get:Rule
     val paparazzi = Paparazzi(
-        deviceConfig = phoneAt2x(width = 720, height = 1200).copy(fontScale = 1.5f),
+        deviceConfig = phoneAt2x(width = 720, height = 1800).copy(fontScale = 1.5f),
         showSystemUi = false,
         useDeviceResolution = true,
         maxPercentDifference = 0.005,
@@ -48,6 +48,8 @@ class SharesPanelNarrowPaparazziTest {
                         total = 13_650_000.0,
                         currency = "IDR",
                         most = R.string.shares_took_the_most,
+                        picked = null,
+                        onPick = {},
                         onOpen = {},
                     )
                 }
@@ -56,5 +58,5 @@ class SharesPanelNarrowPaparazziTest {
     }
 
     private fun part(name: String, amount: Double) =
-        SharePart(name, categoryMark(previewCategory(name, Palette.Orange)), amount)
+        SharePart(name, categoryColor(previewCategory(name, Palette.Orange)), amount)
 }

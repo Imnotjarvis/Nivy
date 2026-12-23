@@ -21,8 +21,8 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.component.SharePart
 import com.nivy.wallet.ui.component.SharesPanel
-import com.nivy.wallet.ui.component.accountMark
-import com.nivy.wallet.ui.component.categoryMark
+import com.nivy.wallet.ui.component.accountColor
+import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.monthLabel
 import com.nivy.wallet.ui.theme.components.EmptyState
@@ -33,12 +33,15 @@ import kotlin.math.abs
 
 /**
  * What the page's total splits into, by category or by account as chosen, drawn with [modifier]: a panel
- * with a bar for each part, which opens its transactions, and how the month compares with the one before.
+ * with a donut of the parts, the one [picked] on it chosen, a row for each, which opens its transactions,
+ * and how the month compares with the one before.
  * With nothing to split, nothing's drawn, or, in a [quiet] month, that there's nothing.
  */
 @Composable
 internal fun Shares(
     state: PieChartStatisticState,
+    picked: Int?,
+    onPick: (Int?) -> Unit,
     nav: Navigation,
     modifier: Modifier = Modifier,
 ) {
@@ -48,7 +51,11 @@ internal fun Shares(
     } else if ((if (byAccount) state.accountAmounts else state.categoryAmounts).isNotEmpty()) {
         Column(modifier) {
             Spacer(Modifier.height(24.dp))
-            if (byAccount) AccountShares(state, nav) else CategoryShares(state, nav)
+            if (byAccount) {
+                AccountShares(state, picked, onPick, nav)
+            } else {
+                CategoryShares(state, picked, onPick, nav)
+            }
         }
     }
 }
@@ -60,7 +67,7 @@ private val PieChartStatisticState.quiet: Boolean
 
 // Each category's share of the page's total. A tap opens its transactions of the page.
 @Composable
-private fun CategoryShares(state: PieChartStatisticState, nav: Navigation) {
+private fun CategoryShares(state: PieChartStatisticState, picked: Int?, onPick: (Int?) -> Unit, nav: Navigation) {
     val amounts = state.categoryAmounts
     val unspecified = stringResource(R.string.unspecified)
     val income = state.transactionType == TransactionType.INCOME
@@ -68,11 +75,13 @@ private fun CategoryShares(state: PieChartStatisticState, nav: Navigation) {
         title = stringResource(if (income) R.string.piechart_where_it_came_from else R.string.buckets_where_it_went),
         legend = pluralStringResource(R.plurals.report_scope_categories, amounts.size, amounts.size),
         parts = amounts.map {
-            SharePart(it.category?.name?.value ?: unspecified, categoryMark(it.category), it.amount)
+            SharePart(it.category?.name?.value ?: unspecified, categoryColor(it.category), it.amount)
         }.toImmutableList(),
         total = state.totalAmount,
         currency = state.baseCurrency,
         most = if (income) R.string.shares_brought_in_the_most else R.string.shares_took_the_most,
+        picked = picked,
+        onPick = onPick,
         note = state.change?.let { changeNote(it, state.baseCurrency) },
         onOpen = { index ->
             val opened = amounts[index]
@@ -90,16 +99,18 @@ private fun CategoryShares(state: PieChartStatisticState, nav: Navigation) {
 
 // Each account's share of what the accounts paid, or took in, together. A tap opens the account.
 @Composable
-private fun AccountShares(state: PieChartStatisticState, nav: Navigation) {
+private fun AccountShares(state: PieChartStatisticState, picked: Int?, onPick: (Int?) -> Unit, nav: Navigation) {
     val amounts = state.accountAmounts
     val income = state.transactionType == TransactionType.INCOME
     SharesPanel(
         title = stringResource(if (income) R.string.piechart_paid_into else R.string.piechart_paid_from),
         legend = pluralStringResource(R.plurals.report_scope_accounts, amounts.size, amounts.size),
-        parts = amounts.map { SharePart(it.account.name.value, accountMark(it.account), it.amount) }.toImmutableList(),
+        parts = amounts.map { SharePart(it.account.name.value, accountColor(it.account), it.amount) }.toImmutableList(),
         total = amounts.sumOf { it.amount },
         currency = state.baseCurrency,
         most = if (income) R.string.shares_received_the_most else R.string.shares_paid_the_most,
+        picked = picked,
+        onPick = onPick,
         note = state.change?.let { changeNote(it, state.baseCurrency) },
         onOpen = { index -> nav.navigateTo(TransactionsScreen(accountId = amounts[index].account.id.value)) },
     )

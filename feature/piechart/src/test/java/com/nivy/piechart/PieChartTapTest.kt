@@ -1,6 +1,9 @@
 package com.nivy.piechart
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.nivy.base.model.TransactionType
@@ -10,6 +13,8 @@ import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.testing.FingerTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
@@ -17,13 +22,13 @@ import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 
-/** What a tap on Expenses does: on a part's row, all across it, and on the toggle. */
+/** What a tap on Expenses does: on a part's row, all across it, on the donut, and on the toggle. */
 class PieChartTapTest : FingerTest() {
     private lateinit var nav: Navigation
     private val events = mutableListOf<PieChartStatisticEvent>()
 
     @Test
-    fun `a tap on a category opens its transactions, from the room over its name to that under its bar`() {
+    fun `a tap on a category opens its transactions, from the room over its name to that under it`() {
         // given: in the middle of each of the row's sides, 1 dp in, and in its own
         val places = listOf(Rect::topCenter, Rect::centerLeft, Rect::center, Rect::centerRight, Rect::bottomCenter)
 
@@ -99,22 +104,46 @@ class PieChartTapTest : FingerTest() {
         events shouldBe listOf(PieChartStatisticEvent.OnBreakdownSelected(Breakdown.Accounts))
     }
 
+    @Test
+    fun `a slice picked shows until another month's donut comes`() {
+        // given
+        var shown by mutableStateOf(PieChartSample.State)
+        lateinit var picked: List<Boolean>
+
+        // when: on the largest slice, right of the hole; then another month of the same expenses is picked
+        touches({ Page(shown) }) {
+            touch(listOf(part("pie_chart").at(across = 0.85f)))
+            rest()
+            val before = showsAll()
+            shown = PieChartSample.State.copy(period = October, contentPeriod = October)
+            rest()
+            picked = listOf(before, showsAll())
+        }
+
+        // then
+        picked shouldBe listOf(true, false)
+        nav.currentScreen shouldBe null
+    }
+
+    // Whether "Show all" is on the page, as it is while a slice is picked.
+    private fun showsAll(): Boolean = runCatching { part("Show all") }.isSuccess
+
     // The screen a tap at [point] opens from the page, once that's at rest.
     private fun open(state: PieChartStatisticState, point: () -> Offset): Screen? {
         touch({ Page(state) }) { listOf(point()) }
         return nav.currentScreen
     }
 
-    // All of the row of [name], down to the one of [next]: what answers a tap reaches 8 dp around its
-    // name, its share and its bar.
+    // All of the row of [name], down to the one of [next], as tall: what answers a tap reaches 8 dp off
+    // its dot, 18 dp before the name, and its share.
     private fun row(name: String, share: String, next: String): Rect {
-        val room = 8 * PxPerDp
         val start = part(name)
+        val half = (part(next).center.y - start.center.y) / 2
         return Rect(
-            left = start.left - room,
-            top = start.top - room,
-            right = part(share).right + room,
-            bottom = part(next).top - room,
+            left = start.left - 26 * PxPerDp,
+            top = start.center.y - half,
+            right = part(share).right + 8 * PxPerDp,
+            bottom = start.center.y + half,
         )
     }
 
@@ -129,5 +158,7 @@ class PieChartTapTest : FingerTest() {
     private companion object {
         // The phone's the finger touches.
         const val PxPerDp = 2f
+
+        val October = TimePeriod(month = Month.fromMonthValue(10), year = 2026)
     }
 }
