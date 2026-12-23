@@ -14,7 +14,6 @@ dependencies {
     implementation(projects.shared.ui.navigation)
 
     implementation(libs.androidx.work)
-    implementation(libs.keval)
     implementation(libs.androidx.recyclerview)
 
     testImplementation(projects.shared.data.coreTesting)

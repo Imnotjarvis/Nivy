@@ -14,6 +14,7 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewQuickAdd
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
@@ -43,9 +44,9 @@ class QuickAddAmountTapTest : PageTapTest() {
 
         // then
         entered shouldBe listOf(12.0)
-        lastOf("Lunch") shouldContain "12"
-        words shouldContain "Lunch"
-        words shouldNotContain "12"
+        lastOf("Lunch") shouldContain "12 EUR"
+        words shouldContainAll listOf("Lunch", "0 EUR")
+        words shouldNotContain "12 EUR"
     }
 
     private companion object {

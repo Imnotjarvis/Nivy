@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -16,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.ui.R
@@ -48,22 +45,12 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
     AmountModal(
         id = id,
         visible = visible && amountField != null,
+        title = amountField?.let { fieldLabel(it) }.orEmpty(),
         currency = if (amountField in PlainNumbers) "" else currency,
         initialAmount = amountField?.let { draft.valueOf(it) },
         dismiss = close,
         decimalCountMax = if (amountField == Field.Payments) 0 else 2,
         emptyAmount = if (amountField in Optional) formatAmount(0.0, currency) else null,
-        header = {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = amountField?.let { fieldLabel(it) }.orEmpty(),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
-        },
         onAmountChanged = { value -> amountField?.let { change(draft.with(it, value)) } },
     )
 

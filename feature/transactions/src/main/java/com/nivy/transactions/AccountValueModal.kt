@@ -175,25 +175,25 @@ fun BoxWithConstraintsScope.AccountValueModal(
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
+        title = stringResource(R.string.investments),
         currency = currency,
         initialAmount = amount,
         dismiss = { amountModalVisible = false }
     ) {
-        // The keypad's calculator can give a negative result, which no value is.
-        amount = it.takeIf { value -> value >= 0 }
+        amount = it
     }
 
     val cashModalId = remember(shown) { UUID.randomUUID() }
     AmountModal(
         id = cashModalId,
         visible = cashModalVisible,
+        title = stringResource(R.string.cash),
         currency = currency,
         initialAmount = cash,
         dismiss = { cashModalVisible = false }
     ) {
-        // Zero is kept: none is uninvested now, and money moved in later waits as cash. A negative
-        // result of the calculator is no cash.
-        cash = it.takeIf { value -> value >= 0 }
+        // Zero is kept: none is uninvested now, and money moved in later waits as cash.
+        cash = it
     }
 }
 
