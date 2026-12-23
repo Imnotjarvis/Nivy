@@ -73,11 +73,7 @@ fun CompactTransactionRow(
                 if (account != null) onClick(transaction)
             }
             .testTag("compact_transaction_row")
-            .padding(horizontal = RowSide)
-            .padding(
-                top = if (piece.first) CompactPanelEdge else CompactRowEdge,
-                bottom = if (piece.last) CompactPanelEdge else CompactRowEdge
-            ),
+            .compactRowPadding(piece),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // A light tint of the category's color, its icon in a deeper shade of it.
@@ -184,7 +180,10 @@ fun TransactionType.label(): Int = when (this) {
     TransactionType.TRANSFER -> R.string.transfer
 }
 
-// A compact row's content is 8 dp from its neighbors' edges, and 12 dp from the panel's top and
-// bottom edges.
-private val CompactRowEdge = 8.dp
-private val CompactPanelEdge = 12.dp
+/** A compact row's content is 8 dp from its neighbors' edges, and 12 dp from the panel's top and bottom ones. */
+internal fun Modifier.compactRowPadding(piece: PanelPiece): Modifier = padding(
+    start = RowSide,
+    top = if (piece.first) 12.dp else 8.dp,
+    end = RowSide,
+    bottom = if (piece.last) 12.dp else 8.dp,
+)

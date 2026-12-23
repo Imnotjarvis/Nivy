@@ -1,6 +1,5 @@
 package com.nivy.quickadd.list
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.quickadd.QuickAddRow
 import com.nivy.wallet.ui.component.quickadd.name
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -55,7 +55,6 @@ internal fun BoxWithConstraintsScope.UI(
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = WindowInsets.systemBars.asPaddingValues(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             PageHeader(title = stringResource(R.string.quick_adds), onBack = { nav.back() }) {
@@ -63,22 +62,24 @@ internal fun BoxWithConstraintsScope.UI(
                     ReorderButton { onEvent(QuickAddsEvent.ReorderVisible(true)) }
                 }
             }
-            // With the list's own 8 dp, 16 under the row.
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         if (state.quickAdds.isEmpty()) {
             item { NoQuickAdds() }
         }
 
-        items(state.quickAdds, key = { it.id.value }) { quickAdd ->
+        itemsIndexed(state.quickAdds, key = { _, quickAdd -> quickAdd.id.value }) { index, quickAdd ->
             QuickAddRow(
                 quickAdd = quickAdd,
                 baseData = state.baseData,
+                piece = PanelPiece(first = index == 0, last = index == state.quickAdds.lastIndex),
                 onClick = { nav.navigateTo(EditQuickAddScreen(quickAddId = quickAdd.id.value, type = quickAdd.type)) },
-                modifier = Modifier
-                    .animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.animateItem(
+                    fadeInSpec = appearTween(),
+                    placementSpec = appearTween(),
+                    fadeOutSpec = appearTween(),
+                ),
             )
         }
 
