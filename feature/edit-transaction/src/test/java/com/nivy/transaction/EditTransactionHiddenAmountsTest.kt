@@ -8,23 +8,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalInspectionMode
-import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.testing.HiddenAmountsTest
-import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.Test
-import java.time.LocalDateTime
-import java.util.UUID
 
 /**
- * While the app hides its amounts, a saved transaction's doesn't read in its editor until another is
- * typed, and what's typed does; a transfer's converted amount goes with it, and its rate always reads.
+ * While the app hides its amounts, a saved transaction's doesn't read in its editor until it's tapped to
+ * type another, and what's typed does; what a transfer arrives as goes with it, and its rate always reads.
  */
 class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
     // What holds the page's state that a rotation keeps; none between the page it takes down and the next.
@@ -32,10 +28,24 @@ class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
 
     @Test
     fun `a saved expense's amount is hidden`() {
-        amountsLeftOn { Editor(SampleExpense) } shouldBe emptySet()
+        amountsLeftOn { Page(SampleExpense) } shouldBe emptySet()
 
         said shouldContain "Hidden"
-        words shouldContain "Groceries at Lidl"
+        words shouldContain "Groceries"
+    }
+
+    @Test
+    fun `it shows while the number keys are up, and hides again when they're left as they came`() {
+        AmountPrivacy.hidden = true
+        var typing = emptyList<String>()
+
+        // when
+        tapThrough(tap("Hidden"), { typing = words }, tap("Enter")) { Page(SampleExpense) }
+
+        // then
+        typing shouldContain "42.50 EUR"
+        words shouldContain "Hidden"
+        words shouldNotContain "42.50 EUR"
     }
 
     @Test
@@ -43,89 +53,73 @@ class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
         AmountPrivacy.hidden = true
 
         // when
-        tapThrough(*typed("7", "7")) { Editor(SampleExpense) }
+        tapThrough(*typed("7", "7")) { Page(SampleExpense) }
 
         // then
         words shouldContain "77.00 EUR"
         said shouldNotContain "Hidden"
 
         // when
-        tapThrough(*typed("7", "7"), *rotation()) { Editor(SampleExpense) }
+        tapThrough(*typed("7", "7"), *rotation()) { Page(SampleExpense) }
 
         // then
         words shouldContain "77.00 EUR"
     }
 
     @Test
-    fun `a saved amount stays hidden after a rotation, and when the keypad is left as it opened`() {
-        amountsLeftOn(*rotation()) { Editor(SampleExpense) } shouldBe emptySet()
-        said shouldContain "Hidden"
+    fun `a saved amount stays hidden after a rotation`() {
+        amountsLeftOn(*rotation()) { Page(SampleExpense) } shouldBe emptySet()
 
-        // when: the keypad, which shows what it opens on, is opened and Enter pressed
-        AmountPrivacy.hidden = true
-        tapThrough(*typed()) { Editor(SampleExpense) }
-
-        // then
         said shouldContain "Hidden"
-        words shouldNotContain "42.50 EUR"
     }
 
     @Test
     fun `a new expense's amount shows, at 0 and as it's typed`() {
         AmountPrivacy.hidden = true
+        var before = emptyList<String>()
 
-        // when: the keypad opens over it by itself, and is closed
-        tapThrough(closeSheet()) { Editor(NewExpense, isNew = true) }
-
-        // then
-        words shouldContain "0.00 EUR"
-
-        // when
-        tapThrough(tap("7"), tap("7"), tap("Enter")) { Editor(NewExpense, isNew = true) }
+        // when: the number keys are up from the start
+        tapThrough({ before = words }, tap("7"), tap("7"), tap("Enter")) { Page(Unpaid, screen = New) }
 
         // then
+        before shouldContain "0 EUR"
         words shouldContain "77.00 EUR"
     }
 
     @Test
     fun `an amount a new expense is filled in with was saved elsewhere, so it's hidden`() {
-        amountsLeftOn { Editor(SampleExpense, isNew = true, filledIn = SampleExpense.amount) } shouldBe emptySet()
+        amountsLeftOn { Page(SampleExpense, screen = New.copy(amount = SampleExpense.amount)) } shouldBe emptySet()
 
         said shouldContain "Hidden"
     }
 
     @Test
     fun `a saved transfer's two amounts are hidden, and its rate stays`() {
-        AmountPrivacy.hidden = true
+        amountsLeftOn(mayStay = setOf(Rate)) { Page(HolidayMoney) } shouldBe emptySet()
 
-        // when
-        tapThrough { Editor(SampleTransfer) }
-
-        // then
-        said shouldContain "Hidden"
-        words shouldContain "**** USD"
-        words shouldContain "1 EUR = 1.08 USD"
-        said.filter { "42.5" in it || "45.9" in it }.shouldBeEmpty()
-    }
-
-    @Test
-    fun `what a transfer comes to hides as soon as the app's amounts do`() {
-        amountsLeftOn(mayStay = setOf("1 EUR = 1.08 USD")) { Editor(SampleTransfer) } shouldBe emptySet()
+        words shouldContainAll listOf("Hidden", "**** USD", Rate)
+        said.filter { "100" in it || "108" in it }.shouldBeEmpty()
     }
 
     @Test
     fun `an amount typed in a transfer shows, and what it comes to with it`() {
         AmountPrivacy.hidden = true
 
-        tapThrough(*typed("1", "0", "0")) { Editor(SampleTransfer) }
+        tapThrough(*typed("5", "0")) { Page(HolidayMoney.copy(category = SampleGroceries)) }
 
-        words shouldContain "100.00 EUR"
-        words shouldContain "108.00 USD"
+        words shouldContainAll listOf("50.00 EUR", "54.00 USD")
     }
 
-    // Opens the keypad on the hidden amount, taps its [keys], and enters what it then has.
+    @Test
+    fun `what each account holds is hidden where one is chosen`() {
+        amountsLeftOn { OnPhone { EditorSheet(SampleExpense) { payWith = true } } } shouldBe emptySet()
+
+        words shouldContainAll listOf("Revolut", "**** EUR", "**** USD")
+    }
+
+    // Brings the number keys up on the hidden amount, taps [keys], and enters what it then has.
     private fun typed(vararg keys: String): Array<() -> Unit> =
-        arrayOf(tapNamed("Hidden"), *keys.map(::tap).toTypedArray(), tap("Enter"))
+        arrayOf(tap("Hidden"), *keys.map(::tap).toTypedArray(), tap("Enter"))
 
     // Takes the page down and draws it anew with what it saved for that alone, as a rotation does.
     private fun rotation(): Array<() -> Unit> {
@@ -141,39 +135,27 @@ class EditTransactionHiddenAmountsTest : HiddenAmountsTest() {
 
     // The editor of [opened], which takes the amounts typed in it as the app does.
     @Composable
-    private fun Editor(opened: EditTransactionViewState, isNew: Boolean = false, filledIn: Double? = null) {
+    private fun Page(opened: EditTransactionViewState, screen: EditTransactionScreen? = null) {
         var state by remember { mutableStateOf(opened) }
-        NivyPreview(timeProvider = FixedTime) {
+        OnPhone {
             kept?.let {
-                CompositionLocalProvider(
-                    // The keypad asks the app for a setting of its own, which a preview doesn't have.
-                    LocalInspectionMode provides true,
-                    LocalSaveableStateRegistry provides it,
-                ) {
-                    UI(
-                        screen = EditTransactionScreen(
-                            initialTransactionId = UUID(0, 1).takeUnless { isNew },
-                            type = state.transactionType,
-                            amount = filledIn,
-                        ),
-                        state = state,
-                        onEvent = { event ->
-                            if (event is EditTransactionViewEvent.OnAmountChanged) {
-                                state = state.withAmount(event.newAmount)
-                            }
-                        },
-                    )
+                CompositionLocalProvider(LocalSaveableStateRegistry provides it) {
+                    val onEvent = { event: EditTransactionViewEvent ->
+                        if (event is EditTransactionViewEvent.OnAmountChanged) state = state.withAmount(event.newAmount)
+                    }
+                    if (screen == null) Editor(state, onEvent = onEvent) else Editor(state, screen, onEvent = onEvent)
                 }
             }
         }
     }
 
     private companion object {
-        /** November 7, 2026, noon, in UTC. */
-        val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 7, 12, 0))
+        const val Rate = "1\u00A0EUR =\u00A01.08\u00A0USD"
+
+        val New = EditorTapTest.New
 
         // Its title and category are in, so that neither is asked for after its amount.
-        val NewExpense = SampleExpense.copy(amount = 0.0)
+        val Unpaid = SampleExpense.copy(amount = 0.0)
 
         fun EditTransactionViewState.withAmount(amount: Double): EditTransactionViewState {
             val rate = customExchangeRateState

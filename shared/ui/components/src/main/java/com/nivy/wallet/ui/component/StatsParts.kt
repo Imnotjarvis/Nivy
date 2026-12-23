@@ -42,6 +42,24 @@ fun dayLabel(day: LocalDate): String = with(LocalTimeFormatter.current) {
     day.atStartOfDay().format(TimeFormatter.Style.DateOnly(includeWeekDay = false))
 }
 
+/** [day] by its name while it's near: "Yesterday", "Today" or "Tomorrow"; null for any other. */
+@Composable
+@ReadOnlyComposable
+fun nearDayName(day: LocalDate): String? {
+    val today = LocalTimeProvider.current.localDateNow()
+    return when (day) {
+        today.minusDays(1) -> stringResource(R.string.yesterday)
+        today -> stringResource(R.string.today)
+        today.plusDays(1) -> stringResource(R.string.tomorrow)
+        else -> null
+    }
+}
+
+/** [day] by its name while it's near ([nearDayName]), or its date ([dayLabel]). */
+@Composable
+@ReadOnlyComposable
+fun dayName(day: LocalDate): String = nearDayName(day) ?: dayLabel(day)
+
 /** The [day] an answer's figures are of: "Today" on it, and its date from the next on, as an answer is kept. */
 @Composable
 @ReadOnlyComposable

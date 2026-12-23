@@ -1,30 +1,18 @@
 package com.nivy.transaction
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Category
 import com.nivy.design.utils.hideKeyboard
@@ -36,14 +24,15 @@ import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.edit.core.AmountTyping
 import com.nivy.wallet.ui.edit.core.DescriptionLine
-import com.nivy.wallet.ui.edit.core.EditBottomSheet
+import com.nivy.wallet.ui.edit.core.EditorPage
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
+import com.nivy.wallet.ui.edit.core.rememberAmountTyping
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalCheck
 import com.nivy.wallet.ui.theme.modal.ModalSave
-import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import java.util.UUID
 
 @Composable
@@ -67,129 +56,90 @@ fun BoxWithConstraintsScope.EditTransactionScreen(screen: EditTransactionScreen)
 internal fun BoxWithConstraintsScope.UI(
     screen: EditTransactionScreen,
     state: EditTransactionViewState,
+    scrollState: ScrollState = rememberScrollState(),
     onEvent: (EditTransactionViewEvent) -> Unit,
 ) {
     val open = remember { OpenModals() }
-    // How high the amount panel covers the screen: the rate, as it comes, stays clear of it.
-    var bottomSheetHeight by remember { mutableStateOf(0.dp) }
+    val typing = rememberTransactionTyping(screen, state, onEvent)
 
     var titleTextFieldValue by remember(state.initialTitle) {
         mutableStateOf(TextFieldValue(state.initialTitle ?: ""))
     }
     val titleFocus = remember { FocusRequester() }
-    val scrollState = rememberScrollState()
 
-    // Once the rate goes, back to the top; as it comes, it moves into view itself.
-    LaunchedEffect(state.showsRateCard) {
-        if (!state.showsRateCard) scrollState.animateScrollTo(0)
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
-        Spacer(Modifier.height(16.dp))
-
-        Toolbar(
-            type = state.transactionType,
-            // A loan record's type is the loan's: the toolbar names it without offering a change.
-            typeEditable = !state.displayLoanHelper.isLoanRecord,
-            initialTransactionId = screen.initialTransactionId,
-            onDeleteTrnModal = { open.delete = true },
-            onChangeTransactionTypeModal = { open.changeType = true },
-            menu = toolbarMenu(screen, state, title = { titleTextFieldValue.text }, onEvent),
-        )
-
-        Spacer(Modifier.height(32.dp))
-
-        Title(
-            type = state.transactionType,
-            titleFocus = titleFocus,
-            titleTextFieldValue = titleTextFieldValue,
-            setTitleTextFieldValue = { titleTextFieldValue = it },
-            suggestions = state.titleSuggestions,
-            scrollState = scrollState,
-            onTitleChanged = { onEvent(EditTransactionViewEvent.OnTitleChanged(it)) },
-            onDone = { titleDone(state.category, suggested = it, onEvent) { open.chooseCategory = true } },
-        )
-
-        state.displayLoanHelper.loanCaption?.let { LoanCaption(it) }
-
-        DescriptionLine(description = state.description, onClick = { open.description = true })
-
-        Spacer(Modifier.height(16.dp))
-
-        EditorChips(state = state, open = open, onEvent = onEvent, coveredBottom = { bottomSheetHeight })
-
-        Spacer(Modifier.height(600.dp)) // scroll hack
-    }
-
-    LaunchedEffect(Unit) {
-        // A new transaction asks for its amount first, unless a quick add filled it in.
-        if (screen.initialTransactionId == null && screen.amount == null) {
-            open.amount = true
-        }
-    }
-
-    EditBottomSheet(
-        onHeightChanged = { bottomSheetHeight = it },
-        initialTransactionId = screen.initialTransactionId,
-        type = state.transactionType,
-        accounts = state.accounts,
-        selectedAccount = state.account,
-        toAccount = state.toAccount,
-        amount = state.amount,
-        currency = state.currency,
-        convertedAmount = state.customExchangeRateState.convertedAmount,
-        convertedAmountCurrencyCode = state.customExchangeRateState.toCurrencyCode,
-        actionButton = { ActionButton(screen = screen, state = state, onEvent = onEvent) },
-        amountModalShown = open.amount,
-        setAmountModalShown = { open.amount = it },
-        onAmountChanged = {
-            onEvent(EditTransactionViewEvent.OnAmountChanged(it))
+    EditorPage(
+        typing = typing,
+        scrollState = scrollState,
+        onEnter = {
             when (afterAmount(titleTextFieldValue.text, state.transactionType, state.category)) {
                 Next.Title -> titleFocus.requestFocus()
                 Next.Category -> open.chooseCategory = true
                 Next.None -> Unit
             }
         },
-        onSelectedAccountChanged = {
-            if (state.displayLoanHelper.isLoan && state.account?.asset != it.asset) {
-                open.loanAccount = it
-            } else {
-                onEvent(EditTransactionViewEvent.OnAccountChanged(it))
+        toolbar = {
+            Toolbar(
+                type = state.transactionType,
+                // A loan record's type is the loan's: the toolbar names it without offering a change.
+                typeEditable = !state.displayLoanHelper.isLoanRecord,
+                initialTransactionId = screen.initialTransactionId,
+                onDeleteTrnModal = typing.closing { open.delete = true },
+                onChangeTransactionTypeModal = typing.closing { open.changeType = true },
+                menu = toolbarMenu(screen, state, typing, title = { titleTextFieldValue.text }, onEvent),
+            )
+        },
+        underAmount = { state.receivedLabel(typing.typedAmount, typing.isHidden) },
+        text = {
+            Title(
+                type = state.transactionType,
+                titleFocus = titleFocus,
+                titleTextFieldValue = titleTextFieldValue,
+                setTitleTextFieldValue = { titleTextFieldValue = it },
+                suggestions = state.titleSuggestions,
+                scrollState = scrollState,
+                onTitleChanged = { onEvent(EditTransactionViewEvent.OnTitleChanged(it)) },
+                onDone = { titleDone(state.category, suggested = it, onEvent) { open.chooseCategory = true } },
+            )
+            DescriptionLine(description = state.description, onClick = typing.closing { open.description = true })
+        },
+        mainAction = {
+            // The keys cover it, but a hardware keyboard still gets to it.
+            ActionButton(screen = screen, state = state) {
+                typing.close()
+                onEvent(it)
             }
         },
-        onToAccountChanged = { onEvent(EditTransactionViewEvent.OnToAccountChanged(it)) },
-        onAddNewAccount = {
-            open.newAccount = AccountModalData(account = null, baseCurrency = state.currency, balance = 0.0)
-        }
-    )
+    ) {
+        TransactionRows(state = state, typing = typing, open = open, onEvent = onEvent)
+    }
 
     EditTransactionModals(open = open, screen = screen, state = state, onEvent = onEvent) {
         if (shouldFocusTitle(titleTextFieldValue, state.transactionType)) {
             titleFocus.requestFocus()
         } else if (shouldFocusAmount(amount = state.amount)) {
-            open.amount = true
+            typing.open()
         }
     }
 }
 
+/**
+ * The typing of the transaction's amount. A new one asks for its amount first, unless a quick add filled
+ * it in, and starts from the screen's own: the state still has the last transaction's until it's loaded.
+ */
 @Composable
-private fun LoanCaption(caption: String) {
-    Spacer(modifier = Modifier.height(8.dp))
-
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = caption,
-        style = MaterialTheme.typography.bodyLarge.copy(
-            color = MaterialTheme.colorScheme.inverseSurface,
-            fontWeight = FontWeight.Normal
-        )
-    )
+private fun rememberTransactionTyping(
+    screen: EditTransactionScreen,
+    state: EditTransactionViewState,
+    onEvent: (EditTransactionViewEvent) -> Unit,
+): AmountTyping {
+    val isNew = screen.initialTransactionId == null
+    return rememberAmountTyping(
+        amount = if (isNew && !state.loaded) screen.amount ?: 0.0 else state.amount,
+        currency = state.currency,
+        startsOpen = isNew && screen.amount == null,
+    ) {
+        onEvent(EditTransactionViewEvent.OnAmountChanged(it))
+    }
 }
 
 /** The toolbar's menu of what takes the transaction out of the editor; none while it has nothing. */
@@ -197,6 +147,7 @@ private fun LoanCaption(caption: String) {
 private fun toolbarMenu(
     screen: EditTransactionScreen,
     state: EditTransactionViewState,
+    typing: AmountTyping,
     title: () -> String,
     onEvent: (EditTransactionViewEvent) -> Unit,
 ): (@Composable () -> Unit)? {
@@ -208,7 +159,7 @@ private fun toolbarMenu(
     if (actions.isEmpty()) return null
     val nav = navigation()
     return {
-        EditorMenu(actions = actions) { action ->
+        EditorMenu(actions = actions, onOpen = typing::close) { action ->
             when (action) {
                 EditorAction.Duplicate -> onEvent(EditTransactionViewEvent.Duplicate)
                 EditorAction.Repeat -> leave(nav, state.repeated(title(), transactionId = screen.initialTransactionId))

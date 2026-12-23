@@ -21,8 +21,11 @@ fun hiddenInForm(amount: Double, saved: Double?, currency: String): Boolean {
 
 /** A form's [amount] with its code: hidden while it's the [saved] one, and shown once it's typed ([hiddenInForm]). */
 fun formAmountAndCode(amount: Double, saved: Double?, currency: String): String =
-    if (hiddenInForm(amount, saved, currency)) {
-        amountAndCode(amount, currency)
-    } else {
-        "${amount.formatAlways(currency)} $currency"
-    }
+    workedOutAmount(amount, currency, hidden = hiddenInForm(amount, saved, currency))
+
+/**
+ * An [amount] with its code as a form writes one worked out from what it holds: [hidden] while that is,
+ * which it would tell, and shown with it.
+ */
+fun workedOutAmount(amount: Double, currency: String, hidden: Boolean): String =
+    if (hidden) amountAndCode(amount, currency) else "${amount.formatAlways(currency)} $currency"

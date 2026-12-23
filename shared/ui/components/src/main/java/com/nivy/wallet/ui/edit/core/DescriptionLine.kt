@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,11 +30,10 @@ fun DescriptionLine(description: String?, onClick: () -> Unit, modifier: Modifie
             .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            modifier = if (set) Modifier.testTag("trn_description") else Modifier,
             text = if (set) description.orEmpty() else stringResource(R.string.add_description),
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = if (set) MaterialTheme.colorScheme.onSurface else Gray,

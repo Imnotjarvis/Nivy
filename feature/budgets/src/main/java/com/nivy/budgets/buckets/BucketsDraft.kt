@@ -4,9 +4,8 @@ import androidx.compose.runtime.Immutable
 import com.nivy.budgets.BudgetScreenEvent
 import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
+import com.nivy.wallet.ui.theme.modal.workedOutAmount
 import com.nivy.wallet.utils.AmountPrivacy
-import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.formatAlways
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -82,24 +81,21 @@ internal data class BucketsDraft(
  * as nobody types it.
  */
 internal fun BucketsDraft.salaryText(untyped: BucketsDraft, currency: String): String =
-    written(monthSalary, hidden = hidesSalary(untyped, currency), currency = currency)
+    workedOutAmount(monthSalary, currency, hidden = hidesSalary(untyped, currency))
 
 /**
  * What's set aside as the sheet writes it. While the app hides its amounts, one set as an amount is
  * hidden as long as it's the one that's [untyped]; one set as a share is hidden with the salary, which
  * the two together would tell.
  */
-internal fun BucketsDraft.setAsideText(untyped: BucketsDraft, currency: String): String = written(
+internal fun BucketsDraft.setAsideText(untyped: BucketsDraft, currency: String): String = workedOutAmount(
     setAside,
+    currency,
     hidden = if (share != null) hidesSalary(untyped, currency) else hiddenInForm(amount, untyped.amount, currency),
-    currency = currency,
 )
 
 /** Whether the sheet hides the month's salary: the month's income, or a fixed one that's the [untyped] one's. */
 internal fun BucketsDraft.hidesSalary(untyped: BucketsDraft, currency: String): Boolean =
     if (fromIncome) AmountPrivacy.hidden else hiddenInForm(salary, untyped.salary, currency)
-
-private fun written(amount: Double, hidden: Boolean, currency: String): String =
-    if (hidden) amountAndCode(amount, currency) else "${amount.formatAlways(currency)} $currency"
 
 private const val Hundred = 100.0

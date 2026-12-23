@@ -5,10 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
@@ -22,11 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
@@ -45,8 +40,6 @@ import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
-import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.formatAlways
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import com.nivy.wallet.utils.showsAsZero
 import com.nivy.wallet.utils.springBounce
@@ -73,9 +66,6 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     onToAccountChanged: (Account) -> Unit,
     onAddNewAccount: () -> Unit,
     modifier: Modifier = Modifier,
-    convertedAmount: Double? = null,
-    convertedAmountCurrencyCode: String? = null,
-    onHeightChanged: (Dp) -> Unit = {},
     // An amount that can be left empty, as a quick add's: shown, and entered empty, as this.
     emptyAmount: String? = null,
 ) {
@@ -102,18 +92,12 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     val untypedAmount = amount.takeUnless { it == typedAmount }
     val amountHidden = hiddenInForm(amount, saved = untypedAmount, currency = currency)
 
-    // How high the sheet reaches above the navigation bar, for what should stay clear of it.
-    val density = LocalDensity.current
-    val navigationBar = WindowInsets.navigationBars.getBottom(density)
     Column(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .statusBarsPadding()
             .padding(top = 24.dp)
-            .onSizeChanged {
-                onHeightChanged(with(density) { (it.height - navigationBar).coerceAtLeast(0).toDp() })
-            }
             .clip(ShapeTop)
             .topOutline(MaterialTheme.colorScheme.surfaceVariant)
             .background(MaterialTheme.colorScheme.surface, ShapeTop)
@@ -130,12 +114,7 @@ fun BoxWithConstraintsScope.EditBottomSheet(
             )
             .consumeClicks(rememberInteractionSource())
     ) {
-        // Accounts label
-        val label = when (type) {
-            TransactionType.INCOME -> stringResource(R.string.add_money_to)
-            TransactionType.EXPENSE -> stringResource(R.string.pay_with)
-            TransactionType.TRANSFER -> stringResource(R.string.from)
-        }
+        val label = accountLabel(type)
 
         SheetHeader(
             percentExpanded = percentExpanded,
@@ -170,9 +149,6 @@ fun BoxWithConstraintsScope.EditBottomSheet(
             label = label,
             account = selectedAccount,
             amountHidden = amountHidden,
-            convertedAmountText = convertedAmount?.takeIf { type == TransactionType.TRANSFER }?.let { converted ->
-                convertedAmountCurrencyCode?.let { convertedText(converted, currency = it, hidden = amountHidden) }
-            },
             emptyAmount = emptyAmount,
             percentExpanded = percentExpanded,
             onShowAmountModal = {
@@ -240,7 +216,3 @@ fun BoxWithConstraintsScope.EditBottomSheet(
         onAmountChanged(entered)
     }
 }
-
-// What a transfer arrives as, hidden with its amount, which it would tell.
-private fun convertedText(amount: Double, currency: String, hidden: Boolean): String =
-    if (hidden) amountAndCode(amount, currency) else "${amount.formatAlways(currency)} $currency"

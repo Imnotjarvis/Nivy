@@ -4,27 +4,26 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.CreditCard
 import com.nivy.domain.usecase.creditcard.chargeDateTime
 import com.nivy.domain.usecase.creditcard.minChargeShift
+import com.nivy.wallet.ui.edit.core.CardCharge
 import java.time.Instant
 import java.time.LocalDateTime
 
-/** When the card charges the expense or transfer, if it's paid with a credit card and not planned. */
-internal fun chargeDate(
+/**
+ * When the card charges the expense or transfer, moved by [chargeShift] months, and whether it can move
+ * a month earlier without falling on or before the [purchase]. Null when it isn't paid with a card, and
+ * for one that's planned.
+ */
+internal fun cardCharge(
     transactionType: TransactionType,
     dueDate: Instant?,
     creditCard: CreditCard?,
     chargeShift: Int,
     purchase: () -> LocalDateTime,
-): LocalDateTime? {
-    if (transactionType == TransactionType.INCOME || dueDate != null) return null
-    return creditCard?.chargeDateTime(purchase(), chargeShift)
-}
-
-/** Whether the charge can move a month earlier without falling on or before the purchase. */
-internal fun canMoveChargeEarlier(
-    creditCard: CreditCard?,
-    chargeShift: Int,
-    purchase: () -> LocalDateTime,
-): Boolean {
-    val card = creditCard ?: return false
-    return chargeShift > card.minChargeShift(purchase())
+): CardCharge? {
+    if (transactionType == TransactionType.INCOME || dueDate != null || creditCard == null) return null
+    val bought = purchase()
+    return CardCharge(
+        day = creditCard.chargeDateTime(bought, chargeShift).toLocalDate(),
+        canMoveEarlier = chargeShift > creditCard.minChargeShift(bought),
+    )
 }

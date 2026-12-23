@@ -1,28 +1,17 @@
 package com.nivy.exchangerates.modal
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Gray
 import com.nivy.exchangerates.MaxRateDecimals
 import com.nivy.exchangerates.RatesEvent
 import com.nivy.exchangerates.data.RateUi
 import com.nivy.exchangerates.data.SavedRate
 import com.nivy.exchangerates.rateText
-import com.nivy.ui.R
-import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.modal.edit.RateHeader
 import com.nivy.wallet.utils.amountToDoubleOrNull
 import java.util.UUID
 
@@ -67,50 +56,18 @@ internal fun BoxWithConstraintsScope.RateSheet(
         dismiss = dismiss,
         header = {
             if (shown != null) {
-                Header(
-                    sheet = shown,
+                RateHeader(
+                    currency = shown.baseCurrency,
                     onReset = {
                         saved?.let { onEvent(RatesEvent.RemoveOverride(it.rate)) }
                         dismiss()
-                    },
+                    }.takeIf { byHand },
                 )
             }
         },
         onAmountChanged = { number ->
             shown?.let { onEvent(it.save(number)) }
         }
-    )
-}
-
-@Composable
-private fun Header(sheet: RateSheetData, onReset: () -> Unit) {
-    Spacer(Modifier.height(4.dp))
-
-    SheetLine(stringResource(R.string.rates_what_one_buys, sheet.baseCurrency))
-
-    if (sheet.saved?.byHand == true) {
-        Spacer(Modifier.height(16.dp))
-
-        EditorChip(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.rate_reset),
-            icon = R.drawable.ic_refresh,
-            set = false,
-            onClick = onReset,
-        )
-    }
-}
-
-/** The grey line under a sheet's title. */
-@Composable
-internal fun SheetLine(text: String) {
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            color = Gray,
-            fontWeight = FontWeight.Normal,
-        ),
     )
 }
 
