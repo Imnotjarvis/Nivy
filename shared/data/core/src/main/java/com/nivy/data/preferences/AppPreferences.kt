@@ -96,19 +96,26 @@ class AppPreferences @Inject constructor(
     suspend fun showNotifications(): Boolean = get(ShowNotifications, true)
     suspend fun setShowNotifications(show: Boolean) = set(ShowNotifications, show)
 
-    suspend fun hideCurrentBalance(): Boolean = get(HideCurrentBalance, false)
-    suspend fun setHideCurrentBalance(hide: Boolean) = set(HideCurrentBalance, hide)
-
-    suspend fun hideIncome(): Boolean = get(HideIncome, false)
-    suspend fun setHideIncome(hide: Boolean) = set(HideIncome, hide)
+    /**
+     * Whether every amount in the app and the widget is hidden (see AmountPrivacy), as it changes.
+     * Until it's set, it's on when Hide balance or Hide income was, the two settings it took the
+     * place of: what they hid stays hidden.
+     */
+    val hideAmounts: Flow<Boolean> = dataStore.data.map { it.hidesAmounts() }.distinctUntilChanged()
+    suspend fun setHideAmounts(hide: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[HideAmounts] = hide
+            HideAmountsBefore.forEach { prefs.remove(it) }
+        }
+    }
 
     /**
      * Each change of a setting the balance widget draws with: the theme, the palette, minimal
-     * colors, the hidden balance and income, the lock, and the start day and date format that
-     * name its month. The app redraws the widget on it.
+     * colors, the hidden amounts, the lock, and the start day and date format that name its month.
+     * The app redraws the widget on it.
      */
     val balanceWidgetChanges: Flow<Unit> = dataStore.data
-        .map { prefs -> BalanceWidgetSettings.map { prefs[it] } }
+        .map { prefs -> BalanceWidgetSettings.map { prefs[it] } + prefs.hidesAmounts() }
         .distinctUntilChanged()
         .drop(1)
         .map { }
@@ -260,8 +267,10 @@ class AppPreferences @Inject constructor(
         private val ColorStrengthName = stringPreferencesKey("color_strength")
         private val BottomBarStyleName = stringPreferencesKey("bottom_bar_style")
         private val ShowNotifications = booleanPreferencesKey("show_notifications")
-        private val HideCurrentBalance = booleanPreferencesKey("hide_current_balance")
-        private val HideIncome = booleanPreferencesKey("hide_income")
+        private val HideAmounts = booleanPreferencesKey("hide_amounts")
+
+        // Hide balance and Hide income, as phones that had them keep them until Hide amounts is set.
+        private val HideAmountsBefore = HideAmountsNamesBefore.map(::booleanPreferencesKey)
         private val TransfersAsIncomeExpense = booleanPreferencesKey("transfers_as_inc_exp")
         private val CategorySortOrder = intPreferencesKey("categorySortOrder")
         private val PieChartByAccount = booleanPreferencesKey("pie_chart_by_account")
@@ -284,14 +293,15 @@ class AppPreferences @Inject constructor(
 
         private fun cardDismissedKey(cardId: String) = booleanPreferencesKey(cardId + CardDismissedSuffix)
 
-        // What the balance widget reads from the settings, besides the base currency and the corner
-        // radius, which it takes as the app is left.
+        private fun Preferences.hidesAmounts(): Boolean =
+            this[HideAmounts] ?: HideAmountsBefore.any { this[it] == true }
+
+        // What the balance widget reads from the settings, besides the hidden amounts, and the base
+        // currency and the corner radius, which it takes as the app is left.
         private val BalanceWidgetSettings = listOf(
             ThemeName,
             ColorPaletteName,
             MinimalColors,
-            HideCurrentBalance,
-            HideIncome,
             AppLockEnabled,
             StartDayOfMonth,
             DateFormat,
@@ -304,6 +314,9 @@ class AppPreferences @Inject constructor(
         const val BackupCarrySince = "buckets_carry_since"
     }
 }
+
+/** The names of the two settings that Hide amounts took the place of, on a phone and in a backup alike. */
+internal val HideAmountsNamesBefore = listOf("hide_current_balance", "hide_income")
 
 /** A month as the buckets keep it, "2026-06"; null when it isn't one. */
 internal fun yearMonthOrNull(text: String): YearMonth? = try {

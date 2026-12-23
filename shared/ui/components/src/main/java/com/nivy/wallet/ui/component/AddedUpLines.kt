@@ -15,6 +15,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
 
@@ -22,7 +23,8 @@ import java.time.LocalDate
  * A period's money added up a point at a time, on a chart of [count] points: the [lines], each in
  * its color, to the point the period got to, ending in a ringed one; the period [before]'s, grey
  * and thinner under them, a smaller point where it was by then. With a [currency], each end is
- * labeled with what it came to, the highest over it, the others under theirs.
+ * labeled with what it came to, the highest over it, the others under theirs; while amounts are
+ * hidden the labels are left out, their room kept, so the lines stay as they were.
  */
 @Composable
 fun AddedUpLines(
@@ -38,17 +40,19 @@ fun AddedUpLines(
         color = MaterialTheme.colorScheme.onSurface,
         fontWeight = FontWeight.ExtraBold,
     )
-    val ends = currency?.let { lines.map { (values, _) -> measurer.measure(values.last().format(currency), style) } }
+    val ends = currency?.takeUnless { AmountPrivacy.hidden }?.let {
+        lines.map { (values, _) -> measurer.measure(values.last().format(currency), style) }
+    }
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(if (ends != null) LabeledHeight else LinesHeight)
+            .height(if (currency != null) LabeledHeight else LinesHeight)
             .testTag("added_up_lines")
     ) {
         if (count < 2) return@Canvas
         val highest = (lines.map { it.first.last() } + listOfNotNull(before?.last())).max()
         val max = highest.takeIf { it > 0 }?.times(LinesHeadroom) ?: 1.0
-        val top = if (ends != null) LabelSpace.toPx() else ChartPointRing.toPx()
+        val top = if (currency != null) LabelSpace.toPx() else ChartPointRing.toPx()
         val bottom = size.height - ChartPointRing.toPx()
         fun x(index: Int) = index / (count - 1f) * size.width
         fun y(value: Double) = bottom - (value / max).toFloat() * (bottom - top)

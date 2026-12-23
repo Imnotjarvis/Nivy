@@ -45,6 +45,7 @@ import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.selects
 import com.nivy.wallet.ui.component.wholeAmount
+import com.nivy.wallet.utils.AmountPrivacy
 
 /**
  * The period's [balances], a point a step: the first [actual] as they were up to today, then, dashed,
@@ -52,7 +53,8 @@ import com.nivy.wallet.ui.component.wholeAmount
  * balances. With the [likely] ones, from today on, the balance ahead is also drawn as likely, less the
  * everyday spending to come, in a band that 8 runs in 10 stay within. Where today's balance would
  * crowd the end's figures, only the end's and the likely end's are written, the legend naming the
- * lines. The [held] point is marked; with an [onHold], a finger on the chart tells it which it holds.
+ * lines; while amounts are hidden none is, their room kept, so the lines stay as they were. The [held]
+ * point is marked; with an [onHold], a finger on the chart tells it which it holds.
  */
 @Composable
 internal fun MonthBalanceChart(
@@ -128,12 +130,14 @@ private fun Modifier.holds(points: Int, haptics: HapticFeedback, onHold: State<(
 
 // Today's balance and the end's over their points, the likely end's under its own: [labels] in
 // that order, those with no text or point left out, apart and off the [lines]. Where today's, by
-// its point, would crowd the end's or the likely end's, by theirs, only those two are written.
+// its point, would crowd the end's or the likely end's, by theirs, only those two are written. While
+// amounts are hidden none is: a **** by each point would say nothing.
 private fun DrawScope.balanceLabels(
     labels: List<Pair<TextLayoutResult?, Offset?>>,
     lines: List<List<Offset>>,
     ring: Color,
 ) {
+    if (AmountPrivacy.hidden) return
     val room = labelRoom()
     val written = labels.mapIndexedNotNull { index, (text, point) ->
         if (text == null || point == null) return@mapIndexedNotNull null

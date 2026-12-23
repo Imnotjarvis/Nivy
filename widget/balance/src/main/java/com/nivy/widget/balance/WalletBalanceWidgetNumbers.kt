@@ -23,9 +23,9 @@ import javax.inject.Inject
 
 /**
  * What the balance widget shows, and how: whether the app is locked, the balance, this month's
- * income and expenses and the month's name, which of them the settings hide, and the theme and
- * colors they choose. All read from what's stored, not from what the app's screens hold, so it's
- * the same in a process started for the widget alone.
+ * income and expenses and the month's name, whether the settings hide the amounts, and the theme
+ * and colors they choose. All read from what's stored, not from what the app's screens hold, so
+ * it's the same in a process started for the widget alone.
  */
 class WalletBalanceWidgetNumbers @Inject constructor(
     private val appPreferences: AppPreferences,
@@ -45,8 +45,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
         val expense: Double,
         // The month the income and expenses are summed over, as Home's month chip names it.
         val period: String,
-        val hideBalance: Boolean,
-        val hideIncome: Boolean,
+        val hideAmounts: Boolean,
         val theme: Theme,
         val palette: ColorPalette,
         val minimalColors: Boolean,
@@ -71,8 +70,7 @@ class WalletBalanceWidgetNumbers @Inject constructor(
             income = incomeExpense.income.toDouble(),
             expense = incomeExpense.expense.toDouble(),
             period = periodName(period, month, startDayOfMonth),
-            hideBalance = appPreferences.hideCurrentBalance(),
-            hideIncome = appPreferences.hideIncome(),
+            hideAmounts = appPreferences.hideAmounts.first(),
             // Until onboarding saves a theme, the app follows the phone's light or dark.
             theme = appPreferences.settings()?.theme ?: Theme.AUTO,
             palette = appPreferences.colorPalette.first(),

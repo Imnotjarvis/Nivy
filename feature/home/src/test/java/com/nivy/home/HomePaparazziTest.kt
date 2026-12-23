@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.dp
+import app.cash.paparazzi.DeviceConfig
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -20,6 +22,8 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.utils.AmountPrivacy
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.math.BigDecimal
@@ -30,6 +34,11 @@ class HomePaparazziTest(
     private val theme: PaparazziTheme,
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
+
+    @After
+    fun showAmounts() {
+        AmountPrivacy.hidden = false
+    }
 
     @Test
     fun `snapshot Home Screen`() {
@@ -49,22 +58,42 @@ class HomePaparazziTest(
         }
     }
 
+    // The crossed eye beside the balance, and asterisks for every amount, its sign, code and color kept.
     @Test
-    fun `snapshot the month's amounts with the income hidden`() {
+    fun `snapshot Home with its amounts hidden`(@TestParameter colors: Colors) {
+        AmountPrivacy.hidden = true
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(
+                theme = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
+                timeProvider = FullHomeDay,
+            ) {
+                HomeUi(uiState = FullHome, onEvent = {})
+            }
+        }
+    }
+
+    // The eye beside a balance that has room for its code, and beside one whose code goes under it.
+    @Test
+    fun `snapshot the balance and the eye on a phone 360 dp wide`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = NarrowPhone)
         snapshot(theme) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
-                CashFlowInfo(
-                    currency = "EUR",
-                    balance = 2_400.0,
-                    monthlyIncome = 1_000.0,
-                    monthlyExpenses = 400.0,
-                    leftADay = LeftADay(34.72, lastDay = false),
-                    hideBalance = false,
-                    hideIncome = true,
-                    onHiddenIncomeClick = {},
-                    onBalanceClick = {},
-                    onHiddenBalanceClick = {},
-                )
+                Column(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 48.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    for (balance in listOf(4_812.35, 123_456.78)) {
+                        CashFlowInfo(
+                            currency = "EUR",
+                            balance = balance,
+                            monthlyIncome = 2_400.0,
+                            monthlyExpenses = 1_187.65,
+                            leftADay = LeftADay(34.72, lastDay = false),
+                            onBalanceClick = {},
+                            onHideAmounts = {},
+                        )
+                    }
+                }
             }
         }
     }
@@ -90,11 +119,8 @@ class HomePaparazziTest(
                             monthlyIncome = 2_400.0,
                             monthlyExpenses = expenses,
                             leftADay = leftADay,
-                            hideBalance = false,
-                            hideIncome = false,
-                            onHiddenIncomeClick = {},
                             onBalanceClick = {},
-                            onHiddenBalanceClick = {},
+                            onHideAmounts = {},
                         )
                     }
                 }
@@ -127,15 +153,17 @@ class HomePaparazziTest(
                         monthlyIncome = 1_000.0,
                         monthlyExpenses = 400.0,
                         leftADay = null,
-                        hideBalance = false,
-                        hideIncome = false,
-                        onHiddenIncomeClick = {},
                         onBalanceClick = {},
-                        onHiddenBalanceClick = {},
+                        onHideAmounts = {},
                     )
                 }
                 MoreMenu(expanded = false, setExpanded = {})
             }
         }
+    }
+
+    private companion object {
+        // 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp.
+        val NarrowPhone = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260)
     }
 }

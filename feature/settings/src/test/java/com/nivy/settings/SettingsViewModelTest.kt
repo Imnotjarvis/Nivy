@@ -34,8 +34,10 @@ import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
 import com.nivy.ui.R
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ThemeState
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -64,7 +66,13 @@ import java.time.LocalDateTime
 class SettingsViewModelTest {
 
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxUnitFun = true)
-    private val appPreferences = mockk<AppPreferences>(relaxed = true)
+
+    // Whether amounts are hidden, as the settings keep it.
+    private val hidden = MutableStateFlow(false)
+    private val appPreferences = mockk<AppPreferences>(relaxed = true) {
+        every { hideAmounts } returns hidden
+        coEvery { setHideAmounts(any()) } answers { hidden.value = firstArg() }
+    }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
     }
@@ -165,6 +173,7 @@ class SettingsViewModelTest {
         // the dispatcher goes, or it would fail there after its test, and be reported by a later one.
         runBlocking { viewModel.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
         Dispatchers.resetMain()
+        AmountPrivacy.hidden = false
     }
 
     @Test
@@ -226,6 +235,55 @@ class SettingsViewModelTest {
 
         // then
         viewModel.runTest { loaded shouldBe false }
+    }
+
+    @Test
+    fun `hiding the amounts saves it, and the switch follows`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+
+        // when
+        viewModel.runTest(events = listOf(SettingsEvent.SetHideAmounts(true))) {
+            // then
+            hideAmounts shouldBe true
+        }
+        coVerify(exactly = 1) { appPreferences.setHideAmounts(true) }
+    }
+
+    @Test
+    fun `the switch follows amounts hidden or shown elsewhere, as by Home's eye`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        val shown = mutableListOf<Boolean>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { shown += it.hideAmounts } },
+            actions = {
+                hidden.value = true
+                hidden.value = false
+            },
+        ) {
+            // then
+            hideAmounts shouldBe false
+        }
+        shown.distinctRuns() shouldBe listOf(false, true, false)
+    }
+
+    @Test
+    fun `with amounts hidden, the switch is on from the first frame`() {
+        // given: as the app starts, the root view model hides them
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        hidden.value = true
+        AmountPrivacy.hidden = true
+        val shown = mutableListOf<Boolean>()
+
+        // when
+        runComposeTest(present = { viewModel.uiState().also { shown += it.hideAmounts } }) {
+            // then
+            hideAmounts shouldBe true
+        }
+        shown.distinct() shouldBe listOf(true)
     }
 
     @Test
@@ -519,6 +577,9 @@ class SettingsViewModelTest {
         coVerify { insightsSettings.setModel("acme/other-model") }
         verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
+
+    // Each value once for as long as it stayed.
+    private fun List<Boolean>.distinctRuns() = filterIndexed { index, value -> index == 0 || value != this[index - 1] }
 
     private companion object {
         val Eur = AssetCode.unsafe("EUR")

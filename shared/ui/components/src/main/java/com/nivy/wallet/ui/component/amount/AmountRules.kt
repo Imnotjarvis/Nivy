@@ -1,7 +1,7 @@
 package com.nivy.wallet.ui.component.amount
 
 import com.nivy.wallet.domain.data.NivyCurrency
-import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.formatAlways
 import java.math.RoundingMode
 import java.text.DecimalFormat
 
@@ -23,11 +23,11 @@ class AmountRules(
 
 /**
  * As the app writes an amount of [currency] or, without one, as a rate is written: with the decimals
- * it has up to [decimals], and 2 at least where it can have them.
+ * it has up to [decimals], and 2 at least where it can have them. Never hidden: it's what's being typed.
  */
 internal fun Double.formatAmount(currency: String, decimals: Int): String =
     if (currency.isNotEmpty()) {
-        format(currency)
+        formatAlways(currency)
     } else {
         DecimalFormat("#,##0").apply {
             minimumFractionDigits = minOf(decimals, 2)

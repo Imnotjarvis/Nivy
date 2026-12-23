@@ -11,9 +11,12 @@ import com.nivy.wallet.domain.pure.simulator.SimulatedMonth
 import com.nivy.wallet.domain.pure.simulator.simulate
 import java.time.YearMonth
 
-/** The add and edit sheet: the [draft], what it would do, and the [first] month an item can fall in. */
+/**
+ * The add and edit sheet: the [draft], what it would do, the [first] month an item can fall in, and the
+ * item as it was [saved], null for a new one: what's still as it was stays hidden while amounts are.
+ */
 @Immutable
-data class ItemSheet(val draft: ItemDraft, val preview: ItemPreview?, val first: YearMonth)
+data class ItemSheet(val draft: ItemDraft, val preview: ItemPreview?, val first: YearMonth, val saved: ItemDraft?)
 
 /**
  * What the sheet's item would do, with the simulation's other items switched on: in [month], its

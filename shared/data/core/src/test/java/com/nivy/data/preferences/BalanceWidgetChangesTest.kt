@@ -1,5 +1,7 @@
 package com.nivy.data.preferences
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
@@ -14,7 +16,8 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BalanceWidgetChangesTest {
-    private val preferences = AppPreferences(InMemoryPreferencesDataStore())
+    private val store = InMemoryPreferencesDataStore()
+    private val preferences = AppPreferences(store)
 
     @Test
     fun `each change of a setting the balance widget draws with is told once`() = runTest {
@@ -25,14 +28,13 @@ class BalanceWidgetChangesTest {
         preferences.setTheme(Theme.DARK)
         preferences.setColorPalette(ColorPalette.OCEAN)
         preferences.setMinimalColors(true)
-        preferences.setHideCurrentBalance(true)
-        preferences.setHideIncome(true)
+        preferences.setHideAmounts(true)
         preferences.setAppLockEnabled(true)
         preferences.setStartDayOfMonth(15)
         preferences.setDateFormat(DateDisplayFormat.ISO)
 
         // then
-        changes.size shouldBe 8
+        changes.size shouldBe 7
     }
 
     @Test
@@ -46,6 +48,24 @@ class BalanceWidgetChangesTest {
 
         // then
         changes.size shouldBe 0
+    }
+
+    @Test
+    fun `hiding the amounts is told once on a phone that hid its balance and income before, as they show`() = runTest {
+        // given
+        store.edit {
+            it[booleanPreferencesKey("hide_current_balance")] = true
+            it[booleanPreferencesKey("hide_income")] = true
+        }
+        val changes = changes()
+
+        // when: set as it is, then turned off
+        preferences.setHideAmounts(true)
+        changes.size shouldBe 0
+        preferences.setHideAmounts(false)
+
+        // then
+        changes.size shouldBe 1
     }
 
     // What the flow tells from here on, as it tells it.

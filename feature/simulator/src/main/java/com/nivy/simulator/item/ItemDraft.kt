@@ -20,7 +20,8 @@ enum class ItemType { Once, Repeating, Financing }
  * What the add and edit sheet holds, before it's added or saved. Every kind's fields are kept, so
  * switching between kinds keeps what was typed. [month] is when a one-off falls, when a repeating
  * amount starts, and when a financing's purchase is made. [payment] is the monthly payment typed
- * instead of the rate, which is then worked out from it; null while the rate is typed.
+ * instead of the rate, which is then worked out from it; null while the rate is typed. It starts from
+ * [workedPayment], the one the rate made; null once that needn't be hidden.
  */
 @Immutable
 data class ItemDraft(
@@ -42,6 +43,7 @@ data class ItemDraft(
     val finalPayment: Double,
     val on: Boolean,
     val orderNum: Double,
+    val workedPayment: Double? = null,
 ) {
     /** What's borrowed: the price less the down payment. */
     val borrowed: Double get() = price - downPayment
@@ -85,11 +87,13 @@ data class ItemDraft(
     }
 
     /** The draft with the monthly payment typed instead of the rate, starting from the one the rate makes. */
-    fun typingPayment(): ItemDraft =
-        copy(payment = (kind() as? SimulationItemKind.Financing)?.let { financing(it, 1.0).payment } ?: 0.0)
+    fun typingPayment(): ItemDraft {
+        val worked = (kind() as? SimulationItemKind.Financing)?.let { financing(it, 1.0).payment } ?: 0.0
+        return copy(payment = worked, workedPayment = worked)
+    }
 
     /** The draft with the rate typed again, starting from the one the payment works out to. */
-    fun typingRate(): ItemDraft = copy(rate = workedRate ?: rate, payment = null)
+    fun typingRate(): ItemDraft = copy(rate = workedRate ?: rate, payment = null, workedPayment = null)
 
     /** The title, when it isn't blank. */
     fun name(): NotBlankTrimmedString? = NotBlankTrimmedString.from(title).getOrNull()

@@ -5,11 +5,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.ui.R
+import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.unbroken
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -32,6 +35,19 @@ internal fun sharePercent(share: Double): String =
 
 /** A yearly rate as a percent, to two decimals: "6.45%". */
 internal fun ratePercent(rate: Double): String = "%.2f%%".format(rate * Hundred)
+
+/**
+ * Whether this amount and [other], both of [currency], are written the same: compared as numbers, each to
+ * the last decimal its currency shows, as their texts are the same whichever they are while the app hides
+ * its amounts. They're rounded as a phone's number format does, from the digits they read as, a half to
+ * the even one.
+ */
+internal fun Double.readsAs(other: Double, currency: String): Boolean {
+    if (!isFinite() || !other.isFinite()) return compareTo(other) == 0
+    val decimals = if (NivyCurrency.fromCode(currency)?.isCrypto == true) CryptoDecimals else Decimals
+    fun Double.shown(): BigDecimal = toBigDecimal().setScale(decimals, RoundingMode.HALF_EVEN)
+    return shown() == other.shown()
+}
 
 /** How often a repeating amount falls, in a sentence: "every month", "every year", "every 3 months". */
 @Composable
@@ -89,6 +105,9 @@ internal fun itemNote(kind: SimulationItemKind, currency: String, monthly: Doubl
 
 private fun signedIf(income: Boolean, amount: String): String = if (income) "+$amount" else amount
 
+// The most decimals an amount shows, and one of crypto.
+private const val Decimals = 2
+private const val CryptoDecimals = 9
 private const val ShortNamesUpTo = 12
 private const val InitialsUpTo = 24
 private const val ShortName = 3

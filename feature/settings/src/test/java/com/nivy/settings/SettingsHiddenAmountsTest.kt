@@ -1,0 +1,54 @@
+package com.nivy.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
+import com.nivy.ui.testing.HiddenAmountsTest
+import com.nivy.ui.testing.phoneAt2x
+import com.nivy.wallet.NivyPreview
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import org.junit.Test
+
+/** Settings' one switch for the app's amounts, and Settings itself with them hidden. */
+class SettingsHiddenAmountsTest : HiddenAmountsTest() {
+    private val events = mutableListOf<SettingsEvent>()
+
+    @Test
+    fun `no amount can be read on Settings`() {
+        amountsLeftOn { Page() } shouldBe emptySet()
+
+        said shouldContain "Hide amounts"
+    }
+
+    @Test
+    fun `one switch in Privacy hides every amount and shows them again`() {
+        // when
+        tapThrough(tap("Hide amounts"), phone = WholePage) { Page() }
+
+        // then
+        words shouldContain "Everywhere in the app and in the widget. The eye beside Home's balance does the same"
+        listOf("Hide balance", "Hide income").forEach { words shouldNotContain it }
+        events shouldBe listOf(SettingsEvent.SetHideAmounts(true))
+
+        // when
+        tapThrough(tap("Hide amounts"), phone = WholePage) { Page(hideAmounts = true) }
+
+        // then
+        events.last() shouldBe SettingsEvent.SetHideAmounts(false)
+    }
+
+    @Composable
+    private fun Page(hideAmounts: Boolean = false) = NivyPreview {
+        val box = this
+        CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
+            box.UI(state = SampleSettingsState.copy(hideAmounts = hideAmounts), onEvent = { events += it })
+        }
+    }
+
+    private companion object {
+        // 3,000 dp: taller than the whole page.
+        val WholePage = phoneAt2x(height = 6_000)
+    }
+}

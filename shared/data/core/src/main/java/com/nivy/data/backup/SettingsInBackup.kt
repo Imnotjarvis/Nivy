@@ -1,6 +1,7 @@
 package com.nivy.data.backup
 
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.HideAmountsNamesBefore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlin.enums.enumEntries
@@ -15,8 +16,7 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
     private val settings = with(preferences) {
         listOf(
             flag("show_notifications", ::showNotifications, ::setShowNotifications),
-            flag("hide_current_balance", ::hideCurrentBalance, ::setHideCurrentBalance),
-            flag("hide_income", ::hideIncome, ::setHideIncome),
+            flag(HideAmounts, { hideAmounts.first() }, ::setHideAmounts),
             flag("transfers_as_inc_exp", ::transfersAsIncomeExpense, ::setTransfersAsIncomeExpense),
             flag("minimal_colors", { minimalColors.first() }, ::setMinimalColors),
             flag("pie_chart_by_account", ::pieChartByAccount, ::setPieChartByAccount),
@@ -44,8 +44,13 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
 
     suspend fun current(): Map<String, String> = settings.associate { it.name to it.current() }
 
-    suspend fun restore(backedUp: Map<String, String>) = settings.forEach { setting ->
-        backedUp[setting.name]?.let { setting.restore(it) }
+    suspend fun restore(backedUp: Map<String, String>) {
+        settings.forEach { setting -> backedUp[setting.name]?.let { setting.restore(it) } }
+        // A backup made before Hide amounts has the two settings it took the place of. One that was
+        // on hides the amounts here too; one that was off doesn't show the ones hidden here.
+        if (HideAmounts !in backedUp && HideAmountsNamesBefore.any { backedUp[it] == "true" }) {
+            preferences.setHideAmounts(true)
+        }
     }
 
     private class Setting(
@@ -67,6 +72,8 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
     ) = Setting(name, { current.first().name }) { text -> enumEntries<T>().find { it.name == text }?.let { set(it) } }
 
     private companion object {
+        const val HideAmounts = "hide_amounts"
+
         const val LastStartDay = 31
 
         // What the corner radius is until one is chosen.

@@ -48,7 +48,8 @@ class SettingsIconsLayoutTest(
         // then
         val sizes = frame!!.iconSizes()
         assertEquals("rows", Rows, sizes.size)
-        val median = sizes.map { it.second }.sorted()[sizes.size / 2]
+        // The lower of the two in the middle where the rows are even in number.
+        val median = sizes.map { it.second }.sorted()[(sizes.size - 1) / 2]
         val off = sizes.filter { (_, size) -> abs(size / median - 1) > Tolerance }
         assertEquals(
             "icons more than ${(Tolerance * 100).toInt()}% off the median, ${"%.1f".format(median)} dp",
@@ -103,9 +104,9 @@ private fun px(dp: Int) = (dp * PxPerDp).toInt()
 private const val ScreenHeight = 11_000
 
 // The rows, the lock's delay among them: five under Money and dates, twelve under Appearance, two
-// under Adding transactions, four under Privacy, two under Insights, one under Notifications and
+// under Adding transactions, three under Privacy, two under Insights, one under Notifications and
 // five under Your data.
-private const val Rows = 31
+private const val Rows = 30
 
 // The panels' margin from the screen's sides; how far in from its side a panel's height is read, past
 // most of its corners' curve, which would leave too little of a row alone in its panel, and short of

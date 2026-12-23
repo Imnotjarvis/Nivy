@@ -84,15 +84,15 @@ class UndoMessagePaparazziTest(
     @Test
     fun `snapshot what was deleted, by its name, its amount or both`() = snapshotMessages(
         Undoable.DeletedTransaction(payment("Lunch", 12.5)),
-        Undoable.DeletedPlannedPayment(rent, Eur),
+        Undoable.DeletedPlannedPayment(Rent, Eur),
         Undoable.DeletedQuickAdd(coffee),
         Undoable.DeletedBudget(food),
     )
 
     @Test
     fun `snapshot what was deleted off a loan, an investment and the simulator`() = snapshotMessages(
-        Undoable.DeletedLoanPayment(carPayment, Eur),
-        Undoable.DeletedAccountValue(fundsWorth, Eur),
+        Undoable.DeletedLoanPayment(CarPayment, Eur),
+        Undoable.DeletedAccountValue(FundsWorth, Eur),
         Undoable.DeletedSimulation(newCar),
         Undoable.DeletedSimulationItem(solarPanels),
     )
@@ -113,20 +113,6 @@ class UndoMessagePaparazziTest(
         }
     }
 
-    private val rent = PlannedPaymentRule(
-        id = PlannedPaymentRuleId(UUID.randomUUID()),
-        type = TransactionType.EXPENSE,
-        account = Bank.id,
-        toAccount = null,
-        amount = PositiveDouble.unsafe(650.0),
-        category = null,
-        title = NotBlankTrimmedString.unsafe("Rent"),
-        description = null,
-        startDate = FixedTime.utcNow(),
-        interval = null,
-        endDate = null,
-        creditCard = null,
-    )
     private val coffee = QuickAdd(
         id = QuickAddId(UUID.randomUUID()),
         type = TransactionType.EXPENSE,
@@ -146,24 +132,6 @@ class UndoMessagePaparazziTest(
         accounts = emptyList(),
         orderNum = 0.0,
     )
-    private val carPayment = LoanRecord(
-        id = LoanRecordId(UUID.randomUUID()),
-        loan = LoanId(UUID.randomUUID()),
-        amount = PositiveDouble.unsafe(200.0),
-        note = null,
-        dateTime = Instant.parse("2026-10-07T09:00:00Z"),
-        interest = false,
-        account = null,
-        convertedAmount = null,
-        type = LoanRecordType.DECREASE,
-    )
-    private val fundsWorth = AccountValue(
-        id = AccountValueId(UUID.randomUUID()),
-        account = Savings.id,
-        time = Instant.parse("2026-11-01T09:00:00Z"),
-        value = NonNegativeDouble.unsafe(10_000.0),
-        cash = NonNegativeDouble.unsafe(250.0),
-    )
     private val newCar = Simulation(
         id = SimulationId(UUID.randomUUID()),
         name = NotBlankTrimmedString.unsafe("New car"),
@@ -179,12 +147,47 @@ class UndoMessagePaparazziTest(
         orderNum = 0.0,
     )
 
-    private companion object {
+    internal companion object {
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 6, 12, 0))
         val Bank = previewAccount("Bank", Palette.Blue3, currency = "EUR")
         val Savings = previewAccount("Savings", Palette.Purple1, currency = "EUR")
         val Gym = previewCategory("Gym", Palette.Orange3)
         val Eur = AssetCode.EUR
+
+        val Rent = PlannedPaymentRule(
+            id = PlannedPaymentRuleId(UUID.randomUUID()),
+            type = TransactionType.EXPENSE,
+            account = Bank.id,
+            toAccount = null,
+            amount = PositiveDouble.unsafe(650.0),
+            category = null,
+            title = NotBlankTrimmedString.unsafe("Rent"),
+            description = null,
+            startDate = FixedTime.utcNow(),
+            interval = null,
+            endDate = null,
+            creditCard = null,
+        )
+
+        val CarPayment = LoanRecord(
+            id = LoanRecordId(UUID.randomUUID()),
+            loan = LoanId(UUID.randomUUID()),
+            amount = PositiveDouble.unsafe(200.0),
+            note = null,
+            dateTime = Instant.parse("2026-10-07T09:00:00Z"),
+            interest = false,
+            account = null,
+            convertedAmount = null,
+            type = LoanRecordType.DECREASE,
+        )
+
+        val FundsWorth = AccountValue(
+            id = AccountValueId(UUID.randomUUID()),
+            account = Savings.id,
+            time = Instant.parse("2026-11-01T09:00:00Z"),
+            value = NonNegativeDouble.unsafe(10_000.0),
+            cash = NonNegativeDouble.unsafe(250.0),
+        )
 
         fun payment(
             title: String?,

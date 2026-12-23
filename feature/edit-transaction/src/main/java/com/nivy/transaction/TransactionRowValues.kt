@@ -2,7 +2,7 @@ package com.nivy.transaction
 
 import com.nivy.base.model.TransactionType
 import com.nivy.wallet.domain.data.NivyCurrency
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.ui.theme.modal.workedOutAmount
 import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
 
@@ -20,13 +20,14 @@ internal fun EditTransactionViewState.rateLabel(): String? {
 
 /**
  * What the other account receives of a transfer between two currencies, "108.00 USD": of the amount
- * being [typed] at its rate or, with none, of its own. Null for any other, and without a rate.
+ * being [typed] at its rate or, with none, of its own. It's [hidden] while that is, which it would tell.
+ * Null for any other, and without a rate.
  */
-internal fun EditTransactionViewState.receivedLabel(typed: Double?): String? {
+internal fun EditTransactionViewState.receivedLabel(typed: Double?, hidden: Boolean): String? {
     if (!isBetweenCurrencies) return null
     val rate = customExchangeRateState
     val received = if (typed == null) rate.convertedAmount else rate.exchangeRate?.let { it * typed }
-    return received?.let { amountAndCode(it, rate.toCurrencyCode ?: currency) }
+    return received?.let { workedOutAmount(it, rate.toCurrencyCode ?: currency, hidden) }
 }
 
 /** Between two currencies, a transfer has a rate it's made at. */

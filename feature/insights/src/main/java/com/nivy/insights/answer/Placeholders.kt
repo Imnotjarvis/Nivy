@@ -7,7 +7,8 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.domain.usecase.insights.monthsText
 import com.nivy.wallet.ui.component.percentTenths
-import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.formatAlways
+import com.nivy.wallet.utils.unbroken
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -111,14 +112,13 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, question:
 }
 
 /**
- * An amount as Insights writes it: to the cent, never "-0.00", its [currency]'s code after it, the
- * two kept on one line.
+ * An amount as Insights keeps it: to the cent, and written, never "-0.00", with its [currency]'s code
+ * after it, the two kept on one line. Written in full also while the app hides amounts, as an answer
+ * is kept with it: the page hides it as it's drawn.
  */
-internal fun writtenAmount(value: Double, currency: String): String = keptAmount(cents(value) + 0.0, currency)
-
-/** An amount as Insights keeps it: to the cent, and written as [writtenAmount] writes it. */
-internal fun savedAmount(value: Double, currency: String): SavedValue =
-    cents(value).let { SavedValue(it, SavedMeasure.Amount, writtenAmount(it, currency)) }
+internal fun savedAmount(value: Double, currency: String): SavedValue = cents(value).let { amount ->
+    SavedValue(amount, SavedMeasure.Amount, "${(amount + 0.0).formatAlways(currency)} $currency".unbroken())
+}
 
 /** A share, 0.267, as a percent to its tenth: "26.7%". */
 internal fun writtenShare(value: Double): String = percentTenths((value * TenthsInWhole).roundToInt())

@@ -203,6 +203,7 @@ fun BoxWithConstraintsScope.LoanModal(
             label = stringResource(R.string.loan_amount),
             currency = currencyCode,
             amount = amount,
+            saved = loan?.amount?.value,
             amountPaddingTop = 0.dp,
             amountPaddingBottom = 0.dp,
             divider = false,

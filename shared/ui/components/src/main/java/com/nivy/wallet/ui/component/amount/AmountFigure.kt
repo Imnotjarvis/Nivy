@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
@@ -32,7 +33,9 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberHeadlineLarge
 import com.nivy.design.utils.thenIf
+import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.formatInt
 
 /**
@@ -49,6 +52,8 @@ fun AmountFigure(
     unit: String,
     modifier: Modifier = Modifier,
     typing: Boolean = true,
+    // Asterisks stand for the number, which is read as hidden.
+    hidden: Boolean = false,
     textAlign: TextAlign = TextAlign.Center,
     // An amount that can be left empty, as a quick add's: shown in grey while nothing's typed.
     emptyAmount: String? = null,
@@ -60,11 +65,15 @@ fun AmountFigure(
             Figure(AnnotatedString(emptyAmount), emptyAmount, caretAt = 0.takeIf { typing }, textAlign, Gray)
         } else {
             // With nothing typed it's 0, as the phone writes it.
-            val number = typed.withBreaks().ifEmpty { formatInt(0) }
+            val number = if (hidden) HiddenAmount else typed.withBreaks().ifEmpty { formatInt(0) }
             val inOne = !typed.isSum && unit.isNotEmpty()
             Figure(
                 text = if (inOne) figureAndCode(number, unit) else AnnotatedString(number),
-                read = if (inOne) "$number $unit" else typed.text.ifEmpty { number },
+                read = when {
+                    hidden -> stringResource(R.string.amount_hidden)
+                    inOne -> "$number $unit"
+                    else -> typed.text.ifEmpty { number }
+                },
                 caretAt = number.length.takeIf { typing },
                 textAlign = textAlign,
             )

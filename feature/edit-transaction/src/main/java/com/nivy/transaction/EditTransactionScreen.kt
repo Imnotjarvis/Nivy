@@ -88,7 +88,7 @@ internal fun BoxWithConstraintsScope.UI(
                 menu = toolbarMenu(screen, state, typing, title = { titleTextFieldValue.text }, onEvent),
             )
         },
-        underAmount = { state.receivedLabel(typing.typedAmount) },
+        underAmount = { state.receivedLabel(typing.typedAmount, typing.isHidden) },
         text = {
             Title(
                 type = state.transactionType,
