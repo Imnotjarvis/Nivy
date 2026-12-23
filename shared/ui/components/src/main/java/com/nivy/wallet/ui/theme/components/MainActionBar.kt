@@ -8,16 +8,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.gradientCutBackgroundTop
+import com.nivy.design.utils.bottomFade
+import com.nivy.design.utils.bottomFadeHeight
 import com.nivy.design.utils.navigationBarInset
 import com.nivy.design.utils.toDensityDp
 
 /**
- * A page's main action at its foot, at the end, where a thumb reaches it: over the page, which fades
- * out under it. What leaves the page is the arrow in its header ([PageHeader]).
+ * A page's main action at its foot, at the end, where a thumb reaches it: floating over the page,
+ * which fades out at the screen's edge, as it does at the top ([bottomFade]). What leaves the page is
+ * the arrow in its header ([PageHeader]).
  */
 @Composable
 fun BoxWithConstraintsScope.MainActionBar(
@@ -28,7 +29,7 @@ fun BoxWithConstraintsScope.MainActionBar(
     Box(
         modifier = modifier
             .align(Alignment.BottomCenter)
-            .gradientCutBackgroundTop(MaterialTheme.colorScheme.background, LocalDensity.current)
+            .bottomFade(MaterialTheme.colorScheme.background, bottomFadeHeight())
             .padding(bottom = bottomInset)
             .padding(horizontal = 20.dp)
             .padding(bottom = 16.dp)

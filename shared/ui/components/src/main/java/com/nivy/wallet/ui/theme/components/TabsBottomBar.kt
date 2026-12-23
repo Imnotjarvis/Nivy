@@ -41,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -58,6 +57,8 @@ import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.nestedShape
+import com.nivy.design.utils.bottomFade
+import com.nivy.design.utils.bottomFadeHeight
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.thenIf
@@ -106,13 +107,13 @@ internal fun pillSideMargin(width: Dp): Dp = ((width - PillWidth) / 2).coerceAtL
 
 /**
  * The bar along the bottom edge, above the phone's navigation bar, in the style chosen in the
- * settings ([AppBottomBar]). Pill: one pill floating over the page, which fades behind it as it
- * scrolls, centered, [pillSideMargin] from each side of the screen and 4 dp above navigation. Its
- * [tabs] share its width before its end, where [BottomBarFab] nests the + button. Classic: docked,
- * as wide as the screen and on down under the navigation bar, under a hairline, its tabs spaced
- * across its row to mirror the + ([ClassicIconTabs]). Taps on the pill or the classic bar don't
- * reach what's behind them; beside the pill, they do. Either way the current tab shows by its color
- * alone.
+ * settings ([AppBottomBar]). Pill: one pill floating over the page, which stays whole beside it and
+ * fades out at the screen's edge, as it does at the top ([bottomFade]); centered, [pillSideMargin]
+ * from each side of the screen and 4 dp above navigation. Its [tabs] share its width before its end,
+ * where [BottomBarFab] nests the + button. Classic: docked, as wide as the screen and on down under
+ * the navigation bar, under a hairline, its tabs spaced across its row to mirror the +
+ * ([ClassicIconTabs]). Taps on the pill or the classic bar don't reach what's behind them; beside
+ * the pill, they do. Either way the current tab shows by its color alone.
  *
  * [hiddenFraction] slides the bar down, from 0, in its place, to 1, off the screen's bottom edge, as
  * [BottomBarScroll] hides it; taps follow it. It's read as the bar is drawn, so animating it doesn't
@@ -126,6 +127,7 @@ fun BoxWithConstraintsScope.TabsBottomBar(
 ) {
     val style = AppBottomBar.style
     val background = style.barBackground()
+    val fade = bottomFadeHeight()
     // What swallows taps: the classic bar, edge to edge; the pill alone.
     val taps = Modifier.consumeClicks(rememberInteractionSource())
     TabsBottomBarLayout(
@@ -134,17 +136,7 @@ fun BoxWithConstraintsScope.TabsBottomBar(
             .slideOff(hidingDistance(), hiddenFraction)
             .fillMaxWidth()
             .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
-            .thenIf(style == BottomBarStyle.PILL) {
-                // Mirror the status bar shade over the navigation inset.
-                background(
-                    Brush.verticalGradient(
-                        0f to background.copy(alpha = 0f),
-                        0.2f to background.copy(alpha = 0.14f),
-                        0.5f to background.copy(alpha = 0.64f),
-                        1f to background.copy(alpha = 0.76f),
-                    ),
-                )
-            }
+            .thenIf(style == BottomBarStyle.PILL) { bottomFade(background, fade) }
             .navigationBarsPadding(),
         style = style,
         pillMargin = pillSideMargin(maxWidth),

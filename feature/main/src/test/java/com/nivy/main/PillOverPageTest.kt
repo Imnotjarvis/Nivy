@@ -35,23 +35,27 @@ class PillOverPageTest {
     val paparazzi = measuringPaparazzi { frame = it }
 
     @Test
-    fun `the page fades across the screen behind the pill and the navigation bar`() {
+    fun `the page stays whole beside the pill, and fades across the screen under the navigation bar`() {
         listOf(Theme.LIGHT, Theme.DARK).forEach { theme ->
             val image = render(theme) { Box(Modifier.fillMaxSize().background(Page)) }
             val top = image.height - px(NavigationBar + BarHeight)
             val full = colorDistance(Page.toArgb(), background)
             val beside = image.height - px(NavigationBar + PillBottom) - px(PillHeight / 2)
             val outside = (PhonePillMargin * PxPerDp).toInt() - px(2)
-            val difference = colorDistance(image.getRGB(1, beside), image.getRGB(outside, beside))
             // The gradient can round one level each way per channel across a row.
-            assertTrue("$theme: no shadow beside the pill", difference <= 3)
+            (top until image.height).forEach { y ->
+                val difference = colorDistance(image.getRGB(1, y), image.getRGB(outside, y))
+                assertTrue("$theme: no shadow beside the pill, at $y", difference <= 3)
+            }
             listOf(1, image.width - 2).forEach { x ->
                 fun remaining(y: Int) = colorDistance(image.getRGB(x, y), background)
                 val above = remaining(top - 1)
-                val middle = remaining(top + px(BarHeight / 2))
+                val middle = remaining(beside)
+                val navigation = remaining(image.height - px(NavigationBar))
                 val bottom = remaining(image.height - 1)
                 assertEquals("$theme: unchanged above the bar", full, above)
-                assertTrue("$theme: gradual fade beside the pill", middle in (bottom + 1) until above)
+                assertEquals("$theme: unchanged beside the pill", full, middle)
+                assertTrue("$theme: gradual fade over navigation", navigation in (bottom + 1) until full)
                 assertTrue("$theme: page still visible under navigation", bottom in 1 until full / 2)
             }
         }
@@ -85,7 +89,7 @@ class PillOverPageTest {
     // Home's bar over [behind], the page.
     private fun render(theme: Theme, behind: @Composable BoxScope.() -> Unit): BufferedImage {
         paparazzi.snapshot {
-            WithNavigationBar(NavigationBar.dp) {
+            WithNavigationBar(NavigationBar.dp, statusBar = StatusBar.dp) {
                 NivyPreview(theme = theme) {
                     surface = MaterialTheme.colorScheme.surface.toArgb()
                     background = MaterialTheme.colorScheme.background.toArgb()
@@ -115,6 +119,7 @@ private const val BarHeight = 80
 private const val PillHeight = 59
 private const val PillBottom = 4
 private const val NavigationBar = 24
+private const val StatusBar = 32
 
 // The pill's edge, around its fill, in dp.
 private const val Edge = 1.0
