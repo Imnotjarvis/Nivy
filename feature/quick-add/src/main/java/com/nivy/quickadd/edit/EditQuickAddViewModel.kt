@@ -14,10 +14,8 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
-import com.nivy.data.model.CreditCard
 import com.nivy.data.model.QuickAdd
 import com.nivy.data.model.QuickAddId
-import com.nivy.data.model.pickable
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
@@ -25,9 +23,8 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
-import com.nivy.domain.usecase.creditcard.accountCreditCards
-import com.nivy.domain.usecase.creditcard.defaultCreditCard
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
@@ -36,6 +33,8 @@ import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.edit.core.EditorAccounts
+import com.nivy.wallet.ui.edit.core.EditorReading
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -48,7 +47,7 @@ import javax.inject.Inject
 /**
  * A quick add's editor, as a planned payment's without its schedule: its type, title, category,
  * account, or two for a transfer, the card it's paid with, and an amount, or none to enter each
- * time. A quick add already saved is saved on every change; a new one when Set is pressed.
+ * time. A quick add already saved is saved on every change; a new one when Add is pressed.
  */
 @Stable
 @HiltViewModel
@@ -56,10 +55,11 @@ class EditQuickAddViewModel @Inject constructor(
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val mostUsedCategoriesUseCase: MostUsedCategoriesUseCase,
-    private val creditCardRepository: CreditCardRepository,
+    creditCardRepository: CreditCardRepository,
     private val quickAddRepository: QuickAddRepository,
     private val categoryCreator: CategoryCreator,
     private val accountCreator: AccountCreator,
+    shownBalancesUseCase: ShownBalancesUseCase,
     private val nav: Navigation,
     private val userWrites: UserWrites,
 ) : ComposeViewModel<EditQuickAddState, EditQuickAddEvent>() {
@@ -67,45 +67,49 @@ class EditQuickAddViewModel @Inject constructor(
     private var type by mutableStateOf(TransactionType.EXPENSE)
     private var initialTitle by mutableStateOf<String?>(null)
     private var title: String? = null
-    private var account by mutableStateOf<Account?>(null)
-    private var toAccount by mutableStateOf<Account?>(null)
-    private var allCreditCards by mutableStateOf<List<CreditCard>>(emptyList())
-    private var creditCard by mutableStateOf<CreditCard?>(null)
     private var category by mutableStateOf<Category?>(null)
     private var amount by mutableDoubleStateOf(0.0)
     private var categories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private var mostUsedCategories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
-    private var accounts by mutableStateOf<ImmutableList<Account>>(persistentListOf())
 
     private var id: QuickAddId? = null
     private var orderNum = 0.0
     private var editMode = false
 
+    private val reading = EditorReading(viewModelScope)
+    private val accounts = EditorAccounts(
+        accountRepository = accountRepository,
+        creditCardRepository = creditCardRepository,
+        shownBalances = shownBalancesUseCase,
+        scope = viewModelScope,
+    )
+
     @Composable
     override fun uiState(): EditQuickAddState = EditQuickAddState(
         type = type,
+        amount = amount,
         initialTitle = initialTitle,
-        currency = account?.asset?.code.orEmpty(),
+        currency = accounts.account?.asset?.code.orEmpty(),
+        accountChoices = accounts.choices(type),
+        account = accounts.account,
+        toAccount = accounts.toAccount,
+        creditCard = accounts.creditCard,
         categories = categories,
         mostUsedCategories = mostUsedCategories,
-        accounts = accounts,
-        account = account,
-        toAccount = toAccount,
-        creditCards = accountCreditCards(type, allCreditCards, account),
-        creditCard = creditCard,
         category = category,
-        amount = amount,
         canSave = quickAdd() != null,
+        loaded = reading.loaded(),
     )
 
-    override fun onEvent(event: EditQuickAddEvent) {
+    override fun onEvent(event: EditQuickAddEvent) = reading.whenRead { handle(event) }
+
+    private fun handle(event: EditQuickAddEvent) {
         when (event) {
             is EditQuickAddEvent.OnTypeChanged -> updateType(event.type)
             is EditQuickAddEvent.OnTitleChanged -> changed { title = event.title }
             is EditQuickAddEvent.OnAmountChanged -> changed { amount = event.amount }
-            is EditQuickAddEvent.OnAccountChanged -> updateAccount(event.account)
-            is EditQuickAddEvent.OnToAccountChanged -> changed { toAccount = event.account }
-            is EditQuickAddEvent.OnCreditCardChanged -> changed { creditCard = event.creditCard }
+            is EditQuickAddEvent.OnPayWithChanged -> changed { accounts.payWith(event.account, event.creditCard) }
+            is EditQuickAddEvent.OnToAccountChanged -> changed { accounts.toAccount = event.account }
             is EditQuickAddEvent.OnCategoryChanged -> changed { category = event.category }
             is EditQuickAddEvent.OnCreateCategory -> createCategory(event.data)
             is EditQuickAddEvent.OnEditCategory -> editCategory(event.category)
@@ -115,68 +119,52 @@ class EditQuickAddViewModel @Inject constructor(
         }
     }
 
-    fun start(screen: EditQuickAddScreen) {
-        viewModelScope.launch {
-            val all = accountRepository.findAll()
-            if (all.isEmpty()) {
-                nav.back()
-                return@launch
-            }
-            categories = categoryRepository.findAll().toImmutableList()
-            allCreditCards = creditCardRepository.findAll()
-
-            val quickAdd = screen.quickAddId?.let { quickAddRepository.findById(QuickAddId(it)) }
-            editMode = quickAdd != null
-            // An archived account a quick add already uses, or goes to, stays there to pick.
-            val pickable = all.pickable(listOf(quickAdd?.account, quickAdd?.toAccount)).ifEmpty { all }
-            accounts = pickable.toImmutableList()
-            if (quickAdd != null) display(quickAdd) else displayNew(screen, pickable)
-            mostUsedCategories = mostUsedCategoriesUseCase.mostUsed(type).toImmutableList()
+    fun start(screen: EditQuickAddScreen) = reading.read {
+        val all = accountRepository.findAll()
+        if (all.isEmpty()) {
+            nav.back()
+            return@read false
         }
+        categories = categoryRepository.findAll().toImmutableList()
+        accounts.readCreditCards()
+
+        val quickAdd = screen.quickAddId?.let { quickAddRepository.findById(QuickAddId(it)) }
+        editMode = quickAdd != null
+        if (quickAdd != null) display(quickAdd, all) else displayNew(screen, all)
+        mostUsedCategories = mostUsedCategoriesUseCase.mostUsed(type).toImmutableList()
+        accounts.readBalances()
+        true
     }
 
-    private suspend fun display(quickAdd: QuickAdd) {
+    private suspend fun display(quickAdd: QuickAdd, all: List<Account>) {
         id = quickAdd.id
         orderNum = quickAdd.orderNum
         type = quickAdd.type
         title = quickAdd.title?.value
         initialTitle = title
-        account = accountRepository.findById(quickAdd.account)
-        toAccount = quickAdd.toAccount?.let { accountRepository.findById(it) }
-        creditCard = allCreditCards.find { it.id == quickAdd.creditCard }
+        accounts.show(all, quickAdd.account, quickAdd.toAccount, quickAdd.creditCard)
         category = quickAdd.category?.let { categoryRepository.findById(it) }
         amount = quickAdd.amount?.value ?: 0.0
     }
 
-    private suspend fun displayNew(screen: EditQuickAddScreen, accounts: List<Account>) {
+    private suspend fun displayNew(screen: EditQuickAddScreen, all: List<Account>) {
         id = QuickAddId(UUID.randomUUID())
         // After the others.
         orderNum = (quickAddRepository.findAll().maxOfOrNull { it.orderNum } ?: -1.0) + 1.0
         type = screen.type
         title = screen.title
         initialTitle = screen.title
-        val account = accounts.find { it.id.value == screen.accountId } ?: accounts.first()
-        this.account = account
-        toAccount = screen.toAccountId?.let { id -> accounts.find { it.id.value == id } }
-        creditCard = screen.creditCardId?.let { id -> allCreditCards.find { it.id.value == id } }
-            ?: defaultCreditCard(allCreditCards, account, type)
+        accounts.showNew(all, screen.type, screen.accountId, screen.toAccountId, screen.creditCardId)
         category = screen.categoryId?.let { categoryRepository.findById(CategoryId(it)) }
         amount = screen.amount ?: 0.0
     }
 
     private fun updateType(newType: TransactionType) {
-        // Only an expense or a transfer is paid with a card.
-        if (newType != type) creditCard = account?.let { defaultCreditCard(allCreditCards, it, newType) }
+        if (newType != type) accounts.changeType(newType)
         changed { type = newType }
         viewModelScope.launch {
             mostUsedCategories = mostUsedCategoriesUseCase.mostUsed(newType).toImmutableList()
         }
-    }
-
-    private fun updateAccount(newAccount: Account) {
-        // Another account's card can't pay it: the one its new expenses start on instead.
-        if (newAccount.id != account?.id) creditCard = defaultCreditCard(allCreditCards, newAccount, type)
-        changed { account = newAccount }
     }
 
     // A quick add already saved keeps every change at once.
@@ -203,9 +191,9 @@ class EditQuickAddViewModel @Inject constructor(
 
     /** The quick add the form describes, or null while it's incomplete. */
     private fun quickAdd(): QuickAdd? = either {
-        val account = ensureNotNull(account) { "No account" }.id
+        val account = ensureNotNull(accounts.account) { "No account" }.id
         val toAccount = if (type == TransactionType.TRANSFER) {
-            ensureNotNull(toAccount) { "No account to transfer to" }.id
+            ensureNotNull(accounts.toAccount) { "No account to transfer to" }.id
                 .also { ensure(it != account) { "A transfer to the account it leaves" } }
         } else {
             null
@@ -219,7 +207,7 @@ class EditQuickAddViewModel @Inject constructor(
             amount = PositiveDouble.from(amount).getOrNull(),
             category = category?.id,
             title = title?.let(NotBlankTrimmedString::from)?.getOrNull(),
-            creditCard = creditCard?.id,
+            creditCard = accounts.creditCard?.id,
             orderNum = orderNum,
         )
     }.getOrNull()
@@ -251,10 +239,7 @@ class EditQuickAddViewModel @Inject constructor(
 
     private fun createAccount(data: CreateAccountData) {
         viewModelScope.launch {
-            accountCreator.createAccount(data) {
-                accounts = accountRepository.findAll().pickable(listOf(account?.id)).toImmutableList()
-                allCreditCards = creditCardRepository.findAll()
-            }
+            accountCreator.createAccount(data) { accounts.onAccountCreated() }
         }
     }
 }

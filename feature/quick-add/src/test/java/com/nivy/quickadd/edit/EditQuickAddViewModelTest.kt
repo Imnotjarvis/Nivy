@@ -20,9 +20,11 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.Navigation
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
@@ -87,27 +89,30 @@ class EditQuickAddViewModelTest {
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
-    private val viewModel = EditQuickAddViewModel(
-        accountRepository = mockk<AccountRepository> {
-            coEvery { findAll() } returns listOf(bank, savings)
-            coEvery { findById(bank.id) } returns bank
-        },
-        categoryRepository = mockk<CategoryRepository> {
-            coEvery { findAll() } returns listOf(transport)
-            coEvery { findById(transport.id) } returns transport
-        },
-        mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
-            coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(transport)
-            coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
-            coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
-        },
-        creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
-        quickAddRepository = quickAddRepository,
-        categoryCreator = mockk(relaxed = true),
-        accountCreator = mockk(relaxed = true),
-        nav = nav,
-        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
-    )
+    // Made once setUp has set the main dispatcher: what it reads on its scope runs on that.
+    private val viewModel by lazy {
+        EditQuickAddViewModel(
+            accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
+            categoryRepository = mockk<CategoryRepository> {
+                coEvery { findAll() } returns listOf(transport)
+                coEvery { findById(transport.id) } returns transport
+            },
+            mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
+                coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(transport)
+                coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
+                coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
+            },
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
+            quickAddRepository = quickAddRepository,
+            categoryCreator = mockk(relaxed = true),
+            accountCreator = mockk(relaxed = true),
+            shownBalancesUseCase = mockk<ShownBalancesUseCase> {
+                coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
+            },
+            nav = nav,
+            userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+        )
+    }
 
     @Before
     fun setUp() {
@@ -131,6 +136,72 @@ class EditQuickAddViewModelTest {
                 title = "Metro",
             )
         )
+
+    private fun openCoffee() =
+        viewModel.start(EditQuickAddScreen(quickAddId = coffee.id.value, type = TransactionType.EXPENSE))
+
+    /** Opens the editor on the coffee, sends [events] and checks what it shows then with [verify]. */
+    private fun openCoffee(vararg events: EditQuickAddEvent, verify: EditQuickAddState.() -> Unit) =
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                openCoffee()
+                events.forEach(viewModel::onEvent)
+            },
+            verify = verify,
+        )
+
+    @Test
+    fun `a new quick add starts with what it's filled in with, and what each account holds comes after`() {
+        // when
+        newQuickAdd()
+
+        // then
+        viewModel.runTest {
+            type shouldBe TransactionType.EXPENSE
+            amount shouldBe 2.2
+            initialTitle shouldBe "Metro"
+            account shouldBe bank
+            currency shouldBe "EUR"
+            category shouldBe transport
+            accountChoices.map { it.account } shouldBe listOf(bank, savings)
+            accountChoices.flatMap { it.cards } shouldBe listOf(visaCard)
+            accountChoices.map { it.balance } shouldBe listOf(64.0, 64.0)
+        }
+    }
+
+    @Test
+    fun `the editor is loaded once its quick add is shown, and not on the one it showed last`() {
+        // given
+        newQuickAdd()
+
+        // then: opened again, it still has the last quick add until the next is read
+        viewModel.runTest { loaded shouldBe false }
+        openCoffee {
+            loaded shouldBe true
+            initialTitle shouldBe "Coffee"
+        }
+    }
+
+    @Test
+    fun `what's done before a saved quick add is read waits for it, and changes nothing else`() {
+        // given: the last quick add is still there while the next is read
+        newQuickAdd()
+        val read = CompletableDeferred<Unit>()
+        coEvery { quickAddRepository.findById(coffee.id) } coAnswers {
+            read.await()
+            coffee
+        }
+        openCoffee()
+
+        // when
+        viewModel.onEvent(EditQuickAddEvent.OnAmountChanged(1.5))
+        saved shouldBe emptyList()
+        read.complete(Unit)
+
+        // then
+        saved.single() shouldBe coffee.copy(amount = PositiveDouble.unsafe(1.5))
+    }
 
     @Test
     fun `the categories used most are the quick add's type's`() {
@@ -227,6 +298,52 @@ class EditQuickAddViewModelTest {
     }
 
     @Test
+    fun `an account and its card chosen together pay the quick add, and a saved one is saved once`() {
+        // given
+        newQuickAdd()
+
+        // when
+        viewModel.runTest(
+            events = listOf(EditQuickAddEvent.OnPayWithChanged(bank, visaCard), EditQuickAddEvent.OnSave)
+        ) {
+            // then
+            account shouldBe bank
+            creditCard shouldBe visaCard
+        }
+        saved.single().account shouldBe bank.id
+        saved.single().creditCard shouldBe visaCard.id
+
+        // when: a saved one is moved to an account without a card
+        saved.clear()
+        openCoffee(EditQuickAddEvent.OnPayWithChanged(savings, creditCard = null)) {
+            // then
+            account shouldBe savings
+            creditCard shouldBe null
+        }
+        saved.single() shouldBe coffee.copy(account = savings.id)
+    }
+
+    @Test
+    fun `turned into an income, it has no card`() {
+        // given
+        newQuickAdd()
+
+        // when
+        viewModel.runTest(
+            events = listOf(
+                EditQuickAddEvent.OnPayWithChanged(bank, visaCard),
+                EditQuickAddEvent.OnTypeChanged(TransactionType.INCOME),
+                EditQuickAddEvent.OnSave,
+            )
+        ) {
+            // then
+            creditCard shouldBe null
+            accountChoices.flatMap { it.cards } shouldBe emptyList()
+        }
+        saved.single().creditCard shouldBe null
+    }
+
+    @Test
     fun `filled in from a transaction paid with a card, it's paid with it too`() {
         // when
         viewModel.start(
@@ -249,7 +366,7 @@ class EditQuickAddViewModelTest {
     @Test
     fun `one already saved is saved on every change, and the editor stays open`() {
         // given
-        viewModel.start(EditQuickAddScreen(quickAddId = coffee.id.value, type = TransactionType.EXPENSE))
+        openCoffee()
 
         // when
         viewModel.runTest(events = listOf(EditQuickAddEvent.OnTitleChanged("Espresso"))) {
@@ -264,7 +381,7 @@ class EditQuickAddViewModelTest {
     @Test
     fun `deleting it deletes it and closes the editor`() {
         // given
-        viewModel.start(EditQuickAddScreen(quickAddId = coffee.id.value, type = TransactionType.EXPENSE))
+        openCoffee()
 
         // when
         viewModel.runTest(events = listOf(EditQuickAddEvent.OnDelete)) {}
@@ -292,7 +409,7 @@ class EditQuickAddViewModelTest {
     @Test
     fun `one saved as it changes, then deleted, is silent`() {
         // given
-        viewModel.start(EditQuickAddScreen(quickAddId = coffee.id.value, type = TransactionType.EXPENSE))
+        openCoffee()
 
         // when
         viewModel.runTest(events = listOf(EditQuickAddEvent.OnTitleChanged("Espresso"), EditQuickAddEvent.OnDelete)) {}
