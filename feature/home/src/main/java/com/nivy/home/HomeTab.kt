@@ -50,6 +50,7 @@ fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
 
 // Its modifier goes to its content and to its menu's button, which is drawn beside the content to
 // stay over the menu's panel.
+@Suppress("ComposeModifierReused")
 @Composable
 internal fun BoxWithConstraintsScope.HomeUi(
     uiState: HomeState,

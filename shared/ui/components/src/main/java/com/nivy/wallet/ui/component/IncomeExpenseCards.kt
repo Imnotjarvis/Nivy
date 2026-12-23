@@ -359,7 +359,7 @@ private fun figureThenWords(figure: String, figureColor: Color, words: String, g
  * @param figureEnd how near the tile's end the figure comes before its code goes on the next line.
  * @param onClick what a tap on the tile does; with none, the tile isn't tappable.
  */
-@Suppress("ModifierNaming")
+@Suppress("ModifierNaming", "ModifierParameter")
 @Composable
 private fun Tile(
     label: String,
