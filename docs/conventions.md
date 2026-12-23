@@ -488,6 +488,12 @@ One that looks smaller than those around it gives way to another drawing, as
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
+- **Search:** it finds a transaction by its title, its note, its amount, and the name of its
+  category, its account, either account of a transfer or one of its tags, with or without the #. An
+  amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds
+  24.00 to 24.99, "24.5" finds 24.50 to 24.59, and "24.50" that one alone. Search opens from the
+  first row of Home's menu, and from the bar that pulling Home's list down shows. Before anything is
+  typed, it lists nothing.
 - **Exchange rates:** a rate is what 1 of the base currency buys, which a grey line under the page's
   title says once ("What 1 EUR buys"). The search, by code or by name, stays over the list. "Set by
   you" and "Automatic" are a panel each, the title its first piece, left out with no rate in it. A
