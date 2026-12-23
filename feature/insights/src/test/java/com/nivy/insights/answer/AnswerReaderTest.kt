@@ -22,12 +22,12 @@ class AnswerReaderTest {
         Locale.setDefault(Locale.US)
     }
 
-    private fun read(vararg sentences: JsonObject, question: String? = null): AnswerWords =
+    private fun read(vararg sentences: JsonObject, question: String? = null): List<String> =
         readAnswer(answerOf(sentences.toList()), payload, question)
 
     // The lines of reasons alone, each of one of the [texts].
     private fun lines(vararg texts: String, question: String? = null): List<String> =
-        read(*texts.map { sentence(it) }.toTypedArray(), question = question).lines
+        read(*texts.map { sentence(it) }.toTypedArray(), question = question)
 
     private fun line(text: String, question: String? = null): String? = lines(text, question = question).singleOrNull()
 
@@ -93,6 +93,40 @@ class AnswerReaderTest {
     }
 
     @Test
+    fun `a calcCount is how many, to its tenth where it isn't whole`() {
+        // By hand from the sample: November's 62 purchases less October's 59, and the 3,200.00 owed and
+        // the 5,000 asked over the 635.72 saved a month, 5.03 and 7.87.
+        lines(
+            "You made {calcCount:purchases.2026-11-purchases.2026-10} more purchases in {2026-11}",
+            "What you save pays the loan back in {calcCount:loans.owe/saved.avg} months",
+            "Saving 5,000 takes {calcCount:5000/saved.avg} months",
+            "You save {calcCount:saved.avg} a month",
+            question = "How long until I've saved 5,000 EUR?",
+        ) shouldBe listOf(
+            "You made 3 more purchases in November",
+            "What you save pays the loan back in 5 months",
+            "Saving 5,000 takes 7.9 months",
+        )
+    }
+
+    @Test
+    fun `an amount the question holds goes with the totals', and a percent is none`() {
+        // By hand from the sample: 200 of the 635.72 saved a month is 31.46%, the 8,450.00 there is of
+        // 30,000 is 28.17%, and 300 over the 14 days left is 21.43 each.
+        lines(
+            "200 is {calcPct:200/saved.avg} of what you save",
+            "You have {calcPct:balance.now/30000} of 30,000",
+            "300 lasts the month at {calc:300/split.daysLeft} a day",
+            "40% is {calcPct:40/saved.avg} of what you save",
+            question = "Can I spend 200 or 300 EUR, keep 40% and still reach 30,000?",
+        ) shouldBe listOf(
+            "200 is 31.5% of what you save",
+            "You have 28.2% of 30,000",
+            "300 lasts the month at 21.43\u00A0EUR a day",
+        )
+    }
+
+    @Test
     fun `a count series' point is written whole, and is never added to an amount`() {
         // By hand from the sample: November's 1,232.66 by choice over its 62 purchases is 19.88 each,
         // and its 62 purchases are 105.1% of October's 59.
@@ -124,14 +158,11 @@ class AnswerReaderTest {
             sentence("What a car costs", AnswerRole.Missing),
             sentence("You save {saved.avg} a month on average", AnswerRole.Answer),
             sentence("That's {savedShare.avg} of your income"),
-        ) shouldBe AnswerWords(
-            lines = listOf(
-                "You save 635.72\u00A0EUR a month on average",
-                "Rent was 750.00\u00A0EUR a month",
-                "What a car costs",
-                "That's 25.8% of your income",
-            ),
-            leftOut = false,
+        ) shouldBe listOf(
+            "You save 635.72\u00A0EUR a month on average",
+            "Rent was 750.00\u00A0EUR a month",
+            "What a car costs",
+            "That's 25.8% of your income",
         )
     }
 
@@ -140,34 +171,33 @@ class AnswerReaderTest {
         read(
             sentence("You save {saved.avg} a month on average"),
             sentence("These totals don't say what a car costs", AnswerRole.Missing),
-        ) shouldBe AnswerWords(
-            lines = listOf(
-                "These totals don't say what a car costs",
-                "You save 635.72\u00A0EUR a month on average",
-            ),
-            leftOut = false,
+        ) shouldBe listOf(
+            "These totals don't say what a car costs",
+            "You save 635.72\u00A0EUR a month on average",
         )
     }
 
     @Test
-    fun `an answer that doesn't pass is said to be left out, and what came with it stays`() {
+    fun `where the answer itself doesn't pass, the first sentence that does leads, and with none there's none`() {
         val reason = sentence("You save {saved.avg} a month on average")
-        val kept = AnswerWords(listOf("You save 635.72\u00A0EUR a month on average"), leftOut = true)
-        read(sentence("Yes, you'd still save plenty", AnswerRole.Answer), reason) shouldBe kept
-        read(sentence("Yes, about 300 a month", AnswerRole.Missing), reason) shouldBe kept
-        // and with nothing else to show
-        read(sentence("Yes, you'd still save plenty", AnswerRole.Answer)) shouldBe
-            AnswerWords(emptyList(), leftOut = true)
+        val leads = listOf("You save 635.72\u00A0EUR a month on average")
+        read(sentence("Yes, you'd still save plenty", AnswerRole.Answer), reason) shouldBe leads
+        read(sentence("Yes, about 300 a month", AnswerRole.Missing), reason) shouldBe leads
+        read(sentence("Yes, you'd still save plenty", AnswerRole.Answer)).shouldBeEmpty()
     }
 
     @Test
-    fun `a sentence without a figure of the totals goes, a month's name being none, but for what's missing`() {
+    fun `a sentence rests on a figure, a name or a date of the totals, but for what's missing`() {
         read(
             sentence("You spend less than most people"),
             sentence("Spending was highest in {2026-11}"),
             sentence("The busiest day is {habits.busiestWeekday}"),
             sentence("These totals don't say what a car costs", AnswerRole.Missing),
-        ).lines shouldBe listOf("These totals don't say what a car costs")
+        ) shouldBe listOf(
+            "These totals don't say what a car costs",
+            "Spending was highest in November",
+            "The busiest day is Saturday",
+        )
     }
 
     @Test
@@ -191,7 +221,7 @@ class AnswerReaderTest {
     fun `a figure below zero is written with its minus`() {
         val overspent = payload.copy(split = payload.split?.copy(spent = 1_240.0, left = -80.0))
         val left = answerOf(listOf(sentence("{split.left} of the spending money is left")))
-        readAnswer(left, overspent, question = null).lines shouldBe
+        readAnswer(left, overspent, question = null) shouldBe
             listOf("-80.00\u00A0EUR of the spending money is left")
     }
 
@@ -219,6 +249,24 @@ class AnswerReaderTest {
             "Setting aside 40% leaves 1,440.00\u00A0EUR",
             "Over 1,000 a month went to rent, 750.00\u00A0EUR, and groceries",
             "Rent was 750.00\u00A0EUR a month",
+        )
+    }
+
+    @Test
+    fun `a number in a name or a date of the totals' stays as it's typed, and no other`() {
+        // given: Shopping named Car 2, and its biggest purchase on Nov 28
+        val categories = payload.categories.map { if (it.id == "c.3") it.copy(name = "Car 2") else it }
+        val sentences = listOf(
+            sentence("Car 2 took {c.3.avg} a month"),
+            sentence("Car 3 took {c.3.avg} a month"),
+            sentence("The biggest purchase was on Nov 28, {habits.biggest}"),
+            sentence("The biggest purchase was on Nov 27, {habits.biggest}"),
+        )
+
+        // then
+        readAnswer(answerOf(sentences), payload.copy(categories = categories), question = null) shouldBe listOf(
+            "Car 2 took 270.44\u00A0EUR a month",
+            "The biggest purchase was on Nov 28, 289.00\u00A0EUR",
         )
     }
 
@@ -251,14 +299,11 @@ class AnswerReaderTest {
             sentence("Groceries within their {budget.1.amount} budget save {calc:$groceries} a month"),
             sentence("That leaves {calc:200-($shopping+$groceries)} to find in your other spending"),
             question = "Where could I save 200 EUR more a month?",
-        ) shouldBe AnswerWords(
-            lines = listOf(
-                "You could save 146.24\u00A0EUR of it on shopping and groceries",
-                "Shopping at September's level, 145.75\u00A0EUR, saves 124.69\u00A0EUR a month",
-                "Groceries within their 300.00\u00A0EUR budget save 21.55\u00A0EUR a month",
-                "That leaves 53.76\u00A0EUR to find in your other spending",
-            ),
-            leftOut = false,
+        ) shouldBe listOf(
+            "You could save 146.24\u00A0EUR of it on shopping and groceries",
+            "Shopping at September's level, 145.75\u00A0EUR, saves 124.69\u00A0EUR a month",
+            "Groceries within their 300.00\u00A0EUR budget save 21.55\u00A0EUR a month",
+            "That leaves 53.76\u00A0EUR to find in your other spending",
         )
     }
 
@@ -288,17 +333,21 @@ class AnswerReaderTest {
 
     @Test
     fun `a sentence with nothing left goes`() {
-        read(sentence("Rent was {c.1.avg}"), sentence("🎉!", AnswerRole.Missing)).lines shouldBe
+        read(sentence("Rent was {c.1.avg}"), sentence("🎉!", AnswerRole.Missing)) shouldBe
             listOf("Rent was 750.00\u00A0EUR")
     }
 
     @Test
-    fun `up to 5 sentences, each up to 200 characters as the model wrote it`() {
-        val rent = "Rent was {c.1.avg} a month"
-        lines(*Array(12) { rent }) shouldBe List(5) { "Rent was 750.00\u00A0EUR a month" }
+    fun `up to 5 sentences, each up to 200 characters as the page shows it, and 600 as the model typed it`() {
+        val rent = "Rent was 750.00\u00A0EUR a month"
+        lines(*Array(12) { "Rent was {c.1.avg} a month" }) shouldBe List(5) { rent }
         val full = rent.padEnd(MaxChars, 'x')
-        line(full) shouldBe full.replace("{c.1.avg}", "750.00\u00A0EUR")
-        line(full + "x").shouldBeNull()
+        line(full.replace("750.00\u00A0EUR", "{c.1.avg}")) shouldBe full
+        line(full.replace("750.00\u00A0EUR", "{c.1.avg}") + "x").shouldBeNull()
+        // By hand: 30 times 16 more characters are 511 in all, and 40 times 671.
+        fun typed(times: Int) = "Rent was {calc:c.1.avg" + "+c.1.avg-c.1.avg".repeat(times) + "} a month"
+        line(typed(30)) shouldBe rent
+        line(typed(40)).shouldBeNull()
     }
 
     @Test
@@ -308,13 +357,13 @@ class AnswerReaderTest {
             """{"summary":"Hi","answer":[{"text":"Rent was {c.1.avg} a month","role":"reason","mood":"good"}]}""",
             """{"answer":[{"text":"Rent was {c.1.avg} a month","role":"aside"}]}""",
             """{"answer":[{"text":"Rent was {c.1.avg} a month"},{"text":3,"role":"reason"},{},"Rent"]}""",
-        ).forEach { readAnswer(json(it), payload, question = null) shouldBe AnswerWords(listOf(rent), leftOut = false) }
+        ).forEach { readAnswer(json(it), payload, question = null) shouldBe listOf(rent) }
     }
 
     @Test
     fun `an answer without a list of sentences has none`() {
         listOf("{}", """{"answer":{}}""", """{"answer":"Rent"}""", """{"answer":null}""", """{"answer":[]}""")
-            .forEach { readAnswer(json(it), payload, question = null).lines.shouldBeEmpty() }
+            .forEach { readAnswer(json(it), payload, question = null).shouldBeEmpty() }
     }
 
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject

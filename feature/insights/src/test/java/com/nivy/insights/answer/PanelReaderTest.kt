@@ -548,7 +548,7 @@ class PanelReaderTest {
 
         // then
         readPanels(withPanels, payload, question = null, offered = emptySet()) shouldBe emptyList()
-        readAnswer(withPanels, payload, question = null).lines shouldBe listOf("Rent was 750.00\u00A0EUR a month")
+        readAnswer(withPanels, payload, question = null) shouldBe listOf("Rent was 750.00\u00A0EUR a month")
         readAnswer(withPanels, payload, question = null) shouldBe readAnswer(answerWith(), payload, question = null)
     }
 

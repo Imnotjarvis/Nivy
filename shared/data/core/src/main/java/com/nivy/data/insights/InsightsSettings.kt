@@ -116,9 +116,9 @@ class InsightsSettings @Inject constructor(
         null
     }
 
-    // An answer kept by an older version, which doesn't read, is as good as none.
+    // An answer kept by an older version, which doesn't read or has no sentence, is as good as none.
     private fun decode(json: String): SavedAnswer? = try {
-        Format.decodeFromString(SavedAnswer.serializer(), json)
+        Format.decodeFromString(SavedAnswer.serializer(), json).takeIf { it.lines.isNotEmpty() }
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {

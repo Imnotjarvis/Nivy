@@ -74,39 +74,29 @@ internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
  * when it doesn't pass.
  */
 internal class PanelSlots(private val payload: InsightsPayload, question: String?) {
-    private val typed = numbersIn(question.orEmpty())
-    private val typedAmounts = amountsIn(question.orEmpty())
-    private val writer = PlaceholderWriter(payload, typed)
-    private val numbers = FormulaNumbers(typed)
+    private val writer = PlaceholderWriter(payload, question)
+    private val typed = TypedNumbers(question)
 
     /**
-     * [text], a title, a finding, a note or a label, as the page shows it, by [line]'s rules, when
-     * it's [MaxChars] long at most as written; null when it isn't, doesn't pass, or nothing's left.
+     * [text], a title, a finding, a note or a label, as the page shows it, by [line]'s rules; null when
+     * it doesn't pass.
      */
-    fun words(text: String): String? = text.takeIf { it.length <= MaxChars }?.let { line(it, writer, typed) }
+    fun words(text: String): String? = line(text, writer)
 
     /**
-     * The value [text] stands for, when it's [MaxChars] long at most as written, as a sentence is, and
-     * one placeholder with nothing but spaces around it that works out to an amount, a share or a
-     * count, as [PlaceholderWriter] works it out; null otherwise, as for words, a bucket's name or two
+     * The value [text] stands for, when it's [MaxTyped] long at most, as a sentence is, and one
+     * placeholder with nothing but spaces around it that works out to an amount, a share or a count, as
+     * [PlaceholderWriter] works it out; null otherwise, as for words, a bucket's name or two
      * placeholders.
      */
     fun value(text: String): SavedValue? = placeholderIn(text)?.let(writer::valueOf)
 
     /**
-     * The amount [text] gives a panel Nivy fills, what a What if tries or the floor it keeps to: one
-     * [value] that's an amount; or a calc of nothing but plain numbers, one of them typed in the
-     * question as an amount may be, which counts as one in the payload's currency: {calc:250},
-     * {calc:-250}, {calc:3000*2}, or {calc:1200/12} with the 12 months in a year. Only these panels
-     * take such a number for an amount: anywhere else it's no value of the payload's, and what holds it
-     * is left out. Null for anything else, as for 12 alone, or for 10 or 0.1 where the question has
-     * only "10%", a share.
+     * The amount [text] gives a panel Nivy fills, what a What if tries or the floor it keeps to: a [value]
+     * that's one, as {calc:250} or {calc:-1200/12} is where the question holds the number. Null for
+     * anything else, as for 12 alone, or for 10 or 0.1 where the question has only "10%", a share.
      */
     fun amount(text: String): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
-        ?: placeholderIn(text)
-            ?.takeIf { inside -> numbersIn(inside).any { it.toDoubleOrNull() in typedAmounts } }
-            ?.let(writer::plainNumber)
-            ?.let { savedAmount(it, payload.currency) }
 
     /**
      * The trend of a tile whose [value] is a plain {id}: the values of the series it's of, the one
@@ -144,11 +134,11 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
      * [rate], a share as a fraction, when it's above 0 and 1 at most, and one the question holds, as
      * typed or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
      */
-    fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && numbers.measureOf(it) == Measure.Typed }
+    fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && Measure.Typed in typed.measuresOf(it) }
 
     // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it and
-    // [text] is [MaxChars] long at most, as a sentence is.
-    private fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxChars }
+    // [text] is [MaxTyped] long at most, as a sentence is.
+    private fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxTyped }
         ?.let(::pieces)
         ?.filterNot { it is Piece.Words && it.text.isBlank() }
         ?.let { it.singleOrNull() as? Piece.Placeholder }

@@ -11,6 +11,7 @@ class SystemPromptTest {
     fun `the answer has to answer, rest on the payload's figures, and advise only where it's asked to`() {
         SystemPrompt shouldContain "- Answer what the person asks, straight away and in your own words"
         SystemPrompt shouldContain "- Every sentence has to follow from the payload's figures"
+        SystemPrompt shouldContain "- Each sentence makes sense without the others, as the app may leave one out"
         SystemPrompt shouldContain "- Judge only against the person's own figures"
         SystemPrompt shouldContain "- Say what the person could do only when they ask what to do"
         SystemPrompt shouldContain "- Without a question, and in panels always, state facts and never advise"
@@ -25,8 +26,8 @@ class SystemPromptTest {
 
         // then
         prompt shouldStartWith "$SystemPrompt\n\nPanels\n- After the answer, return the panels that show it"
-        prompt shouldContain "A value is exactly one placeholder, {id}, {calc:...} or {calcPct:...}, and nothing " +
-            "else. It stands for an amount, a share or a count, never for a text."
+        prompt shouldContain "A value is exactly one placeholder, {id}, {calc:...}, {calcPct:...} or " +
+            "{calcCount:...}, and nothing else. It stands for an amount, a share or a count, never for a text."
         kindsIn(prompt) shouldBe listOf(
             "finding", "tiles", "bars", "shares", "rows", "split", "budgets", "progress",
             "pairedBars", "savedBars", "rateLine", "stackedBars", "budgetTrack", "addedUp",
@@ -76,8 +77,8 @@ class SystemPromptTest {
             "the split now. With rate, Nivy writes its title, finding and notes, and the person can try other " +
             """shares on it: leave its title and finding "" and its notes []."""
         prompt shouldContain "- progress: one item, what's built up, against a goal of the same measure in " +
-            "against, such as saved a month on average against {calc:split.salary*0.4}; never spending against " +
-            "a limit, which is budgets."
+            "against, such as saved a month on average against {calc:split.salary*0.4}, or the balance against " +
+            "the {calc:5000} they typed; never spending against a limit, which is budgets."
         prompt shouldContain "- pairedBars: income beside spending in each bucket. Nivy takes both series: series " +
             "stays []."
         prompt shouldContain "- stackedBars: each bucket's spending in parts: series [fixed, chosen], which Nivy " +
@@ -94,8 +95,6 @@ class SystemPromptTest {
 
         // then
         prompt shouldContain """month: its key (2026-11), or "" for the period's last."""
-        prompt shouldContain "- In these kinds' change and against, and nowhere else, a number the person typed " +
-            "counts as an amount: {calc:250}."
         prompt shouldContain "change: what it adds to each month's spending, as the person typed it ({calc:250}), " +
             "below zero for less ({calc:-250}), a month's part of an amount a year ({calc:-1200/12}), or worked " +
             "out ({calc:split.salary*0.1}); never a change in income."

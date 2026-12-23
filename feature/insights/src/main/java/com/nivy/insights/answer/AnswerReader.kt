@@ -13,64 +13,51 @@ internal const val MaxLines = 5
 /** Most notes under a panel's finding. */
 internal const val MaxNotes = 2
 
-/** The longest a sentence, a note, a label or a value may be, as the model wrote it. */
+/** The longest a sentence, a note or a label may be, as the page shows it. */
 internal const val MaxChars = 200
 
-/**
- * An answer in words, as the page shows it: its [lines], a sentence each, the answer itself first, and
- * whether that one is [leftOut], as it didn't pass, and the lines are only what came with it.
- */
-internal data class AnswerWords(val lines: List<String>, val leftOut: Boolean)
+/** The longest a text or a value may be as the model typed it, formulas and all: no longer one is read. */
+internal const val MaxTyped = 600
 
 /**
- * The sentences of the model's answer, [json], as the page shows them, [MaxLines] at most: the answer
- * itself first, wherever the model wrote it, or, without one, what it says is missing, then the rest as
- * they come. Each number is written by the phone from the [payload], and a sentence that doesn't pass
- * is left out: one longer than [MaxChars], one that isn't a [line] of the page's, one that doesn't rest
- * on the payload's figures, or advice where the person asked no [question].
+ * The sentences of the model's answer, [json], as the page shows them, [MaxLines] at most: those that
+ * pass, the answer itself first, wherever the model wrote it, or, without one, what it says is missing,
+ * then the rest as they come. So where the answer itself doesn't pass, the first sentence that does
+ * leads; with none that does, there's no answer. A sentence passes when it's a [line] of the page's,
+ * each number written by the phone from the [payload], and rests on the totals; one of advice only
+ * where the person asked a [question].
  */
-internal fun readAnswer(json: JsonObject, payload: InsightsPayload, question: String?): AnswerWords {
-    val typed = numbersIn(question.orEmpty())
-    val writer = PlaceholderWriter(payload, typed)
-    fun Sentence.written(): String? = text.takeIf { it.length <= MaxChars && restsOnFigures(writer) }
-        ?.let { line(it, writer, typed, advice = question != null) }
-
+internal fun readAnswer(json: JsonObject, payload: InsightsPayload, question: String?): List<String> {
+    val writer = PlaceholderWriter(payload, question)
     val sentences = sentencesIn(json)
     val lead = sentences.firstOrNull { it.role == AnswerRole.Answer }
         ?: sentences.firstOrNull { it.role == AnswerRole.Missing }
-    val led = lead?.written()
-    val others = sentences.filter { it !== lead }.mapNotNull { it.written() }
-    return AnswerWords(
-        lines = (listOfNotNull(led) + others).take(MaxLines),
-        leftOut = lead != null && led == null,
-    )
+    return (listOfNotNull(lead) + sentences.filter { it !== lead })
+        .mapNotNull { sentence ->
+            line(sentence.text, writer, advice = question != null)?.takeIf { sentence.restsOnTotals(writer) }
+        }
+        .take(MaxLines)
 }
+
+/** Whether the model wrote a sentence in its answer, [json], whether or not it passes. */
+internal fun holdsSentences(json: JsonObject): Boolean = sentencesIn(json).isNotEmpty()
 
 /**
  * One line of the answer, a sentence of it or a panel's words, as the page shows it: its placeholders
  * written by the phone, its emoji and exclamation marks taken out, and no period at its end. Null when
  * it's left out: for a placeholder the phone can't write, a number typed outside a placeholder that
- * isn't one of the numbers the person [typed] in the question, a word of [advice] where none was asked
- * for, or nothing left to show.
+ * the [writer] doesn't allow, a word of [advice] where none was asked for, nothing left to show, or
+ * more than [MaxChars] of it, or [MaxTyped] as the model typed it.
  */
-internal fun line(text: String, writer: PlaceholderWriter, typed: Set<String>, advice: Boolean = false): String? =
-    pieces(text)
+internal fun line(text: String, writer: PlaceholderWriter, advice: Boolean = false): String? =
+    text.takeIf { it.length <= MaxTyped }
+        ?.let(::pieces)
         ?.map { it.withoutEmoji() }
-        ?.takeIf { pieces -> pieces.passes(typed, advice) }
+        ?.takeIf { pieces -> pieces.passes(writer, advice) }
         ?.withoutFinalPeriod()
         ?.let { write(it, writer) }
         ?.tidy()
-        ?.takeIf { it.isNotEmpty() }
-
-/** The numbers typed in [text], without their thousands' commas: "1,000.50" is "1000.50". */
-internal fun numbersIn(text: String): Set<String> = numbersOf(NumberPattern, text)
-
-/** Of the [numbersIn] the [text], those that may be amounts, not percents: never the 40 of "40%" or "40 percent". */
-internal fun amountsIn(text: String): Set<Double> =
-    numbersOf(NotPercentPattern, text).mapNotNullTo(HashSet()) { it.toDoubleOrNull() }
-
-private fun numbersOf(pattern: Regex, text: String): Set<String> =
-    pattern.findAll(text).map { it.value.replace(",", "") }.toSet()
+        ?.takeIf { it.length in 1..MaxChars }
 
 // A sentence as the model wrote it, its placeholders not written yet, and what it's for.
 private data class Sentence(val text: String, val role: AnswerRole)
@@ -84,19 +71,20 @@ private fun sentencesIn(json: JsonObject): List<Sentence> =
         sentence?.get("text")?.string()?.let { Sentence(it, role) }
     }
 
-// Whether the sentence rests on what was sent: it holds a figure of it, as a placeholder, unless it
-// says what's missing; and none of its formulas comes out below zero, as then the model worked it out
-// the wrong way round, and the words around it go with that.
-private fun Sentence.restsOnFigures(writer: PlaceholderWriter): Boolean {
+// Whether the sentence rests on what was sent or asked: it holds something of it as a placeholder, a
+// figure, a name, a date, or a formula of the question's own numbers, unless it says what's missing; and
+// none of its formulas comes out below zero, as then the model worked it out the wrong way round, and the
+// words around it go with that.
+private fun Sentence.restsOnTotals(writer: PlaceholderWriter): Boolean {
     val inside = pieces(text).orEmpty().filterIsInstance<Piece.Placeholder>().map { it.inside }
     val formulas = inside.filter(writer::isFormula).mapNotNull(writer::valueOf)
-    return (role == AnswerRole.Missing || inside.any { writer.valueOf(it) != null }) && formulas.none { it.value < 0 }
+    return (role == AnswerRole.Missing || inside.isNotEmpty()) && formulas.none { it.value < 0 }
 }
 
-// The words hold no number the person didn't type, and no [advice] where none was asked for.
-private fun List<Piece>.passes(typed: Set<String>, advice: Boolean): Boolean {
+// The words hold no number but those the [writer] allows, and no [advice] where none was asked for.
+private fun List<Piece>.passes(writer: PlaceholderWriter, advice: Boolean): Boolean {
     val words = filterIsInstance<Piece.Words>().joinToString(" ") { it.text }
-    return numbersIn(words).all { it in typed } && (advice || !Advice.containsMatchIn(words))
+    return writer.allows(words) && (advice || !Advice.containsMatchIn(words))
 }
 
 // The pieces with their placeholders written; null when one can't be.
@@ -132,11 +120,6 @@ private fun String.tidy(): String = replace(Spaces, " ").replace(SpaceBeforeMark
 private fun Int.isEmoji(): Boolean = EmojiRanges.any { this in it }
 
 private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-private val NumberPattern = Regex("""\d+(?:[.,]\d+)*""")
-
-// A number to its last digit that no percent follows: possessive, so "40%" isn't read as a 4.
-private val NotPercentPattern = Regex("""\d++(?:[.,]\d++)*+(?!\s*(?:%|per\s?cent))""", RegexOption.IGNORE_CASE)
 
 // Words of advice, whole, in any case: an overview and a panel state facts, and never tell what to do.
 private val Advice = Regex(

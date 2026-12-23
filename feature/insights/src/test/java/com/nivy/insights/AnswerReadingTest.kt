@@ -68,23 +68,33 @@ class AnswerReadingTest {
     }
 
     @Test
-    fun `an answer whose own sentence is left out says so before the next one comes`() = runTest {
+    fun `the page waits for the first sentence that passes, which leads`() = runTest {
         // given: a rent the payload doesn't hold
         val answer = answerOf(
             listOf(sentence("Rent was {rent.avg}", AnswerRole.Answer), sentence("Groceries came to {c.2.avg}")),
         )
 
-        // when
-        val shown = shownOf(answer)
-
         // then
-        val leftOut = asked.copy(leftOut = true)
-        val groceries = leftOut.copy(lines = listOf("Groceries came to 321.55\u00A0EUR"))
-        shown shouldBe listOf(
+        val groceries = asked.copy(lines = listOf("Groceries came to 321.55\u00A0EUR"))
+        shownOf(answer) shouldBe listOf(
             InsightsShows.Answer(asked, AnswerProgress.Waiting),
-            InsightsShows.Answer(leftOut, AnswerProgress.Writing),
             InsightsShows.Answer(groceries, AnswerProgress.Writing),
             InsightsShows.Answer(groceries, AnswerProgress.Whole),
+        )
+    }
+
+    @Test
+    fun `with no sentence that passes there's no answer, and its panels never show`() = runTest {
+        // given
+        val answer = answerOf(
+            sentences = listOf(sentence("Rent was {rent.avg}", AnswerRole.Answer)),
+            panels = listOf(panel("finding", finding = "Rent was {c.1.2026-11} in {2026-11}")),
+        )
+
+        // then
+        shownOf(answer) shouldBe listOf(
+            InsightsShows.Answer(asked, AnswerProgress.Waiting),
+            InsightsShows.Failed(InsightsFailure.NothingPassed),
         )
     }
 

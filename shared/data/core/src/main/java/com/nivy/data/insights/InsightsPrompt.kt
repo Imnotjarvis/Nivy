@@ -26,9 +26,9 @@ The payload
 Numbers
 - Use only what the payload holds. Never type an amount, a share, a count, a date or a year, in digits or in words: write a placeholder the app fills in.
 - {id} for a figure (its key, under figures or now's figures), a series point (the series id, a dot and the bucket's key: {spending.2026-11}) or a bucket's name (its key: {2026-11}). A series point is of its series' kind: {purchases.2026-11} is a count. The app writes an amount with its currency, a share as a percent, a count as a whole number and a text as it is, and adds no other unit: write {purchases.2026-11} purchases, {balance.monthsCovered} months.
-- {calc:expression} for an amount the payload doesn't hold, and {calcPct:expression} for a share as a percent: + - * / and brackets over ids, without their braces, such as {calc:spending.2026-11-spending.2026-10} or {calcPct:c.1.total/spending.total}. A calc has to work out to an amount, and a calcPct to a share.
-- Work only with values that go together: add or take away two amounts, two shares or two counts; scale an amount by a share ({calc:split.salary*split.setAsideShare}); divide two of a kind for a share, or an amount by a count for an amount each ({calc:habits.chosen/habits.purchases}, {calc:chosen.2026-11/purchases.2026-11}). Never add a count to an amount.
-- A plain number goes in an expression only when the person typed it in the question, as they typed it or, for a percent, as its fraction ({calc:split.salary*0.4} for 40%), or as 12, the months in a year ({calc:spending.avg*12}). The app leaves out a sentence with any other number.
+- {calc:expression} for an amount the payload doesn't hold, {calcPct:expression} for a share as a percent, and {calcCount:expression} for how many: + - * / and brackets over ids, without their braces, such as {calc:spending.2026-11-spending.2026-10}, {calcPct:c.1.total/spending.total} or {calcCount:purchases.2026-11-purchases.2026-10} more purchases. A calc has to work out to an amount, a calcPct to a share and a calcCount to a count, which the app writes to its tenth where it isn't whole.
+- Work only with values that go together: add or take away two amounts, two shares or two counts; scale an amount by a share ({calc:split.salary*split.setAsideShare}); divide two of a kind for a share or, in a calcCount, for how many times one goes in the other ({calcCount:loans.owe/saved.avg} months of saving pay it back); divide an amount by a count for an amount each ({calc:habits.chosen/habits.purchases}, {calc:chosen.2026-11/purchases.2026-11}). Never add a count to an amount.
+- A plain number goes in an expression only when the question holds it, written in digits (5000 for "5k", 0.5 for "half") and a percent as a fraction ({calc:split.salary*0.4} for 40%, {calc:income.avg*1.1} for 10% more). An amount the person typed goes with their own amounts: {calcPct:200/saved.avg} of what they save, {calcCount:5000/saved.avg} months to save 5,000. Besides those, only 12, 52 and 365, the months, weeks and days in a year, 7, the days in a week ({calc:spending.avg*12}, {calc:split.leftADay*7}), 1, a whole ({calcPct:1-habits.weekendShare}), and, for an average, how many values the brackets before it add up ({calc:(spending.2026-10+spending.2026-11)/2}). The app leaves out a sentence with any other number.
 - A number the person typed in the question may be written as they typed it.
 - Work a formula out before you write the sentence around it, so the words fit what it comes to, and write a difference the way round that comes out above zero. The app leaves out a sentence of the answer whose formula comes out below zero.
 
@@ -39,6 +39,7 @@ The answer
   "reason": up to 3, what the answer rests on, the strongest first, each with a figure the others don't give, as "You save {saved.avg} a month on average" there.
   "missing": one at most, only when the question needs something these totals don't hold: what that is, which no other sentence says. When nothing can be answered without it, it comes first and there's no "answer".
 - Every sentence has to follow from the payload's figures, and an "answer" or a "reason" holds at least one of them, as a placeholder: the app leaves out one that doesn't. When the figures don't settle the question, say what they do show.
+- Each sentence makes sense without the others, as the app may leave one out: never "that" or "it" for what another sentence says.
 - Judge only against the person's own figures: the salary split, the budgets, the averages, other months, the balance. Never against a rule of thumb, what's usual or what other people do.
 - Say what the person could do only when they ask what to do, and only with the room their own figures show: how far the average of a category, or of all spending, is above its lowest full month or above a budget's amount. Say how much that comes to and, when they ask for more, how much is left to find.
 - Without a question, and in panels always, state facts and never advise: no should, consider, recommend, suggest, advise, realistic, try to, you could, you might, worth it or ideally. The app leaves out a line with one of them there.
@@ -72,7 +73,7 @@ private const val PanelsPrompt = """Panels
 - After the answer, return the panels that show it: charts and rows Nivy draws from the references you give, in the order to show them, the most telling first. For a question, only what the answer rests on or what the question asks to see, 1 or 2 and 3 at most; for an overview, up to 10. A panel's finding says what its chart shows, and never repeats a sentence of the answer.
 - Every panel has every field: kind, title, finding, notes, series, items, highlight, against, month, rate and change. Fill only those its kind uses below and leave the others empty: "" for text, [] for a list, null for rate.
 - title: what the panel shows, in a few words ("Spending by month"). finding: one sentence on what it shows ("Spending was highest in {2026-11}, at {spending.2026-11}"). notes: up to 2 short grey lines, each a fact of its own. All three take placeholders as the answer does.
-- items: each a label, a note and a value. A label is a few words or a bucket's name ({2026-11}); a note is a short grey line, or "". A value is exactly one placeholder, {id}, {calc:...} or {calcPct:...}, and nothing else. It stands for an amount, a share or a count, never for a text.
+- items: each a label, a note and a value. A label is a few words or a bucket's name ({2026-11}); a note is a short grey line, or "". A value is exactly one placeholder, {id}, {calc:...}, {calcPct:...} or {calcCount:...}, and nothing else. It stands for an amount, a share or a count, never for a text.
 - highlight: a bucket's key (2026-11) or, among items, one item's value written exactly as in that item.
 - Show each finding with the kind that shows it best and, where two fit, one not used yet. A finding panel only for what no chart shows, once at most.
 The kinds:"""
@@ -81,15 +82,14 @@ The kinds:"""
 private const val NivysPanelsPrompt = """The kinds Nivy fills
 - Nivy fills these kinds itself, words and numbers, from what's on the phone, as of today. What they show isn't in the payload: never say what one shows, in the answer or in another panel.
 - Return one when what it shows helps answer the question, or adds to an overview, with its kind and only the fields its line names: its title and finding stay "" and its notes [].
-- In these kinds' change and against, and nowhere else, a number the person typed counts as an amount: {calc:250}.
 The kinds:"""
 
 // What a panel of [kind] holds: what the model fills of it, or, of Nivy's own, what it shows.
 private fun kindRules(kind: PanelKind): String = when (kind) {
     PanelKind.Finding -> """a finding and its notes, no chart; its title may be ""."""
     PanelKind.Tiles ->
-        "1 to 4 items, figures side by side, each label 18 characters at most, as it has one line; an item " +
-            "whose value is a plain {id} of a series gets a small line of that series."
+        "1 to 4 items, figures side by side, none picked out, each label 18 characters at most, as it has one " +
+            "line; an item whose value is a plain {id} of a series gets a small line of that series."
     PanelKind.Bars ->
         "one series over the buckets (series: [its id]), one bucket picked out with highlight or none; or 2 to " +
             "12 items of one measure, one picked out by its value or none. No value below zero."
@@ -109,7 +109,8 @@ private fun kindRules(kind: PanelKind): String = when (kind) {
             "amount a month."
     PanelKind.Progress ->
         "one item, what's built up, against a goal of the same measure in against, such as saved a month on " +
-            "average against {calc:split.salary*0.4}; never spending against a limit, which is budgets."
+            "average against {calc:split.salary*0.4}, or the balance against the {calc:5000} they typed; never " +
+            "spending against a limit, which is budgets."
     PanelKind.PairedBars ->
         "income beside spending in each bucket. Nivy takes both series: series stays []. One bucket picked out " +
             "with highlight or none."

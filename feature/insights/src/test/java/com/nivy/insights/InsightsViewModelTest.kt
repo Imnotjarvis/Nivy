@@ -227,24 +227,17 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `panels without a sentence that passes still show, the answer itself left out, and are kept`() {
-        answers(done(answerOf(listOf(Advice), listOf(RentRows))))
-        test(InsightsEvent.GetInsights("Last 12 months")) {
-            val answer = (shows as InsightsShows.Answer).answer
-            answer.lines shouldBe emptyList()
-            answer.leftOut shouldBe true
-            answer.panels shouldBe listOf(Rent)
-            saved.captured shouldBe answer
-        }
-    }
-
-    @Test
-    fun `an answer with neither a sentence nor a panel that passes can't be read, and nothing is kept`() {
-        // Advice nobody asked for, and a kind that isn't offered
-        val pace = panel("pace", title = "Pace", finding = "Spending ran ahead", month = "2026-11")
-        answers(done(answerOf(listOf(Advice), listOf(pace))))
-        test(InsightsEvent.GetInsights("Last 12 months")) {
-            shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
+    fun `panels without a sentence that passes are no answer, and nothing is kept`() {
+        mapOf(
+            // A rent the payload doesn't hold, then no sentence at all
+            listOf(sentence("Rent was {rent.avg}", AnswerRole.Answer)) to InsightsFailure.NothingPassed,
+            emptyList<JsonObject>() to InsightsFailure.Unreadable,
+        ).forEach { (sentences, failure) ->
+            answers(done(answerOf(sentences, listOf(RentRows))))
+            test(InsightsEvent.ChangeQuestion("Where did it go?"), InsightsEvent.GetInsights("Last 12 months")) {
+                shows shouldBe InsightsShows.Failed(failure)
+                question shouldBe "Where did it go?"
+            }
         }
         coVerify(exactly = 0) { settings.saveAnswer(any()) }
     }
@@ -298,15 +291,14 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `a panel a screen lends is kept with what it shows, even in an answer of such panels alone`() {
+    fun `a panel a screen lends is kept with what it shows`() {
         // given
         val screen = FakeScreenPanels(PanelKind.Pace) { _, input -> "Spending in ${input.month}" }
-        answers(done(panelsAlone(panel("pace", title = "Pace", month = "2026-11"))))
+        answers(done(answerWith(panel("pace", title = "Pace", month = "2026-11"))))
 
         // then
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
             val answer = (shows as InsightsShows.Answer).answer
-            answer.lines shouldBe emptyList()
             answer.panels shouldBe listOf(lent("pace", "Spending in 2026-11").copy(month = "2026-11"))
             saved.captured shouldBe answer
         }
@@ -318,7 +310,7 @@ class InsightsViewModelTest {
         val screen = FakeScreenPanels(PanelKind.MonthBalance, PanelKind.Line) { kind, input ->
             "${kind.key} ${input.month ?: "now"}"
         }
-        val written = panelsAlone(
+        val written = answerWith(
             panel("monthBalance", month = "2026-10"),
             panel("line"),
             RentRows,
@@ -342,23 +334,17 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `a panel a screen lends that comes to nothing is dropped, and an answer of it alone can't be read`() {
+    fun `a panel a screen lends that comes to nothing is dropped`() {
         // given: a screen with something to show in November alone
         val screen = FakeScreenPanels(PanelKind.DailyBars) { _, input ->
             "Spending each day".takeIf { input.month == YearMonth.of(2026, 11) }
         }
-        val october = panel("dailyBars", month = "2026-10")
-        val november = panel("dailyBars", month = "2026-11")
+        answers(done(answerWith(panel("dailyBars", month = "2026-10"), panel("dailyBars", month = "2026-11"))))
 
         // then
-        answers(done(panelsAlone(october, november)))
         test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
             (shows as InsightsShows.Answer).answer.panels shouldBe
                 listOf(lent("dailyBars", "Spending each day").copy(month = "2026-11"))
-        }
-        answers(done(panelsAlone(october)))
-        test(InsightsEvent.GetInsights("Last 12 months"), on = viewModelWith(lentBy(screen))) {
-            shows shouldBe InsightsShows.Failed(InsightsFailure.Unreadable)
         }
     }
 
@@ -525,11 +511,6 @@ class InsightsViewModelTest {
             ),
         )
         const val RentWas = "Rent was 750.00\u00A0EUR a month"
-
-        // One that doesn't pass without a question.
-        val Advice = sentence("You should spend less than {spending.avg}", AnswerRole.Answer)
-
-        fun panelsAlone(vararg panels: JsonObject) = answerOf(emptyList(), panels.toList())
 
         // All of an [answer], as it ends.
         fun done(answer: JsonObject) = OpenRouterAnswer(answer.toString(), OpenRouterEnd.Done)
