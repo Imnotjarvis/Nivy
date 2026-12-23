@@ -94,7 +94,8 @@ private val Words: Map<String, List<Double>> = mapOf(
 
 private val Scales = mapOf("k" to 1_000.0, "hundred" to 100.0, "thousand" to 1_000.0)
 
-private const val Digits = """\d+(?:[.,]\d+)*"""
+// 0-9, not \d: on a phone that takes every script's digits, which toDouble() doesn't read.
+private const val Digits = """[0-9]+(?:[.,][0-9]+)*"""
 
 // What may come after a number: "k", "hundred" or "thousand", then "%" or "percent".
 private const val After = """\s?(k\b|hundred\b|thousand\b)?\s*(%|per\s?cent)?"""
@@ -104,6 +105,6 @@ private val InDigits = Regex("($Digits)$After", RegexOption.IGNORE_CASE)
 private val InDigitsOrWords =
     Regex("($Digits|\\b(?:${Words.keys.joinToString("|")})\\b)$After", RegexOption.IGNORE_CASE)
 
-private val EnglishNumber = Regex("""\d+(?:,\d{3})*(?:\.\d+)?""")
+private val EnglishNumber = Regex("""[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?""")
 
-private val EuropeanNumber = Regex("""\d+(?:\.\d{3})*(?:,\d+)?""")
+private val EuropeanNumber = Regex("""[0-9]+(?:\.[0-9]{3})*(?:,[0-9]+)?""")

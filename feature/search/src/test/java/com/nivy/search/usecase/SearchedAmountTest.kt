@@ -3,6 +3,7 @@ package com.nivy.search.usecase
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -116,6 +117,19 @@ class SearchedAmountTest {
         "0.512345679".findsOf(bitcoin, "BTC") shouldContainExactly emptyList()
         // Its thousands set apart, or its decimals.
         "1.800".findsOf(bitcoin, "BTC") shouldContainExactly listOf(1.80012, 1_800.0)
+    }
+
+    @Test
+    fun `an amount is found by its digits also while the app hides its amounts`() {
+        AmountPrivacy.hidden = true
+
+        val found = try {
+            "24.5".findsOf(listOf(24.0, 24.5, 24.59, 25.0))
+        } finally {
+            AmountPrivacy.hidden = false
+        }
+
+        found shouldContainExactly listOf(24.5, 24.59)
     }
 
     @Test

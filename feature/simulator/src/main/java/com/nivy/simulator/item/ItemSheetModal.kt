@@ -51,7 +51,6 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.formatAmount
 import java.util.UUID
 import kotlin.math.abs
 
@@ -135,6 +134,7 @@ private fun ColumnScope.SheetContent(
     open: (Field) -> Unit,
 ) {
     val draft = sheet.draft
+    val amounts = SheetAmounts(draft, sheet.saved, currency)
     Spacer(Modifier.height(32.dp))
     ModalTitle(stringResource(if (draft.id == null) R.string.simulator_add else R.string.simulator_edit_title))
     Spacer(Modifier.height(24.dp))
@@ -157,13 +157,13 @@ private fun ColumnScope.SheetContent(
     Spacer(Modifier.height(16.dp))
     when (draft.type) {
         ItemType.Once -> Fields {
-            FieldRow(stringResource(R.string.simulator_amount), amountAndCode(draft.amount, currency), first = true) {
+            FieldRow(stringResource(R.string.simulator_amount), amounts.of(Field.Amount), first = true) {
                 open(Field.Amount)
             }
             FieldRow(stringResource(R.string.simulator_when), monthYear(draft.month)) { open(Field.Month) }
         }
         ItemType.Repeating -> Fields {
-            FieldRow(stringResource(R.string.simulator_amount), amountAndCode(draft.amount, currency), first = true) {
+            FieldRow(stringResource(R.string.simulator_amount), amounts.of(Field.Amount), first = true) {
                 open(Field.Amount)
             }
             FieldRow(stringResource(R.string.simulator_every), everyOption(draft.every)) { open(Field.Every) }
@@ -173,28 +173,33 @@ private fun ColumnScope.SheetContent(
                 draft.until?.let { monthYear(it) } ?: stringResource(R.string.simulator_never),
             ) { open(Field.Until) }
         }
-        ItemType.Financing -> FinancingFields(draft, currency, change, open)
+        ItemType.Financing -> FinancingFields(draft, amounts, change, open)
     }
     sheet.preview?.let { preview ->
         Spacer(Modifier.height(16.dp))
-        Result(draft, preview, currency, baseCurrency)
+        Result(draft, preview, amounts, currency, baseCurrency)
     }
     Spacer(Modifier.height(24.dp))
 }
 
 @Composable
-private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDraft) -> Unit, open: (Field) -> Unit) {
+private fun FinancingFields(
+    draft: ItemDraft,
+    amounts: SheetAmounts,
+    change: (ItemDraft) -> Unit,
+    open: (Field) -> Unit,
+) {
     Fields {
-        FieldRow(stringResource(R.string.simulator_price), amountAndCode(draft.price, currency), first = true) {
+        FieldRow(stringResource(R.string.simulator_price), amounts.of(Field.Price), first = true) {
             open(Field.Price)
         }
         FieldRow(stringResource(R.string.simulator_when), monthYear(draft.month)) { open(Field.Month) }
-        FieldRow(stringResource(R.string.simulator_down_payment), amountAndCode(draft.downPayment, currency)) {
+        FieldRow(stringResource(R.string.simulator_down_payment), amounts.of(Field.DownPayment)) {
             open(Field.DownPayment)
         }
         FieldRow(
             label = stringResource(R.string.simulator_borrowed),
-            value = amountAndCode(draft.borrowed.coerceAtLeast(0.0), currency),
+            value = amounts.worked(draft.borrowed.coerceAtLeast(0.0), BorrowedFrom),
             worked = true,
         )
     }
@@ -216,7 +221,7 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
         } else {
             FieldRow(
                 label = stringResource(R.string.simulator_monthly_payment),
-                value = amountAndCode(payment, currency),
+                value = amounts.of(Field.Payment),
                 note = stringResource(R.string.simulator_monthly_payment_note),
             ) { open(Field.Payment) }
             FieldRow(
@@ -233,7 +238,7 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
                 .heightIn(min = 48.dp)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button) {
-                    change(if (payment == null) draft.typingPayment() else draft.typingRate())
+                    change(if (payment == null) amounts.typingPayment() else draft.typingRate())
                 }
                 .padding(horizontal = 8.dp)
                 .testTag("simulator_rate_or_payment"),
@@ -255,17 +260,17 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
     Fields {
         FieldRow(
             label = stringResource(R.string.simulator_costs_at_start),
-            value = amountAndCode(draft.startCosts, currency),
+            value = amounts.of(Field.StartCosts),
             note = stringResource(R.string.simulator_costs_at_start_note),
             first = true,
         ) { open(Field.StartCosts) }
-        FieldRow(stringResource(R.string.simulator_cost_each_payment), amountAndCode(draft.paymentCost, currency)) {
+        FieldRow(stringResource(R.string.simulator_cost_each_payment), amounts.of(Field.PaymentCost)) {
             open(Field.PaymentCost)
         }
         FieldRow(
             label = stringResource(R.string.simulator_final_payment),
             value = if (draft.finalPayment > 0) {
-                amountAndCode(draft.finalPayment, currency)
+                amounts.of(Field.FinalPayment)
             } else {
                 stringResource(R.string.simulator_none_value)
             },
@@ -279,9 +284,16 @@ private fun FinancingFields(draft: ItemDraft, currency: String, change: (ItemDra
 }
 
 // What the item would do: a one-off's month, a repeating amount's month by month and its busiest
-// month, a financing's payment, its final payment if any, and what it costs.
+// month, a financing's payment, its final payment if any, and what it costs. While amounts are hidden,
+// what comes from the item's own [amounts] shows as they do, and what the month leaves never does.
 @Composable
-private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, baseCurrency: String) {
+private fun Result(
+    draft: ItemDraft,
+    preview: ItemPreview,
+    amounts: SheetAmounts,
+    currency: String,
+    baseCurrency: String,
+) {
     Column(
         modifier = Modifier
             .padding(horizontal = 24.dp)
@@ -293,7 +305,11 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
         when {
             financing != null -> {
                 Headline(
-                    stringResource(R.string.simulator_a_month, formatAmount(financing.monthly, currency), currency)
+                    stringResource(
+                        R.string.simulator_a_month,
+                        amounts.workedNumber(financing.monthly, amounts.monthlyFrom),
+                        currency,
+                    )
                 )
                 if (financing.finalPayment > 0) {
                     // The final payment a row of its own, its amount at the end in the text's color.
@@ -304,7 +320,7 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
                             R.string.simulator_note_in,
                             monthYear(draft.month.plusMonths(financing.payments + 1L)),
                         ),
-                        amountAndCode(financing.finalPayment, currency),
+                        amounts.of(Field.FinalPayment),
                     )
                 } else {
                     Line(
@@ -324,17 +340,17 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
                 ResultRow(
                     stringResource(R.string.simulator_interest),
                     null,
-                    amountAndCode(financing.interest, currency),
+                    amounts.worked(financing.interest, InterestFrom),
                 )
-                ResultRow(stringResource(R.string.simulator_costs), null, amountAndCode(financing.costs, currency))
+                ResultRow(stringResource(R.string.simulator_costs), null, amounts.worked(financing.costs, CostsFrom))
                 ResultRow(
                     stringResource(R.string.simulator_in_all),
                     stringResource(
                         R.string.simulator_for_borrowed,
-                        formatAmount(financing.borrowed, currency),
+                        amounts.workedNumber(financing.borrowed, BorrowedFrom),
                         currency,
                     ),
-                    amountAndCode(financing.total, currency),
+                    amounts.worked(financing.total, TotalFrom),
                 )
             }
             draft.type == ItemType.Once && month != null -> {
@@ -358,7 +374,7 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
             draft.type == ItemType.Once -> Headline(
                 stringResource(
                     R.string.simulator_amount_in,
-                    formatAmount(draft.amount, currency),
+                    amounts.number(Field.Amount),
                     currency,
                     monthYear(draft.month),
                 )
@@ -367,7 +383,7 @@ private fun Result(draft: ItemDraft, preview: ItemPreview, currency: String, bas
                 Headline(
                     stringResource(
                         R.string.simulator_a_month,
-                        formatAmount(draft.amount / draft.every, currency),
+                        amounts.workedNumber(draft.amount / draft.every, setOf(Field.Amount)),
                         currency,
                     )
                 )

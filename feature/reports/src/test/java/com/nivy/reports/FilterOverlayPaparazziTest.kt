@@ -93,6 +93,7 @@ class FilterOverlayPaparazziTest(
         AmountSection(
             baseCurrency = "EUR",
             filter = Narrowed.copy(minAmount = null, maxAmount = null),
+            opened = null,
             onEditMinimum = {},
             onEditMaximum = {},
             onSetFilter = {},
@@ -104,6 +105,7 @@ class FilterOverlayPaparazziTest(
         AmountSection(
             baseCurrency = "EUR",
             filter = MinimumAboveMaximum,
+            opened = null,
             onEditMinimum = {},
             onEditMaximum = {},
             onSetFilter = {},

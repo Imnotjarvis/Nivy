@@ -380,7 +380,12 @@ class SimulatorViewModel @Inject constructor(
     }
 
     private fun openSheetState(draft: ItemDraft): ItemSheet =
-        ItemSheet(draft = draft, preview = preview(draft, items, ahead, factor), first = firstMonth())
+        ItemSheet(
+            draft = draft,
+            preview = preview(draft, items, ahead, factor),
+            first = firstMonth(),
+            saved = items.find { it.item.id == draft.id }?.let { ItemDraft.of(it.item) },
+        )
 
     private fun saveItem() {
         val shown = simulation ?: return

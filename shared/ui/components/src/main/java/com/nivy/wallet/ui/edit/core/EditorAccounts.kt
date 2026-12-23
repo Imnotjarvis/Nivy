@@ -25,7 +25,7 @@ import java.util.UUID
 /**
  * An editor's accounts: its item's own, with the card it's paid with, and those there are to choose from,
  * with what each holds and its cards. What they hold is read on [scope], after the editor shows: until
- * then, and while it's hidden, they show without it.
+ * then they show without it.
  */
 @Stable
 open class EditorAccounts(

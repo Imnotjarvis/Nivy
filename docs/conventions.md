@@ -397,6 +397,20 @@ One that looks smaller than those around it gives way to another drawing, as
   or a sentence both have the text's weight. A small label over an amount is in regular weight and
   the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
   "Active balance" over Home's, Accounts' and Balance's.
+- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app and in the
+  balance widget; the eye beside Home's balance does the same (`AmountPrivacy`). An amount reads
+  `****`, with its sign and its code: "-**** EUR". What isn't an amount stays: colors, percentages,
+  counts, a chart's shape, exchange rates, and the fixed sizes purchases are sorted by ("under 15
+  EUR"). An amount written on a chart is left out, its room kept, so that the chart stays as it is.
+  What's being typed shows, on the number keys and in its form; the amount a form opened with stays
+  hidden until another is typed (`hiddenInForm`), as does one worked out from it, which would tell
+  it, and a tap shows it on the number keys. A text kept with an amount in it, as a question asked
+  in Insights and its answer are, keeps the real one and is masked where it's drawn. An import shows
+  what the picked file holds, its amounts too, so that how it's read can be checked. The shared
+  formatters do all this, while the page is composed: an amount written ahead, in a view model or in
+  `remember`, wouldn't follow the switch, and one compared or searched by its text would be the same
+  as any other. `formatAlways` writes one that's never hidden, for what's typed, kept, compared or
+  searched.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
@@ -530,14 +544,14 @@ One that looks smaller than those around it gives way to another drawing, as
   (`NewItemSteps`). What it's opened with isn't asked for, as when it's made from a transaction, nor
   again what's left empty on purpose, with Enter or Done. A saved one is asked for nothing.
 - **Accounts to pick:** an editor's row of an account opens the account sheet (`AccountSheet`),
-  titled as the row. It lists every account with what it holds, in grey, as Accounts shows it, or
-  without it while "Hide balance" is on (`ShownBalancesUseCase`), and under an account its credit
-  cards, further in, with the day they're charged ("Charged on day 5"). Only what's chosen, an
-  account or a card, is filled and ticked, and it's in sight as the sheet opens. A tap picks and
-  closes; on a credit card account it picks the account's own card, as a new expense does. Under the
-  card a transaction is paid with, "A month earlier" and "A month later" move its charge ("Charged
-  Dec 5"), the sheet staying open. An income isn't paid with a card and a transfer doesn't go to
-  one, so theirs list none. "Add account" comes last.
+  titled as the row. It lists every account with what it holds, in grey, as Accounts shows it
+  (`ShownBalancesUseCase`), and under an account its credit cards, further in, with the day they're
+  charged ("Charged on day 5"). Only what's chosen, an account or a card, is filled and ticked, and
+  it's in sight as the sheet opens. A tap picks and closes; on a credit card account it picks the
+  account's own card, as a new expense does. Under the card a transaction is paid with, "A month
+  earlier" and "A month later" move its charge ("Charged Dec 5"), the sheet staying open. An income
+  isn't paid with a card and a transfer doesn't go to one, so theirs list none. "Add account" comes
+  last.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans
@@ -592,7 +606,7 @@ One that looks smaller than those around it gives way to another drawing, as
   few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
   never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
   switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
-  point, as Privacy's "Hide balance". When what a switch turns on has failed, its grey line says so
+  point, as Privacy's "Hide amounts". When what a switch turns on has failed, its grey line says so
   instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
   folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
   often, in the text's color, behind two confirmations: no red, and no Danger zone.
@@ -713,12 +727,14 @@ One that looks smaller than those around it gives way to another drawing, as
   the navigation bar, past which its rows scroll. As the + turns into an x, the button turns a
   quarter turn toward the panel, clockwise or, right to left, counterclockwise, and back as it
   closes. TalkBack reads it as "Quick access", or "Close" while the menu is open, as the + reads
-  "Add transaction" or "Close".
+  "Add transaction" or "Close". At the end of the balance's row, the eye hides every amount or
+  shows them again: a neutral round button, open while they show and crossed out while they're
+  hidden. TalkBack reads what a tap does, "Hide amounts" or "Show amounts".
 - **Home's month:** under its two totals, what they come to, a line each in the same size, with no
   line drawn under them. First the cash flow, green with a + or in red, left out when it's 0. Then,
   in the month running today and with a salary to split, what's left a day, in the text's color:
   "Left a day: 34.72 EUR", "Left today: 84.60 EUR" on the month's last day, and "nothing", in red,
-  once it's below zero. Hiding the balance or the income hides both lines, which would tell it, and
+  once it's below zero. While amounts are hidden both lines stay, without their amounts, and
   Settings' "Left a day on Home" takes the second one away.
 - **Copy:** sentence case, no emoji or exclamation marks, and no final period on a label, a
   caption or a one-sentence hint. Time is "finished" ("the 5 finished months", "Not finished yet"),
@@ -802,7 +818,8 @@ uses becomes `internal`.
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
   for a picture that keeps its pixels, `PhoneWindow` gives a page the phone's bars and its keyboard,
   `PanelsFrame` puts panels in it as an answer has them, `PageTapTest` taps a page and its sheets by
-  what they read, and `FingerTest` moves a finger over a page, for what the page does and what the
+  what they read, `HiddenAmountsTest` finds the amounts still read on a page and its sheets while the
+  app hides them, and `FingerTest` moves a finger over a page, for what the page does and what the
   phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your

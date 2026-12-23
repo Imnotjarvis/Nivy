@@ -183,6 +183,7 @@ internal fun BoxWithConstraintsScope.BudgetModal(
             label = stringResource(R.string.budget_amount_uppercase),
             currency = shown?.baseCurrency ?: "",
             amount = amount,
+            saved = initialBudget?.amount?.value,
             amountPaddingTop = 24.dp,
             amountPaddingBottom = 0.dp
         ) {

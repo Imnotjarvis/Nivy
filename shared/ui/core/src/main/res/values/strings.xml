@@ -786,10 +786,12 @@
     <string name="lock_delay_five_minutes">5 minutes</string>
     <string name="daily_reminder">Daily reminder</string>
     <string name="daily_reminder_description">At %1$s on days without a transaction</string>
-    <string name="hide_balance">Hide balance</string>
-    <string name="hide_balance_description">Tap the hidden balance to show it for 5 seconds</string>
-    <string name="hide_income">Hide income</string>
-    <string name="hide_income_description">Tap the hidden income to show it for 5 seconds</string>
+    <!-- Also what the eye beside Home's balance reads as while amounts show, and show_amounts while they're hidden -->
+    <string name="hide_amounts">Hide amounts</string>
+    <string name="hide_amounts_description">Everywhere in the app and in the widget. The eye beside Home\'s balance does the same</string>
+    <string name="show_amounts">Show amounts</string>
+    <!-- What TalkBack reads for a big figure while amounts are hidden, rather than its asterisks -->
+    <string name="amount_hidden">Hidden</string>
     <string name="delete_all_data">Delete all data</string>
     <string name="delete_all_user_data_question">Delete all user data?</string>
     <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. The backups already saved stay in their folders.</string>
@@ -1438,6 +1440,7 @@
     <string name="insights_stopped">The answer stopped partway</string>
     <!-- Insights' What's sent: the payload, group by group, as it goes -->
     <string name="insights_sent_line">%1$s, a total a %2$s, in %3$s</string>
+    <string name="insights_sent_hidden">Amounts are hidden here, and sent as they are</string>
     <string name="insights_sent_nothing_named">No titles, notes or tags, and no account or loan names</string>
     <string name="insights_spending_by">Spending by %1$s</string>
     <string name="insights_income_by">Income by %1$s</string>

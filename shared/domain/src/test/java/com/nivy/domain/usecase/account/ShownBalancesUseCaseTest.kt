@@ -12,7 +12,6 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountValueRepository
 import com.nivy.data.repository.TransactionRepository
 import io.kotest.matchers.shouldBe
@@ -28,7 +27,6 @@ import java.util.UUID
 class ShownBalancesUseCaseTest {
     private val transactionRepository = mockk<TransactionRepository>()
     private val accountValueRepository = mockk<AccountValueRepository>()
-    private val appPreferences = mockk<AppPreferences> { coEvery { hideCurrentBalance() } returns false }
     private val timeProvider = mockk<TimeProvider> { every { utcNow() } returns Now }
 
     private val useCase = ShownBalancesUseCase(
@@ -38,7 +36,6 @@ class ShownBalancesUseCaseTest {
             timeProvider,
             TestDispatchersProvider,
         ),
-        appPreferences = appPreferences,
         timeProvider = timeProvider,
     )
 
@@ -76,16 +73,6 @@ class ShownBalancesUseCaseTest {
 
         // then
         useCase.shownBalances(listOf(portfolio)) shouldBe mapOf(portfolio.id to 1_300.0)
-    }
-
-    @Test
-    fun `with the balance hidden there are none, and nothing is read`() = runTest {
-        // given
-        coEvery { appPreferences.hideCurrentBalance() } returns true
-
-        // then
-        useCase.shownBalances(listOf(account("Bank"))) shouldBe emptyMap()
-        coVerify(exactly = 0) { transactionRepository.balanceChanges(any(), any()) }
     }
 
     private fun changes(vararg changes: BalanceChange) {

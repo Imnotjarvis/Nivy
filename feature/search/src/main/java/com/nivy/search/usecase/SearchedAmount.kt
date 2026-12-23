@@ -1,7 +1,7 @@
 package com.nivy.search.usecase
 
 import com.nivy.data.model.PositiveValue
-import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.formatAlways
 import com.nivy.wallet.utils.normalizeExpression
 import kotlin.math.abs
 
@@ -16,7 +16,10 @@ internal class SearchedAmount private constructor(
     // Its code, as far as it was typed.
     private val currency: String,
 ) {
-    /** Whether [value], as the app writes it, has the whole number typed, and starts with the decimals typed. */
+    /**
+     * Whether [value], as the app writes it, has the whole number typed, and starts with the decimals
+     * typed. It's found by them also while the app hides its amounts.
+     */
     fun isIn(value: PositiveValue): Boolean {
         val code = value.asset.code
         return code.startsWith(currency, ignoreCase = true) && readings.any { it.isIn(value.amount.value, code) }
@@ -28,7 +31,7 @@ internal class SearchedAmount private constructor(
 
         // Only an amount this near can start with it: writing each one there is would be slow.
         fun isIn(amount: Double, currency: String): Boolean = abs(amount - number) <= 1 && run {
-            val written = formatAmount(amount, currency).normalizeExpression()
+            val written = amount.formatAlways(currency).normalizeExpression()
             written.substringBefore('.') == whole && written.substringAfter('.', "").startsWith(decimals)
         }
     }

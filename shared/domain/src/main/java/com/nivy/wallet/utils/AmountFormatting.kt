@@ -67,12 +67,19 @@ fun formatGainPercent(gain: Double, invested: Double): String? =
 
 private const val Percent = 100
 
-/** What shows in an amount's place while amounts are hidden. */
+/** What shows in an amount's place while amounts are hidden ([AmountPrivacy]). */
 const val HiddenAmount = "****"
 
 /**
+ * What stands for this amount of [currency] while amounts are hidden: [HiddenAmount], with a minus
+ * before it where the amount shows one, as its sign and its code stay.
+ */
+fun Double.masked(currency: NivyCurrency? = null): String =
+    if (this < 0 && !showsAsZero(currency)) "-$HiddenAmount" else HiddenAmount
+
+/**
  * [amount] as the app writes one: in [currency]'s format, or, with [shorten], shortened from 100k
- * on (1.25m). Without its code; [amountAndCode] adds it.
+ * on (1.25m); while amounts are hidden, [masked]. Without its code; [amountAndCode] adds it.
  */
 fun formatAmount(amount: Double, currency: String, shorten: Boolean = false): String =
     if (shorten && shouldShortAmount(amount)) shortenAmount(amount) else amount.format(currency)
@@ -92,11 +99,22 @@ fun String.amountsUnbroken(currency: String): String = replace(" $currency", "$N
 
 private const val NoBreakSpace = '\u00A0'
 
+/** This amount as it shows: in [currencyCode]'s format, or, while amounts are hidden, [masked]. */
 fun Double.format(currencyCode: String): String {
     return this.format(NivyCurrency.fromCode(currencyCode))
 }
 
 fun Double.format(currency: NivyCurrency?): String =
+    if (AmountPrivacy.hidden) masked(currency) else formatAlways(currency)
+
+/**
+ * This amount in [currencyCode]'s format, also while amounts are hidden: for what's being typed,
+ * and for a text that's saved or read back as a number, which a mask would lose. What's only shown
+ * goes by [format].
+ */
+fun Double.formatAlways(currencyCode: String): String = formatAlways(NivyCurrency.fromCode(currencyCode))
+
+fun Double.formatAlways(currency: NivyCurrency?): String =
     DecimalFormat(if (currency?.isCrypto == true) "#,##0.#########" else "#,##0.00")
         // Never -0.00.
         .format(if (showsAsZero(currency)) 0.0 else this)
@@ -105,7 +123,12 @@ fun Double.format(currency: NivyCurrency?): String =
 fun Double.showsAsZero(currency: NivyCurrency?): Boolean =
     abs(this) < if (currency?.isCrypto == true) CryptoZero else FiatZero
 
-fun shortenAmount(amount: Double): String {
+/** [amount] shortened to thousands or millions (123.46k, 1.25m); while amounts are hidden, [masked]. */
+fun shortenAmount(amount: Double): String =
+    if (AmountPrivacy.hidden) amount.masked() else shortenAlways(amount)
+
+/** [shortenAmount], also while amounts are hidden: for the balance widget, which reads the setting itself. */
+fun shortenAlways(amount: Double): String {
     return when {
         abs(amount) >= MILLION_ROUNDED -> {
             formatShortenedNumber(amount / MILLION, "m")
