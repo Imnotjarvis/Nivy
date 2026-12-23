@@ -7,8 +7,11 @@ import com.nivy.importdata.csv.DateMetadata
 import com.nivy.importdata.csv.TrnTypeMetadata
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.abs
 
 // region Parse amount
@@ -134,18 +137,18 @@ fun parseDate(
     value: String,
     metadata: DateMetadata
 ): LocalDateTime? = tryParse {
-    val cleanedValue = value.replace(FractionOfSecond, "$1").filter {
-        it.isLetterOrDigit() || it == '-' || it == '/' || it == ':' || it == ' '
-    }
+    val cleanedValue = value.replace(FractionOfSecond, "$1").replace(DayThenTime, "$1 $2")
+        .replace(Word) { englishMonth(it.value) ?: it.value }
+        .filter { it.isLetterOrDigit() || it == '-' || it == '/' || it == ':' || it == ' ' }
 
     val possibleFormats = possibleDateFormats(metadata)
     for (format in possibleFormats) {
         try {
-            return@tryParse LocalDateTime.parse(cleanedValue, DateTimeFormatter.ofPattern(format))
+            return@tryParse LocalDateTime.parse(cleanedValue, DateTimeFormatter.ofPattern(format, Locale.ENGLISH))
         } catch (e: DateTimeParseException) {
             // Ignore and continue trying other formats
             try {
-                return@tryParse LocalDate.parse(cleanedValue, DateTimeFormatter.ofPattern(format))
+                return@tryParse LocalDate.parse(cleanedValue, DateTimeFormatter.ofPattern(format, Locale.ENGLISH))
                     .atStartOfDay()
             } catch (e: DateTimeParseException) {
                 // Ignore and continue trying other formats
@@ -157,6 +160,26 @@ fun parseDate(
 
 // What follows the seconds ("13:00:00.000", as Cashew writes every date): the time is read to the second.
 private val FractionOfSecond = Regex("""(\d:\d{2})[.,]\d{1,9}(?!\d)""")
+
+// "2026-10-05T10:00:00", as Nivy writes every date.
+private val DayThenTime = Regex("""(\d)T(\d)""")
+
+// Long enough to name a month.
+private val Word = Regex("""\p{L}{3,}""")
+
+/**
+ * The month [word] is, whole or cut short, in English or in the phone's language and in any case, as
+ * the formats read it: "nov", "Sept" and "ottobre" are "Nov", "Sep" and "Oct". Null when it's none.
+ */
+private fun englishMonth(word: String): String? = listOf(Locale.ENGLISH, Locale.getDefault())
+    .firstNotNullOfOrNull { language ->
+        Month.entries.find { month ->
+            listOf(TextStyle.SHORT, TextStyle.FULL).any { style ->
+                month.getDisplayName(style, language).startsWith(word, ignoreCase = true)
+            }
+        }
+    }
+    ?.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
 
 private fun possibleDateFormats(metadata: DateMetadata): List<String> = when (metadata) {
     DateMetadata.DateFirst ->

@@ -99,7 +99,7 @@ fun BoxWithConstraintsScope.MoreMenu(
                 .zIndex(DimZIndex)
         )
 
-        QuickAccess(shown = { progress.value }, insights = insights, modifier = modifier)
+        QuickAccess(shown = { progress.value }, open = expanded, insights = insights, modifier = modifier)
     }
 
     MenuButton(
@@ -120,6 +120,7 @@ fun BoxWithConstraintsScope.MoreMenu(
 @Composable
 private fun BoxWithConstraintsScope.QuickAccess(
     shown: () -> Float,
+    open: Boolean,
     insights: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -127,6 +128,7 @@ private fun BoxWithConstraintsScope.QuickAccess(
     val text = MaterialTheme.colorScheme.onSurface
     MenuPanel(
         shown = shown,
+        open = open,
         corner = Alignment.TopStart,
         modifier = Modifier
             .zIndex(PanelZIndex)

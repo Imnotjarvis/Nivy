@@ -371,6 +371,8 @@
     <string name="no_transactions_for_period">None in %1$s\nAdd one with the buttons above</string>
     <string name="account_confirm_deletion_description">Note: Deleting this account will permanently remove all related transactions.</string>
     <string name="category_confirm_deletion_description">Note: Deleting this category will remove it permanently.</string>
+    <!-- After either of them, for a budget of that account or category alone -->
+    <string name="budget_deleted_too">The budget \"%1$s\" counts nothing else, so it\'s deleted too.</string>
     <string name="account_confirm_deletion_type_account_name">Type \"%s\" to delete your account</string>
     <string name="edit">Edit</string>
     <!-- The word under a count on the income and expense cards: "1 transaction", "3 transactions" -->

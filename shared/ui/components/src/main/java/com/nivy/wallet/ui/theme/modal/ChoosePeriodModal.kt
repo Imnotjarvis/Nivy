@@ -270,20 +270,9 @@ private fun IntervalFromToDate(
             .border(SoftOutline, PillShape)
             .clickable {
                 (context as RootScreen).pickDate(
-                    minDate = if (border == IntervalBorder.TO) {
-                        otherEndDateTime
-                            ?.toLocalDate()
-                            ?.plusDays(1)
-                    } else {
-                        null
-                    },
-                    maxDate = if (border == IntervalBorder.FROM) {
-                        otherEndDateTime
-                            ?.toLocalDate()
-                            ?.minusDays(1)
-                    } else {
-                        null
-                    },
+                    // Up to the other end's own day, for a range of that day alone.
+                    minDate = otherEndDateTime?.toLocalDate().takeIf { border == IntervalBorder.TO },
+                    maxDate = otherEndDateTime?.toLocalDate().takeIf { border == IntervalBorder.FROM },
                     initialDate = dateTime?.toLocalDate()
                 ) {
                     onSelected(it.atStartOfDay())

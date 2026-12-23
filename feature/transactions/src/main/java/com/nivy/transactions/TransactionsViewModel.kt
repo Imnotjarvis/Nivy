@@ -129,6 +129,7 @@ class TransactionsViewModel @Inject constructor(
     private val enableDeletionButton = mutableStateOf(false)
     private val skipAllModalVisible = mutableStateOf(false)
     private val deleteModal1Visible = mutableStateOf(false)
+    private val budgetsDeletedToo = mutableStateOf<ImmutableList<String>>(persistentListOf())
     private val choosePeriodModal = mutableStateOf<ChoosePeriodModalData?>(null)
     private val investment = mutableStateOf<InvestmentData?>(null)
     private val valuesExpanded = mutableStateOf(true)
@@ -193,6 +194,7 @@ class TransactionsViewModel @Inject constructor(
             enableDeletionButton = enableDeletionButton.value,
             skipAllModalVisible = skipAllModalVisible.value,
             deleteModal1Visible = deleteModal1Visible.value,
+            budgetsDeletedToo = budgetsDeletedToo.value,
             choosePeriodModal = choosePeriodModal.value,
             showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
@@ -415,8 +417,16 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
-    private fun setDeleteModal1Visible(delete: Boolean) {
-        deleteModal1Visible.value = delete
+    private fun setDeleteModal1Visible(visible: Boolean) {
+        viewModelScope.launch {
+            if (visible) {
+                budgetsDeletedToo.value = accountCategoryDeletion
+                    .budgetsDeletedWith(account = account.value?.id, category = category.value?.id)
+                    .map { it.name.value }
+                    .toImmutableList()
+            }
+            deleteModal1Visible.value = visible
+        }
     }
 
     private fun setChoosePeriodModalData(data: ChoosePeriodModalData?) {

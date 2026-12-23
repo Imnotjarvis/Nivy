@@ -2,19 +2,23 @@ package com.nivy.transactions
 
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Budget
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.primitive.NotBlankTrimmedString
+import com.nivy.data.model.without
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
+import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.wallet.utils.ioThread
 import java.util.UUID
@@ -29,20 +33,28 @@ class AccountCategoryDeletion @Inject constructor(
     private val creditCardRepository: CreditCardRepository,
     private val accountValueRepository: AccountValueRepository,
     private val quickAddRepository: QuickAddRepository,
+    private val budgetRepository: BudgetRepository,
+    private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val transaction: DatabaseTransaction,
     private val nav: Navigation,
 ) {
+    /** The budgets that count nothing but this account, or this category: they're deleted with it. */
+    suspend fun budgetsDeletedWith(account: AccountId? = null, category: CategoryId? = null): List<Budget> =
+        budgetRepository.findAll().filter { it.without(account, category) == null }
+
     suspend fun deleteAccount(accountId: UUID) {
         ioThread {
             // One database transaction: a deletion cut short leaves the account as it was, its
             // transfers with other accounts included.
             transaction.run {
                 keepTransfersWithOtherAccounts(AccountId(accountId))
+                baseCurrencyAmountsUseCase.convertLoansIn(AccountId(accountId))
                 transactionRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 plannedPaymentRuleRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 creditCardRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 accountValueRepository.deleteAllByAccountId(accountId = AccountId(accountId))
                 quickAddRepository.deleteAllByAccountId(accountId = AccountId(accountId))
+                takeOutOfBudgets(account = AccountId(accountId))
                 accountRepository.deleteById(AccountId(accountId))
             }
 
@@ -76,9 +88,22 @@ class AccountCategoryDeletion @Inject constructor(
 
     suspend fun deleteCategory(categoryId: UUID) {
         ioThread {
-            categoryRepository.deleteById(CategoryId(categoryId))
+            transaction.run {
+                takeOutOfBudgets(category = CategoryId(categoryId))
+                categoryRepository.deleteById(CategoryId(categoryId))
+            }
 
             nav.back()
+        }
+    }
+
+    private suspend fun takeOutOfBudgets(account: AccountId? = null, category: CategoryId? = null) {
+        budgetRepository.findAll().forEach { budget ->
+            when (val left = budget.without(account, category)) {
+                null -> budgetRepository.deleteById(budget.id)
+                budget -> Unit
+                else -> budgetRepository.save(left)
+            }
         }
     }
 }

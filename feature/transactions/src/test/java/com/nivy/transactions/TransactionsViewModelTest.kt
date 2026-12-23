@@ -53,6 +53,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -485,6 +486,25 @@ class TransactionsViewModelTest {
         }
         viewModel.runTest(events = listOf(TransactionsEvent.UpdateAccountDeletionState("Bank"))) {
             enableDeletionButton shouldBe true
+        }
+    }
+
+    @Test
+    fun `the question before deleting names the budgets that go too`() {
+        // given
+        val pets = mockk<Budget> { every { name } returns NotBlankTrimmedString.unsafe("Pets") }
+        coEvery { accountCategoryDeletion.budgetsDeletedWith(account = bank.id, category = null) } returns listOf(pets)
+        viewModel.start(bankPage)
+
+        // when, then
+        viewModel.runTest(events = listOf(TransactionsEvent.OnDeleteModal1Visible(true))) {
+            deleteModal1Visible shouldBe true
+            budgetsDeletedToo shouldBe listOf("Pets")
+        }
+        // Closing, it still names them.
+        viewModel.runTest(events = listOf(TransactionsEvent.OnDeleteModal1Visible(false))) {
+            deleteModal1Visible shouldBe false
+            budgetsDeletedToo shouldBe listOf("Pets")
         }
     }
 

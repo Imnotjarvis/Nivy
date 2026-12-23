@@ -4,7 +4,6 @@ import com.nivy.data.db.dao.read.TransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Category
 import com.nivy.data.repository.CategoryRepository
-import com.nivy.wallet.utils.capitalizeWords
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -20,86 +19,47 @@ class SmartTitleSuggestionsLogic @Inject constructor(
 ) {
 
     /**
-     * Suggests titles based on:
-     * - title match
-     * - most used titles for categories
-     * - if suggestions.size < SUGGESTIONS_LIMIT most used titles for accounts
+     * Suggests titles used before, each once, whatever its capitals, and written as it is most. The
+     * most used first of those that start like the [title], then of the category's, and last of the
+     * account's, when there are fewer than [SUGGESTIONS_LIMIT] until there.
      */
     suspend fun suggest(
         title: String?,
         categoryId: UUID?,
         accountId: UUID?
     ): List<TitleSuggestion> {
-        // Each title with the category it's in most, most used first.
-        val suggestions = linkedMapOf<String, UUID?>()
+        // Each title's transactions, by the title in small letters.
+        val suggested = linkedMapOf<String, List<TransactionEntity>>()
+        fun add(transactions: List<TransactionEntity>) = transactions
+            .filterNot { it.title.isNullOrBlank() }
+            .groupBy { it.title.orEmpty().trim().lowercase() }
+            .entries.sortedByDescending { it.value.size }
+            .forEach { (title, used) -> suggested.putIfAbsent(title, used) }
 
-        if (!title.isNullOrEmpty()) {
-            // suggest by title
-            val suggestionsByTitle = transactionDao.findAllByTitleMatchingPattern("$title%")
-                .titlesByUse()
-
-            suggestions.putAll(suggestionsByTitle)
-        }
-
-        if (categoryId != null) {
-            // suggest by category
-            // all titles used for the specific category
-            // ordered by N times used
-
-            val suggestionsByCategory = transactionDao
-                .findAllByCategory(
-                    categoryId = categoryId
-                )
-                // exclude already suggested suggestions so they're ordered by priority at the end
-                .titlesByUse(excludeSuggestions = suggestions.keys)
-
-            suggestions.putAll(suggestionsByCategory)
-        }
-
-        if (suggestions.size < SUGGESTIONS_LIMIT && accountId != null) {
-            // last resort, suggest by account
-            // all titles used for the specific account
-            // ordered by N times used
-
-            val suggestionsByAccount = transactionDao
-                .findAllByAccount(
-                    accountId = accountId
-                )
-                // exclude already suggested suggestions so they're ordered by priority at the end
-                .titlesByUse(excludeSuggestions = suggestions.keys)
-
-            suggestions.putAll(suggestionsByAccount)
-        }
+        if (!title.isNullOrEmpty()) add(transactionDao.findAllByTitleMatchingPattern("$title%"))
+        if (categoryId != null) add(transactionDao.findAllByCategory(categoryId))
+        if (suggested.size < SUGGESTIONS_LIMIT && accountId != null) add(transactionDao.findAllByAccount(accountId))
 
         // A category deleted since brings none.
         val categories = categoryRepository.findAll().associateBy { it.id.value }
-        return suggestions
-            .filterKeys { it != title }
-            .map { (suggestion, category) -> TitleSuggestion(suggestion, category?.let(categories::get)) }
+        return suggested.values
+            .map { used ->
+                TitleSuggestion(
+                    title = used.most { it.title?.trim() }.orEmpty(),
+                    category = used.most { it.categoryId }?.let(categories::get),
+                )
+            }
+            .filter { it.title != title }
     }
 }
 
-/**
- * The titles of these transactions, most used first, counted here rather than one query each, each
- * with the category it's in most.
- */
-private fun List<TransactionEntity>.titlesByUse(
-    excludeSuggestions: Set<String> = emptySet()
-): Map<String, UUID?> = mapNotNull { transaction ->
-    transaction.title?.takeIf(String::isNotBlank)?.let { it.trim().capitalizeWords() to transaction }
-}
-    .filterNot { (title, _) -> title in excludeSuggestions }
-    .groupBy({ it.first }, { it.second })
-    .entries.sortedByDescending { it.value.size }
-    .associate { (title, transactions) -> title to transactions.mostUsedCategory() }
-
-// The category these are in most; of those they're in as often, the one they were in last.
-private fun List<TransactionEntity>.mostUsedCategory(): UUID? =
-    mapNotNull { transaction -> transaction.categoryId?.let { it to transaction.dateTime } }
+// The [value] these have most; of those they have as often, the one they had last.
+private fun <T : Any> List<TransactionEntity>.most(value: (TransactionEntity) -> T?): T? =
+    mapNotNull { transaction -> value(transaction)?.let { it to transaction.dateTime } }
         .groupBy({ it.first }, { it.second })
         .entries
         .maxWithOrNull(
-            compareBy<Map.Entry<UUID, List<Instant?>>> { it.value.size }
+            compareBy<Map.Entry<T, List<Instant?>>> { it.value.size }
                 .thenBy { it.value.filterNotNull().maxOrNull() }
         )
         ?.key

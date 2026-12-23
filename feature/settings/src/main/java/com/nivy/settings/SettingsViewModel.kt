@@ -18,10 +18,8 @@ import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
-import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
@@ -29,7 +27,7 @@ import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
-import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
@@ -62,8 +60,7 @@ class SettingsViewModel @Inject constructor(
     private val backupDataUseCase: BackupDataUseCase,
     private val startDayOfMonthUseCase: StartDayOfMonthUseCase,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
-    private val budgetRepository: BudgetRepository,
-    private val exchangeUseCase: ExchangeUseCase,
+    private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val exportCsvUseCase: ExportCsvUseCase,
     private val timeProvider: TimeProvider,
     private val toaster: Toaster,
@@ -250,41 +247,24 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun setCurrency(newCurrency: String) {
+        val currency = AssetCode.unsafe(newCurrency)
         val previous = currencyCode.value
         currencyCode.value = newCurrency
 
         viewModelScope.launch {
             val switched = ioThread {
                 val saved = userWrites.save(R.string.msg_change_not_saved) {
-                    // Before the switch: the stored rates are relative to the old base currency.
-                    AssetCode.from(newCurrency).onRight { convertBudgets(to = it) }
-                    appPreferences.setBaseCurrency(newCurrency)
+                    baseCurrencyAmountsUseCase.changeBaseCurrency(to = currency)
                 }
                 if (saved) {
-                    AssetCode.from(newCurrency).onRight {
-                        syncExchangeRatesUseCase.sync(it)
-                            .onLeft { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
-                    }
+                    syncExchangeRatesUseCase.sync(currency)
+                        .onLeft { toaster.show(R.string.msg_exchange_rates_not_downloaded) }
                 }
                 saved
             }
             // The base currency stays as it was, and the screen shows it again.
             if (!switched) currencyCode.value = previous
         }
-    }
-
-    /**
-     * Budgets have no currency of their own: they are in the base currency, so their amounts
-     * follow it. A budget without a rate for the new currency keeps its amount.
-     */
-    private suspend fun convertBudgets(to: AssetCode) {
-        val from = currencyRepository.getBaseCurrency()
-        if (from == to) return
-        val converted = budgetRepository.findAll().mapNotNull { budget ->
-            exchangeUseCase.convert(PositiveValue(budget.amount, from), to = to).getOrNull()
-                ?.let { budget.copy(amount = it.amount) }
-        }
-        budgetRepository.saveMany(converted)
     }
 
     private fun exportToCSV(rootScreen: RootScreen) {

@@ -45,7 +45,6 @@ import com.nivy.domain.di.FeaturesEntryPoint
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.utils.amountToDoubleOrNull
 import com.nivy.wallet.utils.formatInputAmount
-import com.nivy.wallet.utils.formatInt
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.wallet.utils.localDecimalSeparator
 import com.nivy.ui.R
@@ -56,7 +55,6 @@ import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
-import kotlin.math.truncate
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineMedium
@@ -291,34 +289,18 @@ private fun AmountInput(
                 firstInput = false
             } else {
                 if (amount.isNotEmpty()) {
-                    val formattedNumber = formatNumber(amount.dropLast(1))
-                    setAmount(formattedNumber ?: "")
+                    // Removing a digit never adds decimals, so any count is fine.
+                    val shorter = formatInputAmount(
+                        currency = currency,
+                        amount = amount.dropLast(1),
+                        newSymbol = "",
+                        decimalCountMax = Int.MAX_VALUE,
+                    )
+                    setAmount(shorter ?: "")
                 }
             }
         }
     )
-}
-
-// After a backspace: removing a digit never adds decimals, so any count is fine.
-private fun formatNumber(number: String): String? {
-    val decimalPartString = number
-        .split(localDecimalSeparator())
-        .getOrNull(1)
-
-    val amountDouble = number.amountToDoubleOrNull()
-
-    if (amountDouble != null) {
-        val intPart = truncate(amountDouble).toLong()
-        val decimalFormatted = if (decimalPartString != null) {
-            "${localDecimalSeparator()}$decimalPartString"
-        } else {
-            ""
-        }
-
-        return formatInt(intPart) + decimalFormatted
-    }
-
-    return null
 }
 
 /**

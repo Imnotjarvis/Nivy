@@ -37,14 +37,15 @@ class PlannedPaymentsGenerator @Inject constructor(
      *
      * On the dates of [previous], the rule as it was, an occurrence gone from before the latest
      * one was skipped. On new dates, or for a new rule, those up to the last paid one count as
-     * handled, until the first unpaid one. An unpaid occurrence left out of the statistics stays left
-     * out: the new one due at the same time, and a one-time rule's, whatever its new date.
+     * handled, until the first unpaid one. An unpaid occurrence due at the same time as before is the
+     * same one, with its id: an automatic payment taken back isn't added again. Left out of the
+     * statistics, it stays left out, and so does a one-time rule's, whatever its new date.
      */
     suspend fun generate(rule: PlannedPaymentRule, previous: PlannedPaymentRule?) {
         val existing = transactionRepository.findAllByRecurringRuleId(recurringRuleId = rule.id.value)
         val values = values(rule)
         val unpaid = values?.let { unpaidOccurrences(rule, previous, existing, it) }.orEmpty()
-            .keepingLeftOut(existing.filter { !it.settled && it.metadata.leftOut }, oneTime = rule.interval == null)
+            .asBefore(existing.filterNot { it.settled }, oneTime = rule.interval == null)
         // One database transaction: cut short, the rule keeps the payments it had.
         databaseTransaction.run {
             transactionRepository.deletedByRecurringRuleIdAndNoDateTime(recurringRuleId = rule.id.value)
@@ -82,17 +83,14 @@ class PlannedPaymentsGenerator @Inject constructor(
         }
     }
 
-    // The [planned] occurrences, those due when one of [leftOut] was, or any of a [oneTime] rule's
-    // with one, left out of the statistics.
-    private fun List<Transaction>.keepingLeftOut(leftOut: List<Transaction>, oneTime: Boolean): List<Transaction> {
-        if (leftOut.isEmpty()) return this
-        val dates = leftOut.mapTo(HashSet()) { it.time }
+    // The planned occurrences, with what [before], the unpaid ones they replace, had: the id of the one
+    // due at the same time, and whether that one, or the only one of a [oneTime] rule, was left out.
+    private fun List<Transaction>.asBefore(before: List<Transaction>, oneTime: Boolean): List<Transaction> {
+        val byTime = before.associateBy { it.time }
         return map { planned ->
-            if (oneTime || planned.time in dates) {
-                planned.copy(metadata = planned.metadata.copy(leftOut = true))
-            } else {
-                planned
-            }
+            val same = byTime[planned.time]
+            val leftOut = (same ?: before.firstOrNull().takeIf { oneTime })?.metadata?.leftOut == true
+            planned.copy(id = same?.id ?: planned.id, metadata = planned.metadata.copy(leftOut = leftOut))
         }
     }
 

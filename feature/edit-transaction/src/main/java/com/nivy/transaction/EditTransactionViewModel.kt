@@ -458,7 +458,9 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun duplicate() {
-        viewModelScope.launch {
+        // A double tap would add two copies and go back twice.
+        if (closingSave?.isActive == true) return
+        closingSave = viewModelScope.launch {
             val saved = transactionSaving.trySaving {
                 val id = UUID.randomUUID()
                 transactionSaving.saveCopy(loadedTransaction(), id) { tags.linkTo(id) }

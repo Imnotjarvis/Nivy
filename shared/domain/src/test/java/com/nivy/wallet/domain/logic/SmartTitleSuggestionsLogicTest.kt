@@ -32,17 +32,7 @@ class SmartTitleSuggestionsLogicTest {
     @Test
     fun `a category's titles come most used first`() = runTest {
         // given
-        listOf("groceries", "Gas", "Groceries ", "Gym", "gym", "Groceries").forEach { title ->
-            dao.save(
-                TransactionEntity(
-                    accountId = UUID.randomUUID(),
-                    type = TransactionType.EXPENSE,
-                    amount = 1.0,
-                    title = title,
-                    categoryId = food,
-                )
-            )
-        }
+        save("groceries", "Gas", "Groceries ", "Gym", "gym", "Groceries", category = food)
 
         // when
         val suggestions = logic.suggest(title = null, categoryId = food, accountId = null)
@@ -54,22 +44,26 @@ class SmartTitleSuggestionsLogicTest {
     @Test
     fun `titles that start with what's typed are suggested, in any case`() = runTest {
         // given
-        listOf("Lunch", "lunch at work", "Brunch", "Lunch").forEach { title ->
-            dao.save(
-                TransactionEntity(
-                    accountId = UUID.randomUUID(),
-                    type = TransactionType.EXPENSE,
-                    amount = 1.0,
-                    title = title,
-                )
-            )
-        }
+        save("Lunch", "lunch at work", "Brunch", "Lunch")
 
         // when
         val suggestions = logic.suggest(title = "lun", categoryId = null, accountId = null)
 
         // then
-        suggestions.map { it.title } shouldBe listOf("Lunch", "Lunch At Work")
+        suggestions.map { it.title } shouldBe listOf("Lunch", "lunch at work")
+    }
+
+    @Test
+    fun `a title is suggested once, as it's written most`() = runTest {
+        // given
+        save("cena con amici", "Cena con amici", "Cena Con Amici", "Cena con amici ")
+        save("Cena con amici", "CENA con amici", category = food)
+
+        // when
+        val suggestions = logic.suggest(title = "cen", categoryId = food, accountId = null)
+
+        // then
+        suggestions.map { it.title } shouldBe listOf("Cena con amici")
     }
 
     @Test
@@ -107,6 +101,18 @@ class SmartTitleSuggestionsLogicTest {
                 TitleSuggestion("Bar Roma", null),
             )
         }
+
+    private suspend fun save(vararg titles: String, category: UUID? = null) = titles.forEach { title ->
+        dao.save(
+            TransactionEntity(
+                accountId = UUID.randomUUID(),
+                type = TransactionType.EXPENSE,
+                amount = 1.0,
+                title = title,
+                categoryId = category,
+            )
+        )
+    }
 
     private fun category(name: String) = Category(
         name = NotBlankTrimmedString.unsafe(name),

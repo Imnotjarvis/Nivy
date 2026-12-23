@@ -13,6 +13,7 @@ import com.nivy.navigation.OnboardingScreen
 import com.nivy.onboarding.OnboardingState
 import com.nivy.onboarding.StarterData
 import com.nivy.wallet.domain.data.NivyCurrency
+import io.kotest.assertions.fail
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -141,7 +142,7 @@ class OnboardingRouterTest {
         state.value = OnboardingState.CHOOSE_PATH
         router.importFinished(success = true)
 
-        router.setBaseCurrencyNext(Eur) { persistentListOf() }
+        router.setBaseCurrencyNext(Eur) { fail("The page that adds accounts came by, and it has its own") }
 
         coVerifyOrder {
             appPreferences.setOnboardingCompleted(true)
