@@ -1,6 +1,10 @@
 package com.nivy.categories
 
 import android.database.sqlite.SQLiteFullException
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
@@ -12,7 +16,9 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.data.SortOrder
@@ -90,6 +96,23 @@ class CategoriesViewModelTest {
             categories.names() shouldBe listOf("Transport", "Salary")
             allCategories.names() shouldBe listOf("Transport", "Food", "Salary")
         }
+    }
+
+    @Test
+    fun `the search typed stays as Undo loads the list again`() {
+        var undone by mutableIntStateOf(0)
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides undone) { viewModel.uiState() } },
+            // when
+            actions = {
+                viewModel.onEvent(CategoriesScreenEvent.OnSearchQueryUpdate("a"))
+                undone++
+            },
+        ) {
+            // then
+            categories.names() shouldBe listOf("Transport", "Salary")
+        }
+        coVerify(exactly = 2) { categoryRepository.findAll() }
     }
 
     @Test

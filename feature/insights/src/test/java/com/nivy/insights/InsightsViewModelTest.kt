@@ -116,6 +116,23 @@ class InsightsViewModelTest {
     }
 
     @Test
+    fun `after an Undo what's sent is put together again, and the answer shown stays`() {
+        kept.value = InsightsSample.Answer
+        val undone = InsightsSample.Payload.copy(currency = "USD")
+        test(
+            // when
+            then = {
+                coEvery { payloadUseCase.payload(any(), any(), any(), any()) } returns undone
+                viewModel.readAgain()
+            },
+        ) {
+            // then
+            payload shouldBe undone
+            shows shouldBe InsightsShows.Answer(InsightsSample.Answer)
+        }
+    }
+
+    @Test
     fun `the question is kept to 500 characters`() = test(InsightsEvent.ChangeQuestion("a".repeat(600))) {
         question shouldBe "a".repeat(500)
     }

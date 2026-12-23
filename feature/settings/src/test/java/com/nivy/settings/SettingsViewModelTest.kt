@@ -13,6 +13,10 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.Theme
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.backup.BackupDataUseCase
+import com.nivy.data.backup.BackupSettings
+import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.file.FileSystem
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.primitive.AssetCode
@@ -22,6 +26,7 @@ import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
@@ -54,6 +59,8 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -119,6 +126,16 @@ class SettingsViewModelTest {
         coEvery { saveKey(any()) } returns true
     }
 
+    // The weekly backup, while it's on, and when the last backup was saved.
+    private val weeklyBackup = MutableStateFlow<WeeklyBackup?>(null)
+    private val lastBackupAt = MutableStateFlow<Instant?>(null)
+    private val backupSettings = mockk<BackupSettings>(relaxUnitFun = true) {
+        every { weekly } returns weeklyBackup
+        every { lastBackupAt } returns this@SettingsViewModelTest.lastBackupAt
+    }
+    private val backupDataUseCase = mockk<BackupDataUseCase>(relaxUnitFun = true)
+    private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
+
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
     private lateinit var viewModel: SettingsViewModel
@@ -132,12 +149,14 @@ class SettingsViewModelTest {
             deleteAllDataUseCase = deleteAllDataUseCase,
             nav = nav,
             appPreferences = appPreferences,
-            backupDataUseCase = mockk(relaxed = true),
+            backupDataUseCase = backupDataUseCase,
+            weeklyBackupUseCase = weeklyBackupUseCase,
+            backupSettings = backupSettings,
             startDayOfMonthUseCase = mockk(relaxed = true),
             syncExchangeRatesUseCase = syncExchangeRates,
             baseCurrencyAmountsUseCase = baseCurrencyAmounts,
             exportCsvUseCase = exportCsvUseCase,
-            timeProvider = mockk(relaxed = true),
+            timeProvider = FixedTimeProvider(LocalDateTime.of(2026, 12, 20, 12, 0)),
             toaster = toaster,
             dateFormatState = mockk(relaxed = true),
             userWrites = UserWrites(toaster, saveHaptics),
@@ -371,15 +390,116 @@ class SettingsViewModelTest {
     @Test
     fun `a CSV export that can't write its file says so, and shares nothing`() {
         val file = mockk<Uri>()
-        val rootScreen = mockk<RootScreen>(relaxed = true) {
-            every { createNewFile(any(), any()) } answers { secondArg<(Uri) -> Unit>().invoke(file) }
-        }
+        val rootScreen = pickingFile(file)
         coEvery { exportCsvUseCase.exportToFile(file, any()) } returns FileSystem.Failure.IO(IOException()).left()
 
         viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
         verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
+    }
+
+    @Test
+    fun `a backup made by hand is the last one, and can be shared`() {
+        // given
+        val file = mockk<Uri>()
+        val rootScreen = pickingFile(file)
+
+        // when
+        viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
+
+        // then
+        verify(timeout = Timeout) { rootScreen.shareFile(file, "application/zip") }
+        coVerifyOrder {
+            backupDataUseCase.exportToFile(file)
+            backupSettings.savedByHand(at = Now)
+        }
+    }
+
+    @Test
+    fun `a backup that can't write its file isn't the last one, and says so`() {
+        // given
+        val rootScreen = pickingFile(mockk<Uri>())
+        coEvery { backupDataUseCase.exportToFile(any()) } throws IOException()
+
+        // when
+        viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
+
+        // then
+        coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
+        coVerify(exactly = 0) { backupSettings.savedByHand(any()) }
+        verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
+    }
+
+    @Test
+    fun `the weekly backup is turned on to the folder picked`() {
+        // given
+        val folder = mockk<Uri>()
+        coEvery { weeklyBackupUseCase.turnOn(folder) } returns true
+
+        // when
+        viewModel.onEvent(SettingsEvent.SetWeeklyBackup(on = true, rootScreen = pickingFolder(folder)))
+
+        // then
+        coVerify(exactly = 1) { weeklyBackupUseCase.turnOn(folder) }
+        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+    }
+
+    @Test
+    fun `without a folder picked, the weekly backup stays off`() {
+        // when: the folder's page is closed
+        viewModel.onEvent(SettingsEvent.SetWeeklyBackup(on = true, rootScreen = mockk(relaxed = true)))
+
+        // then
+        coVerify(exactly = 0) { weeklyBackupUseCase.turnOn(any()) }
+    }
+
+    @Test
+    fun `a folder that doesn't take the backup says so`() {
+        // given
+        coEvery { weeklyBackupUseCase.turnOn(any()) } returns false
+
+        // when
+        viewModel.onEvent(SettingsEvent.SetWeeklyBackup(on = true, rootScreen = pickingFolder(mockk())))
+
+        // then
+        coVerify { toaster.show(R.string.msg_weekly_backup_not_saved, any()) }
+    }
+
+    @Test
+    fun `turning the weekly backup off asks for no folder`() {
+        // given
+        val rootScreen = mockk<RootScreen>(relaxed = true)
+
+        // when
+        viewModel.onEvent(SettingsEvent.SetWeeklyBackup(on = false, rootScreen = rootScreen))
+
+        // then
+        coVerify { weeklyBackupUseCase.turnOff() }
+        verify(exactly = 0) { rootScreen.openFolder(any()) }
+    }
+
+    @Test
+    fun `Settings shows the weekly backup's folder and when the last backup was saved`() {
+        // given
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        val weekly = WeeklyBackup("content://folder", folderName = "Backups", savedAt = Now, files = emptyList())
+        weeklyBackup.value = weekly
+        lastBackupAt.value = Now
+
+        // then
+        viewModel.runTest {
+            this.weeklyBackup shouldBe weekly
+            this.lastBackupAt shouldBe Now
+        }
+    }
+
+    private fun pickingFile(file: Uri) = mockk<RootScreen>(relaxed = true) {
+        every { createNewFile(any(), any()) } answers { secondArg<(Uri) -> Unit>().invoke(file) }
+    }
+
+    private fun pickingFolder(folder: Uri) = mockk<RootScreen>(relaxed = true) {
+        every { openFolder(any()) } answers { firstArg<(Uri) -> Unit>().invoke(folder) }
     }
 
     @Test
@@ -464,6 +584,8 @@ class SettingsViewModelTest {
     private companion object {
         val Eur = AssetCode.unsafe("EUR")
         val Usd = AssetCode.unsafe("USD")
+
+        val Now: Instant = Instant.parse("2026-12-20T12:00:00Z")
 
         // The currency change runs on the IO dispatcher.
         const val Timeout = 5_000L

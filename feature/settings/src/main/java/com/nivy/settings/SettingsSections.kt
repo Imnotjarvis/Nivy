@@ -4,9 +4,14 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.design.system.colors.ColorMode
@@ -15,13 +20,16 @@ import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.navigation.ExchangeRatesScreen
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import java.time.Instant
 
 // Settings' sections, top to bottom, each a title and a panel of rows.
 
@@ -234,42 +242,75 @@ internal fun NotificationsSection(state: SettingsState, onEvent: (SettingsEvent)
 }
 
 /**
- * What leaves the app and what comes in: a CSV of the transactions, a backup, an import, and
- * deleting it all, after two confirmations.
+ * The backups, by themselves every week and by hand, then what else comes in and goes out: an import,
+ * and a CSV of the transactions. Deleting it all, after two confirmations, is a panel of its own, away
+ * from what's tapped more often.
  */
 @Composable
-internal fun YourDataSection(onEvent: (SettingsEvent) -> Unit, onDeleteAllData: () -> Unit) {
+internal fun YourDataSection(
+    state: SettingsState,
+    onEvent: (SettingsEvent) -> Unit,
+    onDeleteAllData: () -> Unit,
+) {
     val nav = navigation()
     val rootScreen = rootScreen()
+    val weekly = state.weeklyBackup
     Column {
         SettingsSectionTitle(stringResource(R.string.your_data))
-        SettingRow(
-            icon = R.drawable.ic_printer,
-            name = stringResource(R.string.export_to_csv),
-            description = stringResource(R.string.export_to_csv_description),
+        SettingSwitchRow(
+            icon = R.drawable.ic_shield,
+            name = stringResource(R.string.weekly_backup),
+            description = when {
+                weekly == null -> stringResource(R.string.weekly_backup_off, WeeklyBackupUseCase.Kept)
+                weekly.failed -> stringResource(R.string.weekly_backup_failed, weekly.folderName)
+                else -> stringResource(R.string.weekly_backup_on, weekly.folderName, WeeklyBackupUseCase.Kept)
+            },
+            failed = weekly?.failed == true,
+            on = weekly != null,
             piece = First,
-            onClick = { onEvent(SettingsEvent.ExportToCsv(rootScreen)) },
+            onChange = { onEvent(SettingsEvent.SetWeeklyBackup(it, rootScreen)) },
         )
         SettingRow(
-            icon = R.drawable.ic_shield,
-            name = stringResource(R.string.backup_data),
+            icon = R.drawable.ic_save,
+            name = stringResource(R.string.back_up_now),
+            description = backUpNow(state.lastBackupAt),
             piece = PanelPiece.Middle,
             onClick = { onEvent(SettingsEvent.BackupData(rootScreen)) },
         )
         SettingRow(
-            icon = R.drawable.ic_export_csv,
+            icon = R.drawable.ic_import,
             name = stringResource(R.string.import_data),
             piece = PanelPiece.Middle,
         ) {
             nav.navigateTo(ImportScreen(launchedFromOnboarding = false))
         }
         SettingRow(
+            icon = R.drawable.ic_export_csv,
+            name = stringResource(R.string.export_to_csv),
+            description = stringResource(R.string.export_to_csv_description),
+            piece = Last,
+            onClick = { onEvent(SettingsEvent.ExportToCsv(rootScreen)) },
+        )
+        Spacer(Modifier.height(16.dp))
+        SettingRow(
             icon = R.drawable.ic_delete,
             name = stringResource(R.string.delete_all_data),
-            piece = Last,
+            piece = PanelPiece.Alone,
             onClick = onDeleteAllData,
         )
     }
+}
+
+// When the last backup was saved, by its day: whether it's a while ago is what matters. With none known
+// of, what a backup is, not that there's none: one could be made before Nivy kept its date.
+@Composable
+@ReadOnlyComposable
+private fun backUpNow(lastBackupAt: Instant?): String {
+    if (lastBackupAt == null) return stringResource(R.string.back_up_now_description)
+    val day = with(LocalTimeFormatter.current) {
+        lastBackupAt.formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false))
+    }
+    return stringResource(R.string.last_backup_on, day)
 }
 
 // A feature's row: its switch, and what it does under its name.

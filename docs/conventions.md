@@ -67,6 +67,10 @@ One that looks smaller than those around it gives way to another drawing, as
 - **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
   set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
   them when that currency changes, and a loan's when its account is deleted; a new one goes there.
+- **The day a planned payment counts on:** its due day, however late it's paid, by a tap or by
+  itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
+  With a credit card, it's the day the card charges that purchase
+  (`DueTransactionsUseCase.settle`).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
@@ -318,6 +322,19 @@ One that looks smaller than those around it gives way to another drawing, as
   (`LocalHapticFeedback`), which its setting turns off, never its vibrator. A save's comes from
   `UserWrites.save`, or from `SaveHaptics` where it isn't one write, and the app's activity plays
   it (`SaveClicks`), as the page that saved may be gone by then.
+- **Undo:** a tap that takes something off a page, or adds it, without asking first says what it did
+  in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
+  and the automatic payments added as the app opens. The use case that does it offers it
+  (`UndoOffers`), with what puts everything back as it was, and the app's root shows it
+  (`UndoViewModel`, `UndoMessage`), one at a time, the latest. It says what, how much and, for a
+  payment that doesn't count today, the day it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5
+  seconds, 8 for what the app added by itself, and goes with the person from page to page, but not
+  into an editor. It sits above the bottom bar, in the same place on a page without one, and above
+  the keyboard. A page that loads as it opens takes `LocalOutsideChanges` as its key, so Undo loads
+  it again, or loads in `PageLoadEffect`, which says whether it's opening, where a month, a row or a
+  search would otherwise be lost. A second tap, before the page shows the first one's change, does
+  nothing: what the use case takes away is read again first. What takes away several at once, as
+  Skip all, asks first too.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a
@@ -438,11 +455,19 @@ One that looks smaller than those around it gives way to another drawing, as
   income under the expenses. A date is 24 dp under the panel before it, and its panel 12 dp under
   it. Compact rows make panels the same way.
 - **Planned payments:** the plans' list is made as Upcoming is: One-time payments, then Recurring
-  payments, a panel each, its folding header the first piece. A plan's row is laid out as a
-  transaction's: its title and signed amount, then, in its editor's words, a line for when it
-  falls, in orange ("Every month from Dec 1", "Planned for Dec 12"), and, for one that ends, a grey
-  one ("Ends Nov 30, 2027"); then its chips. A plan whose account is gone says "Deleted account" on
-  its chip, and its row opens nothing.
+  payments, a panel each, its folding header the first piece, the plan due soonest first; those due
+  on the same day go by amount, the largest first. Under a section's title is what its plans come
+  to, out and in, in the text's color ("486.20 EUR out, 312.00 EUR in"); a recurring plan's amount
+  counts spread over a month, and the line says so ("750.00 EUR out, 2,100.00 EUR in each month"). A
+  plan's row is laid out as a transaction's: its title and signed amount, then a line for when it's
+  due next, in orange, and how often, in grey ("Next on Dec 1, every month"), or "Planned for Dec
+  12" for a one-time one; then its chips. Next is the first payment still to pay from today on, or,
+  with none planned ahead, the next one by the plan's schedule; never the day the plan started. A
+  payment whose day has passed, neither paid nor skipped, puts its plan first, with a line over the
+  next one in red ("Overdue since Nov 3"). A plan that isn't monthly has what it comes to a month at
+  the line's end, in grey ("40.52 EUR a month"), so the rows add up to the section's line; one that
+  ends has a grey line under it ("Ends Nov 30, 2027"). A plan whose account is gone says "Deleted
+  account" on its chip, and its row opens nothing.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans
@@ -489,8 +514,10 @@ One that looks smaller than those around it gives way to another drawing, as
   few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
   never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
   switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
-  point, as Privacy's "Hide amounts". Deleting everything is Your data's last row, in the text's
-  color, behind two confirmations: no red, and no Danger zone.
+  point, as Privacy's "Hide amounts". When what a switch turns on has failed, its grey line says so
+  instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
+  folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
+  often, in the text's color, behind two confirmations: no red, and no Danger zone.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which
   say which way the money went. A compact row leaves out its account line on that account's page.

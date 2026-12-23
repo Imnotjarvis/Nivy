@@ -18,6 +18,7 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -87,6 +88,32 @@ class PlannedPaymentAmountsUseCaseTest {
         total shouldBe 7.0
     }
 
+    @Test
+    fun `an amount is spread over a month, and a month's or a one-time one is whole`() {
+        // given
+        fun perMonth(n: Int, every: IntervalType) = rule(120.0, dollars.id, every, n).monthlyAmount()
+
+        // then
+        perMonth(1, IntervalType.MONTH) shouldBe 120.0
+        perMonth(3, IntervalType.MONTH) shouldBe 40.0
+        perMonth(1, IntervalType.YEAR) shouldBe 10.0
+        perMonth(2, IntervalType.YEAR) shouldBe 5.0
+        // A month is 30.44 days on average.
+        perMonth(2, IntervalType.WEEK) shouldBe (260.89 plusOrMinus 0.01)
+        perMonth(10, IntervalType.DAY) shouldBe (365.24 plusOrMinus 0.01)
+        rule(120.0, dollars.id).monthlyAmount() shouldBe 120.0
+    }
+
+    @Test
+    fun `the monthly total adds up what each rule comes to a month`() = runTest {
+        // when
+        val rules = listOf(rule(120.0, dollars.id, IntervalType.YEAR), rule(30.0, dollars.id, IntervalType.MONTH))
+        val total = useCase.monthlyTotal(rules, Usd)
+
+        // then
+        total shouldBe 40.0
+    }
+
     private fun value(amount: Double, asset: AssetCode) =
         PositiveValue(PositiveDouble.unsafe(amount), asset)
 
@@ -102,7 +129,12 @@ class PlannedPaymentAmountsUseCaseTest {
         orderNum = 0.0,
     )
 
-    private fun rule(amount: Double, account: AccountId, every: IntervalType? = null) = PlannedPaymentRule(
+    private fun rule(
+        amount: Double,
+        account: AccountId,
+        every: IntervalType? = null,
+        n: Int = 1,
+    ) = PlannedPaymentRule(
         id = PlannedPaymentRuleId(UUID.randomUUID()),
         type = TransactionType.EXPENSE,
         account = account,
@@ -112,7 +144,7 @@ class PlannedPaymentAmountsUseCaseTest {
         title = null,
         description = null,
         startDate = Start,
-        interval = every?.let { PlannedPaymentInterval(n = PositiveInt.unsafe(1), type = it) },
+        interval = every?.let { PlannedPaymentInterval(n = PositiveInt.unsafe(n), type = it) },
         endDate = null,
         creditCard = null,
     )

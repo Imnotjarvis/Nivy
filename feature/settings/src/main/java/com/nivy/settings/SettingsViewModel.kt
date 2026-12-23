@@ -17,6 +17,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.backup.BackupDataUseCase
+import com.nivy.data.backup.BackupSettings
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -25,6 +26,7 @@ import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
@@ -59,6 +61,8 @@ class SettingsViewModel @Inject constructor(
     private val nav: Navigation,
     private val appPreferences: AppPreferences,
     private val backupDataUseCase: BackupDataUseCase,
+    private val weeklyBackupUseCase: WeeklyBackupUseCase,
+    private val backupSettings: BackupSettings,
     private val startDayOfMonthUseCase: StartDayOfMonthUseCase,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
     private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
@@ -109,6 +113,8 @@ class SettingsViewModel @Inject constructor(
             loaded = loaded,
             insightsKeyAdded = insightsSettings.keyAdded.collectAsState(initial = false).value,
             insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
+            weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
+            lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
         )
     }
 
@@ -169,6 +175,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetCurrency -> setCurrency(event.newCurrency)
             is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
             is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
+            is SettingsEvent.SetWeeklyBackup -> setWeeklyBackup(event.on, event.rootScreen)
             is SettingsEvent.SetTheme -> setTheme(event.theme)
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
@@ -290,10 +297,28 @@ class SettingsViewModel @Inject constructor(
                 progressState.value = false
 
                 if (exported) {
+                    backupSettings.savedByHand(at = timeProvider.utcNow())
                     uiThread { rootScreen.shareFile(fileUri, "application/zip") }
                 } else {
                     toaster.show(R.string.msg_export_failed)
                 }
+            }
+        }
+    }
+
+    // On once the first backup is saved to the folder picked: with none picked, or one that doesn't
+    // take it, it stays off.
+    private fun setWeeklyBackup(on: Boolean, rootScreen: RootScreen) {
+        if (!on) {
+            viewModelScope.launch { weeklyBackupUseCase.turnOff() }
+            return
+        }
+        rootScreen.openFolder { folder ->
+            viewModelScope.launch {
+                progressState.value = true
+                val turnedOn = weeklyBackupUseCase.turnOn(folder)
+                progressState.value = false
+                if (!turnedOn) toaster.show(R.string.msg_weekly_backup_not_saved)
             }
         }
     }

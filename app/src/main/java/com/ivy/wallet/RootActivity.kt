@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.biometric.AuthenticationRequest
@@ -20,6 +21,7 @@ import androidx.biometric.AuthenticationRequest.Biometric
 import androidx.biometric.registerForAuthenticationResult
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +42,7 @@ import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.domain.RootScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.ui.time.impl.DateTimePicker
@@ -49,8 +52,10 @@ import com.nivy.wallet.NivyTheme
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.RootViewModel
 import com.nivy.wallet.ThemeState
+import com.nivy.wallet.UndoViewModel
 import com.nivy.wallet.isDarkTheme
 import com.nivy.wallet.ui.applocked.AppLockedScreen
+import com.nivy.wallet.ui.component.UndoMessage
 import com.ivy.widget.balance.WalletBalanceWidgetReceiver
 import com.ivy.widget.transaction.AddTransactionWidget
 import com.ivy.widget.transaction.AddTransactionWidgetCompact
@@ -114,6 +119,9 @@ class RootActivity : ComponentActivity(), RootScreen {
 
     private val openFileLauncher = registerForActivityResult(OpenFile) { it?.let(viewModel::filePicked) }
 
+    private val openFolderLauncher =
+        registerForActivityResult(OpenDocumentTree()) { it?.let(viewModel::folderPicked) }
+
     // Nothing to do with the answer: without the permission Android drops notifications.
     private val notificationPermissionLauncher = registerForActivityResult(RequestPermission()) {}
 
@@ -171,6 +179,7 @@ class RootActivity : ComponentActivity(), RootScreen {
                 }
 
                 false -> {
+                    val undoViewModel: UndoViewModel = viewModel()
                     NavigationRoot(navigation = navigation) { screen ->
                         NivyTheme(
                             theme = themeState.theme,
@@ -181,7 +190,19 @@ class RootActivity : ComponentActivity(), RootScreen {
                             timeProvider = timeProvider,
                             timeFormatter = timeFormatter,
                         ) {
-                            NivyNavGraph(screen)
+                            CompositionLocalProvider(LocalOutsideChanges provides undoViewModel.outsideChanges) {
+                                NivyNavGraph(screen) { hiddenFraction ->
+                                    UndoMessage(
+                                        // On the page on screen only: one it slides over, or that
+                                        // it uncovers, has none.
+                                        done = undoViewModel.offer?.done
+                                            .takeIf { screen == navigation.currentScreen },
+                                        categories = undoViewModel.categories,
+                                        onUndo = undoViewModel::undo,
+                                        hiddenFraction = hiddenFraction,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -259,6 +280,11 @@ class RootActivity : ComponentActivity(), RootScreen {
     override fun openFile(onOpened: (Uri) -> Unit) {
         viewModel.awaitFile(onOpened)
         openFileLauncher.launch(arrayOf("*/*"))
+    }
+
+    override fun openFolder(onOpened: (Uri) -> Unit) {
+        viewModel.awaitFile(onOpened)
+        openFolderLauncher.launch(null)
     }
 
     // From Android 13, showsAppInRecents keeps the recent-apps view from showing the app. Before,

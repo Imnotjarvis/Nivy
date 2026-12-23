@@ -87,13 +87,12 @@ private fun ScheduleChip(schedule: ScheduleShown, onClick: () -> Unit) {
 }
 
 /**
- * When a plan falls, in the words its schedule chip and its row in the plans' list both use: its
- * one date, "Planned for Dec 12", or how often from when, "Every month from Dec 1"; without a
- * schedule yet, the chip's offer to set one, "Add date".
+ * When a plan falls, as its schedule chip says it: its one date, "Planned for Dec 12", or how often
+ * from when, "Every month from Dec 1"; without a schedule yet, the offer to set one, "Add date".
  */
 @Composable
 @ReadOnlyComposable
-internal fun scheduleText(schedule: ScheduleShown): String = when (schedule) {
+private fun scheduleText(schedule: ScheduleShown): String = when (schedule) {
     ScheduleShown.None -> stringResource(R.string.plan_add_date)
 
     is ScheduleShown.Once -> stringResource(R.string.planned_for_date, schedule.date.dateText())

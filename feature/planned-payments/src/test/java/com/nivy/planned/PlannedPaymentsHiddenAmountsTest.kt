@@ -17,6 +17,7 @@ import com.nivy.navigation.EditPlannedScreen
 import com.nivy.planned.edit.EditPlannedScreenEvent
 import com.nivy.planned.edit.EditPlannedScreenState
 import com.nivy.planned.list.PlannedPaymentsScreenState
+import com.nivy.planned.list.listed
 import com.nivy.ui.testing.HiddenAmountsTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
@@ -40,10 +41,15 @@ import com.nivy.planned.list.UI as PlannedPayments
  */
 class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     @Test
-    fun `the page hides its totals and each payment's amount, its sign kept`() {
+    fun `the page hides its totals, each payment's amount, its sign kept, and what it comes to a month`() {
         amountsLeftOn { Page { PlannedPayments(state = Planned) } } shouldBe emptySet()
 
         words shouldContainAll listOf("Car insurance", "Rent", "Salary", "-**** EUR", "+**** EUR")
+        words.map { it.replace('\u00A0', ' ') } shouldContainAll listOf(
+            "**** EUR out",
+            "**** EUR out, **** EUR in each month",
+            "**** EUR a month",
+        )
     }
 
     @Test
@@ -95,17 +101,18 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
             categories = persistentListOf(Housing),
             accounts = persistentListOf(Bank, Savings),
             oneTimePlannedPayment = persistentListOf(
-                plan("Car insurance", 486.2, TransactionType.EXPENSE, monthly = false),
+                listed(plan("Car insurance", 486.2, TransactionType.EXPENSE, interval = null)),
             ),
             oneTimeIncome = 0.0,
             oneTimeExpenses = 486.2,
             recurringPlannedPayment = persistentListOf(
-                plan("Rent", 750.0, TransactionType.EXPENSE),
-                plan("To savings", 200.0, TransactionType.TRANSFER),
-                plan("Salary", 2_100.0, TransactionType.INCOME),
+                listed(plan("Rent", 750.0, TransactionType.EXPENSE), overdueSince = Instant.parse("2026-11-01T12:00:00Z")),
+                listed(plan("Cloud storage", 30.0, TransactionType.EXPENSE, interval = 1 to IntervalType.YEAR)),
+                listed(plan("To savings", 200.0, TransactionType.TRANSFER)),
+                listed(plan("Salary", 2_100.0, TransactionType.INCOME)),
             ),
             recurringIncome = 2_100.0,
-            recurringExpenses = 750.0,
+            recurringExpenses = 752.5,
             isOneTimePaymentsExpanded = true,
             isRecurringPaymentsExpanded = true,
         )
@@ -135,7 +142,7 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
             title: String,
             amount: Double,
             type: TransactionType,
-            monthly: Boolean = true,
+            interval: Pair<Int, IntervalType>? = 1 to IntervalType.MONTH,
         ): PlannedPaymentRule = previewPlannedPaymentRule(
             account = Bank.id,
             title = title,
@@ -143,7 +150,7 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
             amount = amount,
             startDate = Instant.parse("2026-12-01T12:00:00Z"),
             type = type,
-            interval = (1 to IntervalType.MONTH).takeIf { monthly },
+            interval = interval,
             toAccount = Savings.id.takeIf { type == TransactionType.TRANSFER },
         )
     }

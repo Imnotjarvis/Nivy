@@ -6,17 +6,18 @@ import com.nivy.data.DataWriteEvent
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.QuickAdd
 import com.nivy.data.model.Transaction
-import com.nivy.data.model.TransactionId
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.newTransaction
 import javax.inject.Inject
 
-/** Adds a quick add as a transaction made now, and takes it back. */
+/** Adds a quick add as a transaction made now, and offers to take it back. */
 class QuickAddUseCase @Inject constructor(
     private val accountRepository: AccountRepository,
     private val transactionRepository: TransactionRepository,
@@ -24,6 +25,7 @@ class QuickAddUseCase @Inject constructor(
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val timeProvider: TimeProvider,
     private val dataObserver: DataObserver,
+    private val undoOffers: UndoOffers,
 ) {
     /**
      * Saves [quickAdd] as a paid transaction made now, of its own amount or else of [amount], on
@@ -36,13 +38,8 @@ class QuickAddUseCase @Inject constructor(
         val transaction = creditCardChargeUseCase.dated(transaction(quickAdd, values))
         transactionRepository.save(transaction)
         dataObserver.post(DataWriteEvent.TransactionsChanged)
+        undoOffers.offer(Undoable.QuickAdded(transaction)) { transactionRepository.deleteById(transaction.id) }
         return transaction
-    }
-
-    /** Deletes the transaction a quick add saved. */
-    suspend fun undo(transaction: TransactionId) {
-        transactionRepository.deleteById(transaction)
-        dataObserver.post(DataWriteEvent.TransactionsChanged)
     }
 
     /**

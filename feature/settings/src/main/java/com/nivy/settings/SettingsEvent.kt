@@ -12,6 +12,9 @@ sealed interface SettingsEvent {
     data class SetCurrency(val newCurrency: String) : SettingsEvent
     data class ExportToCsv(val rootScreen: RootScreen) : SettingsEvent
     data class BackupData(val rootScreen: RootScreen) : SettingsEvent
+
+    /** Turns the weekly backup on, to a folder picked first, or off. */
+    data class SetWeeklyBackup(val on: Boolean, val rootScreen: RootScreen) : SettingsEvent
     data class SetTheme(val theme: Theme) : SettingsEvent
     data class SetLockApp(val lockApp: Boolean) : SettingsEvent
     data class SetLockDelay(val delay: AppLockDelay) : SettingsEvent

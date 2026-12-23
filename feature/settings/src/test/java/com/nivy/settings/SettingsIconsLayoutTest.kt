@@ -63,7 +63,7 @@ class SettingsIconsLayoutTest(
 // farther from the next than a drawing's own gaps are.
 private fun BufferedImage.iconSizes(): List<Pair<Int, Double>> {
     val page = getRGB(1, height / 3)
-    val inPanels = px(PanelMargin) + 4
+    val inPanels = px(PanelMargin + ClearOfCorners)
     val rows = (0 until height).filter { y -> colorDistance(getRGB(inPanels, y), page) > Page }
     val panels = rows.runs().filter { it.last - it.first >= px(RowMinHeight) }
     val icons = panels.flatMap { panel -> icons(panel, getRGB(inPanels, panel.center())) }
@@ -104,13 +104,15 @@ private const val ScreenHeight = 11_000
 
 // The rows, the lock's delay among them: five under Money and dates, twelve under Appearance, two
 // under Adding transactions, three under Privacy, two under Insights, one under Notifications and
-// four under Your data.
-private const val Rows = 29
+// five under Your data.
+private const val Rows = 30
 
-// The panels' margin from the screen's sides; how tall a row is at least, under which a block is
-// something else; the gap that ends an icon, wider than a drawing's own gaps and narrower than the
-// room between two rows' icons.
+// The panels' margin from the screen's sides; how far in from its side a panel's height is read, past
+// most of its corners' curve, which would leave too little of a row alone in its panel, and short of
+// its icons; how tall a row is at least, under which a block is something else; the gap that ends an
+// icon, wider than a drawing's own gaps and narrower than the room between two rows' icons.
 private const val PanelMargin = 16
+private const val ClearOfCorners = 12
 private const val RowMinHeight = 40
 private const val IconGap = 8
 

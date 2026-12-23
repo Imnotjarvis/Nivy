@@ -22,12 +22,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.data.model.PlannedPaymentRule
-import com.nivy.wallet.ui.component.transaction.DueSectionHeader
+import com.nivy.wallet.ui.component.transaction.FoldingSectionHeader
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
@@ -37,8 +38,8 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.appearTween
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.utils.keptAmount
 import kotlinx.collections.immutable.ImmutableList
-import kotlin.math.absoluteValue
 import androidx.compose.material3.MaterialTheme
 
 @Suppress("LongParameterList")
@@ -48,10 +49,10 @@ internal fun PlannedPaymentsLazyColumn(
     currency: String,
     categories: ImmutableList<Category>,
     accounts: ImmutableList<Account>,
-    oneTime: ImmutableList<PlannedPaymentRule>,
+    oneTime: ImmutableList<ListedPlan>,
     oneTimeIncome: Double,
     oneTimeExpenses: Double,
-    recurring: ImmutableList<PlannedPaymentRule>,
+    recurring: ImmutableList<ListedPlan>,
     recurringIncome: Double,
     recurringExpenses: Double,
     oneTimeExpanded: Boolean,
@@ -101,13 +102,13 @@ private fun LazyListScope.plannedPaymentItems(
     categories: ImmutableList<Category>,
     accounts: ImmutableList<Account>,
 
-    oneTime: ImmutableList<PlannedPaymentRule>,
+    oneTime: ImmutableList<ListedPlan>,
     oneTimeIncome: Double,
     oneTimeExpenses: Double,
     oneTimeExpanded: Boolean,
     setOneTimeExpanded: (Boolean) -> Unit,
 
-    recurring: ImmutableList<PlannedPaymentRule>,
+    recurring: ImmutableList<ListedPlan>,
     recurringIncome: Double,
     recurringExpenses: Double,
     recurringExpanded: Boolean,
@@ -123,6 +124,7 @@ private fun LazyListScope.plannedPaymentItems(
             plans = oneTime,
             income = oneTimeIncome,
             expenses = oneTimeExpenses,
+            eachMonth = false,
             expanded = oneTimeExpanded,
             setExpanded = setOneTimeExpanded,
         )
@@ -144,6 +146,7 @@ private fun LazyListScope.plannedPaymentItems(
             plans = recurring,
             income = recurringIncome,
             expenses = recurringExpenses,
+            eachMonth = true,
             expanded = recurringExpanded,
             setExpanded = setRecurringExpanded,
         )
@@ -176,40 +179,45 @@ private class Rows(
 /**
  * A section as one panel, as Upcoming is: its header, which folds it, the first piece, then its
  * [plans] while it's [expanded], a piece each, the last rounding the panel's bottom. Folded, the
- * header is the panel alone.
+ * header is the panel alone. Its [income] and [expenses] are what it comes to, or [eachMonth].
  */
 private fun LazyListScope.section(
     key: String,
     @StringRes title: Int,
     rows: Rows,
-    plans: ImmutableList<PlannedPaymentRule>,
+    plans: ImmutableList<ListedPlan>,
     income: Double,
     expenses: Double,
+    eachMonth: Boolean,
     expanded: Boolean,
     setExpanded: (Boolean) -> Unit,
 ) {
     item(key = key) {
         Animated {
-            DueSectionHeader(
+            FoldingSectionHeader(
                 expanded = expanded,
                 title = stringResource(title),
                 titleColor = MaterialTheme.colorScheme.onSurface,
-                baseCurrency = rows.currency,
-                income = income,
-                expenses = expenses.absoluteValue,
                 setExpanded = setExpanded,
-            )
+            ) {
+                SectionTotals(
+                    income = income,
+                    expenses = expenses,
+                    currency = rows.currency,
+                    eachMonth = eachMonth,
+                )
+            }
         }
     }
 
     if (expanded) {
-        itemsIndexed(plans, key = { _, item -> item.id.value }) { index, item ->
+        itemsIndexed(plans, key = { _, item -> item.rule.id.value }) { index, item ->
             Animated {
                 PlannedPaymentRow(
                     baseCurrency = rows.currency,
                     categories = rows.categories,
                     accounts = rows.accounts,
-                    plannedPayment = item,
+                    plan = item,
                     piece = PanelPiece(first = false, last = index == plans.lastIndex),
                 ) { plannedPaymentRule ->
                     onPlannedPaymentClick(
@@ -220,6 +228,30 @@ private fun LazyListScope.section(
             }
         }
     }
+}
+
+// What a section comes to, under its title: "750.00 EUR out, 2,100.00 EUR in", and "each month" after
+// it for plans that repeat, each spread over a month. A side with nothing is left out, and so is the
+// line with neither, as with only transfers. Too long for one line, it breaks near its middle, mostly
+// between the two sides, and never in an amount.
+@Composable
+private fun SectionTotals(income: Double, expenses: Double, currency: String, eachMonth: Boolean) {
+    val sides = listOfNotNull(
+        expenses.takeIf { it > 0 }?.let { stringResource(R.string.plans_out, keptAmount(it, currency)) },
+        income.takeIf { it > 0 }?.let { stringResource(R.string.plans_in, keptAmount(it, currency)) },
+    )
+    if (sides.isEmpty()) return
+
+    val totals = sides.joinToString()
+    Spacer(Modifier.height(4.dp))
+    Text(
+        text = if (eachMonth) stringResource(R.string.plans_each_month, totals) else totals,
+        style = MaterialTheme.typography.labelMedium.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.Bold,
+            lineBreak = LineBreak.Heading,
+        )
+    )
 }
 
 // Sections as far apart as Transactions' Upcoming and Overdue; the first as far under the page's
