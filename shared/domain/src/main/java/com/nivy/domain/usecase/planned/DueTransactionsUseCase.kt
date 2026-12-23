@@ -65,7 +65,7 @@ class DueTransactionsUseCase @Inject constructor(
      * Settles a due [transaction] on its due day, late or on time, so that it counts in the month
      * it was planned for; paid before then, now. A transfer between two currencies moves its amount
      * at the day's rate, when there's one.
-     * @return what it became, or null if it was already settled
+     * @return what it became, or null if it was already settled, or skipped, as by a second tap
      */
     internal suspend fun settle(transaction: Transaction): Settled? {
         if (transaction.settled) return null
@@ -74,26 +74,37 @@ class DueTransactionsUseCase @Inject constructor(
         val paid = creditCardChargeUseCase.dated(atTodaysRate(transaction).paidAt(at))
         // One database transaction: the payment and what it changes in its rule land together.
         val handled = databaseTransaction.run {
+            if (stillDue(listOf(transaction)).isEmpty()) return@run null
             transactionRepository.save(paid)
-            afterHandled(transaction)
+            afterHandled(transaction, handledUpTo = transaction.time)
         }
-        return Settled(paid, handled)
+        return handled?.let { Settled(paid, it) }
     }
 
     /** Deletes the due [transactions] without paying them, and offers to bring them back. */
     suspend fun skip(transactions: List<Transaction>) {
-        val due = transactions.filterNot { it.settled }
-        if (due.isEmpty()) return
         val handled = databaseTransaction.run {
+            val due = stillDue(transactions)
             // Deleted, a transaction takes its tags' links with it.
             val tags = tagRepository.findByAssociatedId(due.map { AssociationId(it.id.value) })
+            val lastOfRule = due.groupBy { it.metadata.recurringRuleId }.mapValues { (_, all) -> all.maxOf { it.time } }
             due.map { transaction ->
                 val id = AssociationId(transaction.id.value)
                 transactionRepository.deleteById(transaction.id)
-                afterHandled(transaction).copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
+                afterHandled(transaction, handledUpTo = lastOfRule.getValue(transaction.metadata.recurringRuleId))
+                    .copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
             }
         }
-        undoOffers.offer(Undoable.Skipped(due)) { takeBack(handled) }
+        if (handled.isEmpty()) return
+        undoOffers.offer(Undoable.Skipped(handled.map { it.due })) { takeBack(handled) }
+    }
+
+    // Those of [transactions] neither paid nor skipped since the page read them: a second tap, before
+    // the page shows the first one's change, does nothing.
+    private suspend fun stillDue(transactions: List<Transaction>): List<Transaction> {
+        val due = transactionRepository.findByIds(transactions.map { it.id })
+            .filterNot { it.settled }.mapTo(HashSet()) { it.id }
+        return transactions.filter { it.id in due }
     }
 
     /**
@@ -120,9 +131,9 @@ class DueTransactionsUseCase @Inject constructor(
 
     /**
      * Once a transaction is paid or skipped, a one-time rule has nothing left to plan, and a
-     * recurring one gets more occurrences so that it keeps going.
+     * recurring one gets more occurrences so that it keeps going, after those [handledUpTo].
      */
-    private suspend fun afterHandled(transaction: Transaction): Handled {
+    private suspend fun afterHandled(transaction: Transaction, handledUpTo: Instant): Handled {
         val rule = transaction.metadata.recurringRuleId
             ?.let { plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it)) }
             ?: return Handled(transaction, rule = null)
@@ -130,7 +141,7 @@ class DueTransactionsUseCase @Inject constructor(
             plannedPaymentRuleRepository.deleteById(rule.id)
             return Handled(transaction, rule)
         }
-        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule).map { it.id })
+        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule, handledUpTo).map { it.id })
     }
 
     private suspend fun atTodaysRate(transaction: Transaction): Transaction =

@@ -330,7 +330,10 @@ One that looks smaller than those around it gives way to another drawing, as
   seconds, 8 for what the app added by itself, and goes with the person from page to page, but not
   into an editor. It sits above the bottom bar, in the same place on a page without one, and above
   the keyboard. A page that loads as it opens takes `LocalOutsideChanges` as its key, so Undo loads
-  it again. What takes away several at once, as Skip all, asks first too.
+  it again, or loads in `PageLoadEffect`, which says whether it's opening, where a month, a row or a
+  search would otherwise be lost. A second tap, before the page shows the first one's change, does
+  nothing: what the use case takes away is read again first. What takes away several at once, as
+  Skip all, asks first too.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a

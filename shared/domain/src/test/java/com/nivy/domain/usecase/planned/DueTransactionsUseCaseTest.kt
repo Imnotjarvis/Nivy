@@ -47,7 +47,14 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 class DueTransactionsUseCaseTest {
-    private val transactionRepository = mockk<TransactionRepository>(relaxed = true)
+    // What the database holds: what the tests make, until it's paid or skipped.
+    private val stored = mutableMapOf<TransactionId, Transaction>()
+    private val transactionRepository = mockk<TransactionRepository>(relaxed = true) {
+        coEvery { findByIds(any()) } answers { firstArg<List<TransactionId>>().mapNotNull(stored::get) }
+        coEvery { save(any()) } answers { stored[firstArg<Transaction>().id] = firstArg() }
+        // An id is a value class: a mock is handed its UUID.
+        coEvery { deleteById(any()) } answers { stored -= TransactionId(firstArg()) }
+    }
     private val plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository>(relaxed = true)
     private val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
         coEvery { findByAssociatedId(any<List<AssociationId>>()) } returns emptyMap()
@@ -55,7 +62,7 @@ class DueTransactionsUseCaseTest {
     private val currencyRepository = mockk<CurrencyRepository>()
     private val transactionAmountsUseCase = mockk<TransactionAmountsUseCase>()
     private val plannedPaymentsGenerator = mockk<PlannedPaymentsGenerator> {
-        coEvery { topUp(any()) } returns emptyList()
+        coEvery { topUp(any(), any()) } returns emptyList()
     }
     private val creditCardChargeUseCase = mockk<CreditCardChargeUseCase> {
         coEvery { dated(any()) } answers { firstArg() }
@@ -175,7 +182,7 @@ class DueTransactionsUseCaseTest {
         // given
         val due = expense(rule = MonthlyRule.id, settled = false)
         val next = expense(rule = MonthlyRule.id, settled = false, time = Instant.parse("2032-10-01T09:00:00Z"))
-        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule) } returns listOf(next)
+        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule, any()) } returns listOf(next)
         useCase.pay(due)
 
         // when
@@ -228,6 +235,56 @@ class DueTransactionsUseCaseTest {
     }
 
     @Test
+    fun `a second tap on Skip does nothing, and Undo still brings back all of it`() = runTest {
+        // given: a tagged one-time payment, tapped twice before the page shows it gone
+        val rent = expense(rule = OneTimeRule.id, settled = false)
+        val rentId = AssociationId(rent.id.value)
+        coEvery { tagRepository.findByAssociatedId(listOf(rentId)) } returnsMany
+            listOf(mapOf(rentId to listOf(Home)), emptyMap())
+        useCase.skip(listOf(rent))
+        coEvery { plannedPaymentRuleRepository.findById(OneTimeRule.id) } returns null
+
+        // when
+        useCase.skip(listOf(rent))
+        undo()
+
+        // then
+        coVerify(exactly = 1) { transactionRepository.deleteById(rent.id) }
+        coVerify { plannedPaymentRuleRepository.save(OneTimeRule) }
+        coVerify { tagRepository.associateMany(listOf(TagAssociation(Home.id, rentId))) }
+    }
+
+    @Test
+    fun `a second tap on Pay does nothing, and Undo still brings back the plan`() = runTest {
+        // given
+        val rent = expense(rule = OneTimeRule.id, settled = false)
+        useCase.pay(rent)
+        coEvery { plannedPaymentRuleRepository.findById(OneTimeRule.id) } returns null
+
+        // when
+        val again = useCase.pay(rent)
+        undo()
+
+        // then
+        again shouldBe null
+        coVerify(exactly = 1) { transactionRepository.save(any()) }
+        coVerify { plannedPaymentRuleRepository.save(OneTimeRule) }
+    }
+
+    @Test
+    fun `several payments of a rule skipped at once, those planned next come after all of them`() = runTest {
+        // given
+        val october = expense(rule = MonthlyRule.id, settled = false)
+        val november = expense(rule = MonthlyRule.id, settled = false, time = Instant.parse("2026-11-01T09:00:00Z"))
+
+        // when: the later one first
+        useCase.skip(listOf(november, october))
+
+        // then
+        coVerify(exactly = 2) { plannedPaymentsGenerator.topUp(MonthlyRule, handledUpTo = november.time) }
+    }
+
+    @Test
     fun `taking back is one database transaction`() = runTest {
         // given
         useCase.skip(listOf(expense(rule = OneTimeRule.id, settled = false)))
@@ -273,7 +330,7 @@ class DueTransactionsUseCaseTest {
         // given
         val writes = mutableListOf<Boolean>()
         coEvery { transactionRepository.save(any()) } answers { writes += inTransaction }
-        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule) } answers {
+        coEvery { plannedPaymentsGenerator.topUp(MonthlyRule, any()) } answers {
             writes += inTransaction
             emptyList()
         }
@@ -317,7 +374,7 @@ class DueTransactionsUseCaseTest {
 
         // then: it gets more occurrences instead
         coVerify(exactly = 0) { plannedPaymentRuleRepository.deleteById(any()) }
-        coVerify { plannedPaymentsGenerator.topUp(MonthlyRule) }
+        coVerify { plannedPaymentsGenerator.topUp(MonthlyRule, handledUpTo = DueTime) }
     }
 
     @Test
@@ -360,7 +417,7 @@ class DueTransactionsUseCaseTest {
             fromValue = PositiveValue(PositiveDouble.unsafe(100.0), AssetCode.unsafe("EUR")),
             toAccount = AccountId(UUID.randomUUID()),
             toValue = PositiveValue(PositiveDouble.unsafe(110.0), Usd),
-        )
+        ).also { stored[it.id] = it }
 
         // when
         val paid = useCase.pay(due)
@@ -406,7 +463,7 @@ class DueTransactionsUseCaseTest {
         ),
         value = PositiveValue(PositiveDouble.unsafe(42.0), Usd),
         account = Account,
-    )
+    ).also { stored[it.id] = it }
 
     private companion object {
         val Usd = AssetCode.unsafe("USD")

@@ -80,6 +80,11 @@ class UndoViewModel @Inject constructor(
         }
     }
 
+    // The app closed with it, an offer isn't waiting when it opens again.
+    override fun onCleared() {
+        offer?.let(undoOffers::withdraw)
+    }
+
     private fun Undoable.shownMillis(): Long = when (this) {
         is Undoable.AddedAutomatically -> AutomaticShownMillis
         is Undoable.QuickAdded, is Undoable.Paid, is Undoable.Skipped -> ShownMillis

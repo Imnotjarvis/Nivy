@@ -1,6 +1,7 @@
 package com.nivy.wallet
 
 import android.database.sqlite.SQLiteFullException
+import androidx.lifecycle.ViewModelStore
 import com.nivy.base.Toaster
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
@@ -54,6 +55,20 @@ class UndoViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `an offer goes with the app it showed in, and isn't there as it opens again`() = runTest(dispatcher) {
+        // given
+        val app = ViewModelStore().apply { put("undo", viewModel) }
+        offers.offer(Skipped) { takenBack++ }
+        runCurrent()
+
+        // when
+        app.clear()
+
+        // then
+        offers.current.value shouldBe null
     }
 
     @Test

@@ -71,6 +71,7 @@ class InsightsViewModel @Inject constructor(
 
     // The payload of the period shown, on its way or put together.
     private var building: Deferred<InsightsPayload>? = null
+    private var builds = 0
     private var started = false
 
     @Composable
@@ -96,6 +97,11 @@ class InsightsViewModel @Inject constructor(
             if (kept != null && shows == InsightsShows.NothingAsked) shows = InsightsShows.Answer(kept)
         }
         viewModelScope.launch { settings.model.collect { model = it } }
+    }
+
+    /** Puts what's sent together again, as what it's of has changed: an answer shown stays. */
+    fun readAgain() {
+        build()
     }
 
     override fun onEvent(event: InsightsEvent) {
@@ -126,11 +132,12 @@ class InsightsViewModel @Inject constructor(
     }
 
     // Puts the payload of the period shown together. One on its way for a period left keeps going,
-    // as a question may be waiting for it, but the page shows only the period's own.
+    // as a question may be waiting for it, but the page shows only the last one asked for.
     private fun build(): Deferred<InsightsPayload> {
         val chosen = period
+        val build = ++builds
         return viewModelScope.async {
-            payloadOf(chosen, setup.await()).also { if (period == chosen) payload = it }
+            payloadOf(chosen, setup.await()).also { if (build == builds) payload = it }
         }.also { building = it }
     }
 

@@ -36,6 +36,7 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
+import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
 import io.mockk.Runs
 import io.mockk.coVerify
@@ -78,6 +79,7 @@ class PieChartStatisticViewModelTest {
     }
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllBetween(any(), any()) } answers { stored }
+        coEvery { findByIds(any()) } answers { stored.filter { it.id in firstArg<List<TransactionId>>() } }
     }
     private val appPreferences = mockk<AppPreferences> {
         coEvery { transfersAsIncomeExpense() } returns false
@@ -325,6 +327,63 @@ class PieChartStatisticViewModelTest {
             if (state.contentPeriod != null) state.contentPeriod shouldBe state.period
         }
     }
+
+    @Test
+    fun `an Undo leaves the picked category picked, unless nothing is left of it`() {
+        // given
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byCategory
+        val selectUnspecified = PieChartStatisticEvent.OnCategoryClicked(SelectedCategory(category = null))
+        val undone = start.copy(opening = false)
+
+        viewModel.runTest(events = listOf(start, selectUnspecified, undone)) {
+            // then
+            selectedCategory shouldBe SelectedCategory(category = null)
+            categoryAmounts.map { it.category } shouldBe listOf(null, groceriesCategory)
+        }
+
+        // given
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
+            byCategory.copy(categoryAmounts = persistentListOf(CategoryAmount(groceriesCategory, 70.0)))
+
+        viewModel.runTest(events = listOf(undone)) {
+            // then
+            selectedCategory shouldBe null
+        }
+    }
+
+    @Test
+    fun `a report's chart no longer counts what Undo took back, then or once opened again`() {
+        // given: a report's lunch and dinner, the dinner planned
+        val report = PieChartStatisticEvent.OnStart(
+            PieChartStatisticScreen(type = TransactionType.EXPENSE, transactions = persistentListOf(dinner, lunch)),
+        )
+        viewModel.runTest(events = listOf(report)) { showCloseButtonOnly shouldBe true }
+        coVerify { charted(listOf(dinner, lunch)) }
+
+        // when: the dinner is due again
+        stored = listOf(lunch, dinner.copy(settled = false))
+        viewModel.runTest(events = listOf(report.copy(opening = false))) { showCloseButtonOnly shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { charted(listOf(lunch)) }
+
+        // when: nothing is left of them, and the chart opens again
+        stored = emptyList()
+        viewModel.runTest(events = listOf(report)) { showCloseButtonOnly shouldBe true }
+
+        // then: none of the month's others show
+        coVerify(exactly = 1) { charted(emptyList()) }
+    }
+
+    private suspend fun MockKMatcherScope.charted(transactions: List<Transaction>) = pieChartUseCase.pieChart(
+        baseCurrency = any(),
+        range = any(),
+        type = any(),
+        accountIdFilterList = any(),
+        treatTransferAsIncExp = any(),
+        existingTransactions = transactions,
+        onlyExisting = true,
+    )
 
     private val start = PieChartStatisticEvent.OnStart(PieChartStatisticScreen(type = TransactionType.EXPENSE))
     private val card = account(AccountId(UUID.randomUUID())).copy(name = NotBlankTrimmedString.unsafe("Card"))
