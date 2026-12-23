@@ -388,9 +388,9 @@ class BudgetsScreenPanelsTest {
             bars.times.parts.last().running shouldBe true
             bars.went.bars.map { it.stack.last() } shouldRead listOf(700.0, 900.0, 250.50)
             ready.bucketsHeld().shouldNotBeNull().since shouldBe YearMonth.of(2026, 8)
-            // to the last second before the 25th
+            // to the last instant before the 25th
             coVerify(exactly = 1) {
-                transactionRepository.findAllBetween(start("2026-08-25"), start("2026-11-25").minusSeconds(1))
+                transactionRepository.findAllBetween(start("2026-08-25"), start("2026-11-25").minusNanos(1))
             }
             // October 25th to November 24th, its 22nd day today
             left.byDay.firstDay shouldBe LocalDate.of(2026, 10, 25)

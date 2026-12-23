@@ -34,8 +34,11 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.system.motion.rememberLastWhole
+import com.nivy.navigation.BalanceScreen
+import com.nivy.navigation.Screen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
+import com.nivy.ui.rememberPageScrollState
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageHeader
@@ -51,10 +54,13 @@ import kotlin.math.abs
 fun BoxWithConstraintsScope.BalanceScreen() {
     val viewModel: BalanceViewModel = viewModel()
     val uiState = viewModel.uiState()
+    val nav = navigation()
 
     UI(
         state = uiState,
-        onEvent = viewModel::onEvent
+        onEvent = viewModel::onEvent,
+        // Back from an amount's transactions, the page is where it was left.
+        scrollState = rememberPageScrollState(key = "balance", covered = { nav.isOpen(BalanceScreen) }),
     )
 }
 
@@ -112,6 +118,8 @@ internal fun BoxWithConstraintsScope.UI(
         MonthContent(
             state = month.shown,
             modifier = month.modifier,
+            onPick = { onEvent(BalanceEvent.OnPick(it)) },
+            onOpen = nav::navigateTo,
         )
 
         Spacer(Modifier.height(32.dp))
@@ -149,6 +157,8 @@ private fun ActiveBalance(
 @Composable
 private fun MonthContent(
     state: BalanceState,
+    onPick: (LocalDate) -> Unit,
+    onOpen: (Screen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -164,7 +174,14 @@ private fun MonthContent(
         )
 
         state.detail?.let { detail ->
-            MonthSections(detail = detail, currency = state.baseCurrencyCode, period = state.period)
+            MonthSections(
+                detail = detail,
+                currency = state.baseCurrencyCode,
+                period = state.period,
+                picked = state.picked,
+                onPick = onPick,
+                onOpen = onOpen,
+            )
         }
     }
 }

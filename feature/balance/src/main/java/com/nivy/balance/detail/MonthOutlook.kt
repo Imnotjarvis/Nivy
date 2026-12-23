@@ -3,6 +3,7 @@ package com.nivy.balance.detail
 import androidx.compose.runtime.Immutable
 import com.nivy.base.kotlinxserilzation.KSerializerLocalDate
 import com.nivy.data.model.Category
+import com.nivy.data.model.TransactionId
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.domain.pure.forecast.band
 import com.nivy.wallet.domain.pure.forecast.bandsByStep
@@ -113,6 +114,8 @@ data class UnusualPurchase(
     val day: LocalDate,
     val since: YearMonth?,
     val months: Int,
+    // The transaction's.
+    val id: TransactionId? = null,
 )
 
 /** A month before: its [days], and its [spends]. */
@@ -134,7 +137,11 @@ internal fun unusual(spends: List<Flow>, elapsed: Int, past: List<PastMonth>, at
         if (inCategory.size < MinPurchases) return@mapNotNull null
         val since = inCategory.filter { it.amount >= spend.amount }.maxOfOrNull { it.day }?.let(YearMonth::from)
         val long = since == null || !since.isAfter(YearMonth.from(spend.day).minusMonths(MinMonthsSince))
-        if (long) UnusualPurchase(spend.title, spend.category, spend.amount, spend.day, since, past.size) else null
+        if (long) {
+            UnusualPurchase(spend.title, spend.category, spend.amount, spend.day, since, past.size, spend.id)
+        } else {
+            null
+        }
     }.sortedByDescending { it.amount }.take(ListedPurchases)
 
     val needed = ceil(past.size * RareShare).toInt()
