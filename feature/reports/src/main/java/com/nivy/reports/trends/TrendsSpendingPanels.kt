@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,18 +19,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.BucketShade
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.minimalTone
+import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.spending.CategoryShift
+import com.nivy.wallet.domain.pure.spending.FigureCategories.AllBut
+import com.nivy.wallet.domain.pure.spending.FigureCategories.Only
+import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.InfoRow
-import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
@@ -38,6 +44,8 @@ import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.categoryColor
 import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
@@ -45,12 +53,19 @@ import kotlin.math.abs
 
 // ---- Spending
 
+/**
+ * What each category took month by month, and, a row each, in the [month] at [selected]: how much, the
+ * share of it, and, tapped, the transactions it counts.
+ */
 @Composable
 internal fun CategoriesPanel(
     categories: List<CategorySeries>,
     axis: List<Pair<Float, String>>,
     selected: Int,
+    month: TimePeriod,
+    currency: String,
     onSelect: (Int) -> Unit,
+    onOpen: (FigureScreen) -> Unit,
 ) {
     val colors = categories.map { part -> partColor(categoryColor(part.category), part.other) }
     ChartPanel(title = stringResource(R.string.trends_where_it_goes), legend = {}) {
@@ -63,22 +78,61 @@ internal fun CategoriesPanel(
             onSelect = onSelect,
         )
         AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == categories.first().values.size })
+        val taken = categories.map { it.values[selected] }
+        val spent = taken.sum()
         Spacer(Modifier.height(12.dp))
-        LegendRows(categories.mapIndexed { index, series -> colors[index] to categoryName(series) })
+        PanelNote(stringResource(R.string.trends_in_the_month, monthName(month)), fontWeight = FontWeight.Normal)
+        Spacer(Modifier.height(4.dp))
+        PanelNote(stringResource(R.string.amount_spent, amountAndCode(spent, currency)))
+        Spacer(Modifier.height(8.dp))
+        // Rounded together, so the shares come to 100.0%; a month without spending has none to share.
+        val shares = tenthsOfWhole(taken.map { if (spent > 0) it / spent else 0.0 })
+        val drawn = categories.filterNot { it.other }.map { it.category?.id }.toSet()
+        categories.forEachIndexed { index, series ->
+            val name = categoryName(series)
+            val figure = monthFigure(
+                kind = FigureKind.Purchases,
+                month = month,
+                title = name,
+                categories = if (series.other) AllBut(drawn) else Only(series.category?.id),
+            )
+            InfoRow(
+                // As tall when the category took nothing, so that the rows stay put as months are picked.
+                modifier = Modifier.heightIn(min = 48.dp),
+                dot = colors[index],
+                title = name,
+                wrapsTitle = true,
+                value = amountAndCode(taken[index], currency),
+                trailing = percentTenths(shares[index]),
+                onOpen = { onOpen(figure) }.takeIf { taken[index] > 0 },
+            )
+        }
     }
 }
 
+/**
+ * The categories that changed the most, by their average a month over the last full months before the
+ * [current] one: tapped, each opens those months' transactions.
+ */
 @Composable
-internal fun ChangesPanel(changes: List<CategoryShift>, currency: String) {
+internal fun ChangesPanel(
+    changes: List<CategoryShift>,
+    current: TimePeriod,
+    currency: String,
+    onOpen: (FigureScreen) -> Unit,
+) {
     ChartPanel(
         title = stringResource(R.string.trends_biggest_changes),
         legend = { LegendText(stringResource(R.string.trends_last_three_months)) },
     ) {
-        InfoRows(changes) { shift ->
+        changes.forEach { shift ->
             val change = shift.change
+            val name = shift.category?.name?.value ?: stringResource(R.string.unspecified)
+            val figure = shiftFigure(shift, current, title = name)
             InfoRow(
+                modifier = Modifier.heightIn(min = 48.dp),
                 dot = categoryColor(shift.category),
-                title = shift.category?.name?.value ?: stringResource(R.string.unspecified),
+                title = name,
                 note = if (shift.before > 0) {
                     stringResource(R.string.trends_from, shift.before.format(currency), currency)
                 } else {
@@ -95,6 +149,7 @@ internal fun ChangesPanel(changes: List<CategoryShift>, currency: String) {
                     change == null || abs(change) < SameChange -> Gray
                     else -> MaterialTheme.colorScheme.onSurface
                 },
+                onOpen = { onOpen(figure) }.takeIf { shift.average > 0 },
             )
         }
     }

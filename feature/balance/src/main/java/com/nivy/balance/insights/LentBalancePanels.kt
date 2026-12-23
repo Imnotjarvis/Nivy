@@ -106,7 +106,7 @@ internal fun LentDailyBars(shown: DailyBarsShown) {
         DailyBars(
             spent = shown.spent,
             actual = if (today != null) today + 1 else shown.spent.size,
-            today = today,
+            marked = today,
             planned = remember(shown) { shown.planned.toSet() },
             average = shown.average,
         )

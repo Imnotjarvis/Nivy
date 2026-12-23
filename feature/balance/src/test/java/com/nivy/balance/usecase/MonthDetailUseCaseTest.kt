@@ -3,6 +3,8 @@ package com.nivy.balance.usecase
 import arrow.core.None
 import arrow.core.Some
 import com.nivy.balance.detail.Holding
+import com.nivy.balance.detail.MonthDetail
+import com.nivy.balance.detail.MonthLinks
 import com.nivy.balance.detail.UnusualCategory
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
@@ -36,13 +38,17 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.navigation.FigureScreen
+import com.nivy.navigation.Screen
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.domain.pure.spending.Runway
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
@@ -147,6 +153,18 @@ class MonthDetailUseCaseTest {
     }
 
     private val useCase = useCase(FixedTime)
+
+    // What the page of an amount's transactions lists, from the same fakes.
+    private val figureTransactions = FigureTransactionsUseCase(
+        transactionRepository = transactionRepository,
+        accountRepository = mockk<AccountRepository> { coEvery { findAll() } answers { accounts.toList() } },
+        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Shopping, Groceries) },
+        appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
+        exchangeUseCase = exchangeUseCase,
+        timeProvider = FixedTime,
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
 
     // The detail as seen at [time]: the month's split is worked out from the same fakes.
     private fun useCase(time: FixedTimeProvider) = MonthDetailUseCase(
@@ -554,6 +572,57 @@ class MonthDetailUseCaseTest {
     }
 
     @Test
+    fun `the transactions an amount opens come to it`() = runTest {
+        // given, beside the month's own, groceries, a bill paid and one still due, and a sofa left out
+        transactions += listOf(
+            expense(day = 1, amount = 400.0, title = "Rent", recurring = true),
+            expense(day = 8, amount = 45.0, title = "Lidl", category = Groceries),
+            expense(day = 20, amount = 12.0, title = "Music", recurring = true, paid = false),
+            expense(day = 7, amount = 900.0, title = "Sofa", category = Shopping, leftOut = true),
+        )
+
+        // when
+        val detail = useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
+
+        // then the fixed costs count the bill due on the 20th too
+        val habits = detail.habits!!
+        habits.fixed.amount shouldBe (412.0 plusOrMinus Cent)
+        opened(detail) { figure(FigureKind.Fixed, "Fixed") } shouldBe (habits.fixed.count to habits.fixed.amount)
+        opened(detail) { figure(FigureKind.Chosen, "Flexible") } shouldBe
+            (habits.flexible.count to habits.flexible.amount)
+        habits.categories.map { it.category } shouldBe listOf(null, Shopping, Groceries)
+        habits.categories.forEach { change ->
+            opened(detail) { category(FigureKind.Purchases, change.category, "") }.second shouldBe
+                (change.amount plusOrMinus Cent)
+        }
+        detail.spentByPoint.forEachIndexed { index, spent ->
+            opened(detail) { point(index, "Expenses", "") }.second shouldBe (spent plusOrMinus Cent)
+        }
+    }
+
+    @Test
+    fun `a point of a longer range opens its month, from the range's first day on`() = runTest {
+        // when: October 5th to January, a month a point
+        val january = LocalDate.of(2027, 2, 1).atStartOfDay().toInstant(ZoneOffset.UTC).minusNanos(1)
+        val detail = useCase.detail(range(from = start(10, 5), to = january), 1, "EUR")
+
+        // then October's sofa, bought on the 2nd, isn't in it
+        detail.step shouldBe ChartStep.Month
+        detail.spentByPoint.first() shouldBe (50.0 plusOrMinus Cent)
+        detail.spentByPoint.forEachIndexed { index, spent ->
+            opened(detail) { point(index, "Expenses", "") }.second shouldBe (spent plusOrMinus Cent)
+        }
+    }
+
+    // How many transactions the page a link of the [detail] opens lists, and what they come to.
+    private suspend fun opened(detail: MonthDetail, link: MonthLinks.() -> (() -> Unit)): Pair<Int, Double> {
+        val screens = mutableListOf<Screen>()
+        MonthLinks(detail, named = "November 2026", converter = TestTimeConverter(), open = screens::add).link()()
+        val figure = (screens.single() as FigureScreen).figure
+        return figureTransactions.transactions(figure, Eur).let { it.count to it.total }
+    }
+
+    @Test
     fun `the month's detail reads its paid transactions once`() = runTest {
         // when: November, whose outlook, what stands out and runway all look back months
         useCase.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
@@ -735,6 +804,7 @@ class MonthDetailUseCaseTest {
             loan: Boolean = false,
             paid: Boolean = true,
             recurring: Boolean = false,
+            leftOut: Boolean = false,
         ) = Expense(
             id = TransactionId(UUID.randomUUID()),
             title = NotBlankTrimmedString.unsafe(title),
@@ -746,6 +816,7 @@ class MonthDetailUseCaseTest {
                 purchaseDateTime = bought,
                 loanId = if (loan) UUID(7L, 7L) else null,
                 recurringRuleId = if (recurring) UUID(8L, 8L) else null,
+                leftOut = leftOut,
             ),
             value = PositiveValue(PositiveDouble.unsafe(amount), account.asset),
             account = account.id,

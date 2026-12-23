@@ -38,6 +38,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.dueBy
 import com.nivy.domain.usecase.spending.leftOutFlow
 import com.nivy.domain.usecase.spending.toFlow
 import com.nivy.domain.usecase.split.Carried
@@ -138,11 +139,7 @@ class MonthDetailUseCase @Inject constructor(
             // payments counts it.
             val currentStart = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
                 .toRange(startDayOfMonth, timeConverter, timeProvider).from()
-            val due = if (range.to().isAfter(now)) {
-                transactionRepository.findAllDueToBetween(currentStart, range.to()).filter { !it.settled }
-            } else {
-                emptyList()
-            }
+            val due = transactionRepository.dueBy(range.to(), monthStart = currentStart, now = now)
             val signedDue = due.map { it.time to rates.signed(it) }
             val (before, balances) = balances(range.from(), points, baseCurrency, now, signedDue)
 
@@ -162,6 +159,7 @@ class MonthDetailUseCase @Inject constructor(
             val unusual = month.unusualSoFar(spends)
 
             MonthDetail(
+                range = range.toCloseTimeRange(),
                 days = days.toImmutableList(),
                 step = points.step,
                 points = points.starts.toImmutableList(),

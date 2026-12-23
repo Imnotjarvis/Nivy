@@ -2,17 +2,20 @@ package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +25,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -29,9 +33,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -348,7 +354,8 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
  * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
  * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
  * goes on onto more lines, as a name is never cut. With a note of several lines, or a note or a
- * title that wraps, the row lines up at its top.
+ * title that wraps, the row lines up at its top. A row that opens what's behind its amount, [onOpen],
+ * has the amount underlined and answers all across it, 48 dp tall at least.
  */
 @Composable
 fun InfoRow(
@@ -365,6 +372,7 @@ fun InfoRow(
     trailing: String? = null,
     trailingColor: Color = Gray,
     wrapsTitle: Boolean = false,
+    onOpen: (() -> Unit)? = null,
 ) {
     // Whether the note, or the title, took a second line: set as it's laid out, and read only as the
     // row places what it holds, after it, so that the row lines up at its top on the very frame the
@@ -382,8 +390,21 @@ fun InfoRow(
             (if (fromTop()) Alignment.Top else Alignment.CenterVertically).align(size, space)
         }
     }
+    val opens = if (onOpen == null) {
+        Modifier
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 48.dp)
+            .padding(vertical = OpeningRowInset)
+            .wrapContentHeight()
+    }
     Row(
-        modifier = modifier.padding(horizontal = 8.dp),
+        modifier = modifier
+            .then(opens)
+            .padding(horizontal = 8.dp),
         verticalAlignment = alignment,
     ) {
         if (dot != null || ticked) {
@@ -428,7 +449,14 @@ fun InfoRow(
             }
         }
         Spacer(Modifier.width(8.dp))
-        Text(text = value, maxLines = 1, style = MaterialTheme.typography.bodyMedium.copy(color = valueColor))
+        Text(
+            text = value,
+            maxLines = 1,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = valueColor,
+                textDecoration = if (onOpen != null) TextDecoration.Underline else null,
+            ),
+        )
         if (trailing != null) {
             Text(
                 modifier = Modifier.widthIn(min = 60.dp),
@@ -450,6 +478,41 @@ fun <T> InfoRows(items: List<T>, modifier: Modifier = Modifier, row: @Composable
             row(item)
         }
     }
+}
+
+/**
+ * An amount in a panel's words, bold and in its own [color], that opens the transactions behind it,
+ * [onOpen]: underlined, as a link is. Compose stretches its reach to 48 dp, nothing else to tap being
+ * that close. Without anything to open, it's the words alone. Its text is 4 dp in from its sides, so
+ * that the tap's round corners don't cut the line: 4 dp from a panel's content edge, it lines up with
+ * the panel's notes.
+ */
+@Composable
+fun AmountLink(
+    text: String,
+    onOpen: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Text(
+        modifier = modifier
+            .then(
+                if (onOpen == null) {
+                    Modifier
+                } else {
+                    Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button, onClick = onOpen)
+                }
+            )
+            .padding(horizontal = 4.dp),
+        text = text,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = color,
+            fontWeight = FontWeight.Bold,
+            textDecoration = if (onOpen != null) TextDecoration.Underline else null,
+        ),
+    )
 }
 
 /**
@@ -528,6 +591,9 @@ private val ShareLabelGap = 12.dp
 // The least a share row's percent takes, and the least room between the widest of them and the bars.
 private val PercentWidth = 60.dp
 private val PercentGap = 8.dp
+
+// A row that opens has this over and under its text, for the tap's fill; a short one has more.
+private val OpeningRowInset = 6.dp
 private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp
 private val MinBarHeight = 2.dp

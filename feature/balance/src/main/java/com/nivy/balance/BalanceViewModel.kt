@@ -1,6 +1,7 @@
 package com.nivy.balance
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -15,6 +16,8 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.navigation.BalanceScreen
+import com.nivy.navigation.Navigation
 import com.nivy.wallet.PeriodState
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.TimePeriod
@@ -37,6 +40,7 @@ class BalanceViewModel @Inject constructor(
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
     private val monthDetailUseCase: MonthDetailUseCase,
+    private val nav: Navigation,
 ) : ComposeViewModel<BalanceState, BalanceEvent>() {
 
     private var period by mutableStateOf(periodState.selected)
@@ -47,12 +51,17 @@ class BalanceViewModel @Inject constructor(
     private var balanceAfterPlannedPayments by mutableDoubleStateOf(0.0)
     private var plannedBy by mutableStateOf<LocalDate?>(null)
     private var detail by mutableStateOf<MonthDetail?>(null)
+    private var picked by mutableStateOf<LocalDate?>(null)
     private var loadJob: Job? = null
 
     @Composable
     override fun uiState(): BalanceState {
         LaunchedEffect(Unit) {
             start()
+        }
+        // Back from a page opened from it, the page still marks the day picked; opened anew, it doesn't.
+        DisposableEffect(Unit) {
+            onDispose { if (!nav.isOpen(BalanceScreen)) picked = null }
         }
 
         return BalanceState(
@@ -68,6 +77,7 @@ class BalanceViewModel @Inject constructor(
             plannedPaymentsAmount = plannedPaymentsAmount,
             plannedBy = plannedBy,
             detail = detail,
+            picked = picked,
         )
     }
 
@@ -76,6 +86,7 @@ class BalanceViewModel @Inject constructor(
             is BalanceEvent.OnNextMonth -> nextMonth()
             is BalanceEvent.OnSetPeriod -> setTimePeriod(event.timePeriod)
             is BalanceEvent.OnPreviousMonth -> previousMonth()
+            is BalanceEvent.OnPick -> picked = event.point
         }
     }
 
@@ -88,7 +99,10 @@ class BalanceViewModel @Inject constructor(
             baseCurrencyCode = currencyRepository.getBaseCurrency().code
             period = timePeriod
             // Another period's content is on its way: until all of it is, what the state holds isn't whole.
-            if (timePeriod != contentPeriod) contentPeriod = null
+            if (timePeriod != contentPeriod) {
+                contentPeriod = null
+                picked = null
+            }
 
             currentBalance = walletBalanceUseCase.balance(baseCurrencyCode).toDouble()
 

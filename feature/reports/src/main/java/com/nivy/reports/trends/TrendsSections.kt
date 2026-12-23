@@ -25,6 +25,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.domain.usecase.simulator.SimulationSummary
+import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.GroupTitle
@@ -43,7 +44,7 @@ import kotlin.math.abs
 /**
  * The trends under the net worth: the net worth, with the saved [simulations] once read, money in
  * and out, spending, habits and records, a group each. Tapping or dragging across a chart picks
- * the month every chart marks.
+ * the month every chart marks; an underlined amount opens the transactions it counts, [onOpen].
  */
 @Composable
 internal fun ColumnScope.TrendsSections(
@@ -53,6 +54,7 @@ internal fun ColumnScope.TrendsSections(
     simulations: List<SimulationSummary>?,
     onSelect: (Int) -> Unit,
     onOpenSimulator: (SimulationId?) -> Unit,
+    onOpen: (FigureScreen) -> Unit,
 ) {
     val months = detail.months
     val axis = monthAxis(months.map { it.period })
@@ -77,7 +79,7 @@ internal fun ColumnScope.TrendsSections(
     }
 
     GroupTitle(stringResource(R.string.trends_money_in_and_out))
-    IncomeExpensesPanel(months, axis, selected, currency, onSelect)
+    IncomeExpensesPanel(months, axis, selected, currency, onSelect, onOpen)
     Spacer(Modifier.height(16.dp))
     SavedPanel(months, axis, selected, currency, onSelect)
     if (months.any { it.savingsRate != null }) {
@@ -87,11 +89,11 @@ internal fun ColumnScope.TrendsSections(
 
     GroupTitle(stringResource(R.string.trends_spending))
     if (detail.categories.isNotEmpty()) {
-        CategoriesPanel(detail.categories, axis, selected, onSelect)
+        CategoriesPanel(detail.categories, axis, selected, months[selected].period, currency, onSelect, onOpen)
         Spacer(Modifier.height(16.dp))
     }
     if (detail.changes.isNotEmpty()) {
-        ChangesPanel(detail.changes, currency)
+        ChangesPanel(detail.changes, months.last().period, currency, onOpen)
         Spacer(Modifier.height(16.dp))
     }
     if (detail.shifts.isNotEmpty()) {

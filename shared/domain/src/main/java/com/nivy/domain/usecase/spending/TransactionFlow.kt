@@ -59,6 +59,7 @@ private suspend fun Transaction.asFlow(
             recurring = metadata.recurringRuleId != null,
             // A loan's money isn't a purchase.
             purchase = !income && metadata.loanId == null && metadata.loanRecordId == null,
+            id = id,
         )
     }
 }
@@ -69,6 +70,13 @@ private suspend fun Transaction.asFlow(
  */
 suspend fun TransactionRepository.paidBetween(from: Instant, to: Instant, accounts: Set<AccountId>): List<Transaction> =
     findAllBetween(from, to).filter { it.settled && it.getFromAccount() in accounts }.countedInStats()
+
+/**
+ * What's still due by [to] as the balance after planned payments counts it: from [monthStart], the
+ * running month's start, overdue too; nothing by a moment that's [now] or already gone.
+ */
+suspend fun TransactionRepository.dueBy(to: Instant, monthStart: Instant, now: Instant): List<Transaction> =
+    if (to.isAfter(now)) findAllDueToBetween(monthStart, to).filter { !it.settled } else emptyList()
 
 /**
  * What moves the [accounts]' balances from [from] to [to], each amount in the base currency with when:

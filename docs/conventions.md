@@ -78,6 +78,11 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
   tracked or without spending are in `Spending.kt` (`shared:domain`). The Balance page's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
+- **The transactions behind a figure:** a tap on an amount of Trends or Balance lists what it counts,
+  and they come to it: the amount says it as a `Figure` (its kind, its dates, its categories), which
+  counts by `Spending.kt`'s rules, and `FigureTransactionsUseCase` finds them. A new amount to tap is
+  a `Figure` too, never a filter of its own; `MonthDetailUseCaseTest` and `TrendsUseCaseTest` hold
+  each page's amounts against the transactions they open.
 - **A budget over a period:** it allows its amount for each of the period's months, counted from
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
@@ -364,6 +369,13 @@ One that looks smaller than those around it gives way to another drawing, as
   ("Credit limit", "Minimum"). Only an account's balance can be below zero, with a +/- button beside
   the ×; anywhere else, a sum that comes to less than zero shows it in red, and Enter doesn't take
   it. Where whole numbers alone are allowed, there's no separator.
+- **Amounts that open:** on Trends and Balance, an amount with transactions behind it is underlined,
+  as a link is, and a tap opens them: on their own under a chart (`AmountLink`), or in a row, all of
+  which takes the tap (`InfoRow` with `onOpen`, 48 dp tall at least). One with nothing behind it, or
+  a figure that isn't a sum of transactions, like a share or a forecast, has no line. The page that
+  opens (`FigureScreen`) is titled as the row was, its dates in grey under the title; "Spent" or
+  "Received" over what they come to, the biggest of them, how many they are, those still planned,
+  and the rest by day. Back, the page is where it was left, with the month or the day still picked.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.

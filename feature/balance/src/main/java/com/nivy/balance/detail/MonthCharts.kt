@@ -43,6 +43,7 @@ import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.ui.component.selects
 import com.nivy.wallet.ui.component.wholeAmount
 
 /**
@@ -166,24 +167,35 @@ private fun crowds(label: ChartLabel, other: ChartLabel, room: LabelRoom): Boole
     optionalInRuns(listOf(label, other), values = listOf(0.0, 1.0), chosen = null, room = room).first().optional
 
 /**
- * What was [spent] each step of the period, a bar a point: the slot of [today], when it's one of them,
- * stands out, the points past the first [actual], still ahead, are stubs, a dot under the [planned]
- * ones, with an expense planned, and a dashed line marks the [average] so far, when there's one, from
- * the first bar to today's: the legend names it, and the finding says it.
+ * What was [spent] each step of the period, a bar a point: the slot of the [marked] one, the one picked
+ * or today's, stands out, the points past the first [actual], still ahead, are stubs, a dot under the
+ * [planned] ones, with an expense planned, and a dashed line marks the [average] so far, when there's
+ * one, from the first bar to today's: the legend names it, and the finding says it. With an [onPick], a
+ * tap or a drag across picks a point, up to the last that has begun.
  */
 @Composable
-internal fun DailyBars(spent: List<Double>, actual: Int, today: Int?, planned: Set<Int>, average: Double?) {
+internal fun DailyBars(
+    spent: List<Double>,
+    actual: Int,
+    marked: Int?,
+    planned: Set<Int>,
+    average: Double?,
+    onPick: ((Int) -> Unit)? = null,
+) {
     // Money out, in the text's color: red means over or below zero. In minimal colors the planned
     // days' dots are already the text's color, so the bars are gray there.
     val filled = if (ColorMode.minimal) Gray else MaterialTheme.colorScheme.onSurface
     val highlight = MaterialTheme.colorScheme.surface
     val idle = Gray.copy(alpha = IdleAlpha)
     val dot = Orange
+    val pick = rememberUpdatedState(onPick)
+    val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
             .testTag("month_daily_bars")
+            .selects(spent.size, pick, haptics, last = (actual - 1).coerceAtLeast(0))
     ) {
         if (spent.isEmpty()) return@Canvas
         val slot = size.width / spent.size
@@ -191,10 +203,10 @@ internal fun DailyBars(spent: List<Double>, actual: Int, today: Int?, planned: S
         val bottom = size.height - DotSpace.toPx()
         val max = spent.max().takeIf { it > 0 }?.times(BarHeadroom) ?: 1.0
         fun height(amount: Double) = (amount / max).toFloat() * (bottom - BarTop.toPx())
-        if (today != null) {
+        if (marked != null) {
             drawRoundRect(
                 highlight,
-                topLeft = Offset(today * slot, 0f),
+                topLeft = Offset(marked * slot, 0f),
                 size = Size(slot, size.height),
                 cornerRadius = CornerRadius(SlotRadius.toPx()),
             )
