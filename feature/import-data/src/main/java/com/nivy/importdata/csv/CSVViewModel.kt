@@ -345,7 +345,7 @@ class CSVViewModel @Inject constructor(
                 handleFinishImport(event)
             }
 
-            CSVEvent.LeaveResult -> handleLeaveResult()
+            CSVEvent.Left -> handleLeft()
         }
     }
 
@@ -464,9 +464,8 @@ class CSVViewModel @Inject constructor(
     }
 
     // The view model outlives its page: a result left there would show again the next time it's opened.
-    private fun handleLeaveResult() {
-        nav.back()
-        resetState()
+    private fun handleLeft() {
+        if (uiState is UIState.Result) resetState()
     }
 
     private fun resetState() {
