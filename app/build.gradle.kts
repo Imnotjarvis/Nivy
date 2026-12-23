@@ -71,10 +71,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            proguardFile(getDefaultProguardFile("proguard-android-optimize.txt"))
 
             isDebuggable = false
             isDefault = false
@@ -100,10 +97,7 @@ android {
         create("demo") {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            proguardFile(getDefaultProguardFile("proguard-android-optimize.txt"))
 
             matchingFallbacks.add("release")
 
