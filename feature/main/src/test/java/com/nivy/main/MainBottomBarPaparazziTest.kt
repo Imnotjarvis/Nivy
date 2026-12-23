@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -25,6 +27,7 @@ import com.nivy.design.system.colors.Palette
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.model.MainTab
@@ -40,10 +43,11 @@ import java.util.UUID
  * The main screen's bar, docked along the bottom: the tabs' icons alone, the selected one in its
  * palette color and nothing else marking it, the + in the accent at the bar's end. Pill-shaped, the
  * tabs and the + nested in one centered 282 dp pill; classic, from edge to edge under
- * a line, the icons mirroring the +. The pill-shaped bar over a list of cards: they show around the
- * pill, which stands apart from them. The add menu open on each, over the dim, its end on the
- * bar's, its quick adds under their heading, the heading's Edit 48 dp tall: the row right under it
- * would take a tap any nearer to it. Without the phone's bars, which the test would draw over it.
+ * a line, the icons mirroring the +. The pill-shaped bar over a list of cards: they show whole around
+ * the pill, which stands apart from them, and fade out as far at the screen's bottom edge as at its
+ * top. The add menu open on each, over the dim, its end on the bar's, its quick adds under their
+ * heading, the heading's Edit 48 dp tall: the row right under it would take a tap any nearer to it.
+ * Without the phone's bars, which the test would draw over it.
  */
 @RunWith(TestParameterInjector::class)
 class MainBottomBarPaparazziTest(
@@ -68,12 +72,13 @@ class MainBottomBarPaparazziTest(
     }
 
     @Test
-    fun `snapshot the bar over a list of cards`() = shot {
-        // A list scrolled under the bar: blocks of the cards' color and corners, 16 dp from the
-        // screen's sides and 12 dp apart, two passing behind the bar.
+    fun `snapshot the bar over a list of cards`() = shot(statusBar = 32.dp, navigationBar = 24.dp) {
+        // A list scrolled halfway: blocks of the cards' color and corners, 16 dp from the screen's
+        // sides and 12 dp apart, one passing under its top edge, two behind the bar.
         Column(
-            modifier = Modifier.fillMaxSize().offset(y = CardsUnderBar).padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+            modifier = Modifier.fillMaxSize().offset(y = CardsUnderBar)
+                .wrapContentHeight(Alignment.Bottom, unbounded = true).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             repeat(Cards) {
                 Spacer(
@@ -102,21 +107,28 @@ class MainBottomBarPaparazziTest(
 
     private fun shot(tab: MainTab) = shot { SampleBottomBar(tab = tab) }
 
-    private fun shot(content: @Composable BoxWithConstraintsScope.() -> Unit) {
+    // In a window with the phone's bars, for what they change: none, unless a picture gives them.
+    private fun shot(
+        statusBar: Dp = 0.dp,
+        navigationBar: Dp = 0.dp,
+        content: @Composable BoxWithConstraintsScope.() -> Unit,
+    ) {
         snapshot(theme, minimal = colors == Colors.Minimal) {
-            NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
-                // The whole screen, as the main screen gives it.
-                BoxWithConstraints(Modifier.fillMaxSize(), content = content)
+            WithNavigationBar(navigationBar, statusBar) {
+                NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
+                    // The whole screen, as the main screen gives it.
+                    BoxWithConstraints(Modifier.fillMaxSize(), content = content)
+                }
             }
         }
     }
 }
 
-// Four cards, the last one's bottom this far under the screen's: the one before passes behind the
-// pill's top.
-private const val Cards = 4
+// Cards from over the screen's top edge to this far under its bottom one, a card under each fade: the
+// one before the last passes behind the pill's top.
+private const val Cards = 8
 private val CardHeight = 120.dp
-private val CardsUnderBar = 100.dp
+private val CardsUnderBar = 75.dp
 
 private val Bank = previewAccount("Main Bank", Palette.Blue3, icon = "bank", currency = "EUR", id = UUID(0, 1))
 private val Cash = previewAccount("Cash", Palette.Green, icon = "cash", currency = "EUR", id = UUID(0, 2))
