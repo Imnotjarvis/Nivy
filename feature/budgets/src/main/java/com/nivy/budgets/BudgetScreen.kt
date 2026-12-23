@@ -13,6 +13,7 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.LocalPeriodState
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.navigation.PieChartStatisticScreen
@@ -87,7 +88,7 @@ import androidx.compose.material3.MaterialTheme
 fun BoxWithConstraintsScope.BudgetTab(modifier: Modifier = Modifier) {
     val viewModel: BudgetViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
-    LaunchedEffect(Unit) {
+    LaunchedEffect(LocalOutsideChanges.current) {
         viewModel.onEvent(BudgetScreenEvent.OnOpen)
     }
 

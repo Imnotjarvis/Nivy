@@ -6,17 +6,13 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.SaveHaptics
-import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.QuickAdd
-import com.nivy.data.model.TransactionId
-import com.nivy.data.model.getFromValue
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.domain.UserWrites
-import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.domain.usecase.planned.AutomaticPaymentsUseCase
 import com.nivy.domain.usecase.quickadd.QuickAddUseCase
 import com.nivy.navigation.EditTransactionScreen
@@ -32,12 +28,8 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-/** What a quick add just saved: the transaction, to take back, and what it was. */
-data class QuickAdded(val transaction: TransactionId, val quickAdd: QuickAdd, val value: PositiveValue)
 
 @HiltViewModel
 class MainViewModel @Inject constructor(
@@ -66,15 +58,6 @@ class MainViewModel @Inject constructor(
     var amountAsked by mutableStateOf<QuickAdd?>(null)
         private set
 
-    /** What the last quick add saved, while it can still be taken back. */
-    var added by mutableStateOf<QuickAdded?>(null)
-        private set
-
-    /** The automatic planned payments just added, while they can still be taken back. */
-    var autoAdded by mutableStateOf<ImmutableList<AutoPaid>?>(null)
-        private set
-
-    private var undoShown: Job? = null
     private var addingDue: Job? = null
 
     /** Again on coming back to the main screen: the quick adds may have changed meanwhile. */
@@ -139,76 +122,19 @@ class MainViewModel @Inject constructor(
     fun addAutomaticPayments() {
         if (addingDue?.isActive == true) return
         addingDue = viewModelScope.launch {
-            var paid = emptyList<AutoPaid>()
-            userWrites.run(R.string.msg_change_not_saved) { paid = automaticPaymentsUseCase.addDue() }
-            if (paid.isNotEmpty()) showUndo(paid.toImmutableList())
-        }
-    }
-
-    /**
-     * Takes back what the message offers to: what the last quick add saved, or the automatic planned
-     * payments just added, which are due again.
-     */
-    fun undo() {
-        val quick = added
-        val automatic = autoAdded
-        hideUndo()
-        viewModelScope.launch {
-            userWrites.run(R.string.msg_change_not_saved) {
-                quick?.let { quickAddUseCase.undo(it.transaction) }
-                automatic?.let { automaticPaymentsUseCase.undo(it) }
-            }
+            userWrites.run(R.string.msg_change_not_saved) { automaticPaymentsUseCase.addDue() }
         }
     }
 
     private fun add(quickAdd: QuickAdd, amount: PositiveDouble?) {
         viewModelScope.launch {
-            var saved: QuickAdded? = null
+            var added = false
             val wrote = userWrites.run(R.string.msg_transaction_not_saved) {
-                saved = quickAddUseCase.add(quickAdd, amount)?.let { QuickAdded(it.id, quickAdd, it.getFromValue()) }
+                added = quickAddUseCase.add(quickAdd, amount) != null
             }
-            val done = saved
-            when {
-                !wrote -> saveHaptics.ended(saved = false)
-                // A transfer between currencies without a rate: the editor asks for one.
-                done == null -> edit(quickAdd, amount)
-                else -> {
-                    saveHaptics.ended(saved = true)
-                    showUndo(done)
-                }
-            }
+            // Neither added nor failed, it's a transfer between currencies without a rate: the
+            // editor asks for one.
+            if (wrote && !added) edit(quickAdd, amount) else saveHaptics.ended(saved = added)
         }
-    }
-
-    // One message at a time: the latest replaces the other.
-    private fun showUndo(quickAdded: QuickAdded) {
-        hideUndo()
-        added = quickAdded
-        undoShown = viewModelScope.launch {
-            delay(UndoShownMillis)
-            added = null
-        }
-    }
-
-    private fun showUndo(paid: ImmutableList<AutoPaid>) {
-        hideUndo()
-        autoAdded = paid
-        undoShown = viewModelScope.launch {
-            delay(AutoUndoShownMillis)
-            autoAdded = null
-        }
-    }
-
-    private fun hideUndo() {
-        undoShown?.cancel()
-        added = null
-        autoAdded = null
-    }
-
-    private companion object {
-        // Long enough to read it and reach Undo; longer for what was added without a tap, as the
-        // app opens, when it's least expected.
-        const val UndoShownMillis = 5_000L
-        const val AutoUndoShownMillis = 8_000L
     }
 }

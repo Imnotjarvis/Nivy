@@ -1,7 +1,6 @@
 package com.nivy.categories
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +19,7 @@ import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
@@ -68,7 +68,9 @@ class CategoriesViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): CategoriesScreenState {
-        LaunchedEffect(Unit) {
+        PageLoadEffect { opening ->
+            // The search field starts empty, so the list does too.
+            if (opening) searchQuery.value = ""
             start()
         }
 
@@ -107,8 +109,6 @@ class CategoriesViewModel @Inject constructor(
     private var transactions = emptyList<Transaction>()
 
     private fun start() {
-        // The search field starts empty, so the list does too.
-        searchQuery.value = ""
         viewModelScope.launch(dispatchers.io) {
             initialise()
             loadCategories()

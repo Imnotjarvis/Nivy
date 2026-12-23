@@ -3,9 +3,7 @@ package com.nivy.main
 import android.database.sqlite.SQLiteFullException
 import com.nivy.base.SaveHaptics
 import io.mockk.Called
-import kotlinx.collections.immutable.persistentListOf
 import com.nivy.domain.usecase.planned.AutomaticPaymentsUseCase
-import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.CategoryId
@@ -30,7 +28,6 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -74,7 +71,7 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `a quick add with an amount is added at once, and can be taken back`() = runTest(dispatcher) {
+    fun `a quick add with an amount is added at once`() = runTest(dispatcher) {
         // given
         coEvery { quickAddUseCase.add(Metro, null) } returns MetroAdded
 
@@ -84,53 +81,21 @@ class MainViewModelTest {
 
         // then
         viewModel.amountAsked shouldBe null
-        viewModel.added shouldBe QuickAdded(MetroAdded.id, Metro, MetroAdded.value)
-
-        // when
-        viewModel.undo()
-        runCurrent()
-
-        // then
-        coVerify { quickAddUseCase.undo(MetroAdded.id) }
-        viewModel.added shouldBe null
+        coVerify(exactly = 1) { quickAddUseCase.add(Metro, null) }
+        verify { nav wasNot Called }
     }
 
     @Test
-    fun `the automatic payments that came due are added as the app opens, and can be taken back`() =
+    fun `the automatic payments that came due are added as the app opens, without a click`() =
         runTest(dispatcher) {
-            // given
-            val salary = mockk<AutoPaid>()
-            coEvery { automaticPaymentsUseCase.addDue() } returns listOf(salary)
-
             // when
             viewModel.addAutomaticPayments()
             runCurrent()
 
             // then
-            viewModel.autoAdded shouldBe persistentListOf(salary)
+            coVerify(exactly = 1) { automaticPaymentsUseCase.addDue() }
             verify { saveHaptics wasNot Called }
-
-            // when
-            viewModel.undo()
-            runCurrent()
-
-            // then
-            coVerify { automaticPaymentsUseCase.undo(listOf(salary)) }
-            viewModel.autoAdded shouldBe null
         }
-
-    @Test
-    fun `with nothing come due, nothing is told`() = runTest(dispatcher) {
-        // given
-        coEvery { automaticPaymentsUseCase.addDue() } returns emptyList()
-
-        // when
-        viewModel.addAutomaticPayments()
-        runCurrent()
-
-        // then
-        viewModel.autoAdded shouldBe null
-    }
 
     @Test
     fun `one without an amount asks for it, then is added with it`() = runTest(dispatcher) {
@@ -165,7 +130,6 @@ class MainViewModelTest {
         runCurrent()
 
         // then: nothing is saved yet, so nothing clicks
-        viewModel.added shouldBe null
         verify { saveHaptics wasNot Called }
         verify {
             nav.navigateTo(
@@ -182,14 +146,12 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `the phone clicks once a quick add is added, not when it's taken back`() = runTest(dispatcher) {
+    fun `the phone clicks once a quick add is added`() = runTest(dispatcher) {
         // given
         coEvery { quickAddUseCase.add(Metro, null) } returns MetroAdded
 
         // when
         viewModel.quickAdd(Metro)
-        runCurrent()
-        viewModel.undo()
         runCurrent()
 
         // then
@@ -209,28 +171,6 @@ class MainViewModelTest {
         // then
         verify(exactly = 1) { saveHaptics.ended(any()) }
         verify(exactly = 1) { saveHaptics.ended(saved = false) }
-    }
-
-    @Test
-    fun `Undo goes away after five seconds`() = runTest(dispatcher) {
-        // given
-        coEvery { quickAddUseCase.add(Metro, null) } returns MetroAdded
-        viewModel.quickAdd(Metro)
-        runCurrent()
-
-        // when
-        advanceTimeBy(4_900)
-        runCurrent()
-
-        // then
-        viewModel.added shouldBe QuickAdded(MetroAdded.id, Metro, MetroAdded.value)
-
-        // when
-        advanceTimeBy(200)
-        runCurrent()
-
-        // then
-        viewModel.added shouldBe null
     }
 
     private companion object {
