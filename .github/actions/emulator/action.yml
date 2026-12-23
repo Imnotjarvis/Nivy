@@ -1,0 +1,96 @@
+# Runs a script on an Android emulator, for the demo and device jobs. The step that uses this sets
+# the time limit, as a step in here can't have one.
+name: Emulator
+description: Starts an emulator with the Android version the app targets, and runs a script on it.
+inputs:
+  script:
+    description: The commands to run once the emulator is up, each on its own line.
+    required: true
+  api:
+    # What comes with the target (edge-to-edge, back handling) is then what gets tested.
+    description: The Android version, the app's target-sdk in gradle/libs.versions.toml.
+    default: '36'
+runs:
+  using: composite
+  steps:
+    # The emulator's userdata partition needs several GB (run 5 failed with "Not enough space").
+    # GitHub's machines have plenty free by now; when one is short, the toolchains no job uses go.
+    - name: Free disk space if it's short
+      shell: bash
+      run: |
+        free=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+        echo "$free GB free"
+        if [ "$free" -lt 20 ]; then
+            sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+            df -h /
+        fi
+
+    - name: Enable KVM
+      shell: bash
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    # Plain Android (AOSP), like a phone without Google services, when Google publishes that image;
+    # Google APIs otherwise.
+    - name: Pick the emulator system image
+      id: image
+      shell: bash
+      env:
+        API: ${{ inputs.api }}
+      run: |
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        available=$("$sdkmanager" --list 2>/dev/null)
+        for tag in default google_apis; do
+          if grep -q "system-images;android-$API;$tag;x86_64" <<< "$available"; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "Using system-images;android-$API;$tag;x86_64"
+            exit 0
+          fi
+        done
+        echo "::error::No x86_64 system image for API $API"
+        exit 1
+
+    # The system image takes 1 to 4 minutes to download from Google; bump the key's -v to
+    # refresh it. The path is ANDROID_HOME's on GitHub's Ubuntu runners. The AVD isn't cached:
+    # it takes 2 seconds to create, and a boot snapshot would save half a minute of booting
+    # for gigabytes of the repository's 10 GB cache allowance, which Gradle's caches need.
+    - name: Cache the emulator system image
+      id: system-image
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /usr/local/lib/android/sdk/system-images/android-${{ inputs.api }}/${{ steps.image.outputs.tag }}/x86_64
+        key: system-image-${{ inputs.api }}-${{ steps.image.outputs.tag }}-x86_64-v1
+
+    # Google's server sometimes cuts the download short (run 16: "Error reading Zip content"),
+    # and the emulator step doesn't retry, so fetch the image here first.
+    - name: Download the emulator system image
+      if: steps.system-image.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        IMAGE: system-images;android-${{ inputs.api }};${{ steps.image.outputs.tag }};x86_64
+      run: |
+        sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        yes | "$sdkmanager" --licenses > /dev/null
+        for attempt in 1 2 3; do
+          "$sdkmanager" --install "$IMAGE" > /dev/null && exit 0
+          echo "Download failed (attempt $attempt of 3)."
+          sleep $((attempt * 20))
+        done
+        exit 1
+
+    # A fresh AVD, cold-booted (-no-snapshot), so every run starts from a clean install. A phone's
+    # screen: the default AVD's, 320 by 640 dp, is smaller than any phone, and onboarding's
+    # buttons were below its fold.
+    - name: Run the script on the emulator
+      uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+      with:
+        api-level: ${{ inputs.api }}
+        arch: x86_64
+        target: ${{ steps.image.outputs.tag }}
+        profile: pixel_6
+        disk-size: 3072M
+        emulator-options: -no-snapshot -no-window -gpu lavapipe -noaudio -no-boot-anim -camera-back none
+        disable-animations: true
+        script: ${{ inputs.script }}

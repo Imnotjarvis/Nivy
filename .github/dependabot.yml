@@ -37,7 +37,8 @@ updates:
         versions: ['>= 2.5.0']
 
   - package-ecosystem: github-actions
-    directory: /
+    # The workflows, and the steps they share.
+    directories: [/, /.github/actions/*]
     schedule:
       interval: weekly
       day: monday

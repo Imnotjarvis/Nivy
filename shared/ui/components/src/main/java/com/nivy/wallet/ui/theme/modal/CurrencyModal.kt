@@ -35,7 +35,7 @@ fun BoxWithConstraintsScope.CurrencyModal(
 
     onSetCurrency: (String) -> Unit
 ) {
-    var currency by remember(id) {
+    var currency by remember(dialogOpening(visible)) {
         mutableStateOf(initialCurrency ?: NivyCurrency.getDefault())
     }
 

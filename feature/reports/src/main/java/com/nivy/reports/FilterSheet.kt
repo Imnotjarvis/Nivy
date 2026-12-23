@@ -33,6 +33,7 @@ import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -73,9 +74,10 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     }
     // A new id each time the sheet opens, kept as it closes: it starts again from the page's
     // filter, and shows what it showed while it goes.
-    val sheetId = dialogData(remember(visible) { if (visible) UUID.randomUUID() else null })
-    var localFilter by remember(sheetId, filter, startingFilter) {
-        mutableStateOf(filter ?: startingFilter)
+    val sheetId = dialogOpening(visible)
+    val pageFilter = dialogData(filter, visible)
+    var localFilter by remember(sheetId, pageFilter, startingFilter) {
+        mutableStateOf(pageFilter ?: startingFilter)
     }
     val setLocalFilter = { newFilter: ReportFilter ->
         localFilter = newFilter
@@ -114,7 +116,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
         FilterTitle(
             // Only where it would change something: the page has a report, or the sheet isn't
             // where a new filter starts. A filter's id is new each time, so it doesn't count.
-            canClear = filter != null || localFilter.copy(id = startingFilter.id) != startingFilter,
+            canClear = pageFilter != null || localFilter.copy(id = startingFilter.id) != startingFilter,
             onClear = {
                 // The sheet goes back to where a new filter starts, and the page to no report.
                 localFilter = startingFilter

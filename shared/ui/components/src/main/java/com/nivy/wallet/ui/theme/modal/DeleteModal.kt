@@ -34,7 +34,7 @@ fun BoxWithConstraintsScope.DeleteModal(
     onDelete: () -> Unit,
 ) {
     // Deleting clears what the text names: the dialog keeps its words while it fades out.
-    val shownDescription = dialogData(description.takeIf { visible }).orEmpty()
+    val shownDescription = dialogData(description, visible)
 
     NivyModal(
         modifier = modifier,
@@ -84,9 +84,13 @@ fun BoxWithConstraintsScope.DeleteConfirmationModal(
     iconStart: Int = R.drawable.ic_delete,
     onDelete: () -> Unit,
 ) {
-    var deletionTextFieldValue by remember(this) {
+    // Each time it opens, nothing's typed.
+    var deletionTextFieldValue by remember(dialogOpening(visible)) {
         mutableStateOf(TextFieldValue(""))
     }
+    // Closing clears the name its page checks: the button stays on while the dialog fades out.
+    val canDelete = dialogData(enableDeletionButton, visible)
+
     NivyModal(
         modifier = modifier,
         id = id,
@@ -96,7 +100,7 @@ fun BoxWithConstraintsScope.DeleteConfirmationModal(
             ModalNegativeButton(
                 text = buttonText,
                 iconStart = iconStart,
-                enabled = enableDeletionButton
+                enabled = canDelete
             ) {
                 onDelete()
             }

@@ -34,6 +34,7 @@ import com.nivy.wallet.ui.theme.components.NivySlider
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -46,7 +47,7 @@ internal fun BoxWithConstraintsScope.ChooseCornerRadiusModal(
 ) {
     val matchPhone = AppCornerRadius.matchPhone.value.roundToInt()
     // The choice shown until it's set: a radius in dp, or null to match the phone.
-    var choice by remember(visible) { mutableStateOf(AppCornerRadius.setting?.value?.roundToInt()) }
+    var choice by remember(dialogOpening(visible)) { mutableStateOf(AppCornerRadius.setting?.value?.roundToInt()) }
     val radius = choice ?: matchPhone
     val haptics = LocalHapticFeedback.current
 

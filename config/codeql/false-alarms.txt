@@ -1,0 +1,4 @@
+# Serious CodeQL findings that someone looked into and that aren't a problem here, so they don't
+# stop a merge: the rule, the file and the reason, on one line. Any other critical or high finding
+# fails CodeQL's check. For example:
+#   java/improper-intent-verification app/src/main/java/com/nivy/Receiver.kt It checks the action.

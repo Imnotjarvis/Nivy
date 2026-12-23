@@ -106,8 +106,10 @@ fun BoxWithConstraintsScope.LoanModal(
     var nameTextFieldValue by remember(shown?.id) {
         mutableStateOf(selectEndTextFieldValue(loan?.name?.value))
     }
+    // Closing sets the page's date back to now: the dialog keeps the one picked.
+    val pickedTime = dialogData(dateTime, visible = modal != null)
     val dateTime = shown?.loan?.dateTime ?: with(timeConverter) {
-        dateTime.toLocalDateTime()
+        pickedTime.toLocalDateTime()
     }
     var type by remember(shown?.id) {
         mutableStateOf(shown?.loan?.type ?: LoanType.BORROW)

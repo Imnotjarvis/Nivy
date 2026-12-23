@@ -320,10 +320,12 @@ One that looks smaller than those around it gives way to another drawing, as
   show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
-  no touches and keeps showing its data, which its page has cleared (`dialogData`). Its × and its
-  main action sit at its foot, clear of the navigation bar, on the sheet's color, and × leaves
-  things as they were. A choice a sheet's row opens, as the buckets' Carry over month, unfolds in
-  place under the row, the sheet scrolling to show it, never as a second sheet over it.
+  no touches and stays as it was left: it keeps its data, which its page has cleared or changed by
+  then (`dialogData`), and what's typed or chosen in it, which starts anew each time it opens
+  (`dialogOpening`). Its × and its main action sit at its foot, clear of the navigation bar, on the
+  sheet's color, and × leaves things as they were. A choice a sheet's row opens, as the buckets'
+  Carry over month, unfolds in place under the row, the sheet scrolling to show it, never as a
+  second sheet over it.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
@@ -623,6 +625,8 @@ uses becomes `internal`.
   it (`@3d3c42e5… # v7.0.1`), as a version can be moved to other code; Dependabot raises both, once
   a release is a week old. A checkout doesn't keep the run's token (`persist-credentials: false`).
   `uvx zizmor .` runs it on your machine.
+- CodeQL fails on a critical or high finding. A false alarm passes once
+  `config/codeql/false-alarms.txt` says why it is one.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
@@ -641,6 +645,9 @@ uses becomes `internal`.
   records nothing, and writes a sheet a test to `build/screenshots/`: each picture beside its
   reference image, in each of the test's colors. `--as A`, then `--as B` after changing the code,
   puts the versions side by side.
+- On CI two machines share the unit and screenshot tests (`scripts/testTasks.sh`), and a module that
+  didn't change takes its results from the cache. At night all of them run again on `main`, as some
+  use random data.
 - Instrumented tests (`src/androidTest` in `shared:data:core` and `shared:domain`) cover what
   needs a real database or real files: migrations, balances, backups.
 - `main` takes changes through pull requests only, squash-merged, once these checks pass:

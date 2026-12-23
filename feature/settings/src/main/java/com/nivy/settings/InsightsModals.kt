@@ -8,6 +8,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import java.util.UUID
 
 /**
@@ -45,8 +48,9 @@ internal fun BoxScope.InsightsKeyModal(
     onSave: (String) -> Unit,
     onRemove: () -> Unit,
 ) {
-    // Forgotten as the sheet closes, so the key pasted doesn't stay in it.
-    var pasted by remember(visible) { mutableStateOf(TextFieldValue("")) }
+    var pasted by remember { mutableStateOf(TextFieldValue("")) }
+    // Saving a key or removing it changes this as the sheet closes.
+    val removable = dialogData(keyAdded, visible)
     NivyModal(
         id = remember { UUID.randomUUID() },
         visible = visible,
@@ -58,6 +62,8 @@ internal fun BoxScope.InsightsKeyModal(
             }
         },
     ) {
+        // Forgotten once the sheet has closed, so the key pasted doesn't stay in it.
+        DisposableEffect(Unit) { onDispose { pasted = TextFieldValue("") } }
         Spacer(Modifier.height(32.dp))
         ModalTitle(text = stringResource(R.string.insights_openrouter_key))
         Spacer(Modifier.height(24.dp))
@@ -83,7 +89,7 @@ internal fun BoxScope.InsightsKeyModal(
         SheetLine(stringResource(R.string.insights_key_left_out))
         Spacer(Modifier.height(4.dp))
         SheetLine(stringResource(R.string.insights_key_limit))
-        if (keyAdded) {
+        if (removable) {
             Spacer(Modifier.height(24.dp))
             NivyOutlinedButton(
                 modifier = Modifier.padding(start = 24.dp),
@@ -109,7 +115,7 @@ internal fun BoxScope.InsightsModelModal(
     dismiss: () -> Unit,
     onSave: (String) -> Unit,
 ) {
-    var typed by remember(visible, model) { mutableStateOf(selectEndTextFieldValue(model)) }
+    var typed by remember(dialogOpening(visible)) { mutableStateOf(selectEndTextFieldValue(model)) }
     NivyModal(
         id = remember { UUID.randomUUID() },
         visible = visible,
