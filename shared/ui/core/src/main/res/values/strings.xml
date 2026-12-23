@@ -706,7 +706,14 @@
     <string name="privacy">Privacy</string>
     <string name="notifications">Notifications</string>
     <string name="your_data">Your data</string>
-    <string name="backup_data">Back up data</string>
+    <!-- The weekly backup: where it goes and how many stay, or what to do when it can't get there -->
+    <string name="weekly_backup">Back up every week</string>
+    <string name="weekly_backup_off">To a folder you choose\nKeeps the last %1$d</string>
+    <string name="weekly_backup_on">To %1$s\nKeeps the last %2$d</string>
+    <string name="weekly_backup_failed">Couldn\'t save to %1$s\nTurn it off and on to choose a folder again</string>
+    <string name="back_up_now">Back up now</string>
+    <string name="back_up_now_description">All your data in one file</string>
+    <string name="last_backup_on">Last backup on %1$s</string>
     <string name="import_data">Import data</string>
     <string name="lock_app">Lock app</string>
     <string name="lock_app_description">Asks for your fingerprint, face or screen lock</string>
@@ -722,11 +729,11 @@
     <string name="hide_income_description">Tap the hidden income to show it for 5 seconds</string>
     <string name="delete_all_data">Delete all data</string>
     <string name="delete_all_user_data_question">Delete all user data?</string>
-    <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. It can\'t be recovered.</string>
+    <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. The backups already saved stay in their folders.</string>
     <string name="your_account">your account</string>
     <string name="confirm_all_userd_data_deletion">Confirm permanent deletion for %1$s</string>
     <string name="all_of_your_data">all of your data</string>
-    <string name="final_deletion_warning">Last warning: after you tap \"Delete\", your data is lost for good.</string>
+    <string name="final_deletion_warning">Last warning: after you tap \"Delete\", only a backup can bring your data back.</string>
     <string name="exporting_data">Exporting data</string>
     <string name="exporting_data_description">Please wait, exporting data</string>
     <string name="month_starts_on">Month starts on</string>
@@ -1290,6 +1297,7 @@
     <string name="msg_enter_exchange_rate">Enter the exchange rate for this transfer</string>
     <string name="msg_no_loan_exchange_rate">There\'s no exchange rate to the loan\'s currency. Add one in Exchange rates, then try again.</string>
     <string name="msg_export_failed">Couldn\'t save the file</string>
+    <string name="msg_weekly_backup_not_saved">Couldn\'t save a backup to that folder, so the weekly one stays off</string>
     <string name="msg_transaction_not_saved">Couldn\'t save the transaction</string>
     <string name="msg_account_not_saved">Couldn\'t save the account</string>
     <string name="msg_category_not_saved">Couldn\'t save the category</string>
@@ -1533,13 +1541,13 @@
     <string name="enter_tag_name">Enter tag name</string>
 
     <!-- The import: where the data comes from, how to get its file, the wait and the result -->
-    <string name="import_backup_note">A file saved with Back up data</string>
+    <string name="import_backup_note">One you saved, or a weekly one</string>
     <string name="import_cashew_note">The data file it exports</string>
     <string name="import_csv">CSV file</string>
     <string name="import_csv_note">A table from a bank or another app</string>
     <string name="import_backup_title">Import a Nivy backup</string>
     <string name="import_backup_save">Back up the data in Nivy</string>
-    <string name="import_backup_save_note">Settings > \"Back up data\"\nNot \"Export to CSV\", which has only the transactions</string>
+    <string name="import_backup_save_note">Settings > \"Back up now\", or take the newest weekly backup\nNot \"Export to CSV\", which has only the transactions</string>
     <string name="import_backup_choose_note">Its name ends in .zip or .json</string>
     <string name="import_cashew_title">Import from Cashew</string>
     <string name="import_cashew_open">Open Cashew</string>

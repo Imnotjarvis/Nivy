@@ -2,8 +2,10 @@ package com.nivy.wallet
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.biometric.AuthenticationResult
 import androidx.biometric.BiometricPrompt
+import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -14,11 +16,14 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SettingsScreen
+import com.nivy.ui.R
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +75,8 @@ class RootViewModelTest {
     }
     private val themeState = ThemeState()
     private val nav = Navigation()
+    private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
+    private val toaster = mockk<Toaster>(relaxed = true)
 
     private var now = 0L
     private val clock = mockk<ElapsedClock> { every { millis() } answers { now } }
@@ -96,6 +103,8 @@ class RootViewModelTest {
         nav = nav,
         appPreferences = appPreferences,
         transactionReminderScheduler = mockk(relaxed = true),
+        weeklyBackupUseCase = weeklyBackupUseCase,
+        toaster = toaster,
         migrationsManager = mockk(relaxed = true),
         dateFormatState = mockk(relaxed = true),
         features = mockk<Features> { every { allFeatures } returns emptyList() },
@@ -162,6 +171,57 @@ class RootViewModelTest {
 
         // then
         AppBottomBar.style shouldBe BottomBarStyle.CLASSIC
+    }
+
+    @Test
+    fun `starting the app keeps the weekly backup scheduled`() = runTest(dispatcher) {
+        // when
+        startedViewModel()
+
+        // then
+        coVerify(exactly = 1) { weeklyBackupUseCase.keepScheduled() }
+    }
+
+    @Test
+    fun `a folder picked goes to what asked for it`() = runTest(dispatcher) {
+        // given
+        val folder = mockk<Uri>()
+        val picked = mutableListOf<Uri>()
+        val viewModel = startedViewModel()
+        viewModel.awaitFile { picked += it }
+
+        // when
+        viewModel.folderPicked(folder)
+
+        // then
+        picked shouldBe listOf(folder)
+        coVerify(exactly = 0) { weeklyBackupUseCase.turnOn(any()) }
+    }
+
+    @Test
+    fun `a folder picked after Android closed the app still turns the weekly backup on`() = runTest(dispatcher) {
+        // given: a view model that didn't ask for it
+        val folder = mockk<Uri>()
+        coEvery { weeklyBackupUseCase.turnOn(folder) } returns true
+
+        // when
+        startedViewModel().folderPicked(folder)
+
+        // then
+        coVerify(exactly = 1) { weeklyBackupUseCase.turnOn(folder) }
+        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
+    }
+
+    @Test
+    fun `and says so if that folder doesn't take it`() = runTest(dispatcher) {
+        // given
+        coEvery { weeklyBackupUseCase.turnOn(any()) } returns false
+
+        // when
+        startedViewModel().folderPicked(mockk())
+
+        // then
+        coVerify { toaster.show(R.string.msg_weekly_backup_not_saved, any()) }
     }
 
     @Test

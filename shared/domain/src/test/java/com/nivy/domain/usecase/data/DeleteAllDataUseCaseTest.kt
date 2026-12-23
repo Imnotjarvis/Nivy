@@ -24,6 +24,7 @@ import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.SimulationRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -56,6 +57,14 @@ class DeleteAllDataUseCaseTest {
         PreferenceDataStoreFactory.create(produceFile = { File(folder.root, "settings.preferences_pb") })
     }
 
+    // What the settings still held as the weekly backup was turned off, which reads its folder there.
+    private var settingsAsItGoesOff: Set<String>? = null
+    private val weeklyBackup = mockk<WeeklyBackupUseCase> {
+        coEvery { turnOff() } coAnswers {
+            settingsAsItGoesOff = dataStore.data.first().asMap().keys.map { it.name }.toSet()
+        }
+    }
+
     private val cipher = FakeKeyCipher()
     private val insights by lazy { InsightsSettings(dataStore, cipher, TestDispatchersProvider) }
 
@@ -80,6 +89,7 @@ class DeleteAllDataUseCaseTest {
             quickAddRepository = mockk<QuickAddRepository> { coEvery { deleteAll() } answers { delete() } },
             simulationRepository = mockk<SimulationRepository> { coEvery { deleteAll() } answers { delete() } },
             insightsSettings = insights,
+            weeklyBackupUseCase = weeklyBackup,
         )
     }
 
@@ -134,5 +144,18 @@ class DeleteAllDataUseCaseTest {
         insights.model.first() shouldBe InsightsSettings.DefaultModel
         insights.lastAnswer.first() shouldBe null
         cipher.forgotten shouldBe 1
+    }
+
+    @Test
+    fun `the weekly backup is turned off, while the settings still say which folder to give back`() = runTest {
+        // given
+        dataStore.edit { it[stringPreferencesKey("weekly_backup_folder")] = "content://folder" }
+
+        // when
+        useCase()
+
+        // then
+        settingsAsItGoesOff shouldBe setOf("weekly_backup_folder")
+        dataStore.data.first().asMap() shouldBe mapOf(Pair(LegacySettingsMigration.Migrated, true))
     }
 }
