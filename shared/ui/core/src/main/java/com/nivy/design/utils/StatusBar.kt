@@ -17,8 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -54,18 +52,7 @@ fun BoxScope.WithStatusBarShade(
     val shade = if (darkIcons == darkText) colors.background else colors.onBackground
     Spacer(
         modifier.matchParentSize().drawWithCache {
-            val height = bars.getTop(this)
-            if (height == 0) return@drawWithCache onDrawBehind {}
-            // Keep the clock legible, then fade past the bar without a visible edge.
-            val end = height * 1.4f
-            val fade = Brush.verticalGradient(
-                0f to shade.copy(alpha = 0.76f),
-                0.5f to shade.copy(alpha = 0.64f),
-                0.8f to shade.copy(alpha = 0.14f),
-                1f to shade.copy(alpha = 0f),
-                endY = end,
-            )
-            onDrawBehind { drawRect(fade, size = Size(size.width, end)) }
+            pageFade(shade, edge = 0f, end = bars.getTop(this) * FadePerBar)
         }
     )
 }

@@ -148,10 +148,9 @@ fun rememberBottomBarScroll(): BottomBarScroll {
 }
 
 /**
- * How far the bar slides down to be off the screen, in px: its height including the pill's fade,
- * the classic bar's hairline and the navigation bar under them, each in whole px
- * as the bar is laid out. Its + slides as far, and the message above it too, but for the navigation
- * bar.
+ * How far the bar slides down to be off the screen, in px: its height, the classic bar's hairline and
+ * the navigation bar under them, each in whole px as the bar is laid out. Its + slides as far, and
+ * the message above it too, but for the navigation bar.
  */
 @Composable
 internal fun hidingDistance(): Float {

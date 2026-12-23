@@ -293,9 +293,9 @@ One that looks smaller than those around it gives way to another drawing, as
   setting's dialog with what's chosen (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks
   Add or Save); Pay, Get and Transfer say what happens to the money. A list of settings applies a
   tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was. A
-  page's sits alone at its foot, at the end, over the page as it fades out (`MainActionBar`). Where
-  it sits at the foot with a back or × button, on a sheet or the transaction editor's bar, the two
-  stand apart, with no line drawn through them.
+  page's sits alone at its foot, at the end, floating over the page (`MainActionBar`). Where it sits
+  at the foot with a back or × button, on a sheet or the transaction editor's bar, the two stand
+  apart, with no line drawn through them.
 - **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
   (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
   the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a
@@ -315,9 +315,11 @@ One that looks smaller than those around it gives way to another drawing, as
   would be too dark to tell the color.
 - **Fades:** what scrolls under a bar fades into the color it's on: a page's into the page's
   (`background`), a sheet's into the sheet's (`surface`). In dark both are black, but in light they
-  differ by a shade, and a page fading into the sheets' color has a band of it there. A list ends
-  clear of its fade, so once there's nothing more to scroll the fade covers nothing, and doesn't
-  show.
+  differ by a shade, and a page fading into the sheets' color has a band of it there. A page with the
+  pill bar or a main action at its foot fades out there as far and as much as at its top, 1.4 times
+  the status bar's height from the screen's edge (`bottomFade`); with three navigation buttons, which
+  stand taller, 1.4 times theirs. Beside what floats there, the page stays whole. A list ends clear
+  of its fade, so once there's nothing more to scroll the fade covers nothing, and doesn't show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
   no touches and stays as it was left: it keeps its data, which its page has cleared or changed by
