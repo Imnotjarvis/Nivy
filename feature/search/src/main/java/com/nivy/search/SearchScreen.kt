@@ -71,7 +71,7 @@ internal fun SearchUi(
         val nav = navigation()
         SearchInput(
             searchQueryTextFieldValue = searchQueryTextFieldValue,
-            hint = stringResource(R.string.search_titles_and_notes),
+            hint = stringResource(R.string.search_transactions),
             focus = focusSearch,
             showClearIcon = searchQueryTextFieldValue.text.isNotEmpty(),
             onBack = { nav.back() },
