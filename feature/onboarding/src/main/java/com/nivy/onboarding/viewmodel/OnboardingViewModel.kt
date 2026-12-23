@@ -3,121 +3,113 @@ package com.nivy.onboarding.viewmodel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.Theme
-import com.nivy.data.db.dao.read.AccountDao
-import com.nivy.data.model.Account
+import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.model.Category
+import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
-import com.nivy.onboarding.StarterData
-import com.nivy.ui.ComposeViewModel
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
-import com.nivy.data.model.Category
-import com.nivy.data.repository.CategoryRepository
-import com.nivy.wallet.data.model.AccountBalance
-import com.nivy.wallet.domain.logic.AccountCreator
-import com.nivy.wallet.utils.ioThread
+import com.nivy.navigation.ImportScreen
+import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
+import com.nivy.navigation.OnboardingScreen
 import com.nivy.onboarding.OnboardingDetailState
 import com.nivy.onboarding.OnboardingEvent
 import com.nivy.onboarding.OnboardingState
+import com.nivy.onboarding.StarterData
+import com.nivy.ui.ComposeViewModel
+import com.nivy.wallet.data.model.AccountBalance
 import com.nivy.wallet.domain.data.NivyCurrency
+import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.seconds
 
+private val SplashDuration = 1.seconds
+
+/**
+ * The first-start pages, one step after the other: the splash, the welcome, a new wallet or a backup to
+ * restore, and the currency; then a new wallet's accounts and categories, while a restored one has its
+ * own. Home comes last.
+ */
 @Stable
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val nav: Navigation,
-    private val accountDao: AccountDao,
     private val appPreferences: AppPreferences,
     private val accountBalanceUseCase: AccountBalanceUseCase,
     private val categoryCreator: CategoryCreator,
     private val categoryRepository: CategoryRepository,
     private val accountCreator: AccountCreator,
-
     private val accountRepository: AccountRepository,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
-
-    // Only OnboardingRouter stuff
-    transactionReminderScheduler: TransactionReminderScheduler,
-    starterData: StarterData,
-    deleteAllDataUseCase: DeleteAllDataUseCase,
+    private val transactionReminderScheduler: TransactionReminderScheduler,
+    private val starterData: StarterData,
+    private val deleteAllDataUseCase: DeleteAllDataUseCase,
+    private val dispatchers: DispatchersProvider,
 ) : ComposeViewModel<OnboardingDetailState, OnboardingEvent>() {
 
     private val _state = mutableStateOf(OnboardingState.SPLASH)
     val state: State<OnboardingState> = _state
 
-    private val _currency = mutableStateOf(NivyCurrency.getDefault())
-    private val _accounts = mutableStateOf(listOf<AccountBalance>().toImmutableList())
-    private val _accountSuggestions = mutableStateOf(listOf<CreateAccountData>().toImmutableList())
-    private val _categories = mutableStateOf(listOf<Category>().toImmutableList())
-    private val _categorySuggestions =
-        mutableStateOf(listOf<CreateCategoryData>().toImmutableList())
+    private var currency by mutableStateOf(NivyCurrency.getDefault())
+    private var accounts by mutableStateOf<ImmutableList<AccountBalance>>(persistentListOf())
+    private var accountSuggestions by mutableStateOf<ImmutableList<CreateAccountData>>(persistentListOf())
+    private var categories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
+    private var categorySuggestions by mutableStateOf<ImmutableList<CreateCategoryData>>(persistentListOf())
+
+    // The user restored their data with an import, rather than starting fresh: the currency step
+    // then finishes onboarding, and going back from it discards the import.
+    private var restoredFromImport = false
+    private var systemDarkMode = false
 
     @Composable
-    override fun uiState(): OnboardingDetailState {
-        return OnboardingDetailState(
-            currency = _currency.value,
-            accounts = _accounts.value,
-            accountSuggestions = _accountSuggestions.value,
-            categories = _categories.value,
-            categorySuggestions = _categorySuggestions.value
-        )
-    }
-
-    private val router = OnboardingRouter(
-        state = _state,
-        accounts = _accounts,
-        accountSuggestions = _accountSuggestions,
-        categories = _categories,
-        categorySuggestions = _categorySuggestions,
-
-        nav = nav,
-        accountDao = accountDao,
-        appPreferences = appPreferences,
-        categoryRepository = categoryRepository,
-        starterData = starterData,
-        transactionReminderScheduler = transactionReminderScheduler,
-        deleteAllDataUseCase = deleteAllDataUseCase,
-        syncExchangeRatesUseCase = syncExchangeRatesUseCase,
+    override fun uiState() = OnboardingDetailState(
+        currency = currency,
+        accounts = accounts,
+        accountSuggestions = accountSuggestions,
+        categories = categories,
+        categorySuggestions = categorySuggestions,
     )
 
-    private var restartOnboarding: () -> Unit = {}
-
-    fun onBack() {
-        router.onBack(viewModelScope = viewModelScope, restartOnboarding = restartOnboarding)
-    }
-
     fun start(isSystemDarkMode: Boolean) {
+        systemDarkMode = isSystemDarkMode
         viewModelScope.launch {
-            initiateSettings(isSystemDarkMode)
-
-            restartOnboarding = { start(isSystemDarkMode) }
-
-            router.splashNext()
+            initiateSettings()
+            if (_state.value == OnboardingState.SPLASH) {
+                delay(SplashDuration)
+                _state.value = OnboardingState.WELCOME
+            }
         }
     }
 
-    private suspend fun initiateSettings(isSystemDarkMode: Boolean) {
+    private suspend fun initiateSettings() {
         val defaultCurrency = NivyCurrency.getDefault()
-        _currency.value = savedCurrency() ?: defaultCurrency
+        currency = savedCurrency() ?: defaultCurrency
 
         if (appPreferences.settings() == null) {
             appPreferences.saveSettings(
                 AppSettings(
-                    theme = if (isSystemDarkMode) Theme.DARK else Theme.LIGHT,
+                    theme = if (systemDarkMode) Theme.DARK else Theme.LIGHT,
                     baseCurrency = defaultCurrency.code,
                     // The savings goal: none until the user sets one, in Budgets.
                     bufferAmount = 0.0,
@@ -130,118 +122,120 @@ class OnboardingViewModel @Inject constructor(
     private suspend fun savedCurrency(): NivyCurrency? =
         appPreferences.settings()?.baseCurrency?.let(NivyCurrency::fromCode)
 
+    // Back goes one step back. The screen doesn't send it on the welcome step, where back leaves the
+    // app, and it does nothing on the splash.
+    fun onBack() {
+        when (_state.value) {
+            OnboardingState.SPLASH, OnboardingState.WELCOME -> {}
+            OnboardingState.CHOOSE_PATH -> _state.value = OnboardingState.WELCOME
+            OnboardingState.CURRENCY -> if (restoredFromImport) {
+                discardImport()
+            } else {
+                _state.value = OnboardingState.CHOOSE_PATH
+            }
+            OnboardingState.ACCOUNTS -> _state.value = OnboardingState.CURRENCY
+            OnboardingState.CATEGORIES -> _state.value = OnboardingState.ACCOUNTS
+        }
+    }
+
+    private fun discardImport() {
+        viewModelScope.launch {
+            deleteAllDataUseCase()
+            nav.resetBackStack()
+            nav.navigateTo(OnboardingScreen)
+            restoredFromImport = false
+            start(systemDarkMode)
+            _state.value = OnboardingState.WELCOME
+        }
+    }
+
     override fun onEvent(event: OnboardingEvent) {
         viewModelScope.launch {
             when (event) {
-                is OnboardingEvent.CreateAccount -> createAccount(event.data)
-                is OnboardingEvent.CreateCategory -> createCategory(event.data)
-                is OnboardingEvent.EditAccount -> editAccount(event.account, event.newBalance)
-                is OnboardingEvent.EditCategory -> editCategory(event.updatedCategory)
-                OnboardingEvent.GetStarted -> getStarted()
-                OnboardingEvent.OnAddAccountsDone -> onAddAccountsDone()
-                OnboardingEvent.OnAddAccountsSkip -> onAddAccountsSkip()
-                OnboardingEvent.OnAddCategoriesDone -> onAddCategoriesDone()
-                OnboardingEvent.OnAddCategoriesSkip -> onAddCategoriesSkip()
+                OnboardingEvent.GetStarted -> _state.value = OnboardingState.CHOOSE_PATH
+                OnboardingEvent.StartImport -> nav.navigateTo(ImportScreen(launchedFromOnboarding = true))
+                OnboardingEvent.StartFresh -> _state.value = OnboardingState.CURRENCY
                 is OnboardingEvent.SetBaseCurrency -> setBaseCurrency(event.baseCurrency)
-                OnboardingEvent.StartFresh -> startFresh()
-                OnboardingEvent.StartImport -> startImport()
+                is OnboardingEvent.CreateAccount -> accountCreator.createAccount(event.data) { loadAccounts() }
+                is OnboardingEvent.EditAccount ->
+                    accountCreator.editAccount(event.account, event.newBalance, creditCards = null) { loadAccounts() }
+                OnboardingEvent.OnAddAccountsDone -> showCategories()
+                OnboardingEvent.OnAddAccountsSkip -> skipAccounts()
+                is OnboardingEvent.CreateCategory -> categoryCreator.createCategory(event.data) { loadCategories() }
+                is OnboardingEvent.EditCategory ->
+                    categoryCreator.editCategory(event.updatedCategory) { loadCategories() }
+                OnboardingEvent.OnAddCategoriesDone -> finish()
+                OnboardingEvent.OnAddCategoriesSkip -> skipCategories()
             }
         }
-    }
-
-    private suspend fun getStarted() {
-        router.welcomeNext()
-    }
-    // Step 1 ---------------------------------------------------------------------------------------
-
-    // Step 2 ---------------------------------------------------------------------------------------
-    private fun startImport() {
-        router.startImport()
     }
 
     fun importSkip() {
-        router.importSkip()
+        _state.value = OnboardingState.CURRENCY
     }
 
     fun importFinished(success: Boolean) {
-        if (success) {
+        if (!success) return
+        restoredFromImport = true
+        viewModelScope.launch {
             // A restored backup brings its base currency: offer that rather than the device's.
-            viewModelScope.launch {
-                savedCurrency()?.let { _currency.value = it }
-            }
+            savedCurrency()?.let { currency = it }
         }
-        router.importFinished(success)
+        _state.value = OnboardingState.CURRENCY
     }
 
-    private fun startFresh() {
-        router.startFresh()
-    }
-    // Step 2 ---------------------------------------------------------------------------------------
-
-    private suspend fun setBaseCurrency(baseCurrency: NivyCurrency) {
-        updateBaseCurrency(baseCurrency)
-        router.setBaseCurrencyNext(
-            baseCurrency = baseCurrency,
-            accountsWithBalance = { accountsWithBalance() }
-        )
-    }
-
-    private suspend fun updateBaseCurrency(baseCurrency: NivyCurrency) {
-        appPreferences.setBaseCurrency(baseCurrency.code)
-        _currency.value = baseCurrency
-    }
-
-    // --------------------- Accounts ---------------------------------------------------------------
-    private suspend fun editAccount(account: Account, newBalance: Double) {
-        accountCreator.editAccount(account, newBalance, creditCards = null) {
-            _accounts.value = accountsWithBalance()
+    private suspend fun setBaseCurrency(chosen: NivyCurrency) {
+        appPreferences.setBaseCurrency(chosen.code)
+        currency = chosen
+        if (restoredFromImport) {
+            finish()
+        } else {
+            loadAccounts()
+            accountSuggestions = starterData.accountSuggestions(chosen.code)
+            _state.value = OnboardingState.ACCOUNTS
         }
     }
 
-    private suspend fun createAccount(data: CreateAccountData) {
-        accountCreator.createAccount(data) {
-            _accounts.value = accountsWithBalance()
+    private suspend fun loadAccounts() {
+        accounts = accountRepository.findAll().map {
+            AccountBalance(account = it, balance = accountBalanceUseCase.balance(account = it).balance.toDouble())
+        }.toImmutableList()
+    }
+
+    private suspend fun skipAccounts() {
+        showCategories()
+        // Skipping again after going back must not add Cash and Bank a second time.
+        if (accountRepository.findAll().isEmpty()) starterData.preloadAccounts()
+    }
+
+    private suspend fun showCategories() {
+        loadCategories()
+        categorySuggestions = starterData.categorySuggestions()
+        _state.value = OnboardingState.CATEGORIES
+    }
+
+    private suspend fun loadCategories() {
+        categories = categoryRepository.findAll().toImmutableList()
+    }
+
+    private suspend fun skipCategories() {
+        // The starter categories first: finishing shows Home, then waits for the exchange rates,
+        // which offline takes the download's timeouts, and a process closed meanwhile would leave
+        // a wallet with no categories and onboarding done.
+        starterData.preloadCategories()
+        finish()
+    }
+
+    private suspend fun finish() {
+        appPreferences.setOnboardingCompleted(true)
+        nav.resetBackStack()
+        nav.navigateTo(MainScreen)
+        withContext(dispatchers.io) {
+            transactionReminderScheduler.scheduleReminder()
+            AssetCode.from(currency.code).onRight { syncExchangeRatesUseCase.sync(baseCurrency = it) }
         }
+        // Ready for a next time, after all the data is deleted.
+        _state.value = OnboardingState.SPLASH
+        restoredFromImport = false
     }
-
-    private suspend fun accountsWithBalance(): ImmutableList<AccountBalance> = ioThread {
-        accountRepository.findAll()
-            .map {
-                AccountBalance(
-                    account = it,
-                    balance = accountBalanceUseCase.balance(account = it).balance.toDouble()
-                )
-            }.toImmutableList()
-    }
-
-    private suspend fun onAddAccountsDone() {
-        router.accountsNext()
-    }
-
-    private suspend fun onAddAccountsSkip() {
-        router.accountsSkip()
-    }
-    // --------------------- Accounts ---------------------------------------------------------------
-
-    // ---------------------------- Categories ------------------------------------------------------
-    private suspend fun editCategory(updatedCategory: Category) {
-        categoryCreator.editCategory(updatedCategory) {
-            _categories.value = categoryRepository.findAll().toImmutableList()
-        }
-    }
-
-    private suspend fun createCategory(data: CreateCategoryData) {
-        categoryCreator.createCategory(data) {
-            _categories.value = categoryRepository.findAll().toImmutableList()
-        }
-    }
-
-    private suspend fun onAddCategoriesDone() {
-        router.categoriesNext(baseCurrency = _currency.value)
-    }
-
-    private suspend fun onAddCategoriesSkip() {
-        router.categoriesSkip(baseCurrency = _currency.value)
-    }
-    // ---------------------------- Categories ------------------------------------------------------
 }
