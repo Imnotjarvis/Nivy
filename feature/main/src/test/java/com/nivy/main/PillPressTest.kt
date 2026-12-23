@@ -21,6 +21,10 @@ import org.junit.Test
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+// Android times a press with a clock that never goes back, not even as the next test starts again
+// from 0: the circle only grows on frames later than any test's before.
+private const val AfterAllTests = 60_000L
+
 class PillPressTest {
     private var rest: IntArray? = null
     private var furthest = 0.0
@@ -50,7 +54,7 @@ class PillPressTest {
     fun `pressing Home near its edge shows a circle centered on the icon`() {
         AppCornerRadius.setting = 32.dp
         try {
-            paparazzi.gif(start = 0, end = 1200L, fps = 25) {
+            paparazzi.gif(start = AfterAllTests, end = AfterAllTests + 1200L, fps = 25) {
                 NivyPreview(theme = Theme.LIGHT) {
                     val view = LocalView.current
                     LaunchedEffect(view) {
