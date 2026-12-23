@@ -188,11 +188,14 @@ class InsightsSettingsTest {
     }
 
     @Test
-    fun `an answer kept in a form that no longer reads is none, as one of facts, without an answer`() = runTest {
-        // given: one the versions that answered with facts kept, and others that never read
+    fun `an answer kept without a sentence, or in a form that no longer reads, is none`() = runTest {
+        // given: one the versions that answered with facts kept, one of a version that showed panels
+        // without a sentence, and others that never read
         listOf(
             """{"facts":[{"text":"Spending was highest in November","notes":["In all"]}],"question":null,""" +
                 """"period":"Last 12 months","grouping":"Month","askedAt":1797433500000,"model":"acme/fast-model"}""",
+            """{"lines":[],"leftOut":true,"question":null,"period":"Last 12 months","grouping":"Month",""" +
+                """"askedAt":1797433500000,"model":"acme/fast-model"}""",
             """{"lines":3}""",
             "Spending was highest in November",
         ).forEach { kept ->

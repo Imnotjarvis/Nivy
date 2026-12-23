@@ -196,34 +196,33 @@ class NivysPanelsReaderTest {
     }
 
     @Test
-    fun `an amount is 200 characters long at most as written, as a sentence is`() {
-        // By hand: 24 times 250 is 6,000, in 102 characters; 60 times would take 246.
+    fun `an amount is 600 characters long at most as typed, as a sentence is`() {
+        // By hand: 148 times 250 is 37,000, in 598 characters; 149 times would take 602.
         val question = "And 250?"
-        change("{calc:" + "250+".repeat(23) + "250}", question) shouldBe eur(6_000.0, "6,000.00")
-        change("{calc:" + "250+".repeat(59) + "250}", question).shouldBeNull()
+        change("{calc:" + "250+".repeat(147) + "250}", question) shouldBe eur(37_000.0, "37,000.00")
+        change("{calc:" + "250+".repeat(148) + "250}", question).shouldBeNull()
     }
 
     @Test
-    fun `a number the question holds is an amount nowhere else, in a sentence or a panel the model fills`() {
+    fun `an amount the question holds is one anywhere, in a sentence or a panel the model fills`() {
         // given
-        val question = "What if I spent 250 less a month?"
-        val finding = "Rent was {c.1.avg} a month"
-        val sentence = sentence("Rent was {c.1.avg}, that's {calc:250} less")
+        val question = "How close am I to 10,000 EUR?"
+        val balance = "The balance is {balance.now}, of {calc:10000}"
+        val progress = panel(
+            "progress",
+            title = "Balance",
+            finding = balance,
+            items = listOf(item("Balance", "{balance.now}")),
+            against = "{calc:10000}",
+        )
 
         // then
-        readAnswer(answerOf(listOf(sentence)), payload, question).lines shouldBe emptyList()
-        read(
-            panel("finding", finding = "That's {calc:250} less"),
-            panel("rows", title = "Less", finding = finding, items = listOf(item("Less", "{calc:250}"))),
-            panel(
-                "progress",
-                title = "Less",
-                finding = finding,
-                items = listOf(item("Rent", "{c.1.avg}")),
-                against = "{calc:250}",
-            ),
-            question = question,
-        ) shouldBe emptyList()
+        val written = "The balance is 8,450.00\u00A0EUR, of 10,000.00\u00A0EUR"
+        readAnswer(answerOf(listOf(sentence(balance))), payload, question) shouldBe listOf(written)
+        read(progress, question = question).single().run {
+            finding shouldBe written
+            against shouldBe eur(10_000.0, "10,000.00")
+        }
     }
 
     @Test

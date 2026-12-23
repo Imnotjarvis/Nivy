@@ -36,10 +36,10 @@ import java.time.ZoneOffset
 
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
- * the answer to a question, unable to reach OpenRouter, the question back in its box, an answer two
- * sentences in, one that broke off, its own sentence left out, the answer to a question with its
- * panels, the salary split with its slider on the 40% asked and what's saved against it, the answer
- * to a question about spending with a panel of each other kind (spending month by month, July cut and
+ * the answer to a question, unable to reach OpenRouter and with no answer this time, the question back
+ * in its box in both, an answer two sentences in, one that broke off, the answer to a question with its
+ * panels, the salary split with its slider on the 40% asked and what's saved against it, the answer to
+ * a question about spending with a panel of each other kind (spending month by month, July cut and
  * December running, rows of what changed, shares of November's spending, tiles with lines over whole
  * months, the budgets in November and a finding on its own), the answer to a question about the months
  * with a panel of each kind drawn over them (income beside spending, what was saved, the share of it,
@@ -82,6 +82,11 @@ class InsightsPaparazziTest(
     )
 
     @Test
+    fun `snapshot no answer this time`() = page(
+        state(question = InsightsSample.Question, shows = InsightsShows.Failed(InsightsFailure.NothingPassed)),
+    )
+
+    @Test
     fun `snapshot an answer as it's written`() = page(
         state(
             shows = InsightsShows.Answer(
@@ -91,17 +96,12 @@ class InsightsPaparazziTest(
         ),
     )
 
-    // Its own answer left out too, as it didn't pass.
     @Test
     fun `snapshot an answer that broke off`() = page(
         state(
             question = InsightsSample.Question,
             shows = InsightsShows.Answer(
-                InsightsSample.Answer.copy(
-                    lines = InsightsSample.Answer.lines.subList(1, 3),
-                    leftOut = true,
-                    panels = emptyList(),
-                ),
+                InsightsSample.Answer.copy(lines = InsightsSample.Answer.lines.take(2), panels = emptyList()),
                 AnswerProgress.Stopped,
             ),
         ),

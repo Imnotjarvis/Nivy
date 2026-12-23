@@ -200,6 +200,7 @@ private fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
     InsightsFailure.TooManyRequests -> R.string.insights_too_many_requests to R.string.insights_too_many_requests_text
     InsightsFailure.Failed -> R.string.insights_failed to R.string.insights_tap_try_again
     InsightsFailure.Unreadable -> R.string.insights_unreadable to R.string.insights_unreadable_text
+    InsightsFailure.NothingPassed -> R.string.insights_no_answer to R.string.insights_no_answer_text
     InsightsFailure.NoKey -> R.string.insights_no_key to R.string.insights_no_key_text
 }
 
@@ -228,18 +229,16 @@ internal fun QuestionPanel(asked: SavedAnswer) {
 }
 
 /**
- * The [answer] in words: the answer itself as the panel's title, or, in Nivy's words, that it's left
- * out, then what it rests on, a line each, 12 dp apart, and, grey, the model that gave it or, while
- * it's in [progress], that it's still writing. One that broke off says so.
+ * The [answer] in words: its first sentence, the answer itself, as the panel's title, then what it rests
+ * on, a line each, 12 dp apart, and, grey, the model that gave it or, while it's in [progress], that
+ * it's still writing. One that broke off says so.
  */
 @Composable
 internal fun AnswerPanel(answer: SavedAnswer, progress: AnswerProgress) {
-    val leftOut = answer.leftOut || answer.lines.isEmpty()
-    val lines = if (leftOut) listOf(stringResource(R.string.insights_left_out)) + answer.lines else answer.lines
     val stopped = stringResource(R.string.insights_stopped).takeIf { progress == AnswerProgress.Stopped }
     ChartPanel(title = "", legend = {}) {
-        SectionTitle(lines.first(), Modifier.padding(horizontal = 8.dp))
-        (lines.drop(1) + listOfNotNull(stopped)).forEach { line ->
+        SectionTitle(answer.lines.first(), Modifier.padding(horizontal = 8.dp))
+        (answer.lines.drop(1) + listOfNotNull(stopped)).forEach { line ->
             Spacer(Modifier.height(12.dp))
             PanelNote(line, fontWeight = FontWeight.Normal)
         }

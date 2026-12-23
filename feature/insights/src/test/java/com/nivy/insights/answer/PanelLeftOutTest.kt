@@ -214,12 +214,14 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `a value is 200 characters long at most as written, as a sentence is, however deep its brackets`() {
-        // By hand: 24 times 750.00 is 18,000.00, in 198 characters; 31 times would take 254.
-        val longest = "{calc:" + "c.1.avg+".repeat(23) + "c.1.avg}"
-        val longer = "{calc:" + "c.1.avg+".repeat(30) + "c.1.avg}"
+    fun `a value is 600 characters long at most as typed, as a sentence is, however deep its brackets`() {
+        // By hand: 74 times 750.00 is 55,500.00, in 598 characters; 75 times would take 606.
+        val longest = "{calc:" + "c.1.avg+".repeat(73) + "c.1.avg}"
+        val longer = "{calc:" + "c.1.avg+".repeat(74) + "c.1.avg}"
+        val deepest = "{calc:" + "(".repeat(293) + "c.1.avg" + ")".repeat(293) + "}"
         val deep = "{calc:" + "(".repeat(10_000) + "c.1.avg" + ")".repeat(10_000) + "}"
-        read(rows(longest)).single().items.single().value shouldBe eur(18_000.0, "18,000.00")
+        read(rows(longest)).single().items.single().value shouldBe eur(55_500.0, "55,500.00")
+        read(rows(deepest)) shouldBe listOf(Rent)
         read(rows(longer), rows(deep), RentRows) shouldBe listOf(Rent)
     }
 

@@ -34,13 +34,13 @@ sealed interface InsightsShows {
         val progress: AnswerProgress = AnswerProgress.Whole,
     ) : InsightsShows
 
-    /** Asking went wrong before anything came, as the [failure] says. */
+    /** There's no answer, as the [failure] says. */
     data class Failed(val failure: InsightsFailure) : InsightsShows
 }
 
 /** How much of an answer there is. */
 enum class AnswerProgress {
-    /** The totals are on their way, or the model thinks: nothing of it has come yet. */
+    /** The totals are on their way, or the model thinks: no sentence of it that passes has come yet. */
     Waiting,
 
     /** The model is still writing it. */
@@ -61,7 +61,7 @@ internal val InsightsShows.underway: Boolean
 internal val InsightsShows.fellShort: Boolean
     get() = this is InsightsShows.Failed || (this is InsightsShows.Answer && progress == AnswerProgress.Stopped)
 
-/** What can go wrong when asking, each with its own words on the page. */
+/** Why there's no answer, each with its own words on the page. */
 enum class InsightsFailure {
     /** OpenRouter couldn't be reached: offline, or its name didn't resolve. Nothing was sent. */
     Unreachable,
@@ -81,8 +81,11 @@ enum class InsightsFailure {
     /** OpenRouter couldn't answer, for another reason. */
     Failed,
 
-    /** An answer came, but no sentence or panel of it could be shown. */
+    /** What came held no sentence to read. */
     Unreadable,
+
+    /** An answer came, but no sentence of it passed the phone's checks. */
+    NothingPassed,
 
     /** The key kept couldn't be opened, as on a phone the app moved to, and was removed. */
     NoKey,

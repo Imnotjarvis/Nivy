@@ -234,7 +234,7 @@ object InsightsSample {
 
     // The answer to a [question], as the page keeps it: the [json] a model writes, read over [Payload].
     private fun answered(question: String, json: JsonObject) = SavedAnswer(
-        lines = readAnswer(json, Payload, question).lines,
+        lines = readAnswer(json, Payload, question),
         question = question,
         period = "Last 12 months",
         grouping = InsightsGrouping.Month.key,

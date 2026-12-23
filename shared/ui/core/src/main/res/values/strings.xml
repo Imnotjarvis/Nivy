@@ -1349,6 +1349,8 @@
     <string name="insights_failed">OpenRouter couldn\'t answer</string>
     <string name="insights_unreadable">The answer couldn\'t be read</string>
     <string name="insights_unreadable_text">Tap Try again, or choose another model in Settings</string>
+    <string name="insights_no_answer">No answer this time</string>
+    <string name="insights_no_answer_text">What the model wrote didn\'t add up\nTap Try again, or ask another way</string>
     <string name="insights_no_key">The key couldn\'t be read</string>
     <string name="insights_no_key_text">Nothing was sent\nAdd it again in Settings, under Insights</string>
     <string name="insights_period_and_total">%1$s, a total a %2$s</string>
@@ -1357,7 +1359,6 @@
     <string name="insights_overview">Overview</string>
     <string name="insights_writing">%1$s is still writing</string>
     <string name="insights_stopped">The answer stopped partway</string>
-    <string name="insights_left_out">The model\'s answer didn\'t check out, so it\'s left out</string>
     <!-- Insights' What's sent: the payload, group by group, as it goes -->
     <string name="insights_sent_line">%1$s, a total a %2$s, in %3$s</string>
     <string name="insights_sent_nothing_named">No titles, notes or tags, and no account or loan names</string>
