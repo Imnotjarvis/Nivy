@@ -20,6 +20,7 @@ import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.floats.shouldBeGreaterThanOrEqual
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 
 /** What a tap on Expenses does: on a part's row, all across it, on the donut, and on the toggle. */
@@ -106,23 +107,53 @@ class PieChartTapTest : FingerTest() {
 
     @Test
     fun `a slice picked shows until another month's donut comes`() {
-        // given
-        var shown by mutableStateOf(PieChartSample.State)
-        lateinit var picked: List<Boolean>
-
-        // when: on the largest slice, right of the hole; then another month of the same expenses is picked
-        touches({ Page(shown) }) {
-            touch(listOf(part("pie_chart").at(across = 0.85f)))
-            rest()
-            val before = showsAll()
-            shown = PieChartSample.State.copy(period = October, contentPeriod = October)
-            rest()
-            picked = listOf(before, showsAll())
-        }
+        // when
+        val picked = pickThenShow(PieChartSample.State.copy(period = October, contentPeriod = October))
 
         // then
         picked shouldBe listOf(true, false)
         nav.currentScreen shouldBe null
+    }
+
+    @Test
+    fun `a slice picked is let go of as the total splits by account`() {
+        // when: on the last of the four categories, and there are three accounts
+        val picked = pickThenShow(PieChartSample.State.copy(breakdown = Breakdown.Accounts))
+
+        // then
+        picked shouldBe listOf(true, false)
+    }
+
+    @Test
+    fun `an account picked is let go of as the accounts change, the categories the same`() {
+        // given
+        val byAccount = PieChartSample.State.copy(breakdown = Breakdown.Accounts)
+
+        // when: on the last of the three accounts, and its only expense is moved to the first
+        val movedToAnother = byAccount.accountAmounts.dropLast(1).toImmutableList()
+        val picked = pickThenShow(byAccount.copy(accountAmounts = movedToAnother), from = byAccount)
+
+        // then
+        picked shouldBe listOf(true, false)
+    }
+
+    // Whether a slice is picked, after a tap on the last one of [from], left of the top, and then as
+    // [next] takes its place.
+    private fun pickThenShow(
+        next: PieChartStatisticState,
+        from: PieChartStatisticState = PieChartSample.State,
+    ): List<Boolean> {
+        var shown by mutableStateOf(from)
+        val picked = mutableListOf<Boolean>()
+        touches({ Page(shown) }) {
+            touch(listOf(part("pie_chart").at(across = 0.39f, down = 0.16f)))
+            rest()
+            picked += showsAll()
+            shown = next
+            rest()
+            picked += showsAll()
+        }
+        return picked
     }
 
     // Whether "Show all" is on the page, as it is while a slice is picked.

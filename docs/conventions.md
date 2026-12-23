@@ -511,8 +511,8 @@ One that looks smaller than those around it gives way to another drawing, as
   ("Groceries took the most, 41.6%"), left out when it's the only one or another took as much. Under
   it, in grey, Expenses and Income say how a month compares with the one before: a finished one with
   all of it ("86.00 EUR more than in October"), the one running with the same days of it ("86.00 EUR
-  more than by Oct 9"). Budgets' Where it went is one bar split into its parts, over rows made the
-  same way.
+  more than by Oct 9"). Budgets' Where it went is one bar split into its parts, over a row for
+  each with a dot in its color; in minimal colors each keeps its own grey as a mark (`asMark`).
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
@@ -573,8 +573,9 @@ One that looks smaller than those around it gives way to another drawing, as
   outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick; a
   bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
   (`LegendMark`), and a legend lists only what its chart draws. A category's or an account's own
-  color is drawn as everywhere, only softened (`asItemColor`), always beside its name and its
-  figure, which say the same; in minimal colors its grey keeps 3:1 against the panel (`asMark`).
+  color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside it, or
+  in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the panel
+  (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
@@ -650,6 +651,8 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Kept together:** a count and what it counts ("3 of 5 months", "5 finished months"), and an
   amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one:
   `keptAmount` writes an amount so, and `unbroken` and `amountsUnbroken` join words already written.
+  A count too long for one line in large text breaks once, before what it's out of ("4 of" / "the
+  last 5 months"), so that no word is cut.
 - **Definitions and footnotes:** one a line, three lines at most.
 
 ## Files

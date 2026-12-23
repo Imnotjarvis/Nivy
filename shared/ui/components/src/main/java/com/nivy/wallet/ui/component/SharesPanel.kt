@@ -35,7 +35,6 @@ import com.nivy.design.system.colors.partGreys
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
-import com.nivy.design.system.shapes.nestedShape
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
@@ -161,7 +160,7 @@ private fun PartRow(
     currency: String,
     onClick: () -> Unit,
 ) {
-    val shape = nestedShape(PartInset)
+    val shape = MaterialTheme.shapes.large
     val text = if (picked) readableOn(Nivy) else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = Modifier
@@ -196,6 +195,3 @@ private fun Modifier.shorterBy(by: Dp): Modifier = layout { measurable, constrai
 
 // What a row keeps over and under its text, at least.
 private val RowRoom = 12.dp
-
-// How far a row keeps from the panel's edge.
-private val PartInset = 16.dp

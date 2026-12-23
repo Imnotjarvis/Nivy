@@ -102,10 +102,14 @@ internal fun BoxWithConstraintsScope.UI(
         contentKey = { it.contentPeriod?.to(it.breakdown) },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
-    // The part picked on the chart, of what it shows: another month or split starts with none.
-    var picked by remember(split.shown.contentPeriod, split.shown.breakdown, split.shown.categoryAmounts) {
-        mutableStateOf<Int?>(null)
-    }
+    // The part picked on the chart, by its place among them: another month, split or list of parts starts
+    // with none.
+    var picked by remember(
+        split.shown.contentPeriod,
+        split.shown.breakdown,
+        split.shown.categoryAmounts,
+        split.shown.accountAmounts,
+    ) { mutableStateOf<Int?>(null) }
     // The toggle stays where it is as the month changes, and comes or goes with the panel only next to a
     // month with nothing to split.
     val toggle = rememberFadeThrough(

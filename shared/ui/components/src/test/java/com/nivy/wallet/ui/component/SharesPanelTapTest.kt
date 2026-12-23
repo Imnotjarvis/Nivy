@@ -55,13 +55,16 @@ class SharesPanelTapTest : FingerTest() {
         // when
         val names = listOf("Rent", "Food", "Bus", "Gym")
         lateinit var fromTop: List<String>
+        lateinit var selected: List<String>
         onPanel {
             fromTop = names.sortedBy { part(it).top }
+            selected = names.filter { isSelected(it) }
             names.forEach { touch(listOf(part(it).center)) }
         }
 
         // then
         fromTop shouldBe listOf("Bus", "Rent", "Food", "Gym")
+        selected shouldBe listOf("Bus")
         opened shouldBe listOf(Rent, Food, Bus, Gym)
     }
 

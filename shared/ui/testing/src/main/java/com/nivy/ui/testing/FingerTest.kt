@@ -15,6 +15,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
@@ -56,13 +57,18 @@ abstract class FingerTest {
     }
 
     /** Where on the page the last part tagged, described or written as [name] is, as a sheet comes after its page. */
-    protected fun part(name: String): Rect = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+    protected fun part(name: String): Rect = node(name).boundsInRoot
+
+    /** Whether TalkBack says that the part [name] is in, as [part] finds it, is selected. */
+    protected fun isSelected(name: String): Boolean = generateSequence(node(name)) { it.parent }
+        .any { it.config.getOrNull(SemanticsProperties.Selected) == true }
+
+    private fun node(name: String): SemanticsNode = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
         .last {
             it.config.getOrNull(SemanticsProperties.TestTag) == name ||
                 name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() ||
                 it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == name }
         }
-        .boundsInRoot
 
     /** The point this far [across] this part, from 0 to 1, and halfway down it, or as far [down]. */
     protected fun Rect.at(across: Float, down: Float = Half): Offset =

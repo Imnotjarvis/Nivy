@@ -104,6 +104,12 @@ internal val Food = EarlierFood + listOf(
     spent("2026-11-12", 38.0, EatingOut, "Pizza night"),
 )
 
+/** The months from June on, with November's groceries paid from the card and its sushi in cash. */
+internal val PaidFromTwo = EarlierFood + listOf(
+    spent("2026-11-03", 66.0, EatingOut, "Sushi", account = Cash),
+    spent("2026-11-07", 150.2, Groceries, "Weekly shop"),
+)
+
 /** The month [month] of 2026. */
 internal fun month(month: Int) = TimePeriod(month = Month.fromMonthValue(month), year = 2026)
 

@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nivy.budgets.BudgetModalData
-import com.nivy.data.model.Transaction
 import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.TransactionsScreen
@@ -162,12 +161,5 @@ class OneBudgetTapTest : PageTapTest() {
         is BudgetPageEvent.OnDismissDialog -> copy(budgetModalData = null)
         is BudgetPageEvent.OnBreakdown -> copy(breakdown = event.breakdown)
         else -> this
-    }
-
-    private companion object {
-        val PaidFromTwo: List<Transaction> = EarlierFood + listOf(
-            spent("2026-11-03", 66.0, EatingOut, "Sushi", account = Cash),
-            spent("2026-11-07", 150.2, Groceries, "Weekly shop"),
-        )
     }
 }
