@@ -27,7 +27,7 @@ class BackupSettingsTest : BackupTestSetup {
     private val dataStore = InMemoryPreferencesDataStore()
     private val settings = BackupSettings(dataStore)
 
-    private suspend fun turnOn() = settings.turnWeeklyOn("content://folder", "Documents, Nivy", savedAt = Dec13)
+    private suspend fun turnOn() = settings.turnWeeklyOn(On)
 
     @Test
     fun `before the first backup, the weekly one is off and there's no last one`() = runTest {
@@ -41,7 +41,7 @@ class BackupSettingsTest : BackupTestSetup {
         turnOn()
 
         // then
-        settings.weekly.first() shouldBe WeeklyBackup("content://folder", "Documents, Nivy", savedAt = Dec13)
+        settings.weekly.first() shouldBe On
         settings.lastBackupAt.first() shouldBe Dec13
     }
 
@@ -59,12 +59,31 @@ class BackupSettingsTest : BackupTestSetup {
         settings.lastBackupAt.first() shouldBe Dec13
 
         // when
-        settings.weeklySaved(at = Dec21)
+        settings.weeklySaved(at = Dec21, files = listOf("content://folder/1", "content://folder/2"))
 
         // then
-        settings.weekly.first()!!.failed shouldBe false
-        settings.weekly.first()!!.savedAt shouldBe Dec21
+        settings.weekly.first() shouldBe
+            On.copy(savedAt = Dec21, files = listOf("content://folder/1", "content://folder/2"))
         settings.lastBackupAt.first() shouldBe Dec21
+    }
+
+    @Test
+    fun `one that was started is unfinished until it's saved`() = runTest {
+        // given
+        turnOn()
+        settings.unfinishedWeekly() shouldBe null
+
+        // when
+        settings.weeklyStarted("content://folder/2")
+
+        // then
+        settings.unfinishedWeekly() shouldBe "content://folder/2"
+
+        // when
+        settings.weeklySaved(at = Dec21, files = listOf("content://folder/1", "content://folder/2"))
+
+        // then
+        settings.unfinishedWeekly() shouldBe null
     }
 
     @Test
@@ -84,6 +103,7 @@ class BackupSettingsTest : BackupTestSetup {
     fun `turned off, only when the last backup was saved stays`() = runTest {
         // given
         turnOn()
+        settings.weeklyStarted("content://folder/2")
         settings.weeklyFailed()
 
         // when
@@ -102,7 +122,7 @@ class BackupSettingsTest : BackupTestSetup {
         settings.turnWeeklyOff()
 
         // when
-        settings.weeklySaved(at = Dec21)
+        settings.weeklySaved(at = Dec21, files = listOf("content://folder/2"))
         settings.weeklyFailed()
 
         // then
@@ -114,9 +134,10 @@ class BackupSettingsTest : BackupTestSetup {
     fun `a backup carries none of it, as the folder is this phone's`() = runTest {
         // given
         turnOn()
+        settings.weeklyStarted("content://folder/2")
         settings.weeklyFailed()
         val kept = dataStore.data.first().asMap()
-        kept shouldHaveSize 5
+        kept shouldHaveSize 7
 
         // when
         val backup = newBackupDataUseCase(appPreferences = AppPreferences(dataStore)).generateJsonBackup()
@@ -129,5 +150,11 @@ class BackupSettingsTest : BackupTestSetup {
     private companion object {
         val Dec13: Instant = Instant.parse("2026-12-13T09:00:00Z")
         val Dec21: Instant = Instant.parse("2026-12-21T09:00:00Z")
+        val On = WeeklyBackup(
+            folder = "content://folder",
+            folderName = "Documents, Nivy",
+            savedAt = Dec13,
+            files = listOf("content://folder/1"),
+        )
     }
 }

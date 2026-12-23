@@ -160,6 +160,7 @@ class SettingsPaparazziTest(
             folder = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FNivy%20backups",
             folderName = "Documents, Nivy backups",
             savedAt = Instant.parse("2026-11-03T12:00:00Z"),
+            files = emptyList(),
         )
     }
 }

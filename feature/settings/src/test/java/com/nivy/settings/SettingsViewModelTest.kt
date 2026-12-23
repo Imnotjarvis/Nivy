@@ -425,7 +425,7 @@ class SettingsViewModelTest {
     fun `Settings shows the weekly backup's folder and when the last backup was saved`() {
         // given
         every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
-        val weekly = WeeklyBackup(folder = "content://folder", folderName = "Backups", savedAt = Now)
+        val weekly = WeeklyBackup("content://folder", folderName = "Backups", savedAt = Now, files = emptyList())
         weeklyBackup.value = weekly
         lastBackupAt.value = Now
 

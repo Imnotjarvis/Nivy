@@ -116,7 +116,7 @@ class RootActivity : ComponentActivity(), RootScreen {
     private val openFileLauncher = registerForActivityResult(OpenFile) { it?.let(viewModel::filePicked) }
 
     private val openFolderLauncher =
-        registerForActivityResult(OpenDocumentTree()) { it?.let(viewModel::filePicked) }
+        registerForActivityResult(OpenDocumentTree()) { it?.let(viewModel::folderPicked) }
 
     // Nothing to do with the answer: without the permission Android drops notifications.
     private val notificationPermissionLauncher = registerForActivityResult(RequestPermission()) {}

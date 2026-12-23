@@ -11,6 +11,7 @@ import android.provider.DocumentsContract.Document
 import android.provider.DocumentsProvider
 import android.webkit.MimeTypeMap
 import java.io.File
+import java.io.FileNotFoundException
 
 /** An app that keeps files, as Android's own does: one folder, called [FolderName], and the files in it. */
 class TestFolderProvider : DocumentsProvider() {
@@ -18,14 +19,16 @@ class TestFolderProvider : DocumentsProvider() {
 
     override fun queryRoots(projection: Array<out String>?): Cursor = MatrixCursor(projection.orEmpty())
 
-    override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor =
-        rows(projection, listOf(documentId))
+    override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor {
+        if (documentId != FolderId && documentId !in files(context!!)) throw FileNotFoundException(documentId)
+        return rows(projection, listOf(documentId))
+    }
 
     override fun queryChildDocuments(
         parentDocumentId: String,
         projection: Array<out String>?,
         sortOrder: String?,
-    ): Cursor = rows(projection, folder(context!!).list().orEmpty().toList())
+    ): Cursor = rows(projection, files(context!!))
 
     override fun isChildDocument(parentDocumentId: String, documentId: String) = parentDocumentId == FolderId
 
@@ -74,5 +77,8 @@ class TestFolderProvider : DocumentsProvider() {
 
         /** Where its files are. */
         fun folder(context: Context): File = File(context.filesDir, "test-folder").apply { mkdirs() }
+
+        /** The names of the files in it. */
+        fun files(context: Context): List<String> = folder(context).list().orEmpty().toList()
     }
 }

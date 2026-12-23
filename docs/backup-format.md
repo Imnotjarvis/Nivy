@@ -35,12 +35,14 @@ deleted. Nivy gets into that folder alone, without a storage permission.
 - Turning it on saves the first one at once: a folder that can't take it leaves it off.
 - WorkManager looks once a day whether a week has gone by since the last one, by its date, so one
   missed comes the day after. One that can't be saved is tried again each day, and Settings says so.
-- The files are called `NivyWeeklyBackup_<date>-<time>.zip`. After each one, those past the last five
-  go. Nothing else in the folder is ever deleted, not even a backup made by hand
+- The files are called `NivyWeeklyBackup_<date>-<time>.zip`. Nivy remembers those it saved since it
+  was turned on, and after each new one deletes those past the last five. Nothing else in the folder is
+  ever deleted: not another phone's, one from before, one renamed, nor a backup made by hand
   (`NivyBackup_<date>-<time>.zip`).
-- Its folder and the last backup's date are kept in `BackupSettings`, never in a backup: the access to
-  a folder is this phone's. Turned off, or with all data deleted, Nivy gives the access back and the
-  files stay.
+- One that fails halfway is deleted at once, or with the next one if the phone stopped the app.
+- Its folder, its files and the last backup's date are kept in `BackupSettings`, never in a backup:
+  the access to a folder is this phone's. Turned off, or with all data deleted, Nivy gives the access
+  back and the files stay.
 
 ## Importing
 

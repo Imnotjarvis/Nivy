@@ -37,6 +37,12 @@ object DatastoreKeys {
     /** When the weekly backup was last saved, in epoch milliseconds. */
     val WeeklyBackupSavedAt: Preferences.Key<Long> = longPreferencesKey("weekly_backup_saved_at")
 
+    /** The weekly backups Nivy saved there and still keeps, as their uris, oldest first, one a line. */
+    val WeeklyBackupFiles: Preferences.Key<String> = stringPreferencesKey("weekly_backup_files")
+
+    /** The one being saved, as its uri; one that's still here later was cut short. */
+    val WeeklyBackupUnfinished: Preferences.Key<String> = stringPreferencesKey("weekly_backup_unfinished")
+
     /** Whether the weekly backup couldn't be saved the last time it was due. */
     val WeeklyBackupFailed: Preferences.Key<Boolean> = booleanPreferencesKey("weekly_backup_failed")
 

@@ -37,8 +37,9 @@ class BackupFolderAndroidTest {
         val zip = backupFolder.newZip(Folder, "backup.zip")
         fileSystem.zip(zip, listOf(data))
 
-        // then: found in the folder, under the same uri, and whole
-        backupFolder.files(Folder) shouldBe listOf(BackupFolder.BackupFile("backup.zip", zip))
+        // then: in the folder, and whole
+        TestFolderProvider.files(context) shouldBe listOf("backup.zip")
+        backupFolder.currentName(zip) shouldBe "backup.zip"
         fileSystem.isZip(zip) shouldBe true
         fileSystem.unzip(zip, unzipped)
         File(unzipped, data.name).readText() shouldBe "everything"
@@ -47,18 +48,19 @@ class BackupFolderAndroidTest {
         backupFolder.delete(zip)
 
         // then
-        backupFolder.files(Folder).shouldBeEmpty()
+        TestFolderProvider.files(context).shouldBeEmpty()
+        backupFolder.currentName(zip) shouldBe null
     }
 
     @Test
     fun aNameThatIsTakenGetsAFileOfItsOwn() {
         // when
         backupFolder.newZip(Folder, "backup.zip")
-        backupFolder.newZip(Folder, "backup.zip")
+        val second = backupFolder.newZip(Folder, "backup.zip")
 
         // then
-        backupFolder.files(Folder).map { it.name }
-            .shouldContainExactlyInAnyOrder("backup.zip", "backup (1).zip")
+        backupFolder.currentName(second) shouldBe "backup (1).zip"
+        TestFolderProvider.files(context).shouldContainExactlyInAnyOrder("backup.zip", "backup (1).zip")
     }
 
     @Test

@@ -724,11 +724,11 @@
     <string name="hide_income_description">Tap the hidden income to show it for 5 seconds</string>
     <string name="delete_all_data">Delete all data</string>
     <string name="delete_all_user_data_question">Delete all user data?</string>
-    <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. It can\'t be recovered.</string>
+    <string name="delete_all_user_data_warning">This permanently deletes all data associated with %1$s. The backups already saved stay in their folders.</string>
     <string name="your_account">your account</string>
     <string name="confirm_all_userd_data_deletion">Confirm permanent deletion for %1$s</string>
     <string name="all_of_your_data">all of your data</string>
-    <string name="final_deletion_warning">Last warning: after you tap \"Delete\", your data is lost for good.</string>
+    <string name="final_deletion_warning">Last warning: after you tap \"Delete\", only a backup can bring your data back.</string>
     <string name="exporting_data">Exporting data</string>
     <string name="exporting_data_description">Please wait, exporting data</string>
     <string name="month_starts_on">Month starts on</string>

@@ -4,11 +4,10 @@ import android.net.Uri
 import androidx.core.net.toUri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.nivy.base.TestDispatchersProvider
-import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.base.time.TimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupFolder
-import com.nivy.data.backup.BackupFolder.BackupFile
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.backup.WeeklyBackup
 import io.kotest.assertions.throwables.shouldThrow
@@ -20,7 +19,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
@@ -29,12 +32,14 @@ import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 class WeeklyBackupUseCaseTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    // What's in the folder, by name, and whether Nivy may still get in.
+    // What's in the folder, by name, as in Android's own provider, whose uris are the files' names; and
+    // whether Nivy may still get in.
     private val inFolder = mutableListOf<String>()
     private var access = false
     private val backupFolder = mockk<BackupFolder> {
@@ -46,8 +51,11 @@ class WeeklyBackupUseCaseTest {
             inFolder += secondArg<String>()
             file(secondArg())
         }
-        every { files(Folder) } answers { inFolder.map { BackupFile(it, file(it)) } }
-        every { delete(any()) } answers { inFolder.removeAll { file(it) == firstArg<Uri>() } }
+        every { currentName(any()) } answers { inFolder.find { file(it) == firstArg<Uri>() } }
+        every { delete(any()) } answers {
+            if (!access) throw SecurityException("No access")
+            check(inFolder.removeAll { file(it) == firstArg<Uri>() }) { "No such file" }
+        }
     }
 
     private var export: () -> Unit = {}
@@ -60,16 +68,25 @@ class WeeklyBackupUseCaseTest {
         )
     }
     private val scheduler = mockk<WeeklyBackupScheduler>(relaxed = true)
+    private var now = LocalDateTime.parse("2026-12-13T09:05:00")
+    private val clock = mockk<TimeProvider> {
+        every { localNow() } answers { now }
+        every { localDateNow() } answers { now.toLocalDate() }
+        every { utcNow() } answers { now.toInstant(ZoneOffset.UTC) }
+    }
+    private val weeklyBackup by lazy {
+        WeeklyBackupUseCase(
+            backupDataUseCase = backupDataUseCase,
+            backupFolder = backupFolder,
+            backupSettings = settings,
+            scheduler = scheduler,
+            timeProvider = clock,
+            timeConverter = TestTimeConverter(),
+            dispatchers = TestDispatchersProvider,
+        )
+    }
 
-    private fun at(now: String) = WeeklyBackupUseCase(
-        backupDataUseCase = backupDataUseCase,
-        backupFolder = backupFolder,
-        backupSettings = settings,
-        scheduler = scheduler,
-        timeProvider = FixedTimeProvider(LocalDateTime.parse(now)),
-        timeConverter = TestTimeConverter(),
-        dispatchers = TestDispatchersProvider,
-    )
+    private fun at(now: String) = weeklyBackup.also { this.now = LocalDateTime.parse(now) }
 
     @Test
     fun `turned on, it saves its first backup at once and looks every day from then on`() = runTest {
@@ -78,8 +95,12 @@ class WeeklyBackupUseCaseTest {
 
         // then
         inFolder shouldBe listOf("NivyWeeklyBackup_20261213-0905.zip")
-        settings.weekly.first() shouldBe
-            WeeklyBackup("$Folder", "Documents, Nivy", savedAt = Instant.parse("2026-12-13T09:05:00Z"))
+        settings.weekly.first() shouldBe WeeklyBackup(
+            folder = "$Folder",
+            folderName = "Documents, Nivy",
+            savedAt = Instant.parse("2026-12-13T09:05:00Z"),
+            files = listOf("${file("NivyWeeklyBackup_20261213-0905.zip")}"),
+        )
         access shouldBe true
         verify(exactly = 1) { scheduler.schedule() }
     }
@@ -121,8 +142,8 @@ class WeeklyBackupUseCaseTest {
 
     @Test
     fun `the last five stay, and what else is in the folder isn't touched`() = runTest {
-        // given
-        val others = listOf("NivyBackup_20200101-0900.zip", "NivyWeeklyBackup_notes.txt", "holiday.jpg")
+        // given: one made by hand, another phone's or one from before it was turned on, and the rest
+        val others = listOf("NivyBackup_20200101-0900.zip", "NivyWeeklyBackup_20200101-0900.zip", "holiday.jpg")
         inFolder += others
         at("2026-10-25T09:00:00").turnOn(Folder)
 
@@ -141,25 +162,100 @@ class WeeklyBackupUseCaseTest {
     }
 
     @Test
-    fun `the new one stays among older ones a wrong clock dated later`() = runTest {
+    fun `turned off and on, the ones from before stay`() = runTest {
         // given
-        inFolder += (1..6).map { "NivyWeeklyBackup_2030010$it-0900.zip" }
+        (1..5).forEach {
+            at("2026-11-0${it}T09:00:00").turnOn(Folder)
+            weeklyBackup.turnOff()
+        }
 
         // when
         at("2026-12-13T09:05:00").turnOn(Folder)
 
         // then
-        inFolder shouldContainExactlyInAnyOrder
-            (3..6).map { "NivyWeeklyBackup_2030010$it-0900.zip" } + "NivyWeeklyBackup_20261213-0905.zip"
+        inFolder.size shouldBe 6
     }
 
     @Test
-    fun `old ones that can't be deleted don't make the new one a failure`() = runTest {
-        // given
-        every { backupFolder.files(Folder) } throws UnsupportedOperationException("No list")
+    fun `an old one renamed to be kept stays`() = runTest {
+        // given: an app that keeps a file's uri when it's renamed
+        at("2026-11-01T09:00:00").turnOn(Folder)
+        val first = file("NivyWeeklyBackup_20261101-0900.zip")
+        every { backupFolder.currentName(first) } returns "NivyWeeklyBackup_20261101-0900 before moving.zip"
+
+        // when
+        listOf("2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06", "2026-12-13")
+            .forEach { at("${it}T09:00:00").saveIfDue() }
 
         // then
-        at("2026-12-13T09:05:00").turnOn(Folder) shouldBe true
+        verify(exactly = 0) { backupFolder.delete(first) }
+        verify(exactly = 1) { backupFolder.delete(file("NivyWeeklyBackup_20261108-0900.zip")) }
+    }
+
+    @Test
+    fun `one numbered by the folder's app is Nivy's all the same`() = runTest {
+        // given
+        at("2026-11-01T09:00:00").turnOn(Folder)
+        val first = file("NivyWeeklyBackup_20261101-0900.zip")
+        every { backupFolder.currentName(first) } returns "NivyWeeklyBackup_20261101-0900 (1).zip"
+
+        // when
+        listOf("2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06")
+            .forEach { at("${it}T09:00:00").saveIfDue() }
+
+        // then
+        verify(exactly = 1) { backupFolder.delete(first) }
+    }
+
+    @Test
+    fun `an old one that can't be deleted doesn't make the new one a failure`() = runTest {
+        // given
+        at("2026-11-01T09:00:00").turnOn(Folder)
+        every { backupFolder.delete(any()) } throws UnsupportedOperationException("Can't be deleted")
+
+        // when
+        listOf("2026-11-08", "2026-11-15", "2026-11-22", "2026-11-29", "2026-12-06")
+            .forEach { at("${it}T09:00:00").saveIfDue() }
+
+        // then
+        settings.weekly.first()!!.failed shouldBe false
+        settings.lastBackupAt.first() shouldBe Instant.parse("2026-12-06T09:00:00Z")
+    }
+
+    @Test
+    fun `half a backup from when the phone stopped the app goes with the next one`() = runTest {
+        // given
+        at("2026-12-13T09:05:00").turnOn(Folder)
+        inFolder += "NivyWeeklyBackup_20261220-0905.zip"
+        settings.weeklyStarted("${file("NivyWeeklyBackup_20261220-0905.zip")}")
+
+        // when
+        at("2026-12-20T18:00:00").saveIfDue()
+
+        // then
+        inFolder shouldBe listOf("NivyWeeklyBackup_20261213-0905.zip", "NivyWeeklyBackup_20261220-1800.zip")
+        settings.weekly.first()!!.files shouldBe inFolder.map { "${file(it)}" }
+    }
+
+    @Test
+    fun `turned off while one is being saved, the folder is given back once it's cut short`() = runTest {
+        // given
+        at("2026-12-13T09:05:00").turnOn(Folder)
+        val writing = CompletableDeferred<Unit>()
+        coEvery { backupDataUseCase.exportToFile(any()) } coAnswers {
+            writing.complete(Unit)
+            awaitCancellation()
+        }
+        val worker = launch(Dispatchers.Default) { at("2026-12-20T09:05:00").saveIfDue() }
+        every { scheduler.cancel() } answers { worker.cancel() }
+        writing.await()
+
+        // when
+        weeklyBackup.turnOff()
+
+        // then
+        inFolder shouldBe listOf("NivyWeeklyBackup_20261213-0905.zip")
+        access shouldBe false
     }
 
     @Test

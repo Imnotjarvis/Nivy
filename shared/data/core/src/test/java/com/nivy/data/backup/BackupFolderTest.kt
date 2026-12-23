@@ -5,8 +5,6 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
-import com.nivy.data.backup.BackupFolder.BackupFile
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -51,27 +49,22 @@ class BackupFolderTest {
     }
 
     @Test
-    fun `the files are read by name, each reached through the folder`() {
+    fun `a file goes by the name it has now, until it's gone`() {
         // given
-        answers[DocumentsContract.buildChildDocumentsUriUsingTree(Folder, FolderId)] = listOf(
-            mapOf(Id to "$FolderId/a.zip", Name to "a.zip"),
-            mapOf(Id to "$FolderId/b", Name to null),
-        )
+        val file = document(Folder, "$FolderId/a.zip")
+        answers[file] = listOf(mapOf(Name to "kept.zip"))
 
         // then
-        backupFolder.files(Folder) shouldBe listOf(
-            BackupFile("a.zip", document(Folder, "$FolderId/a.zip")),
-            BackupFile("", document(Folder, "$FolderId/b")),
-        )
-    }
+        backupFolder.currentName(file) shouldBe "kept.zip"
 
-    @Test
-    fun `a folder whose app gives no list has no files`() {
-        backupFolder.files(Folder).shouldBeEmpty()
+        // when
+        answers[file] = emptyList()
+
+        // then
+        backupFolder.currentName(file) shouldBe null
     }
 
     private companion object {
-        const val Id = Document.COLUMN_DOCUMENT_ID
         const val Name = Document.COLUMN_DISPLAY_NAME
         const val FolderId = "primary:Documents/Nivy backups"
         val Folder = folder(FolderId)

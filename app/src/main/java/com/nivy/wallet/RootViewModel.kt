@@ -8,6 +8,7 @@ import androidx.biometric.AuthenticationResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
@@ -23,6 +24,7 @@ import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
+import com.nivy.ui.R
 import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.migrations.MigrationsManager
@@ -41,6 +43,7 @@ class RootViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
     private val transactionReminderScheduler: TransactionReminderScheduler,
     private val weeklyBackupUseCase: WeeklyBackupUseCase,
+    private val toaster: Toaster,
     private val migrationsManager: MigrationsManager,
     private val dateFormatState: DateFormatState,
     private val features: Features,
@@ -96,6 +99,21 @@ class RootViewModel @Inject constructor(
     fun filePicked(uri: Uri) {
         onFilePicked?.invoke(uri)
         onFilePicked = null
+    }
+
+    /**
+     * A folder for the weekly backup, the one thing that asks for one. If Android closed the app while
+     * the picker was open, nothing waits for it any more: it's turned on here, rather than left off
+     * without a word.
+     */
+    fun folderPicked(folder: Uri) {
+        if (onFilePicked != null) {
+            filePicked(folder)
+        } else {
+            viewModelScope.launch {
+                if (!weeklyBackupUseCase.turnOn(folder)) toaster.show(R.string.msg_weekly_backup_not_saved)
+            }
+        }
     }
 
     fun start(systemDarkMode: Boolean, intent: Intent) {
