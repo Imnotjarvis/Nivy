@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.edit.core
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -62,6 +61,7 @@ import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.thenIf
 import com.nivy.design.utils.uncoveredNavigationBar
+import com.nivy.navigation.PageStepBackHandler
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.amount.AmountFigure
 import com.nivy.wallet.ui.component.amount.NumberKeys
@@ -101,7 +101,7 @@ fun BoxWithConstraintsScope.EditorPage(
     var mainActionHeight by remember { mutableIntStateOf(0) }
 
     KeysOrKeyboard(typing)
-    BackHandler(enabled = typing.isOpen, onBack = typing::close)
+    PageStepBackHandler(enabled = typing.isOpen, onBack = typing::close)
 
     Column(
         modifier = modifier
