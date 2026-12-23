@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,7 +25,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
@@ -210,20 +208,10 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     AmountModal(
         id = amountModalId,
         visible = amountModalShown,
+        title = stringResource(R.string.account),
         currency = currency,
         initialAmount = amount.takeIf { it > 0 },
         header = {
-            Spacer(Modifier.height(24.dp))
-
-            Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = stringResource(R.string.account),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            )
-
             Spacer(Modifier.height(16.dp))
 
             AccountsRow(
@@ -234,7 +222,6 @@ fun BoxWithConstraintsScope.EditBottomSheet(
                 childrenTestTag = "amount_modal_account"
             )
         },
-        amountSpacerTop = 48.dp,
         emptyAmount = emptyAmount,
         dismiss = {
             setAmountModalShown(false)

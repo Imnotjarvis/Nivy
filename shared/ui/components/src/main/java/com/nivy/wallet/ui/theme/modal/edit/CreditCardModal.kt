@@ -174,6 +174,7 @@ fun BoxWithConstraintsScope.CreditCardModal(
     AmountModal(
         id = creditLimitModalId,
         visible = creditLimitModalVisible,
+        title = stringResource(R.string.credit_limit),
         currency = currency,
         initialAmount = creditLimit,
         dismiss = { creditLimitModalVisible = false }

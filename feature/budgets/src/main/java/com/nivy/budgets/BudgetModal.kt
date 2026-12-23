@@ -197,6 +197,7 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
+        title = stringResource(R.string.budget_amount_uppercase),
         currency = shown?.baseCurrency ?: "",
         initialAmount = amount,
         dismiss = { amountModalVisible = false }

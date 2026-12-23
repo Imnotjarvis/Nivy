@@ -246,11 +246,11 @@ One that looks smaller than those around it gives way to another drawing, as
 
 ## Layout and copy
 
-- **Edges:** blocks (cards, list rows, bars) keep 16 dp from the screen's sides. Page text and the
-  round buttons at a header's ends keep 24 dp, and so does everything in a dialog: its title,
-  labels, fields and controls. The pill bar is the exception: centered and 282 dp wide, so it's
-  narrower than the panels around it, and its add menu ends where it does. A window too narrow for
-  that leaves it 8 dp from each side, its tabs sharing what's left.
+- **Edges:** blocks (cards, list rows, bars, the number keys) keep 16 dp from the screen's sides.
+  Page text and the round buttons at a header's ends keep 24 dp, and so does everything else in a
+  dialog: its title, labels, fields and controls. The pill bar is the exception: centered and 282 dp
+  wide, so it's narrower than the panels around it, and its add menu ends where it does. A window
+  too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
   pill bar's own sizes.
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
@@ -273,7 +273,8 @@ One that looks smaller than those around it gives way to another drawing, as
   (`surface`) instead, with no outline (`EditorChip` with `onPanel`); the second of two there is
   outlined in that color, as Budgets' Add a budget is. A stronger line is only for what can't be
   told without one: a box not ticked, a switch that's off, today in the calendar, a chart's marks,
-  and, in the accent, a field while it's typed in or what it opens is open.
+  and, in the accent, a field while it's typed in or what it opens is open. The number keys have
+  none.
 - **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
   (`readableOn`); one not chosen is outlined. A choice of words alone, like a tag or All time, is a
   `ChoiceChip`. An option holding a picture keeps the picture on its own colors, beside or under its
@@ -353,6 +354,16 @@ One that looks smaller than those around it gives way to another drawing, as
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
+- **Number keys:** an amount is typed on the same keys everywhere (`NumberKeys`, under an
+  `AmountFigure`): flat digits, with ÷ × − + beside them on a panel of their own. A sum is typed
+  straight in ("12.50+30"), × and ÷ worked out before + and −, and a line under it says what it
+  comes to ("= 42.50 EUR"), which is what Enter takes. The first digit replaces the amount there
+  was, and a sign goes on from it (`TypedAmount`). Backspace takes the last thing away and, held,
+  everything. The amount is never cut or made smaller: its code, or the rest of a long sum, goes
+  onto the next line, and the keys stay where they are. The sheet's title says what the amount is
+  ("Credit limit", "Minimum"). Only an account's balance can be below zero, with a +/- button beside
+  the ×; anywhere else, a sum that comes to less than zero shows it in red, and Enter doesn't take
+  it. Where whole numbers alone are allowed, there's no separator.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.

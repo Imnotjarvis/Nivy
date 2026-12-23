@@ -127,9 +127,6 @@ androidx-splashscreen = { module = "androidx.core:core-splashscreen", version = 
 # Logging
 timber = { module = "com.jakewharton.timber:timber", version = "5.0.1" }
 
-# Legacy
-keval = { module = "com.notkamui.libs:keval", version = "2.1.0" }
-
 # Linters
 detekt-gradle-plugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
 # The Compose rules are pinned for detekt 1.23 (see the ignore list in .github/dependabot.yml).
