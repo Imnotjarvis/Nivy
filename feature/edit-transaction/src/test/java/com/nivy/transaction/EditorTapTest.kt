@@ -2,16 +2,12 @@ package com.nivy.transaction
 
 import android.content.Context
 import android.content.ContextWrapper
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleRegistry
 import com.nivy.base.model.TransactionType
 import com.nivy.domain.RootScreen
 import com.nivy.navigation.EditTransactionScreen
@@ -19,6 +15,7 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.ui.testing.PhoneBack
 import io.mockk.mockk
 import java.time.LocalDate
 import java.util.UUID
@@ -38,8 +35,7 @@ abstract class EditorTapTest : PageTapTest() {
 
     private val navigation = Navigation()
 
-    // Back, as the phone's: the page's own dispatcher, and what's under it leaves the page.
-    private val dispatcher = OnBackPressedDispatcher { navigation.back() }
+    private val back = PhoneBack(leaves = { navigation.back() })
 
     /** Opens the page on [state], on a new transaction with [screen], and does [steps] in turn. */
     internal fun open(
@@ -50,7 +46,6 @@ abstract class EditorTapTest : PageTapTest() {
         this.state = state
         navigation.navigateTo(MainScreen)
         navigation.navigateTo(screen)
-        val back = BackPressed(dispatcher)
         tapThrough(*steps) {
             CompositionLocalProvider(
                 LocalOnBackPressedDispatcherOwner provides back,
@@ -66,10 +61,7 @@ abstract class EditorTapTest : PageTapTest() {
     }
 
     /** Presses the phone's Back. */
-    protected fun pressBack(): () -> Unit = { dispatcher.onBackPressed() }
-
-    /** Taps the number keys one after another, "12.50+30". */
-    protected fun keys(keys: String): Array<() -> Unit> = keys.map { tap(it.toString()) }.toTypedArray()
+    protected fun pressBack(): () -> Unit = back::press
 
     // What the view model makes of an event, for the page to show it.
     private fun onEvent(event: EditTransactionViewEvent) {
@@ -96,12 +88,6 @@ abstract class EditorTapTest : PageTapTest() {
             maxDate: LocalDate?,
             onPicked: (LocalDate) -> Unit,
         ) = onPicked(checkNotNull(initialDate).plusDays(1))
-    }
-
-    private class BackPressed(override val onBackPressedDispatcher: OnBackPressedDispatcher) :
-        OnBackPressedDispatcherOwner {
-        private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
     }
 
     internal companion object {

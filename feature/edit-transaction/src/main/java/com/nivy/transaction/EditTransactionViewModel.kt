@@ -114,7 +114,7 @@ class EditTransactionViewModel @Inject constructor(
     // The page is there to tap from its first frame: what's done on it waits for its transaction.
     private var reading: Job? = null
 
-    private val accounts = EditorAccounts(
+    private val accounts = TransactionAccounts(
         accountRepository = accountRepository,
         creditCardRepository = creditCardRepository,
         shownBalances = shownBalancesUseCase,

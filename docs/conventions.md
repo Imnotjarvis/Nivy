@@ -785,9 +785,10 @@ uses becomes `internal`.
 - Unit tests: JUnit 4 with kotest matchers and MockK, named in backticks, with `// given`,
   `// when` and `// then`. Fake DAOs live in `shared:data:core-testing`, and what the screens' tests
   share in `shared:ui:testing`: `wordsOn` reads what a text says on a day, `phoneAt2x` is the phone
-  for a picture that keeps its pixels, `PanelsFrame` puts panels in it as an answer has them,
-  `PageTapTest` taps a page and its sheets by what they read, and `FingerTest` moves a finger over
-  a page, for what the page does and what the phone clicks or ticks meanwhile.
+  for a picture that keeps its pixels, `PhoneWindow` gives a page the phone's bars and its keyboard,
+  `PanelsFrame` puts panels in it as an answer has them, `PageTapTest` taps a page and its sheets by
+  what they read, and `FingerTest` moves a finger over a page, for what the page does and what the
+  phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

@@ -87,6 +87,9 @@ abstract class PageTapTest {
         nodes().last { text in it.words() && SemanticsActions.OnClick in it.config }.tap()
     }
 
+    /** Taps the number keys one after another, "12.50+30". */
+    protected fun keys(keys: String): Array<() -> Unit> = keys.map { tap(it.toString()) }.toTypedArray()
+
     /** Holds down the last that reads [text]. */
     protected fun hold(text: String): () -> Unit = {
         nodes().last { text in it.words() && SemanticsActions.OnLongClick in it.config }.hold()
