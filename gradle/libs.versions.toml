@@ -77,6 +77,8 @@ paparazzi = { module = "app.cash.paparazzi:paparazzi", version.ref = "paparazzi"
 google-testparameterinjector = { module = "com.google.testparameterinjector:test-parameter-injector", version = "1.25" }
 # A real SQLite database on the JVM: the Cashew import reads its tests' files with it.
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version = "3.55.0.0" }
+# Reads the CSV export back as another program would.
+opencsv = { module = "com.opencsv:opencsv", version = "5.12.0" }
 
 # Integartion (Android) testing
 androidx-test-runner = { module = "androidx.test:runner", version = "1.7.0" }
@@ -128,8 +130,6 @@ timber = { module = "com.jakewharton.timber:timber", version = "5.0.1" }
 
 # Legacy
 keval = { module = "com.notkamui.libs:keval", version = "2.1.0" }
-opencsv-csv = { module = "com.opencsv:opencsv", version = "5.12.0" }
-opencsv-apache-commons = { module = "org.apache.commons:commons-lang3", version = "3.22.0" }
 
 # Linters
 detekt-gradle-plugin = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
@@ -156,11 +156,11 @@ minimum-guava = { module = "com.google.guava:guava", version = "33.8.0-jre" }
 minimum-jose4j = { module = "org.bitbucket.b_c:jose4j", version = "0.9.7" }
 minimum-jdom2 = { module = "org.jdom:jdom2", version = "2.0.6.1" }
 minimum-httpclient = { module = "org.apache.httpcomponents:httpclient", version = "4.5.14" }
+minimum-commons-lang3 = { module = "org.apache.commons:commons-lang3", version = "3.22.0" }
 
 
 [bundles]
 # Minimum versions for the build tools' libraries, applied by gradle/minimum-versions.gradle.kts.
-# commons-lang3 uses the version the project itself depends on.
 build-tooling-minimums = [
     "minimum-bcprov",
     "minimum-bcpkix",
@@ -169,7 +169,7 @@ build-tooling-minimums = [
     "minimum-jose4j",
     "minimum-jdom2",
     "minimum-httpclient",
-    "opencsv-apache-commons",
+    "minimum-commons-lang3",
 ]
 kotlin = [
     "kotlin-stdlib",
@@ -230,8 +230,4 @@ hilt = [
 room = [
     "room-runtime",
     "room-ktx"
-]
-opencsv = [
-    "opencsv-csv",
-    "opencsv-apache-commons"
 ]

@@ -1,10 +1,6 @@
 package com.nivy.domain.usecase.csv
 
-import com.opencsv.CSVReaderBuilder
-import com.opencsv.RFC4180ParserBuilder
-import com.opencsv.validators.LineValidator
-import com.opencsv.validators.RowValidator
-import java.io.StringReader
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -15,31 +11,54 @@ import javax.inject.Inject
  */
 class ReadCsvUseCase @Inject constructor() {
 
+    /**
+     * The rows of [csv] after its first [skipLines] lines, each a list of its values.
+     * @throws IOException when a quote opens and never closes: the rest would be one value.
+     */
     fun readCsv(csv: String, skipLines: Int = 0, separator: Char = ','): List<List<String>> {
-        val csvReader = CSVReaderBuilder(StringReader(csv))
-            .withCSVParser(RFC4180ParserBuilder().withSeparator(separator).build())
-            .withSkipLines(skipLines)
-            .withLineValidator(object : LineValidator {
-                override fun isValid(line: String?): Boolean {
-                    return true
-                }
+        // A line may end in \n, \r\n or \r. From here on it's \n, inside quotes too.
+        val text = csv.lineSequence().drop(skipLines).joinToString("\n")
 
-                override fun validate(line: String?) {
-                    // do nothing
-                }
-            })
-            .withRowValidator(object : RowValidator {
-                override fun isValid(row: Array<out String>?): Boolean {
-                    return true
-                }
+        val rows = mutableListOf<List<String>>()
+        var row = mutableListOf<String>()
+        val value = StringBuilder()
+        var quoted = false
 
-                override fun validate(row: Array<out String>?) {
-                    // do nothing
-                }
-            })
-            .build()
+        fun endValue() {
+            row += CsvFormulaGuard.unescape(value.toString())
+            value.clear()
+        }
 
-        return csvReader.readAll()
-            .map { row -> row.map(CsvFormulaGuard::unescape) }
+        fun endRow() {
+            endValue()
+            rows += row
+            row = mutableListOf()
+        }
+
+        var i = 0
+        while (i < text.length) {
+            val char = text[i]
+            when {
+                char == QUOTE && !quoted && value.isEmpty() -> quoted = true
+                // Two quotes are one of the text, also where the quotes around the value are missing.
+                char == QUOTE && text.getOrNull(i + 1) == QUOTE -> {
+                    value.append(QUOTE)
+                    i++
+                }
+                char == QUOTE && quoted -> quoted = false
+                quoted -> value.append(char)
+                char == separator -> endValue()
+                char == '\n' -> endRow()
+                // A quote after the value's start too, like the inches of a 27" screen.
+                else -> value.append(char)
+            }
+            i++
+        }
+        if (quoted) throw IOException("A quote opens and never closes")
+        // The last line may not end in a line break.
+        if (value.isNotEmpty() || row.isNotEmpty()) endRow()
+        return rows
     }
 }
+
+private const val QUOTE = '"'

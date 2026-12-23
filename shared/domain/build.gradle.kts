@@ -12,10 +12,11 @@ dependencies {
     implementation(projects.shared.data.core)
 
     implementation(libs.datastore)
-    implementation(libs.bundles.opencsv)
 
     testImplementation(projects.shared.data.coreTesting)
     testImplementation(projects.shared.data.modelTesting)
+    // Reads the export as another program would; the app has a reader of its own.
+    testImplementation(libs.opencsv)
 
     androidTestImplementation(libs.bundles.integration.testing)
     // The instrumented tests open a real database; the module's own code goes through the repositories.

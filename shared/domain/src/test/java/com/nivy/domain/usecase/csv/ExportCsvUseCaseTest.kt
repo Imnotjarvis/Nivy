@@ -69,6 +69,32 @@ class ExportCsvUseCaseTest {
     }
 
     @Test
+    fun `commas, quotes and line breaks in a text stay in its cell, in any CSV reader`() = runTest {
+        // given
+        val income = Arb.income().next().copy(
+            title = NotBlankTrimmedString.unsafe("Refund, the \"blue\" 27\" screen"),
+            description = NotBlankTrimmedString.unsafe("Two\nlines"),
+        )
+        coEvery { accountRepository.findAll() } returns listOf(
+            Arb.account(accountId = Some(income.account)).next()
+        )
+
+        // when
+        val csv = useCase.exportCsv { listOf(income) }
+
+        // then
+        val titleColumn = NivyCsvRow.Columns.indexOf("Title")
+        val descriptionColumn = NivyCsvRow.Columns.indexOf("Description")
+        listOf(
+            ReadCsvUseCase().readCsv(csv, skipLines = 1).single(),
+            rawCells(csv.substringAfter("\n")),
+        ).forEach { cells ->
+            cells[titleColumn] shouldBe income.title?.value
+            cells[descriptionColumn] shouldBe income.description?.value
+        }
+    }
+
+    @Test
     fun `crypto amounts keep their decimals and fiat amounts keep two`() = runTest {
         // given
         val btc = Arb.income().next().copy(
@@ -91,7 +117,7 @@ class ExportCsvUseCaseTest {
             listOf("0.00042", "1,234.50")
     }
 
-    /** The cells as written to the file, without the guard's apostrophe being taken off. */
+    /** The cells as another program reads them, without the guard's apostrophe being taken off. */
     private fun rawCells(line: String): List<String> = CSVReaderBuilder(StringReader(line))
         .withCSVParser(RFC4180ParserBuilder().build())
         .build()
