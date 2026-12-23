@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -311,6 +312,7 @@ internal fun YourDataSection(
 // When the last backup was saved, by its day: whether it's a while ago is what matters. With none known
 // of, what a backup is, not that there's none: one could be made before Nivy kept its date.
 @Composable
+@ReadOnlyComposable
 private fun backUpNow(lastBackupAt: Instant?): String {
     if (lastBackupAt == null) return stringResource(R.string.back_up_now_description)
     val day = with(LocalTimeFormatter.current) {
