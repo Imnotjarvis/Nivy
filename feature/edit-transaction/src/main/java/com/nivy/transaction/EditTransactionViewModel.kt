@@ -4,9 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.SaveHaptics
@@ -41,6 +39,7 @@ import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.edit.core.EditorReading
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -99,9 +98,6 @@ class EditTransactionViewModel @Inject constructor(
     private var repeatable by mutableStateOf(false)
     private var leftOut by mutableStateOf(false)
 
-    // How many times a transaction was read and shown whole.
-    private var shown by mutableIntStateOf(0)
-
     private var paidHistory: Instant? = null
 
     // This is used to when the transaction is associated with a loan/loan record,
@@ -114,10 +110,8 @@ class EditTransactionViewModel @Inject constructor(
 
     private var title: String? = null
 
-    // The page is there to tap from its first frame: what's done on it waits for its transaction.
-    private var reading: Job? = null
-
-    private val accounts = EditorAccounts(
+    private val reading = EditorReading(viewModelScope)
+    private val accounts = TransactionAccounts(
         accountRepository = accountRepository,
         creditCardRepository = creditCardRepository,
         shownBalances = shownBalancesUseCase,
@@ -135,41 +129,36 @@ class EditTransactionViewModel @Inject constructor(
     private val titleSuggestions = TitleSuggestions(smartTitleSuggestionsLogic, features, viewModelScope, dispatchers)
     private val rateCard = RateCard(transferExchangeRate)
 
-    fun start(screen: EditTransactionScreen) {
-        reading = viewModelScope.launch {
-            editMode = screen.initialTransactionId != null
+    fun start(screen: EditTransactionScreen) = reading.read {
+        editMode = screen.initialTransactionId != null
 
-            val tagList = async { transactionTags.getAllTags() }
+        val tagList = async { transactionTags.getAllTags() }
 
-            val getAccounts = accountRepository.findAll()
-            if (getAccounts.isEmpty()) {
-                closeScreen()
-                return@launch
-            }
-
-            categories = categoryRepository.findAll().toImmutableList()
-            val creditCards = accounts.readCreditCards()
-
-            reset()
-
-            val transaction = screen.initialTransactionId?.let {
-                transactionRepo.findById(TransactionId(it))?.toDraft()
-            } ?: newDraft(screen, getAccounts.pickable().ifEmpty { getAccounts }, creditCards, appPreferences)
-            loadedTransaction = transaction
-
-            accounts.show(transaction, all = getAccounts)
-            tags.show(all = tagList.await(), transaction = transaction.id)
-            display(transaction)
-            shown++
-            accounts.readBalances(transaction)
+        val getAccounts = accountRepository.findAll()
+        if (getAccounts.isEmpty()) {
+            closeScreen()
+            return@read false
         }
+
+        categories = categoryRepository.findAll().toImmutableList()
+        val creditCards = accounts.readCreditCards()
+
+        reset()
+
+        val transaction = screen.initialTransactionId?.let {
+            transactionRepo.findById(TransactionId(it))?.toDraft()
+        } ?: newDraft(screen, getAccounts.pickable().ifEmpty { getAccounts }, creditCards, appPreferences)
+        loadedTransaction = transaction
+
+        accounts.show(transaction, all = getAccounts)
+        tags.show(all = tagList.await(), transaction = transaction.id)
+        display(transaction)
+        accounts.readBalances(transaction)
+        true
     }
 
     @Composable
     override fun uiState(): EditTransactionViewState {
-        // The view model is the same one each time the editor opens, still holding the transaction it
-        // showed last: what it holds is this opening's once a transaction was shown since it opened.
-        val shownBefore = remember { shown }
         return EditTransactionViewState(
             transactionType = transactionType,
             initialTitle = initialTitle,
@@ -197,7 +186,7 @@ class EditTransactionViewModel @Inject constructor(
             transactionAssociatedTags = tags.associated,
             tagNames = tags.names,
             leftOut = leftOut,
-            loaded = shown != shownBefore,
+            loaded = reading.loaded(),
         )
     }
 
@@ -205,18 +194,7 @@ class EditTransactionViewModel @Inject constructor(
         (dateTime ?: timeProvider.utcNow()).toLocalDateTime()
     }
 
-    override fun onEvent(event: EditTransactionViewEvent) {
-        val reading = reading
-        if (reading?.isActive == true) {
-            viewModelScope.launch {
-                reading.join()
-                // None is read when there's no account to make one on: the editor closes.
-                if (loadedTransaction != null) handle(event)
-            }
-        } else {
-            handle(event)
-        }
-    }
+    override fun onEvent(event: EditTransactionViewEvent) = reading.whenRead { handle(event) }
 
     private fun handle(event: EditTransactionViewEvent) {
         when (event) {

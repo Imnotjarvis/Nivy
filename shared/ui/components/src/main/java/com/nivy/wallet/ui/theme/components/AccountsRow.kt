@@ -135,7 +135,7 @@ private fun Account(
     }
 }
 
-// Outlined as the accounts not picked are: an offer, as the editors' are.
+// Outlined as the accounts not picked are, and as every offer to add one is.
 @Composable
 private fun AddAccount(
     onClick: () -> Unit

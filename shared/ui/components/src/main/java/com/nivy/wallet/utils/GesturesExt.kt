@@ -1,7 +1,6 @@
 package com.nivy.wallet.utils
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
@@ -25,21 +24,6 @@ fun rememberSwipeListenerState(): MutableState<SwipeListenerState> = remember { 
 /**
  * sensitivity - the lower the number, the higher the sensitivity
  */
-fun Modifier.verticalSwipeListener(
-    sensitivity: Int,
-    state: MutableState<SwipeListenerState>,
-    onSwipeUp: () -> Unit = {},
-    onSwipeDown: () -> Unit = {}
-): Modifier = pointerInput(Unit) {
-    detectVerticalDragGestures(
-        onDragEnd = { state.value = NoDrag },
-        onVerticalDrag = { _, dragAmount -> state.drag(dragAmount, sensitivity, onSwipeUp, onSwipeDown) },
-    )
-}
-
-/**
- * sensitivity - the lower the number, the higher the sensitivity
- */
 fun Modifier.horizontalSwipeListener(
     sensitivity: Int,
     state: MutableState<SwipeListenerState>,
@@ -52,17 +36,17 @@ fun Modifier.horizontalSwipeListener(
     )
 }
 
-// A swipe is told once, when the drag gets past [sensitivity]; [amount] is above 0 down or to the right.
+// A swipe is told once, when the drag gets past [sensitivity]; [amount] is above 0 to the right.
 private fun MutableState<SwipeListenerState>.drag(
     amount: Float,
     sensitivity: Int,
-    onSwipeUpOrLeft: () -> Unit,
-    onSwipeDownOrRight: () -> Unit,
+    onSwipeLeft: () -> Unit,
+    onSwipeRight: () -> Unit,
 ) {
     val swipeOffset = value.swipeOffset + amount
     val swiped = abs(swipeOffset) > sensitivity
     if (swiped && !value.gestureConsumed) {
-        if (swipeOffset > 0) onSwipeDownOrRight() else onSwipeUpOrLeft()
+        if (swipeOffset > 0) onSwipeRight() else onSwipeLeft()
     }
     value = SwipeListenerState(swipeOffset, gestureConsumed = value.gestureConsumed || swiped)
 }

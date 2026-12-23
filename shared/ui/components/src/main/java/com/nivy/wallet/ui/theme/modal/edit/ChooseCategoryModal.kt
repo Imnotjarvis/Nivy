@@ -165,7 +165,6 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
             modifier = Modifier.padding(horizontal = 16.dp),
             text = stringResource(R.string.add_new),
             icon = R.drawable.ic_plus,
-            set = false,
             onClick = { showCategoryModal(null) },
         )
 
