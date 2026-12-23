@@ -92,24 +92,21 @@ private fun Type(type: TransactionType, onChange: (() -> Unit)?) {
     }
 }
 
-// What's after the type, with the room around it.
+// What's after the type, each of them apart from the one before, and the room at the screen's edge.
 @Composable
 private fun EndButtons(menu: (@Composable () -> Unit)?, onDelete: (() -> Unit)?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.width(12.dp))
-
         if (menu != null) {
+            Spacer(Modifier.width(ButtonsApart))
             menu()
-
-            // Before delete, or at the screen's edge when it's the last button.
-            Spacer(Modifier.width(if (onDelete != null) 12.dp else PageMargin))
         }
 
         if (onDelete != null) {
+            Spacer(Modifier.width(ButtonsApart))
             DeleteButton(onClick = onDelete)
-
-            Spacer(Modifier.width(PageMargin))
         }
+
+        Spacer(Modifier.width(PageMargin))
     }
 }
 
@@ -130,6 +127,7 @@ private fun TypeName(text: String, @DrawableRes icon: Int) {
     }
 }
 
-// The buttons' room from the screen's edges, and the type's from the buttons it goes under.
+// The buttons' room from the screen's edges and from each other, and the type's from the ones it goes under.
 private val PageMargin = 24.dp
+private val ButtonsApart = 12.dp
 private val UnderRowGap = 8.dp

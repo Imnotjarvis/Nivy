@@ -30,10 +30,12 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ui.theme.modal.PlanSchedule
 import io.kotest.matchers.shouldBe
@@ -105,30 +107,35 @@ class EditPlannedViewModelTest {
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
-    private val viewModel = EditPlannedViewModel(
-        accountRepository = mockk<AccountRepository> {
-            coEvery { findAll() } answers { accounts }
-            coEvery { findById(visa.id) } returns visa
-        },
-        categoryRepository = mockk<CategoryRepository> {
-            coEvery { findAll() } returns listOf(rent)
-            coEvery { findById(rent.id) } returns rent
-        },
-        mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
-            coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(rent)
-            coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
-            coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
-        },
-        nav = nav,
-        plannedPaymentRuleRepository = ruleRepository,
-        plannedPaymentsGenerator = generator,
-        categoryCreator = mockk(relaxed = true),
-        accountCreator = mockk(relaxed = true),
-        transactionRepository = transactionRepository,
-        timeConverter = TestTimeConverter(),
-        creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
-        userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
-    )
+    // Made once setUp has set the main dispatcher: what it reads on its scope runs on that.
+    private val viewModel by lazy {
+        EditPlannedViewModel(
+            accountRepository = mockk<AccountRepository> {
+                coEvery { findAll() } answers { accounts }
+            },
+            categoryRepository = mockk<CategoryRepository> {
+                coEvery { findAll() } returns listOf(rent)
+                coEvery { findById(rent.id) } returns rent
+            },
+            mostUsedCategoriesUseCase = mockk<MostUsedCategoriesUseCase> {
+                coEvery { mostUsed(TransactionType.EXPENSE) } returns listOf(rent)
+                coEvery { mostUsed(TransactionType.INCOME) } returns listOf(salary)
+                coEvery { mostUsed(TransactionType.TRANSFER) } returns emptyList()
+            },
+            nav = nav,
+            plannedPaymentRuleRepository = ruleRepository,
+            plannedPaymentsGenerator = generator,
+            categoryCreator = mockk(relaxed = true),
+            accountCreator = mockk(relaxed = true),
+            transactionRepository = transactionRepository,
+            timeConverter = TestTimeConverter(),
+            creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
+            shownBalancesUseCase = mockk<ShownBalancesUseCase> {
+                coEvery { shownBalances(any()) } answers { firstArg<List<Account>>().associate { it.id to 64.0 } }
+            },
+            userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+        )
+    }
 
     private val firstOfDecember = LocalDateTime.of(2026, 12, 1, 9, 0)
     private val monthly = schedule(firstOfDecember, oneTime = false, intervalN = 1, intervalType = IntervalType.MONTH)
@@ -155,6 +162,20 @@ class EditPlannedViewModelTest {
             )
         )
 
+    private fun openGym() =
+        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+
+    /** Opens the editor on the gym's plan, sends [events] and checks what it shows then with [verify]. */
+    private fun openGym(vararg events: EditPlannedScreenEvent, verify: EditPlannedScreenState.() -> Unit) =
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                openGym()
+                events.forEach(viewModel::onEvent)
+            },
+            verify = verify,
+        )
+
     @Test
     fun `a new plan starts on its account, in its currency, without archived accounts to pick`() {
         // when
@@ -167,7 +188,73 @@ class EditPlannedViewModelTest {
             amount shouldBe 50.0
             initialTitle shouldBe "Rent"
             startDate shouldBe null
-            accounts shouldBe listOf(bank, visa)
+            accountChoices.map { it.account } shouldBe listOf(bank, visa)
+        }
+    }
+
+    @Test
+    fun `what each account holds comes with it, once the plan shows`() {
+        // when
+        newPlan()
+
+        // then
+        viewModel.runTest { accountChoices.map { it.balance } shouldBe listOf(64.0, 64.0) }
+    }
+
+    @Test
+    fun `the editor is loaded once its plan is shown, and not on the one it showed last`() {
+        // given
+        newPlan()
+
+        // then: opened again, it still has the last plan until the next is read
+        viewModel.runTest { loaded shouldBe false }
+        openGym {
+            loaded shouldBe true
+            amount shouldBe 30.0
+        }
+    }
+
+    @Test
+    fun `what's done before a saved plan is read waits for it, and changes nothing else`() {
+        // given: the last plan is still there while the next is read
+        newPlan()
+        viewModel.onEvent(monthly)
+        val read = CompletableDeferred<Unit>()
+        coEvery { ruleRepository.findById(gym.id) } coAnswers {
+            read.await()
+            gym
+        }
+        openGym()
+
+        // when
+        viewModel.onEvent(EditPlannedScreenEvent.OnAmountChanged(45.0))
+        saved shouldBe emptyList()
+        read.complete(Unit)
+
+        // then
+        saved.single() shouldBe gym.copy(amount = PositiveDouble.unsafe(45.0))
+    }
+
+    @Test
+    fun `a new plan has nothing of the one shown before`() {
+        // given: one that adds itself, repeats and ends
+        coEvery { ruleRepository.findById(gym.id) } returns
+            gym.copy(automatic = true, endDate = Instant.parse("2027-11-30T12:00:00Z"), category = rent.id)
+        openGym()
+
+        // when
+        newPlan()
+
+        // then
+        viewModel.runTest {
+            automatic shouldBe false
+            startDate shouldBe null
+            intervalN shouldBe null
+            intervalType shouldBe null
+            oneTime shouldBe false
+            endDate shouldBe null
+            category shouldBe null
+            creditCard shouldBe null
         }
     }
 
@@ -354,6 +441,11 @@ class EditPlannedViewModelTest {
                 repeatedTransactionId = paid.id.value,
             )
         )
+        // Its date is the one the schedule starts on, which isn't set yet.
+        viewModel.runTest {
+            startDate shouldBe LocalDateTime.of(2026, 11, 3, 17, 30)
+            canSave shouldBe false
+        }
         val fromItsDate = schedule(
             LocalDateTime.of(2026, 11, 3, 17, 30),
             oneTime = false,
@@ -374,6 +466,13 @@ class EditPlannedViewModelTest {
             transactionRepository.save(any())
             generator.generate(rule, previous = null)
         }
+
+        // when: another plan is opened and changed
+        openGym(EditPlannedScreenEvent.OnAmountChanged(45.0)) {}
+
+        // then: the transaction stays the first one's
+        saved.size shouldBe 2
+        coVerify(exactly = 1) { transactionRepository.save(any()) }
     }
 
     @Test
@@ -383,32 +482,51 @@ class EditPlannedViewModelTest {
 
         viewModel.runTest {
             creditCard shouldBe visaCard
-            creditCards shouldBe listOf(visaCard)
+            accountChoices.single { it.account == visa }.cards shouldBe listOf(visaCard)
         }
         // when
         viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnSetTransactionType(TransactionType.INCOME))) {
             // then
             creditCard shouldBe null
-            creditCards shouldBe emptyList()
+            accountChoices.flatMap { it.cards } shouldBe emptyList()
         }
     }
 
     @Test
-    fun `moving a plan to another account takes that account's card`() {
+    fun `an account and its card chosen together pay the plan, and a saved one is saved once`() {
         // given
         newPlan(account = bank)
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnAccountChanged(visa))) {
+        viewModel.runTest(
+            events = listOf(
+                monthly,
+                EditPlannedScreenEvent.OnPayWithChanged(visa, visaCard),
+                EditPlannedScreenEvent.OnSave,
+            )
+        ) {
             // then
+            account shouldBe visa
             creditCard shouldBe visaCard
+            currency shouldBe "EUR"
         }
+        saved.single().account shouldBe visa.id
+        saved.single().creditCard shouldBe visaCard.id
+
+        // when: a saved plan is moved to an account without a card
+        saved.clear()
+        openGym(EditPlannedScreenEvent.OnPayWithChanged(bank, creditCard = null)) {
+            // then
+            account shouldBe bank
+            creditCard shouldBe null
+        }
+        saved.single() shouldBe gym.copy(account = bank.id, creditCard = null)
     }
 
     @Test
     fun `an existing plan shows its rule, and each change saves it without closing the editor`() {
         // given
-        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+        openGym()
 
         viewModel.runTest {
             account shouldBe visa
@@ -452,7 +570,7 @@ class EditPlannedViewModelTest {
         // given
         val automaticGym = gym.copy(automatic = true)
         coEvery { ruleRepository.findById(gym.id) } returns automaticGym
-        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+        openGym()
         viewModel.runTest { automatic shouldBe true }
 
         // when
@@ -465,7 +583,7 @@ class EditPlannedViewModelTest {
     @Test
     fun `deleting a plan deletes its unpaid payments too, and closes the editor`() {
         // given
-        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+        openGym()
 
         // when
         viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnDelete)) {}
@@ -493,7 +611,7 @@ class EditPlannedViewModelTest {
     @Test
     fun `a plan saved as it changes, then deleted, is silent`() {
         // given
-        viewModel.start(EditPlannedScreen(plannedPaymentRuleId = gym.id.value, type = TransactionType.EXPENSE))
+        openGym()
 
         // when
         viewModel.runTest(

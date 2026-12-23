@@ -15,9 +15,8 @@ sealed interface EditPlannedScreenEvent {
     data class OnTitleChanged(val newTitle: String?) : EditPlannedScreenEvent
     data class OnDescriptionChanged(val newDescription: String?) : EditPlannedScreenEvent
     data class OnCategoryChanged(val newCategory: Category?) : EditPlannedScreenEvent
-    data class OnAccountChanged(val newAccount: Account) : EditPlannedScreenEvent
+    data class OnPayWithChanged(val account: Account, val creditCard: CreditCard?) : EditPlannedScreenEvent
     data class OnToAccountChanged(val newAccount: Account) : EditPlannedScreenEvent
-    data class OnCreditCardChanged(val creditCard: CreditCard?) : EditPlannedScreenEvent
     data class OnAutomaticChanged(val automatic: Boolean) : EditPlannedScreenEvent
     data class OnSetTransactionType(val newTransactionType: TransactionType) :
         EditPlannedScreenEvent

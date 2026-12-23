@@ -1,6 +1,7 @@
 package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.node.RootForTest
@@ -58,6 +59,22 @@ class ToolbarLayoutTest {
     }
 
     @Test
+    fun `a new item's type is the last button, 24 dp from the side too`() {
+        // when
+        draw(Wide, TransactionType.TRANSFER, item = null)
+
+        // then
+        button(Menu).right shouldBe (420f - 24f plusOrMinus Pixel)
+        button(Type).right shouldBe (button(Menu).left - 12f plusOrMinus Pixel)
+
+        // when
+        draw(Wide, TransactionType.TRANSFER, item = null, hasMenu = false)
+
+        // then
+        button(Type).right shouldBe (420f - 24f plusOrMinus Pixel)
+    }
+
+    @Test
     fun `on a narrow phone they stay on one row, each of them whole`() {
         // when
         draw(Narrow, TransactionType.TRANSFER)
@@ -89,28 +106,34 @@ class ToolbarLayoutTest {
         }
     }
 
-    private fun draw(phone: DeviceConfig, type: TransactionType) {
+    private fun draw(
+        phone: DeviceConfig,
+        type: TransactionType,
+        item: UUID? = UUID(0, 1),
+        hasMenu: Boolean = true,
+    ) {
         paparazzi.unsafeUpdateConfig(deviceConfig = phone)
         paparazzi.snapshot {
             root = LocalView.current as RootForTest
             NivyPreview {
                 Toolbar(
                     type = type,
-                    initialTransactionId = UUID(0, 1),
+                    initialTransactionId = item,
                     onDeleteTrnModal = {},
                     onChangeTransactionTypeModal = {},
-                    menu = {
-                        CircleButton(
-                            modifier = Modifier.size(48.dp),
-                            icon = R.drawable.ic_more_vertical,
-                            contentDescription = Menu,
-                            onClick = {},
-                        )
-                    },
+                    menu = if (hasMenu) ({ MenuButton() }) else null,
                 )
             }
         }
     }
+
+    @Composable
+    private fun MenuButton() = CircleButton(
+        modifier = Modifier.size(48.dp),
+        icon = R.drawable.ic_more_vertical,
+        contentDescription = Menu,
+        onClick = {},
+    )
 
     private fun button(name: String) = buttons.getValue(name)
 

@@ -23,7 +23,6 @@ import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
 import com.nivy.data.model.copy
-import com.nivy.data.model.pickable
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
@@ -33,9 +32,8 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
-import com.nivy.domain.usecase.creditcard.accountCreditCards
-import com.nivy.domain.usecase.creditcard.defaultCreditCard
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
@@ -45,6 +43,8 @@ import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.edit.core.EditorAccounts
+import com.nivy.wallet.ui.edit.core.EditorReading
 import com.nivy.wallet.ui.theme.modal.PlanSchedule
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -71,7 +71,8 @@ class EditPlannedViewModel @Inject constructor(
     private val accountCreator: AccountCreator,
     private val transactionRepository: TransactionRepository,
     private val timeConverter: TimeConverter,
-    private val creditCardRepository: CreditCardRepository,
+    creditCardRepository: CreditCardRepository,
+    shownBalancesUseCase: ShownBalancesUseCase,
     private val userWrites: UserWrites,
 ) : ComposeViewModel<EditPlannedScreenState, EditPlannedScreenEvent>() {
 
@@ -85,17 +86,11 @@ class EditPlannedViewModel @Inject constructor(
     private var endDate by mutableStateOf<LocalDateTime?>(null)
     private var initialTitle by mutableStateOf<String?>(null)
     private var description by mutableStateOf<String?>(null)
-    private var account by mutableStateOf<Account?>(null)
-    private var toAccount by mutableStateOf<Account?>(null)
-    private var allCreditCards by mutableStateOf<List<CreditCard>>(emptyList())
-    private var creditCard by mutableStateOf<CreditCard?>(null)
     private var automatic by mutableStateOf(false)
     private var category by mutableStateOf<Category?>(null)
     private var amount by mutableDoubleStateOf(0.0)
-    private var currency by mutableStateOf("")
     private var categories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private var mostUsedCategories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
-    private var accounts by mutableStateOf<ImmutableList<Account>>(persistentListOf())
 
     private var ruleId: PlannedPaymentRuleId? = null
     private var editMode = false
@@ -104,33 +99,43 @@ class EditPlannedViewModel @Inject constructor(
     private var repeatedTransaction: TransactionId? = null
     private var title: String? = null
 
+    private val reading = EditorReading(viewModelScope)
+    private val accounts = EditorAccounts(
+        accountRepository = accountRepository,
+        creditCardRepository = creditCardRepository,
+        shownBalances = shownBalancesUseCase,
+        scope = viewModelScope,
+    )
+
     @Composable
     override fun uiState(): EditPlannedScreenState {
         return EditPlannedScreenState(
-            currency = currency,
-            categories = categories,
-            mostUsedCategories = mostUsedCategories,
-            accounts = accounts,
             transactionType = transactionType,
-            startDate = startDate,
-            intervalN = intervalN,
-            oneTime = oneTime,
-            endDate = endDate,
-            account = account,
-            toAccount = toAccount,
-            creditCards = accountCreditCards(transactionType, allCreditCards, account),
-            creditCard = creditCard,
-            automatic = automatic,
-            category = category,
             amount = amount,
             initialTitle = initialTitle,
             description = description,
+            currency = accounts.account?.asset?.code.orEmpty(),
+            accountChoices = accounts.choices(transactionType),
+            account = accounts.account,
+            toAccount = accounts.toAccount,
+            creditCard = accounts.creditCard,
+            categories = categories,
+            mostUsedCategories = mostUsedCategories,
+            category = category,
+            startDate = startDate,
+            intervalN = intervalN,
             intervalType = intervalType,
+            oneTime = oneTime,
+            endDate = endDate,
+            automatic = automatic,
             canSave = rule() != null,
+            loaded = reading.loaded(),
         )
     }
 
-    override fun onEvent(event: EditPlannedScreenEvent) {
+    override fun onEvent(event: EditPlannedScreenEvent) = reading.whenRead { handle(event) }
+
+    private fun handle(event: EditPlannedScreenEvent) {
         when (event) {
             is EditPlannedScreenEvent.OnSave -> save(closeScreen = true)
             is EditPlannedScreenEvent.OnDelete -> delete()
@@ -142,9 +147,8 @@ class EditPlannedViewModel @Inject constructor(
 
             is EditPlannedScreenEvent.OnCreateAccount -> createAccount(event.data)
             is EditPlannedScreenEvent.OnCreateCategory -> createCategory(event.data)
-            is EditPlannedScreenEvent.OnAccountChanged -> updateAccount(event.newAccount)
+            is EditPlannedScreenEvent.OnPayWithChanged -> payWith(event.account, event.creditCard)
             is EditPlannedScreenEvent.OnToAccountChanged -> updateToAccount(event.newAccount)
-            is EditPlannedScreenEvent.OnCreditCardChanged -> updateCreditCard(event.creditCard)
             is EditPlannedScreenEvent.OnAutomaticChanged -> updateAutomatic(event.automatic)
             is EditPlannedScreenEvent.OnAmountChanged -> updateAmount(event.newAmount)
             is EditPlannedScreenEvent.OnTitleChanged -> updateTitle(event.newTitle)
@@ -155,38 +159,28 @@ class EditPlannedViewModel @Inject constructor(
         }
     }
 
-    fun start(screen: EditPlannedScreen) {
-        viewModelScope.launch {
-            transactionType = screen.type
-            editMode = screen.plannedPaymentRuleId != null
+    fun start(screen: EditPlannedScreen) = reading.read {
+        editMode = screen.plannedPaymentRuleId != null
+        repeatedTransaction = screen.repeatedTransactionId?.let(::TransactionId)
 
-            val accounts = accountRepository.findAll()
-            if (accounts.isEmpty()) {
-                nav.back()
-                return@launch
-            }
-            categories = categoryRepository.findAll().toImmutableList()
-            allCreditCards = creditCardRepository.findAll()
-
-            reset()
-
-            val rule = screen.plannedPaymentRuleId?.let {
-                plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it))
-            }
-            // An archived account a rule already uses, or goes to, stays there to pick.
-            val pickable = accounts.pickable(listOf(rule?.account, rule?.toAccount)).ifEmpty { accounts }
-                .toImmutableList()
-            this@EditPlannedViewModel.accounts = pickable
-            if (rule != null) {
-                display(rule)
-            } else {
-                displayNew(screen, pickable)
-            }
-            mostUsedCategories = mostUsedCategoriesUseCase.mostUsed(transactionType).toImmutableList()
+        val all = accountRepository.findAll()
+        if (all.isEmpty()) {
+            nav.back()
+            return@read false
         }
+        categories = categoryRepository.findAll().toImmutableList()
+        accounts.readCreditCards()
+
+        val rule = screen.plannedPaymentRuleId?.let {
+            plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it))
+        }
+        if (rule != null) display(rule, all) else displayNew(screen, all)
+        mostUsedCategories = mostUsedCategoriesUseCase.mostUsed(transactionType).toImmutableList()
+        accounts.readBalances()
+        true
     }
 
-    private suspend fun display(rule: PlannedPaymentRule) {
+    private suspend fun display(rule: PlannedPaymentRule, all: List<Account>) {
         ruleId = rule.id
         title = rule.title?.value
         initialTitle = rule.title?.value
@@ -197,39 +191,28 @@ class EditPlannedViewModel @Inject constructor(
         intervalN = rule.interval?.n?.value
         intervalType = rule.interval?.type
         endDate = rule.endDate?.let { with(timeConverter) { it.toLocalDateTime() } }
-        account = accountRepository.findById(rule.account)
-        toAccount = rule.toAccount?.let { accountRepository.findById(it) }
-        creditCard = allCreditCards.find { it.id == rule.creditCard }
+        accounts.show(all, rule.account, rule.toAccount, rule.creditCard)
         automatic = rule.automatic
         category = rule.category?.let { categoryRepository.findById(it) }
         amount = rule.amount.value
-
-        account?.let(::updateCurrency)
     }
 
-    private suspend fun displayNew(screen: EditPlannedScreen, accounts: List<Account>) {
+    private suspend fun displayNew(screen: EditPlannedScreen, all: List<Account>) {
         ruleId = PlannedPaymentRuleId(UUID.randomUUID())
         title = screen.title
         initialTitle = screen.title
         description = screen.description
-        startDate = null
+        transactionType = screen.type
+        // The day the schedule dialog starts on, today without one: it has no schedule yet.
+        startDate = screen.startDate?.let { with(timeConverter) { it.toLocalDateTime() } }
         oneTime = false
         intervalN = null
         intervalType = null
         endDate = null
-        account = accounts.find { it.id.value == screen.accountId } ?: accounts.first()
-        toAccount = screen.toAccountId?.let { id -> accounts.find { it.id.value == id } }
-        creditCard = screen.creditCardId?.let { id -> allCreditCards.find { it.id.value == id } }
-            ?: account?.let { defaultCreditCard(allCreditCards, it, transactionType) }
-        repeatedTransaction = screen.repeatedTransactionId?.let(::TransactionId)
+        accounts.showNew(all, screen.type, screen.accountId, screen.toAccountId, screen.creditCardId)
+        automatic = false
         category = screen.categoryId?.let { categoryRepository.findById(CategoryId(it)) }
         amount = screen.amount ?: 0.0
-
-        account?.let(::updateCurrency)
-    }
-
-    private fun updateCurrency(account: Account) {
-        currency = account.asset.code
     }
 
     private fun updateRule(schedule: PlanSchedule) {
@@ -266,23 +249,14 @@ class EditPlannedViewModel @Inject constructor(
         saveIfEditMode()
     }
 
-    private fun updateAccount(newAccount: Account) {
-        // Another account's card can't pay it: the one its new expenses start on instead.
-        if (newAccount.id != account?.id) creditCard = defaultCreditCard(allCreditCards, newAccount, transactionType)
-        this@EditPlannedViewModel.account = newAccount
-        updateCurrency(account = newAccount)
+    private fun payWith(newAccount: Account, newCard: CreditCard?) {
+        accounts.payWith(newAccount, newCard)
 
         saveIfEditMode()
     }
 
     private fun updateToAccount(newAccount: Account) {
-        toAccount = newAccount
-
-        saveIfEditMode()
-    }
-
-    private fun updateCreditCard(newCreditCard: CreditCard?) {
-        creditCard = newCreditCard
+        accounts.toAccount = newAccount
 
         saveIfEditMode()
     }
@@ -294,10 +268,7 @@ class EditPlannedViewModel @Inject constructor(
     }
 
     private fun updateTransactionType(newTransactionType: TransactionType) {
-        // Only an expense or a transfer is paid with a card.
-        if (newTransactionType != transactionType) {
-            creditCard = account?.let { defaultCreditCard(allCreditCards, it, newTransactionType) }
-        }
+        if (newTransactionType != transactionType) accounts.changeType(newTransactionType)
         this@EditPlannedViewModel.transactionType = newTransactionType
 
         saveIfEditMode()
@@ -344,9 +315,9 @@ class EditPlannedViewModel @Inject constructor(
     /** The rule the form describes, or null while it's incomplete. */
     private fun rule(): PlannedPaymentRule? = either {
         val startDate = ensureNotNull(startDate) { "No start date" }
-        val account = ensureNotNull(account) { "No account" }.id
+        val account = ensureNotNull(accounts.account) { "No account" }.id
         val toAccount = if (transactionType == TransactionType.TRANSFER) {
-            ensureNotNull(toAccount) { "No account to transfer to" }.id
+            ensureNotNull(accounts.toAccount) { "No account to transfer to" }.id
                 .also { ensure(it != account) { "A transfer to the account it leaves" } }
         } else {
             null
@@ -370,7 +341,7 @@ class EditPlannedViewModel @Inject constructor(
                 )
             },
             endDate = endDate.takeUnless { oneTime }?.let { with(timeConverter) { it.toUTC() } },
-            creditCard = creditCard?.id,
+            creditCard = accounts.creditCard?.id,
             automatic = automatic,
         )
     }.getOrNull()
@@ -419,18 +390,7 @@ class EditPlannedViewModel @Inject constructor(
 
     private fun createAccount(data: CreateAccountData) {
         viewModelScope.launch {
-            accountCreator.createAccount(data) {
-                accounts = accountRepository.findAll().pickable(listOf(account?.id)).toImmutableList()
-                allCreditCards = creditCardRepository.findAll()
-            }
+            accountCreator.createAccount(data) { accounts.onAccountCreated() }
         }
-    }
-
-    private fun reset() {
-        ruleId = null
-
-        initialTitle = null
-        description = null
-        category = null
     }
 }
