@@ -6,6 +6,7 @@ import com.nivy.exchangerates.data.RateUi
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -50,6 +51,18 @@ class RateSheetsTapTest : PageTapTest() {
 
         // then
         sent shouldBe listOf(RatesEvent.UpdateRate(Pound, newRate = 2.5))
+    }
+
+    @Test
+    fun `a sum goes on from a downloaded rate as it reads, and is set by hand as it's written`() {
+        // when
+        onThePage(tap("GBP"), tap("×"), tap("2"))
+        val sum = words
+        onThePage(tap("GBP"), tap("×"), tap("2"), tap(Enter))
+
+        // then
+        sum shouldContainAll listOf("0.84124×2", "= 1.68248 GBP")
+        sent shouldBe listOf(RatesEvent.UpdateRate(Pound, newRate = 1.68248))
     }
 
     @Test

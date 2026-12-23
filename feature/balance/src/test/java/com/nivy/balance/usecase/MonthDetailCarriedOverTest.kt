@@ -53,7 +53,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * What earlier months carry into the running one, as Net worth's "Spending money left" counts it: what
+ * What earlier months carry into the running one, as Balance's "Spending money left" counts it: what
  * they went over takes from it, what they saved doesn't add to it. Its amount a day is the one Home
  * asks for ([LeftADayUseCase]), which `LeftADayAgreesTest`, in `feature:budgets`, holds to Budgets'
  * tile. On November 15, 2026, with a salary of 1,000 a month and nothing else taken out of it.

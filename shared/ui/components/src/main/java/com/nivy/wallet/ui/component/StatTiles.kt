@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 
-// The figures a page sums up in tiles, two a row, under a chart: as Budgets, the net worth screen's
+// The figures a page sums up in tiles, two a row, under a chart: as Budgets, the Balance page's
 // month, Trends and the simulator have them.
 
 /**
