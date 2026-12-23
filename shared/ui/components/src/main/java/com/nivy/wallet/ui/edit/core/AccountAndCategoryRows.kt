@@ -17,7 +17,7 @@ import com.nivy.wallet.utils.unbroken
 /** What the account of an item of [type] is called, on its row and on the sheet it's chosen on. */
 @Composable
 @ReadOnlyComposable
-fun accountLabel(type: TransactionType): String = stringResource(
+internal fun accountLabel(type: TransactionType): String = stringResource(
     when (type) {
         TransactionType.INCOME -> R.string.add_money_to
         TransactionType.EXPENSE -> R.string.pay_with

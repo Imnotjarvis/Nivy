@@ -65,8 +65,7 @@ fun BoxWithConstraintsScope.AmountModal(
     decimalCountMax: Int = 2,
     // What comes under the title, with its own room above it.
     header: (@Composable () -> Unit)? = null,
-    // An amount that can be left empty, as a quick add's: shown while nothing's entered, and Enter
-    // then gives 0.
+    // An amount that can be left empty: shown while nothing's entered, and Enter then gives 0.
     emptyAmount: String? = null,
     // What's written after the amount: a rate has the currency it's in.
     unit: String = currency,

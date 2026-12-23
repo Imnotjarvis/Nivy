@@ -257,8 +257,8 @@ internal fun AmountSection(
     }
 }
 
-// A bound of the amount: the offer to set it, or, set, a chip of two parts, as the editor's are:
-// the amount, a tap that changes it, then the × that takes it away.
+// A bound of the amount: the offer to set it, or, set, a chip of two parts: the amount, a tap that
+// changes it, then the × that takes it away.
 @Composable
 private fun AmountBound(
     amount: Double?,
@@ -270,7 +270,7 @@ private fun AmountBound(
     onRemove: () -> Unit,
 ) {
     if (amount == null) {
-        EditorChip(text = offer, icon = R.drawable.ic_plus, set = false, onClick = onEdit)
+        EditorChip(text = offer, icon = R.drawable.ic_plus, onClick = onEdit)
     } else {
         ChipFrame(filled = true) {
             ChipPart(
@@ -361,7 +361,7 @@ internal fun <T> ChipGroup(
             }
         }
 
-        EditorChip(text = offer, icon = R.drawable.ic_plus, set = false, onClick = onAdd)
+        EditorChip(text = offer, icon = R.drawable.ic_plus, onClick = onAdd)
     }
 }
 
@@ -388,7 +388,7 @@ private fun RemovePart(label: String, onRemove: () -> Unit) {
     }
 }
 
-// The room on each side of the line between a chip's two parts, as the editor's chips have it.
+// The room on each side of the line between a chip's two parts.
 private val PartGap = 12.dp
 
 // A chip's ×, as wide as a tap.

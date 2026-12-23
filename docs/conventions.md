@@ -319,9 +319,8 @@ One that looks smaller than those around it gives way to another drawing, as
   (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks Add or Save); Pay, Get and Transfer
   say what happens to the money. A list of settings applies a tap and closes; a slider or a wheel
   applies with Done, and × leaves the setting as it was. A page's sits alone at its foot, at the
-  end, floating over the page (`MainActionBar`). Where it sits at the foot with a sheet's ×, or with
-  the arrow of a planned payment's or a quick add's editor, the two stand apart, with no line drawn
-  through them.
+  end, floating over the page (`MainActionBar`). Where it sits at the foot with a sheet's ×, the two
+  stand apart, with no line drawn through them.
 - **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
   (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
   the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a
@@ -381,11 +380,11 @@ One that looks smaller than those around it gives way to another drawing, as
   has nothing to show goes with `Navigation.backFrom`, which waits too. Take Back only while there's
   something to close or go back to (`BackHandler(enabled = …)`): with nothing that takes it, Android
   shows its own way out of the app.
-- **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
-  chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
-  What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
-  in the text's color; a bound that was set ("At least 50.00 EUR") is a chip of two parts, a tap
-  that changes it and the × that takes it away.
+- **Add new:** a list that can grow offers a new item once, after its last one, as an outlined chip
+  with a + (in dialogs `EditorChip`), never in a bar or before the list. What was added, like a
+  filter's words and tags, is a filled chip with a × of its own, 48 dp wide, in the text's color; a
+  bound that was set ("At least 50.00 EUR") is a chip of two parts, a tap that changes it and the ×
+  that takes it away.
 - **Amounts:** the currency code after the number, everywhere: `amountAndCode` writes both, and
   `formatAmount` the number alone. In a page's figure and a totals tile's, the number is bold and
   the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row
@@ -402,10 +401,10 @@ One that looks smaller than those around it gives way to another drawing, as
   was, and a sign goes on from it (`TypedAmount`). Backspace takes the last thing away and, held,
   everything. The amount is never cut or made smaller: its code, or the rest of a long sum, goes
   onto the next line, and the keys stay where they are. The keys come on a sheet, whose title says
-  what the amount is ("Credit limit", "Minimum"), or, for a transaction's, in its page (An editor's
-  amount, below). Only an account's balance can be below zero, with a +/- button beside the ×;
-  anywhere else, a sum that comes to less than zero shows it in red, and Enter doesn't take it.
-  Where whole numbers alone are allowed, there's no separator.
+  what the amount is ("Credit limit", "Minimum"), or, in an editor, in its page (An editor's amount,
+  below). Only an account's balance can be below zero, with a +/- button beside the ×; anywhere
+  else, a sum that comes to less than zero shows it in red, and Enter doesn't take it. Where whole
+  numbers alone are allowed, there's no separator.
 - **Amounts that open:** an amount underlined, as a link is, opens the transactions it counts: on
   its own under a chart (`AmountLink`), or in a row, all of which takes the tap (`InfoRow` with
   `onOpen`, 48 dp tall at least). On Trends they're the income and the expenses, and the categories
@@ -491,38 +490,48 @@ One that looks smaller than those around it gives way to another drawing, as
   the line's end, in grey ("40.52 EUR a month"), so the rows add up to the section's line; one that
   ends has a grey line under it ("Ends Nov 30, 2027"). A plan whose account is gone says "Deleted
   account" on its chip, and its row opens nothing.
-- **Editors' pages:** a transaction's editor is an `EditorPage`. From its top: the toolbar, its type
-  button under the others where larger text leaves it no room between them; the amount, 40 sp at the
-  page text's edge, and under it what a transfer arrives as in another currency; the title and the
-  description, at the same edge; then one flat panel with a row for everything else. The main action
-  is alone at the foot, over the phone's keyboard while the title is typed, and the last row scrolls
-  clear of it. Planned payments' and quick adds' editors still have a chip for each detail, and the
-  amount and the accounts on a sheet over the page's foot (`EditBottomSheet`).
-- **An editor's rows:** each names what it holds (`EditorRow`), always in the same order: "Pay with"
-  ("Add money to" for an income, "From" for a transfer), a transfer's "To" and "Rate", "Loan",
-  "Category", "Planned for", "Date", "Tags" and "Leave out of statistics". A row is 56 dp tall at
-  least: an icon, an account's, a card's or a category's in a circle tinted in its color; the name,
-  over a grey note where there's more to say ("Charged to Bank on Dec 5"); and at the end what's
-  set, in bold, or an offer to set it, in grey ("Add", "Choose"). A value too wide to sit beside its
-  name goes under it, never cut. A tap anywhere on a row opens what changes it, or turns its switch;
-  Date has a tap for its day and one for its time, on a chip each, and Loan has none. A row that not
-  every transaction has opens and closes in place (`EditorFold`).
-- **An editor's amount:** in an `EditorPage`, a tap on it brings the number keys up, docked at the
-  page's foot as the phone's keyboard is, and a new transaction without an amount starts with them.
-  The page isn't dimmed: it scrolls under them, and keeps the amount in sight. Enter takes the
-  amount and asks for what's next, the title or the category; what isn't an amount isn't taken, and
-  the keys stay. Whatever else is tapped closes them first, and so does Back, before it leaves the
-  page: what's typed is kept if it's an amount, and dropped if it isn't. Only the toolbar's × leaves
-  without taking it. The keys are never up with the phone's keyboard, or under a sheet.
+- **Editors' pages:** a transaction's, a planned payment's and a quick add's editor are one page,
+  made of the same parts (`EditorPage`). From its top: the toolbar, its type button under the others
+  where larger text leaves it no room between them; the amount, 40 sp at the page text's edge, and
+  under it what a transfer arrives as in another currency; the title and the description, which a
+  quick add doesn't have, at the same edge; then one flat panel with a row for everything else. The
+  main action is alone at the foot, over the phone's keyboard while the title is typed, and the last
+  row scrolls clear of it. The page can be tapped from its first frame: what's tapped before its
+  item is read waits for it (`EditorReading`).
+- **An editor's rows:** each names what it holds (`EditorRow`), always in the same order. A
+  transaction's are "Pay with" ("Add money to" for an income, "From" for a transfer), a transfer's
+  "To" and "Rate", "Loan", "Category", "Planned for", "Date", "Tags" and "Leave out of statistics";
+  a planned payment's, the accounts and "Category" as there, then "Repeats", or "Planned for" when
+  it's paid once, and "Add automatically"; a quick add's, the accounts and "Category". A row is 56
+  dp tall at least: an icon, an account's, a card's or a category's in a circle tinted in its color;
+  the name, over a grey note where there's more to say ("Charged to Bank on Dec 5", "From Dec 1 to
+  Nov 30, 2027"); and at the end what's set, in bold, or an offer to set it, in grey ("Add",
+  "Choose"). A value too wide to sit beside its name goes under it, never cut. A tap anywhere on a
+  row opens what changes it, or turns its switch; Date has a tap for its day and one for its time,
+  on a chip each, and Loan has none. A row that comes and goes, as a transfer's "To", opens and
+  closes in place (`EditorFold`).
+- **An editor's amount:** a tap on it brings the number keys up, docked at the page's foot as the
+  phone's keyboard is, and a new item without an amount starts with them, a planned payment or a
+  quick add once its type is chosen. The page isn't dimmed: it scrolls under them, and keeps the
+  amount in sight. Enter takes the amount and asks for what's next; what isn't an amount isn't
+  taken, and the keys stay. Only a quick add's can be left empty, and says "Any amount" then.
+  Whatever else is tapped closes them first, and so does Back, before it leaves the page: what's
+  typed is kept if it's an amount, and dropped if it isn't. Only the toolbar's × leaves without
+  taking it. The keys are never up with the phone's keyboard, or under a sheet.
+- **What an editor asks for:** once a transaction's amount is in, its title, then its category; a
+  transfer's title isn't asked for. A new planned payment or quick add is asked for what it lacks,
+  one thing after the other: its type, the amount, the category, a plan's schedule, the title
+  (`NewItemSteps`). What it's opened with isn't asked for, as when it's made from a transaction, nor
+  again what's left empty on purpose, with Enter or Done. A saved one is asked for nothing.
 - **Accounts to pick:** an editor's row of an account opens the account sheet (`AccountSheet`),
   titled as the row. It lists every account with what it holds, in grey, as Accounts shows it, or
   without it while "Hide balance" is on (`ShownBalancesUseCase`), and under an account its credit
   cards, further in, with the day they're charged ("Charged on day 5"). Only what's chosen, an
   account or a card, is filled and ticked, and it's in sight as the sheet opens. A tap picks and
   closes; on a credit card account it picks the account's own card, as a new expense does. Under the
-  card chosen, "A month earlier" and "A month later" move its charge ("Charged Dec 5"), the sheet
-  staying open. An income isn't paid with a card and a transfer doesn't go to one, so theirs list
-  none. "Add account" comes last.
+  card a transaction is paid with, "A month earlier" and "A month later" move its charge ("Charged
+  Dec 5"), the sheet staying open. An income isn't paid with a card and a transfer doesn't go to
+  one, so theirs list none. "Add account" comes last.
 - **Loans:** the list has "+ Add loan" at its foot, as Categories has its own. Under its title, "You
   owe" and "You're owed" tiles (`TotalsTiles`) say what's left of the open loans borrowed and lent,
   in the base currency, each counting its loans; a side with none open is left out. The open loans

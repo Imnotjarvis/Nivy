@@ -50,5 +50,5 @@ fun accountChoices(
 }.toImmutableList()
 
 /** These accounts without their cards, as a transfer goes to an account itself. */
-fun ImmutableList<AccountChoice>.withoutCards(): ImmutableList<AccountChoice> =
+internal fun ImmutableList<AccountChoice>.withoutCards(): ImmutableList<AccountChoice> =
     map { it.copy(cards = persistentListOf(), ownCard = null) }.toImmutableList()

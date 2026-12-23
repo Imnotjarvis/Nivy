@@ -237,7 +237,6 @@ private fun FirstRows(csv: List<CSVRow>, columns: List<FileColumn>, onChooseFile
             EditorChip(
                 text = stringResource(R.string.csv_choose_another_file),
                 icon = R.drawable.ic_upload,
-                set = false,
                 onPanel = true,
                 onClick = onChooseFile,
             )

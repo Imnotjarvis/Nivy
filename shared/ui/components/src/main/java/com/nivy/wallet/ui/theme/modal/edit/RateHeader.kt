@@ -30,7 +30,6 @@ fun RateHeader(currency: String, onReset: (() -> Unit)?, modifier: Modifier = Mo
                 modifier = Modifier.padding(horizontal = 24.dp),
                 text = stringResource(R.string.rate_reset),
                 icon = R.drawable.ic_refresh,
-                set = false,
                 onClick = onReset,
             )
         }
