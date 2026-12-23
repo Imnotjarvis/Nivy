@@ -76,11 +76,12 @@ abstract class PlanTest {
     )
     private val dates = PlannedPaymentDatesUseCase(home.transactions, phone, TestDispatchersProvider)
 
-    /** A new plan with its payments, as its editor saves it. Once, without [every]. */
+    /** A new plan with its payments, as its editor saves it: every [n] of [every], or once without it. */
     protected suspend fun plan(
         from: String,
         to: String?,
         every: IntervalType? = IntervalType.MONTH,
+        n: Int = 1,
         hour: Int = 12,
     ): PlannedPaymentRule {
         val plan = PlannedPaymentRule(
@@ -93,7 +94,7 @@ abstract class PlanTest {
             title = null,
             description = null,
             startDate = at(from, hour),
-            interval = every?.let { PlannedPaymentInterval(PositiveInt.unsafe(1), it) },
+            interval = every?.let { PlannedPaymentInterval(PositiveInt.unsafe(n), it) },
             endDate = to?.let(::at),
             creditCard = null,
         )
@@ -139,11 +140,17 @@ abstract class PlanTest {
     protected suspend fun PlannedPaymentRule.move(date: String, to: String) =
         home.transactions.save(payment(date).copy(time = at(to)))
 
+    protected suspend fun save(payment: Transaction) = home.transactions.save(payment)
+
     protected suspend fun undo() = undoOffers.accept(checkNotNull(undoOffers.current.value))
 
     /** Its unpaid payment due on [date]. */
     protected suspend fun PlannedPaymentRule.payment(date: String, hour: Int = 12): Transaction =
         home.transactions.findAllByRecurringRuleId(id.value).first { !it.settled && it.time == at(date, hour) }
+
+    /** Its unpaid payment due at [time]. */
+    protected suspend fun PlannedPaymentRule.payment(time: Instant): Transaction =
+        home.transactions.findAllByRecurringRuleId(id.value).first { !it.settled && it.time == time }
 
     /** The [hour] of [date], or noon, in the phone's time zone. */
     protected fun at(date: String, hour: Int = 12): Instant =
