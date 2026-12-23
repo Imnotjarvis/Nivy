@@ -48,7 +48,8 @@ class SettingsIconsLayoutTest(
         // then
         val sizes = frame!!.iconSizes()
         assertEquals("rows", Rows, sizes.size)
-        val median = sizes.map { it.second }.sorted()[sizes.size / 2]
+        // The lower of the two in the middle where the rows are even in number.
+        val median = sizes.map { it.second }.sorted()[(sizes.size - 1) / 2]
         val off = sizes.filter { (_, size) -> abs(size / median - 1) > Tolerance }
         assertEquals(
             "icons more than ${(Tolerance * 100).toInt()}% off the median, ${"%.1f".format(median)} dp",

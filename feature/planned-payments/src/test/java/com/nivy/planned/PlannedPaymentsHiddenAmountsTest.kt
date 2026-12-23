@@ -106,7 +106,10 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
             oneTimeIncome = 0.0,
             oneTimeExpenses = 486.2,
             recurringPlannedPayment = persistentListOf(
-                listed(plan("Rent", 750.0, TransactionType.EXPENSE), overdueSince = Instant.parse("2026-11-01T12:00:00Z")),
+                listed(
+                    plan("Rent", 750.0, TransactionType.EXPENSE),
+                    overdueSince = Instant.parse("2026-11-01T12:00:00Z"),
+                ),
                 listed(plan("Cloud storage", 30.0, TransactionType.EXPENSE, interval = 1 to IntervalType.YEAR)),
                 listed(plan("To savings", 200.0, TransactionType.TRANSFER)),
                 listed(plan("Salary", 2_100.0, TransactionType.INCOME)),
