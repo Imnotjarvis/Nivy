@@ -80,10 +80,11 @@ class PieChartStatisticViewModel @Inject constructor(
     private var accountAmounts by mutableStateOf<ImmutableList<AccountAmount>>(persistentListOf())
     private var selectedAccount by mutableStateOf<Account?>(null)
 
-    // What the chart is given to draw, rather than a period's transactions: a budget's expenses.
-    // No screen reads it; one load sets it and the next ones read it, each on a thread of its own.
+    // What the chart is given to draw, rather than a period's transactions: a budget's expenses, or a
+    // report's or a search's transactions. Null without. No screen reads it; one load sets it and the
+    // next ones read it, each on a thread of its own.
     @Volatile
-    private var transactions: ImmutableList<Transaction> = persistentListOf()
+    private var given: List<Transaction>? = null
 
     @Composable
     override fun uiState(): PieChartStatisticState {
@@ -126,7 +127,7 @@ class PieChartStatisticViewModel @Inject constructor(
                 is PieChartStatisticEvent.OnCategoryClicked -> onCategoryClicked(event.selection)
                 is PieChartStatisticEvent.OnBreakdownSelected -> onBreakdownSelected(event.breakdown)
                 is PieChartStatisticEvent.OnAccountClicked -> onAccountClicked(event.account)
-                is PieChartStatisticEvent.OnStart -> start(event.screen)
+                is PieChartStatisticEvent.OnStart -> start(event.screen, event.opening)
             }
         }
     }
@@ -140,9 +141,7 @@ class PieChartStatisticViewModel @Inject constructor(
         loadJob = viewModelScope.launch(dispatchers.default) { load() }
     }
 
-    private fun start(
-        screen: PieChartStatisticScreen
-    ) {
+    private fun start(screen: PieChartStatisticScreen, opening: Boolean) {
         loadLatest {
             // Another month's or another page's chart is held: until this one's is loaded, it isn't whole.
             if (periodState.selected != contentPeriod || screen != contentScreen) contentPeriod = null
@@ -153,53 +152,61 @@ class PieChartStatisticViewModel @Inject constructor(
             val budgetExpenses = screen.budgetPage?.let { page ->
                 page.budget.expensesIn(transactionRepository.findAllBetween(page.range.from, page.range.to))
             }
+            val listed = screen.transactions.takeIf { it.isNotEmpty() }?.let {
+                // As the report or the search has just read them, unless the page showed them before.
+                if (opening && screen != contentScreen) it else it.asTheyAreNow()
+            }
             startInternally(
                 period = periodState.selected,
                 type = screen.type,
                 // The budget's own accounts: the chart then counts all its expenses, as the budget does.
                 accountIdFilterList = budgetExpenses?.map { it.account.value }?.distinct()?.toImmutableList()
                     ?: screen.accountList,
-                transactions = budgetExpenses?.toImmutableList() ?: screen.transactions,
-                transfersAsIncomeExpenseValue = screen.treatTransfersAsIncomeExpense
+                given = budgetExpenses ?: listed,
+                transfersAsIncomeExpenseValue = screen.treatTransfersAsIncomeExpense,
+                keepsSelection = !opening,
             )
             contentScreen = screen
         }
     }
 
+    // Without those deleted since, and those no longer paid, as Undo leaves them.
+    private suspend fun List<Transaction>.asTheyAreNow(): List<Transaction> =
+        transactionRepository.findByIds(map { it.id }).filter { it.settled }.sortedByDescending { it.time }
+
     private suspend fun startInternally(
         period: TimePeriod,
         type: TransactionType,
         accountIdFilterList: ImmutableList<UUID>,
-        transactions: ImmutableList<Transaction>,
-        transfersAsIncomeExpenseValue: Boolean
+        given: List<Transaction>?,
+        transfersAsIncomeExpenseValue: Boolean,
+        keepsSelection: Boolean,
     ) {
-        initialise(period, type, accountIdFilterList, transactions)
+        initialise(period, type, accountIdFilterList, given)
         treatTransfersAsIncomeExpense = transfersAsIncomeExpenseValue
-        load(periodValue = period)
+        load(periodValue = period, keepsSelection)
     }
 
     private suspend fun initialise(
         periodValue: TimePeriod,
         type: TransactionType,
         accountIdFilterListValue: ImmutableList<UUID>,
-        transactionsValue: ImmutableList<Transaction>
+        givenValue: List<Transaction>?
     ) {
         val baseCurrencyValue = currencyRepository.getBaseCurrency().code
 
         period = periodValue
         transactionType = type
         accountIdFilterList = accountIdFilterListValue
-        transactions = transactionsValue
-        showCloseButtonOnly = transactionsValue.isNotEmpty() || budgetPage != null
+        given = givenValue
+        showCloseButtonOnly = givenValue != null
         baseCurrency = baseCurrencyValue
     }
 
-    private suspend fun load(
-        periodValue: TimePeriod
-    ) {
+    private suspend fun load(periodValue: TimePeriod, keepsSelection: Boolean = false) {
         val type = transactionType
         val accountIdFilterList = accountIdFilterList
-        val transactions = transactions
+        val given = given
         val baseCurrency = baseCurrency
         val range = periodValue.toRange(periodState.startDayOfMonth, timeConverter, timeProvider)
 
@@ -213,11 +220,11 @@ class PieChartStatisticViewModel @Inject constructor(
                 type = type,
                 accountIdFilterList = accountIdFilterList,
                 treatTransferAsIncExp = treatTransferAsIncExp,
-                existingTransactions = transactions,
-                onlyExisting = budgetPage != null,
+                existingTransactions = given.orEmpty(),
+                onlyExisting = given != null,
             )
         }
-        if (budgetPage != null) loadBudgetTransactions(baseCurrency, transactions)
+        if (budgetPage != null) loadBudgetTransactions(baseCurrency, given.orEmpty())
 
         val totalAmountValue = pieChartData.totalAmount
         val categoryAmountsValue = pieChartData.categoryAmounts
@@ -225,11 +232,19 @@ class PieChartStatisticViewModel @Inject constructor(
         period = periodValue
         totalAmount = totalAmountValue
         leftOut = pieChartData.leftOut
-        categoryAmounts = categoryAmountsValue
-        selectedCategory = null
-        accountAmounts = pieChartData.accountAmounts
+        showCategories(
+            categoryAmountsValue,
+            selected = selectedCategory.takeIf { selected ->
+                keepsSelection && categoryAmountsValue.any { it.category == selected?.category }
+            },
+        )
         showBreakdownToggle = pieChartData.accountsCovered > 1
-        selectedAccount = null
+        showAccounts(
+            pieChartData.accountAmounts,
+            selected = selectedAccount.takeIf { selected ->
+                keepsSelection && pieChartData.accountAmounts.any { it.account == selected }
+            },
+        )
         // Written last: the screen shows the period's chart once all of it is there.
         contentPeriod = periodValue
     }
@@ -281,10 +296,13 @@ class PieChartStatisticViewModel @Inject constructor(
     }
 
     // As an account's: a tap selects a category, Unspecified too; a second tap, or one off the slices,
-    // clears it, and the selected category's row comes first.
-    private fun onCategoryClicked(clicked: SelectedCategory?) {
-        val selected = clicked.takeIf { it != selectedCategory }
-        categoryAmounts = categoryAmounts
+    // clears it.
+    private fun onCategoryClicked(clicked: SelectedCategory?) =
+        showCategories(categoryAmounts, selected = clicked.takeIf { it != selectedCategory })
+
+    // The largest first, after the selected category's row.
+    private fun showCategories(amounts: List<CategoryAmount>, selected: SelectedCategory?) {
+        categoryAmounts = amounts
             .sortedByDescending { it.amount }
             .sortedByDescending { selected != null && it.category == selected.category }
             .toImmutableList()
@@ -299,11 +317,13 @@ class PieChartStatisticViewModel @Inject constructor(
         appPreferences.setPieChartByAccount(value == Breakdown.Accounts)
     }
 
-    // As a category: a tap selects an account, again or off the slices clears it, and the selected
-    // account's row comes first.
-    private fun onAccountClicked(clickedAccount: Account?) {
-        val selected = clickedAccount.takeIf { it != selectedAccount }
-        accountAmounts = accountAmounts
+    // As a category: a tap selects an account, again or off the slices clears it.
+    private fun onAccountClicked(clickedAccount: Account?) =
+        showAccounts(accountAmounts, selected = clickedAccount.takeIf { it != selectedAccount })
+
+    // The largest first, after the selected account's row.
+    private fun showAccounts(amounts: List<AccountAmount>, selected: Account?) {
+        accountAmounts = amounts
             .sortedByDescending { it.amount }
             .sortedByDescending { selected != null && it.account == selected }
             .toImmutableList()

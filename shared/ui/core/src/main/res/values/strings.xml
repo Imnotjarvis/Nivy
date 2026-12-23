@@ -83,6 +83,17 @@
         <item quantity="other">Added automatically: %d planned payments</item>
     </plurals>
     <string name="undo">Undo</string>
+    <!-- What was just done, beside Undo. %1$s is what: "Rent, 650.00 EUR", or its amount alone -->
+    <string name="undo_paid">Paid %1$s</string>
+    <string name="undo_received">Received %1$s</string>
+    <string name="undo_transferred">Transferred %1$s</string>
+    <string name="undo_skipped">Skipped %1$s</string>
+    <plurals name="undo_skipped_several">
+        <item quantity="one">Skipped %d planned payment</item>
+        <item quantity="other">Skipped %d planned payments</item>
+    </plurals>
+    <!-- "Paid Rent, 650.00 EUR, on Nov 1": the day it counts on, when that isn't today -->
+    <string name="undo_on_day">%1$s, on %2$s</string>
     <string name="quick_add_confirm_deletion_description">The transactions it added stay</string>
     <string name="no_quick_adds">No quick adds</string>
     <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>

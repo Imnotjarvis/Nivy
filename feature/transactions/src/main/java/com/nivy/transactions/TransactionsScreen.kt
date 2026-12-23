@@ -45,6 +45,7 @@ import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.rememberSwipeListenerState
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.ui.time.LocalTimeConverter
@@ -68,9 +69,7 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
     val uiState = viewModel.uiState()
 
     // Keyed on the screen: opening another account or category from here reuses this composable.
-    LaunchedEffect(screen) {
-        viewModel.start(screen)
-    }
+    PageLoadEffect(screen) { opening -> viewModel.start(screen, reset = opening) }
 
     UI(screen = screen, state = uiState, onEvent = viewModel::onEvent)
 }
