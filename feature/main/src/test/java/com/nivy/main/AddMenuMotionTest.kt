@@ -47,7 +47,7 @@ import java.awt.image.BufferedImage
  * The add menu grows out of its corner by the +: that corner stays put, on the bar's top, as the
  * menu grows from 60% of its size to all of it in 200 ms, with the dim and the + turning into an x.
  * It turns solid over the first quarter of the way, then its rows fade in. Closing, it does the
- * same backwards, and closed, nothing of it is drawn or there to tap. On the pill-shaped bar and on
+ * same backwards in 150 ms, and closed, nothing of it is drawn or there to tap. On the pill-shaped bar and on
  * the classic one, left to right and right to left. Measured on frames 20 ms apart, the + tapped as
  * they start and again once the menu is open: the menu by its pixels lighter than the page, a color
  * of its own under the dim; whether it's solid by its fill above its first row; its rows' fade by
@@ -95,17 +95,17 @@ class AddMenuMotionTest(
         assertTrue("$style, $direction: open, its rows' ink", open.ink > Faint)
         assertEquals("$style, $direction: open, its rows there to tap", 1, open.rows)
         (FrameMillis..OpenMillis step FrameMillis).forEach { millis ->
-            val shown = FastOutSlowInEasing.transform(millis / AnimationMillis)
+            val shown = FastOutSlowInEasing.transform(millis / OpeningMillis)
             assertShown("opening, $millis ms in", frames.after(opening, millis), shown, whole, open.ink)
         }
 
         // then: closing, it goes back the way it came, and once closed it's gone
         val closing = frames.indices.first { it > opening + OpenMillis / FrameMillis && frames[it].page != open.page }
-        (FrameMillis until OpenMillis step FrameMillis).forEach { millis ->
-            val shown = 1 - FastOutSlowInEasing.transform(millis / AnimationMillis)
+        (FrameMillis until CloseMillis step FrameMillis).forEach { millis ->
+            val shown = 1 - FastOutSlowInEasing.transform(millis / ClosingMillis)
             assertShown("closing, $millis ms in", frames.after(closing, millis), shown, whole, open.ink)
         }
-        assertClosed("closed", frames.after(closing, OpenMillis))
+        assertClosed("closed", frames.after(closing, CloseMillis))
     }
 
     // The menu [shown] of the way open, from 0 to 1: grown from 60% to [whole]'s size, out of its
@@ -242,12 +242,15 @@ class AddMenuMotionTest(
     }
 }
 
-// 20 ms a frame; the menu's 200 ms each way, open for 300 ms between, all within the time.
+// 20 ms a frame; the menu's 200 ms open and 150 ms closed, on a frame's end, open for 300 ms between,
+// all within the time.
 private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 private const val OpenMillis = 200
-private const val AnimationMillis = 200f
+private const val CloseMillis = 160
+private const val OpeningMillis = 200f
+private const val ClosingMillis = 150f
 private const val OpenFrames = 15
 
 // A page of a color of its own, darker than the menu; the pixel its color is read at, far from

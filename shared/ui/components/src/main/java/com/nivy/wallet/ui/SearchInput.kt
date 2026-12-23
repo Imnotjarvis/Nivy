@@ -31,7 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nivy.design.utils.hideKeyboard
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun SearchInput(
@@ -119,7 +122,11 @@ fun SearchInput(
         }
 
         if (focus) {
+            val page = LocalLifecycleOwner.current.lifecycle
             LaunchedEffect(Unit) {
+                // On the page behind while Back is held, it waits to be shown: the keyboard would open
+                // over the page that's still there.
+                page.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
                 searchFocus.requestFocus()
             }
         }
