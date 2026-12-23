@@ -26,6 +26,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
+import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.ConsumerPrices
@@ -34,9 +35,19 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.account.AccountBalanceDetails
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.spending.FigureTransactionsUseCase
 import com.nivy.reports.trends.LikelyMilestone
 import com.nivy.reports.trends.TrendsRange
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.data.model.toCloseTimeRange
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.Shift
+import com.nivy.wallet.domain.pure.spending.ChangeMonths
+import com.nivy.wallet.domain.pure.spending.Figure
+import com.nivy.wallet.domain.pure.spending.FigureCategories
+import com.nivy.wallet.domain.pure.spending.FigureCategories.AllBut
+import com.nivy.wallet.domain.pure.spending.FigureCategories.Only
+import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.doubles.plusOrMinus
@@ -78,17 +89,25 @@ class TrendsUseCaseTest {
     // Today: November 15th at noon, or the day a test sets.
     private var clock: TimeProvider = FixedTime
 
+    private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findFirstPaidTime() } answers { firstPaid }
+        coEvery { findAllBetween(any(), any()) } answers {
+            val (from, to) = firstArg<Instant>() to secondArg<Instant>()
+            transactions.filter { it.time in from..to }
+        }
+        coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
+    }
+    private val accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) }
+    private val categoryRepository =
+        mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Groceries) + Small }
+    private val exchangeUseCase = mockk<ExchangeUseCase> {
+        coEvery { convert(any<PositiveValue>(), any()) } returns None
+    }
+
     private val useCase = TrendsUseCase(
-        transactionRepository = mockk<TransactionRepository> {
-            coEvery { findFirstPaidTime() } answers { firstPaid }
-            coEvery { findAllBetween(any(), any()) } answers {
-                val (from, to) = firstArg<Instant>() to secondArg<Instant>()
-                transactions.filter { it.time in from..to }
-            }
-            coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
-        },
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Groceries) },
+        transactionRepository = transactionRepository,
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
         accountBalanceUseCase = mockk<AccountBalanceUseCase> {
             coEvery { balances(any(), any()) } answers {
                 val times = secondArg<List<Instant>>()
@@ -101,9 +120,7 @@ class TrendsUseCaseTest {
                 }
             }
         },
-        exchangeUseCase = mockk<ExchangeUseCase> {
-            coEvery { convert(any<PositiveValue>(), any()) } returns None
-        },
+        exchangeUseCase = exchangeUseCase,
         consumerPricesRepository = mockk<ConsumerPricesRepository> { coEvery { prices() } answers { prices } },
         timeProvider = object : TimeProvider {
             override fun getZoneId(): ZoneId = clock.getZoneId()
@@ -112,6 +129,18 @@ class TrendsUseCaseTest {
             override fun localDateNow(): LocalDate = clock.localDateNow()
             override fun localTimeNow(): LocalTime = clock.localTimeNow()
         },
+        timeConverter = TestTimeConverter(),
+        dispatchers = TestDispatchersProvider,
+    )
+
+    // What the page of an amount's transactions lists, from the same fakes.
+    private val figureTransactions = FigureTransactionsUseCase(
+        transactionRepository = transactionRepository,
+        accountRepository = accountRepository,
+        categoryRepository = categoryRepository,
+        appPreferences = mockk<AppPreferences>(),
+        exchangeUseCase = exchangeUseCase,
+        timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         dispatchers = TestDispatchersProvider,
     )
@@ -349,6 +378,70 @@ class TrendsUseCaseTest {
         }
 
     @Test
+    fun `the transactions an amount opens come to it`() = runTest {
+        // given three full months of groceries and a shop, a loan's repayment and a deposit left out
+        transactions += (8..10).flatMap { month ->
+            listOf(
+                expense(bank, 100.0 + month, "2026-%02d-04T10:00:00Z".format(month), category = Groceries),
+                expense(savings, 75.0, "2026-%02d-05T10:00:00Z".format(month), category = Groceries),
+            )
+        }
+        transactions += expense(bank, 60.0, "2026-10-21T10:00:00Z").ofLoan()
+        transactions += expense(bank, 10_000.0, "2026-10-22T10:00:00Z").leftOut()
+
+        // when
+        val trends = useCase.trends(TrendsRange.SixMonths, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then
+        trends.months.map { it.expense }.takeLast(4) shouldBe listOf(108.0, 109.0, 370.0, 0.0)
+        trends.months.forEachIndexed { index, month ->
+            val range = month.period.range()
+            opened(FigureKind.Income, range) shouldBe month.income
+            opened(FigureKind.Expenses, range) shouldBe month.expense
+            trends.categories.forEach { series ->
+                opened(FigureKind.Purchases, range, Only(series.category?.id)) shouldBe series.values[index]
+            }
+        }
+        // Biggest changes' average is of the three full months before the current one.
+        val lastThree = ClosedTimeRange(
+            from = trends.months[2].period.range().from,
+            to = trends.months[4].period.range().to,
+        )
+        trends.changes.map { it.category }.toSet() shouldBe setOf(Groceries, null)
+        trends.changes.forEach { shift ->
+            opened(FigureKind.Purchases, lastThree, Only(shift.category?.id)) / ChangeMonths shouldBe
+                (shift.average plusOrMinus Cent)
+        }
+    }
+
+    @Test
+    fun `the others' amount comes to every category but those drawn on their own`() = runTest {
+        // given, beside October's 200 euros without a category, five categories that took less and less
+        transactions += Small.mapIndexed { index, category ->
+            expense(bank, 100.0 - 10 * index, "2026-10-21T10:00:00Z", category = category)
+        }
+
+        // when
+        val trends = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then
+        val others = trends.categories.single { it.other }
+        val drawn = (trends.categories - others).map { it.category?.id }.toSet()
+        others.values shouldBe listOf(0.0, 130.0, 0.0)
+        opened(FigureKind.Purchases, trends.months[1].period.range(), AllBut(drawn)) shouldBe 130.0
+    }
+
+    private fun TimePeriod.range(): ClosedTimeRange =
+        toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange()
+
+    // What the page an amount opens comes to.
+    private suspend fun opened(
+        kind: FigureKind,
+        range: ClosedTimeRange,
+        categories: FigureCategories = FigureCategories.All,
+    ): Double = figureTransactions.transactions(Figure(kind, range, categories), Eur).total
+
+    @Test
     fun `transfers aren't income or expenses, and planned payments don't count until paid`() = runTest {
         // when
         val months = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur).months
@@ -448,6 +541,8 @@ class TrendsUseCaseTest {
 
     private fun Transaction.leftOut(): Transaction = copy(metadata = metadata.copy(leftOut = true))
 
+    private fun Transaction.ofLoan(): Transaction = copy(metadata = metadata.copy(loanId = UUID(7L, 7L)))
+
     // Paid with the bank's card, bought at [bought]: its time is when the card charges it.
     private fun Transaction.byCard(bought: String): Transaction =
         copy(metadata = metadata.copy(purchaseDateTime = Instant.parse(bought), creditCard = BankCard))
@@ -486,6 +581,7 @@ class TrendsUseCaseTest {
     )
 
     private companion object {
+        const val Cent = 0.01
         val Eur = AssetCode.unsafe("EUR")
         val BankCard = CreditCardId(UUID(7L, 1L))
         val Groceries = Category(
@@ -495,6 +591,9 @@ class TrendsUseCaseTest {
             icon = null,
             orderNum = 0.0,
         )
+        val Small = (2L..6L).map { n ->
+            Groceries.copy(id = CategoryId(UUID(9L, n)), name = NotBlankTrimmedString.unsafe("Small $n"))
+        }
         val Metadata = TransactionMetadata(
             recurringRuleId = null,
             paidForDateTime = null,

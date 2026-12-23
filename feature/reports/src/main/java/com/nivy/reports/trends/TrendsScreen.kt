@@ -22,25 +22,33 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationId
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.system.motion.rememberLastWhole
+import com.nivy.navigation.FigureScreen
+import com.nivy.navigation.MainScreen
 import com.nivy.navigation.ReportScreen
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.ui.rememberPageScrollState
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
 import kotlin.math.sign
 
-/** The main screen's Trends tab: each time it shows, it loads again. */
+/**
+ * The main screen's Trends tab: each time it shows, it loads again. Back from a page opened from it, as
+ * a figure's transactions, it's where it was left; after another tab, it starts at its top.
+ */
 @Composable
 fun TrendsTab(modifier: Modifier = Modifier) {
     val viewModel: TrendsViewModel = screenScopedViewModel()
+    val nav = navigation()
     TrendsUi(
         state = viewModel.uiState(),
         onEvent = viewModel::onEvent,
         modifier = modifier,
+        scrollState = rememberPageScrollState(key = "trends", covered = { nav.currentScreen != MainScreen }),
     )
 }
 
@@ -97,6 +105,7 @@ internal fun TrendsUi(
             modifier = range.modifier,
             onEvent = onEvent,
             onOpenSimulator = { nav.navigateTo(SimulatorScreen(it?.value)) },
+            onOpen = nav::navigateTo,
         )
 
         Spacer(Modifier.height(BarRoom))
@@ -110,6 +119,7 @@ private fun TrendsContent(
     state: TrendsState,
     onEvent: (TrendsEvent) -> Unit,
     onOpenSimulator: (SimulationId?) -> Unit,
+    onOpen: (FigureScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val detail = state.detail
@@ -124,6 +134,7 @@ private fun TrendsContent(
                 simulations = state.simulations,
                 onSelect = { onEvent(TrendsEvent.SelectMonth(it)) },
                 onOpenSimulator = onOpenSimulator,
+                onOpen = onOpen,
             )
         }
     }

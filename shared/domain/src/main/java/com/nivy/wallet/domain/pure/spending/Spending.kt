@@ -3,6 +3,7 @@ package com.nivy.wallet.domain.pure.spending
 import androidx.compose.runtime.Immutable
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
+import com.nivy.data.model.TransactionId
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -14,7 +15,7 @@ import kotlin.math.floor
  * A paid income or expense in the base currency, as the stats screens count it: the [day] it
  * counts on, the moment it was [made] (for a card, when it was bought, not when it's charged), and
  * what it was. [purchase] for an expense that isn't a loan's money; [recurring] when a planned
- * payment made it: a bill or a subscription.
+ * payment made it: a bill or a subscription. [id] is the transaction's.
  */
 @Immutable
 data class Flow(
@@ -27,12 +28,16 @@ data class Flow(
     val account: Account?,
     val recurring: Boolean,
     val purchase: Boolean,
+    val id: TransactionId? = null,
 ) {
     /**
      * A purchase made by choice: a planned payment's bill or subscription is paid when it's due, on
      * whatever day and at whatever time, and would take over the patterns.
      */
     val habit: Boolean get() = purchase && !recurring
+
+    /** A purchase that comes back by itself: the bill or the subscription a planned payment made. */
+    val fixed: Boolean get() = purchase && recurring
 
     /** Made at a time of its own: one at midnight sharp has none, as imported ones often don't. */
     val timed: Boolean get() = made.toLocalTime() != LocalTime.MIDNIGHT
@@ -78,7 +83,7 @@ fun percentile(sorted: List<Double>, share: Double): Double {
 fun List<Flow>.chosen(): List<Flow> = filter { it.habit }
 
 /** The fixed part of the purchases: the bills and subscriptions planned payments made. Loans' money isn't one. */
-fun List<Flow>.fixed(): List<Flow> = filter { it.purchase && it.recurring }
+fun List<Flow>.fixed(): List<Flow> = filter { it.fixed }
 
 /** The days from [since], the day of the first paid transaction, on: those before weren't tracked. */
 fun List<LocalDate>.trackedSince(since: LocalDate?): List<LocalDate> =

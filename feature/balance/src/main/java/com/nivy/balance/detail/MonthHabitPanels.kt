@@ -19,11 +19,11 @@ import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.DayParts
+import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.ui.component.BudgetRow
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
-import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.LabeledBars
 import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.LegendText
@@ -57,18 +57,18 @@ import kotlin.math.roundToInt
 
 /**
  * What stands out in the month so far: categories that took more, or less, than by this day in 9
- * of the last months in 10, then purchases bigger than their category's for months.
+ * of the last months in 10, then purchases bigger than their category's for months. A tap opens the
+ * purchase, or those the category's amount counts.
  */
 @Composable
-internal fun UnusualPanel(unusual: Unusual, currency: String) {
+internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks) {
     ChartPanel(
         modifier = Modifier.testTag("month_unusual"),
         title = stringResource(R.string.month_out_of_the_ordinary),
         legend = {},
     ) {
         Column {
-            unusual.purchases.forEachIndexed { index, purchase ->
-                if (index > 0) Spacer(Modifier.height(16.dp))
+            unusual.purchases.forEach { purchase ->
                 val category = purchase.category?.name?.value
                 val since = purchase.since
                 InfoRow(
@@ -84,10 +84,12 @@ internal fun UnusualPanel(unusual: Unusual, currency: String) {
                         else -> stringResource(R.string.month_biggest_any_since, sinceName(since, purchase.day))
                     },
                     value = amountAndCode(purchase.amount, currency),
+                    wrapsTitle = true,
+                    onOpen = purchase.id?.let(links::purchase),
+                    tall = true,
                 )
             }
-            unusual.categories.forEachIndexed { index, item ->
-                if (index > 0 || unusual.purchases.isNotEmpty()) Spacer(Modifier.height(16.dp))
+            unusual.categories.forEach { item ->
                 val name = item.category?.name?.value ?: stringResource(R.string.unspecified)
                 val usual = approxAmount(item.usual)
                 InfoRow(
@@ -105,6 +107,10 @@ internal fun UnusualPanel(unusual: Unusual, currency: String) {
                     },
                     // A finding, higher or lower than usual: in the text's color, as money out is.
                     value = amountAndCode(item.amount, currency),
+                    wrapsTitle = true,
+                    // Bills and subscriptions aren't what's out of the ordinary.
+                    onOpen = links.category(FigureKind.Chosen, item.category, name).takeIf { item.amount > 0 },
+                    tall = true,
                 )
             }
         }
@@ -311,8 +317,9 @@ internal fun PurchaseSizesPanel(habits: Habits, currency: String) {
     }
 }
 
+/** What planned payments took against the purchases by choice, each opening its transactions. */
 @Composable
-internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
+internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLinks) {
     val total = (habits.fixed.amount + habits.flexible.amount).takeIf { it > 0 } ?: 1.0
     // Rounded together, so the two shares come to 100.0%.
     val (fixedTenths, flexibleTenths) = tenthsOfWhole(
@@ -323,37 +330,50 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String) {
         val fixedColor = partColor(0, BucketShade.Bills.tone)
         val flexibleColor = partColor(1, BucketShade.SpendingMoney.tone)
         SplitBar(listOf(habits.fixed.amount to fixedColor, habits.flexible.amount to flexibleColor))
-        Spacer(Modifier.height(16.dp))
+        // With the row's own 8 dp, 16 dp to its text.
+        Spacer(Modifier.height(8.dp))
+        val fixed = stringResource(R.string.month_fixed)
+        val flexible = stringResource(R.string.month_flexible)
         InfoRow(
             dot = fixedColor,
-            title = stringResource(R.string.month_fixed),
+            title = fixed,
             note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
             value = amountAndCode(habits.fixed.amount, currency),
             trailing = percentTenths(fixedTenths),
+            wrapsTitle = true,
+            onOpen = links.figure(FigureKind.Fixed, fixed).takeIf { habits.fixed.count > 0 },
+            tall = true,
         )
-        Spacer(Modifier.height(12.dp))
         InfoRow(
             dot = flexibleColor,
-            title = stringResource(R.string.month_flexible),
+            title = flexible,
             note = pluralStringResource(R.plurals.month_other_purchases, habits.flexible.count, habits.flexible.count),
             value = amountAndCode(habits.flexible.amount, currency),
             trailing = percentTenths(flexibleTenths),
+            wrapsTitle = true,
+            onOpen = links.figure(FigureKind.Chosen, flexible).takeIf { habits.flexible.count > 0 },
+            tall = true,
         )
     }
 }
 
+/**
+ * What the biggest categories took, against as many days of the month before, with one to compare
+ * with: each opens its transactions.
+ */
 @Composable
-internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?) {
+internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, links: MonthLinks) {
     ChartPanel(
         title = stringResource(R.string.categories),
         legend = {
             previous?.previousMonth?.let { LegendText(stringResource(R.string.month_versus, it.displayName())) }
         },
     ) {
-        InfoRows(habits.categories) { change ->
+        habits.categories.forEach { change ->
+            val name = change.category?.name?.value ?: stringResource(R.string.unspecified)
             InfoRow(
                 dot = categoryColor(change.category),
-                title = change.category?.name?.value ?: stringResource(R.string.unspecified),
+                title = name,
                 value = amountAndCode(change.amount, currency),
                 trailing = when {
                     previous == null -> null
@@ -367,6 +387,8 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?) 
                     change.change == null || (change.change * 100).roundToInt() == 0 -> Gray
                     else -> MaterialTheme.colorScheme.onSurface
                 },
+                wrapsTitle = true,
+                onOpen = links.category(FigureKind.Purchases, change.category, name),
             )
         }
     }

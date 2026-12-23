@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.data.model.MainTab
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.InfoRow
@@ -43,6 +45,8 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.ProgressBar
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.dayLabel
+import com.nivy.wallet.ui.component.monthLabel
+import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.ui.component.transaction.label
@@ -52,6 +56,7 @@ import com.nivy.wallet.utils.capitalizeLocal
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.keptAmount
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlin.math.abs
 
 // ---- This month
@@ -306,12 +311,20 @@ internal fun ComingUpPanel(detail: MonthDetail, currency: String, lastDay: Local
 
 /**
  * What was spent each step of the period, its average so far a dashed line over the bars, named in
- * the legend and said under them as the finding; then what the spending leaves out of the
+ * the legend and said under them as the finding; then what was spent in the point [picked], or in the
+ * one marked without, which opens its transactions; then what the spending leaves out of the
  * statistics. What the income leaves out is said under the habit tiles, by Saved.
  */
 @Composable
-internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
+internal fun SpentEachDayPanel(
+    detail: MonthDetail,
+    currency: String,
+    links: MonthLinks,
+    picked: LocalDate?,
+    onPick: (LocalDate) -> Unit,
+) {
     val average = detail.averageSpent
+    val marked = detail.markedPoint(picked)
     ChartPanel(
         title = stringResource(
             when (detail.step) {
@@ -325,11 +338,12 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
         DailyBars(
             spent = detail.spentByPoint,
             actual = detail.actualPoints,
-            today = detail.todayPoint,
+            marked = marked,
             planned = detail.points.indices.filter { index ->
                 detail.plannedDays.any { it in detail.points[index]..detail.closingDay(index) }
             }.toSet(),
             average = average,
+            onPick = { onPick(detail.points[it]) },
         )
         SpentAxis(detail.points, detail.step)
         if (average != null) {
@@ -346,8 +360,38 @@ internal fun SpentEachDayPanel(detail: MonthDetail, currency: String) {
                 )
             )
         }
+        if (marked != null) {
+            val point = detail.points[marked]
+            val spent = detail.spentByPoint[marked]
+            // A day by its date, a month with its year only when it isn't this one's, as under Trends' charts.
+            val opens = links.point(marked, stringResource(R.string.expenses), pointName(point, detail.step))
+            Spacer(Modifier.height(12.dp))
+            PanelNote(
+                text = when (detail.step) {
+                    ChartStep.Day -> stringResource(R.string.month_on_day, dayLabel(point))
+                    ChartStep.Month -> stringResource(R.string.trends_in_the_month, monthLabel(YearMonth.from(point)))
+                    ChartStep.Year -> stringResource(R.string.trends_in_the_month, "${point.year}")
+                },
+                fontWeight = FontWeight.Normal,
+            )
+            Spacer(Modifier.height(4.dp))
+            AmountLink(
+                modifier = Modifier.padding(horizontal = 4.dp),
+                text = stringResource(R.string.amount_spent, amountAndCode(spent, currency)),
+                onOpen = opens.takeIf { spent > 0 },
+            )
+        }
         SpendingLeftOutNote(detail.leftOut, currency)
     }
+}
+
+// A [point] on its own, as the page of its transactions has it: "Nov 5", "March 2026", "2026".
+@Composable
+@ReadOnlyComposable
+private fun pointName(point: LocalDate, step: ChartStep): String = when (step) {
+    ChartStep.Day -> dayLabel(point)
+    ChartStep.Month -> monthYear(YearMonth.from(point))
+    ChartStep.Year -> "${point.year}"
 }
 
 /**

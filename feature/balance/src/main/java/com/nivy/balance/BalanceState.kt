@@ -19,4 +19,6 @@ data class BalanceState(
     val plannedBy: LocalDate? = null,
     // The month in detail, once loaded.
     val detail: MonthDetail? = null,
+    // The point picked on Spent each day's chart, by its first day: none until a tap picks one.
+    val picked: LocalDate? = null,
 )

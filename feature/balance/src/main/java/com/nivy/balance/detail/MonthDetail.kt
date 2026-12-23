@@ -6,6 +6,7 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.domain.pure.spending.DayAmount
 import com.nivy.wallet.domain.pure.spending.Runway
@@ -14,6 +15,7 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -23,6 +25,8 @@ import java.time.YearMonth
  */
 @Immutable
 data class MonthDetail(
+    // From the period's first moment to its last, both of them there: what its figures count over.
+    val range: ClosedTimeRange,
     val days: ImmutableList<LocalDate>,
     // A day, a month or a year, as long as the period is, as the account page's chart steps.
     val step: ChartStep,
@@ -79,6 +83,15 @@ data class MonthDetail(
             }
         )?.takeIf { it > 0 && actualPoints > 0 }
 
+    /**
+     * The point Spent each day marks: the one [picked], by its first day, or, without one, today's, or,
+     * of a finished period, the one where the most was spent. None where nothing was spent.
+     */
+    fun markedPoint(picked: LocalDate?): Int? =
+        points.indexOf(picked).takeIf { it in 0 until actualPoints }
+            ?: todayPoint
+            ?: spentByPoint.indices.maxByOrNull { spentByPoint[it] }?.takeIf { spentByPoint[it] > 0 }
+
     /** The last day of the point at [index]: the day before the next one, or the period's last. */
     fun closingDay(index: Int): LocalDate = points.getOrNull(index + 1)?.minusDays(1) ?: days.last()
 
@@ -87,6 +100,7 @@ data class MonthDetail(
 
     companion object {
         val Empty = MonthDetail(
+            range = ClosedTimeRange(Instant.EPOCH, Instant.EPOCH),
             days = persistentListOf(),
             step = ChartStep.Day,
             points = persistentListOf(),
