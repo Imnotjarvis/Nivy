@@ -45,7 +45,9 @@ lighter tone: 4.4:1 on a black wallpaper, 4.7:1 on a white one), as vectors in `
 mark is its monochrome layer too, for themed icons. The debug build, which installs over the demo
 build, shows it on graphite (`app/src/debug`). Where the app starts, the mark stands alone in
 `nivy_icon`, 96 dp tall, the size the welcome screen's logo starts at. Notifications and the quick
-settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them.
+settings tile show it at 24 dp (`ic_nivy_mark`), in the color Android gives them. In Insights it
+signs what Nivy says (`AnswerMark`), in the accent, or in grey where no answer came or one broke
+off, and draws itself while one is on its way.
 
 ## Icons
 
@@ -159,11 +161,11 @@ One that looks smaller than those around it gives way to another drawing, as
 - **As it's written:** the answer comes as a stream. The page waits for the first sentence that
   passes, then shows each sentence and each panel once it's whole (`answerSoFar`), never half of
   one, read by the rules the whole answer is read by. The question leaves its box as it's sent, for
-  a panel of its own over the answer. When no answer comes, or it breaks off, the question is back
-  in its box, unless another was typed meanwhile, and the page says what happened, with Try again.
-  Only a whole answer is kept. The model has 16,000 tokens, and may think for 3,200 of them, as one
-  that thinks for longer may never write; one that takes no such limit is asked once more without
-  it.
+  a bubble over the answer. When no answer comes, or it breaks off, the question is back in its box,
+  unless another was typed meanwhile, and the page says what happened, with Try again. Only a whole
+  answer is kept, the last one alone. The model has 16,000 tokens, and may think for 3,200 of them,
+  as one that thinks for longer may never write; one that takes no such limit is asked once more
+  without it.
 - **Formulas check what they measure:** each value in one is an amount, a share or a count
   (`Measure`). Only two of a kind add up or take away; a share scales an amount or a share, and a
   plain number any value; two of a kind divide into a share, or into how many times one goes in the
@@ -211,26 +213,38 @@ One that looks smaller than those around it gives way to another drawing, as
   and what was saved, over 2 to 37 months or years with some of either, and the share of it saved
   with 3 whole ones that have a share; stacked spending over 2 to 37 buckets, with fixed or chosen
   spending or 2 categories or more; a budget's months over 2 to 37 of them; and income and spending
-  added up over 2 buckets or more. The question's panel comes first, with the period it was asked
-  of and when, then the answer in words, then each panel, in the answer's order: its title, its
-  chart, its finding, its notes. The model is asked for 3 at most, and for an overview up to 10.
-  Tiles sit under their panel, as Budgets has them. A month cut short or still running is drawn as
-  Budgets draws it, with its key, and is never a point of a line: a tile's, or the saved share's. A
-  budget's month cut short is set against the share of its amount for its days, and this month
-  against all of it, as on Budgets. Only what was saved, and its share, go below zero: a bars panel
-  with a value below it is left out, and so is one with fewer than 2 values. Rows never cut a name,
-  an amount or a note, at any text size: a value too wide to sit beside its name goes under it. The
-  split with a share asked has a slider, which starts at that share and stops every 5% from 0% to
-  50%, or to the next 10% up from a share asked or today's above that, and at those two; the second
-  bar, the rows and the sentence under them follow it, all in the phone's words. It changes only
-  what the panel shows: nothing is asked or saved.
+  added up over 2 buckets or more. The answer in words comes first, then each panel, in the answer's
+  order: its title, its chart, its finding, its notes. The model is asked for 3 at most, and for an
+  overview up to 10. Tiles sit under their panel, as Budgets has them. A month cut short or still
+  running is drawn as Budgets draws it, with its key, and is never a point of a line: a tile's, or
+  the saved share's. A budget's month cut short is set against the share of its amount for its days,
+  and this month against all of it, as on Budgets. Only what was saved, and its share, go below
+  zero: a bars panel with a value below it is left out, and so is one with fewer than 2 values. Rows
+  never cut a name, an amount or a note, at any text size: a value too wide to sit beside its name
+  goes under it. The split with a share asked has a slider, which starts at that share and stops
+  every 5% from 0% to 50%, or to the next 10% up from a share asked or today's above that, and at
+  those two; the second bar, the rows and the sentence under them follow it, all in the phone's
+  words. It changes only what the panel shows: nothing is asked or saved.
+- **The page is a chat:** what's asked and answered, over the box the next question is typed in,
+  which stays at the foot, on the keyboard while it's typed. A question is in a bubble at the page's
+  end, as wide as its longest line, in a tint of the accent, as what the person did: when it was
+  asked over it, in grey, and what it was asked of under it. Its answer has no bubble or panel: its
+  words are on the page at the text's edge, then its panels, then Nivy's mark with the model that
+  gave it, or in grey with what went wrong. While the model works the mark draws itself, beside what
+  it's doing, and each sentence and panel comes in as a page does; with animations off nothing
+  moves. A question sent comes to the top of the page, those before it scrolled away, and its answer
+  is written under it, the page staying where it is. The answers before stay while the page is open,
+  though each question goes on its own, without them, and a line under the last answer says so. With
+  nothing asked yet the page has the mark, what it's for, and three questions to start from: a tap
+  puts one in the box, and only the arrow sends.
 - **What never leaves the phone:** transactions' titles, notes and tags, their exact times, and the
   names of accounts, loans and budgets (a budget goes by its categories' names, or as All spending).
-  Categories go by their names. Nothing from before tracking started is sent. What's sent lists
-  exactly what goes, built from the same payload object that's sent. Of a panel Nivy fills, the
-  request says only that there's something to show, never what: the kinds it offers are in its
-  instructions, beside the payload. The key, the payload, the question and the answer are never
-  logged; the OpenRouter client is its own `HttpClient`, with no logging.
+  Categories go by their names. Nothing from before tracking started is sent. What's sent, which the
+  question mark in the page's header opens, lists exactly what goes, built from the same payload
+  object that's sent. Of a panel Nivy fills, the request says only that there's something to show,
+  never what: the kinds it offers are in its instructions, beside the payload. The key, the payload,
+  the question and the answer are never logged; the OpenRouter client is its own `HttpClient`, with
+  no logging.
 - **The key:** the person's own OpenRouter key, kept on the phone only, sealed by a Keystore key
   (AES/GCM) in the app's DataStore. Backups leave it out, with the model and the last answer, and
   Delete everything removes all three. Settings says only whether a key is added, never any part
@@ -274,12 +288,14 @@ One that looks smaller than those around it gives way to another drawing, as
   which minimal colors don't have; an editor's amount, its one figure, has no line under it, and a
   tap on it brings up the number keys. A control that would do nothing, like search's × with nothing
   typed, isn't shown.
-- **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
-  A block close inside another one's corners, 8 dp in like a switch's selected half or
-  the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
-  concentric. Further in, like a card's chips and buttons, it keeps the whole radius: less a wider
-  gap, its corners would come out nearly square. The home screen widgets take the radius too, from
-  Android 12 (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
+- **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads. A
+  block close inside another one's corners, 8 dp in like a switch's selected half, the + in the pill
+  bar or what's in the box of Insights' question, takes `nestedShape(inset)`: the radius less the
+  gap, so the corners stay concentric. Further in, like a card's chips and buttons, it keeps the
+  whole radius: less a wider gap, its corners would come out nearly square. Where the corners are
+  too round for its arrow to follow, 48 dp across, the last row of Insights' box is further in: as
+  far from their curve as from the sides. The home screen widgets take the radius too, from Android
+  12 (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
 - **Outlines:** one, `SoftOutline`, 2 dp in the panels' color, around whatever can be tapped and
   isn't filled: a button, a chip, a choice that isn't chosen, a search bar, the month bar. It's
   faint on purpose: the words or the icon in it say what it is, and only what's chosen stands out.
@@ -312,8 +328,8 @@ One that looks smaller than those around it gives way to another drawing, as
   it, never by where the thumb is alone, and TalkBack reads the same words.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
   outlines it while it's typed in. Until then it's filled with grey, or has the soft outline, as a
-  search bar has. Only the box of Insights' question has a grey one, 3:1 or more against the page,
-  as nothing but its hint says it's a field.
+  search bar has. Only the box of Insights' question stands out from its page, with the pill bar's
+  edge and, in light, a menu's shadow: its hint, its period and its arrow say what it is.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
   (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its own.
   Of two buttons side by side, only the one used most is: Add expense on an account's or a
@@ -322,8 +338,9 @@ One that looks smaller than those around it gives way to another drawing, as
   (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks Add or Save); Pay, Get and Transfer
   say what happens to the money. A list of settings applies a tap and closes; a slider or a wheel
   applies with Done, and × leaves the setting as it was. A page's sits alone at its foot, at the
-  end, floating over the page (`MainActionBar`). Where it sits at the foot with a sheet's ×, the two
-  stand apart, with no line drawn through them.
+  end, floating over the page (`MainActionBar`); only Insights' is in its question's box, an arrow
+  up, as in any chat, which TalkBack reads as "Get insights", or Try again. Where it sits at the
+  foot with a sheet's ×, the two stand apart, with no line drawn through them.
 - **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
   (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
   the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a
@@ -362,11 +379,13 @@ One that looks smaller than those around it gives way to another drawing, as
   would be too dark to tell the color.
 - **Fades:** what scrolls under a bar fades into the color it's on: a page's into the page's
   (`background`), a sheet's into the sheet's (`surface`). In dark both are black, but in light they
-  differ by a shade, and a page fading into the sheets' color has a band of it there. A page with the
-  pill bar or a main action at its foot fades out there as far and as much as at its top, 1.4 times
-  the status bar's height from the screen's edge (`bottomFade`); with three navigation buttons, which
-  stand taller, 1.4 times theirs. Beside what floats there, the page stays whole. A list ends clear
-  of its fade, so once there's nothing more to scroll the fade covers nothing, and doesn't show.
+  differ by a shade, and a page fading into the sheets' color has a band of it there. A page with
+  the pill bar or a main action at its foot fades out there as far and as much as at its top, 1.4
+  times the status bar's height from the screen's edge (`bottomFade`); with three navigation
+  buttons, which stand taller, 1.4 times theirs. Beside what floats there, the page stays whole.
+  Insights, between a header that stays and the question's box, fades out whole over 24 dp at each,
+  and only where there's more to scroll. A list ends clear of its fade, so once there's nothing more
+  to scroll the fade covers nothing, and doesn't show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
   no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
@@ -438,16 +457,17 @@ One that looks smaller than those around it gives way to another drawing, as
   row was, its dates in grey under the title; "Spent" or "Received" over what they come to, the
   biggest of them, how many they are, those still planned, and the rest by day. Back, the page is
   where it was left, with the month or the day still picked.
-- **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
-  16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
+- **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`), 16
+  dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
   Away from this month, a × after the label goes back to it, as on Home's month chip, so nothing
   under the bar moves; TalkBack reads it as "This month". The arrows and the × always keep their
   room: a month whose name doesn't fit beside them, as in larger text on a narrow phone, is written
   short ("Sep"), and days too long for a line go on onto the next. The bar scrolls with its page.
-  Home uses a month chip instead, which also scrolls with the page. The bar alone names the period:
-  nothing under the page's title repeats it, and a month that starts on another day than the 1st
-  is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
+  Home uses a month chip instead, which also scrolls with the page, and Insights a chip in its
+  question's box, with the same ×, as the period is part of what's asked. The bar alone names the
+  period: nothing under the page's title repeats it, and a month that starts on another day than the
+  1st is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
   the balance widget's too, and a range of a single day is that day, once ("Nov 3"). A month of
   another year written whole has no comma ("November 2025").
@@ -716,8 +736,8 @@ One that looks smaller than those around it gives way to another drawing, as
   starts 16 dp below it, or 8 dp for a grey line that goes with the title. A title is never cut or
   made smaller: too long for its room, it goes on onto a second line, and where one of its words has
   no room beside the buttons, it goes under them. The header scrolls away with its page; where it
-  stays, as in Reports, Expenses and a budget's page, it's solid, and on Expenses, Income and a
-  budget's page, once the total under it has scrolled away, the total takes the title's place
+  stays, as in Reports, Expenses, Insights and a budget's page, it's solid, and on Expenses, Income
+  and a budget's page, once the total under it has scrolled away, the total takes the title's place
   ("Expenses 1,480.00 EUR", `TotalPageHeader`). An account's, a category's or a loan's page has its
   arrow in the same place, on its color, and its name under it. The arrow leaves a page; a × closes
   what lies over one, an editor or a sheet. The page that only searches has the arrow in its field.
@@ -746,13 +766,14 @@ One that looks smaller than those around it gives way to another drawing, as
   caption or a one-sentence hint. Time is "finished" ("the 5 finished months", "Not finished yet"),
   never "over", which is only for spending past what it had ("90.00 EUR over", "Over in Jul and
   Sep").
-- **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line
-  each on what goes there and how to add it, naming the button as it looks ("the + button", "the
-  buttons above"), never one that isn't on screen. A list that's empty only for now says so, as
-  Loans does with every loan paid back ("All paid back"), never that there are none. A page that
-  can start two ways has one empty state: Budgets, with neither a salary nor a budget, shows Split
-  your salary and its filled Set up buckets, then a grey line that brings in the other way ("Or add
-  a budget for a category") and its outlined Add a budget.
+- **Empty screens:** a grey icon that isn't a button, a title in the text's color, then a line each
+  on what goes there and how to add it, naming the button as it looks ("the + button", "the buttons
+  above"), never one that isn't on screen. A list that's empty only for now says so, as Loans does
+  with every loan paid back ("All paid back"), never that there are none. Insights, a chat, has
+  Nivy's mark and questions to start from instead. A page that can start two ways has one empty
+  state: Budgets, with neither a salary nor a budget, shows Split your salary and its filled Set up
+  buckets, then a grey line that brings in the other way ("Or add a budget for a category") and its
+  outlined Add a budget.
 
 ### Text in panels
 

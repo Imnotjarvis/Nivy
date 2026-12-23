@@ -14,6 +14,7 @@ import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.mockk.coEvery
 import io.mockk.every
@@ -30,7 +31,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-/** What the page reads once a question is typed in its box and sent, with the view model behind it. */
+/** What the page reads once something on it is tapped, or a question typed and sent, with the view model behind it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AskingTapTest : PageTapTest() {
     @Before
@@ -44,14 +45,9 @@ class AskingTapTest : PageTapTest() {
     }
 
     @Test
-    fun `a question sent leaves its box empty, and is in a panel over the wait`() {
+    fun `a question sent leaves its box empty, and is in a bubble over the wait`() {
         // when
-        asking(
-            flow {
-                emit(OpenRouterAnswer(content = "", ended = null))
-                awaitCancellation()
-            },
-        )
+        asking(still())
 
         // then
         words shouldContain Hint
@@ -70,8 +66,57 @@ class AskingTapTest : PageTapTest() {
         words shouldNotContain Hint
     }
 
+    @Test
+    fun `a suggestion tapped is in the box, to send or to change, and nothing is sent yet`() {
+        // when
+        onPage(still(), tap("Where does my money go?"))
+
+        // then
+        words shouldContainAll listOf("Ask about your money", "Where does my money go?")
+        words shouldNotContain Hint
+        words shouldNotContain "Waiting for fast-model"
+    }
+
+    @Test
+    fun `the question mark at the top says what's sent`() {
+        // when
+        onPage(still(), tapNamed("What's sent"))
+
+        // then
+        words shouldContain "No titles, notes or tags, and no account or loan names"
+    }
+
+    @Test
+    fun `the period in the box opens the choice of another`() {
+        // when
+        onPage(still(), tap("Last 12 months"))
+
+        // then
+        words shouldContain "Choose month"
+    }
+
+    @Test
+    fun `the x beside the period goes back to this month`() {
+        // when
+        onPage(still(), tapNamed("This month"))
+
+        // then
+        words shouldContain "December"
+        words shouldNotContain "Last 12 months"
+    }
+
     // Types the sample's question and sends it, for OpenRouter to answer with [answer].
-    private fun asking(answer: Flow<OpenRouterAnswer>) {
+    private fun asking(answer: Flow<OpenRouterAnswer>) =
+        onPage(answer, type(InsightsSample.Question, field = 0), tapNamed("Get insights"))
+
+    // OpenRouter is still at its answer, nothing written yet.
+    private fun still(): Flow<OpenRouterAnswer> = flow {
+        emit(OpenRouterAnswer(content = "", ended = null))
+        awaitCancellation()
+    }
+
+    // Does [steps] in turn on the page, for OpenRouter to answer with [answer] what they send.
+    private fun onPage(answer: Flow<OpenRouterAnswer>, vararg steps: () -> Unit) {
         val viewModel = InsightsViewModel(
             payloadUseCase = mockk<InsightsPayloadUseCase> {
                 coEvery { period(any(), any()) } returns InsightsSample.Period
@@ -93,7 +138,7 @@ class AskingTapTest : PageTapTest() {
             lent = lentBy(),
         )
         viewModel.start()
-        tapThrough(type(InsightsSample.Question, field = 0), tap("Get insights")) {
+        tapThrough(*steps) {
             NivyPreview(timeProvider = Time) {
                 InsightsUi(state = viewModel.uiState(), lent = viewModel.lent, onEvent = viewModel::onEvent)
             }
@@ -101,7 +146,7 @@ class AskingTapTest : PageTapTest() {
     }
 
     private companion object {
-        const val Hint = "Ask about these totals, or leave it empty for an overview"
+        const val Hint = "Ask, or send for an overview"
         val Time = FixedTimeProvider(InsightsSample.Now)
     }
 }

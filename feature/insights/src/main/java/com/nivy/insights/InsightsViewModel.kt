@@ -41,7 +41,8 @@ import javax.inject.Inject
  * data for ([offeredKinds]) and those the screens have something to show in ([lent]). The question
  * leaves its box as it's sent, and is back in it when there's no answer, or only part of one. The
  * answer shows as the model writes it ([AnswerReading]), and is kept once it's whole, to show the next
- * time the page opens.
+ * time the page opens; while the page is open the whole ones before it stay over it, though each
+ * question goes on its own, without them.
  *
  * @property lent the panels the screens lend, which the page draws those of an answer with.
  */
@@ -61,7 +62,8 @@ class InsightsViewModel @Inject constructor(
     private var period by mutableStateOf(DefaultPeriod)
     private var payload by mutableStateOf<InsightsPayload?>(null)
     private var question by mutableStateOf("")
-    private var shows by mutableStateOf<InsightsShows>(InsightsShows.NothingAsked)
+    private var before by mutableStateOf<List<SavedAnswer>>(emptyList())
+    private var shows by mutableStateOf<InsightsShows>(InsightsShows.Opening)
     private var model by mutableStateOf(InsightsSettings.DefaultModel)
     private var choosePeriod by mutableStateOf<ChoosePeriodModalData?>(null)
     private var showingSent by mutableStateOf(false)
@@ -79,6 +81,7 @@ class InsightsViewModel @Inject constructor(
         period = period,
         payload = payload,
         question = question,
+        before = before,
         shows = shows,
         model = model,
         choosePeriod = choosePeriod,
@@ -94,7 +97,9 @@ class InsightsViewModel @Inject constructor(
             setup.complete(Setup(currencyRepository.getBaseCurrency().code, appPreferences.startDayOfMonth()))
             // The answer kept from before, unless a question was asked since the page opened.
             val kept = settings.lastAnswer.first()
-            if (kept != null && shows == InsightsShows.NothingAsked) shows = InsightsShows.Answer(kept)
+            if (shows == InsightsShows.Opening) {
+                shows = if (kept != null) InsightsShows.Answer(kept) else InsightsShows.NothingAsked
+            }
         }
         viewModelScope.launch { settings.model.collect { model = it } }
     }
@@ -108,8 +113,6 @@ class InsightsViewModel @Inject constructor(
         when (event) {
             InsightsEvent.ChoosePeriod -> choosePeriod = ChoosePeriodModalData(period = period)
             is InsightsEvent.SetPeriod -> showPeriod(event.period)
-            InsightsEvent.PreviousMonth -> stepMonth(-1)
-            InsightsEvent.NextMonth -> stepMonth(1)
             InsightsEvent.ShowSent -> showingSent = true
             is InsightsEvent.ChangeQuestion -> question = event.question.take(MaxQuestion)
             is InsightsEvent.GetInsights -> ask(event.periodWords)
@@ -124,11 +127,6 @@ class InsightsViewModel @Inject constructor(
         if (chosen == period) return
         period = chosen
         build()
-    }
-
-    private fun stepMonth(by: Long) {
-        val month = period.month ?: return
-        showPeriod(month.incrementMonthPeriod(by, period.year ?: timeProvider.localDateNow().year))
     }
 
     // Puts the payload of the period shown together. One on its way for a period left keeps going,
@@ -163,6 +161,9 @@ class InsightsViewModel @Inject constructor(
             model = model,
         )
         question = ""
+        // A whole answer stays over the new question; one that broke off, or never came, gives way to it.
+        (shows as? InsightsShows.Answer)?.takeIf { it.progress == AnswerProgress.Whole }
+            ?.let { before = before + it.answer }
         shows = InsightsShows.Answer(asked, AnswerProgress.Waiting)
         val payload = building ?: build()
         viewModelScope.launch {

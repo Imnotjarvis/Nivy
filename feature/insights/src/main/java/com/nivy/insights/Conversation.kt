@@ -1,0 +1,420 @@
+package com.nivy.insights
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.nivy.base.model.ColorStrength
+import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.insights.SavedAnswer
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.colors.headerTintOver
+import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.shapes.PillShape
+import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.utils.thenIf
+import com.nivy.domain.usecase.insights.InsightsGrouping
+import com.nivy.ui.R
+import java.time.Instant
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+// What was asked in Insights and what came of it, as a chat: each question in a bubble at the end, its
+// answer on the page under it.
+
+/** How far the page fades out as it goes under the header, and over the question's box. */
+private val FadeHeight = 24.dp
+
+/**
+ * The questions asked since the page opened, after the one kept from before, each with its answer: those
+ * [before], then what the page [shows], which with nothing asked yet is the greeting, a tap on one of
+ * whose questions hands it to [onSuggestion], one of them on the salary's split if it [hasSplit]. The
+ * last one takes all the room there is, or more, so that a question sent from this page ([sentHere])
+ * comes to its top, those before it scrolled away, and the answer is written in the room under it.
+ */
+@Composable
+internal fun Conversation(
+    before: List<SavedAnswer>,
+    shows: InsightsShows,
+    sentHere: Boolean,
+    hasSplit: Boolean,
+    lent: LentPanels,
+    onSuggestion: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scroll = rememberScrollState()
+    val last = shows as? InsightsShows.Answer
+    var lastTop by remember { mutableIntStateOf(0) }
+    LaunchedEffect(last?.answer?.askedAt) {
+        if (sentHere && last != null) {
+            // Once it's laid out under those before it.
+            withFrameNanos {}
+            scroll.animateScrollTo(lastTop, appearTween())
+        }
+    }
+    BoxWithConstraints(modifier.fadedEnds(scroll, MaterialTheme.colorScheme.background)) {
+        val lastOne = Modifier
+            .heightIn(min = maxHeight)
+            .onPlaced { lastTop = it.positionInParent().y.roundToInt() }
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll),
+        ) {
+            // One list, so that an answer stays as it is, its slider too, once another question follows it.
+            val answers = before + listOfNotNull(last?.answer)
+            answers.forEachIndexed { i, answer ->
+                val isLast = last != null && i == answers.lastIndex
+                key(answer.askedAt) {
+                    Exchange(
+                        modifier = if (isLast) lastOne else Modifier,
+                        kept = answer,
+                        progress = if (isLast) last.progress else AnswerProgress.Whole,
+                        isFirst = i == 0,
+                        isLast = isLast,
+                        sentHere = sentHere,
+                        lent = lent,
+                    )
+                }
+            }
+            when (shows) {
+                InsightsShows.NothingAsked -> Greeting(hasSplit, onSuggestion, lastOne)
+                is InsightsShows.Failed -> Failure(shows.failure, isFirst = before.isEmpty(), lastOne)
+                InsightsShows.Opening, is InsightsShows.Answer -> Unit
+            }
+        }
+    }
+}
+
+// The page fades out into its color, [page], under the header once it's scrolled, and over the question's
+// box while there's more under it.
+private fun Modifier.fadedEnds(scroll: ScrollState, page: Color): Modifier = drawWithCache {
+    // Shorter where the keyboard and larger text leave the page next to no room.
+    val height = minOf(FadeHeight.toPx(), size.height / 2)
+    val area = Size(size.width, height)
+    val foot = size.height - height
+    val clear = page.copy(alpha = 0f)
+    val atTop = Brush.verticalGradient(listOf(page, clear), startY = 0f, endY = height)
+    val atFoot = Brush.verticalGradient(listOf(clear, page), startY = foot, endY = size.height)
+    onDrawWithContent {
+        drawContent()
+        if (scroll.canScrollBackward) drawRect(atTop, size = area)
+        if (scroll.canScrollForward) drawRect(atFoot, topLeft = Offset(0f, foot), size = area)
+    }
+}
+
+// Nothing asked yet: Nivy's mark, what the page is for, and questions to start from, each a tap that puts
+// it in the box, not one that sends it.
+@Composable
+private fun Greeting(hasSplit: Boolean, onSuggestion: (String) -> Unit, modifier: Modifier = Modifier) {
+    val suggestions = listOf(
+        stringResource(R.string.insights_ask_where),
+        stringResource(R.string.insights_ask_changed),
+        stringResource(if (hasSplit) R.string.insights_ask_set_aside else R.string.insights_ask_saved),
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AnswerMark(size = 56.dp)
+        Spacer(Modifier.height(24.dp))
+        Text(
+            text = stringResource(R.string.insights_greeting),
+            style = MaterialTheme.typography.titleLarge.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            ),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.insights_greeting_text),
+            style = MaterialTheme.typography.bodyLarge.copy(color = Gray, textAlign = TextAlign.Center),
+        )
+        Spacer(Modifier.height(24.dp))
+        // As wide as the widest of them.
+        Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            suggestions.forEach { question -> Suggestion(question) { onSuggestion(question) } }
+        }
+    }
+}
+
+@Composable
+private fun Suggestion(question: String, onClick: () -> Unit) {
+    Text(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(PillShape)
+            .border(SoftOutline, PillShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        text = question,
+        style = MaterialTheme.typography.bodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        ),
+    )
+}
+
+/**
+ * A question and as much of its answer as there is, by its [progress], as it was [kept], but for its
+ * amounts while the app hides them: the question in its bubble, the answer's words on the page, its first
+ * sentence, the answer itself, in bold, then its panels, those a screen lends drawn by [lent], and under
+ * them Nivy's mark with the model that gave it, or what it's doing. Sent from this page ([sentHere]),
+ * each part comes in as it's there. The [first one][isFirst] is under the header, any other where the
+ * page fades out over it once it's scrolled to. Only under the [last one][isLast] it says that a
+ * question is asked on its own, without those before it.
+ */
+@Composable
+private fun Exchange(
+    kept: SavedAnswer,
+    progress: AnswerProgress,
+    isFirst: Boolean,
+    isLast: Boolean,
+    sentHere: Boolean,
+    lent: LentPanels,
+    modifier: Modifier = Modifier,
+) {
+    val answer = kept.typedAmountsHidden()
+    // As it's first here: what was on the page already stays still.
+    val moves = remember { sentHere }
+    Column(modifier.padding(top = topGap(isFirst), bottom = FadeHeight)) {
+        ComingIn(moves) { Question(answer) }
+        Spacer(Modifier.height(24.dp))
+        answer.lines.forEachIndexed { i, line ->
+            ComingIn(moves) {
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                // TalkBack reads the answer itself as it comes; the rest is there to go through.
+                Sentence(line.asShown(answer.currency), isAnswer = i == 0, readAsItComes = i == 0 && isLast && moves)
+            }
+        }
+        AnswerPanels(answer.panels, answer.currency, lent, around = { panel -> ComingIn(moves) { panel() } })
+        if (answer.lines.isNotEmpty()) Spacer(Modifier.height(24.dp))
+        ComingIn(moves) { Status(answer.model, progress, isLast, readAsItChanges = isLast && moves) }
+    }
+}
+
+// Over what's asked: under the header as every page has it, and clear of the fade once it's scrolled to.
+private fun topGap(isFirst: Boolean): Dp = if (isFirst) 16.dp else FadeHeight
+
+// Rises a little into its place as it fades in, once, as a page does, if it [moves].
+@Composable
+private fun ComingIn(moves: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    // Not from 0: TalkBack takes that for hidden, and wouldn't read what it reads as it comes.
+    val come = remember { Animatable(if (moves) 0.01f else 1f) }
+    LaunchedEffect(Unit) { come.animateTo(1f, appearTween()) }
+    Column(
+        modifier = Modifier.thenIf(moves) {
+            // Read as it's drawn, so that coming in doesn't recompose it.
+            graphicsLayer {
+                alpha = come.value
+                translationY = (1f - come.value) * 12.dp.toPx()
+            }
+        },
+        content = content,
+    )
+}
+
+// When it was asked, then the question at the page's end, in a tint of the accent, as what the person did,
+// and under it, in grey, the period it was asked of, with how its totals go once they're put together. An
+// overview, asked for without a question, says so in its place.
+@Composable
+private fun ColumnScope.Question(asked: SavedAnswer) {
+    val grouping = InsightsGrouping.entries.find { it.key == asked.grouping }
+    GreyLine(askedWords(Instant.ofEpochMilli(asked.askedAt)), Modifier.align(Alignment.CenterHorizontally))
+    Spacer(Modifier.height(12.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 56.dp, end = 16.dp),
+        horizontalAlignment = Alignment.End,
+    ) {
+        AsWideAsItsLines(
+            modifier = Modifier
+                .background(
+                    color = Nivy.headerTintOver(MaterialTheme.colorScheme.background, ColorStrength.SOFT),
+                    shape = MaterialTheme.shapes.extraLarge,
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                // As one with its words, or TalkBack finds a heading that reads nothing.
+                .semantics(mergeDescendants = true) { heading() },
+            text = asked.question ?: stringResource(R.string.insights_overview),
+            style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        )
+        Spacer(Modifier.height(8.dp))
+        GreyLine(
+            modifier = Modifier.padding(end = 8.dp),
+            text = grouping?.let { stringResource(R.string.insights_period_and_total, asked.period, unitWord(it)) }
+                ?: asked.period,
+        )
+    }
+}
+
+@Composable
+private fun GreyLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier,
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(color = Gray, textAlign = TextAlign.End),
+    )
+}
+
+// A text on several lines takes all the width it's given: this one is as wide as its longest line, so that
+// the bubble around it fits it.
+@Composable
+private fun AsWideAsItsLines(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    Layout(content = { Text(text = text, style = style) }, modifier = modifier) { texts, constraints ->
+        val lines = measurer.measure(text, style, constraints = Constraints(maxWidth = constraints.maxWidth))
+        val longest = (0 until lines.lineCount).maxOf { lines.getLineRight(it) - lines.getLineLeft(it) }
+        val width = (ceil(longest).toInt() + 1).coerceAtMost(constraints.maxWidth)
+        val placed = texts.single().measure(Constraints(maxWidth = width))
+        layout(placed.width, placed.height) { placed.place(0, 0) }
+    }
+}
+
+// A sentence of the answer on the page: the one that [answers][isAnswer] in bold, what it rests on after it.
+@Composable
+private fun Sentence(text: String, isAnswer: Boolean, readAsItComes: Boolean) {
+    val typography = MaterialTheme.typography
+    Text(
+        modifier = Modifier
+            .padding(horizontal = 24.dp)
+            .thenIf(readAsItComes) { semantics { liveRegion = LiveRegionMode.Polite } },
+        text = text,
+        style = (if (isAnswer) typography.titleMedium else typography.bodyLarge)
+            .copy(color = MaterialTheme.colorScheme.onSurface),
+    )
+}
+
+// Nivy's mark with, beside it, the model that's asked, by its short name, and what it's doing until it's
+// done, or that it broke off, the mark then in grey; under the last answer, that each question is asked on
+// its own. TalkBack reads it as it changes, for one sent from this page ([readAsItChanges]).
+@Composable
+private fun Status(model: String, progress: AnswerProgress, isLast: Boolean, readAsItChanges: Boolean) {
+    val name = InsightsSettings.shortName(model)
+    val writtenBy = stringResource(R.string.insights_on_openrouter, name)
+    val (text, under) = when (progress) {
+        AnswerProgress.Waiting ->
+            stringResource(R.string.insights_waiting, name) to stringResource(R.string.insights_waiting_text)
+        AnswerProgress.Writing -> stringResource(R.string.insights_writing, name) to null
+        AnswerProgress.Stopped -> stringResource(R.string.insights_stopped) to writtenBy
+        AnswerProgress.Whole ->
+            writtenBy to if (isLast) stringResource(R.string.insights_on_its_own) else null
+    }
+    FromNivy(
+        working = progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing,
+        color = if (progress == AnswerProgress.Stopped) Gray else Nivy,
+        modifier = Modifier.thenIf(readAsItChanges) {
+            semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+        },
+    ) {
+        Text(
+            text = text,
+            style = if (progress == AnswerProgress.Waiting || progress == AnswerProgress.Stopped) {
+                MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface)
+            } else {
+                MaterialTheme.typography.labelMedium.copy(color = Gray)
+            },
+        )
+        if (under != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(text = under, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
+        }
+    }
+}
+
+// Why there's no answer, and what to do about it: the question is back in its box.
+@Composable
+private fun Failure(failure: InsightsFailure, isFirst: Boolean, modifier: Modifier = Modifier) {
+    val (title, text) = failure.words()
+    Box(modifier.padding(top = topGap(isFirst), bottom = FadeHeight)) {
+        FromNivy(
+            working = false,
+            color = Gray,
+            modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            alignment = Alignment.Top,
+        ) {
+            Text(
+                text = stringResource(title),
+                style = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+            )
+            stringResource(text).lines().forEach { line ->
+                Spacer(Modifier.height(4.dp))
+                Text(text = line, style = MaterialTheme.typography.bodyMedium.copy(color = Gray))
+            }
+        }
+    }
+}
+
+// What Nivy says of a question itself: its mark at the page text's edge, and [words] beside it.
+@Composable
+private fun FromNivy(
+    working: Boolean,
+    color: Color,
+    modifier: Modifier = Modifier,
+    alignment: Alignment.Vertical = Alignment.CenterVertically,
+    words: @Composable ColumnScope.() -> Unit,
+) {
+    Row(modifier.padding(horizontal = 24.dp), verticalAlignment = alignment) {
+        AnswerMark(size = 24.dp, working = working, color = color)
+        Spacer(Modifier.width(16.dp))
+        Column(content = words)
+    }
+}

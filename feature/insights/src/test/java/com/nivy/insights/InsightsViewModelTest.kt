@@ -116,6 +116,58 @@ class InsightsViewModelTest {
     }
 
     @Test
+    fun `until the answer kept from before is read, the page doesn't say that nothing was asked`() {
+        // given
+        val reading = CompletableDeferred<SavedAnswer?>()
+        every { settings.lastAnswer } returns flow { emit(reading.await()) }
+
+        // then
+        test { shows shouldBe InsightsShows.Opening }
+        test(then = { reading.complete(null) }) { shows shouldBe InsightsShows.NothingAsked }
+    }
+
+    @Test
+    fun `the answers before stay over the next question, the one kept from before first`() {
+        kept.value = InsightsSample.Answer
+        test(
+            InsightsEvent.ChangeQuestion("Where did it go?"),
+            InsightsEvent.GetInsights("Last 12 months"),
+            InsightsEvent.GetInsights("Last 12 months"),
+        ) {
+            val first = Asked.copy(lines = listOf("Spending was highest in November, at 2,042.66\u00A0EUR", RentWas))
+            before shouldBe listOf(InsightsSample.Answer, first)
+            shows shouldBe InsightsShows.Answer(first.copy(question = null))
+            // each question goes on its own, and the last answer alone is kept
+            listOf("Where did it go?", null).forEach { question ->
+                verify(exactly = 1) { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), question, any()) }
+            }
+            saved.captured shouldBe first.copy(question = null)
+        }
+    }
+
+    @Test
+    fun `an answer that never came, or broke off, gives way to the next question`() {
+        kept.value = InsightsSample.Answer
+        listOf(
+            OpenRouterAnswer("", OpenRouterEnd.TimedOut),
+            OpenRouterAnswer(answerWith().toString().dropLast(2), OpenRouterEnd.TimedOut),
+        ).forEach { ended ->
+            every {
+                openRouter.ask(any(), any(), any(), any(), any())
+            } returns flowOf(ended) andThen flowOf(done(Answer))
+            test(
+                InsightsEvent.ChangeQuestion("Where did it go?"),
+                InsightsEvent.GetInsights("Last 12 months"),
+                InsightsEvent.GetInsights("Last 12 months"),
+                on = viewModelWith(lentBy()),
+            ) {
+                before shouldBe listOf(InsightsSample.Answer)
+                (shows as InsightsShows.Answer).progress shouldBe AnswerProgress.Whole
+            }
+        }
+    }
+
+    @Test
     fun `after an Undo what's sent is put together again, and the answer shown stays`() {
         kept.value = InsightsSample.Answer
         val undone = InsightsSample.Payload.copy(currency = "USD")
@@ -165,7 +217,7 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `until something of the answer comes, the page waits, the question sent in its panel and out of its box`() {
+    fun `until something of the answer comes, the page waits, the question sent in its bubble and out of its box`() {
         still()
         test(
             InsightsEvent.ChangeQuestion("Where did it go?"),
@@ -432,11 +484,8 @@ class InsightsViewModelTest {
     }
 
     @Test
-    fun `a month steps back and forth, its range sent`() = test(
-        InsightsEvent.SetPeriod(TimePeriod(month = Month.fromMonthValue(11), year = 2026)),
-        InsightsEvent.PreviousMonth,
-        InsightsEvent.PreviousMonth,
-        InsightsEvent.NextMonth,
+    fun `a month chosen is sent by its first day and its last`() = test(
+        InsightsEvent.SetPeriod(TimePeriod(month = Month.fromMonthValue(10), year = 2026)),
     ) {
         period shouldBe TimePeriod(month = Month.fromMonthValue(10), year = 2026)
         coVerify {

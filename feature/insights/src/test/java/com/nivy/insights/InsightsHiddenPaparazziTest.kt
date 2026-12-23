@@ -34,6 +34,7 @@ class InsightsHiddenPaparazziTest : PaparazziScreenshotTest(useDeviceResolution 
                             period = InsightsViewModel.DefaultPeriod,
                             payload = InsightsSample.Payload,
                             question = "",
+                            before = emptyList(),
                             shows = InsightsShows.NothingAsked,
                             model = InsightsSettings.DefaultModel,
                             choosePeriod = null,

@@ -188,8 +188,9 @@ internal fun TabsBottomBarLayout(
     }
 }
 
-// The floating block's edge, a line around its fill: the pill's and the menus' panels'.
-internal val FloatingBlockEdge = 1.dp
+// The floating block's edge, a line around its fill: the pill's, the menus' panels'
+// and the box's of Insights' question.
+val FloatingBlockEdge = 1.dp
 
 @Composable
 @ReadOnlyComposable
