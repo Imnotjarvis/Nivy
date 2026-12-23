@@ -193,8 +193,6 @@ internal fun BoxWithConstraintsScope.UI(
             history = shown.history,
             emptyStateTitle = noTransactions,
             emptyStateText = nothingSpent,
-            // The list already keeps clear of the navigation bar.
-            lastItemSpacer = 24.dp,
             shouldShowAccountSpecificColorInTransactions = state.showAccountColors,
             onPayOrGet = {},
             setUpcomingExpanded = {},

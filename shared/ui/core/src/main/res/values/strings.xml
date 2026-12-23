@@ -932,7 +932,7 @@
     <string name="sports">Sports</string>
     <string name="adjust_initial_balance">Adjust your initial balance</string>
     <string name="to_accounts">To accounts</string>
-    <string name="adjust_initial_balance_description"><![CDATA[Let\'s get started. Go to \"Accounts\" -> Tap an account -> Tap its balance -> Enter current balance. That\'s it.]]></string>
+    <string name="adjust_initial_balance_description">Let\'s get started. In Accounts, tap an account, then its balance, and enter what\'s in it now. That\'s it.</string>
     <string name="create_first_planned_payment">Create your first planned payment</string>
     <string name="create_first_planned_payment_description">Track your recurring transactions, like subscriptions, rent, and paychecks. Stay on top of your finances by being aware of how much you owe or expect to receive.</string>
     <string name="did_you_know">Did you know?</string>

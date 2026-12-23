@@ -18,10 +18,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.PillShape
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1
+import com.nivy.design.system.typography.numberTitleLarge
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.format
 
 /**
  * Two amounts side by side, with a line between them: a month's income and expenses, or what an
@@ -120,15 +123,11 @@ private fun LabeledAmount(
 
         Spacer(Modifier.height(4.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AmountCurrencyB1(
-                textColor = amountColor,
-                amount = amount,
-                currency = currency
-            )
-        }
+        Text(
+            text = figureAndCode(amount.format(currency), currency),
+            style = MaterialTheme.typography.numberTitleLarge.copy(color = amountColor),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

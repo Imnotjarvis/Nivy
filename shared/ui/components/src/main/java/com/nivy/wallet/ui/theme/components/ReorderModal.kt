@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
+import android.content.Context
 import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG
 import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_IDLE
@@ -103,24 +105,48 @@ fun <T : Reorderable> BoxScope.ReorderModal(
                 .fillMaxWidth()
                 .weight(1f),
             factory = {
-                RecyclerView(it).apply {
+                SheetRows(it).apply {
                     val itemTouchHelper = itemTouchHelper(colorMedium, haptics)
                     adapter = Adapter(initialItems, itemTouchHelper, itemContent) { items -> reordered = items }
                     layoutManager = LinearLayoutManager(it)
                     itemTouchHelper.attachToRecyclerView(this)
-                    addOnItemTouchListener(KeepsItsTouches)
                 }
             },
         )
     }
 }
 
-// A finger down on the list is the list's until it's up. The sheet, which is dragged from anywhere, would
-// take one that goes up where the list has ended, and come down with it on its way back.
-private object KeepsItsTouches : RecyclerView.SimpleOnItemTouchListener() {
-    override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) rv.parent.requestDisallowInterceptTouchEvent(true)
-        return false
+// The rows. Pulled down from their top, they bring the sheet with them, as every sheet's do.
+private class SheetRows(context: Context) : RecyclerView(context) {
+    // From where the finger is on the screen to where it is on the list, when it went down.
+    private var toList = 0f
+    private var flung = false
+
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            // A finger down on the list is the list's until it's up. The sheet, which is dragged from
+            // anywhere, would take one that goes up where the list has ended, and come down with it on
+            // its way back.
+            parent.requestDisallowInterceptTouchEvent(true)
+            toList = e.y - e.rawY
+        }
+        // Where it would be had the list stayed where it was: the list goes down under the finger with
+        // the sheet, and would take each step for half of it, trembling when it rests.
+        val down = e.rawY + toList - e.y
+        e.offsetLocation(0f, down)
+        return super.dispatchTouchEvent(e).also { e.offsetLocation(0f, -down) }
+    }
+
+    override fun dispatchNestedPreFling(velocityX: Float, velocityY: Float): Boolean {
+        flung = true
+        return super.dispatchNestedPreFling(velocityX, velocityY)
+    }
+
+    // The sheet is let go by a fling, and a finger that rests before it lifts flings nothing.
+    override fun stopNestedScroll(type: Int) {
+        if (type == ViewCompat.TYPE_TOUCH && !flung) super.dispatchNestedPreFling(0f, 0f)
+        flung = false
+        super.stopNestedScroll(type)
     }
 }
 

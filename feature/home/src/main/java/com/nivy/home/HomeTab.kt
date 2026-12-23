@@ -34,6 +34,7 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import com.nivy.wallet.ui.theme.modal.DeleteModal
@@ -225,6 +226,7 @@ private fun HomeLazyColumn(
                 overdue = state.overdue,
                 setOverdueExpanded = setOverdueExpanded,
                 history = state.history,
+                lastItemSpacer = BarRoom,
                 onPayOrGet = onPayOrGet,
                 emptyStateTitle = emptyStateTitle,
                 emptyStateText = emptyStateText,
