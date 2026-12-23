@@ -68,6 +68,29 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     }
 
     @Test
+    fun `a transfer saved while its rate is still being read receives the converted amount`() {
+        // given
+        val read = CompletableDeferred<Unit>()
+        coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } coAnswers {
+            read.await()
+            firstArg<PositiveValue>().to(Usd, 2.0)
+        }
+        viewModel.start(newTransaction(TransactionType.TRANSFER, bank))
+        viewModel.onEvent(EditTransactionViewEvent.OnToAccountChanged(dollars))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(100.0))
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+        read.complete(Unit)
+
+        // then
+        val transfer = saved().shouldBeInstanceOf<Transfer>()
+        transfer.fromValue shouldBe PositiveValue(PositiveDouble.unsafe(100.0), Eur)
+        transfer.toValue shouldBe PositiveValue(PositiveDouble.unsafe(200.0), Usd)
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
     fun `a transfer opened on its destination receives the converted amount`() {
         // What an investment page's "Add transfer" opens: the destination is set, the source isn't.
         viewModel.start(

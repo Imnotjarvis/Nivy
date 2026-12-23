@@ -516,12 +516,16 @@ class EditTransactionViewModel @Inject constructor(
     private var closingSave: Job? = null
     private val saveMutex = Mutex()
 
+    // Held while what a transfer receives is worked out, for a save to wait for it.
+    private val rateMutex = Mutex()
+
     private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
         val saved = transactionSaving.trySaving {
+            val received = rateMutex.withLock { rateCard.state.convertedAmount }
             loadedTransaction = loadedTransaction().copy(
                 accountId = accounts.account?.id?.value ?: error("no accountId"),
                 toAccountId = accounts.toAccount?.id?.value,
-                toAmount = rateCard.state.convertedAmount ?: amount,
+                toAmount = received ?: amount,
                 title = title?.trim(),
                 description = description?.trim(),
                 amount = amount,
@@ -585,14 +589,16 @@ class EditTransactionViewModel @Inject constructor(
         exchangeRate: Double? = null,
         resetRate: Boolean = false
     ) {
-        val shown = withContext(dispatchers.default) {
-            rateCard.update(
-                from = accounts.account,
-                to = accounts.toAccount,
-                amount = { amount },
-                exchangeRate = exchangeRate,
-                resetRate = resetRate,
-            )
+        val shown = rateMutex.withLock {
+            withContext(dispatchers.default) {
+                rateCard.update(
+                    from = accounts.account,
+                    to = accounts.toAccount,
+                    amount = { amount },
+                    exchangeRate = exchangeRate,
+                    resetRate = resetRate,
+                )
+            }
         }
         if (shown) {
             saveIfEditMode()

@@ -104,6 +104,11 @@ abstract class EditTransactionViewModelFixture {
     protected val shownBalancesUseCase = mockk<ShownBalancesUseCase> {
         coEvery { shownBalances(any()) } returns emptyMap()
     }
+    protected val exchangeUseCase = mockk<ExchangeUseCase> {
+        // 1 EUR = 2 USD
+        coEvery { convert(any<PositiveValue>(), Usd) } answers { firstArg<PositiveValue>().to(Usd, 2.0) }
+        coEvery { convert(any<PositiveValue>(), Eur) } answers { firstArg<PositiveValue>().to(Eur, 0.5) }
+    }
     protected val accountCreator = mockk<AccountCreator>(relaxed = true)
     protected val appPreferences = mockk<AppPreferences>(relaxed = true) {
         coEvery { lastSelectedAccountId() } returns null
@@ -139,13 +144,7 @@ abstract class EditTransactionViewModelFixture {
         val features = mockk<Features>(relaxed = true)
         viewModel = EditTransactionViewModel(
             transactionLoanDisplay = TransactionLoanDisplay(loanDao = mockk(relaxed = true)),
-            transferExchangeRate = TransferExchangeRate(
-                exchangeUseCase = mockk<ExchangeUseCase> {
-                    // 1 EUR = 2 USD
-                    coEvery { convert(any<PositiveValue>(), Usd) } answers { firstArg<PositiveValue>().to(Usd, 2.0) }
-                    coEvery { convert(any<PositiveValue>(), Eur) } answers { firstArg<PositiveValue>().to(Eur, 0.5) }
-                },
-            ),
+            transferExchangeRate = TransferExchangeRate(exchangeUseCase),
             transactionSaving = TransactionSaving(
                 toaster = toaster,
                 transactionRepo = transactionRepo,
@@ -202,7 +201,7 @@ abstract class EditTransactionViewModelFixture {
         accountId = account.id.value,
     )
 
-    private fun PositiveValue.to(currency: AssetCode, rate: Double) = Some(
+    protected fun PositiveValue.to(currency: AssetCode, rate: Double) = Some(
         PositiveValue(PositiveDouble.unsafe(amount.value * if (asset == currency) 1.0 else rate), currency)
     )
 
