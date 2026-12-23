@@ -8,6 +8,10 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.navigation.BalanceScreen
+import com.nivy.navigation.MainScreen
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.SimulatorScreen
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
@@ -37,6 +41,7 @@ class BalanceViewModelTest {
     }
 
     private val periodState = PeriodState(FixedTime)
+    private val nav = Navigation().apply { navigateTo(BalanceScreen) }
 
     private val monthDetailUseCase = mockk<MonthDetailUseCase> {
         coEvery { detail(any(), any(), any()) } returns MonthDetail.Empty
@@ -54,6 +59,7 @@ class BalanceViewModelTest {
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
         monthDetailUseCase = monthDetailUseCase,
+        nav = nav,
     )
 
     @Before
@@ -195,7 +201,50 @@ class BalanceViewModelTest {
         states.first().contentPeriod shouldBe November
     }
 
+    @Test
+    fun `back from a page opened from the screen, the day picked is still marked`() {
+        viewModel.runTest(events = listOf(BalanceEvent.OnPick(FifthOfNovember))) {
+            picked shouldBe FifthOfNovember
+            // The screen goes as the day's transactions open over it.
+            nav.navigateTo(Covering)
+        }
+
+        // when
+        nav.back()
+
+        // then
+        viewModel.runTest { picked shouldBe FifthOfNovember }
+    }
+
+    @Test
+    fun `left, the screen marks no day the next time`() {
+        // given the screen left by going back to Home
+        nav.resetBackStack()
+        nav.navigateTo(MainScreen)
+        nav.navigateTo(BalanceScreen)
+        viewModel.runTest(events = listOf(BalanceEvent.OnPick(FifthOfNovember))) {
+            picked shouldBe FifthOfNovember
+            nav.back()
+        }
+
+        // then
+        viewModel.runTest { picked shouldBe null }
+    }
+
+    @Test
+    fun `another month marks none of its days`() {
+        viewModel.runTest(events = listOf(BalanceEvent.OnPick(FifthOfNovember), BalanceEvent.OnNextMonth)) {
+            contentPeriod shouldBe December
+            picked shouldBe null
+        }
+    }
+
     private companion object {
+        val FifthOfNovember: LocalDate = LocalDate.of(2026, 11, 5)
+
+        // Any page over the screen.
+        val Covering = SimulatorScreen()
+
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
 

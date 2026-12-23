@@ -45,8 +45,8 @@ import kotlin.math.atan2
  * under the button, as the menu grows from 60% of its size to all of it in 200 ms, with the dim,
  * and the button turns a quarter turn with it, clockwise, or counterclockwise right to left. The
  * menu turns solid over the first quarter of the way, then its rows fade in. Closing, it all goes
- * backwards, and closed, nothing of it is drawn or there to tap, the button as it was. Left to right
- * and right to left. Measured on frames 20 ms apart, the menu opened as they start and closed once
+ * backwards in 150 ms, and closed, nothing of it is drawn or there to tap, the button as it was. Left
+ * to right and right to left. Measured on frames 20 ms apart, the menu opened as they start and closed once
  * it has long been open: the menu by its pixels under the button lighter than the page, a color of
  * its own under the dim; whether it's solid by its fill above its first row; its rows' fade by their
  * darkest ink; what's there to tap on its nodes; how far the button has turned by the way its
@@ -83,17 +83,17 @@ class HomeMenuMotionTest(
         assertEquals("$direction: open, its rows there to tap", 1, open.rows)
         assertTurned("$direction: open", open, shown = 1f)
         (FrameMillis..OpenMillis step FrameMillis).forEach { millis ->
-            val shown = FastOutSlowInEasing.transform(millis / AnimationMillis)
+            val shown = FastOutSlowInEasing.transform(millis / OpeningMillis)
             assertShown("opening, $millis ms in", frames.after(opening, millis), shown, whole, open.ink)
         }
 
         // then: closing, it goes back the way it came, and once closed it's gone
         val closing = frames.indices.first { it > opening + OpenMillis / FrameMillis && frames[it].page != open.page }
-        (FrameMillis until OpenMillis step FrameMillis).forEach { millis ->
-            val shown = 1 - FastOutSlowInEasing.transform(millis / AnimationMillis)
+        (FrameMillis until CloseMillis step FrameMillis).forEach { millis ->
+            val shown = 1 - FastOutSlowInEasing.transform(millis / ClosingMillis)
             assertShown("closing, $millis ms in", frames.after(closing, millis), shown, whole, open.ink)
         }
-        assertClosed("closed", frames.after(closing, OpenMillis))
+        assertClosed("closed", frames.after(closing, CloseMillis))
     }
 
     // The menu [shown] of the way open, from 0 to 1: grown from 60% to [whole]'s size, out of its
@@ -180,7 +180,7 @@ class HomeMenuMotionTest(
     // button, the menu, the bounds of what's lighter than the page, halfway to the lightest of it,
     // its fill, if that's far enough from the page to be drawn; the menu's fill in the middle of its
     // top padding, above its first row; its rows' darkest ink, clear of its corners; how many of its
-    // rows are there to tap, by Settings'; the button's turn, in degrees clockwise; and whether it's
+    // rows are there to tap, by the first's; the button's turn, in degrees clockwise; and whether it's
     // all as before the tap.
     private class Frame(
         val page: Int,
@@ -281,12 +281,15 @@ class HomeMenuMotionTest(
     }
 }
 
-// 20 ms a frame; the menu's 200 ms each way, open for 300 ms between, all within the time.
+// 20 ms a frame; the menu's 200 ms open and 150 ms closed, on a frame's end, open for 300 ms between,
+// all within the time.
 private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 private const val OpenMillis = 200
-private const val AnimationMillis = 200f
+private const val CloseMillis = 160
+private const val OpeningMillis = 200f
+private const val ClosingMillis = 150f
 private const val OpenFrames = 15
 
 // A page of a color of its own, darker than the menu; the pixel its color is read at, far from the
@@ -294,7 +297,7 @@ private const val OpenFrames = 15
 // tag.
 private val Page = Color(0xFF2C5BD0)
 private const val Corner = 2
-private const val FirstRow = "Settings"
+private const val FirstRow = "Search"
 private const val ButtonTag = "home_more_menu_button"
 
 // In dp: the button's top and size, and the menu's top under it, which is where the layout has it;

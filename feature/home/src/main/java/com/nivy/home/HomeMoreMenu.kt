@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.motion.leaveTween
 import com.nivy.design.utils.PageDim
 import com.nivy.design.utils.colorLerp
 import com.nivy.design.utils.thenIf
@@ -50,10 +51,10 @@ import com.nivy.wallet.ui.theme.components.PageHeaderTop
 
 /**
  * Home's quick access, opened by the round button at the start of its header: the screens it
- * reaches, a row each, in the add menu's panel, over Home, which dims. Like a dialog, it comes and
- * goes in 200 ms: the panel grows down out of the button's corner, as the add menu grows up out of
- * the +'s, and the button turns a quarter turn, as the + turns into an x. The button stays where it
- * is, over the panel, and closes the menu from where it opened it, as the dim and Back do.
+ * reaches, a row each, in the add menu's panel, over Home, which dims. Like a dialog, it comes in
+ * 200 ms and goes in 150: the panel grows down out of the button's corner, as the add menu grows up
+ * out of the +'s, and the button turns a quarter turn, as the + turns into an x. The button stays
+ * where it is, over the panel, and closes the menu from where it opened it, as the dim and Back do.
  * The button and panel follow the header as Home scrolls.
  *
  * The button is drawn beside Home's content, not in it, to stay over the menu: [buttonModifier] is
@@ -71,7 +72,7 @@ fun BoxWithConstraintsScope.MoreMenu(
 ) {
     val progress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = appearTween(),
+        animationSpec = if (expanded) appearTween() else leaveTween(),
         label = "more_menu",
     )
     val shown by remember { derivedStateOf { progress.value > 0f } }
@@ -98,9 +99,10 @@ fun BoxWithConstraintsScope.MoreMenu(
 // The screens quick access reaches, a row each: its start the button's, 24 dp from the screen's
 // start edge, and its top 8 dp under the button. As wide as its widest row, it stops 24 dp from the
 // end edge, where a long name wraps, and 16 dp above the navigation bar, past which its rows
-// scroll. It grows out of its top start corner, by the button. Budget and Trends are the main
-// screen's tabs; the theme is in Settings, Reports on Trends. Insights comes last, and only with
-// [insights]: without a key it could send nothing.
+// scroll. It grows out of its top start corner, by the button. Search comes first: its bar on Home is
+// out of sight until the list is pulled down. Budget and Trends are the main screen's tabs; the theme
+// is in Settings, Reports on Trends. Insights comes last, and only with [insights]: without a key it
+// could send nothing.
 @Composable
 private fun BoxWithConstraintsScope.QuickAccess(
     shown: () -> Float,
@@ -126,6 +128,9 @@ private fun BoxWithConstraintsScope.QuickAccess(
             )
             .then(modifier),
     ) {
+        MenuRow(R.drawable.ic_search, stringResource(R.string.search), text) {
+            nav.navigateTo(SearchScreen)
+        }
         MenuRow(R.drawable.home_more_menu_settings, stringResource(R.string.settings), text) {
             nav.navigateTo(SettingsScreen)
         }
@@ -188,8 +193,8 @@ private fun MenuButton(
                 .semantics(mergeDescendants = true) {
                     contentDescription = name
                     role = Role.Button
-                    // Search is on Home, pulled down from the list's top: screen readers also reach
-                    // it here.
+                    // Search is on Home, pulled down from the list's top, and in the menu: screen
+                    // readers also reach it here, without opening it.
                     customActions = listOf(
                         CustomAccessibilityAction(searchLabel) {
                             nav.navigateTo(SearchScreen)

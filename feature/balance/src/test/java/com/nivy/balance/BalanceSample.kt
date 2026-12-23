@@ -19,6 +19,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
+import com.nivy.data.model.TransactionId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.IconAsset
@@ -29,6 +30,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.chart.chartPoints
 import com.nivy.wallet.domain.pure.chart.chartStep
+import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.forecast.lowestAhead
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.domain.pure.spending.runway
@@ -41,7 +43,9 @@ import kotlinx.collections.immutable.toImmutableSet
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.util.UUID
 import kotlin.random.Random
 
@@ -177,6 +181,7 @@ internal object BalanceSample {
             Holding(CreditCard, -751.0),
         )
         MonthDetail(
+            range = wholeDays(Days),
             days = Days.toImmutableList(),
             step = ChartStep.Day,
             points = Days.toImmutableList(),
@@ -309,6 +314,7 @@ internal object BalanceSample {
         }
         val elapsed = days.filter { it <= Today }
         return Detail.copy(
+            range = wholeDays(days),
             days = days.toImmutableList(),
             step = step,
             points = points.toImmutableList(),
@@ -394,6 +400,13 @@ internal object BalanceSample {
         account = account,
         recurring = recurring,
         purchase = true,
+        id = TransactionId(UUID.nameUUIDFromBytes("$title $day".toByteArray())),
+    )
+
+    // From the first of the [days]' start to the last one's end, in UTC.
+    private fun wholeDays(days: List<LocalDate>) = ClosedTimeRange(
+        from = days.first().atStartOfDay().toInstant(ZoneOffset.UTC),
+        to = days.last().atTime(LocalTime.MAX).toInstant(ZoneOffset.UTC),
     )
 
     private fun category(name: String, color: Color, icon: String, n: Long) =

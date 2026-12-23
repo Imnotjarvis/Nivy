@@ -5,7 +5,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Immutable
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.wallet.utils.atEndOfDay
 import com.nivy.wallet.utils.endOfMonth
 import com.nivy.wallet.utils.formatLocal
 import com.nivy.wallet.utils.startOfMonth
@@ -13,6 +12,7 @@ import com.nivy.wallet.utils.withDayOfMonthSafe
 import com.nivy.ui.time.TimeFormatter
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlin.math.sign
 
 @Immutable
@@ -136,7 +136,7 @@ data class TimePeriod(
             .withDayOfMonthSafe(startDateOfMonth)
             // e.g. Correct: 14.10-13.11 (Incorrect: 14.10-14.11)
             .minusDays(1)
-            .atEndOfDay()
+            .atTime(LocalTime.MAX)
             .toUTC()
 
         from to to

@@ -3,6 +3,8 @@ package com.nivy.wallet.ui.theme.modal
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -45,19 +47,21 @@ import com.nivy.design.utils.densityScope
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.thenIf
 import com.nivy.design.utils.uncoveredNavigationBar
+import com.nivy.navigation.rememberBackPreview
 import com.nivy.navigation.rememberSwipeBack
 import com.nivy.navigation.swipeBack
 import com.nivy.wallet.ui.theme.components.CloseButton
+import com.nivy.wallet.ui.theme.components.sheetBack
 import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.design.system.colors.gradientCutBackgroundTop
 import com.nivy.design.system.colors.isLight
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.motion.leaveTween
 import java.util.UUID
 import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.ShapeTop
-import androidx.activity.compose.BackHandler
 
 @Composable
 fun BoxScope.NivyModal(
@@ -77,94 +81,104 @@ fun BoxScope.NivyModal(
     // The keyboard's height follows it as it opens and closes, and the actions above it with it.
     val keyboardShownInsetDp = keyboardHeight()
     // Like a screen: the dialog, sheet and actions together, rises a little as it fades in over
-    // what it covers, which dims; closing, it sinks as it fades out.
+    // what it covers, which dims; closing, faster, it sinks as it fades out.
     val progress = animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = appearTween(),
+        animationSpec = if (visible) appearTween() else leaveTween(),
         label = "modal",
     )
     val shown by remember { derivedStateOf { progress.value > 0f } }
     if (!visible && !shown) return
 
-    // Swiped down from its sheet, the dialog closes, as Back would close it.
+    // Swiped down, the dialog closes, as Back would close it.
     val swipe = rememberSwipeBack(
         canGoBack = { visible },
         goBack = {
             hideKeyboard(rootView)
             dismiss()
-            true
+            // One that only waits takes it and stays.
+            closable
         },
     )
 
-    PageDim(
-        shown = { progress.value },
-        open = visible,
-        modifier = Modifier
-            .testTag("modal_outside_blur")
-            .zIndex(1000f)
-    ) {
-        hideKeyboard(rootView)
-        dismiss()
-    }
+    // Registered as the dialog opens: Back closes the one opened last first.
+    val preview = rememberBackPreview(enabled = visible, onBack = dismiss)
 
+    val colors = MaterialTheme.colorScheme
+    // In dark, the sheet and the page it covers are the same black: a line parts them.
+    val edge = colors.surfaceVariant.takeUnless { colors.isLight() }
+    var sheetHeight by remember { mutableIntStateOf(0) }
     Box(
-        modifier = modifier
+        modifier
             .fillMaxSize()
-            // Closing, it takes no touches: a second tap on Add would add twice.
-            .thenIf(!visible) { blockTouches() }
-            .swipeBack(swipe, dragAnywhere = false)
-            .graphicsLayer {
-                translationY = (1f - progress.value) * AppearRiseFraction * size.height
-                alpha = progress.value
-            }
             .zIndex(1000f)
+            // Swiped down from anywhere on the screen, it's the dialog that comes down, not its page.
+            .draggable(swipe.draggable, Orientation.Vertical, onDragStopped = { swipe.release() })
     ) {
-        var actionsRowHeight by remember { mutableIntStateOf(0) }
-        val colors = MaterialTheme.colorScheme
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(top = 24.dp)
-                // In dark, the sheet and the page it covers are the same black: a line parts them.
-                .thenIf(!colors.isLight()) { clip(ShapeTop).topOutline(colors.surfaceVariant) }
-                .background(colors.surface, ShapeTop)
-                .consumeClicks(rememberInteractionSource())
-                .thenIf(scrollState != null) {
-                    verticalScroll(scrollState!!)
-                }
-                .zIndex(1000f)
+        PageDim(
+            shown = { progress.value },
+            open = visible,
+            modifier = Modifier.testTag("modal_outside_blur"),
         ) {
-            // Registered as the dialog opens: back closes the one opened last first.
-            BackHandler(enabled = visible, onBack = dismiss)
-
-            content()
-
-            // Bottom padding
-            if (includeActionsRowPadding) {
-                Spacer(Modifier.height(densityScope { actionsRowHeight.toDp() }))
-            }
-
-            if (shiftIfKeyboardShown) {
-                Spacer(Modifier.height(keyboardShownInsetDp))
-            }
+            hideKeyboard(rootView)
+            dismiss()
         }
 
-        ModalActionsRow(
-            keyboardShownInsetDp = keyboardShownInsetDp,
-            navBarPadding = uncoveredNavigationBar(),
-            onHeightChanged = {
-                actionsRowHeight = it
-            },
-            onClose = {
-                hideKeyboard(rootView)
-                dismiss()
-            }.takeIf { closable },
-            secondaryActions = secondaryActions,
-            primaryAction = primaryAction
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                // Closing, it takes no touches: a second tap on Add would add twice.
+                .thenIf(!visible) { blockTouches() }
+                .swipeBack(swipe, dragAnywhere = false)
+                .graphicsLayer {
+                    translationY = (1f - progress.value) * AppearRiseFraction * size.height
+                    alpha = progress.value
+                }
+                .sheetBack(preview, sheetHeight = { sheetHeight }, fill = colors.surface, edge = edge)
+        ) {
+            var actionsRowHeight by remember { mutableIntStateOf(0) }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 24.dp)
+                    .onSizeChanged { sheetHeight = it.height }
+                    .thenIf(edge != null) { clip(ShapeTop).topOutline(edge!!) }
+                    .background(colors.surface, ShapeTop)
+                    .consumeClicks(rememberInteractionSource())
+                    .thenIf(scrollState != null) {
+                        verticalScroll(scrollState!!)
+                    }
+                    .zIndex(1000f)
+            ) {
+                content()
+
+                // Bottom padding
+                if (includeActionsRowPadding) {
+                    Spacer(Modifier.height(densityScope { actionsRowHeight.toDp() }))
+                }
+
+                if (shiftIfKeyboardShown) {
+                    Spacer(Modifier.height(keyboardShownInsetDp))
+                }
+            }
+
+            ModalActionsRow(
+                keyboardShownInsetDp = keyboardShownInsetDp,
+                navBarPadding = uncoveredNavigationBar(),
+                onHeightChanged = {
+                    actionsRowHeight = it
+                },
+                onClose = {
+                    hideKeyboard(rootView)
+                    dismiss()
+                }.takeIf { closable },
+                secondaryActions = secondaryActions,
+                primaryAction = primaryAction
+            )
+        }
     }
 }
 

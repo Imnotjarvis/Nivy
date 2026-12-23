@@ -11,6 +11,9 @@ import com.nivy.data.repository.ConsumerPricesRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.simulator.SimulationSummaries
 import com.nivy.domain.usecase.simulator.SimulationSummary
+import com.nivy.navigation.MainScreen
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.SimulatorScreen
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.testing.runComposeTest
@@ -35,6 +38,8 @@ class TrendsViewModelTest {
     private var pricesDownloaded = false
     private val consumerPrices = mockk<ConsumerPricesRepository> { coEvery { syncIfDue() } returns false }
 
+    private val nav = Navigation().apply { navigateTo(MainScreen) }
+
     private val viewModel = TrendsViewModel(
         trendsUseCase = mockk<TrendsUseCase> {
             coEvery { trends(any(), any(), any()) } answers {
@@ -49,6 +54,7 @@ class TrendsViewModelTest {
         appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
         consumerPricesRepository = consumerPrices,
         simulationSummaries = mockk<SimulationSummaries> { coEvery { summaries() } returns listOf(FirstCar) },
+        nav = nav,
     )
 
     @Test
@@ -86,6 +92,30 @@ class TrendsViewModelTest {
         viewModel.runTest(events = listOf(TrendsEvent.SelectMonth(4))) {
             selectedIndex shouldBe 4
         }
+    }
+
+    @Test
+    fun `back from a page opened from the tab, the month picked is still marked`() {
+        viewModel.runTest(events = listOf(TrendsEvent.SelectMonth(4))) {
+            selectedIndex shouldBe 4
+            // The tab goes as the page opens over it.
+            nav.navigateTo(SimulatorScreen())
+        }
+
+        // when
+        nav.back()
+
+        // then
+        viewModel.runTest { selectedIndex shouldBe 4 }
+    }
+
+    @Test
+    fun `after another tab, the current month is marked again`() {
+        // when: the tab goes, with the main screen still there
+        viewModel.runTest(events = listOf(TrendsEvent.SelectMonth(4))) { selectedIndex shouldBe 4 }
+
+        // then
+        viewModel.runTest { selectedIndex shouldBe 11 }
     }
 
     @Test

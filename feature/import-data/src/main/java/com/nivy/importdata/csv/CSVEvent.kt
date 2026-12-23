@@ -33,8 +33,8 @@ sealed interface CSVEvent {
 
     data object Continue : CSVEvent
 
-    /** Back from a result: the page is left, and starts over the next time it's opened. */
-    data object LeaveResult : CSVEvent
+    /** The page was left: after a result, it starts over the next time it's opened. */
+    data object Left : CSVEvent
 
     data class FinishImport(
         val launchedFromOnboarding: Boolean,

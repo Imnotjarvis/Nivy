@@ -82,6 +82,11 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
   tracked or without spending are in `Spending.kt` (`shared:domain`). The Balance page's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
+- **The transactions behind a figure:** a tap on an amount of Trends or Balance lists what it counts,
+  and they come to it: the amount says it as a `Figure` (its kind, its dates, its categories), which
+  counts by `Spending.kt`'s rules, and `FigureTransactionsUseCase` finds them. A new amount to tap is
+  a `Figure` too, never a filter of its own; `MonthDetailLinksTest` and `TrendsUseCaseTest` hold
+  each page's amounts against the transactions they open.
 - **A budget over a period:** it allows its amount for each of the period's months, counted from
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
@@ -363,6 +368,20 @@ One that looks smaller than those around it gives way to another drawing, as
   foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
   a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
   scrolling to show it, never as a second sheet over it.
+- **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
+  (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
+  (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened
+  from, in dark with the sheets' edge all round, and a sheet comes in 24 dp from each side and 24 dp
+  down. Swiped down, a page shows the one behind it too; with a dialog open, only the dialog comes
+  down. Let go, it closes from there; carried back, it settles into its place. A page over another of
+  its kind draws back with nothing behind it, and a menu, a tab or a page's own step
+  (`PageStepBackHandler`) only goes once Back is let go.
+- **A page behind isn't there yet:** its own `BackHandler`s are off, and what waits for a page to be
+  shown, as opening the keyboard does, waits for its lifecycle to start (`LocalLifecycleOwner`). The
+  status bar's icons are those of the page under it (`LocalPageHasStatusBar`). A page that finds it
+  has nothing to show goes with `Navigation.backFrom`, which waits too. Take Back only while there's
+  something to close or go back to (`BackHandler(enabled = …)`): with nothing that takes it, Android
+  shows its own way out of the app.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
@@ -387,6 +406,16 @@ One that looks smaller than those around it gives way to another drawing, as
   ("Credit limit", "Minimum"). Only an account's balance can be below zero, with a +/- button beside
   the ×; anywhere else, a sum that comes to less than zero shows it in red, and Enter doesn't take
   it. Where whole numbers alone are allowed, there's no separator.
+- **Amounts that open:** an amount underlined, as a link is, opens the transactions it counts: on
+  its own under a chart (`AmountLink`), or in a row, all of which takes the tap (`InfoRow` with
+  `onOpen`, 48 dp tall at least). On Trends they're the income and the expenses, and the categories
+  of Where it goes and Biggest changes; on Balance, Spent each day, Out of the ordinary, Fixed and
+  flexible, and the categories. One of these with nothing behind it has no line, in a row as tall as
+  the others; nor have tiles, budgets, what's coming up or left out, a share, a forecast, or a total
+  whose rows right under it open its parts. The page that opens (`FigureScreen`) is titled as the
+  row was, its dates in grey under the title; "Spent" or "Received" over what they come to, the
+  biggest of them, how many they are, those still planned, and the rest by day. Back, the page is
+  where it was left, with the month or the day still picked.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
@@ -479,6 +508,12 @@ One that looks smaller than those around it gives way to another drawing, as
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
+- **Search:** it finds a transaction by its title, its note, its amount, and the name of its
+  category, its account, either account of a transfer or one of its tags, with or without the #. An
+  amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds
+  24.00 to 24.99, "24.5" finds 24.50 to 24.59, and "24.50" that one alone. Search opens from the
+  first row of Home's menu, and from the bar that pulling Home's list down shows. Before anything is
+  typed, it lists nothing.
 - **Exchange rates:** a rate is what 1 of the base currency buys, which a grey line under the page's
   title says once ("What 1 EUR buys"). The search, by code or by name, stays over the list. "Set by
   you" and "Automatic" are a panel each, the title its first piece, left out with no rate in it. A

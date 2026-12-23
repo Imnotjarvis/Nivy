@@ -18,7 +18,7 @@ import com.nivy.design.system.shapes.ShapeTop
  */
 internal fun Modifier.topOutline(color: Color) = drawWithContent {
     drawContent()
-    clipRect(bottom = AppCornerRadius.value.toPx()) {
+    clipRect(bottom = maxOf(AppCornerRadius.value.toPx(), SheetOutline.toPx())) {
         drawOutline(
             outline = ShapeTop.createOutline(size, layoutDirection, this),
             color = color,
@@ -27,4 +27,4 @@ internal fun Modifier.topOutline(color: Color) = drawWithContent {
     }
 }
 
-private val SheetOutline = 2.dp
+internal val SheetOutline = 2.dp

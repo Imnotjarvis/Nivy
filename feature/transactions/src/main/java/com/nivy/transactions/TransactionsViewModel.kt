@@ -333,12 +333,10 @@ class TransactionsViewModel @Inject constructor(
     }
 
     /**
-     * The page's account or category is gone: deleted on a page opened from this one, which went
+     * The [page]'s account or category is gone: deleted on a page opened from this one, which went
      * back here. There's nothing to show, so this page goes back too.
      */
-    private fun backFromGonePage() {
-        nav.back()
-    }
+    private suspend fun backFromGonePage(page: TransactionsScreen) = nav.backFrom(page)
 
     private fun reset() {
         account.value = null
@@ -543,7 +541,7 @@ class TransactionsViewModel @Inject constructor(
             when {
                 screen.accountId != null -> {
                     val pageAccount = accountRepository.findById(AccountId(screen.accountId!!))
-                        ?: return@launch backFromGonePage()
+                        ?: return@launch backFromGonePage(screen)
                     initForAccount(pageAccount, screen.budgetPage?.budget)
                 }
 
@@ -558,7 +556,7 @@ class TransactionsViewModel @Inject constructor(
 
                 screen.categoryId != null || screen.unspecifiedCategory -> {
                     val pageCategory = screen.categoryId?.let {
-                        categoryRepository.findById(CategoryId(it)) ?: return@launch backFromGonePage()
+                        categoryRepository.findById(CategoryId(it)) ?: return@launch backFromGonePage(screen)
                     }
                     categoryPeriodLoader.initForCategory(
                         categoryLoadState,

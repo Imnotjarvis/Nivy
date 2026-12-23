@@ -10,7 +10,6 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
-import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.ui.ComposeViewModel
 import com.nivy.data.model.Category
 import com.nivy.data.repository.AccountRepository
@@ -24,6 +23,7 @@ import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SearchScreen
+import com.nivy.search.usecase.SearchTransactionsUseCase
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.data.DueSection
@@ -44,6 +44,7 @@ import javax.inject.Inject
 @Stable
 @HiltViewModel
 class SearchViewModel @Inject constructor(
+    private val searchTransactionsUseCase: SearchTransactionsUseCase,
     private val transactionsWithDateDividersUseCase: TransactionsWithDateDividersUseCase,
     private val transactionsIncomeExpenseUseCase: TransactionsIncomeExpenseUseCase,
     private val dueTransactionsUseCase: DueTransactionsUseCase,
@@ -153,24 +154,20 @@ class SearchViewModel @Inject constructor(
     }
 
     private fun search(query: String) {
-        val normalizedQuery = query.lowercase().trim()
-
         // Each keystroke searches again: stop the previous search, so that its results, which
         // may arrive later, can't replace the newer ones.
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
             val base = currencyRepository.getBaseCurrency().code
             val allAccounts = accountRepository.findAll()
+            val allCategories = categoryRepository.findAll()
             // Nothing is listed until something is typed.
-            val queryResult = if (normalizedQuery.isEmpty()) {
+            val queryResult = if (query.isBlank()) {
                 Found()
             } else {
                 val transactions = everything ?: transactionRepository.findAll().also { everything = it }
                 withContext(dispatchers.io) {
-                    val matches = transactions.filter { transaction ->
-                        transaction.title.matchesQuery(normalizedQuery) ||
-                            transaction.description.matchesQuery(normalizedQuery)
-                    }
+                    val matches = searchTransactionsUseCase.matching(query, transactions, allCategories, allAccounts)
                     found(matches, base, allAccounts)
                 }
             }
@@ -180,7 +177,7 @@ class SearchViewModel @Inject constructor(
             searchQuery.value = query
             baseCurrency.value = base
             accounts.value = allAccounts.toImmutableList()
-            categories.value = categoryRepository.findAll().toImmutableList()
+            categories.value = allCategories.toImmutableList()
         }
     }
 
@@ -203,10 +200,6 @@ class SearchViewModel @Inject constructor(
             income = paidTotals.income.toDouble(),
             expenses = paidTotals.expense.toDouble(),
         )
-    }
-
-    private fun NotBlankTrimmedString?.matchesQuery(query: String): Boolean {
-        return this?.value?.lowercase()?.contains(query) == true
     }
 }
 

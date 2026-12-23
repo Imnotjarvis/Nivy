@@ -21,6 +21,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.appearTween
@@ -50,9 +51,6 @@ class SwipeBack(
     /** How far down it is, with the finger, up to the point. */
     var offsetPx by mutableFloatStateOf(0f)
         private set
-
-    /** How far it is from going back, from 0 to 1 at the point. */
-    val progress: Float get() = offsetPx / distancePx
 
     /** Drags on what doesn't scroll. */
     val draggable = DraggableState { drag(it) }
@@ -132,9 +130,13 @@ fun Modifier.swipeBack(swipe: SwipeBack, dragAnywhere: Boolean): Modifier =
         }
         .graphicsLayer {
             translationY = swipe.offsetPx
-            val radius = minOf(swipe.offsetPx, AppCornerRadius.value.toPx())
+            val radius = swipe.cornerPx(density = this)
             shape = RoundedCornerShape(topStart = radius, topEnd = radius)
             clip = radius > 0f
         }
+
+/** Its top corners' radius, as far as it's down. */
+internal fun SwipeBack.cornerPx(density: Density): Float =
+    minOf(offsetPx, with(density) { AppCornerRadius.value.toPx() })
 
 private val SwipeBackDistance = 80.dp
