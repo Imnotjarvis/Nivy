@@ -17,6 +17,7 @@ import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.usecase.account.AccountBalanceUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.ImportScreen
 import com.nivy.navigation.MainScreen
@@ -62,6 +63,7 @@ class OnboardingViewModel @Inject constructor(
     private val accountCreator: AccountCreator,
     private val accountRepository: AccountRepository,
     private val syncExchangeRatesUseCase: SyncExchangeRatesUseCase,
+    private val baseCurrencyAmountsUseCase: BaseCurrencyAmountsUseCase,
     private val transactionReminderScheduler: TransactionReminderScheduler,
     private val starterData: StarterData,
     private val deleteAllDataUseCase: DeleteAllDataUseCase,
@@ -185,7 +187,8 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private suspend fun setBaseCurrency(chosen: NivyCurrency) {
-        appPreferences.setBaseCurrency(chosen.code)
+        // What a restored wallet holds in its own currency, as its budgets, is converted.
+        baseCurrencyAmountsUseCase.changeBaseCurrency(to = AssetCode.unsafe(chosen.code))
         currency = chosen
         if (restoredFromImport) {
             finish()

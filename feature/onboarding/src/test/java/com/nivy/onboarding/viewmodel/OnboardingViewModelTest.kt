@@ -8,6 +8,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
 import com.nivy.data.repository.AccountRepository
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -52,6 +53,8 @@ class OnboardingViewModelTest {
         coEvery { sync(any()) } returns Unit.right()
     }
 
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxed = true)
+
     private val viewModel = OnboardingViewModel(
         nav = nav,
         appPreferences = appPreferences,
@@ -61,6 +64,7 @@ class OnboardingViewModelTest {
         accountCreator = mockk(relaxed = true),
         accountRepository = accountRepository,
         syncExchangeRatesUseCase = syncExchangeRates,
+        baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         transactionReminderScheduler = mockk(relaxed = true),
         starterData = starterData,
         deleteAllDataUseCase = deleteAllData,
@@ -218,6 +222,20 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun `another currency for a restored wallet converts what the wallet holds in its own`() {
+        // given: a backup in euros, with its budgets, salary and loans
+        coEvery { appPreferences.settings() } returns
+            AppSettings(theme = Theme.LIGHT, baseCurrency = "EUR", bufferAmount = 0.0)
+        viewModel.importFinished(success = true)
+
+        // when
+        viewModel.onEvent(OnboardingEvent.SetBaseCurrency(Usd))
+
+        // then: as Settings does
+        coVerify(exactly = 1) { baseCurrencyAmounts.changeBaseCurrency(to = AssetCode.unsafe("USD")) }
+    }
+
+    @Test
     fun `the accounts lead to the categories`() {
         // when
         toTheCategories()
@@ -287,5 +305,6 @@ class OnboardingViewModelTest {
 
     private companion object {
         val Eur = NivyCurrency(code = "EUR", name = "Euro", isCrypto = false)
+        val Usd = NivyCurrency(code = "USD", name = "US Dollar", isCrypto = false)
     }
 }
