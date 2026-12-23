@@ -23,6 +23,7 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.PageHeader
@@ -94,8 +95,7 @@ internal fun BoxWithConstraintsScope.InsightsPage(
         Spacer(Modifier.height(16.dp))
         QuestionField(question = state.question) { onEvent(InsightsEvent.ChangeQuestion(it)) }
         UnderQuestion(state.shows, lent)
-        // The main action's room.
-        Spacer(Modifier.height(96.dp))
+        Spacer(Modifier.height(BarRoom))
     }
 
     MainActionBar(bottomInset = bottomInset) {

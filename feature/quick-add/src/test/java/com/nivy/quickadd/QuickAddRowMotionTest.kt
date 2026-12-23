@@ -188,7 +188,7 @@ private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
 // The column, in px, the icons are measured on: in their circles, left of the symbols in them.
-private const val Column = (28 * PxPerDp).toInt()
+private const val Column = (36 * PxPerDp).toInt()
 
 // The fewest rows, in px, a run of one tint takes to be an icon: most of its circle's height there.
 private const val IconRun = 40

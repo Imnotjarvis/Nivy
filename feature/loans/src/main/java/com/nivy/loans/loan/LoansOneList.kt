@@ -22,6 +22,7 @@ import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.component.transaction.FoldingSectionHeader
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.EmptyState
 
 /**

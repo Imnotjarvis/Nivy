@@ -36,6 +36,7 @@ import com.nivy.exchangerates.modal.RateSheetData
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.wallet.ui.SearchInput
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -174,7 +175,3 @@ internal fun RatesState.sheetOf(currency: String) = RateSheetData(
     name = names[currency],
     saved = rates?.find { it.rate.to == currency },
 )
-
-// Under a list's end, room for the bar at the foot of the page or of a sheet, so its last row
-// scrolls clear of it.
-internal val BarRoom = 96.dp

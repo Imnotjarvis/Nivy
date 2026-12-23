@@ -25,7 +25,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.shown
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.design.utils.clickableNoIndication
 import com.nivy.design.utils.rememberInteractionSource
@@ -222,8 +221,8 @@ private fun SectionDividerIncomeExpenseRow(
             if (income > 0) {
                 SectionTotal(
                     amount = amountAndCode(income, baseCurrency),
-                    // Readable on light pages; the text color in minimal colors.
-                    amountColor = incomeGreen(background).shown(),
+                    // Readable on light pages.
+                    amountColor = incomeGreen(background),
                     label = stringResource(R.string.income_lowercase),
                     tag = "upcoming_income"
                 )

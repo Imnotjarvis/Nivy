@@ -41,6 +41,7 @@ import com.nivy.ui.R
 import com.nivy.ui.rememberPageScrollState
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
@@ -122,7 +123,7 @@ internal fun BoxWithConstraintsScope.UI(
             onOpen = nav::navigateTo,
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(PageEnd))
     }
 
     ChoosePeriodModal(

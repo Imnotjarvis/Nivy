@@ -51,6 +51,7 @@ import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.keptAmount
@@ -100,13 +101,12 @@ internal fun SetUpBucketsPanel(onSetUp: () -> Unit, onAddBudget: (() -> Unit)? =
             style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
         )
         Spacer(Modifier.height(16.dp))
-        NivyOutlinedButton(
+        NivyButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("buckets_set_up"),
             text = stringResource(R.string.buckets_set_up),
-            iconStart = R.drawable.ic_plus,
-            solidBackground = true,
+            wrapContentMode = false,
             onClick = onSetUp,
         )
         if (onAddBudget != null) {
@@ -117,17 +117,13 @@ internal fun SetUpBucketsPanel(onSetUp: () -> Unit, onAddBudget: (() -> Unit)? =
                 style = MaterialTheme.typography.bodyMedium.copy(color = Gray),
             )
             Spacer(Modifier.height(12.dp))
-            // Outlined in the color the button above is filled with, so the two read as a pair: as big
-            // as its fill, which the panel's color rims by the width of a border.
             NivyOutlinedButton(
                 modifier = Modifier
-                    .padding(ButtonRim)
                     .fillMaxWidth()
                     .testTag("buckets_add_budget"),
                 text = stringResource(R.string.buckets_add_a_budget),
-                iconStart = R.drawable.ic_plus,
+                iconStart = null,
                 borderColor = MaterialTheme.colorScheme.surface,
-                padding = 12.dp - ButtonRim,
                 onClick = onAddBudget,
             )
         }
@@ -434,6 +430,3 @@ private const val EdgeRoom = 0.12f
 private val StepDot = 10.dp
 private val StepDotGap = 10.dp
 private val WrappedDotTop = 6.dp
-
-// A filled button's border, in the panel's color: the outlined button beside it keeps this far in.
-private val ButtonRim = 2.dp

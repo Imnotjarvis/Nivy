@@ -97,7 +97,7 @@ internal fun MonthBalanceChart(
         val drawn = mutableListOf<List<Offset>>()
         if (actual > 0) {
             drawn += (0 until actual).map { Offset(x(it), y(balances[it])) }
-            lineOverArea(drawn.last(), line, top, bottom)
+            lineOverArea(drawn.last(), line, bottom)
         }
         if (likely != null) drawn += likelyAhead(likely, actual - 1, ::x, ::y, line, ring)
         if (actual < balances.size) {

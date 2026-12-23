@@ -106,7 +106,7 @@ internal fun NetWorthChart(
             chartLine(adjusted.indices.map { Offset(x(it), y(adjusted[it])) }, adjustedLine, AdjustedWidth)
         }
         if (values.size > 1) {
-            lineOverArea(values.indices.map { Offset(x(it), y(values[it])) }, line, top, bottom)
+            lineOverArea(values.indices.map { Offset(x(it), y(values[it])) }, line, bottom)
         }
         if (outlook != null && outlook.isNotEmpty()) {
             val last = values.lastIndex

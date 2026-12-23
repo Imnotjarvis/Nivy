@@ -5,10 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -54,7 +57,9 @@ fun NivyOutlinedButton(
             }
             .clickable(
                 onClick = onClick,
-            ),
+            )
+            // As tall as its text makes it, for the × to fill.
+            .thenIf(onClear != null) { height(IntrinsicSize.Min) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -86,15 +91,14 @@ fun NivyOutlinedButton(
         )
 
         if (onClear != null) {
-            ClearIcon(onClear = onClear, label = clearLabel, tint = iconTint)
+            ClearIcon(onClear = onClear, label = clearLabel, modifier = Modifier.fillMaxHeight(), tint = iconTint)
         }
     }
 }
 
 /**
- * A ×, a tap of its own in a button whose other taps are the button's: wide, and no taller than its
- * icon, so the button keeps the height its text gives it. A height in [modifier] makes its tap taller,
- * where there's the room, and leaves the icon as it is.
+ * A ×, a tap of its own in a button whose other taps are the button's: wide, and as tall as [modifier]
+ * makes it, its icon as big as ever.
  */
 @Composable
 internal fun ClearIcon(

@@ -21,13 +21,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.rootScreen
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.modal.ChooseStartDateOfMonthModal
 import com.nivy.wallet.ui.theme.modal.CurrencyModal
@@ -128,7 +128,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
         item { YourDataSection(state, onEvent, onDeleteAllData = { deleteAllDataModalVisible = true }) }
 
         item {
-            Spacer(modifier = Modifier.height(120.dp)) // last item spacer
+            Spacer(Modifier.height(PageEnd))
         }
     }
 
