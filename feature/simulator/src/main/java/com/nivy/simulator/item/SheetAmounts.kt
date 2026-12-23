@@ -19,6 +19,14 @@ internal class SheetAmounts(
     val monthlyFrom: Set<Field>
         get() = if (draft.payment == null) PaidBackFrom + Field.PaymentCost else setOf(Field.Payment, Field.PaymentCost)
 
+    /**
+     * The draft with its payment typed instead of the rate, starting from the one the rate makes. Nobody
+     * typed that one, so it's hidden, unless all it's worked out from shows, as it did then.
+     */
+    fun typingPayment(): ItemDraft = draft.typingPayment().let { typed ->
+        if (PaidBackFrom.any(::hides)) typed else typed.copy(workedPayment = null)
+    }
+
     /** What [field] holds, without its code. */
     fun number(field: Field): String = written(draft.valueOf(field), hidden = hides(field))
 

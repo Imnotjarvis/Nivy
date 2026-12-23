@@ -21,7 +21,7 @@ enum class ItemType { Once, Repeating, Financing }
  * switching between kinds keeps what was typed. [month] is when a one-off falls, when a repeating
  * amount starts, and when a financing's purchase is made. [payment] is the monthly payment typed
  * instead of the rate, which is then worked out from it; null while the rate is typed. It starts from
- * [workedPayment], the one the rate made.
+ * [workedPayment], the one the rate made; null once that needn't be hidden.
  */
 @Immutable
 data class ItemDraft(

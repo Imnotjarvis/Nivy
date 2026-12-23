@@ -92,7 +92,7 @@ class SheetAmountsTest {
     fun `the payment worked out stays hidden when it's asked to be typed, and another shows`() {
         // given the saved loan, and one with another rate or price, whose payment nobody typed either
         listOf(loan, loan.copy(rate = 0.05), loan.copy(price = 16_500.0)).forEach { draft ->
-            val asked = draft.typingPayment()
+            val asked = amounts(draft).typingPayment()
 
             // then
             with(amounts(asked)) {
@@ -108,6 +108,23 @@ class SheetAmountsTest {
                 worked(2_800.0, InterestFrom) shouldBe "**** EUR"
             }
             with(amounts(asked.typingRate())) { workedNumber(218.47, monthlyFrom) shouldBe "****" }
+        }
+    }
+
+    @Test
+    fun `the payment worked out from typed amounts alone still shows when it's asked to be typed`() {
+        // given
+        val typed = loan.copy(price = 16_500.0, downPayment = 5_000.0, finalPayment = 0.0, paymentCost = 0.0)
+
+        // then
+        with(amounts(amounts(typed).typingPayment())) {
+            workedNumber(230.0, monthlyFrom) shouldBe "230.00"
+            worked(2_800.0, InterestFrom) shouldBe "2,800.00 EUR"
+        }
+        // while the saved price is hidden, it would tell it
+        with(amounts(amounts(typed.copy(price = loan.price)).typingPayment())) {
+            of(Field.Payment) shouldBe "**** EUR"
+            workedNumber(230.0, monthlyFrom) shouldBe "****"
         }
     }
 

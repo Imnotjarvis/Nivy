@@ -238,7 +238,7 @@ private fun FinancingFields(
                 .heightIn(min = 48.dp)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button) {
-                    change(if (payment == null) draft.typingPayment() else draft.typingRate())
+                    change(if (payment == null) amounts.typingPayment() else draft.typingRate())
                 }
                 .padding(horizontal = 8.dp)
                 .testTag("simulator_rate_or_payment"),
