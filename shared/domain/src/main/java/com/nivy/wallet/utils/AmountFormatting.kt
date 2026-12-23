@@ -5,7 +5,6 @@ import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.math.abs
-import kotlin.math.log10
 import kotlin.math.round
 import kotlin.math.truncate
 
@@ -138,11 +137,6 @@ fun shouldShortAmount(amount: Double): Boolean {
 
 fun formatInt(number: Long): String {
     return DecimalFormat("#,###,###,###").format(number)
-}
-
-private fun Long.length() = when (this) {
-    0L -> 1
-    else -> log10(abs(toDouble())).toInt() + 1
 }
 
 fun formatInputAmount(

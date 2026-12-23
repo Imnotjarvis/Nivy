@@ -1,7 +1,5 @@
 package com.nivy
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.nivy.balance.BalanceScreen
@@ -50,8 +48,6 @@ import com.nivy.settings.SettingsScreen
 import com.nivy.transaction.EditTransactionScreen
 import com.nivy.transactions.TransactionsScreen
 
-@ExperimentalFoundationApi
-@ExperimentalAnimationApi
 @Composable
 fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
     when (screen) {

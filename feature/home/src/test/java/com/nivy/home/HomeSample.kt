@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import com.nivy.base.model.Theme
 import com.nivy.navigation.NivyMaterial3Preview
@@ -15,7 +13,6 @@ import kotlinx.collections.immutable.persistentListOf
 import java.math.BigDecimal
 
 /** Home with the month's [stats], nothing by default. */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
 @Composable
 fun HomeUiTest(isDark: Boolean, stats: IncomeExpensePair = IncomeExpensePair.zero()) {
     NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT) {

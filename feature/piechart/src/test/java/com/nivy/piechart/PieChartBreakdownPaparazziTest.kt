@@ -1,6 +1,5 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -22,7 +21,6 @@ class PieChartBreakdownPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Test
     fun `snapshot the expenses split by category or by account`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {

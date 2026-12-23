@@ -1,6 +1,5 @@
 package com.nivy.insights
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -49,10 +48,9 @@ internal fun BoxWithConstraintsScope.InsightsUi(
     state: InsightsState,
     lent: LentPanels,
     onEvent: (InsightsEvent) -> Unit,
-    scrollState: ScrollState = rememberScrollState(),
     bottomInset: Dp = navigationBarInset().toDensityDp(),
 ) {
-    InsightsPage(state, lent, onEvent, scrollState, bottomInset)
+    InsightsPage(state, lent, onEvent, bottomInset)
     InsightsSheets(state, onEvent)
 }
 
@@ -67,7 +65,6 @@ internal fun BoxWithConstraintsScope.InsightsPage(
     state: InsightsState,
     lent: LentPanels,
     onEvent: (InsightsEvent) -> Unit,
-    scrollState: ScrollState,
     bottomInset: Dp,
 ) {
     val nav = navigation()
@@ -77,7 +74,7 @@ internal fun BoxWithConstraintsScope.InsightsPage(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(scrollState)
+            .verticalScroll(rememberScrollState())
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {

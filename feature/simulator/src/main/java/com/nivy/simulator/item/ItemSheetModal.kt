@@ -97,7 +97,6 @@ internal fun BoxWithConstraintsScope.ItemSheetModal(
     val ready = draft?.name() != null && draft.kind() != null
 
     NivyModal(
-        id = sheetId,
         visible = sheet != null,
         dismiss = { onEvent(SimulatorEvent.Dismiss) },
         primaryAction = {

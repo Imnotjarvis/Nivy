@@ -43,7 +43,6 @@ class LegacySettingsMigrationTest {
         settings[AppPreferences.ThemeName] shouldBe "DARK"
         settings[AppPreferences.BaseCurrency] shouldBe "EUR"
         settings[AppPreferences.BufferAmount] shouldBe 2500.0
-        settings[AppPreferences.UserName] shouldBe "Ada"
         migration.shouldMigrate(settings) shouldBe false
     }
 

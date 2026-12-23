@@ -1,12 +1,12 @@
 # The database
 
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
-(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 144. Versions up to 132 come
-from Ivy Wallet; Nivy's own start at 133.
+(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 144. Versions up to 130 come
+from Ivy Wallet; Nivy's own start at 131.
 
-The oldest database the migrations upgrade is version 106: Ivy Wallet's schemas before it don't
-match what its migration from 105 assumed, so there was never a working path from them, and
-`migrateAll` in `NivyRoomDatabaseMigrationTest` starts there.
+The oldest database the migrations upgrade is version 130, the one Nivy's first release had: Nivy
+is installed as an app of its own, so it never opens a database of Ivy Wallet's. `migrateAll` in
+`NivyRoomDatabaseMigrationTest` starts there.
 
 ## Changing the schema
 

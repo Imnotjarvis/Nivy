@@ -52,7 +52,7 @@ import java.util.UUID
 
 private const val SWIPE_UP_EXPANDED_THRESHOLD = 200
 
-@Suppress("LongMethod", "LongParameterList", "ParameterNaming")
+@Suppress("LongParameterList", "ParameterNaming")
 @Composable
 fun BoxWithConstraintsScope.EditBottomSheet(
     initialTransactionId: UUID?,

@@ -15,7 +15,6 @@ data class LoanDetailsScreenState(
     val progress: LoanProgress,
     val accounts: ImmutableList<Account>,
     val selectedLoanAccount: Account?,
-    val createLoanTransaction: Boolean,
     val loanModalData: LoanModalData?,
     val loanRecordModalData: LoanRecordModalData?,
     val waitModalVisible: Boolean,

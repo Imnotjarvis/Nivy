@@ -1,6 +1,5 @@
 package com.nivy.planned.edit
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +44,6 @@ import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
 import kotlinx.collections.immutable.persistentListOf
 import java.time.LocalDateTime
 
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.EditPlannedScreen(screen: EditPlannedScreen) {
     val viewModel: EditPlannedViewModel = screenScopedViewModel()
@@ -66,7 +64,6 @@ fun BoxWithConstraintsScope.EditPlannedScreen(screen: EditPlannedScreen) {
  * Flow Amount + Category: Recurring Rule -> Title
  */
 @Suppress("LongMethod")
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     screen: EditPlannedScreen,

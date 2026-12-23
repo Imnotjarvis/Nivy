@@ -35,7 +35,6 @@ import com.nivy.wallet.ui.theme.components.ItemIconS
 import com.nivy.wallet.ui.theme.components.SectionTitle
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 
@@ -50,7 +49,6 @@ fun BoxWithConstraintsScope.ChooseIconModal(
     dismiss: () -> Unit,
 
     modifier: Modifier = Modifier,
-    id: UUID = UUID.randomUUID(),
     onIconChosen: (String?) -> Unit
 ) {
     var selectedIcon by remember(dialogOpening(visible)) {
@@ -59,7 +57,6 @@ fun BoxWithConstraintsScope.ChooseIconModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         scrollState = null,

@@ -8,7 +8,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -64,7 +63,6 @@ class AndroidDateTimePicker @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun DatePicker(
         viewState: DatePickerViewState,
@@ -119,7 +117,6 @@ class AndroidDateTimePicker @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun TimePicker(
         viewState: TimePickerViewState,

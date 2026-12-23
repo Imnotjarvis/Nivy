@@ -1,6 +1,5 @@
 package com.nivy.transaction
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import app.cash.paparazzi.DeviceConfig
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
@@ -22,7 +21,6 @@ import java.util.UUID
  * them filled, so each is one run of something other than the page along the row through their
  * middle.
  */
-@OptIn(ExperimentalFoundationApi::class)
 class EditorChipsSpacingTest {
     private val frames = mutableListOf<BufferedImage>()
 

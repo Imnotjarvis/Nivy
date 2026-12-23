@@ -91,6 +91,6 @@ sealed interface EditTransactionViewEvent {
         data class OnTagDeSelect(val selectedTag: Tag) : TagEvent
         data class OnTagDelete(val selectedTag: Tag) : TagEvent
         data class OnTagSearch(val query: String) : TagEvent
-        data class OnTagEdit(val oldTag: Tag, val newTag: Tag) : TagEvent
+        data class OnTagEdit(val tag: Tag) : TagEvent
     }
 }

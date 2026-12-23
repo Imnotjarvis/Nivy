@@ -37,7 +37,7 @@ fun CircleButton(
     contentDescription: String? = null,
     backgroundColor: Color = MaterialTheme.colorScheme.surface,
     borderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    tint: Color? = MaterialTheme.colorScheme.onSurface,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
     clickAreaPadding: Dp = 6.dp,
     onClick: () -> Unit,
 ) {
@@ -51,7 +51,7 @@ fun CircleButton(
         icon = icon,
         size = IconSize.Large,
         contentDescription = contentDescription,
-        tint = tint ?: Color.Unspecified,
+        tint = tint,
     )
 }
 
@@ -61,7 +61,6 @@ fun CircleButtonFilled(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     backgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    tint: Color? = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
     NivyIcon(
@@ -73,7 +72,7 @@ fun CircleButtonFilled(
         icon = icon,
         size = IconSize.Large,
         contentDescription = contentDescription,
-        tint = tint?.let { readableTint(backgroundColor, it) } ?: Color.Unspecified,
+        tint = readableTint(backgroundColor, MaterialTheme.colorScheme.onSurface),
     )
 }
 

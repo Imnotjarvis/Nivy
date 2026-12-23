@@ -1,7 +1,6 @@
 package com.nivy.reports
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -50,7 +49,6 @@ import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.design.system.colors.pureBlur
 import androidx.compose.material3.MaterialTheme
 
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.ReportScreen() {
     val viewModel: ReportViewModel = viewModel()
@@ -64,7 +62,6 @@ fun BoxWithConstraintsScope.ReportScreen() {
 
 // The report screen's list, filter sheet and dialogs share its state. Under the title, the list
 // says what the report covers, then shows the report, or the way to one when there's none to show.
-@ExperimentalFoundationApi
 @Composable
 internal fun BoxWithConstraintsScope.UI(
     state: ReportScreenState = ReportScreenState(),

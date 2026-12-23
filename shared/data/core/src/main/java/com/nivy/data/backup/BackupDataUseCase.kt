@@ -67,7 +67,6 @@ private object ImportProgress {
     const val EVERYTHING_SAVED = 0.9
 }
 
-// TODO: Legacy code, needs improvements
 class BackupDataUseCase @Inject constructor(
     private val accountDao: AccountDao,
     private val budgetDao: BudgetDao,
@@ -146,7 +145,7 @@ class BackupDataUseCase @Inject constructor(
                             theme = it.theme,
                             currency = it.baseCurrency,
                             bufferAmount = it.bufferAmount,
-                            name = it.name,
+                            name = "",
                         )
                     }
                 )
@@ -369,7 +368,6 @@ class BackupDataUseCase @Inject constructor(
                     theme = it.theme,
                     baseCurrency = it.currency,
                     bufferAmount = it.bufferAmount,
-                    name = it.name,
                 )
             )
         }

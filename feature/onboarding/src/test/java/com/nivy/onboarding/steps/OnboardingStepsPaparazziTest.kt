@@ -1,6 +1,5 @@
 package com.nivy.onboarding.steps
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -19,7 +18,6 @@ import org.junit.runner.RunWith
  * Onboarding's currency and categories steps: the currency's main action, and the suggestions
  * with their Add new; in light and dark, in both color modes.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class OnboardingStepsPaparazziTest(
     @TestParameter

@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -31,7 +29,6 @@ import java.math.BigDecimal
  * and one for what's left a day. Which lines there are, what they say, and where a total's code goes
  * when its tile is narrow. Read from the texts as laid out.
  */
-@OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class HomeMonthFiguresTest {
     private lateinit var root: RootForTest

@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
 import com.nivy.design.system.colors.tinted
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -53,14 +52,12 @@ import com.nivy.wallet.ui.edit.core.EditorChip
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 
 /**
  * The categories to choose from, one to a row: the ones [mostUsed] first, then all from A to Z.
  * Typing above them keeps the ones a word of which starts so, and Enter takes the first.
  */
 @Suppress("ParameterNaming")
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.ChooseCategoryModal(
     visible: Boolean,
@@ -71,7 +68,6 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
 
     onCategoryChanged: (Category?) -> Unit,
     modifier: Modifier = Modifier,
-    id: UUID = UUID.randomUUID(),
     dismiss: () -> Unit
 ) {
     var selectedCategory by remember(initialCategory) {
@@ -97,7 +93,6 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -207,7 +202,6 @@ private fun SectionLabel(text: String) {
  * it; the others are outlined. The one Enter takes is shaded and ticked. Every row keeps the
  * tick's room, as the settings' choices do, so the icons and names line up; rows are 8 dp apart.
  */
-@ExperimentalFoundationApi
 @Composable
 private fun CategoryRow(
     category: Category,

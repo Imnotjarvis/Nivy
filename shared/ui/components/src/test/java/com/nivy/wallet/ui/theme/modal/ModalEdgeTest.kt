@@ -55,7 +55,7 @@ class ModalEdgeTest {
     private fun colorsDownTheMiddle(theme: Theme): List<Run> {
         paparazzi.snapshot {
             NivyPreview(theme = theme) {
-                NivyModal(id = null, visible = true, dismiss = {}, primaryAction = {}) {
+                NivyModal(visible = true, dismiss = {}, primaryAction = {}) {
                     Spacer(Modifier.height(200.dp))
                 }
             }

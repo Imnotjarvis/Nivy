@@ -94,7 +94,7 @@ class MonthDetailLeftOutTest {
         coEvery { setAsideShare() } returns null
         coEvery { salaryFromIncome() } returns false
         coEvery { settings() } returns
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
     }
 
     private val exchangeUseCase = mockk<ExchangeUseCase> {

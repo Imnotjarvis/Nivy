@@ -56,7 +56,7 @@ private fun power(amount: Double): Double = 10.0.pow(floor(log10(abs(amount).coe
  * each along the [line], peaks.
  */
 internal class RidgeLayout(
-    val width: Float,
+    width: Float,
     val height: Float,
     val nameRoom: Float,
     val stepX: Float,

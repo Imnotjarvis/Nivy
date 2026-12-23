@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.component.tags
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,7 +18,6 @@ import java.time.Instant
 import java.util.UUID
 
 /** What a tap on a tag of the tags' sheet does, with Family on the transaction and Holiday not. */
-@OptIn(ExperimentalFoundationApi::class)
 class ShowTagModalTapTest : PageTapTest() {
     private val added = mutableListOf<Tag>()
     private val removed = mutableListOf<Tag>()
@@ -97,7 +95,7 @@ class ShowTagModalTapTest : PageTapTest() {
                     .toImmutableList(),
                 selectedTagList = persistentListOf(Family.id),
                 onTagAdd = { named += it },
-                onTagEdit = { _, renamedTag -> renamed += renamedTag },
+                onTagEdit = { renamed += it },
                 onTagDelete = { deleted += it },
                 onTagSelected = { added += it },
                 onTagDeSelected = { removed += it },

@@ -9,5 +9,4 @@ data class AppSettings(
     val baseCurrency: String,
     // what's set aside of each month's salary, kept locked: Budgets takes it out before what's free to spend
     val bufferAmount: Double,
-    val name: String,
 )

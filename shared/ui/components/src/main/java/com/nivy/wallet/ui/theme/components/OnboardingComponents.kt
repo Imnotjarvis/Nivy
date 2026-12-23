@@ -1,7 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -12,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
@@ -27,7 +24,6 @@ fun OnboardingButton(
     textColor: Color,
     backgroundColor: Color,
     modifier: Modifier = Modifier,
-    @DrawableRes iconStart: Int? = null,
     hasNext: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit
@@ -45,17 +41,6 @@ fun OnboardingButton(
             .clickable(onClick = onClick, enabled = enabled),
         contentAlignment = Alignment.Center
     ) {
-        if (iconStart != null) {
-            Image(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(vertical = 8.dp)
-                    .padding(start = 24.dp),
-                painter = painterResource(id = iconStart),
-                contentDescription = null
-            )
-        }
-
         Text(
             modifier = Modifier.padding(vertical = 16.dp),
             text = text,

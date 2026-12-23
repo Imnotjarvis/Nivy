@@ -21,7 +21,6 @@ import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 import androidx.compose.runtime.LaunchedEffect
 
 @Suppress("ParameterNaming")
@@ -34,12 +33,9 @@ fun BoxWithConstraintsScope.AddKeywordModal(
 ) {
     // Each time it opens, nothing's typed.
     var modalKeyword by remember(dialogOpening(visible)) { mutableStateOf(selectEndTextFieldValue("")) }
-    // One id for the dialog's life: a new one on each keystroke registered its back handler again.
-    val id = remember { UUID.randomUUID() }
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

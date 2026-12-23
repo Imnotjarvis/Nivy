@@ -1,7 +1,6 @@
 package com.nivy.transaction
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -51,7 +50,6 @@ import java.util.UUID
  * the statistics, a planned payment's, a transfer between currencies; with its category and tag
  * dialogs, its menus open, and on a narrow phone.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class EditTransactionPaparazziTest(
     @TestParameter
@@ -183,7 +181,7 @@ class EditTransactionPaparazziTest(
             selectedTagList = persistentListOf(SampleHoliday.id),
             onDismiss = {},
             onTagAdd = {},
-            onTagEdit = { _, _ -> },
+            onTagEdit = {},
             onTagDelete = {},
             onTagSelected = {},
             onTagDeSelected = {},
@@ -210,7 +208,6 @@ class EditTransactionPaparazziTest(
         }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BoxWithConstraintsScope.Editor(
     state: EditTransactionViewState,

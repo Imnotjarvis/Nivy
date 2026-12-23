@@ -110,7 +110,7 @@ class MonthSplitUseCaseTest {
         coEvery { setAsideShare() } answers { share }
         coEvery { salaryFromIncome() } answers { fromIncome }
         coEvery { settings() } answers {
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = setAside)
         }
     }
 

@@ -3,9 +3,14 @@ package com.nivy.data.preferences
 import androidx.datastore.preferences.core.edit
 import com.nivy.base.model.Theme
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ThemeSettingTest {
     private val dataStore = InMemoryPreferencesDataStore()
     private val preferences = AppPreferences(dataStore)
@@ -22,6 +27,22 @@ class ThemeSettingTest {
             // then
             preferences.settings()?.theme shouldBe theme
         }
+    }
+
+    @Test
+    fun `each change of the theme is told once, and none before one is set`() = runTest {
+        // given
+        val told = mutableListOf<Theme>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { preferences.theme.toList(told) }
+
+        // when
+        preferences.setBaseCurrency("EUR")
+        preferences.setTheme(Theme.LIGHT)
+        preferences.setBaseCurrency("USD")
+        preferences.setTheme(Theme.DARK)
+
+        // then
+        told shouldBe listOf(Theme.LIGHT, Theme.DARK)
     }
 
     @Test

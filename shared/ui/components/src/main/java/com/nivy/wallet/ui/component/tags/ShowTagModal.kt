@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.component.tags
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -33,10 +32,8 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.WrapContentRow
 import kotlinx.collections.immutable.ImmutableList
-import java.util.UUID
 import androidx.compose.runtime.LaunchedEffect
 
-@ExperimentalFoundationApi
 @Suppress("ParameterNaming")
 @Composable
 fun BoxWithConstraintsScope.ShowTagModal(
@@ -46,14 +43,13 @@ fun BoxWithConstraintsScope.ShowTagModal(
     onTagSelected: (Tag) -> Unit,
     onTagDeSelected: (Tag) -> Unit,
     modifier: Modifier = Modifier,
-    id: UUID = UUID.randomUUID(),
     visible: Boolean = false,
     selectOnlyMode: Boolean = false,
     // Off only where a keyboard can't show: the screenshot tests.
     focusSearch: Boolean = true,
     // Not in selectOnlyMode, which only picks from the tags there are.
     onTagAdd: (String) -> Unit = {},
-    onTagEdit: (oldTag: Tag, newTag: Tag) -> Unit = { _, _ -> },
+    onTagEdit: (Tag) -> Unit = {},
     onTagDelete: (Tag) -> Unit = {},
     onTagSearch: (String) -> Unit
 ) {
@@ -87,7 +83,6 @@ fun BoxWithConstraintsScope.ShowTagModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = close,
         primaryAction = {
@@ -156,9 +151,7 @@ fun BoxWithConstraintsScope.ShowTagModal(
             deleteTagModalVisible = true
             hideKeyboard(view)
         },
-        onTagEdit = { oldTag, newTag ->
-            onTagEdit(oldTag, newTag)
-        }
+        onTagEdit = onTagEdit,
     )
 
     DeleteModal(
@@ -176,7 +169,6 @@ fun BoxWithConstraintsScope.ShowTagModal(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Suppress("ParameterNaming")
 @Composable
 private fun ColumnScope.TagList(
@@ -219,7 +211,6 @@ private fun ColumnScope.TagList(
     }
 }
 
-@ExperimentalFoundationApi
 @Composable
 private fun ExistingTag(
     tag: Tag,

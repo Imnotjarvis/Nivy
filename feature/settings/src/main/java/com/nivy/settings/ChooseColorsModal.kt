@@ -46,7 +46,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import java.util.UUID
 
 /**
  * The Colors setting's choices, each with its colors: Nivy's palette, the wallpaper's where
@@ -60,7 +59,7 @@ internal fun BoxWithConstraintsScope.ChooseColorsModal(
     onChoosePalette: (ColorPalette) -> Unit,
     onChooseMinimal: () -> Unit,
 ) {
-    NivyModal(id = ModalId, visible = visible, dismiss = dismiss, primaryAction = { }) {
+    NivyModal(visible = visible, dismiss = dismiss, primaryAction = { }) {
         Spacer(Modifier.height(32.dp))
         ModalTitle(text = stringResource(R.string.colors))
         Spacer(Modifier.height(12.dp))
@@ -233,4 +232,3 @@ private val Accents = listOf(
 )
 
 private val SwatchSize = 20.dp
-private val ModalId = UUID.randomUUID()

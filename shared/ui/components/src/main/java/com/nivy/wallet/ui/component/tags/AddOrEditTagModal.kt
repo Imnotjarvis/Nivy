@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.component.tags
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,7 +30,6 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.ui.R
 
-@ExperimentalFoundationApi
 @Composable
 fun BoxWithConstraintsScope.AddOrEditTagModal(
     id: TagId,
@@ -39,7 +37,7 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
     visible: Boolean = false,
     initialTag: Tag? = null,
     onTagAdd: (String) -> Unit = {},
-    onTagEdit: (oldTag: Tag, newTag: Tag) -> Unit = { _, _ -> },
+    onTagEdit: (Tag) -> Unit = {},
     onTagDelete: (Tag) -> Unit = {},
     onDismiss: () -> Unit
 ) {
@@ -54,7 +52,6 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
 
     NivyModal(
         modifier = modifier,
-        id = id.value,
         visible = visible,
         dismiss = onDismiss,
         primaryAction = {
@@ -71,7 +68,7 @@ fun BoxWithConstraintsScope.AddOrEditTagModal(
                         }.getOrNull()
 
                         if (updatedTag != null) {
-                            onTagEdit(tag, updatedTag)
+                            onTagEdit(updatedTag)
                         }
                     } else {
                         onTagAdd(name.text)

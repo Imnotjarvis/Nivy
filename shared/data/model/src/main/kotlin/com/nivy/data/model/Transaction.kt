@@ -1,5 +1,6 @@
 package com.nivy.data.model
 
+import com.nivy.base.model.TransactionType
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.sync.Identifiable
 import com.nivy.data.model.sync.UniqueId
@@ -80,6 +81,12 @@ fun <T : Transaction> Iterable<T>.countedInStats(): List<T> = filterNot { it.met
 
 /** The transactions left out of the statistics ([TransactionMetadata.leftOut]), which still count in balances. */
 fun <T : Transaction> Iterable<T>.leftOutOfStats(): List<T> = filter { it.metadata.leftOut }
+
+fun Transaction.getTransactionType(): TransactionType = when (this) {
+    is Expense -> TransactionType.EXPENSE
+    is Income -> TransactionType.INCOME
+    is Transfer -> TransactionType.TRANSFER
+}
 
 fun Transaction.getFromValue(): PositiveValue = when (this) {
     is Expense -> value

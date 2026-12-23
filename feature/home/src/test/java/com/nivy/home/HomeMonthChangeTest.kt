@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,7 +44,6 @@ import kotlin.math.abs
  * is. Content left from another month, which the state says isn't whole, is replaced at once.
  * Measured on frames 20 ms apart, the state changing once the first frame is drawn.
  */
-@OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
 class HomeMonthChangeTest {
     private val frames = mutableListOf<BufferedImage>()
 

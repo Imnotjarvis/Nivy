@@ -14,6 +14,8 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
+import com.nivy.wallet.ui.theme.components.MainActionBar
+import com.nivy.wallet.ui.theme.components.NivyButton
 
 @Composable
 fun BoxWithConstraintsScope.PlannedPaymentsScreen() {
@@ -58,14 +60,9 @@ internal fun BoxWithConstraintsScope.UI(
         listState = rememberScrollPositionListState(key = "plannedPayments")
     )
 
-    PlannedPaymentsBottomBar(
-        onAdd = {
-            nav.navigateTo(
-                EditPlannedScreen(
-                    type = TransactionType.EXPENSE,
-                    plannedPaymentRuleId = null
-                )
-            )
+    MainActionBar {
+        NivyButton(text = stringResource(R.string.add_payment), iconStart = R.drawable.ic_plus) {
+            nav.navigateTo(EditPlannedScreen(type = TransactionType.EXPENSE, plannedPaymentRuleId = null))
         }
-    )
+    }
 }

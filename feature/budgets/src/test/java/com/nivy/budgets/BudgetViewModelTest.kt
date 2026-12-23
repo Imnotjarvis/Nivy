@@ -103,7 +103,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         }
         coEvery { appPreferences.startDayOfMonth() } returns 1
         coEvery { appPreferences.settings() } answers {
-            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = "")
+            AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0)
         }
         coEvery { appPreferences.setAsideShare() } returns 0.2
         coEvery { appPreferences.salary() } returns 2500.0

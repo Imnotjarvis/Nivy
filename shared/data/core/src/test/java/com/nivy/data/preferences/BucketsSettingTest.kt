@@ -35,7 +35,7 @@ class BucketsSettingTest {
 
     @Test
     fun `the buckets keep the salary, the share set aside and its amount, the settings' buffer`() = runTest {
-        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = ""))
+        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0))
 
         preferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
 
@@ -47,7 +47,7 @@ class BucketsSettingTest {
     @Test
     fun `the salary and what's set aside follow the base currency at its rate, and the share stays`() = runTest {
         // given
-        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = ""))
+        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0))
         preferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
 
         // when
@@ -98,7 +98,7 @@ class BucketsSettingTest {
 
     @Test
     fun `a savings goal set before carries over as what's set aside`() = runTest {
-        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 300.0, name = ""))
+        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 300.0))
 
         preferences.settings()?.bufferAmount shouldBe 300.0
         preferences.salary() shouldBe 0.0

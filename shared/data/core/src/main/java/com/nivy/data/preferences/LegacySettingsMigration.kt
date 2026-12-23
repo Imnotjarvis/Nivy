@@ -27,7 +27,6 @@ class LegacySettingsMigration(private val context: Context) : DataMigration<Pref
             prefs[AppPreferences.ThemeName] = legacy.theme
             prefs[AppPreferences.BaseCurrency] = legacy.currency
             prefs[AppPreferences.BufferAmount] = legacy.bufferAmount
-            prefs[AppPreferences.UserName] = legacy.name
         }
         prefs[Migrated] = true
         return prefs.toPreferences()
@@ -49,13 +48,12 @@ class LegacySettingsMigration(private val context: Context) : DataMigration<Pref
     }
 
     private fun readFirstSettingsRow(db: SQLiteDatabase): LegacySettings? =
-        db.rawQuery("SELECT theme, currency, bufferAmount, name FROM settings LIMIT 1", null).use { cursor ->
+        db.rawQuery("SELECT theme, currency, bufferAmount FROM settings LIMIT 1", null).use { cursor ->
             cursor.takeIf { it.moveToFirst() }?.let {
                 LegacySettings(
                     theme = it.getString(it.getColumnIndexOrThrow("theme")),
                     currency = it.getString(it.getColumnIndexOrThrow("currency")),
                     bufferAmount = it.getDouble(it.getColumnIndexOrThrow("bufferAmount")),
-                    name = it.getString(it.getColumnIndexOrThrow("name")).orEmpty(),
                 )
             }
         }
@@ -64,7 +62,6 @@ class LegacySettingsMigration(private val context: Context) : DataMigration<Pref
         val theme: String,
         val currency: String,
         val bufferAmount: Double,
-        val name: String,
     )
 
     companion object {

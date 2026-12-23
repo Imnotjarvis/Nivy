@@ -62,7 +62,8 @@ data class NivyCompleteData(
 
 /**
  * The settings in a backup. They have the fields of the old settings table, so backups from older
- * versions import, and older versions can import new backups.
+ * versions import, and older versions can import new backups. The name, which older versions need,
+ * is empty: the app no longer keeps one.
  */
 @Keep
 @Serializable

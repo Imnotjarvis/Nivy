@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.wallet.ui.theme.components.ChoiceRow
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
-import java.util.UUID
 
 /**
  * A dialog to choose one of [options], each a [ChoiceRow] showing its [label] in [style]: the
@@ -20,7 +19,6 @@ import java.util.UUID
  */
 @Composable
 internal fun <T> BoxWithConstraintsScope.ChooseOptionModal(
-    id: UUID,
     visible: Boolean,
     title: String,
     options: List<T>,
@@ -32,7 +30,6 @@ internal fun <T> BoxWithConstraintsScope.ChooseOptionModal(
     onSelect: (T) -> Unit,
 ) {
     NivyModal(
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = { },

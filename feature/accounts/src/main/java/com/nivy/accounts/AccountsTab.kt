@@ -63,7 +63,7 @@ import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.ReorderButton
-import com.nivy.wallet.ui.theme.components.ReorderModalSingleType
+import com.nivy.wallet.ui.theme.components.ReorderModal
 import com.nivy.wallet.ui.theme.components.TwoAmountsRow
 import com.nivy.design.system.colors.readableOn
 import androidx.compose.material3.MaterialTheme
@@ -228,7 +228,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
     }
 
-    ReorderModalSingleType(
+    ReorderModal(
         visible = state.reorderVisible,
         initialItems = state.accountsData,
         dismiss = {

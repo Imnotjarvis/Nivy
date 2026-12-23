@@ -1,6 +1,5 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.graphics.Color
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
@@ -33,7 +32,6 @@ class PieChartUnspecifiedPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Test
     fun `snapshot the Unspecified slice selected`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {

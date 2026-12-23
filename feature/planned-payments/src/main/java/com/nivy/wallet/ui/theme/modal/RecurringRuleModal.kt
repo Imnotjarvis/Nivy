@@ -101,7 +101,6 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
     val modalScrollState = rememberScrollState()
 
     NivyModal(
-        id = shown?.id,
         visible = modal != null,
         dismiss = dismiss,
         scrollState = modalScrollState,

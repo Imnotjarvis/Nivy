@@ -1,6 +1,5 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -180,7 +179,6 @@ class PieChartChangeTest {
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun PieChart(state: @Composable () -> PieChartStatisticState) {
         NivyPreview(theme = Theme.LIGHT, timeProvider = Elsewhen) {

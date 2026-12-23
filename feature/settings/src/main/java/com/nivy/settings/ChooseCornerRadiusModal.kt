@@ -35,7 +35,6 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 import kotlin.math.roundToInt
 
 /** Picks the corner radius of every block and pill: a value on the slider, or the phone's. */
@@ -52,7 +51,6 @@ internal fun BoxWithConstraintsScope.ChooseCornerRadiusModal(
     val haptics = LocalHapticFeedback.current
 
     NivyModal(
-        id = ModalId,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -144,4 +142,3 @@ private fun RadiusPreview(radius: Dp) {
 
 private const val MaxRadius = 48
 private const val SlightUpTo = 8
-private val ModalId = UUID.randomUUID()

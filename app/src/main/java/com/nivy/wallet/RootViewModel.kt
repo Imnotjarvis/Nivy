@@ -111,6 +111,11 @@ class RootViewModel @Inject constructor(
         started = true
 
         viewModelScope.launch {
+            // The theme follows the settings, which a restored backup changes too.
+            appPreferences.theme.collect(themeState::switchTheme)
+        }
+
+        viewModelScope.launch {
             // Settings can turn the lock on or off while the app runs: the activity and the
             // time away follow it.
             appPreferences.appLockEnabled.collect { lockOn.value = it }

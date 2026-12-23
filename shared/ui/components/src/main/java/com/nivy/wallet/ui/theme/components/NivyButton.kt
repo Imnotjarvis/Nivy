@@ -36,7 +36,6 @@ fun NivyButton(
         fontWeight = FontWeight.Bold
     ),
     @DrawableRes iconStart: Int? = null,
-    @DrawableRes iconEnd: Int? = null,
     // The icon is one picked for an account or a category, not one of the app's own.
     pickedIcon: Boolean = false,
     iconTint: Color = White,
@@ -44,7 +43,6 @@ fun NivyButton(
     wrapContentMode: Boolean = true,
     padding: Dp = 12.dp,
     iconEdgePadding: Dp = 12.dp,
-    iconTextPadding: Dp = 4.dp,
     // Between the text and an end without an icon.
     textEdgePadding: Dp = 24.dp,
     shape: Shape = PillShape,
@@ -62,27 +60,15 @@ fun NivyButton(
             .clickable(onClick = onClick, enabled = enabled),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        when {
-            iconStart != null -> {
-                IconStart(
-                    icon = iconStart,
-                    picked = pickedIcon,
-                    tint = readableTint(fill, iconTint),
-                    iconEdgePadding = iconEdgePadding,
-                    iconTextPadding = iconTextPadding
-                )
-            }
-            iconEnd != null && !wrapContentMode -> {
-                IconEnd(
-                    icon = iconEnd,
-                    tint = Color.Transparent,
-                    iconEdgePadding = iconEdgePadding,
-                    iconTextPadding = iconTextPadding
-                )
-            }
-            else -> {
-                Spacer(modifier = Modifier.width(textEdgePadding))
-            }
+        if (iconStart != null) {
+            IconStart(
+                icon = iconStart,
+                picked = pickedIcon,
+                tint = readableTint(fill, iconTint),
+                iconEdgePadding = iconEdgePadding,
+            )
+        } else {
+            Spacer(modifier = Modifier.width(textEdgePadding))
         }
 
         if (!wrapContentMode) {
@@ -101,27 +87,16 @@ fun NivyButton(
             Spacer(modifier = Modifier.weight(1f))
         }
 
-        when {
-            iconStart != null && !wrapContentMode -> {
-                IconStart(
-                    icon = iconStart,
-                    picked = pickedIcon,
-                    tint = Color.Transparent,
-                    iconEdgePadding = iconEdgePadding,
-                    iconTextPadding = iconTextPadding
-                )
-            }
-            iconEnd != null -> {
-                IconEnd(
-                    icon = iconEnd,
-                    tint = readableTint(fill, iconTint),
-                    iconEdgePadding = iconEdgePadding,
-                    iconTextPadding = iconTextPadding
-                )
-            }
-            else -> {
-                Spacer(modifier = Modifier.width(textEdgePadding))
-            }
+        if (iconStart != null && !wrapContentMode) {
+            // As wide as the icon at the start, so the text is in the middle.
+            IconStart(
+                icon = iconStart,
+                picked = pickedIcon,
+                tint = Color.Transparent,
+                iconEdgePadding = iconEdgePadding,
+            )
+        } else {
+            Spacer(modifier = Modifier.width(textEdgePadding))
         }
     }
 }
@@ -129,7 +104,6 @@ fun NivyButton(
 @Composable
 private fun IconStart(
     iconEdgePadding: Dp,
-    iconTextPadding: Dp,
     icon: Int,
     picked: Boolean,
     tint: Color,
@@ -142,19 +116,5 @@ private fun IconStart(
         NivyIcon(icon = icon, tint = tint)
     }
 
-    Spacer(modifier = Modifier.width(iconTextPadding))
-}
-
-@Composable
-private fun IconEnd(
-    iconEdgePadding: Dp,
-    iconTextPadding: Dp,
-    icon: Int,
-    tint: Color,
-) {
-    Spacer(modifier = Modifier.width(iconTextPadding))
-
-    NivyIcon(icon = icon, tint = tint)
-
-    Spacer(modifier = Modifier.width(iconEdgePadding))
+    Spacer(modifier = Modifier.width(4.dp))
 }

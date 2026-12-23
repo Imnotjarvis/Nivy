@@ -24,7 +24,6 @@ import com.nivy.data.model.AccountId
 import com.nivy.data.model.Account
 import com.nivy.base.model.Theme
 import com.nivy.base.model.AccountType
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -105,7 +104,6 @@ fun BudgetPageOverSixMonthsUiTest(isDark: Boolean) {
 
 // A budget's page for [budget] over [range], named [month], with [expenses] paid by [card] in
 // [categories], listed by day; on [timeProvider]'s clock.
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BudgetPageSample(
     isDark: Boolean,

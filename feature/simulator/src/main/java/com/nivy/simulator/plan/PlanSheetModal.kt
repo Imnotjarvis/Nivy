@@ -39,7 +39,6 @@ import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
 import java.time.Instant
 import java.time.YearMonth
-import java.util.UUID
 
 /**
  * Adding a simulation as planned payments: the [accounts] to pay from or into, the [account]
@@ -67,7 +66,6 @@ internal fun BoxWithConstraintsScope.PlanSheetModal(
     val shown = dialogData(plan)
     var newAccount by remember { mutableStateOf<AccountModalData?>(null) }
     NivyModal(
-        id = PlanId,
         visible = plan != null,
         dismiss = { onEvent(SimulatorEvent.Dismiss) },
         primaryAction = {
@@ -160,5 +158,3 @@ private fun Note(text: String) {
         style = MaterialTheme.typography.labelMedium.copy(color = Gray),
     )
 }
-
-private val PlanId: UUID = UUID.nameUUIDFromBytes("simulator_plan".toByteArray())

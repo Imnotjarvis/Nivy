@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +29,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.getFromAccount
 import com.nivy.data.model.getFromValue
-import com.nivy.data.temp.migration.getTransactionType
+import com.nivy.data.model.getTransactionType
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.categoryColor
 import com.nivy.design.system.colors.incomeGreen
@@ -140,7 +139,6 @@ fun CompactTransactionRow(
  * under them where both don't fit. On its account's page, [pageAccountId], the name is left out; a
  * transfer's two stay.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AccountsLine(transaction: Transaction, account: Account?, toAccount: Account?, pageAccountId: UUID?) {
     val names = accountNames(transaction, account, toAccount, pageAccountId, stringResource(R.string.deleted))

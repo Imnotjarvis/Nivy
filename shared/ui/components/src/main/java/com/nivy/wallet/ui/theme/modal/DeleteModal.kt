@@ -18,7 +18,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyNameTextField
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 
 @Composable
@@ -28,7 +27,6 @@ fun BoxWithConstraintsScope.DeleteModal(
     visible: Boolean,
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    id: UUID = UUID.randomUUID(),
     buttonText: String = stringResource(R.string.delete),
     iconStart: Int = R.drawable.ic_delete,
     onDelete: () -> Unit,
@@ -38,7 +36,6 @@ fun BoxWithConstraintsScope.DeleteModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -78,10 +75,7 @@ fun BoxWithConstraintsScope.DeleteConfirmationModal(
     onAccountNameChange: (String) -> Unit,
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    id: UUID = UUID.randomUUID(),
     hint: String = stringResource(id = R.string.account_name),
-    buttonText: String = stringResource(R.string.delete),
-    iconStart: Int = R.drawable.ic_delete,
     onDelete: () -> Unit,
 ) {
     // Each time it opens, nothing's typed.
@@ -93,13 +87,12 @@ fun BoxWithConstraintsScope.DeleteConfirmationModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
             ModalNegativeButton(
-                text = buttonText,
-                iconStart = iconStart,
+                text = stringResource(R.string.delete),
+                iconStart = R.drawable.ic_delete,
                 enabled = canDelete
             ) {
                 onDelete()

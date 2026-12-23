@@ -21,7 +21,6 @@ import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.CurrencyPicker
-import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 
 @Composable
@@ -31,7 +30,6 @@ fun BoxWithConstraintsScope.CurrencyModal(
     visible: Boolean,
     dismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    id: UUID = UUID.randomUUID(),
 
     onSetCurrency: (String) -> Unit
 ) {
@@ -41,7 +39,6 @@ fun BoxWithConstraintsScope.CurrencyModal(
 
     NivyModal(
         modifier = modifier,
-        id = id,
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

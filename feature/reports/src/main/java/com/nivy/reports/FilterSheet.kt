@@ -1,6 +1,5 @@
 package com.nivy.reports
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -45,7 +44,6 @@ import java.util.UUID
  * filter, or on where a new one starts, each time; × closes it, the page's filter as it was. The
  * period, the amounts, the keywords and the tags each open a dialog of their own over it.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun BoxWithConstraintsScope.FilterSheet(
     visible: Boolean,
@@ -95,7 +93,6 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     val tags = rememberTagsById(allTags)
 
     NivyModal(
-        id = sheetId,
         visible = visible,
         dismiss = onClose,
         scrollState = scrollState,

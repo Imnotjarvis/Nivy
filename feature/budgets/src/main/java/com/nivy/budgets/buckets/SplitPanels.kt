@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.range.EarlierSalary
 import com.nivy.design.system.colors.Gray
@@ -154,13 +153,13 @@ private fun Steps(split: MonthSplit, currency: String) {
     }
 }
 
-// What the salary's split leaves out of the statistics, a row each, [top] under the rows over them:
-// its name grey, as it's context, which wraps rather than being cut, and its amount at the end. The
-// range page's Where the salary went says it the same way.
+// What the salary's split leaves out of the statistics, a row each, under the rows over them: its
+// name grey, as it's context, which wraps rather than being cut, and its amount at the end. The range
+// page's Where the salary went says it the same way.
 @Composable
-internal fun LeftOutRows(lines: ImmutableList<LeftOutLine>, currency: String, top: Dp = 16.dp) {
+internal fun LeftOutRows(lines: ImmutableList<LeftOutLine>, currency: String) {
     if (lines.isEmpty()) return
-    Spacer(Modifier.height(top))
+    Spacer(Modifier.height(16.dp))
     InfoRows(lines) { line ->
         InfoRow(
             title = stringResource(leftOutRowName(line)),

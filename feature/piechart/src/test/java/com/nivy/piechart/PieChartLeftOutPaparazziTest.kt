@@ -1,6 +1,5 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -20,7 +19,6 @@ class PieChartLeftOutPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Test
     fun `snapshot the expenses with what they leave out under the total`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {

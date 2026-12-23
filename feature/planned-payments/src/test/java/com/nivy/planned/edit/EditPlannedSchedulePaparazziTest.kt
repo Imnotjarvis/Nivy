@@ -1,6 +1,5 @@
 package com.nivy.planned.edit
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.toArgb
@@ -34,7 +33,6 @@ import java.util.UUID
  * The planned payment editor of a monthly plan that ends, paid by card and added automatically too,
  * of one every 2 weeks, of a one-time plan and of a planned transfer, and at 360 dp.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @RunWith(TestParameterInjector::class)
 class EditPlannedSchedulePaparazziTest(
     @TestParameter

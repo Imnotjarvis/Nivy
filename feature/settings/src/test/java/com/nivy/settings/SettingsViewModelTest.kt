@@ -210,13 +210,12 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `choosing a theme saves it, and the app takes it`() {
+    fun `choosing a theme saves it`() {
         // when
         viewModel.onEvent(SettingsEvent.SetTheme(Theme.DARK))
 
         // then
         coVerify { appPreferences.setTheme(Theme.DARK) }
-        verify { themeState.switchTheme(Theme.DARK) }
     }
 
     @Test
@@ -322,7 +321,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
-        verify(exactly = 0) { rootScreen.shareCSVFile(any()) }
+        verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
     }
 
     @Test

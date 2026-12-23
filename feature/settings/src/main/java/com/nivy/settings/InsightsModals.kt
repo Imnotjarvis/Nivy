@@ -32,7 +32,6 @@ import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
-import java.util.UUID
 
 /**
  * Insights' OpenRouter key: a field to paste it in, its characters hidden, and in grey what becomes
@@ -52,7 +51,6 @@ internal fun BoxScope.InsightsKeyModal(
     // Saving a key or removing it changes this as the sheet closes.
     val removable = dialogData(keyAdded, visible)
     NivyModal(
-        id = remember { UUID.randomUUID() },
         visible = visible,
         dismiss = dismiss,
         primaryAction = {
@@ -117,7 +115,6 @@ internal fun BoxScope.InsightsModelModal(
 ) {
     var typed by remember(dialogOpening(visible)) { mutableStateOf(selectEndTextFieldValue(model)) }
     NivyModal(
-        id = remember { UUID.randomUUID() },
         visible = visible,
         dismiss = dismiss,
         primaryAction = {

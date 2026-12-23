@@ -114,7 +114,6 @@ internal object LoanSamples {
         progress = loan.progress(records),
         accounts = Accounts,
         selectedLoanAccount = Bank,
-        createLoanTransaction = false,
         loanModalData = null,
         loanRecordModalData = null,
         waitModalVisible = waiting,

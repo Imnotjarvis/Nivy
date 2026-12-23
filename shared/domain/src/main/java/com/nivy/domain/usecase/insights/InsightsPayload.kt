@@ -444,16 +444,7 @@ data class OpenLoans(val owe: Double, val oweCount: Int, val owed: Double, val o
  * it: at the average spending of the last full months before this one that had any. No [runway]
  * with nothing in the balance, or no spending in those months.
  */
-data class Balance(val now: Double, val runway: Runway?) {
-    /** The spending a month the balance is set against. */
-    val monthlySpending: Double? get() = runway?.monthly
-
-    /** How many months of [monthlySpending] the balance covers. */
-    val monthsCovered: Double? get() = runway?.months
-
-    /** How many of those months had spending, which [monthlySpending] is the average of. */
-    val monthsAveraged: Int? get() = runway?.over
-}
+data class Balance(val now: Double, val runway: Runway?)
 
 /** A figure: [what] it is, in words for the model, and its [value]. */
 data class Figure(val what: String, val value: FigureValue)

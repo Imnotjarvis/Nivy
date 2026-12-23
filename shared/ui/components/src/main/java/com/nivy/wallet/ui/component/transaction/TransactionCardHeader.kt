@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,7 +67,6 @@ internal fun TransactionTags(tags: ImmutableList<Tag>, modifier: Modifier = Modi
  * [showAccount] (a deleted one's says so), or a transfer's two accounts, which say which way the
  * money went, then Left out. A chip opens its category's or account's page.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TransactionChips(
     transaction: Transaction,

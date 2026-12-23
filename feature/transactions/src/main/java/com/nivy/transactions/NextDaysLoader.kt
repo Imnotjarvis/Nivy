@@ -9,11 +9,11 @@ import com.nivy.data.model.CreditCard
 import com.nivy.data.model.Income
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
+import com.nivy.data.model.getTransactionType
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.data.temp.migration.getTransactionType
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming

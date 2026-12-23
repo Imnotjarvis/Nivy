@@ -166,7 +166,6 @@ private fun StartRow(
 // A row of the payments' panel: [title] and [amount] on its first line, [convertedAmount] in grey
 // under the amount, and a grey line each for its [date], its [account] and its [note].
 @Composable
-@Suppress("LongParameterList")
 private fun PanelRow(
     piece: PanelPiece,
     title: String,

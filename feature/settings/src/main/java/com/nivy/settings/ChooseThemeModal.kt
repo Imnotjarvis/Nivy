@@ -7,7 +7,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.Theme
 import com.nivy.ui.R
-import java.util.UUID
 
 /** The theme as Settings names it: "Light", "Dark" or "Like my phone". */
 @Composable
@@ -28,7 +27,6 @@ internal fun BoxWithConstraintsScope.ChooseThemeModal(
     dismiss: () -> Unit,
     onSelect: (Theme) -> Unit,
 ) = ChooseOptionModal(
-    id = ModalId,
     visible = visible,
     title = stringResource(R.string.theme),
     options = Theme.entries,
@@ -39,5 +37,3 @@ internal fun BoxWithConstraintsScope.ChooseThemeModal(
     dismiss = dismiss,
     onSelect = onSelect,
 )
-
-private val ModalId = UUID.randomUUID()

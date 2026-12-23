@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -70,7 +68,6 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
     fun `snapshot Home with its menu open, right to left`() =
         home(Look.Light, menuOpen = true, direction = LayoutDirection.Rtl)
 
-    @OptIn(ExperimentalAnimationApi::class, ExperimentalFoundationApi::class)
     private fun home(
         look: Look,
         menuOpen: Boolean,

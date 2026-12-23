@@ -1,6 +1,5 @@
 package com.nivy.transaction
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,7 +28,6 @@ import java.util.UUID
  * a screen tall enough to show the chips above the amount's panel, the editor changed once the
  * first frame is drawn.
  */
-@OptIn(ExperimentalFoundationApi::class)
 class EditTransactionBlocksTest {
     private val frames = mutableListOf<BufferedImage>()
 

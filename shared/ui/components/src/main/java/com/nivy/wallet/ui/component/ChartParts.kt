@@ -344,7 +344,7 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
 
 /**
  * A row of a list in a panel: a [dot] of color, or a tick in its place where the row is [ticked], as
- * a chosen one is, or a short [lead], [leadWidth] wide, a [title], in [titleColor], over a [note] of
+ * a chosen one is, or a short [lead], a [title], in [titleColor], over a [note] of
  * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
  * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
  * goes on onto more lines, as a name is never cut. With a note of several lines, or a note or a
@@ -358,7 +358,6 @@ fun InfoRow(
     note: String? = null,
     noteLines: Int = 1,
     lead: String? = null,
-    leadWidth: Dp = 56.dp,
     dot: Color? = null,
     ticked: Boolean = false,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -404,7 +403,7 @@ fun InfoRow(
         }
         if (lead != null) {
             Text(
-                modifier = Modifier.width(leadWidth),
+                modifier = Modifier.width(56.dp),
                 text = lead,
                 maxLines = 1,
                 style = MaterialTheme.typography.labelMedium.copy(color = Gray),

@@ -8,6 +8,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.Theme
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
@@ -46,12 +47,14 @@ class RootViewModelTest {
         override val default: CoroutineContext = dispatcher
     }
 
+    private val themeSetting = MutableStateFlow(Theme.LIGHT)
     private val appLockSetting = MutableStateFlow(true)
     private val lockDelaySetting = MutableStateFlow(AppLockDelay.ONE_MINUTE)
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
+        every { theme } returns themeSetting
         every { appLockEnabled } returns appLockSetting
         every { appLockDelay } returns lockDelaySetting
         every { dateFormat } returns emptyFlow()
@@ -65,6 +68,7 @@ class RootViewModelTest {
         coEvery { settings() } returns null
         coEvery { startDayOfMonth() } returns 1
     }
+    private val themeState = ThemeState()
     private val nav = Navigation()
 
     private var now = 0L
@@ -88,7 +92,7 @@ class RootViewModelTest {
 
     private fun viewModel() = RootViewModel(
         periodState = mockk(relaxed = true),
-        themeState = mockk(relaxed = true),
+        themeState = themeState,
         nav = nav,
         appPreferences = appPreferences,
         transactionReminderScheduler = mockk(relaxed = true),
@@ -110,6 +114,18 @@ class RootViewModelTest {
         onAppHidden()
         now += seconds * 1_000L
         onAppShown()
+    }
+
+    @Test
+    fun `the theme follows the settings, as one is chosen or a backup brings its own`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+
+        // when
+        themeSetting.value = Theme.DARK
+
+        // then
+        themeState.theme shouldBe Theme.DARK
     }
 
     @Test

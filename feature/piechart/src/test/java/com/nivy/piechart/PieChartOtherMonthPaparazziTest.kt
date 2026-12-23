@@ -1,6 +1,5 @@
 package com.nivy.piechart
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
@@ -22,7 +21,6 @@ class PieChartOtherMonthPaparazziTest(
 ) : PaparazziScreenshotTest() {
     enum class Colors { Default, Minimal }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Test
     fun `snapshot a month that isn't this month`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {

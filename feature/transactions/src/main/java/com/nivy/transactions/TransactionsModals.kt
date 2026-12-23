@@ -89,7 +89,7 @@ internal fun BoxWithConstraintsScope.DeleteModals(
         } else {
             stringResource(R.string.please_type_category_name, state.category?.name?.value ?: "")
         },
-        hint = if (account != null) stringResource(id = R.string.account_name) else "Category name",
+        hint = stringResource(if (account != null) R.string.account_name else R.string.category_name),
         onAccountNameChange = { onEvent(TransactionsEvent.UpdateAccountDeletionState(it)) },
         enableDeletionButton = state.enableDeletionButton,
         dismiss = {

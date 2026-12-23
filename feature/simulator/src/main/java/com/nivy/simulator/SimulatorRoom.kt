@@ -78,7 +78,7 @@ internal fun ExploredRoom(state: SimulatorState, onEvent: (SimulatorEvent) -> Un
  * How much [room]'s expense can cost before the risk of the savings dipping below its floor, in
  * [currency], is over 10%; with others to explore, a chip for each, [onExplore] told the one
  * tapped. A finger held on the chart tries another value; let go, it's back at the expense's own.
- * [onFloor] opens the floor's amount pad. [chips] is how far the row of chips is scrolled.
+ * [onFloor] opens the floor's amount pad.
  */
 @Composable
 internal fun RoomPanel(
@@ -87,16 +87,16 @@ internal fun RoomPanel(
     onExplore: (SimulationItemId) -> Unit,
     onFloor: () -> Unit,
     modifier: Modifier = Modifier,
-    chips: ScrollState = rememberScrollState(),
 ) {
     var held by remember { mutableStateOf<Double?>(null) }
-    RoomPanel(room, currency, held, { held = it }, onExplore, onFloor, modifier, chips)
+    RoomPanel(room, currency, held, { held = it }, onExplore, onFloor, modifier)
 }
 
 /**
  * The panel at the value [held], or at the expense's own while none is: the risk of dipping below
  * the floor at each value, a mark at the value, what it comes to, and the largest value that keeps
- * it to 10%. [onHold] is told the value a finger holds, and null once it's let go.
+ * it to 10%. [onHold] is told the value a finger holds, and null once it's let go. [chips] is how
+ * far the row of chips is scrolled.
  */
 @Composable
 internal fun RoomPanel(
