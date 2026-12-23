@@ -484,7 +484,8 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Dates to pick:** in a dialog, a date is on one line, in `titleLarge` and regular weight, its
   weekday short ("Tue, Nov 30, 2027"); today, tomorrow and yesterday are named, with the date in
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
-  calendar opens the picker, as a tap on the date does.
+  calendar opens the picker, as a tap on the date does. The picker's own date, at its top, is 24 sp,
+  so that its year fits at any text size.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue. Never in an account's or category's color,

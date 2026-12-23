@@ -104,16 +104,20 @@ class AndroidDateTimePicker @Inject constructor(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
             )
         ) {
-            DatePicker(
-                state = pickerState,
-                colors = DatePickerDefaults.colors(
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                    todayContentColor = MaterialTheme.colorScheme.onBackground,
-                    todayDateBorderColor = MaterialTheme.colorScheme.onBackground,
-                    dayContentColor = MaterialTheme.colorScheme.onBackground
+            // The date at the top is in headlineLarge: in the app's font, 40 sp cuts its year off.
+            val typography = MaterialTheme.typography
+            MaterialTheme(typography = typography.copy(headlineLarge = typography.headlineSmall)) {
+                DatePicker(
+                    state = pickerState,
+                    colors = DatePickerDefaults.colors(
+                        titleContentColor = MaterialTheme.colorScheme.onBackground,
+                        selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+                        todayContentColor = MaterialTheme.colorScheme.onBackground,
+                        todayDateBorderColor = MaterialTheme.colorScheme.onBackground,
+                        dayContentColor = MaterialTheme.colorScheme.onBackground
+                    )
                 )
-            )
+            }
         }
     }
 
