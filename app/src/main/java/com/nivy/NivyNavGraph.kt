@@ -58,30 +58,26 @@ fun BoxWithConstraintsScope.NivyNavGraph(
     screen: Screen?,
     undoMessage: @Composable BoxWithConstraintsScope.(hiddenFraction: () -> Float) -> Unit,
 ) {
-    Page(screen, undoMessage)
     when (screen) {
-        null, is MainScreen, is OnboardingScreen, is EditTransactionScreen, is EditPlannedScreen,
-        is EditQuickAddScreen,
-        -> Unit
-        else -> undoMessage { 0f }
-    }
-}
-
-@Composable
-private fun BoxWithConstraintsScope.Page(
-    screen: Screen?,
-    undoMessage: @Composable BoxWithConstraintsScope.(hiddenFraction: () -> Float) -> Unit,
-) {
-    when (screen) {
-        null -> {
-            // show nothing
-        }
-
         is MainScreen -> MainScreen(
             budgetTab = { BudgetTab(it) },
             trendsTab = { TrendsTab(it) },
             undoMessage = undoMessage,
         )
+        null, is OnboardingScreen, is EditTransactionScreen, is EditPlannedScreen, is EditQuickAddScreen,
+        -> Page(screen)
+        else -> {
+            Page(screen)
+            undoMessage { 0f }
+        }
+    }
+}
+
+@Composable
+private fun BoxWithConstraintsScope.Page(screen: Screen?) {
+    when (screen) {
+        // The main screen takes the message itself, above.
+        null, is MainScreen -> Unit
         is OnboardingScreen -> OnboardingScreen()
         is ExchangeRatesScreen -> ExchangeRatesScreen()
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)
