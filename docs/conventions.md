@@ -70,29 +70,29 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
-  times, as Net worth's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
+  times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
   copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
-  tracked or without spending are in `Spending.kt` (`shared:domain`). The net worth screen's month
+  tracked or without spending are in `Spending.kt` (`shared:domain`). The Balance page's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
 - **A budget over a period:** it allows its amount for each of the period's months, counted from
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
   range splits a period into the same months (`periodMonths`).
 - **Left a day:** a month's spending money still left, for each day still to come
-  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line, Net worth's Spending money left and
+  (`MonthSplit.leftADayWith`), for Budgets' tile, Home's line, Balance's Spending money left and
   Insights alike. Where Budgets carries earlier months over, what they went over takes from it in
-  full, and what they saved adds nothing: it's a cushion, not more to spend each day. Net worth's
+  full, and what they saved adds nothing: it's a cushion, not more to spend each day. Balance's
   panel counts what they went over in what's left, its bar and its forecast too, and says so in
   grey: "Counting 100.00 EUR over in Oct". An answer's salary split does the same, in the same
   words, at every share its slider stops at; the spending money left that Budgets lends an answer
   is drawn as its tab draws it. Home's comes from `LeftADayUseCase`: `LeftADayAgreesTest`, in
   `feature:budgets`, puts the same months through it and Budgets, `MonthDetailCarriedOverTest`, in
-  `feature:balance`, through it and Net worth, and `InsightsAndMonthAgreeTest`, in `app`, through
-  Net worth and what Insights sends.
+  `feature:balance`, through it and Balance, and `InsightsAndMonthAgreeTest`, in `app`, through
+  Balance and what Insights sends.
 - **What Insights sends:** `InsightsPayloadUseCase` (`shared:domain`) counts with the screens'
   shared code, never its own: the stats screens' paid transactions (`paidBetween`), amounts through
   `BaseCurrencyRates`, habits by `Spending.kt`, over the period and a bucket at a time as Trends
@@ -100,12 +100,12 @@ One that looks smaller than those around it gives way to another drawing, as
   counts it, the salary split by `MonthSplitUseCase`, with what's spent of its spending money, what
   earlier months went over, where they did (`CarriedOverUseCase`), and what's left less both, loans
   by `Loan.progress`, how long the balance lasts by `runway`, the balance ahead to the month's last
-  day as the net worth screen's month counts it, with its lowest by Balance's `lowestAhead`, and the
+  day as the Balance page's month counts it, with its lowest by Balance's `lowestAhead`, and the
   categories that changed the most over the 6 full months before this one by Trends'
-  `categoryShifts`. What came in and went out is what the net worth screen's month counts for Saved,
+  `categoryShifts`. What came in and went out is what the Balance page's month counts for Saved,
   a bucket's spending its fixed and chosen spending and a loan's money, and this month so far is its
   pace, against the month before by the same day;
-  `InsightsAndMonthAgreeTest`, in `app`, puts the same months through Insights, the net worth screen
+  `InsightsAndMonthAgreeTest`, in `app`, puts the same months through Insights, the Balance page
   and Trends. It takes a range of days and a grouping, never a `TimePeriod`: the page turns its
   period into days with the app's range code, as every screen does. The period's figures go under
   `figures`, with each category's change from the second to last finished bucket to the last as a
@@ -181,7 +181,7 @@ One that looks smaller than those around it gives way to another drawing, as
   them. An answer keeps 10 panels at most, and one `finding` at most. A saved panel keeps its names
   and its values as written, never an id, so it reads the same after categories change rank.
 - **Panels Nivy fills:** a screen lends its own (`ScreenPanels`, in `shared:ui:components`, bound
-  into Hilt's set): Trends, the net worth screen, What if, Budgets and the account page. Each says,
+  into Hilt's set): Trends, the Balance page, What if, Budgets and the account page. Each says,
   before the model is asked, which of its panels have something to show (`ReadyPanel`), and only
   those are offered. The model gives the kind and at most a month, or the change, the price and the
   floor to try; whatever else it writes there isn't read. The screen works the panel out from the
@@ -352,7 +352,10 @@ One that looks smaller than those around it gives way to another drawing, as
   the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row
   or a sentence both have the text's weight. A small label over an amount is in regular weight and
   the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
-  "Active balance" over Home's and Accounts'.
+  "Active balance" over Home's, Accounts' and Balance's.
+- **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
+  the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
+  every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
 - **Number keys:** an amount is typed on the same keys everywhere (`NumberKeys`, under an
   `AmountFigure`): flat digits, with ÷ × − + beside them on a panel of their own. A sum is typed
   straight in ("12.50+30"), × and ÷ worked out before + and −, and a line under it says what it
@@ -397,7 +400,7 @@ One that looks smaller than those around it gives way to another drawing, as
   money too, with a line saying how much of it that is ("520.80 EUR of it is this month's").
   Balance's after planned payments has, in grey under it, what's planned by the period's last day,
   with its sign ("-688.54 EUR planned by Nov 30", or "Nothing planned by Nov 30"), so it follows
-  from the current balance over it.
+  from the active balance over it.
 - **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
   and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
   name, as it's context, that wraps rather than being cut, and the amount at the end, as in

@@ -382,7 +382,7 @@ class MonthDetailUseCaseTest {
         // then
         detail.holdings.assets shouldBe listOf(Holding(Bank, 5_000.0))
         detail.holdings.debts shouldBe listOf(Holding(Card, -550.0))
-        detail.holdings.netWorth shouldBe (4_450.0 plusOrMinus Cent)
+        detail.holdings.balance shouldBe (4_450.0 plusOrMinus Cent)
         // Only October, of the three months before, had spending.
         detail.runway shouldBe Runway(months = 4_450.0 / 250.0, monthly = 250.0, over = 1)
     }
