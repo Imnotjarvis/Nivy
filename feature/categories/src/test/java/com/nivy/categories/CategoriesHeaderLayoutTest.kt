@@ -6,5 +6,5 @@ import org.junit.Test
 /** Categories' arrow and title sit where every page's do. */
 class CategoriesHeaderLayoutTest : OpenedPageHeaderTest() {
     @Test
-    fun `the header is where every page has it`() = assertHeader { CategoriesScreenUiTest(isDark = false) }
+    fun `the header is where every page has it`() = assertHeader { CategoriesSample(isDark = false) }
 }

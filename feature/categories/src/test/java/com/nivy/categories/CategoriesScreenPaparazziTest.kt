@@ -15,35 +15,35 @@ class CategoriesScreenPaparazziTest(
     @Test
     fun `snapshot Categories nonCompact Screen`() {
         snapshot(theme) {
-            CategoriesScreenUiTest(theme == PaparazziTheme.Dark)
+            CategoriesSample(isDark = theme == PaparazziTheme.Dark)
         }
     }
 
     @Test
     fun `snapshot Categories nonCompact Screen in minimal colors, each category its grey`() {
         snapshot(theme, minimal = true) {
-            CategoriesScreenUiTest(theme == PaparazziTheme.Dark)
+            CategoriesSample(isDark = theme == PaparazziTheme.Dark)
         }
     }
 
     @Test
     fun `snapshot Categories nonCompact Screen with search bar`() {
         snapshot(theme) {
-            CategoriesScreenWithSearchBarUiTest(theme == PaparazziTheme.Dark)
+            CategoriesSample(isDark = theme == PaparazziTheme.Dark, searchBar = true)
         }
     }
 
     @Test
     fun `snapshot Categories compact Screen`() {
         snapshot(theme) {
-            CategoriesScreenCompactUiTest(theme == PaparazziTheme.Dark)
+            CategoriesSample(isDark = theme == PaparazziTheme.Dark, compact = true)
         }
     }
 
     @Test
     fun `snapshot Categories compact Screen with search bar`() {
         snapshot(theme) {
-            CategoriesScreenWithSearchBarCompactUiTest(theme == PaparazziTheme.Dark)
+            CategoriesSample(isDark = theme == PaparazziTheme.Dark, compact = true, searchBar = true)
         }
     }
 }

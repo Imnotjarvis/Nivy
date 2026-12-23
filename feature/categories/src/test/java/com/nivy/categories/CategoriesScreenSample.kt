@@ -14,7 +14,7 @@ import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 
 @Composable
-private fun CategoriesSample(isDark: Boolean, compact: Boolean = false, searchBar: Boolean = false) {
+internal fun CategoriesSample(isDark: Boolean, compact: Boolean = false, searchBar: Boolean = false) {
     NivyPreview(if (isDark) Theme.DARK else Theme.LIGHT) {
         val state = CategoriesScreenState(
             baseCurrency = "BGN",
@@ -86,16 +86,3 @@ private fun CategoriesSample(isDark: Boolean, compact: Boolean = false, searchBa
         UI(state = state)
     }
 }
-
-@Composable
-fun CategoriesScreenUiTest(isDark: Boolean) = CategoriesSample(isDark)
-
-@Composable
-fun CategoriesScreenWithSearchBarUiTest(isDark: Boolean) = CategoriesSample(isDark, searchBar = true)
-
-@Composable
-fun CategoriesScreenCompactUiTest(isDark: Boolean) = CategoriesSample(isDark, compact = true)
-
-@Composable
-fun CategoriesScreenWithSearchBarCompactUiTest(isDark: Boolean) =
-    CategoriesSample(isDark, compact = true, searchBar = true)
