@@ -61,7 +61,7 @@ class PlannedPaymentDatesUseCase @Inject constructor(
         val lastDay = plan.endDate?.atZone(zone)?.toLocalDate()
         return generateSequence(0L) { it + interval.n.value }
             .map { interval.type.incrementDate(plan.startDate, intervalN = it, zone = zone) }
-            .first { it.isAfter(last) && !it.isBefore(from) }
+            .first { it.isPlannedAfter(last) && !it.isBefore(from) }
             .takeUnless { lastDay != null && it.atZone(zone).toLocalDate().isAfter(lastDay) }
     }
 }

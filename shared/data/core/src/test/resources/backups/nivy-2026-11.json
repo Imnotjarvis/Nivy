@@ -254,6 +254,7 @@
       "categoryId": "cccccccc-0000-4000-8000-000000000002",
       "title": "Rent",
       "description": "Flat",
+      "plannedUntil": 1796112000000,
       "id": "9a9a9a9a-0000-4000-8000-000000000001"
     },
     {

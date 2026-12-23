@@ -103,7 +103,9 @@ class EditPlannedViewModelTest {
         coEvery { findById(gym.id) } returns gym
         coEvery { save(capture(saved)) } returns Unit
     }
-    private val generator = mockk<PlannedPaymentsGenerator>(relaxUnitFun = true)
+    private val generator = mockk<PlannedPaymentsGenerator> {
+        coEvery { generate(any(), any()) } answers { firstArg<PlannedPaymentRule>().copy(plannedUntil = LastPlanned) }
+    }
     private val transactionRepository = mockk<TransactionRepository>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
@@ -556,6 +558,36 @@ class EditPlannedViewModelTest {
     }
 
     @Test
+    fun `a plan being changed keeps the last date it has planned, even cut short`() {
+        // given
+        val planned = gym.copy(plannedUntil = LastPlanned)
+        coEvery { ruleRepository.findById(gym.id) } returns planned
+        openGym()
+
+        // when
+        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0))) {}
+
+        // then: saved before its payments are planned again
+        saved.single() shouldBe planned.copy(amount = PositiveDouble.unsafe(45.0))
+    }
+
+    @Test
+    fun `a plan that ended with a change is still known at the next one`() {
+        // given: read as the page opens, and at the first change; it ends there, with nothing left to pay
+        coEvery { ruleRepository.findById(gym.id) } returnsMany listOf(gym, gym, null)
+        openGym()
+
+        // when
+        viewModel.runTest(
+            events = listOf(EditPlannedScreenEvent.OnAmountChanged(45.0), EditPlannedScreenEvent.OnAmountChanged(46.0))
+        ) {}
+
+        // then
+        val ended = gym.copy(amount = PositiveDouble.unsafe(45.0), plannedUntil = LastPlanned)
+        coVerify { generator.generate(ended.copy(amount = PositiveDouble.unsafe(46.0)), previous = ended) }
+    }
+
+    @Test
     fun `a new plan set to add itself is saved so`() {
         // given
         newPlan()
@@ -664,6 +696,8 @@ class EditPlannedViewModelTest {
     }
 
     private companion object {
+        val LastPlanned: Instant = Instant.parse("2027-01-11T08:00:00Z")
+
         fun account(name: String, type: AccountType, archived: Boolean = false) = Account(
             id = AccountId(UUID.randomUUID()),
             name = NotBlankTrimmedString.unsafe(name),
