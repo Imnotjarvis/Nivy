@@ -15,6 +15,7 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.PeriodState
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.TimePeriod
@@ -51,7 +52,7 @@ class BalanceViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): BalanceState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
         }
 

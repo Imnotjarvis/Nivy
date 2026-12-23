@@ -1,31 +1,48 @@
 package com.nivy.domain.usecase.planned
 
+import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
+import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
+import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.Transaction
+import com.nivy.data.model.TransactionId
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
+import com.nivy.data.model.primitive.AssociationId
+import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
+import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
+import com.nivy.wallet.utils.atEndOfDay
 import java.time.Instant
 import javax.inject.Inject
 
-/** Pays or skips the due transactions that planned payment rules generate. */
+/**
+ * Pays or skips the due transactions that planned payment rules generate, and offers to take it
+ * back.
+ */
 class DueTransactionsUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val plannedPaymentRuleRepository: PlannedPaymentRuleRepository,
+    private val tagRepository: TagRepository,
     private val currencyRepository: CurrencyRepository,
     private val transactionAmountsUseCase: TransactionAmountsUseCase,
     private val plannedPaymentsGenerator: PlannedPaymentsGenerator,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val exchangeUseCase: ExchangeUseCase,
+    private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
+    private val timeConverter: TimeConverter,
     private val databaseTransaction: DatabaseTransaction,
+    private val undoOffers: UndoOffers,
 ) {
     /** Income minus expenses of what's due between [from] and [to], in the base currency. */
     suspend fun dueBalance(from: Instant, to: Instant): Double =
@@ -35,30 +52,69 @@ class DueTransactionsUseCase @Inject constructor(
         )
 
     /**
-     * Settles a due [transaction] [at] a time, now unless given; its due time becomes the time it
-     * was paid for. A transfer between two currencies moves its amount at the day's rate, when
-     * there's one.
+     * Pays a due [transaction], as [settle] does, and offers to take it back.
      * @return the paid transaction, or null if it was already settled
      */
-    suspend fun pay(transaction: Transaction, at: Instant? = null): Transaction? {
+    suspend fun pay(transaction: Transaction): Transaction? {
+        val settled = settle(transaction) ?: return null
+        undoOffers.offer(Undoable.Paid(settled.paid)) { takeBack(listOf(settled.handled)) }
+        return settled.paid
+    }
+
+    /**
+     * Settles a due [transaction] on its due day, late or on time, so that it counts in the month
+     * it was planned for; paid before then, now. A transfer between two currencies moves its amount
+     * at the day's rate, when there's one.
+     * @return what it became, or null if it was already settled
+     */
+    internal suspend fun settle(transaction: Transaction): Settled? {
         if (transaction.settled) return null
+        val at = minOf(transaction.time, timeProvider.utcNow())
         // Paid with a credit card, it counts when the card charges it.
-        val paid = creditCardChargeUseCase.dated(atTodaysRate(transaction).paidAt(at ?: timeProvider.utcNow()))
+        val paid = creditCardChargeUseCase.dated(atTodaysRate(transaction).paidAt(at))
         // One database transaction: the payment and what it changes in its rule land together.
-        databaseTransaction.run {
+        val handled = databaseTransaction.run {
             transactionRepository.save(paid)
             afterHandled(transaction)
         }
-        return paid
+        return Settled(paid, handled)
     }
 
-    /** Deletes the due [transactions] without paying them. */
+    /** Deletes the due [transactions] without paying them, and offers to bring them back. */
     suspend fun skip(transactions: List<Transaction>) {
-        databaseTransaction.run {
-            transactions.filterNot { it.settled }.forEach {
-                transactionRepository.deleteById(it.id)
-                afterHandled(it)
+        val due = transactions.filterNot { it.settled }
+        if (due.isEmpty()) return
+        val handled = databaseTransaction.run {
+            // Deleted, a transaction takes its tags' links with it.
+            val tags = tagRepository.findByAssociatedId(due.map { AssociationId(it.id.value) })
+            due.map { transaction ->
+                val id = AssociationId(transaction.id.value)
+                transactionRepository.deleteById(transaction.id)
+                afterHandled(transaction).copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
             }
+        }
+        undoOffers.offer(Undoable.Skipped(due)) { takeBack(handled) }
+    }
+
+    /**
+     * Makes what was [handled] due again, as it was: a rule removed as it ended with it comes back,
+     * and the occurrences planned after it go. The automatic ones whose day has come aren't added
+     * again by themselves until they are paid or skipped by hand.
+     */
+    internal suspend fun takeBack(handled: List<Handled>) {
+        databaseTransaction.run {
+            handled.mapNotNull { it.rule }.distinctBy { it.id }.forEach { rule ->
+                if (plannedPaymentRuleRepository.findById(rule.id) == null) plannedPaymentRuleRepository.save(rule)
+            }
+            handled.flatMap { it.planned }.forEach { transactionRepository.deleteById(it) }
+            transactionRepository.saveMany(handled.map { it.due })
+            tagRepository.associateMany(handled.flatMap { it.tags })
+        }
+        val endOfToday = with(timeConverter) { timeProvider.localDateNow().atEndOfDay().toUTC() }
+        val byHand = handled.filter { it.rule?.automatic == true && it.due.time <= endOfToday }
+        if (byHand.isNotEmpty()) {
+            val declined = appPreferences.declinedAutomaticPayments()
+            appPreferences.setDeclinedAutomaticPayments(declined + byHand.map { it.due.automaticKey() })
         }
     }
 
@@ -66,14 +122,15 @@ class DueTransactionsUseCase @Inject constructor(
      * Once a transaction is paid or skipped, a one-time rule has nothing left to plan, and a
      * recurring one gets more occurrences so that it keeps going.
      */
-    private suspend fun afterHandled(transaction: Transaction) {
-        val ruleId = transaction.metadata.recurringRuleId?.let(::PlannedPaymentRuleId) ?: return
-        val rule = plannedPaymentRuleRepository.findById(ruleId) ?: return
+    private suspend fun afterHandled(transaction: Transaction): Handled {
+        val rule = transaction.metadata.recurringRuleId
+            ?.let { plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it)) }
+            ?: return Handled(transaction, rule = null)
         if (rule.interval == null) {
             plannedPaymentRuleRepository.deleteById(rule.id)
-        } else {
-            plannedPaymentsGenerator.topUp(rule)
+            return Handled(transaction, rule)
         }
+        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule).map { it.id })
     }
 
     private suspend fun atTodaysRate(transaction: Transaction): Transaction =
@@ -89,4 +146,21 @@ class DueTransactionsUseCase @Inject constructor(
         val metadata = metadata.copy(paidForDateTime = this.time)
         return copy(settled = true, time = time, metadata = metadata)
     }
+
+    /** A due transaction [paid], and what to take back. */
+    internal data class Settled(val paid: Transaction, val handled: Handled)
+
+    /**
+     * A transaction that was [due], paid or skipped, and what that changed: its [rule] as it was,
+     * the occurrences [planned] after it, and the [tags] it lost.
+     */
+    internal data class Handled(
+        val due: Transaction,
+        val rule: PlannedPaymentRule?,
+        val planned: List<TransactionId> = emptyList(),
+        val tags: List<TagAssociation> = emptyList(),
+    )
 }
+
+/** How the preferences name an automatic payment taken back. */
+internal fun Transaction.automaticKey(): String = id.value.toString()

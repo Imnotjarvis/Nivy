@@ -48,6 +48,7 @@ import com.nivy.wallet.utils.rememberSwipeListenerState
 import com.nivy.design.utils.setStatusBarDarkTextCompat
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.ui.time.LocalTimeConverter
@@ -73,8 +74,11 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
 
     val view = LocalView.current
     // Keyed on the screen: opening another account or category from here reuses this composable.
-    LaunchedEffect(screen) {
-        viewModel.start(screen)
+    val changes = LocalOutsideChanges.current
+    val changesAtOpening = remember(screen) { changes }
+    LaunchedEffect(screen, changes) {
+        // Changed from outside, as Undo does, it loads again as it is: what's open stays open.
+        viewModel.start(screen, reset = changes == changesAtOpening)
     }
     // This screen colors the status bar after the account; put the theme's back when leaving.
     val lightTheme = MaterialTheme.colorScheme.isLight()

@@ -46,6 +46,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.data.TransactionHistoryItem
@@ -136,7 +137,7 @@ class ReportViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): ReportScreenState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
         }
 

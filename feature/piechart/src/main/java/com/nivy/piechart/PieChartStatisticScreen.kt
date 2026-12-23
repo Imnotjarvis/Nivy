@@ -35,6 +35,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.design.system.colors.Gray
@@ -60,7 +61,7 @@ fun BoxWithConstraintsScope.PieChartStatisticScreen(
     val viewModel: PieChartStatisticViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(LocalOutsideChanges.current) {
         viewModel.onEvent(PieChartStatisticEvent.OnStart(screen))
     }
 

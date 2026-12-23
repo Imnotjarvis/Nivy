@@ -213,11 +213,12 @@ class PlannedPaymentsGeneratorTest {
         stored.map { it.time }.forEach(::pay)
 
         // when
-        generator.topUp(rule)
+        val added = generator.topUp(rule)
 
         // then: new ones start the day after the last paid one, and the skipped one stays gone
         unpaidDates().first() shouldBe date(2026, 3, 14)
         unpaidDates().size shouldBe 72
+        added.map { it.time } shouldBe unpaidDates()
         coVerify(exactly = 0) { ruleRepository.deleteById(any()) }
     }
 

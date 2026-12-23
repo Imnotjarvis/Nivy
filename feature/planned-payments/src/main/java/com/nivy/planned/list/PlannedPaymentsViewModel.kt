@@ -18,6 +18,7 @@ import com.nivy.domain.usecase.planned.PlannedPaymentAmountsUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.data.model.Category
 import com.nivy.data.repository.CategoryRepository
+import com.nivy.ui.LocalOutsideChanges
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -51,7 +52,7 @@ class PlannedPaymentsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): PlannedPaymentsScreenState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
         }
 

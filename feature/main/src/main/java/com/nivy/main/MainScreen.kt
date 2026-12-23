@@ -2,22 +2,16 @@ package com.nivy.main
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.res.pluralStringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.accounts.AccountsTab
 import com.nivy.base.model.TransactionType
-import com.nivy.data.model.Transaction
-import com.nivy.data.model.getFromValue
-import com.nivy.data.model.getTransactionType
-import com.nivy.domain.usecase.planned.AutoPaid
 import com.nivy.home.HomeTab
 import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.data.model.MainTab
@@ -36,34 +30,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.QuickAdd
 import com.nivy.navigation.QuickAddsScreen
-import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
-import com.nivy.wallet.ui.component.transaction.label
 import com.nivy.wallet.ui.component.quickadd.currency
 import com.nivy.wallet.ui.component.quickadd.name
-import com.nivy.wallet.ui.theme.components.BottomBarMessage
 import com.nivy.wallet.ui.theme.components.BottomBarScroll
 import com.nivy.wallet.ui.theme.components.rememberBottomBarScroll
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.utils.amountAndCode
 import kotlinx.collections.immutable.ImmutableList
 import java.util.UUID
 
 /**
  * The main screen: the tab the user's on, under the bottom bar. Budget and Trends come from their
  * own features, which this one doesn't depend on, so the app hands them in: [budgetTab] and
- * [trendsTab], each taking its content's modifier as the other tabs do. The bar hides as the page
- * scrolls down and comes back as it scrolls up.
+ * [trendsTab], each taking its content's modifier as the other tabs do. [undoMessage] comes from it
+ * too, as every page has it. The bar hides as the page scrolls down and comes back as it scrolls up,
+ * and the message with it.
  */
 @Composable
 fun BoxWithConstraintsScope.MainScreen(
     budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
+    undoMessage: @Composable BoxWithConstraintsScope.(hiddenFraction: () -> Float) -> Unit,
 ) {
     val viewModel: MainViewModel = viewModel()
     val barScroll = rememberBottomBarScroll()
@@ -103,13 +94,7 @@ fun BoxWithConstraintsScope.MainScreen(
         dismiss = viewModel::dismissAmount,
     )
 
-    AddedMessage(
-        added = viewModel.added,
-        autoAdded = viewModel.autoAdded,
-        baseData = viewModel.baseData,
-        hiddenFraction = { barScroll.hiddenFraction },
-        onUndo = viewModel::undo,
-    )
+    undoMessage { barScroll.hiddenFraction }
 }
 
 /** The amount of [quickAdd], which has none of its own, entered on the keypad, under its name. */
@@ -145,62 +130,6 @@ internal fun BoxWithConstraintsScope.QuickAddAmount(
         onAmountChanged = onAmount,
     )
 }
-
-/**
- * What was just added, with Undo, above the bar while it can be taken back: what the last quick add
- * saved, or the automatic planned payments added as the app opened. It moves with the bar as
- * [hiddenFraction] hides it.
- */
-@Composable
-internal fun BoxWithConstraintsScope.AddedMessage(
-    added: QuickAdded?,
-    autoAdded: ImmutableList<AutoPaid>?,
-    baseData: AppBaseData,
-    hiddenFraction: () -> Float,
-    onUndo: () -> Unit,
-) {
-    val text = when {
-        added != null -> stringResource(
-            R.string.quick_add_added,
-            added.quickAdd.name(baseData),
-            amountAndCode(added.value.amount.value, added.value.asset.code),
-        )
-        autoAdded != null -> autoAdded.message(baseData)
-        else -> null
-    }
-    // Always there, hidden while there's nothing to take back, so that it fades in; it reads as
-    // it did while it fades out.
-    var shown by remember { mutableStateOf(text) }
-    if (text != null) shown = text
-    BottomBarMessage(
-        visible = text != null,
-        text = shown.orEmpty(),
-        action = stringResource(R.string.undo),
-        onAction = onUndo,
-        hiddenFraction = hiddenFraction,
-    )
-}
-
-// One payment by its name and amount, as a quick add is; more by their count.
-@Composable
-@ReadOnlyComposable
-private fun ImmutableList<AutoPaid>.message(baseData: AppBaseData): String {
-    val paid = singleOrNull()?.paid ?: return pluralStringResource(R.plurals.automatic_payments_added, size, size)
-    val value = paid.getFromValue()
-    return stringResource(
-        R.string.automatic_payment_added,
-        paid.name(baseData),
-        amountAndCode(value.amount.value, value.asset.code),
-    )
-}
-
-// Its title, or else its category's name, or else what it is.
-@Composable
-@ReadOnlyComposable
-private fun Transaction.name(baseData: AppBaseData): String =
-    title?.value
-        ?: baseData.categories.find { it.id == category }?.name?.value
-        ?: stringResource(getTransactionType().label())
 
 @Composable
 private fun BoxWithConstraintsScope.UI(

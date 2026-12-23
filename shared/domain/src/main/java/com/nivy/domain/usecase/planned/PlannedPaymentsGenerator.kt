@@ -115,11 +115,12 @@ class PlannedPaymentsGenerator @Inject constructor(
      * Adds occurrences after the rule's latest one, so that up to [GeneratedInstancesLimit] stay
      * unpaid, up to its end date. Nothing is deleted or re-created, so it is safe after paying or
      * skipping. A rule left with nothing to pay, all of it paid or skipped up to its end, has ended.
+     * @return the occurrences it added
      */
-    suspend fun topUp(rule: PlannedPaymentRule) {
-        val interval = rule.interval ?: return
+    suspend fun topUp(rule: PlannedPaymentRule): List<Transaction> {
+        val interval = rule.interval ?: return emptyList()
         val existing = transactionRepository.findAllByRecurringRuleId(recurringRuleId = rule.id.value)
-        val values = values(rule) ?: return
+        val values = values(rule) ?: return emptyList()
         val unpaid = existing.count { !it.settled }
         // None at all when every occurrence so far was skipped: there's nothing to follow.
         val latest = existing.maxOfOrNull { it.dueDate() }
@@ -131,6 +132,7 @@ class PlannedPaymentsGenerator @Inject constructor(
             transactionRepository.saveMany(added)
             if (unpaid + added.size == 0) removeIfEnded(rule)
         }
+        return added
     }
 
     // A rule with an end date and nothing left to pay has ended; one without one never does.

@@ -27,8 +27,8 @@ sealed interface DataWriteEvent {
     data object AllDataChange : DataWriteEvent
 
     /**
-     * Transactions were added or deleted without leaving Home, as a quick add and its undo do:
-     * Home lists them again, and the accounts tab works out the balances again.
+     * Transactions, or what a page shows beside them, changed without leaving the page, as a quick
+     * add, an automatic payment and Undo do: the page on screen loads again.
      */
     data object TransactionsChanged : DataWriteEvent
 }
