@@ -374,12 +374,14 @@ One that looks smaller than those around it gives way to another drawing, as
   stays: colors, percentages, counts, a chart's shape, exchange rates, and the fixed sizes
   purchases are sorted by ("under 15 EUR"). An amount written on a chart is left out, its room
   kept, so that the chart stays as it is. What's being typed shows, on the keypad and in its form;
-  the amount a form opened with stays hidden until another is typed (`hiddenInForm`), and a tap
-  opens it on the keypad. A text kept with an amount in it, as an answer of Insights is, keeps the
-  real one and is masked where it's drawn. The shared formatters do all this, while the page is
-  composed: an amount written ahead, in a view model or in `remember`, wouldn't follow the switch,
-  and one compared by its text would be the same as any other. `formatAlways` writes one that's
-  never hidden, for what's typed or kept.
+  the amount a form opened with stays hidden until another is typed (`hiddenInForm`), as does one
+  worked out from it, which would tell it, and a tap opens it on the keypad. A text kept with an
+  amount in it, as a question asked in Insights and its answer are, keeps the real one and is masked
+  where it's drawn. An import shows what the picked file holds, its amounts too, so that how it's
+  read can be checked. The shared formatters do all this, while the page is composed: an amount
+  written ahead, in a view model or in `remember`, wouldn't follow the switch, and one compared or
+  searched by its text would be the same as any other. `formatAlways` writes one that's never
+  hidden, for what's typed, kept, compared or searched.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
@@ -485,6 +487,12 @@ One that looks smaller than those around it gives way to another drawing, as
   "Also add it to X's transactions" under it; a payment back can be ticked "This is interest"; the
   color is a row that opens the picker. A delete names what it deletes, and a wait has no close
   button.
+- **Search:** it finds a transaction by its title, its note, its amount, and the name of its
+  category, its account, either account of a transfer or one of its tags, with or without the #. An
+  amount is found by the digits typed, however its thousands and decimals are set apart: "24" finds
+  24.00 to 24.99, "24.5" finds 24.50 to 24.59, and "24.50" that one alone. Search opens from the
+  first row of Home's menu, and from the bar that pulling Home's list down shows. Before anything is
+  typed, it lists nothing.
 - **Exchange rates:** a rate is what 1 of the base currency buys, which a grey line under the page's
   title says once ("What 1 EUR buys"). The search, by code or by name, stays over the list. "Set by
   you" and "Automatic" are a panel each, the title its first piece, left out with no rate in it. A

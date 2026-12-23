@@ -180,7 +180,7 @@ class HomeMenuMotionTest(
     // button, the menu, the bounds of what's lighter than the page, halfway to the lightest of it,
     // its fill, if that's far enough from the page to be drawn; the menu's fill in the middle of its
     // top padding, above its first row; its rows' darkest ink, clear of its corners; how many of its
-    // rows are there to tap, by Settings'; the button's turn, in degrees clockwise; and whether it's
+    // rows are there to tap, by the first's; the button's turn, in degrees clockwise; and whether it's
     // all as before the tap.
     private class Frame(
         val page: Int,
@@ -294,7 +294,7 @@ private const val OpenFrames = 15
 // tag.
 private val Page = Color(0xFF2C5BD0)
 private const val Corner = 2
-private const val FirstRow = "Settings"
+private const val FirstRow = "Search"
 private const val ButtonTag = "home_more_menu_button"
 
 // In dp: the button's top and size, and the menu's top under it, which is where the layout has it;

@@ -6,6 +6,7 @@ import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.data.model.PositiveValue
@@ -19,7 +20,9 @@ import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.design.system.colors.Palette
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
@@ -29,9 +32,12 @@ import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SearchScreen
+import com.nivy.search.usecase.SearchTransactionsUseCase
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
+import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewCategory
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
@@ -40,7 +46,6 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
-import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -69,10 +74,16 @@ class SearchViewModelTest : ComposeViewModelTest() {
     private val lunchFund = transfer(title = "Lunch fund", amount = 100.0)
     private val teamLunch = expense(title = "Team lunch", amount = 40.0, settled = false)
 
+    // A dinner paid from an account of its own, and one still to pay, in a category of their own.
+    private val eatingOut = previewCategory("Eating out")
+    private val cash = previewAccount("Cash", Palette.Green)
+    private val dinner = expense(title = "Da Gino", category = eatingOut.id, account = cash.id)
+    private val nextDinner = expense(title = "Da Gino", settled = false, category = eatingOut.id)
+
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAll() } returns listOf(
             coffee, rent, paidSalary, laterSalary, nextSalary, missedSalary,
-            lunch, lunchInNewYork, lunchRefund, lunchFund, teamLunch,
+            lunch, lunchInNewYork, lunchRefund, lunchFund, teamLunch, dinner, nextDinner,
         )
     }
     private val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
@@ -87,6 +98,10 @@ class SearchViewModelTest : ComposeViewModelTest() {
     private val results = listOf(TransactionHistoryDateDivider(LocalDate.of(2023, 11, 1), 0.0, 0.0))
 
     private val viewModel = SearchViewModel(
+        searchTransactionsUseCase = SearchTransactionsUseCase(
+            tagRepository = mockk<TagRepository> { coEvery { findAll() } returns emptyList() },
+            dispatchers = TestDispatchersProvider,
+        ),
         transactionsWithDateDividersUseCase = mockk<TransactionsWithDateDividersUseCase> {
             coEvery { withDateDividers(any(), capture(searched)) } returns results
         },
@@ -98,8 +113,8 @@ class SearchViewModelTest : ComposeViewModelTest() {
             dispatchers = TestDispatchersProvider,
         ),
         dueTransactionsUseCase = dueTransactionsUseCase,
-        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns persistentListOf() },
-        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
+        accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(cash) },
+        categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(eatingOut) },
         currencyRepository = mockk<CurrencyRepository> {
             coEvery { getBaseCurrency() } returns Eur
         },
@@ -126,6 +141,20 @@ class SearchViewModelTest : ComposeViewModelTest() {
             transactions shouldBe results
         }
         searched.captured shouldBe listOf(coffee)
+    }
+
+    @Test
+    fun `a category's or an account's name lists its transactions, paid and still to pay`() {
+        viewModel.runTest(events = listOf(SearchEvent.Search("eating out"))) {
+            searchQuery shouldBe "eating out"
+            overdue.trns shouldBe listOf(nextDinner)
+        }
+        searched.captured shouldBe listOf(dinner)
+
+        viewModel.runTest(events = listOf(SearchEvent.Search("cash"))) {
+            overdue.trns.shouldBeEmpty()
+        }
+        searched.captured shouldBe listOf(dinner)
     }
 
     @Test
@@ -233,16 +262,18 @@ class SearchViewModelTest : ComposeViewModelTest() {
         amount: Double = 10.0,
         currency: AssetCode = Eur,
         settled: Boolean = true,
+        category: CategoryId? = null,
+        account: AccountId = AccountId(UUID.randomUUID()),
     ) = Expense(
         id = TransactionId(UUID.randomUUID()),
         title = NotBlankTrimmedString.unsafe(title),
         description = null,
-        category = null,
+        category = category,
         time = Instant.parse("2023-11-01T10:00:00Z"),
         settled = settled,
         metadata = Metadata,
         value = value(amount, currency),
-        account = AccountId(UUID.randomUUID()),
+        account = account,
     )
 
     private fun income(title: String, time: String, settled: Boolean, amount: Double = 1_800.0) = Income(

@@ -171,7 +171,7 @@ private fun SearchButton(
             modifier = Modifier
                 .weight(5f)
                 .padding(vertical = 12.dp),
-            text = stringResource(R.string.search_titles_and_notes),
+            text = stringResource(R.string.search_transactions),
             maxLines = 1,
             style = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -102,13 +102,13 @@ class TagRepository @Inject constructor(
         tagIds: List<TagId>
     ): Map<TagId, List<TagAssociation>> {
         return withContext(dispatchersProvider.io) {
-            tagAssociationDao.findByAllAssociatedIdForTagId(
-                tagIds.toRawValues()
-            ).entries.associate { (id, associations) ->
-                with(mapper) {
-                    TagId(id) to associations.map { it.toDomain() }
+            tagIds.toRawValues().chunked(MAX_SQL_LITE_QUERY_SIZE)
+                .flatMap { tagAssociationDao.findByAllAssociatedIdForTagId(it).entries }
+                .associate { (id, associations) ->
+                    with(mapper) {
+                        TagId(id) to associations.map { it.toDomain() }
+                    }
                 }
-            }
         }
     }
 
