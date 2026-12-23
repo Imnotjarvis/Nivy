@@ -156,11 +156,11 @@ class BudgetsScreenPanelsPaparazziTest(
         val TenYears = sampleRange(LocalDate.of(2017, 1, 1), LocalDate.of(2026, 11, 30))
             .copy(leftOut = LeftOut(income = 10_000.0, invested = 500.0))
 
-        // 1,576.5 dp: the three panels, 16 dp under the frame's top and 16 dp over the navigation bar.
-        const val Panels = 3_153
+        // 1,610.5 dp: the three panels, 16 dp under the frame's top and 16 dp over the navigation bar.
+        const val Panels = 3_221
 
-        // 2,716.5 dp: the three in their other states, the spending money left once October went over,
+        // 2,777 dp: the three in their other states, the spending money left once October went over,
         // and the salary's over years.
-        const val OtherStates = 5_433
+        const val OtherStates = 5_554
     }
 }

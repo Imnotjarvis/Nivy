@@ -167,7 +167,7 @@ class SimulatorRoomPaparazziTest : PaparazziScreenshotTest() {
 
     private companion object {
         // 360 dp wide at the Pixel 6 Pro's density, 3.5 pixels a dp, and tall enough for both panels.
-        val NarrowPhone = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260, screenHeight = 3_500)
+        val NarrowPhone = DeviceConfig.PIXEL_6_PRO.copy(screenWidth = 1_260, screenHeight = 3_600)
 
         val Insurance = SimulatorSample.Items[1]
         val Fuel = SimulatorSample.Items[2]

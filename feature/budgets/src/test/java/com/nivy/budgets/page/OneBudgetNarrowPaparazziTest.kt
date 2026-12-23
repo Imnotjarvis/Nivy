@@ -33,7 +33,7 @@ class OneBudgetNarrowPaparazziTest : PaparazziScreenshotTest(showSystemUi = fals
         )
 
         // then
-        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(width = 720, height = 3800).copy(fontScale = 1.5f))
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(width = 720, height = 4100).copy(fontScale = 1.5f))
         snapshot(PaparazziTheme.Light) {
             OnNovember12 { UI(state) }
         }

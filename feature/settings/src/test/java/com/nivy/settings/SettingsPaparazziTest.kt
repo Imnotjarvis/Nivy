@@ -131,11 +131,11 @@ class SettingsPaparazziTest(
     }
 
     private companion object {
-        // 3,200 dp: taller than the whole page.
-        const val WholePage = 6_400
+        // 3,350 dp: taller than the whole page.
+        const val WholePage = 6_700
 
-        // 1,500 dp: Your data three times over.
-        const val ThreeSections = 3_000
+        // 1,560 dp: Your data three times over.
+        const val ThreeSections = 3_120
 
         // 360 dp, a small phone's width.
         const val Narrow = 720

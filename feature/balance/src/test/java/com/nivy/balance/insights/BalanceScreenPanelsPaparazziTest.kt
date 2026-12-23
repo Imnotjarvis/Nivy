@@ -99,11 +99,11 @@ class BalanceScreenPanelsPaparazziTest(
     private companion object {
         val November: MonthDetail = checkNotNull(BalanceSample.State.detail)
 
-        // 1,068 dp: the running month's three panels, 16 dp under the frame's top and 16 dp over the
+        // 1,086 dp: the running month's three panels, 16 dp under the frame's top and 16 dp over the
         // navigation bar.
-        const val RunningMonth = 2_136
+        const val RunningMonth = 2_172
 
-        // 1,269.5 dp: a finished month's three, and the running one's balance without a forecast.
-        const val OtherStates = 2_539
+        // 1,290 dp: a finished month's three, and the running one's balance without a forecast.
+        const val OtherStates = 2_580
     }
 }
