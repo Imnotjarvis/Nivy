@@ -1,5 +1,6 @@
 package com.nivy.piechart
 
+import androidx.compose.ui.graphics.Color
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
@@ -7,22 +8,16 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
-import com.nivy.data.model.Budget
-import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
-import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionId
-import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
-import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.TransactionRepository
-import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.piechart.usecase.PieChartData
 import com.nivy.piechart.usecase.PieChartUseCase
@@ -32,8 +27,9 @@ import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.domain.data.TransactionHistoryEntry
-import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.ui.component.Breakdown
+import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewTransaction
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.MockKMatcherScope
@@ -49,8 +45,9 @@ import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
-import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.util.UUID
 
@@ -58,27 +55,17 @@ class PieChartStatisticViewModelTest {
 
     private val bank = AccountId(UUID.randomUUID())
     private val groceries = CategoryId(UUID.randomUUID())
-    private val rent = CategoryId(UUID.randomUUID())
 
-    private val lunch = expense(25.0, "2026-11-03T12:00:00Z", groceries)
-    private val dinner = expense(40.0, "2026-11-05T20:00:00Z", groceries)
-    private var stored = listOf<Transaction>(lunch, dinner)
-
-    private val november = ClosedTimeRange(
-        from = Instant.parse("2026-11-01T00:00:00Z"),
-        to = Instant.parse("2026-11-30T23:59:59Z"),
-    )
-    private val food = PieChartStatisticScreen(
-        type = TransactionType.EXPENSE,
-        budgetPage = BudgetPage(budget = budget("Food", listOf(groceries)), month = "November 2026", range = november),
-    )
-
+    // The month the page asked last to be compared with.
+    private var comparedWith: MonthBefore? = null
     private val pieChartUseCase = mockk<PieChartUseCase> {
-        coEvery { pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
-            PieChartData(totalAmount = 0.0, categoryAmounts = persistentListOf())
+        coEvery { pieChart(any(), any(), any(), any(), any(), any(), any()) } answers {
+            comparedWith = arg(6)
+            NothingSpent
+        }
     }
+    private var stored = emptyList<Transaction>()
     private val transactionRepository = mockk<TransactionRepository> {
-        coEvery { findAllBetween(any(), any()) } answers { stored }
         coEvery { findByIds(any()) } answers { stored.filter { it.id in firstArg<List<TransactionId>>() } }
     }
     private val appPreferences = mockk<AppPreferences> {
@@ -89,21 +76,12 @@ class PieChartStatisticViewModelTest {
     private val periodState = PeriodState(FixedTime)
     private val viewModel = PieChartStatisticViewModel(
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
+        transactionRepository = transactionRepository,
         periodState = periodState,
         pieChartUseCase = pieChartUseCase,
         appPreferences = appPreferences,
         timeProvider = FixedTime,
         timeConverter = TestTimeConverter(),
-        accountRepository = mockk { coEvery { findAll() } returns listOf(account(bank)) },
-        categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
-        // The list under the chart: its rows, without the days' headers.
-        transactionsWithDateDividersUseCase = mockk {
-            coEvery { withDateDividers(any(), any()) } answers {
-                secondArg<List<Transaction>>().map { TransactionHistoryEntry(it) }
-            }
-        },
-        features = mockk(relaxed = true),
-        transactionRepository = transactionRepository,
         dispatchers = TestDispatchersProvider,
     )
 
@@ -119,35 +97,11 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `a budget's page shows its expenses as they are now, without one deleted since`() {
-        viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(food))) {
-            history shouldBe listOf(lunch, dinner).map { TransactionHistoryEntry(it) }
-        }
-
-        // The dinner is deleted from the page; back on it, the page shows again.
-        stored = listOf(lunch)
-
-        viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(food))) {
-            history shouldBe listOf(lunch).map { TransactionHistoryEntry(it) }
-        }
-    }
-
-    @Test
-    fun `a budget's page lists only the budget's expenses, of its month`() {
-        stored = listOf(lunch, expense(800.0, "2026-11-01T09:00:00Z", rent))
-
-        viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(food))) {
-            history shouldBe listOf(lunch).map { TransactionHistoryEntry(it) }
-        }
-        coVerify { transactionRepository.findAllBetween(november.from, november.to) }
-    }
-
-    @Test
     fun `a month chosen after another stays chosen, even when the other one's load ends last`() {
-        // December's chart comes slowly: January is chosen, and comes, before it does.
+        // December's total comes slowly: January is chosen, and comes, before it does.
         val december = CompletableDeferred<Unit>()
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
-            val month = secondArg<FromToTimeRange>().from!!.atZone(ZoneId.of("UTC")).monthValue
+            val month = secondArg<FromToTimeRange>().month()
             if (month == 12) december.await()
             PieChartData(totalAmount = month.toDouble(), categoryAmounts = persistentListOf())
         }
@@ -171,7 +125,7 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `split by account where the chart covers more than one, and the split is remembered`() {
+    fun `split by account where the page covers more than one, and the split is remembered`() {
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byAccount
 
         viewModel.runTest(events = listOf(start, PieChartStatisticEvent.OnBreakdownSelected(Breakdown.Accounts))) {
@@ -183,7 +137,7 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `the chart says how much of its type was left out of the statistics`() {
+    fun `the page says how much of its type was left out of the statistics`() {
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
             PieChartData(totalAmount = 30.0, categoryAmounts = persistentListOf(), leftOut = 10_000.0)
 
@@ -194,7 +148,7 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `the chart opens split as last chosen`() {
+    fun `the page opens split as last chosen`() {
         coEvery { appPreferences.pieChartByAccount() } returns true
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byAccount
 
@@ -204,7 +158,7 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `with one account, the chart splits by category, whatever was chosen`() {
+    fun `with one account, the page splits by category, whatever was chosen`() {
         coEvery { appPreferences.pieChartByAccount() } returns true
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
             byAccount.copy(accountsCovered = 1)
@@ -216,44 +170,99 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `a tapped account is selected, its row first, and a second tap clears it`() {
-        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byAccount
-        val selectCard = PieChartStatisticEvent.OnAccountClicked(card)
-
-        viewModel.runTest(events = listOf(start, selectCard)) {
-            selectedAccount shouldBe card
-            accountAmounts.map { it.account } shouldBe listOf(card, account(bank))
+    fun `a month with nothing has no other split, and the next one with something has it as chosen`() {
+        // given: nothing in December
+        coEvery { appPreferences.pieChartByAccount() } returns true
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            if (secondArg<FromToTimeRange>().month() == 12) NothingSpent.copy(accountsCovered = 2) else byAccount
         }
-        viewModel.runTest(events = listOf(selectCard)) {
-            selectedAccount shouldBe null
-            accountAmounts.map { it.account } shouldBe listOf(account(bank), card)
-        }
-    }
 
-    @Test
-    fun `a tap on the Unspecified slice selects it, its row first, and a second tap clears it`() {
-        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byCategory
-        val selectUnspecified = PieChartStatisticEvent.OnCategoryClicked(SelectedCategory(category = null))
-
-        viewModel.runTest(events = listOf(start, selectUnspecified)) {
-            selectedCategory shouldBe SelectedCategory(category = null)
-            categoryAmounts.map { it.category } shouldBe listOf(null, groceriesCategory)
+        // then
+        viewModel.runTest(events = listOf(start, PieChartStatisticEvent.OnSetPeriod(December))) {
+            showBreakdownToggle shouldBe false
+            breakdown shouldBe Breakdown.Categories
         }
-        viewModel.runTest(events = listOf(selectUnspecified)) {
-            selectedCategory shouldBe null
-            categoryAmounts.map { it.category } shouldBe listOf(groceriesCategory, null)
+        viewModel.runTest(events = listOf(PieChartStatisticEvent.OnSetPeriod(November))) {
+            showBreakdownToggle shouldBe true
+            breakdown shouldBe Breakdown.Accounts
         }
     }
 
     @Test
-    fun `a tap off the slices clears the selection, Unspecified's too`() {
-        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byCategory
-        val selectUnspecified = PieChartStatisticEvent.OnCategoryClicked(SelectedCategory(category = null))
-        val tapOffTheSlices = PieChartStatisticEvent.OnCategoryClicked(null)
+    fun `a finished month is compared with all of the one before`() {
+        // given
+        val september = TimePeriod(month = Month.fromMonthValue(9), year = 2026)
 
-        viewModel.runTest(events = listOf(start, selectUnspecified, tapOffTheSlices)) {
-            selectedCategory shouldBe null
-            categoryAmounts.map { it.category } shouldBe listOf(groceriesCategory, null)
+        // when
+        viewModel.runTest(events = listOf(start, PieChartStatisticEvent.OnSetPeriod(september))) {
+            // then
+            comparedWith?.month shouldBe YearMonth.of(2026, 8)
+            comparedWith?.sameDay shouldBe null
+        }
+    }
+
+    @Test
+    fun `the running month is compared by the same day, from the day months start on`() {
+        // when: on November 15, in the month from November 1
+        viewModel.runTest(events = listOf(start)) {
+            // then
+            comparedWith?.month shouldBe YearMonth.of(2026, 10)
+            comparedWith?.sameDay shouldBe LocalDate.of(2026, 10, 15)
+        }
+
+        // when: in the month from October 25
+        periodState.setStartDayOfMonth(25)
+        periodState.initSelected(startDayOfMonth = 25)
+        viewModel.runTest(events = listOf(start)) {
+            // then
+            comparedWith?.month shouldBe YearMonth.of(2026, 9)
+            comparedWith?.sameDay shouldBe LocalDate.of(2026, 10, 16)
+        }
+    }
+
+    @Test
+    fun `a range, and a page given its transactions, are compared with nothing`() {
+        // given: compared, until the page is of something else
+        val range = TimePeriod(fromToRange = November.toRange(1, TestTimeConverter(), FixedTime))
+        val expense = previewTransaction(TransactionType.EXPENSE, previewAccount("Bank", Color.Blue), 25.0)
+        val given = PieChartStatisticScreen(type = TransactionType.EXPENSE, transactions = persistentListOf(expense))
+
+        // then
+        viewModel.runTest(events = listOf(start)) { (comparedWith != null) shouldBe true }
+        viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(given))) { comparedWith shouldBe null }
+        viewModel.runTest(events = listOf(start, PieChartStatisticEvent.OnSetPeriod(range))) {
+            comparedWith shouldBe null
+        }
+    }
+
+    @Test
+    fun `how a month compares comes with its total, never beside another month's`() {
+        // given: each month's change is its number, December's coming once this completes
+        val december = CompletableDeferred<Unit>()
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            val month = secondArg<FromToTimeRange>().month()
+            if (month == 12) december.await()
+            NothingSpent.copy(
+                totalAmount = month.toDouble(),
+                change = ChangeFromBefore(month.toDouble(), YearMonth.of(2026, month - 1), sameDay = null),
+            )
+        }
+        viewModel.runTest(events = listOf(start)) { change?.amount shouldBe 11.0 }
+        val states = mutableListOf<PieChartStatisticState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = {
+                viewModel.onEvent(PieChartStatisticEvent.OnSelectNextMonth)
+                december.complete(Unit)
+            },
+        ) {
+            // then
+            change?.amount shouldBe 12.0
+        }
+        states.filter { it.contentPeriod != null }.forEach { state ->
+            state.change?.amount shouldBe state.totalAmount
         }
     }
 
@@ -276,8 +285,8 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `opened for income after expenses, the chart isn't whole until it's loaded`() {
-        // given: the income's chart comes once this completes
+    fun `opened for income after expenses, the page isn't whole until it's loaded`() {
+        // given: the income comes once this completes
         val income = CompletableDeferred<Unit>()
         coEvery {
             pieChartUseCase.pieChart(any(), any(), TransactionType.INCOME, any(), any(), any(), any())
@@ -300,11 +309,64 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
+    fun `income opened after expenses starts with nothing of theirs, and expenses again with it all`() {
+        // given: the expenses, loaded and left
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
+            byAccount.copy(leftOut = 40.0, change = ChangeFromBefore(5.0, YearMonth.of(2026, 10), sameDay = null))
+        viewModel.runTest(events = listOf(start)) {}
+        val income = PieChartStatisticScreen(type = TransactionType.INCOME)
+        val expensesAgain = PieChartStatisticScreen(type = TransactionType.EXPENSE)
+
+        // when: before either's own load, which the page starts once it's drawn
+        runComposeTest(present = { viewModel.uiState() }, actions = {}) {
+            // then
+            on(expensesAgain) shouldBe this
+            on(income).run {
+                transactionType shouldBe TransactionType.INCOME
+                period shouldBe November
+                contentPeriod shouldBe null
+                totalAmount shouldBe 0.0
+                leftOut shouldBe 0.0
+                categoryAmounts shouldBe emptyList()
+                accountAmounts shouldBe emptyList()
+                showBreakdownToggle shouldBe false
+                change shouldBe null
+            }
+        }
+
+        // when: the income is loaded
+        viewModel.runTest(events = listOf(PieChartStatisticEvent.OnStart(income))) {
+            // then
+            on(income) shouldBe this
+            contentPeriod shouldBe November
+        }
+    }
+
+    @Test
+    fun `a month picked before the page is loaded is the page's all the same`() {
+        // given: November's income doesn't come before December is picked
+        val november = CompletableDeferred<Unit>()
+        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+            if (secondArg<FromToTimeRange>().month() == 11) november.await()
+            byCategory
+        }
+        val income = PieChartStatisticScreen(type = TransactionType.INCOME)
+
+        // when
+        val events = listOf(PieChartStatisticEvent.OnStart(income), PieChartStatisticEvent.OnSetPeriod(December))
+        viewModel.runTest(events = events) {
+            // then
+            contentPeriod shouldBe December
+            on(income) shouldBe this
+        }
+    }
+
+    @Test
     fun `a month picked changes label and content together`() {
         // given: each month's total is its number, December's coming once this completes
         val december = CompletableDeferred<Unit>()
         coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
-            val month = secondArg<FromToTimeRange>().from!!.atZone(ZoneId.of("UTC")).monthValue
+            val month = secondArg<FromToTimeRange>().month()
             if (month == 12) december.await()
             PieChartData(totalAmount = month.toDouble(), categoryAmounts = persistentListOf())
         }
@@ -329,31 +391,10 @@ class PieChartStatisticViewModelTest {
     }
 
     @Test
-    fun `an Undo leaves the picked category picked, unless nothing is left of it`() {
-        // given
-        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns byCategory
-        val selectUnspecified = PieChartStatisticEvent.OnCategoryClicked(SelectedCategory(category = null))
-        val undone = start.copy(opening = false)
-
-        viewModel.runTest(events = listOf(start, selectUnspecified, undone)) {
-            // then
-            selectedCategory shouldBe SelectedCategory(category = null)
-            categoryAmounts.map { it.category } shouldBe listOf(null, groceriesCategory)
-        }
-
-        // given
-        coEvery { pieChartUseCase.pieChart(any(), any(), any(), any(), any(), any(), any()) } returns
-            byCategory.copy(categoryAmounts = persistentListOf(CategoryAmount(groceriesCategory, 70.0)))
-
-        viewModel.runTest(events = listOf(undone)) {
-            // then
-            selectedCategory shouldBe null
-        }
-    }
-
-    @Test
     fun `a report's chart no longer counts what Undo took back, then or once opened again`() {
         // given: a report's lunch and dinner, the dinner planned
+        val lunch = previewTransaction(TransactionType.EXPENSE, previewAccount("Bank", Color.Blue), 25.0) as Expense
+        val dinner = lunch.copy(id = TransactionId(UUID.randomUUID()))
         val report = PieChartStatisticEvent.OnStart(
             PieChartStatisticScreen(type = TransactionType.EXPENSE, transactions = persistentListOf(dinner, lunch)),
         )
@@ -382,7 +423,7 @@ class PieChartStatisticViewModelTest {
         accountIdFilterList = any(),
         treatTransferAsIncExp = any(),
         existingTransactions = transactions,
-        onlyExisting = true,
+        monthBefore = null,
     )
 
     private val start = PieChartStatisticEvent.OnStart(PieChartStatisticScreen(type = TransactionType.EXPENSE))
@@ -415,31 +456,8 @@ class PieChartStatisticViewModelTest {
             ),
         )
 
-    private fun budget(name: String, categories: List<CategoryId>) = Budget(
-        id = BudgetId(UUID.randomUUID()),
-        name = NotBlankTrimmedString.unsafe(name),
-        amount = PositiveDouble.unsafe(400.0),
-        categories = categories,
-        accounts = emptyList(),
-        orderNum = 0.0,
-    )
-
-    private fun expense(amount: Double, time: String, category: CategoryId) = Expense(
-        id = TransactionId(UUID.randomUUID()),
-        title = null,
-        description = null,
-        category = category,
-        time = Instant.parse(time),
-        settled = true,
-        metadata = TransactionMetadata(
-            recurringRuleId = null,
-            paidForDateTime = null,
-            loanRecordId = null,
-            purchaseDateTime = null,
-        ),
-        value = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.unsafe("EUR")),
-        account = bank,
-    )
+    // The month the range starts in.
+    private fun FromToTimeRange.month() = checkNotNull(from).atZone(ZoneId.of("UTC")).monthValue
 
     private fun account(id: AccountId) = Account(
         id = id,
@@ -456,6 +474,7 @@ class PieChartStatisticViewModelTest {
     private companion object {
         val November = TimePeriod(month = Month.fromMonthValue(11), year = 2026)
         val December = TimePeriod(month = Month.fromMonthValue(12), year = 2026)
+        val NothingSpent = PieChartData(totalAmount = 0.0, categoryAmounts = persistentListOf())
 
         /** November 15, 2026, noon, in UTC. */
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 15, 12, 0))

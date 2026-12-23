@@ -178,9 +178,29 @@ fun Color.asMark(): Color {
     return Color(value, value, value, alpha)
 }
 
+/**
+ * The greys of a chart's [count] parts in minimal colors, in their order, the largest first: from one well
+ * off the panel on to the faintest a mark is ([asMark]). The first are the furthest apart, as they're what
+ * most of the chart is; the more parts, the nearer the last ones.
+ */
+fun partGreys(count: Int): List<Color> {
+    val (first, last) = if (ColorMode.dark) FirstPartDark to MarkGreyDark else FirstPartLight to MarkGreyLight
+    fun way(steps: Int) = 1f - PartGreyStep.pow(steps)
+    return List(count) { index ->
+        val value = if (index == 0) first else first + (last - first) * way(index) / way(count - 1)
+        Color(value, value, value)
+    }
+}
+
 // The lightest grey a mark is on light panels, and the darkest on dark ones, in minimal colors.
 private const val MarkGreyLight = 0x86 / 255f
 private const val MarkGreyDark = 0x7A / 255f
+
+// The grey of a chart's largest part, on light panels and on dark ones, and how much of the way left to the
+// faintest one the next part leaves.
+private const val FirstPartLight = 0x2E / 255f
+private const val FirstPartDark = 0xE0 / 255f
+private const val PartGreyStep = 0.8f
 
 /**
  * This color 40% less saturated, its hue and lightness kept: people's own colors, mostly picked

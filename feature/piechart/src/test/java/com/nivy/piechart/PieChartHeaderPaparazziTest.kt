@@ -8,6 +8,7 @@ import com.nivy.ui.R
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.theme.components.TotalPageHeader
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -26,7 +27,7 @@ class PieChartHeaderPaparazziTest(
     fun `snapshot the collapsed header with a shortened total`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
-                Header(
+                TotalPageHeader(
                     title = stringResource(R.string.expenses),
                     folded = true,
                     label = stringResource(R.string.expenses),

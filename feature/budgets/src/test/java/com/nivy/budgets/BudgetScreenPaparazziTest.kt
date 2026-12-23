@@ -22,7 +22,6 @@ import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.split.Bills
@@ -32,7 +31,6 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.UUID
@@ -108,10 +106,6 @@ class BudgetScreenPaparazziTest(
         val state = SampleBudgetState.copy(
             budgets = SampleBudgetState.budgets.map { it.copy(spentAmount = 0.0) }.toImmutableList(),
             split = split,
-            timeRange = FromToTimeRange(
-                from = Instant.parse("2026-12-01T00:00:00Z"),
-                to = Instant.parse("2026-12-31T23:59:59Z"),
-            ),
             period = december,
             contentPeriod = december,
         )
@@ -176,10 +170,6 @@ class BudgetScreenPaparazziTest(
         )
         val state = SampleBudgetState.copy(
             split = split,
-            timeRange = FromToTimeRange(
-                from = Instant.parse("2026-10-01T00:00:00Z"),
-                to = Instant.parse("2026-10-31T23:59:59Z"),
-            ),
             period = october,
             contentPeriod = october,
         )
@@ -204,10 +194,6 @@ class BudgetScreenPaparazziTest(
         )
         val state = SampleBudgetState.copy(
             split = split,
-            timeRange = FromToTimeRange(
-                from = Instant.parse("2026-10-01T00:00:00Z"),
-                to = Instant.parse("2026-10-31T23:59:59Z"),
-            ),
             period = october,
             contentPeriod = october,
         )
@@ -229,10 +215,6 @@ class BudgetScreenPaparazziTest(
         )
         val state = SampleBudgetState.copy(
             split = split,
-            timeRange = FromToTimeRange(
-                from = Instant.parse("2026-10-25T00:00:00Z"),
-                to = Instant.parse("2026-11-24T23:59:59Z"),
-            ),
             period = october,
             contentPeriod = october,
         )
@@ -308,10 +290,6 @@ class BudgetScreenPaparazziTest(
         val state = SampleBudgetState.copy(
             split = split,
             salaryFromIncome = true,
-            timeRange = FromToTimeRange(
-                from = Instant.parse("2026-10-01T00:00:00Z"),
-                to = Instant.parse("2026-10-31T23:59:59Z"),
-            ),
             period = october,
             contentPeriod = october,
         )

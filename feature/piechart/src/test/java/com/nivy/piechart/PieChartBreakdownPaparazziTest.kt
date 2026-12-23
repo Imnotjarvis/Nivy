@@ -6,6 +6,7 @@ import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.Breakdown
 import org.junit.Test
 import org.junit.runner.RunWith
 

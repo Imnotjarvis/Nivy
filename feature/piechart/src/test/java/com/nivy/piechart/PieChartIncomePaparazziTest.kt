@@ -1,0 +1,36 @@
+package com.nivy.piechart
+
+import com.google.testing.junit.testparameterinjector.TestParameter
+import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.Theme
+import com.nivy.ui.testing.PaparazziScreenshotTest
+import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.component.Breakdown
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** A month's income: where it came from, or the accounts it was paid into. */
+@RunWith(TestParameterInjector::class)
+class PieChartIncomePaparazziTest(
+    @TestParameter
+    private val theme: PaparazziTheme,
+    @TestParameter
+    private val colors: Colors,
+    @TestParameter
+    private val breakdown: Breakdown,
+) : PaparazziScreenshotTest() {
+    enum class Colors { Default, Minimal }
+
+    @Test
+    fun `snapshot the income split by category or by account`() {
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(
+                if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT,
+                timeProvider = PieChartSample.November9,
+            ) {
+                UI(state = PieChartSample.Income.copy(breakdown = breakdown))
+            }
+        }
+    }
+}
