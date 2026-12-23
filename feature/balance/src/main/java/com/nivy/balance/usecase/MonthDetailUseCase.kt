@@ -71,8 +71,8 @@ import javax.inject.Inject
 import kotlin.random.Random
 
 /**
- * The net worth screen's [MonthDetail] of a period, from the accounts in the balance, amounts in
- * the base currency. Its balance a step at a time is the wallet's, as the screen's current balance
+ * The Balance page's [MonthDetail] of a period, from the accounts in the balance, amounts in
+ * the base currency. Its balance a step at a time is the wallet's, as the page's active balance
  * is, and ahead it adds what's due as the balance after planned payments does.
  */
 class MonthDetailUseCase @Inject constructor(
@@ -214,7 +214,7 @@ class MonthDetailUseCase @Inject constructor(
                     edges = sizeEdges(rates.factor(AssetCode.EUR) ?: 1.0),
                 ),
                 holdings = holdings,
-                runway = runway(holdings.netWorth, month.monthlySpending()),
+                runway = runway(holdings.balance, month.monthlySpending()),
                 outlook = outlook,
                 unusual = unusual,
                 leftOut = leftOut,
@@ -431,7 +431,7 @@ class MonthDetailUseCase @Inject constructor(
         return Holdings(
             assets = held.filter { it.amount > 0 }.sortedByDescending { it.amount }.toImmutableList(),
             debts = held.filter { it.amount < 0 }.sortedBy { it.amount }.toImmutableList(),
-            netWorth = held.sumOf { it.amount },
+            balance = held.sumOf { it.amount },
         )
     }
 

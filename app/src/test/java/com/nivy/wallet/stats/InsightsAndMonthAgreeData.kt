@@ -24,7 +24,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.UUID
 
-// What InsightsAndMonthAgreeTest puts through Insights, the net worth screen's month and Trends:
+// What InsightsAndMonthAgreeTest puts through Insights, the Balance page's month and Trends:
 // the months of 2026 it looks at, the accounts and categories, and the transactions and budgets it
 // builds, in euros, on November 15, 2026.
 

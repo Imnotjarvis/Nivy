@@ -46,7 +46,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * The net worth screen's month and Trends show tiles under the same names. The two screens are
+ * The Balance page's month and Trends show tiles under the same names. The two screens are
  * features that can't see each other, so this is where the same month is put through both: what
  * one counts as a typical purchase, a day without spending, a small purchase or a fixed cost, the
  * other does too.
@@ -128,7 +128,7 @@ class MonthAndTrendsAgreeTest {
     )
 
     @Test
-    fun `a month's tiles count the same purchases and days on the net worth screen and on Trends`() = runTest {
+    fun `a month's tiles count the same purchases and days on the Balance page and on Trends`() = runTest {
         // when
         val onMonth = month.detail(October, startDayOfMonth = 1, baseCurrency = "EUR").habits!!
         val onTrends = trends.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
@@ -145,7 +145,7 @@ class MonthAndTrendsAgreeTest {
         onTrends.habits.days shouldBe 29
         onMonth.noSpendDays shouldBe 26
         onTrends.habits.noSpendDays shouldBe 26
-        // Small purchases: the 12 and the 3, not the subscription's 13; on the net worth screen,
+        // Small purchases: the 12 and the 3, not the subscription's 13; on the Balance page,
         // what they make is the sizes' bars under the edge together
         onMonth.small.count shouldBe 2
         onMonth.sizes.filter { band -> band.to?.let { it <= onMonth.small.under } == true }

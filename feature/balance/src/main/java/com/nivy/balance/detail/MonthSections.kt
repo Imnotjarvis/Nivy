@@ -44,7 +44,7 @@ import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.floor
 
 /**
- * The [period] in detail, under the net worth screen's balances: its days, then the habits its
+ * The [period] in detail, under the Balance page's balances: its days, then the habits its
  * purchases show, then the money as it is now. A section shows when it has something to tell.
  */
 @Composable
@@ -183,12 +183,12 @@ private fun OwnAndOwePanel(holdings: Holdings, currency: String) {
                 )
             }
         }
-        // What's owned less what's owed: the current balance, named as at the top of the screen.
+        // What's owned less what's owed: the active balance, named as at the top of the screen.
         Spacer(Modifier.height(20.dp))
         Row(modifier = Modifier.padding(horizontal = 8.dp)) {
-            Text(text = stringResource(R.string.current_balance), style = totalStyle())
+            Text(text = stringResource(R.string.active_balance), style = totalStyle())
             Spacer(Modifier.weight(1f))
-            Text(text = amountAndCode(holdings.netWorth, currency), style = totalStyle())
+            Text(text = amountAndCode(holdings.balance, currency), style = totalStyle())
         }
     }
 }
