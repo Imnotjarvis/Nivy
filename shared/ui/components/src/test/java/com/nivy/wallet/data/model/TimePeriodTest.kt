@@ -33,6 +33,15 @@ class TimePeriodTest {
     }
 
     @Test
+    fun `with months from the 25th, one ends at the last instant before the next, as with months from the 1st`() {
+        val time = timeProvider(LocalDate.of(2026, 11, 9))
+
+        val (october, november) = listOf(10, 11).map { month(it, 2026).toRange(25, converter, time) }
+
+        october.to shouldBe november.from?.minusNanos(1)
+    }
+
+    @Test
     fun `a range includes its first and last moments`() {
         val from = LocalDate.of(2026, 10, 1).atStartOfDay().toInstant(ZoneOffset.UTC)
         val to = LocalDate.of(2026, 11, 1).atStartOfDay().toInstant(ZoneOffset.UTC).minusNanos(1)

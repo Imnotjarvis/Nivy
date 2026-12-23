@@ -9,7 +9,9 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
+import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.PeriodState
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.spending.Figure
 import com.nivy.wallet.domain.pure.spending.FigureCategories
@@ -87,6 +89,25 @@ class TrendsLinksTapTest : PageTapTest() {
         )
     }
 
+    @Test
+    fun `with months from the 25th, the month opened runs from its 25th too`() {
+        // when
+        tapped("${amountAndCode(july.expense, "EUR")} out", startDay = 25)
+
+        // then
+        nav.currentScreen shouldBe FigureScreen(
+            figure = Figure(
+                kind = FigureKind.Expenses,
+                range = ClosedTimeRange(
+                    from = Instant.parse("2026-07-25T00:00:00Z"),
+                    to = Instant.parse("2026-08-24T23:59:59.999999999Z"),
+                ),
+            ),
+            title = "Expenses",
+            period = "Jul 25 - Aug 24",
+        )
+    }
+
     private fun inJuly(kind: FigureKind, title: String, categories: FigureCategories = FigureCategories.All) =
         FigureScreen(
             figure = Figure(
@@ -101,10 +122,14 @@ class TrendsLinksTapTest : PageTapTest() {
             period = "July 2026",
         )
 
-    private fun tapped(row: String, state: TrendsState = TrendsSample.State) {
+    private fun tapped(row: String, state: TrendsState = TrendsSample.State, startDay: Int = 1) {
+        val periods = PeriodState(TrendsSample.November9).apply { setStartDayOfMonth(startDay) }
         tapThrough(tap(row)) {
             NivyPreview(timeProvider = TrendsSample.November9) {
-                CompositionLocalProvider(LocalViewModelStoreOwner provides activity) {
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides activity,
+                    LocalPeriodState provides periods,
+                ) {
                     NavigationRoot(nav) {
                         TrendsUi(state = state, onEvent = {})
                     }

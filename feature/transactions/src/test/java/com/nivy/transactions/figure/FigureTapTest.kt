@@ -32,7 +32,7 @@ class FigureTapTest : PageTapTest() {
         }
 
         // then
-        words shouldContain "160.55 EUR of it is still planned"
+        words shouldContain "160.55\u00A0EUR of it is still planned"
         val electricity = checkNotNull(FigureSample.FixedState.content).planned.last()
         (nav.currentScreen as EditTransactionScreen).initialTransactionId shouldBe electricity.id?.value
     }

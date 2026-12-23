@@ -139,13 +139,13 @@ class MonthDetailUseCase @Inject constructor(
             // payments counts it.
             val currentStart = TimePeriod.currentMonth(startDayOfMonth, timeProvider)
                 .toRange(startDayOfMonth, timeConverter, timeProvider).from()
-            val due = transactionRepository.dueBy(range.to(), monthStart = currentStart, now = now)
+            val startOfToday = with(timeConverter) { timeProvider.localDateNow().atStartOfDay().toUTC() }
+            val due = transactionRepository.dueBy(range.to(), monthStart = currentStart, startOfToday = startOfToday)
             val signedDue = due.map { it.time to rates.signed(it) }
             val (before, balances) = balances(range.from(), points, baseCurrency, now, signedDue)
 
-            val startOfToday = today?.let { with(timeConverter) { it.atStartOfDay().toUTC() } }
             val dueInPeriod = due.filter { range.includes(it.time) }
-            val ahead = due.filter { startOfToday == null || !it.time.isBefore(startOfToday) }
+            val ahead = due.filter { today == null || !it.time.isBefore(startOfToday) }
                 .sortedBy { it.time }
             val previous = month.previous()
             val holdings = holdings(inBalance, rates)

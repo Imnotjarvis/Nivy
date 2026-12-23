@@ -73,10 +73,11 @@ suspend fun TransactionRepository.paidBetween(from: Instant, to: Instant, accoun
 
 /**
  * What's still due by [to] as the balance after planned payments counts it: from [monthStart], the
- * running month's start, overdue too; nothing by a moment that's [now] or already gone.
+ * running month's start, overdue too; nothing by a day that's over, before [startOfToday]. A range up
+ * to now ends today: asked a moment later, what's due by its end is the same.
  */
-suspend fun TransactionRepository.dueBy(to: Instant, monthStart: Instant, now: Instant): List<Transaction> =
-    if (to.isAfter(now)) findAllDueToBetween(monthStart, to).filter { !it.settled } else emptyList()
+suspend fun TransactionRepository.dueBy(to: Instant, monthStart: Instant, startOfToday: Instant): List<Transaction> =
+    if (to.isBefore(startOfToday)) emptyList() else findAllDueToBetween(monthStart, to).filter { !it.settled }
 
 /**
  * What moves the [accounts]' balances from [from] to [to], each amount in the base currency with when:

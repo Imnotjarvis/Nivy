@@ -171,7 +171,7 @@ private fun crowds(label: ChartLabel, other: ChartLabel, room: LabelRoom): Boole
  * or today's, stands out, the points past the first [actual], still ahead, are stubs, a dot under the
  * [planned] ones, with an expense planned, and a dashed line marks the [average] so far, when there's
  * one, from the first bar to today's: the legend names it, and the finding says it. With an [onPick], a
- * tap or a drag across picks a point, up to the last that has begun.
+ * tap or a drag across picks a point, up to the last that has begun; none has in a period still ahead.
  */
 @Composable
 internal fun DailyBars(
@@ -188,14 +188,14 @@ internal fun DailyBars(
     val highlight = MaterialTheme.colorScheme.surface
     val idle = Gray.copy(alpha = IdleAlpha)
     val dot = Orange
-    val pick = rememberUpdatedState(onPick)
+    val pick = rememberUpdatedState(onPick.takeIf { actual > 0 })
     val haptics = LocalHapticFeedback.current
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(120.dp)
             .testTag("month_daily_bars")
-            .selects(spent.size, pick, haptics, last = (actual - 1).coerceAtLeast(0))
+            .selects(spent.size, pick, haptics, last = actual - 1)
     ) {
         if (spent.isEmpty()) return@Canvas
         val slot = size.width / spent.size

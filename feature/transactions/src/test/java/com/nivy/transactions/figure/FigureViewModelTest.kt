@@ -72,6 +72,22 @@ class FigureViewModelTest {
     }
 
     @Test
+    fun `what's still planned and the biggest come with those paid`() {
+        // given the month's fixed costs, two of them still due
+        val sample = checkNotNull(FigureSample.FixedState.content)
+        found = figure(laptop(1_240.0)).copy(planned = sample.planned, biggest = sample.biggest)
+
+        // then
+        viewModel.runTest(events = listOf(FigureEvent.Load(figure))) {
+            content.shouldNotBeNull().run {
+                planned shouldBe sample.planned
+                biggest shouldBe sample.biggest.shouldNotBeNull()
+                count shouldBe 1 + sample.planned.size
+            }
+        }
+    }
+
+    @Test
     fun `asked for again, as back from one of them, it's read as it is by then`() {
         viewModel.runTest(events = listOf(FigureEvent.Load(figure))) { content?.total shouldBe 1_240.0 }
         found = figure(laptop(1_190.0))

@@ -45,6 +45,7 @@ import com.nivy.wallet.domain.pure.forecast.Shift
 import com.nivy.wallet.domain.pure.spending.ChangeMonths
 import com.nivy.wallet.domain.pure.spending.Figure
 import com.nivy.wallet.domain.pure.spending.FigureCategories
+import com.nivy.wallet.domain.pure.spending.FigureCategories.AllBut
 import com.nivy.wallet.domain.pure.spending.FigureCategories.Only
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
@@ -97,7 +98,8 @@ class TrendsUseCaseTest {
         coEvery { balanceChanges(any(), any()) } answers { changes(firstArg(), secondArg()) }
     }
     private val accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, savings) }
-    private val categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Groceries) }
+    private val categoryRepository =
+        mockk<CategoryRepository> { coEvery { findAll() } returns listOf(Groceries) + Small }
     private val exchangeUseCase = mockk<ExchangeUseCase> {
         coEvery { convert(any<PositiveValue>(), any()) } returns None
     }
@@ -412,6 +414,23 @@ class TrendsUseCaseTest {
         }
     }
 
+    @Test
+    fun `the others' amount comes to every category but those drawn on their own`() = runTest {
+        // given, beside October's 200 euros without a category, five categories that took less and less
+        transactions += Small.mapIndexed { index, category ->
+            expense(bank, 100.0 - 10 * index, "2026-10-21T10:00:00Z", category = category)
+        }
+
+        // when
+        val trends = useCase.trends(TrendsRange.ThreeMonths, startDayOfMonth = 1, baseCurrency = Eur)
+
+        // then
+        val others = trends.categories.single { it.other }
+        val drawn = (trends.categories - others).map { it.category?.id }.toSet()
+        others.values shouldBe listOf(0.0, 130.0, 0.0)
+        opened(FigureKind.Purchases, trends.months[1].period.range(), AllBut(drawn)) shouldBe 130.0
+    }
+
     private fun TimePeriod.range(): ClosedTimeRange =
         toRange(startDateOfMonth = 1, TestTimeConverter(), FixedTime).toCloseTimeRange()
 
@@ -572,6 +591,9 @@ class TrendsUseCaseTest {
             icon = null,
             orderNum = 0.0,
         )
+        val Small = (2L..6L).map { n ->
+            Groceries.copy(id = CategoryId(UUID(9L, n)), name = NotBlankTrimmedString.unsafe("Small $n"))
+        }
         val Metadata = TransactionMetadata(
             recurringRuleId = null,
             paidForDateTime = null,

@@ -64,8 +64,9 @@ class FigureTransactionsUseCase @Inject constructor(
     private suspend fun dueIn(range: ClosedTimeRange): List<Transaction> {
         val today = timeProvider.localDateNow()
         val month = periodMonths(today, today, appPreferences.startDayOfMonth()).single()
+        val startOfToday = with(timeConverter) { today.atStartOfDay().toUTC() }
         return transactionRepository
-            .dueBy(range.to, monthStart = month.range(timeConverter).from, now = timeProvider.utcNow())
+            .dueBy(range.to, monthStart = month.range(timeConverter).from, startOfToday = startOfToday)
             .filter { !it.time.isBefore(range.from) }
     }
 }

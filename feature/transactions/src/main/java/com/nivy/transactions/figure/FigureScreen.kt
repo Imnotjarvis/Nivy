@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +42,7 @@ import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.keptAmount
 
 /** The transactions behind a figure tapped on Trends or on the Balance page. */
 @Composable
@@ -60,11 +60,7 @@ fun FigureScreen(screen: FigureScreen) {
  * page says what it's of.
  */
 @Composable
-internal fun FigureUi(
-    screen: FigureScreen,
-    state: FigureState,
-    listState: LazyListState? = null,
-) {
+internal fun FigureUi(screen: FigureScreen, state: FigureState) {
     val nav = navigation()
     val page = Modifier
         .fillMaxSize()
@@ -82,7 +78,7 @@ internal fun FigureUi(
     // The list is composed once it has its rows, so that back from one of them it's where it was.
     LazyColumn(
         modifier = page.testTag("figure_transactions"),
-        state = listState ?: rememberScrollPositionListState(key = "figure_lazy_column", screen = screen),
+        state = rememberScrollPositionListState(key = "figure_lazy_column", screen = screen),
         contentPadding = WindowInsets.navigationBars.asPaddingValues(),
     ) {
         item(key = "heading") {
@@ -155,7 +151,7 @@ private fun Total(screen: FigureScreen, content: FigureContent) {
                 text = stringResource(
                     R.string.figure_biggest,
                     flowName(biggest),
-                    amountAndCode(biggest.amount, currency),
+                    keptAmount(biggest.amount, currency),
                 ),
                 finding = true,
             )
@@ -168,7 +164,7 @@ private fun Total(screen: FigureScreen, content: FigureContent) {
         if (content.planned.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             val planned = content.planned.sumOf { it.amount }
-            Fact(stringResource(R.string.figure_still_planned, amountAndCode(planned, currency)))
+            Fact(stringResource(R.string.figure_still_planned, keptAmount(planned, currency)))
         }
         Spacer(Modifier.height(4.dp))
         Fact(pluralStringResource(R.plurals.figure_transactions, content.count, content.count))
