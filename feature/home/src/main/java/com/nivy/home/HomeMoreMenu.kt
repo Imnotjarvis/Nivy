@@ -98,9 +98,10 @@ fun BoxWithConstraintsScope.MoreMenu(
 // The screens quick access reaches, a row each: its start the button's, 24 dp from the screen's
 // start edge, and its top 8 dp under the button. As wide as its widest row, it stops 24 dp from the
 // end edge, where a long name wraps, and 16 dp above the navigation bar, past which its rows
-// scroll. It grows out of its top start corner, by the button. Budget and Trends are the main
-// screen's tabs; the theme is in Settings, Reports on Trends. Insights comes last, and only with
-// [insights]: without a key it could send nothing.
+// scroll. It grows out of its top start corner, by the button. Search comes first: its bar on Home is
+// out of sight until the list is pulled down. Budget and Trends are the main screen's tabs; the theme
+// is in Settings, Reports on Trends. Insights comes last, and only with [insights]: without a key it
+// could send nothing.
 @Composable
 private fun BoxWithConstraintsScope.QuickAccess(
     shown: () -> Float,
@@ -126,6 +127,9 @@ private fun BoxWithConstraintsScope.QuickAccess(
             )
             .then(modifier),
     ) {
+        MenuRow(R.drawable.ic_search, stringResource(R.string.search), text) {
+            nav.navigateTo(SearchScreen)
+        }
         MenuRow(R.drawable.home_more_menu_settings, stringResource(R.string.settings), text) {
             nav.navigateTo(SettingsScreen)
         }
@@ -188,8 +192,8 @@ private fun MenuButton(
                 .semantics(mergeDescendants = true) {
                     contentDescription = name
                     role = Role.Button
-                    // Search is on Home, pulled down from the list's top: screen readers also reach
-                    // it here.
+                    // Search is on Home, pulled down from the list's top, and in the menu: screen
+                    // readers also reach it here, without opening it.
                     customActions = listOf(
                         CustomAccessibilityAction(searchLabel) {
                             nav.navigateTo(SearchScreen)
