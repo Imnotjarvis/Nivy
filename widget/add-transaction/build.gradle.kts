@@ -1,5 +1,5 @@
 plugins {
-    id("nivy.widget")
+    id("nivy.module")
 }
 
 android {

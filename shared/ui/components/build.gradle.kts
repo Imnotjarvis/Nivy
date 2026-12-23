@@ -13,7 +13,6 @@ dependencies {
     implementation(projects.shared.ui.core)
     implementation(projects.shared.ui.navigation)
 
-    implementation(libs.bundles.activity)
     implementation(libs.androidx.work)
     implementation(libs.keval)
     implementation(libs.androidx.recyclerview)
