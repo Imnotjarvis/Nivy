@@ -5,7 +5,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.nivy.ui.R
 
@@ -26,9 +28,18 @@ private fun mono(weight: FontWeight, size: TextUnit) = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = weight,
     fontSize = size,
+    lineHeight = LineHeights[size] ?: FontLine,
+    // Every line that tall, the first and the last too, its text in the middle.
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     // JetBrains Mono is made for code: left on, "->" or "--" typed in a note is drawn as one symbol.
     fontFeatureSettings = "'calt' 0",
 )
+
+// The sizes that text runs on in have lines on the 4 dp grid. A bigger one, a title's or a figure's,
+// has the font's own line, said here so that a Material part, which lays its style over bodyLarge's,
+// doesn't take that one's.
+private val LineHeights = mapOf(12.sp to 16.sp, 14.sp to 20.sp, 16.sp to 24.sp)
+private val FontLine = 1.32.em
 
 private fun TextStyle.asNumber(weight: FontWeight) = copy(fontWeight = weight)
 
