@@ -61,7 +61,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.UUID
 import javax.inject.Inject
@@ -123,6 +122,10 @@ class ReportViewModel @Inject constructor(
     private var treatTransfersAsIncExp by mutableStateOf(false)
     private var allTags by mutableStateOf<ImmutableList<Tag>>(persistentListOf())
 
+    // The filter chosen last, shown once it's loaded, and its loading.
+    private var chosenFilter: ReportFilter? = null
+    private var filterJob: Job? = null
+
     private var tagSearchJob: Job? = null
     private val tagSearchDebounceTimeInMills: Long = 500
 
@@ -170,9 +173,9 @@ class ReportViewModel @Inject constructor(
     }
 
     override fun onEvent(event: ReportScreenEvent) {
-        viewModelScope.launch(dispatchers.default) {
+        viewModelScope.launch {
             when (event) {
-                is ReportScreenEvent.OnFilter -> setFilter(event.filter)
+                is ReportScreenEvent.OnFilter -> chooseFilter(event.filter)
                 is ReportScreenEvent.OnExport -> export(event.context)
                 is ReportScreenEvent.OnPayOrGet -> payOrGet(event.transaction)
                 is ReportScreenEvent.SkipTransaction -> skipTransactions(listOf(event.transaction))
@@ -205,19 +208,24 @@ class ReportViewModel @Inject constructor(
     }
 
     private fun start() {
-        viewModelScope.launch(dispatchers.io) {
+        viewModelScope.launch {
             baseCurrency = currencyRepository.getBaseCurrency().code
             accounts = accountRepository.findAll().toImmutableList()
             categories =
                 (listOf(unSpecifiedCategory) + categoryRepository.findAll()).toImmutableList()
             allTags = tagRepository.findAll().toImmutableList()
             // Data may have changed since the report was last shown.
-            filter?.let { setFilter(it) }
+            chosenFilter?.let(::chooseFilter)
         }
     }
 
-    private suspend fun setFilter(reportFilter: ReportFilter?) {
-        withContext(dispatchers.io) {
+    // Of two filters in quick succession the last one is shown: the first stops loading.
+    private fun chooseFilter(reportFilter: ReportFilter?) {
+        if (reportFilter?.validate() == false) return
+        chosenFilter = reportFilter
+        filterJob?.cancel()
+        filterJob = viewModelScope.launch(dispatchers.io) {
+            loading = reportFilter != null
             if (reportFilter == null) {
                 // The transfers checkbox recomputes the totals from it.
                 historyIncomeExpense = IncomeExpenseTransferPair.zero()
@@ -235,13 +243,11 @@ class ReportViewModel @Inject constructor(
                     transactions = persistentListOf(),
                     balanceValue = 0.00
                 )
-                return@withContext
+                return@launch
             }
 
-            if (!reportFilter.validate()) return@withContext
             val tempAccounts = reportFilter.accounts
             val baseCurrency = baseCurrency
-            loading = true
 
             val transactionsList = filterTransactions(
                 baseCurrency = baseCurrency,
@@ -376,25 +382,16 @@ class ReportViewModel @Inject constructor(
             transactionRepository.findAll()
         }
 
-        val excludeableByTagTransactionsIds = if (filter.excludedTags.isNotEmpty()) {
-            tagRepository.findByAllAssociatedIdForTagId(filter.excludedTags)
-                .asSequence()
-                .flatMap { it.value }
-                .distinct()
-                .map { TransactionId(it.associatedId.value) }
-                .toList()
-                .let {
-                    transactionRepository.findByIds(it)
-                }.map {
-                    it.id
-                }
+        val excludedByTag = if (filter.excludedTags.isNotEmpty()) {
+            tagRepository.findByAllAssociatedIdForTagId(filter.excludedTags).values.flatten()
+                .mapTo(HashSet()) { it.associatedId.value }
         } else {
-            emptyList()
+            emptySet()
         }
 
         val rates = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency))
         return transactions
-            .filter { !excludeableByTagTransactionsIds.contains(it.id) }
+            .filter { it.id.value !in excludedByTag }
             .filter { filter.trnTypes.contains(it.getTransactionType()) }
             .filter {
                 // Filter by Time Period

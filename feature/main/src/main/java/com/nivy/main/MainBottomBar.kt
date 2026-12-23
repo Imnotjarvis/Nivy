@@ -106,7 +106,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
                 .zIndex(100f)
         )
 
-        BottomBarMenu(shown = { appeared.value }) {
+        BottomBarMenu(shown = { appeared.value }, open = expanded) {
             // The ways to add, expenses first. Income's icon in its green, whatever the palette, as
             // its amounts are; the others in the text's color; all of them the text's color in
             // minimal colors.

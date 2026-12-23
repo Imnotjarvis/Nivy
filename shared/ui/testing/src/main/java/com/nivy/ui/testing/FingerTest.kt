@@ -55,11 +55,12 @@ abstract class FingerTest {
         check(done) { "The finger wasn't done on the last frame: its touches take more than $TouchMillis ms" }
     }
 
-    /** Where on the page the last part tagged or described as [name] is, as a sheet comes after its page. */
+    /** Where on the page the last part tagged, described or written as [name] is, as a sheet comes after its page. */
     protected fun part(name: String): Rect = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
         .last {
             it.config.getOrNull(SemanticsProperties.TestTag) == name ||
-                name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() ||
+                it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { text -> text.text == name }
         }
         .boundsInRoot
 

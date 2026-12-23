@@ -44,6 +44,7 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.ui.R
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
@@ -57,6 +58,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -114,17 +116,19 @@ class ReportViewModelTest {
         }
     }
 
+    private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findAll() } answers { transactions }
+        coEvery { findByIds(any()) } answers {
+            val ids = firstArg<List<TransactionId>>()
+            transactions.filter { it.id in ids }
+        }
+    }
+
     private val viewModel = reportViewModel(TestDispatchersProvider)
 
     private fun reportViewModel(dispatchers: DispatchersProvider) = ReportViewModel(
         dueTransactionsUseCase = mockk(relaxed = true),
-        transactionRepository = mockk<TransactionRepository> {
-            coEvery { findAll() } answers { transactions }
-            coEvery { findByIds(any()) } answers {
-                val ids = firstArg<List<TransactionId>>()
-                transactions.filter { it.id in ids }
-            }
-        },
+        transactionRepository = transactionRepository,
         periodState = PeriodState(FixedTime),
         exchangeUseCase = exchangeUseCase,
         accountRepository = mockk<AccountRepository> { coEvery { findAll() } returns listOf(bank, dollars) },
@@ -205,6 +209,51 @@ class ReportViewModelTest {
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun `of two filters in quick succession the last one is shown, though the first takes longer`() {
+        whileTheFirstFilterLoads(ReportScreenEvent.OnFilter(filter(accounts = listOf(dollars)))) {
+            transactions shouldBe listOf(diner)
+            filter?.accounts shouldBe listOf(dollars)
+            loading shouldBe false
+        }
+    }
+
+    @Test
+    fun `a filter reset while it loads shows no report, and none loading`() {
+        whileTheFirstFilterLoads(ReportScreenEvent.OnFilter(null)) {
+            filter shouldBe null
+            transactions shouldBe emptyList()
+            loading shouldBe false
+        }
+    }
+
+    @Test
+    fun `a payment made while a filter loads keeps that filter`() {
+        whileTheFirstFilterLoads(ReportScreenEvent.OnPayOrGet(overdue)) {
+            filter?.accounts shouldBe listOf(bank)
+            transactions shouldContainExactlyInAnyOrder listOf(groceries, flatRent, salary)
+        }
+    }
+
+    /** The report after [event] came while a first filter, the bank's, was still being read. */
+    private fun whileTheFirstFilterLoads(event: ReportScreenEvent, verify: ReportScreenState.() -> Unit) {
+        val first = ReportScreenEvent.OnFilter(filter(accounts = listOf(bank)))
+        val read = CompletableDeferred<Unit>()
+        coEvery { transactionRepository.findAll() } coAnswers {
+            read.await()
+            transactions
+        } andThenAnswer { transactions }
+        runComposeTest(
+            present = { viewModel.uiState() },
+            actions = {
+                viewModel.onEvent(first)
+                viewModel.onEvent(event)
+                read.complete(Unit)
+            },
+            verify = verify,
+        )
     }
 
     @Test

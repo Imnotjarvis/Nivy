@@ -1,6 +1,7 @@
 package com.nivy.exchangerates
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -62,6 +63,9 @@ class ExchangeRatesViewModel @Inject constructor(
                 }
             }
         }
+
+        // The view model stays as the page is left: its next opening starts without the last search.
+        DisposableEffect(Unit) { onDispose { searchQuery = "" } }
 
         return RatesState(
             baseCurrency = baseCurrency?.code ?: "",

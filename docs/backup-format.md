@@ -18,7 +18,7 @@ empty, so a backup from an older version imports, and an older version can impor
 | `accounts`, `categories`, `transactions`, `budgets`, `loans`, `loanRecords`, `plannedPaymentRules`, `tags`, `tagAssociations`, `creditCards`, `accountValues`, `quickAdds`, `simulations`, `simulationItems` | The database's rows, field for field (the entities' `@SerialName`s). |
 | `exchangeRates` | The exchange rates entered by hand (`manualOverride`). Downloaded ones aren't kept: they're downloaded again. |
 | `settings` | One entry: `theme` (`LIGHT`, `DARK` or `AUTO`, the phone's; `AMOLED_DARK`, from when there were two dark themes, is read as `DARK`), `currency` (the base currency), `bufferAmount` (what's set aside of each month's salary; the savings goal, before the buckets) and `name`. |
-| `sharedPrefs` | A few settings as strings. The display ones under their old SharedPreferences names: notifications, hiding the balance, transfers as income and expense, and the app lock. The buckets' under `buckets_salary` and, when what's set aside is a share of the salary, `buckets_set_aside_share` (0 to 1). |
+| `sharedPrefs` | Every other setting as a string, under the name the app keeps it under (`SettingsInBackup.kt`): what's hidden, the first day of the month, the date format, the colors, the bar, the corners (`phone` while they follow the phone's), the categories' order, the reminder, the app lock, and the automatic payments taken back, by id. The buckets' are `buckets_salary`, `buckets_salary_from_income`, `buckets_carry_since` (`2026-06`; none while nothing carries over) and, when what's set aside is a share of the salary, `buckets_set_aside_share` (0 to 1). |
 
 In the rows, IDs are UUID strings and times (`Instant` and `LocalDateTime` alike) are epoch
 milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime`.
@@ -40,8 +40,10 @@ on the phone they were set on (`BackupLeavesOutInsightsTest`).
 - A transfer to or from an account that's in neither the backup nor the app becomes a plain expense
   or income of the account that's there, as the database migration does
   (`TransfersOfDeletedAccounts.kt`). Older versions left those behind when an account was deleted.
-- The settings are applied once the data is in. The app lock never is: a backup made by someone
-  else, or one without the key, mustn't switch it off.
+- The settings are applied once the data is in. One the backup doesn't mention, or with a value it
+  can't have, stays as it is.
+- The app lock is never applied, nor how long it waits while it's on: a backup made by someone else,
+  or one without the key, mustn't switch it off or loosen it.
 - The buckets come with their salary: a backup without one leaves the salary and the share as they
   are, and so does one whose salary isn't an amount or whose share isn't between 0 and 1.
 
@@ -49,6 +51,8 @@ on the phone they were set on (`BackupLeavesOutInsightsTest`).
 
 - Give every new field a default value, so older backups still decode, and never change an
   existing `@SerialName`.
+- A new setting goes in the list in `SettingsInBackup.kt`: `SettingsInBackupTest` fails for one
+  that's in no backup.
 - Add the new data to the test backup `backups/nivy-2026-11.json`, which `shared/data/core` keeps
   twice (in `src/test/resources` and `src/androidTest/assets`), with its expected effect in
   `BackupDataUseCaseTest`. That test

@@ -1,21 +1,25 @@
 package com.nivy.wallet.utils
 
 import com.nivy.wallet.domain.data.NivyCurrency
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.math.abs
 import kotlin.math.log10
+import kotlin.math.round
 import kotlin.math.truncate
 
-// Crypto amounts show up to this many decimals.
-private const val CryptoDecimals = 9
-
-// A decimal part this small or smaller rounds away at two decimals.
-private const val SignificantDecimalPart = 0.009
+// Under these an amount shows as zero: half of the last decimal shown, the 2nd or, of crypto, the 9th.
+private const val FiatZero = 0.005
+private const val CryptoZero = 0.0000000005
 
 private const val MILLION = 1000000
+
+// From here on thousands would round to 1000.00k.
+private const val MILLION_ROUNDED = 999995
 private const val N_100K = 100000
 private const val THOUSAND = 1000
+private const val TWO_DECIMALS = 100
 
 fun String.amountToDoubleOrNull(): Double? {
     return this.normalizeExpression().toDoubleOrNull()
@@ -24,12 +28,15 @@ fun String.amountToDoubleOrNull(): Double? {
 fun String.normalizeExpression(): String {
     return this.removeGroupingSeparator()
         .normalizeDecimalSeparator()
-        .toAsciiDigits()
+        .toAscii()
 }
 
-// Some locales, Arabic among them, format numbers with their own digits (١٢٣); parsing takes 0-9.
-private fun String.toAsciiDigits(): String =
-    map { if (it.isDigit()) '0' + it.digitToInt() else it }.joinToString("")
+// Some locales format numbers with their own digits, as Arabic does (١٢٣), or their own minus, as Swedish
+// does (−), and put marks around them for the reading direction; parsing takes 0-9 and -.
+private fun String.toAscii(): String = filterNot { it.category == CharCategory.FORMAT }
+    .map { if (it.isDigit()) '0' + it.digitToInt() else it }
+    .joinToString("")
+    .replace('\u2212', '-')
 
 private fun String.removeGroupingSeparator(): String {
     return replace(localGroupingSeparator(), "")
@@ -90,52 +97,18 @@ fun Double.format(currencyCode: String): String {
     return this.format(NivyCurrency.fromCode(currencyCode))
 }
 
-fun Double.format(currency: NivyCurrency?): String {
-    return if (currency?.isCrypto == true) {
-        val result = this.formatCrypto()
-        return when {
-            result.lastOrNull() == localDecimalSeparator().firstOrNull() -> {
-                val newResult = result.dropLast(1)
-                if (newResult.isEmpty()) "0" else newResult
-            }
+fun Double.format(currency: NivyCurrency?): String =
+    DecimalFormat(if (currency?.isCrypto == true) "#,##0.#########" else "#,##0.00")
+        // Never -0.00.
+        .format(if (showsAsZero(currency)) 0.0 else this)
 
-            result.isEmpty() -> {
-                "0"
-            }
-
-            else -> result
-        }
-    } else {
-        formatFIAT()
-    }
-}
-
-private fun Double.formatCrypto(): String {
-    val pattern = "###,###,##0.${"0".repeat(CryptoDecimals)}"
-    val format = DecimalFormat(pattern)
-    val numberStringWithZeros = format.format(this)
-
-    var lastTrailingZeroIndex: Int? = null
-    for (i in numberStringWithZeros.lastIndex.downTo(0)) {
-        if (numberStringWithZeros[i] == '0') {
-            lastTrailingZeroIndex = i
-        } else {
-            break
-        }
-    }
-
-    return if (lastTrailingZeroIndex != null) {
-        numberStringWithZeros.substring(0, lastTrailingZeroIndex)
-    } else {
-        numberStringWithZeros
-    }
-}
-
-private fun Double.formatFIAT(): String = DecimalFormat("#,##0.00").format(this)
+/** Whether this amount of [currency] is too small to show: it rounds to 0.00. */
+fun Double.showsAsZero(currency: NivyCurrency?): Boolean =
+    abs(this) < if (currency?.isCrypto == true) CryptoZero else FiatZero
 
 fun shortenAmount(amount: Double): String {
     return when {
-        abs(amount) >= MILLION -> {
+        abs(amount) >= MILLION_ROUNDED -> {
             formatShortenedNumber(amount / MILLION, "m")
         }
 
@@ -151,17 +124,12 @@ private fun formatShortenedNumber(
     number: Double,
     extension: String,
 ): String {
-    return if (hasSignificantDecimalPart(number)) {
-        "${number.formatDecimals(2)}$extension"
+    val rounded = round(number * TWO_DECIMALS) / TWO_DECIMALS
+    return if (rounded == truncate(rounded)) {
+        "${rounded.toLong()}$extension"
     } else {
-        "${number.toInt()}$extension"
+        "${rounded.formatDecimals(2)}$extension"
     }
-}
-
-private fun hasSignificantDecimalPart(number: Double): Boolean {
-    // TODO: Review, might cause trouble when integrating crypto
-    val intPart = number.toInt()
-    return abs(number - intPart) >= SignificantDecimalPart
 }
 
 fun shouldShortAmount(amount: Double): Boolean {
@@ -195,14 +163,9 @@ fun formatInputAmount(
     val decimalCountOkay = NivyCurrency.fromCode(currency)?.isCrypto == true ||
             decimalCount <= decimalCountMax
     if (amountDouble != null && decimalCountOkay) {
-        val intPart = truncate(amountDouble).toLong()
-        val decimalPartFormatted = if (decimalPartString != null) {
-            "${localDecimalSeparator()}$decimalPartString"
-        } else {
-            ""
-        }
-
-        return formatInt(intPart) + decimalPartFormatted
+        // As a number with decimals, cut: the whole part of -0.55 keeps its minus, -0.
+        val whole = DecimalFormat("#,##0").apply { roundingMode = RoundingMode.DOWN }.format(amountDouble)
+        return whole + decimalPartString?.let { localDecimalSeparator() + it }.orEmpty()
     }
 
     return null

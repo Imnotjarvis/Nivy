@@ -6,41 +6,40 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.ivy.wallet.domain.logic.notification.TransactionReminderWorker
 import com.nivy.base.time.TimeProvider
-import com.nivy.data.preferences.AppPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.Duration
+import java.time.Instant
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
-/** Schedules the daily evening reminder to add today's transactions, if the user wants it. */
+/**
+ * Schedules the evening reminder to add the day's transactions. It runs every evening: the worker
+ * sees whether it's on, and whether there's something to remind of.
+ */
 class TransactionReminderScheduler @Inject constructor(
     @ApplicationContext
     private val appContext: Context,
-    private val appPreferences: AppPreferences,
     private val timeProvider: TimeProvider,
 ) {
-    suspend fun scheduleReminder() {
-        if (!appPreferences.showNotifications()) {
-            return
-        }
+    /**
+     * Schedules the next reminder, or moves it to its time: as the app starts, and as each reminder
+     * runs. Left to itself, WorkManager counts a day from when the last one ran, so one run late, as
+     * a sleeping phone does, would make all those after it as late.
+     */
+    fun scheduleReminder() {
+        val reminder = PeriodicWorkRequestBuilder<TransactionReminderWorker>(1, TimeUnit.DAYS)
+            .setNextScheduleTimeOverride(nextReminder().toEpochMilli())
+            .build()
+        WorkManager.getInstance(appContext)
+            .enqueueUniquePeriodicWork(UniqueWorkName, ExistingPeriodicWorkPolicy.UPDATE, reminder)
+    }
 
+    /** The next [ReminderTime]: today's while it's ahead, or tomorrow's. */
+    private fun nextReminder(): Instant {
         val now = timeProvider.localNow()
-        val today8PM = now.toLocalDate().atTime(ReminderTime)
-        // start today if 8 PM is still ahead, otherwise tomorrow
-        val nextReminder = if (today8PM.isAfter(now)) today8PM else today8PM.plusDays(1)
-        val initialDelaySeconds = Duration.between(now, nextReminder).seconds
-
-        val workBuilder = PeriodicWorkRequestBuilder<TransactionReminderWorker>(1, TimeUnit.DAYS)
-            .setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
-
-        WorkManager
-            .getInstance(appContext)
-            .enqueueUniquePeriodicWork(
-                UniqueWorkName,
-                ExistingPeriodicWorkPolicy.KEEP,
-                workBuilder.build()
-            )
+        val today = now.toLocalDate().atTime(ReminderTime)
+        val next = if (today.isAfter(now)) today else today.plusDays(1)
+        return next.atZone(timeProvider.getZoneId()).toInstant()
     }
 
     companion object {

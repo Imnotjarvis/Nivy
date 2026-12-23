@@ -20,10 +20,6 @@ fun String.capitalizeLocal(): String = this.replaceFirstChar {
     }
 }
 
-fun String.capitalizeWords(): String {
-    return split(" ").joinToString(" ") { it.capitalizeLocal() }
-}
-
 fun hasLockScreen(context: Context): Boolean {
     val keyguardManager = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
     return keyguardManager.isDeviceSecure

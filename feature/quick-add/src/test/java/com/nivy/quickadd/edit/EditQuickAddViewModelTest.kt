@@ -31,6 +31,7 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
@@ -164,6 +165,25 @@ class EditQuickAddViewModelTest {
             quickAddRepository.save(quickAdd)
             nav.back()
         }
+    }
+
+    @Test
+    fun `Save tapped twice saves one quick add and goes back once`() {
+        // given
+        val written = CompletableDeferred<Unit>()
+        coEvery { quickAddRepository.save(any()) } coAnswers {
+            written.await()
+            saved += firstArg<QuickAdd>()
+        }
+        newQuickAdd()
+
+        // when
+        repeat(2) { viewModel.onEvent(EditQuickAddEvent.OnSave) }
+        written.complete(Unit)
+
+        // then
+        saved.size shouldBe 1
+        verify(exactly = 1) { nav.back() }
     }
 
     @Test

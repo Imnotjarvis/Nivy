@@ -40,6 +40,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -187,13 +188,18 @@ class EditQuickAddViewModel @Inject constructor(
     // The button saves and closes; [changed] saves too, and stays open.
     private fun save(closeScreen: Boolean) {
         val quickAdd = quickAdd() ?: return
-        viewModelScope.launch {
+        // A double tap would save twice and go back twice.
+        if (closeScreen && closingSave?.isActive == true) return
+        val job = viewModelScope.launch {
             val saved = userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
                 quickAddRepository.save(quickAdd)
             }
             if (saved && closeScreen) nav.back()
         }
+        if (closeScreen) closingSave = job
     }
+
+    private var closingSave: Job? = null
 
     /** The quick add the form describes, or null while it's incomplete. */
     private fun quickAdd(): QuickAdd? = either {

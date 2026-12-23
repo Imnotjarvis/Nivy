@@ -262,10 +262,15 @@ class BackupDataUseCaseTest : BackupTestSetup {
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         preferences.salary() shouldBe 2_000.0
         preferences.setAsideShare() shouldBe 0.075
-        // The file says the lock is on: it's never taken from a file.
+        // All of them are as in the file but the lock, which it has on: it's never taken from a file.
         preferences.isAppLockEnabled() shouldBe false
+        settings(backup.generateJsonBackup()) shouldBe
+            settings(testResource("backups/nivy-2026-11.json").readText()) + ("lock_app" to "false")
         NivyBackupBalances.forEach { (account, expected) -> balance(account) shouldBe expected }
     }
+
+    private fun settings(backup: String): Map<String, String> =
+        json.decodeFromString<NivyCompleteData>(backup).sharedPrefs
 
     @Test
     fun `importing a backup leaves the app lock alone and keeps settings it doesn't mention`() =

@@ -79,11 +79,15 @@ internal fun BoxWithConstraintsScope.BudgetModal(
     var amount by remember(shown) {
         mutableDoubleStateOf(initialBudget?.amount?.value ?: 0.0)
     }
+    // Without the ones deleted since, which older versions left in their budgets: they're not among
+    // the ones to pick, so they couldn't be unpicked.
     var categoryIds by remember(shown) {
-        mutableStateOf(shown?.budget?.categories ?: emptyList())
+        val there = shown?.categories.orEmpty().map { it.id }
+        mutableStateOf(initialBudget?.categories.orEmpty().filter { it in there })
     }
     var accountIds by remember(shown) {
-        mutableStateOf(shown?.budget?.accounts ?: emptyList())
+        val there = shown?.accounts.orEmpty().map { it.id }
+        mutableStateOf(initialBudget?.accounts.orEmpty().filter { it in there })
     }
 
     var amountModalVisible by remember(shown) { mutableStateOf(false) }

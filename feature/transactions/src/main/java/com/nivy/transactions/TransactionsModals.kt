@@ -66,11 +66,13 @@ internal fun BoxWithConstraintsScope.DeleteModals(
     DeleteModal(
         visible = state.deleteModal1Visible,
         title = stringResource(R.string.confirm_deletion),
-        description = if (account != null) {
-            stringResource(R.string.account_confirm_deletion_description)
-        } else {
-            stringResource(R.string.category_confirm_deletion_description)
-        },
+        description = listOf(
+            if (account != null) {
+                stringResource(R.string.account_confirm_deletion_description)
+            } else {
+                stringResource(R.string.category_confirm_deletion_description)
+            }
+        ).plus(state.budgetsDeletedToo.map { stringResource(R.string.budget_deleted_too, it) }).joinToString("\n\n"),
         dismiss = { onEvent(TransactionsEvent.OnDeleteModal1Visible(false)) },
     ) {
         deleteModal3Visible = true
