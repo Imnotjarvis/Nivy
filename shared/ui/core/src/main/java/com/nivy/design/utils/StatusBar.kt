@@ -10,25 +10,41 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.nivy.design.system.motion.CoveredDimAlpha
 
-private val LocalHeaderDarkText = staticCompositionLocalOf<MutableState<Boolean?>> { error("No status bar") }
+// What the status bar follows of the page under it: the icons its header asks for, null for the
+// theme's, and how far each dialog or menu open over it has dimmed it, from 0 to 1 ([PageDim]).
+internal class PageUnderStatusBar {
+    var headerDarkText: Boolean? by mutableStateOf(null)
+    val dims = mutableStateListOf<() -> Float>()
+
+    /** How much of the page's light its dims take, from 0 to 1. */
+    fun dim(): Float = 1f - dims.fold(1f) { light, shown -> light * (1f - CoveredDimAlpha * shown()) }
+}
+
+internal val LocalPageUnderStatusBar = staticCompositionLocalOf<PageUnderStatusBar> { error("No status bar") }
 
 // A tinted header can need the opposite icon color from the rest of the page.
 @Composable
 fun StatusBarDarkText(darkText: Boolean) {
-    val header = LocalHeaderDarkText.current
-    DisposableEffect(header, darkText) {
-        header.value = darkText
-        onDispose { header.value = null }
+    val page = LocalPageUnderStatusBar.current
+    DisposableEffect(page, darkText) {
+        page.headerDarkText = darkText
+        onDispose { page.headerDarkText = null }
     }
 }
 
@@ -38,13 +54,15 @@ fun BoxScope.WithStatusBarShade(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val header = remember { mutableStateOf<Boolean?>(null) }
-    CompositionLocalProvider(LocalHeaderDarkText provides header, content = content)
+    val page = remember { PageUnderStatusBar() }
+    CompositionLocalProvider(LocalPageUnderStatusBar provides page, content = content)
 
     val view = LocalView.current
-    val darkIcons = header.value ?: darkText
+    val darkIcons = page.headerDarkText ?: darkText
+    // Over a dimmed page, whatever its color, only light icons read.
+    val dimmed by remember { derivedStateOf { page.dim() > CoveredDimAlpha / 2 } }
     SideEffect {
-        setStatusBarDarkTextCompat(view = view, darkText = darkIcons)
+        setStatusBarDarkTextCompat(view = view, darkText = darkIcons && !dimmed)
     }
 
     val bars = WindowInsets.statusBars
@@ -52,7 +70,8 @@ fun BoxScope.WithStatusBarShade(
     val shade = if (darkIcons == darkText) colors.background else colors.onBackground
     Spacer(
         modifier.matchParentSize().drawWithCache {
-            pageFade(shade, edge = 0f, end = bars.getTop(this) * FadePerBar)
+            val color = Color.Black.copy(alpha = page.dim()).compositeOver(shade)
+            pageFade(color, edge = 0f, end = bars.getTop(this) * FadePerBar)
         }
     )
 }

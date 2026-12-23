@@ -582,9 +582,8 @@
     <string name="include_account">Include account</string>
     <string name="enter_account_balance">Enter account balance</string>
     <string name="choose_currency">Select currency</string>
-    <string name="calculator">Calculator</string>
     <string name="backspace">Backspace</string>
-    <string name="calculator_empty_expression">Calculation (+−÷×=)</string>
+    <string name="clear">Clear</string>
     <string name="edit_category">Edit category</string>
     <string name="create_category">Create category</string>
     <string name="category_name">Category name</string>
@@ -1305,6 +1304,7 @@
     <string name="msg_source_account_destination_account_same_for_transfer">Select a different destination account for the transfer</string>
     <string name="tags">Tags</string>
     <string name="search_tags">Search tags</string>
+    <string name="exchange_rate">Exchange rate</string>
     <string name="exchange_rates">Exchange rates</string>
     <!-- "%1$s" is the base currency's code: "What 1 EUR buys" -->
     <string name="rates_what_one_buys">What 1\u00A0%1$s buys</string>
