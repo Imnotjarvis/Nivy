@@ -14,6 +14,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -22,12 +23,14 @@ import com.nivy.wallet.NivyPreview
 import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 import java.time.LocalDateTime
 
 /**
  * The Settings screen: its top, the whole page, from the title to the last row, with Lock app on,
  * and the top on a phone 360 dp wide, where the longer names wrap, in light and dark, in both color
- * modes; and the Insights section with a key added, between the sections around it. Some of its
+ * modes; the Insights section with a key added, between the sections around it; and Your data with
+ * the weekly backup off, on and failing. The page has it on, and some of its other
  * switches on, some off. Drawn at twice the size of a dp on a phone as wide as a Pixel 6 Pro, as
  * the budgets' whole pages are: the whole page is one frame as tall as it, which scaled down to fit
  * would be too small to read.
@@ -76,6 +79,35 @@ class SettingsPaparazziTest(
         }
     }
 
+    // Off, as it starts; on, to a folder in the phone's Documents, with a backup made by hand since; and
+    // when its folder can't be reached.
+    @Test
+    fun `snapshot Your data, without a weekly backup, with one, and one that fails`() {
+        paparazzi.unsafeUpdateConfig(deviceConfig = phoneAt2x(height = ThreeSections))
+        val dark = theme == PaparazziTheme.Dark
+        snapshot(theme, minimal = colors == Colors.Minimal) {
+            NivyPreview(theme = if (dark) Theme.DARK else Theme.LIGHT, timeProvider = FixedTime) {
+                CompositionLocalProvider(LocalContext provides ActivityStandIn(LocalContext.current)) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .padding(top = 8.dp)
+                    ) {
+                        listOf(
+                            SampleSettingsState,
+                            SampleSettingsState.copy(weeklyBackup = Weekly, lastBackupAt = FixedTime.utcNow()),
+                            SampleSettingsState.copy(
+                                weeklyBackup = Weekly.copy(failed = true),
+                                lastBackupAt = Weekly.savedAt,
+                            ),
+                        ).forEach { YourDataSection(it, onEvent = {}, onDeleteAllData = {}) }
+                    }
+                }
+            }
+        }
+    }
+
     // Settings on [device], its date format's example on a stopped clock.
     private fun settings(device: DeviceConfig, lockApp: Boolean) {
         paparazzi.unsafeUpdateConfig(deviceConfig = device)
@@ -88,6 +120,8 @@ class SettingsPaparazziTest(
                             currentTheme = if (dark) Theme.DARK else Theme.LIGHT,
                             lockApp = lockApp,
                             featuresOn = FeaturesOn,
+                            weeklyBackup = Weekly,
+                            lastBackupAt = Weekly.savedAt,
                         ),
                         onEvent = {},
                     )
@@ -97,8 +131,11 @@ class SettingsPaparazziTest(
     }
 
     private companion object {
-        // 3,000 dp: taller than the whole page.
-        const val WholePage = 6_000
+        // 3,200 dp: taller than the whole page.
+        const val WholePage = 6_400
+
+        // 1,500 dp: Your data three times over.
+        const val ThreeSections = 3_000
 
         // 360 dp, a small phone's width.
         const val Narrow = 720
@@ -117,5 +154,12 @@ class SettingsPaparazziTest(
 
         // November 7, 2026, noon, in UTC.
         val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 7, 12, 0))
+
+        // Its last one saved four days before.
+        val Weekly = WeeklyBackup(
+            folder = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FNivy%20backups",
+            folderName = "Documents, Nivy backups",
+            savedAt = Instant.parse("2026-11-03T12:00:00Z"),
+        )
     }
 }

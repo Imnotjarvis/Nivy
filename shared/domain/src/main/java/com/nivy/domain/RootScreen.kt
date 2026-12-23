@@ -35,4 +35,7 @@ interface RootScreen {
 
     /** Asks the user to pick a file to open. */
     fun openFile(onOpened: (Uri) -> Unit)
+
+    /** Asks the user to pick a folder, for the app to read and write the files in it. */
+    fun openFolder(onOpened: (Uri) -> Unit)
 }

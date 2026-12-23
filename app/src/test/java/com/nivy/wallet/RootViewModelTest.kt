@@ -14,11 +14,13 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SettingsScreen
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,7 @@ class RootViewModelTest {
     }
     private val themeState = ThemeState()
     private val nav = Navigation()
+    private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
 
     private var now = 0L
     private val clock = mockk<ElapsedClock> { every { millis() } answers { now } }
@@ -96,6 +99,7 @@ class RootViewModelTest {
         nav = nav,
         appPreferences = appPreferences,
         transactionReminderScheduler = mockk(relaxed = true),
+        weeklyBackupUseCase = weeklyBackupUseCase,
         migrationsManager = mockk(relaxed = true),
         dateFormatState = mockk(relaxed = true),
         features = mockk<Features> { every { allFeatures } returns emptyList() },
@@ -162,6 +166,15 @@ class RootViewModelTest {
 
         // then
         AppBottomBar.style shouldBe BottomBarStyle.CLASSIC
+    }
+
+    @Test
+    fun `starting the app keeps the weekly backup scheduled`() = runTest(dispatcher) {
+        // when
+        startedViewModel()
+
+        // then
+        coVerify(exactly = 1) { weeklyBackupUseCase.keepScheduled() }
     }
 
     @Test

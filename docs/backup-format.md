@@ -5,9 +5,9 @@ Backups are the only way to move data between phones: the app opts out of Androi
 
 ## The file
 
-Settings > Backup data writes a zip holding one JSON file, encoded as UTF-16. Importing takes that
-zip or the JSON file itself; a zip has to hold exactly one `.json` file and unzip to at most
-256 MB.
+Settings > Back up now writes a zip holding one JSON file, encoded as UTF-16, and so does the weekly
+backup. Importing takes that zip or the JSON file itself; a zip has to hold exactly one `.json` file
+and unzip to at most 256 MB.
 
 The JSON is one object, `NivyCompleteData`. Every key is optional and an absent one reads as
 empty, so a backup from an older version imports, and an older version can import a newer backup
@@ -25,6 +25,22 @@ milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime
 
 A backup never carries Insights' OpenRouter key, the model it asks or its last answer: they stay
 on the phone they were set on (`BackupLeavesOutInsightsTest`).
+
+## The weekly backup
+
+With "Back up every week" on, Nivy saves the same file by itself to a folder picked in Android's own
+page (`WeeklyBackupUseCase`). It can be a folder a cloud's app keeps, and it stays when Nivy is
+deleted. Nivy gets into that folder alone, without a storage permission.
+
+- Turning it on saves the first one at once: a folder that can't take it leaves it off.
+- WorkManager looks once a day whether a week has gone by since the last one, by its date, so one
+  missed comes the day after. One that can't be saved is tried again each day, and Settings says so.
+- The files are called `NivyWeeklyBackup_<date>-<time>.zip`. After each one, those past the last five
+  go. Nothing else in the folder is ever deleted, not even a backup made by hand
+  (`NivyBackup_<date>-<time>.zip`).
+- Its folder and the last backup's date are kept in `BackupSettings`, never in a backup: the access to
+  a folder is this phone's. Turned off, or with all data deleted, Nivy gives the access back and the
+  files stay.
 
 ## Importing
 

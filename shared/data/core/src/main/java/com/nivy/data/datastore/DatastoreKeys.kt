@@ -2,6 +2,7 @@ package com.nivy.data.datastore
 
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 
 object DatastoreKeys {
@@ -23,4 +24,22 @@ object DatastoreKeys {
 
     /** The last answer, as Insights shows it, in JSON. */
     val InsightsLastAnswer: Preferences.Key<String> = stringPreferencesKey("insights_last_answer")
+
+    // The backups' own (BackupSettings). Android lets this phone alone into the folder, so a backup
+    // carries none of these either.
+
+    /** The folder the weekly backup is saved to, as its uri: there while the weekly backup is on. */
+    val WeeklyBackupFolder: Preferences.Key<String> = stringPreferencesKey("weekly_backup_folder")
+
+    /** That folder's name, as Settings says it. */
+    val WeeklyBackupFolderName: Preferences.Key<String> = stringPreferencesKey("weekly_backup_folder_name")
+
+    /** When the weekly backup was last saved, in epoch milliseconds. */
+    val WeeklyBackupSavedAt: Preferences.Key<Long> = longPreferencesKey("weekly_backup_saved_at")
+
+    /** Whether the weekly backup couldn't be saved the last time it was due. */
+    val WeeklyBackupFailed: Preferences.Key<Boolean> = booleanPreferencesKey("weekly_backup_failed")
+
+    /** When a backup was last saved, by hand or the weekly one, in epoch milliseconds. */
+    val LastBackupAt: Preferences.Key<Long> = longPreferencesKey("last_backup_at")
 }

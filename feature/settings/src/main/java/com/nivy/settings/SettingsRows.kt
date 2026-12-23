@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,7 +78,8 @@ internal fun SettingRow(
 
 /**
  * A setting that's on or off, its switch at the end: a tap anywhere on the row turns it the other
- * way, and TalkBack reads the row as the switch.
+ * way, and TalkBack reads the row as the switch. When what it turns on has [failed], its
+ * [description] says so, in the text's color.
  */
 @Composable
 internal fun SettingSwitchRow(
@@ -87,12 +89,14 @@ internal fun SettingSwitchRow(
     piece: PanelPiece,
     modifier: Modifier = Modifier,
     description: String? = null,
+    failed: Boolean = false,
     onChange: (Boolean) -> Unit,
 ) {
     SettingRowLayout(
         icon = icon,
         name = name,
         description = description,
+        descriptionColor = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
@@ -104,8 +108,8 @@ internal fun SettingSwitchRow(
 
 /**
  * A row of a settings panel, a piece of it ([PanelPiece]): its icon, in the text's color, then its
- * name and, 4 dp under it, what it does in grey, then [end]. 56 dp tall at least; with more lines,
- * as tall as they need.
+ * name and, 4 dp under it, what it does, in grey unless [descriptionColor] is another, then [end].
+ * 56 dp tall at least; with more lines, as tall as they need.
  */
 @Composable
 private fun SettingRowLayout(
@@ -113,6 +117,7 @@ private fun SettingRowLayout(
     name: String,
     description: String?,
     modifier: Modifier = Modifier,
+    descriptionColor: Color = Gray,
     end: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -140,7 +145,10 @@ private fun SettingRowLayout(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        color = descriptionColor,
+                        fontWeight = FontWeight.Normal,
+                    ),
                 )
             }
         }
