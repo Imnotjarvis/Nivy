@@ -16,16 +16,21 @@ import com.nivy.data.model.PlannedPaymentInterval
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.PositiveValue
+import com.nivy.data.model.Tag
+import com.nivy.data.model.TagAssociation
+import com.nivy.data.model.TagId
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssetCode
+import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
+import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import io.kotest.assertions.throwables.shouldThrow
@@ -46,11 +51,25 @@ class PlannedPaymentsGeneratorTest {
     /** The rule's transactions, as the database holds them. */
     private val stored = mutableListOf<Transaction>()
 
+    /** The tags on them. A deleted transaction takes its own with it. */
+    private val tagLinks = mutableListOf<TagAssociation>()
+
     private val transactionRepository = mockk<TransactionRepository> {
         coEvery { findAllByRecurringRuleId(any()) } answers { stored.toList() }
-        coEvery { deletedByRecurringRuleIdAndNoDateTime(any()) } answers { stored.removeAll { !it.settled } }
+        coEvery { deletedByRecurringRuleIdAndNoDateTime(any()) } answers {
+            stored.removeAll { !it.settled }
+            tagLinks.removeAll { link -> stored.none { it.id.value == link.associatedId.value } }
+        }
         coEvery { save(any()) } answers { stored += firstArg<Transaction>() }
         coEvery { saveMany(any()) } answers { stored += firstArg<List<Transaction>>() }
+    }
+
+    private val tagRepository = mockk<TagRepository> {
+        coEvery { findByAssociatedId(any<List<AssociationId>>()) } answers {
+            tagLinks.filter { it.associatedId in firstArg<List<AssociationId>>() }
+                .groupBy({ it.associatedId }, { Holiday })
+        }
+        coEvery { associateMany(any()) } answers { tagLinks += firstArg<List<TagAssociation>>() }
     }
 
     // Rolls back as the database does: a block cut short leaves the stored transactions as they were.
@@ -93,6 +112,7 @@ class PlannedPaymentsGeneratorTest {
         exchangeUseCase,
         timeProvider,
         databaseTransaction,
+        tagRepository,
     )
 
     @Test
@@ -367,6 +387,42 @@ class PlannedPaymentsGeneratorTest {
         stored.map { it.id }.intersect(before.values.toSet()) shouldBe emptySet()
     }
 
+    @Test
+    fun `a recurring rule renamed keeps the tags on its payments, each on its due date`() = runTest {
+        // given: February tagged in the editor
+        val rule = monthlyFrom(date(2026, 1, 1))
+        generator.generate(rule, previous = null)
+        tag(date(2026, 2, 1))
+
+        // when
+        generator.generate(rule.copy(title = NotBlankTrimmedString.unsafe("Gym")), previous = rule)
+
+        // then
+        taggedDates() shouldBe listOf(date(2026, 2, 1))
+    }
+
+    @Test
+    fun `a one-time rule's payment keeps its tags, re-dated`() = runTest {
+        // given
+        val rule = monthlyFrom(date(2026, 1, 10)).copy(interval = null)
+        generator.generate(rule, previous = null)
+        tag(date(2026, 1, 10))
+
+        // when: moved to another day
+        generator.generate(rule.copy(startDate = date(2026, 2, 3)), previous = rule)
+
+        // then
+        taggedDates() shouldBe listOf(date(2026, 2, 3))
+    }
+
+    // Tags the unpaid occurrence due on [due], as the editor does.
+    private fun tag(due: Instant) {
+        val payment = stored.single { it.time == due && !it.settled }
+        tagLinks += TagAssociation(id = Holiday.id, associatedId = AssociationId(payment.id.value))
+    }
+
+    private fun taggedDates() = tagLinks.map { link -> stored.single { it.id.value == link.associatedId.value }.time }
+
     // Leaves the unpaid occurrence due on [due] out of the statistics, as the editor does.
     private fun leaveOut(due: Instant) {
         val index = stored.indexOfFirst { it.time == due && !it.settled }
@@ -420,6 +476,7 @@ class PlannedPaymentsGeneratorTest {
             orderNum = 0.0,
         )
 
+        val Holiday = Tag(TagId(UUID.randomUUID()), NotBlankTrimmedString.unsafe("Holiday"), Instant.EPOCH)
         val Usd = AssetCode.unsafe("USD")
         val Savings = Cash.copy(
             id = AccountId(UUID.randomUUID()),

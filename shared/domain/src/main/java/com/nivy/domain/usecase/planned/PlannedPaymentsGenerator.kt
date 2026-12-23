@@ -6,11 +6,14 @@ import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.PlannedPaymentInterval
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PositiveValue
+import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.Transaction
 import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.copy
+import com.nivy.data.model.primitive.AssociationId
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
+import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.transaction.newTransaction
@@ -28,6 +31,7 @@ class PlannedPaymentsGenerator @Inject constructor(
     private val exchangeUseCase: ExchangeUseCase,
     private val timeProvider: TimeProvider,
     private val databaseTransaction: DatabaseTransaction,
+    private val tagRepository: TagRepository,
 ) {
     /**
      * Replaces the rule's unpaid transactions: one for a one-time rule, and for a recurring one,
@@ -38,18 +42,27 @@ class PlannedPaymentsGenerator @Inject constructor(
      * On the dates of [previous], the rule as it was, an occurrence gone from before the latest
      * one was skipped. On new dates, or for a new rule, those up to the last paid one count as
      * handled, until the first unpaid one. An unpaid occurrence due at the same time as before is the
-     * same one, with its id: an automatic payment taken back isn't added again. Left out of the
-     * statistics, it stays left out, and so does a one-time rule's, whatever its new date.
+     * same one, with its id: an automatic payment taken back isn't added again. It keeps its tags and,
+     * left out of the statistics, stays left out; so does a one-time rule's, whatever its new date.
      */
     suspend fun generate(rule: PlannedPaymentRule, previous: PlannedPaymentRule?) {
         val existing = transactionRepository.findAllByRecurringRuleId(recurringRuleId = rule.id.value)
+        val replaced = existing.filterNot { it.settled }
         val values = values(rule)
         val unpaid = values?.let { unpaidOccurrences(rule, previous, existing, it) }.orEmpty()
-            .asBefore(existing.filterNot { it.settled }, oneTime = rule.interval == null)
+            .replacing(replaced, oneTime = rule.interval == null)
+        val tags = tagRepository.findByAssociatedId(replaced.map { AssociationId(it.id.value) })
         // One database transaction: cut short, the rule keeps the payments it had.
         databaseTransaction.run {
             transactionRepository.deletedByRecurringRuleIdAndNoDateTime(recurringRuleId = rule.id.value)
-            transactionRepository.saveMany(unpaid)
+            transactionRepository.saveMany(unpaid.map { (payment, _) -> payment })
+            // The payments deleted took their tags with them.
+            tagRepository.associateMany(
+                unpaid.flatMap { (payment, before) ->
+                    before?.let { tags[AssociationId(it.id.value)] }.orEmpty()
+                        .map { tag -> TagAssociation(tag.id, AssociationId(payment.id.value)) }
+                }
+            )
             if (values != null && unpaid.isEmpty()) removeIfEnded(rule)
         }
     }
@@ -83,14 +96,18 @@ class PlannedPaymentsGenerator @Inject constructor(
         }
     }
 
-    // The planned occurrences, with what [before], the unpaid ones they replace, had: the id of the one
-    // due at the same time, and whether that one, or the only one of a [oneTime] rule, was left out.
-    private fun List<Transaction>.asBefore(before: List<Transaction>, oneTime: Boolean): List<Transaction> {
-        val byTime = before.associateBy { it.time }
+    // The planned occurrences, each with the one of [unpaid] it replaces: the one due at the same time,
+    // whose id it takes, or the only one of a [oneTime] rule. Left out of the statistics as that one was.
+    private fun List<Transaction>.replacing(
+        unpaid: List<Transaction>,
+        oneTime: Boolean,
+    ): List<Pair<Transaction, Transaction?>> {
+        val byTime = unpaid.associateBy { it.time }
         return map { planned ->
             val same = byTime[planned.time]
-            val leftOut = (same ?: before.firstOrNull().takeIf { oneTime })?.metadata?.leftOut == true
-            planned.copy(id = same?.id ?: planned.id, metadata = planned.metadata.copy(leftOut = leftOut))
+            val replaced = same ?: unpaid.firstOrNull().takeIf { oneTime }
+            val leftOut = replaced?.metadata?.leftOut == true
+            planned.copy(id = same?.id ?: planned.id, metadata = planned.metadata.copy(leftOut = leftOut)) to replaced
         }
     }
 
