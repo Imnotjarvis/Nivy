@@ -49,8 +49,8 @@ class InsightsHiddenPaparazziTest : PaparazziScreenshotTest(useDeviceResolution 
     }
 
     private companion object {
-        // 3,040 dp: the page with all of What's sent over it, two lines longer than with its amounts shown.
-        const val WhatsSentPage = 6_080
+        // 3,145 dp: the page with all of What's sent over it, two lines longer than with its amounts shown.
+        const val WhatsSentPage = 6_290
 
         val NavigationBar = 48.dp
     }
