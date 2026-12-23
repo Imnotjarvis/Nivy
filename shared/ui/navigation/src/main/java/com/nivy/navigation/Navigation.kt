@@ -34,6 +34,9 @@ class Navigation @Inject constructor() {
 
   fun backStackEmpty() = backStack.empty()
 
+  /** Whether [screen] is shown, or covered by what was opened from it: going back leads to it. */
+  fun isOpen(screen: Screen) = screen == currentScreen || screen in backStack
+
   private fun popBackStack() {
     backStack.pop()
   }

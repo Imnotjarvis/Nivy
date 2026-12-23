@@ -3,6 +3,7 @@ package com.nivy.search
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
@@ -24,6 +25,10 @@ import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.navigation.EditTransactionScreen
+import com.nivy.navigation.MainScreen
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.SearchScreen
 import com.nivy.ui.testing.ComposeViewModelTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
@@ -73,6 +78,10 @@ class SearchViewModelTest : ComposeViewModelTest() {
     private val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private val searched = slot<List<Transaction>>()
+    private val nav = Navigation().apply {
+        navigateTo(MainScreen)
+        navigateTo(SearchScreen)
+    }
 
     // What the screen lists for what's found, whatever it is.
     private val results = listOf(TransactionHistoryDateDivider(LocalDate.of(2023, 11, 1), 0.0, 0.0))
@@ -96,6 +105,7 @@ class SearchViewModelTest : ComposeViewModelTest() {
         },
         transactionRepository = transactionRepository,
         userWrites = UserWrites(mockk(relaxed = true), saveHaptics),
+        nav = nav,
         features = mockk(relaxed = true),
         timeProvider = November18,
         dispatchers = TestDispatchersProvider,
@@ -132,6 +142,43 @@ class SearchViewModelTest : ComposeViewModelTest() {
         viewModel.runTest(events = listOf(SearchEvent.Search("coffee"), SearchEvent.Search(""))) {
             searchQuery shouldBe ""
             transactions.shouldBeEmpty()
+        }
+    }
+
+    @Test
+    fun `left by going back, the page opens without the last search`() {
+        // given
+        viewModel.runTest(events = listOf(SearchEvent.Search("salary"), SearchEvent.SetUpcomingExpanded(true))) {
+            searchQuery shouldBe "salary"
+            nav.back()
+        }
+
+        // when: opened again, on the view model it had
+        nav.navigateTo(SearchScreen)
+
+        // then
+        viewModel.runTest {
+            searchQuery shouldBe ""
+            transactions.shouldBeEmpty()
+            upcoming.expanded shouldBe false
+        }
+    }
+
+    @Test
+    fun `covered by a result opened from it, the page comes back to its search`() {
+        // given
+        viewModel.runTest(events = listOf(SearchEvent.Search("salary"), SearchEvent.SetUpcomingExpanded(true))) {
+            nav.navigateTo(EditTransactionScreen(initialTransactionId = null, type = TransactionType.INCOME))
+        }
+
+        // when
+        nav.back()
+
+        // then
+        viewModel.runTest {
+            searchQuery shouldBe "salary"
+            transactions shouldBe results
+            upcoming.expanded shouldBe true
         }
     }
 

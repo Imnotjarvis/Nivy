@@ -21,6 +21,8 @@ import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.SearchScreen
 import com.nivy.ui.R
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
@@ -48,6 +50,7 @@ class SearchViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
     private val userWrites: UserWrites,
+    private val nav: Navigation,
     private val features: Features,
     private val timeProvider: TimeProvider,
     private val dispatchers: DispatchersProvider,
@@ -73,7 +76,12 @@ class SearchViewModel @Inject constructor(
     override fun uiState(): SearchState {
         DisposableEffect(Unit) {
             searchAnew()
-            onDispose { everything = null }
+            onDispose {
+                everything = null
+                // The view model stays as the page is left: its next opening starts without the last
+                // search. Only covered, by a result opened from it, the page comes back to it.
+                if (!nav.isOpen(SearchScreen)) forgetSearch()
+            }
         }
 
         val found = found.value
@@ -130,6 +138,14 @@ class SearchViewModel @Inject constructor(
     private fun searchAnew() {
         everything = null
         search(searchQuery.value)
+    }
+
+    private fun forgetSearch() {
+        searchJob?.cancel()
+        searchQuery.value = ""
+        found.value = Found()
+        upcomingExpanded.value = false
+        overdueExpanded.value = false
     }
 
     private fun search(query: String) {

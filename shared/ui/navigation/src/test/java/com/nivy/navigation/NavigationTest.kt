@@ -43,6 +43,21 @@ class NavigationTest {
     }
 
     @Test
+    fun `a screen is open until it's left, covered or not`() {
+        navigation.isOpen(Account) shouldBe false
+
+        navigation.navigateTo(Account)
+        navigation.isOpen(Account) shouldBe true
+        navigation.navigateTo(Transaction)
+        navigation.isOpen(Account) shouldBe true
+
+        navigation.back()
+        navigation.isOpen(Account) shouldBe true
+        navigation.back()
+        navigation.isOpen(Account) shouldBe false
+    }
+
+    @Test
     fun `after a reset, the next screen just shows`() {
         navigation.navigateTo(Transaction)
         navigation.resetBackStack()
