@@ -38,6 +38,7 @@ import com.nivy.wallet.ui.component.heldMarker
 import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.labelRoom
 import com.nivy.wallet.ui.component.likelyLine
+import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.optionalInRuns
 import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.plannedLine
@@ -95,7 +96,7 @@ internal fun MonthBalanceChart(
         val drawn = mutableListOf<List<Offset>>()
         if (actual > 0) {
             drawn += (0 until actual).map { Offset(x(it), y(balances[it])) }
-            chartLine(drawn.last(), line)
+            lineOverArea(drawn.last(), line, bottom)
         }
         if (likely != null) drawn += likelyAhead(likely, actual - 1, ::x, ::y, line, ring)
         if (actual < balances.size) {

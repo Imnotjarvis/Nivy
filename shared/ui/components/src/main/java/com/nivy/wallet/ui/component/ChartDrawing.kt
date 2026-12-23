@@ -30,6 +30,18 @@ val ChartPointRing = 7.dp
 /** The alpha of the band an outlook's likely values stay within. */
 const val LikelyBandAlpha = 0.2f
 
+/** A line through [points] in [color], over a light, even fill in that color down to [bottom]. */
+fun DrawScope.lineOverArea(points: List<Offset>, color: Color, bottom: Float = size.height) {
+    if (points.isEmpty()) return
+    val area = linePath(points).apply {
+        lineTo(points.last().x, bottom)
+        lineTo(points.first().x, bottom)
+        close()
+    }
+    drawPath(area, color.copy(alpha = AreaAlpha))
+    chartLine(points, color)
+}
+
 /** A line through [points] in [color], [width] wide, with round ends and corners. */
 fun DrawScope.chartLine(points: List<Offset>, color: Color, width: Dp = ChartLineWidth) {
     drawPath(linePath(points), color, style = Stroke(width.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -114,6 +126,7 @@ private fun linePath(points: List<Offset>) = Path().apply {
     for (index in 1..points.lastIndex) lineTo(points[index].x, points[index].y)
 }
 
+private const val AreaAlpha = 0.12f
 private val PlannedWidth = 2.5.dp
 private val PlannedDash = 4.dp
 private const val DotLength = 0.01f

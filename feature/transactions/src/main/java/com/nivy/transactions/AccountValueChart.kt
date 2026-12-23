@@ -26,7 +26,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
-import com.nivy.wallet.ui.component.chartLine
+import com.nivy.wallet.ui.component.lineOverArea
 import kotlinx.collections.immutable.ImmutableList
 
 /**
@@ -109,7 +109,7 @@ internal fun ValueLines(values: List<Double>, invested: List<Double>) {
         )
 
         val points = values.mapIndexed { index, value -> Offset(x(index), y(value)) }
-        chartLine(points, Nivy)
+        lineOverArea(points, Nivy)
         points.forEachIndexed { index, point ->
             val radius = if (index == points.lastIndex) PointRadius * 2 else PointRadius
             drawCircle(Nivy, radius = radius.toPx(), center = point)
