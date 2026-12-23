@@ -485,8 +485,10 @@ One that looks smaller than those around it gives way to another drawing, as
   few values opens a sheet of `ChoiceRow`s that applies a tap and closes. Values are said in words,
   never units ("Round", not "16 dp"), and "Like my phone" where Nivy follows the phone's setting. A
   switch is named for what it shows or turns on ("Total above accounts"), except where hiding is the
-  point, as Privacy's "Hide balance". Deleting everything is Your data's last row, in the text's
-  color, behind two confirmations: no red, and no Danger zone.
+  point, as Privacy's "Hide balance". When what a switch turns on has failed, its grey line says so
+  instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
+  folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
+  often, in the text's color, behind two confirmations: no red, and no Danger zone.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which
   say which way the money went. A compact row leaves out its account line on that account's page.
