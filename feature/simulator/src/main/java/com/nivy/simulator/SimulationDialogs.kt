@@ -23,6 +23,7 @@ import com.nivy.wallet.ui.theme.modal.ModalSave
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 
 /** The simulations to choose from, the dialog that names one, and the one that deletes it. */
 @Composable
@@ -53,9 +54,9 @@ internal fun BoxWithConstraintsScope.SimulationDialogs(state: SimulatorState, on
         Spacer(Modifier.height(24.dp))
     }
 
-    // Its field starts from the name it's given.
+    // Its field starts from the name it's given, each time it opens.
     val naming = dialogData(state.naming)
-    var name by remember(naming) {
+    var name by remember(dialogOpening(state.naming != null)) {
         val current = naming?.simulation?.name?.value.orEmpty()
         mutableStateOf(TextFieldValue(current, selection = TextRange(current.length)))
     }
