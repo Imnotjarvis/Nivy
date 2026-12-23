@@ -321,7 +321,7 @@ class SettingsViewModelTest {
         viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_export_failed, any()) }
-        verify(exactly = 0) { rootScreen.shareCSVFile(any()) }
+        verify(exactly = 0) { rootScreen.shareFile(any(), any()) }
     }
 
     @Test

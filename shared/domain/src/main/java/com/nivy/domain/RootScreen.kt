@@ -14,9 +14,8 @@ interface RootScreen {
      */
     val buildVersionCode: Int
 
-    fun shareCSVFile(fileUri: Uri)
-
-    fun shareZipFile(fileUri: Uri)
+    /** Offers the file at [fileUri], a [mimeType], to the other apps. */
+    fun shareFile(fileUri: Uri, mimeType: String)
 
     fun <T> pinWidget(widget: Class<T>)
 

@@ -276,7 +276,7 @@ class SettingsViewModel @Inject constructor(
             viewModelScope.launch {
                 exportCsvUseCase.exportToFile(outputFile = fileUri).fold(
                     ifLeft = { toaster.show(R.string.msg_export_failed) },
-                    ifRight = { rootScreen.shareCSVFile(fileUri = fileUri) },
+                    ifRight = { rootScreen.shareFile(fileUri, "text/csv") },
                 )
             }
         }
@@ -305,11 +305,7 @@ class SettingsViewModel @Inject constructor(
                 progressState.value = false
 
                 if (exported) {
-                    uiThread {
-                        rootScreen.shareZipFile(
-                            fileUri = fileUri
-                        )
-                    }
+                    uiThread { rootScreen.shareFile(fileUri, "application/zip") }
                 } else {
                     toaster.show(R.string.msg_export_failed)
                 }

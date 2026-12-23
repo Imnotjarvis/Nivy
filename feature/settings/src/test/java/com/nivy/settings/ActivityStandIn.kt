@@ -11,9 +11,7 @@ internal class ActivityStandIn(base: Context) : ContextWrapper(base), RootScreen
     override val buildVersionName = "2026.11.10"
     override val buildVersionCode = 1_503_360
 
-    override fun shareCSVFile(fileUri: Uri) = Unit
-
-    override fun shareZipFile(fileUri: Uri) = Unit
+    override fun shareFile(fileUri: Uri, mimeType: String) = Unit
 
     override fun <T> pinWidget(widget: Class<T>) = Unit
 

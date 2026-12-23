@@ -2,17 +2,18 @@ package com.ivy.wallet
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
-import android.provider.DocumentsContract
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.AuthenticationRequest.Biometric
@@ -37,8 +38,6 @@ import com.nivy.base.screenCornerRadiusDp
 import com.nivy.design.system.haptics.SaveClicks
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.domain.RootScreen
-import com.nivy.wallet.utils.activityForResultLauncher
-import com.nivy.wallet.utils.simpleActivityForResultLauncher
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.R
@@ -62,7 +61,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.app.ActivityManager
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.navigation.MainScreen
@@ -101,9 +99,6 @@ class RootActivity : ComponentActivity(), RootScreen {
     @Inject
     lateinit var saveHaptics: SaveHaptics
 
-    private lateinit var createFileLauncher: ActivityResultLauncher<String>
-    private lateinit var openFileLauncher: ActivityResultLauncher<Unit>
-    private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
     private var notificationPermissionAsked = false
 
     private val viewModel: RootViewModel by viewModels()
@@ -111,6 +106,16 @@ class RootActivity : ComponentActivity(), RootScreen {
     // Registered with the activity, not as the app asks to unlock: the prompt stays open while
     // Android recreates the activity under it (a theme change), and answers the new one.
     private val unlockPrompt = registerForAuthenticationResult { viewModel.onUnlockResult(it) }
+
+    // A backup's type too, though it's a zip: Android knows no extension for this one, so it saves
+    // each file under the name it's given.
+    private val createFileLauncher =
+        registerForActivityResult(CreateDocument("application/csv")) { it?.let(viewModel::filePicked) }
+
+    private val openFileLauncher = registerForActivityResult(OpenFile) { it?.let(viewModel::filePicked) }
+
+    // Nothing to do with the answer: without the permission Android drops notifications.
+    private val notificationPermissionLauncher = registerForActivityResult(RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -197,7 +202,6 @@ class RootActivity : ComponentActivity(), RootScreen {
 
     private fun setupApp() {
         matchScreenCorners()
-        setupActivityForResultLaunchers()
         AddTransactionWidget.updateBroadcast(this)
         AddTransactionWidgetCompact.updateBroadcast(this)
         // The balance widget draws in the theme, colors, hidden amounts and month the settings
@@ -233,16 +237,6 @@ class RootActivity : ComponentActivity(), RootScreen {
         )
     }
 
-    private fun setupActivityForResultLaunchers() {
-        createFileLauncher()
-
-        openFileLauncher()
-
-        // Nothing to do with the answer: without the permission Android drops notifications.
-        notificationPermissionLauncher =
-            registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
-    }
-
     /**
      * Android 13 and newer drop notifications until the user allows them, and nothing asked, so
      * the reminders never showed. Asks once, when the user is in the app with them switched on.
@@ -257,47 +251,14 @@ class RootActivity : ComponentActivity(), RootScreen {
         }
     }
 
-    private fun createFileLauncher() {
-        createFileLauncher = activityForResultLauncher(
-            createIntent = { _, fileName ->
-                Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/csv"
-                    putExtra(Intent.EXTRA_TITLE, fileName)
-
-                    // Optionally, specify a URI for the directory that should be opened in
-                    // the system file picker before your app creates the document.
-                    putExtra(
-                        DocumentsContract.EXTRA_INITIAL_URI,
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                            .toURI()
-                    )
-                }
-            }
-        ) { _, intent ->
-            intent?.data?.also(viewModel::filePicked)
-        }
-    }
-
     override fun createNewFile(fileName: String, onCreated: (Uri) -> Unit) {
         viewModel.awaitFile(onCreated)
         createFileLauncher.launch(fileName)
     }
 
-    private fun openFileLauncher() {
-        openFileLauncher = simpleActivityForResultLauncher(
-            intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
-            }
-        ) { _, intent ->
-            intent?.data?.also(viewModel::filePicked)
-        }
-    }
-
     override fun openFile(onOpened: (Uri) -> Unit) {
         viewModel.awaitFile(onOpened)
-        openFileLauncher.launch(Unit)
+        openFileLauncher.launch(arrayOf("*/*"))
     }
 
     // From Android 13, showsAppInRecents keeps the recent-apps view from showing the app. Before,
@@ -384,30 +345,12 @@ class RootActivity : ComponentActivity(), RootScreen {
         }
     }
 
-    override fun shareCSVFile(fileUri: Uri) {
-        val intent = Intent.createChooser(
-            Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_STREAM, fileUri)
-                type = "text/csv"
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            },
-            null
-        )
-        startActivity(intent)
-    }
-
-    override fun shareZipFile(fileUri: Uri) {
-        val intent = Intent.createChooser(
-            Intent().apply {
-                action = Intent.ACTION_SEND
-                putExtra(Intent.EXTRA_STREAM, fileUri)
-                type = "application/zip"
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            },
-            null
-        )
-        startActivity(intent)
+    override fun shareFile(fileUri: Uri, mimeType: String) {
+        val intent = Intent(Intent.ACTION_SEND)
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_STREAM, fileUri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(intent, null))
     }
 
     override val buildVersionName: String
@@ -420,4 +363,10 @@ class RootActivity : ComponentActivity(), RootScreen {
         val addTransactionWidget = ComponentName(this, widget)
         appWidgetManager.requestPinAppWidget(addTransactionWidget, null, null)
     }
+}
+
+// Android's page to pick a file, with those that can't be read as one, an online document say, greyed out.
+private object OpenFile : OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>) =
+        super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
 }
