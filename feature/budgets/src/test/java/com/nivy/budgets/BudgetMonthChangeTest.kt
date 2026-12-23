@@ -13,7 +13,6 @@ import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import kotlinx.collections.immutable.persistentListOf
@@ -22,7 +21,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
-import java.time.Instant
 import java.time.LocalDateTime
 import kotlin.math.abs
 
@@ -46,7 +44,6 @@ class BudgetMonthChangeTest {
         val label = labelRows()
         val loading = November.copy(
             period = Later.period,
-            timeRange = Later.timeRange,
             contentPeriod = null,
             budgets = Later.budgets,
         )
@@ -186,9 +183,7 @@ class BudgetMonthChangeTest {
     // December differ.
     private fun labelRows(): IntRange {
         val before = atRest(November)
-        val after = atRest(
-            November.copy(period = Later.period, contentPeriod = Later.period, timeRange = Later.timeRange)
-        )
+        val after = atRest(November.copy(period = Later.period, contentPeriod = Later.period))
         val rows = (0 until before.height).filter { y -> !before.same(after, y..y) }
         assertTrue("the label changes", rows.isNotEmpty())
         return rows.first()..rows.last()
@@ -268,19 +263,11 @@ private val November = SampleBudgetState.copy(split = null)
 private val Later = November.copy(
     period = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(12), year = 2026),
-    timeRange = FromToTimeRange(
-        from = Instant.parse("2026-12-01T00:00:00Z"),
-        to = Instant.parse("2026-12-31T23:59:59Z"),
-    ),
     budgets = spent(November, 41.6),
 )
 private val Earlier = November.copy(
     period = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
     contentPeriod = TimePeriod(month = Month.fromMonthValue(10), year = 2026),
-    timeRange = FromToTimeRange(
-        from = Instant.parse("2026-10-01T00:00:00Z"),
-        to = Instant.parse("2026-10-31T23:59:59Z"),
-    ),
     budgets = spent(November, -22.3),
 )
 
@@ -288,7 +275,6 @@ private val Earlier = November.copy(
 private val Nothing = November.copy(
     period = null,
     contentPeriod = null,
-    timeRange = null,
     budgets = persistentListOf(),
 )
 
