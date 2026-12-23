@@ -29,7 +29,7 @@ import kotlin.random.Random
 /**
  * What if with its amounts hidden: none can be read on the page, over any range, nor in the sheet that
  * adds it as planned payments, nor in the panels it lends an answer. The sheet that changes an item shows
- * what's typed in it, and what comes from that, and hides what's still as it was saved.
+ * what's typed in it, and hides what's still as it was saved, and what would tell it.
  */
 class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
     private val loan = ItemDraft.of(SimulatorSample.Items.first())
@@ -99,21 +99,29 @@ class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
-    fun `a loan's price typed shows what it changes, and not its costs`() {
+    fun `a loan's price typed shows alone, and what's borrowed with the down payment typed too`() {
         // given
-        val dearer = { sheet = SimulatorSample.sheet(loan.copy(price = 16_500.0)) }
-
-        // when
-        amountsLeftOn(dearer) { Sheet() }
+        val dearer = loan.copy(price = 16_500.0)
 
         // then
-        said shouldContainAll listOf(
-            "16,500.00 EUR",
-            "11,600.00 EUR",
-            "230.20 EUR a month",
-            "For 11,600.00 EUR borrowed",
-        )
-        listOf("4,900.00 EUR", "316.00 EUR", "3.50 EUR", "526.00 EUR").forEach { said shouldNotContain it }
+        amountsLeftOn({ sheet = SimulatorSample.sheet(dearer) }) { Sheet() } shouldBe setOf("16,500.00 EUR")
+
+        // when
+        val left = amountsLeftOn({ sheet = SimulatorSample.sheet(dearer.copy(downPayment = 4_000.0)) }) { Sheet() }
+
+        // then
+        left shouldContainAll listOf("4,000.00 EUR", "12,500.00 EUR", "For 12,500.00 EUR borrowed")
+        listOf("316.00 EUR", "3.50 EUR", "526.00 EUR").forEach { left shouldNotContain it }
+    }
+
+    @Test
+    fun `a loan's rate typed shows no amount, nor does asking for its payment instead`() {
+        // given
+        val cheaper = loan.copy(rate = 0.05)
+
+        // then
+        amountsLeftOn({ sheet = SimulatorSample.sheet(cheaper) }) { Sheet() } shouldBe emptySet()
+        amountsLeftOn({ sheet = SimulatorSample.sheet(cheaper.typingPayment()) }) { Sheet() } shouldBe emptySet()
     }
 
     @Test

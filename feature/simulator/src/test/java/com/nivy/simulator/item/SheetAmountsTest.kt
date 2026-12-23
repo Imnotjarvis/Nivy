@@ -33,7 +33,7 @@ class SheetAmountsTest {
             of(Field.Price) shouldBe "**** EUR"
             number(Field.DownPayment) shouldBe "****"
             worked(11_000.0, BorrowedFrom) shouldBe "**** EUR"
-            workedNumber(218.47, MonthlyFrom) shouldBe "****"
+            workedNumber(218.47, monthlyFrom) shouldBe "****"
             worked(526.0, CostsFrom) shouldBe "**** EUR"
             worked(18_324.2, TotalFrom) shouldBe "**** EUR"
             // Nothing in it to hide.
@@ -42,25 +42,46 @@ class SheetAmountsTest {
     }
 
     @Test
-    fun `an amount typed shows with what comes from it, and the others stay hidden`() {
+    fun `an amount typed shows, and what comes from it stays hidden while it would tell another`() {
         with(amounts(loan.copy(price = 16_500.0))) {
             of(Field.Price) shouldBe "16,500.00 EUR"
             of(Field.DownPayment) shouldBe "**** EUR"
             of(Field.StartCosts) shouldBe "**** EUR"
-            worked(11_600.0, BorrowedFrom) shouldBe "11,600.00 EUR"
-            workedNumber(230.19, MonthlyFrom) shouldBe "230.19"
-            worked(1_901.4, PaymentFrom) shouldBe "1,901.40 EUR"
-            worked(19_000.0, TotalFrom) shouldBe "19,000.00 EUR"
-            // The price is no part of the costs.
-            worked(526.0, CostsFrom) shouldBe "**** EUR"
+            // Less the price, it's the down payment.
+            worked(11_600.0, BorrowedFrom) shouldBe "**** EUR"
+            workedNumber(230.19, monthlyFrom) shouldBe "****"
+            worked(1_901.4, InterestFrom) shouldBe "**** EUR"
+            worked(19_000.0, TotalFrom) shouldBe "**** EUR"
         }
     }
 
     @Test
-    fun `the number of payments or the rate typed shows what a month comes to, not what's borrowed`() {
+    fun `what comes from amounts all typed shows`() {
+        // given what each payment costs, still as it was saved
+        val typed = loan.copy(price = 16_500.0, downPayment = 5_000.0)
+
+        // then
+        with(amounts(typed)) {
+            worked(11_500.0, BorrowedFrom) shouldBe "11,500.00 EUR"
+            worked(1_885.0, InterestFrom) shouldBe "1,885.00 EUR"
+            workedNumber(228.25, monthlyFrom) shouldBe "****"
+            worked(526.0, CostsFrom) shouldBe "**** EUR"
+        }
+        // when nothing is hidden any more
+        with(amounts(typed.copy(startCosts = 300.0, paymentCost = 0.0))) {
+            workedNumber(224.75, monthlyFrom) shouldBe "224.75"
+            worked(300.0, CostsFrom) shouldBe "300.00 EUR"
+            worked(13_685.0, TotalFrom) shouldBe "13,685.00 EUR"
+        }
+    }
+
+    @Test
+    fun `the number of payments or the rate typed shows no amount`() {
         listOf(loan.copy(payments = 48), loan.copy(rate = 0.05)).forEach { draft ->
             with(amounts(draft)) {
-                workedNumber(264.2, MonthlyFrom) shouldBe "264.20"
+                workedNumber(264.2, monthlyFrom) shouldBe "****"
+                worked(1_454.8, InterestFrom) shouldBe "**** EUR"
+                worked(484.0, CostsFrom) shouldBe "**** EUR"
                 worked(11_000.0, BorrowedFrom) shouldBe "**** EUR"
                 of(Field.Price) shouldBe "**** EUR"
             }
@@ -68,18 +89,25 @@ class SheetAmountsTest {
     }
 
     @Test
-    fun `the payment the saved loan makes stays hidden when it's asked to be typed, and another shows`() {
-        // given
-        val asked = loan.typingPayment()
+    fun `the payment worked out stays hidden when it's asked to be typed, and another shows`() {
+        // given the saved loan, and one with another rate or price, whose payment nobody typed either
+        listOf(loan, loan.copy(rate = 0.05), loan.copy(price = 16_500.0)).forEach { draft ->
+            val asked = draft.typingPayment()
 
-        // then
-        amounts(asked).of(Field.Payment) shouldBe "**** EUR"
-        amounts(asked).workedNumber(218.47, MonthlyFrom) shouldBe "****"
-        amounts(asked.copy(payment = 230.0)).of(Field.Payment) shouldBe "230.00 EUR"
-        amounts(asked.copy(payment = 230.0)).workedNumber(233.5, MonthlyFrom) shouldBe "233.50"
-        // The rate it goes back to is the saved one, to its two decimals, whatever its currency has.
-        listOf("EUR", "BTC").forEach { currency ->
-            SheetAmounts(asked.typingRate(), loan, currency).workedNumber(218.47, MonthlyFrom) shouldBe "****"
+            // then
+            with(amounts(asked)) {
+                of(Field.Payment) shouldBe "**** EUR"
+                workedNumber(218.47, monthlyFrom) shouldBe "****"
+            }
+            // also once the number of payments is typed
+            amounts(asked.copy(payments = 48)).of(Field.Payment) shouldBe "**** EUR"
+            with(amounts(asked.copy(payment = 230.0, paymentCost = 0.0))) {
+                of(Field.Payment) shouldBe "230.00 EUR"
+                workedNumber(230.0, monthlyFrom) shouldBe "230.00"
+                // Less what's paid back in all, it's what's borrowed.
+                worked(2_800.0, InterestFrom) shouldBe "**** EUR"
+            }
+            with(amounts(asked.typingRate())) { workedNumber(218.47, monthlyFrom) shouldBe "****" }
         }
     }
 
@@ -106,7 +134,10 @@ class SheetAmountsTest {
     fun `a new item shows all of its amounts`() {
         with(SheetAmounts(loan.copy(id = null), saved = null, currency = "EUR")) {
             of(Field.Price) shouldBe "15,900.00 EUR"
-            workedNumber(218.47, MonthlyFrom) shouldBe "218.47"
+            workedNumber(218.47, monthlyFrom) shouldBe "218.47"
+            with(SheetAmounts(loan.copy(id = null).typingPayment(), saved = null, currency = "EUR")) {
+                of(Field.Payment) shouldBe "214.97 EUR"
+            }
         }
     }
 

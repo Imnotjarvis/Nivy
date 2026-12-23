@@ -1,10 +1,12 @@
 package com.nivy.insights
 
+import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedSplitParts
 import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.cents
+import com.nivy.insights.answer.TypedAmounts
 import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.keptAmount
@@ -20,6 +22,27 @@ import com.nivy.wallet.utils.keptAmount
 internal fun shownAmount(value: Double, currency: String): String = keptAmount(cents(value) + 0.0, currency)
 
 /**
+ * This answer as it's drawn with its question: as it's kept, or, while the app hides amounts, without the
+ * ones the person typed ([TypedAmounts]), in the question, and in the words the model repeats them in,
+ * with or without a currency. The rest of its amounts are hidden by [asShown].
+ */
+internal fun SavedAnswer.typedAmountsHidden(): SavedAnswer {
+    val typed = question?.takeIf { AmountPrivacy.hidden }?.let { TypedAmounts(it, currency) } ?: return this
+    return copy(
+        question = question?.let(typed::hiddenIn),
+        lines = lines.map(typed::hiddenIn),
+        panels = panels.map { panel ->
+            panel.copy(
+                title = typed.hiddenIn(panel.title),
+                finding = typed.hiddenIn(panel.finding),
+                notes = panel.notes.map(typed::hiddenIn),
+                items = panel.items.map { it.copy(label = typed.hiddenIn(it.label), note = typed.hiddenIn(it.note)) },
+            )
+        },
+    )
+}
+
+/**
  * This text of an answer, a sentence or a panel's words, as it's drawn: as it's kept, or, while the app
  * hides amounts, with its [amountsHidden].
  */
@@ -33,8 +56,7 @@ internal fun String.asShown(currency: String): String = if (AmountPrivacy.hidden
  * no-break space the phone writes before one.
  */
 internal fun String.amountsHidden(currency: String): String {
-    // An amount the question holds can be in the model's own words too, as "3,000 EUR" or "5k EUR", with a
-    // plain space before its code.
+    // One the model wrote itself, as "3,000 EUR" or "5k EUR", has a plain space before its code.
     val code = if (currency.isEmpty()) AnyCode else "[\u00A0 ]${Regex.escape(currency)}"
     return replace(Regex("$Number[kK]?(?=$code$WordEnd)"), HiddenAmount)
 }

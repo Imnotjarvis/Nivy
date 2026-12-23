@@ -307,7 +307,7 @@ private fun Result(
                 Headline(
                     stringResource(
                         R.string.simulator_a_month,
-                        amounts.workedNumber(financing.monthly, MonthlyFrom),
+                        amounts.workedNumber(financing.monthly, amounts.monthlyFrom),
                         currency,
                     )
                 )
@@ -340,7 +340,7 @@ private fun Result(
                 ResultRow(
                     stringResource(R.string.simulator_interest),
                     null,
-                    amounts.worked(financing.interest, PaymentFrom),
+                    amounts.worked(financing.interest, InterestFrom),
                 )
                 ResultRow(stringResource(R.string.simulator_costs), null, amounts.worked(financing.costs, CostsFrom))
                 ResultRow(

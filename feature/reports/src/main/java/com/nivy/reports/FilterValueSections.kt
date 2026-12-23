@@ -38,7 +38,7 @@ import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.SectionTitle
-import com.nivy.wallet.utils.formatAlways
+import com.nivy.wallet.ui.theme.modal.formAmountAndCode
 
 // The filter sheet's sections of values, and the pieces every section is made of.
 
@@ -207,12 +207,14 @@ internal fun PeriodSection(
 /**
  * The amounts the report keeps, both ends included: the minimum's chip, then the maximum's. A bound
  * not set is an offer to set it; set, a tap changes it and its × takes it away. A minimum over the
- * maximum keeps the filter from applying, and the line under the title says why.
+ * maximum keeps the filter from applying, and the line under the title says why. While the app hides
+ * its amounts, a bound typed here shows, and one of [opened], the filter the sheet opened with, doesn't.
  */
 @Composable
 internal fun AmountSection(
     baseCurrency: String,
     filter: ReportFilter,
+    opened: ReportFilter?,
     onEditMinimum: () -> Unit,
     onEditMaximum: () -> Unit,
     onSetFilter: (ReportFilter) -> Unit,
@@ -237,6 +239,7 @@ internal fun AmountSection(
     ListItemFlowRow {
         AmountBound(
             amount = min,
+            saved = opened?.minAmount,
             baseCurrency = baseCurrency,
             offer = stringResource(R.string.report_filter_minimum),
             setText = R.string.report_filter_at_least,
@@ -247,6 +250,7 @@ internal fun AmountSection(
 
         AmountBound(
             amount = max,
+            saved = opened?.maxAmount,
             baseCurrency = baseCurrency,
             offer = stringResource(R.string.report_filter_maximum),
             setText = R.string.report_filter_at_most,
@@ -258,11 +262,12 @@ internal fun AmountSection(
 }
 
 // A bound of the amount: the offer to set it, or, set, a chip of two parts, as the editor's are:
-// the amount, a tap that changes it, then the × that takes it away. It was typed here, so it shows also
-// while the app hides its amounts.
+// the amount, a tap that changes it, then the × that takes it away. The [saved] one is hidden while the
+// app hides its amounts.
 @Composable
 private fun AmountBound(
     amount: Double?,
+    saved: Double?,
     baseCurrency: String,
     offer: String,
     @StringRes setText: Int,
@@ -276,7 +281,7 @@ private fun AmountBound(
         ChipFrame(filled = true) {
             ChipPart(
                 modifier = Modifier.clickable(onClick = onEdit),
-                text = stringResource(setText, "${amount.formatAlways(baseCurrency)} $baseCurrency"),
+                text = stringResource(setText, formAmountAndCode(amount, saved, baseCurrency)),
                 icon = null,
                 style = ChipStyle.Numbers,
                 end = PartGap,

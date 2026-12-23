@@ -125,21 +125,25 @@ class InsightsHiddenTest : HiddenAmountsTest() {
     }
 
     @Test
-    fun `the person's own question stays as it was typed, and the answer hides the same amount`() {
+    fun `a question hides its amounts over its answer, also where that repeats them, and not as it's typed`() {
         // given
-        val question = "What does a 3,000 EUR trip leave me?"
         val answer = InsightsSample.Answer.copy(
-            lines = listOf("A 3,000 EUR trip leaves 5,450.00\u00A0EUR"),
-            question = question,
-            panels = emptyList(),
+            question = "How long until I've saved 5,000 EUR, 40% of it by March?",
+            lines = listOf("Saving 5,000 takes 7.9 months", "A 5k EUR goal leaves 5,450.00\u00A0EUR"),
+            panels = InsightsSample.Answer.panels.map { it.copy(finding = "5,000 is 12.4% more") },
         )
 
-        // when: it's over its answer, and another is typed in the box
+        // when
         val left = amountsLeftOn { page(InsightsShows.Answer(answer), question = "And 4,000 EUR?") }
 
         // then
-        left shouldBe setOf(question)
-        said shouldContain "A **** EUR trip leaves ****\u00A0EUR"
+        left shouldBe emptySet()
+        said shouldContainAll listOf(
+            "How long until I've saved **** EUR, 40% of it by March?",
+            "Saving **** takes 7.9 months",
+            "A **** EUR goal leaves ****\u00A0EUR",
+            "**** is 12.4% more",
+        )
         words shouldContain "And 4,000 EUR?"
     }
 

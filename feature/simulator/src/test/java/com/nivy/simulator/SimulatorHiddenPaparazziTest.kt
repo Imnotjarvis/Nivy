@@ -14,8 +14,8 @@ import org.junit.Test
 /**
  * What if while amounts are hidden, in light: scrolled to the savings, without the lowest point's amount,
  * and how much an expense can cost, without the prices under its line, each chart as tall as while they
- * show; and the sheet that changes the car's loan, its price typed anew: the price shows with what comes
- * from it, the rest stays hidden.
+ * show; and the sheet that changes the car's loan, its price typed anew: the price shows, and the rest
+ * stays hidden, with what would tell it.
  */
 class SimulatorHiddenPaparazziTest : PaparazziScreenshotTest() {
     @After

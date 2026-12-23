@@ -168,17 +168,18 @@ internal fun UnderQuestion(shows: InsightsShows, lent: LentPanels) {
             NoAnswer(title = stringResource(title), text = stringResource(text))
         }
         is InsightsShows.Answer -> {
+            val answer = shows.answer.typedAmountsHidden()
             Spacer(Modifier.height(24.dp))
-            QuestionPanel(shows.answer)
+            QuestionPanel(answer)
             if (shows.progress == AnswerProgress.Waiting) {
                 NoAnswer(
-                    title = stringResource(R.string.insights_waiting, InsightsSettings.shortName(shows.answer.model)),
+                    title = stringResource(R.string.insights_waiting, InsightsSettings.shortName(answer.model)),
                     text = stringResource(R.string.insights_waiting_text),
                 )
             } else {
                 Spacer(Modifier.height(16.dp))
-                AnswerPanel(shows.answer, shows.progress)
-                AnswerPanels(shows.answer.panels, shows.answer.currency, lent)
+                AnswerPanel(answer, shows.progress)
+                AnswerPanels(answer.panels, answer.currency, lent)
             }
         }
     }
@@ -205,9 +206,9 @@ private fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
 }
 
 /**
- * What was [asked], in a panel of its own over its answer: the question as it was typed, its amounts
- * too while the app hides its own, or that it was an overview, then, grey, the period it was asked of,
- * with how its totals go once they're put together, and when.
+ * What was [asked], in a panel of its own over its answer: the question as it was typed, but for its
+ * amounts while the app hides them ([typedAmountsHidden]), or that it was an overview, then, grey, the
+ * period it was asked of, with how its totals go once they're put together, and when.
  */
 @Composable
 internal fun QuestionPanel(asked: SavedAnswer) {
