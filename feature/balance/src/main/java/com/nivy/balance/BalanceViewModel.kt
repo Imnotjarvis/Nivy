@@ -119,7 +119,7 @@ class BalanceViewModel @Inject constructor(
 
     /**
      * What's paid but dated after now, up to [end]: a credit card's purchases, until the card
-     * charges them. The current balance leaves them out; the balance at the period's end doesn't.
+     * charges them. The active balance leaves them out; the balance at the period's end doesn't.
      */
     private suspend fun chargesToCome(end: Instant): Double {
         if (!end.isAfter(timeProvider.utcNow())) return 0.0

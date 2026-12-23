@@ -15,7 +15,7 @@ import javax.inject.Inject
 
 /**
  * What months didn't spend of their spending money, for the running one to carry over, from the
- * month picked in Budgets. What Budgets, Home and Net worth say is left counts it alike.
+ * month picked in Budgets. What Budgets, Home and Balance say is left counts it alike.
  */
 class CarriedOverUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,

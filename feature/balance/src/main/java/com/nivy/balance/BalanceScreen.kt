@@ -85,7 +85,7 @@ internal fun BoxWithConstraintsScope.UI(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        PageHeader(title = stringResource(R.string.net_worth), onBack = { nav.back() })
+        PageHeader(title = stringResource(R.string.month_balance), onBack = { nav.back() })
 
         Spacer(Modifier.height(16.dp))
 
@@ -104,7 +104,7 @@ internal fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(24.dp))
 
-        CurrentBalance(
+        ActiveBalance(
             currency = state.baseCurrencyCode,
             currentBalance = state.currentBalance,
         )
@@ -127,15 +127,15 @@ internal fun BoxWithConstraintsScope.UI(
     }
 }
 
-// The current balance leads, as Accounts' total does: its label over it, at the page's figure size
+// The active balance leads, as Accounts' total does: its label over it, at the page's figure size
 // and the page text's edge.
 @Composable
-private fun CurrentBalance(
+private fun ActiveBalance(
     currency: String,
     currentBalance: Double,
 ) {
     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-        FigureLabel(stringResource(R.string.current_balance))
+        FigureLabel(stringResource(R.string.active_balance))
 
         Spacer(Modifier.height(4.dp))
 
@@ -199,7 +199,7 @@ private fun SinceStart(
     }
 }
 
-// The balance once the planned payments are made, a figure that follows from the current balance:
+// The balance once the planned payments are made, a figure that follows from the active balance:
 // its label over it, smaller, and under it, in grey, what's planned by the period's last day,
 // [plannedBy], so that the sum reads.
 @Composable

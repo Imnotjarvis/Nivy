@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 /**
  * The lowest of the [balances] planned after the [actualDays], when it's below the last actual one:
- * each balance the one at the end of its day in [days]. The net worth screen's month shows it as the
+ * each balance the one at the end of its day in [days]. The Balance page's month shows it as the
  * lowest ahead, and Insights sends the same for the rest of this month.
  */
 fun lowestAhead(days: List<LocalDate>, balances: List<Double>, actualDays: Int): DayAmount? {

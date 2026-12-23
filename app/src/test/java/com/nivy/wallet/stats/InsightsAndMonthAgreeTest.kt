@@ -52,9 +52,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * Insights sends a month's totals and habits under the names the net worth screen's month shows
+ * Insights sends a month's totals and habits under the names the Balance page's month shows
  * them by, and this month so far and how long the balance lasts as the screen counts them. Insights'
- * payload is built in the shared domain and the month on the net worth screen is a feature's, as
+ * payload is built in the shared domain and the month on the Balance page is a feature's, as
  * Trends is, none calling another, so this is where the same months are put through them, as
  * Insights' page puts a period through: what came in, what went out, the share of it saved, and the
  * habit tiles' purchases and days, are the same in what's sent as on the screen; so are the running
@@ -285,8 +285,8 @@ class InsightsAndMonthAgreeTest {
     )
 
     @Test
-    fun `a month's totals and habits are the same in what Insights sends as on the net worth screen`() = runTest {
-        // when: October, as the net worth screen shows it, and as Insights' page sends it
+    fun `a month's totals and habits are the same in what Insights sends as on the Balance page`() = runTest {
+        // when: October, as the Balance page shows it, and as Insights' page sends it
         val onMonth = month.detail(October, startDayOfMonth = 1, baseCurrency = "EUR").habits!!
         val range = October.toRange(1, TestTimeConverter(), FixedTime)
         val period = insights.period(range.from, range.to)
@@ -328,7 +328,7 @@ class InsightsAndMonthAgreeTest {
             transactions = sinceAugust
             held = BigDecimal("4500.00")
 
-            // when: November, as the net worth screen shows it, and whatever period Insights' page sends
+            // when: November, as the Balance page shows it, and whatever period Insights' page sends
             val onMonth = month.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
             val pace = onMonth.pace!!
             val range = October.toRange(1, TestTimeConverter(), FixedTime)
@@ -353,7 +353,7 @@ class InsightsAndMonthAgreeTest {
         }
 
     @Test
-    fun `each month's habits are the same in what Insights sends as on the net worth screen and on Trends`() =
+    fun `each month's habits are the same in what Insights sends as on the Balance page and on Trends`() =
         runTest {
             // given: from August 1st to today, November 15th
             transactions = sinceAugust
@@ -374,7 +374,7 @@ class InsightsAndMonthAgreeTest {
                 sent.lookup("fixed.$key") shouldBe FigureValue.Amount(cents(trend.fixed))
                 sent.lookup("chosen.$key") shouldBe FigureValue.Amount(cents(trend.habits.spent))
             }
-            // and a finished month's are the net worth screen's: August's and October's. September
+            // and a finished month's are the Balance page's: August's and October's. September
             // had no spending, so the screen shows it no habits; the running month's fixed spending
             // there counts the bills still due as well, so November is set against Trends' alone.
             listOf("2026-08" to August, "2026-10" to October).forEach { (key, shown) ->
@@ -440,7 +440,7 @@ class InsightsAndMonthAgreeTest {
             salary = 4_000.0
             held = BigDecimal("3112.50")
 
-            // when: November, as the net worth screen shows it, and whatever period Insights' page sends
+            // when: November, as the Balance page shows it, and whatever period Insights' page sends
             val onMonth = month.detail(November, startDayOfMonth = 1, baseCurrency = "EUR")
             val range = October.toRange(1, TestTimeConverter(), FixedTime)
             val period = insights.period(range.from, range.to)
@@ -516,7 +516,7 @@ class InsightsAndMonthAgreeTest {
         val period = insights.period(on(day = 1, month = 5, hour = 0), null)
         val sent = insights.payload(period, InsightsGrouping.of(period.days), startDayOfMonth = 1, baseCurrency = "EUR")
 
-        // then each finished month's is what the net worth screen's month shows each budget spent
+        // then each finished month's is what the Balance page's month shows each budget spent
         (5..10).forEach { n ->
             val shown = month.detail(monthOf(n), startDayOfMonth = 1, baseCurrency = "EUR").budgets
             shown.size shouldBe 2

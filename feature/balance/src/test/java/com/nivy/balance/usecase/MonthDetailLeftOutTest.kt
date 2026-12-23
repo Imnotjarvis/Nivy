@@ -49,7 +49,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 
 /**
- * The net worth page's month with transactions left out of the statistics: every figure of income
+ * The Balance page's month with transactions left out of the statistics: every figure of income
  * and spending is what it is without them, and the page says how much they were; the balances, and
  * what's coming up, still count them.
  */
