@@ -10,7 +10,7 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
-import com.nivy.ui.testing.PhoneBack
+import com.nivy.ui.testing.TestBack
 
 /**
  * A test that taps through the editor's real page, opened from the main one: what it sends ([events]),
@@ -27,7 +27,7 @@ abstract class PlanTapTest : PageTapTest() {
 
     private val navigation = Navigation()
 
-    private val back = PhoneBack(leaves = { navigation.back() })
+    private val back = TestBack()
 
     /** Opens the page on [state], on a new plan with [screen], and does [steps] in turn. */
     internal fun open(
@@ -50,7 +50,7 @@ abstract class PlanTapTest : PageTapTest() {
     }
 
     /** Presses the phone's Back. */
-    protected fun pressBack(): () -> Unit = back::press
+    protected fun pressBack(): () -> Unit = back::letGo
 
     // What the view model makes of an event, for the page to show it.
     private fun onEvent(event: EditPlannedScreenEvent) {

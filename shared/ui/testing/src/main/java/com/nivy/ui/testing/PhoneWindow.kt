@@ -1,7 +1,5 @@
 package com.nivy.ui.testing
 
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,8 +16,6 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleRegistry
 import kotlinx.coroutines.awaitCancellation
 
 /** What an editor's tests draw on a phone. */
@@ -69,13 +65,4 @@ fun Typed(keys: String) {
                 .let { checkNotNull(it.config[SemanticsActions.OnClick].action)() }
         }
     }
-}
-
-/** The phone's Back, for a test to [press] on the page it's given to; what the page doesn't take [leaves] it. */
-class PhoneBack(leaves: () -> Unit) : OnBackPressedDispatcherOwner {
-    private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-    override val lifecycle: Lifecycle get() = registry
-    override val onBackPressedDispatcher = OnBackPressedDispatcher(leaves)
-
-    fun press() = onBackPressedDispatcher.onBackPressed()
 }
