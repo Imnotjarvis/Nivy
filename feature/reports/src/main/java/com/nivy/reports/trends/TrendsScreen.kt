@@ -27,6 +27,7 @@ import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.SegmentedTrack
@@ -98,7 +99,7 @@ internal fun TrendsUi(
             onOpenSimulator = { nav.navigateTo(SimulatorScreen(it?.value)) },
         )
 
-        Spacer(Modifier.height(150.dp))
+        Spacer(Modifier.height(BarRoom))
     }
 }
 

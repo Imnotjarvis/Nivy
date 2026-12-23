@@ -28,13 +28,11 @@ import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.design.system.colors.upcomingOrange
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
+import com.nivy.wallet.ui.theme.components.PageEnd
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.motion.appearTween
 import java.util.UUID
-
-// With this many transactions or fewer, the list gets a taller spacer at the end so it can scroll.
-private const val FewTransactions = 5
 
 /**
  * A list's transactions: what's upcoming and what's overdue, each a panel under its header, which
@@ -52,7 +50,7 @@ fun LazyListScope.transactions(
     emptyStateTitle: String,
     emptyStateText: String,
 
-    lastItemSpacer: Dp? = null,
+    lastItemSpacer: Dp = PageEnd,
     shouldShowAccountSpecificColorInTransactions: Boolean,
     onPayOrGet: (Transaction) -> Unit,
     setUpcomingExpanded: (Boolean) -> Unit,
@@ -112,14 +110,11 @@ fun LazyListScope.transactions(
         }
     }
 
-    scrollHackSpacer(
-        history = history,
-        upcoming = upcoming,
-        overdue = overdue,
-        lastItemSpacer = lastItemSpacer,
-        animated = animated,
-        modifier = itemModifier,
-    )
+    item(key = "last_item_spacer") {
+        Animated(animated, itemModifier) {
+            Spacer(Modifier.height(lastItemSpacer))
+        }
+    }
 }
 
 /** What every row of a list is drawn with, and how its items come and go. */
@@ -354,36 +349,6 @@ private fun onTransactionClick(
             type = transaction.getTransactionType()
         )
     )
-}
-
-private fun LazyListScope.scrollHackSpacer(
-    history: List<TransactionHistoryItem>,
-    upcoming: DueSection?,
-    overdue: DueSection?,
-
-    lastItemSpacer: Dp?,
-    animated: Boolean,
-    modifier: Modifier,
-) {
-    item(key = "last_item_spacer") {
-        Animated(animated, modifier) {
-            if (lastItemSpacer != null) {
-                Spacer(Modifier.height(lastItemSpacer))
-            } else {
-                // last spacer - scroll hack
-                val trnCount = history.size.plus(
-                    if (upcoming != null && upcoming.expanded) upcoming.trns.size else 0
-                ).plus(
-                    if (overdue != null && overdue.expanded) overdue.trns.size else 0
-                )
-                if (trnCount <= FewTransactions) {
-                    Spacer(Modifier.height(300.dp))
-                } else {
-                    Spacer(Modifier.height(150.dp))
-                }
-            }
-        }
-    }
 }
 
 // A due section's panel is as far from what's above it as a day is: the day's header has its own.

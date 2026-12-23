@@ -37,6 +37,7 @@ import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
 import kotlin.math.sign
 
@@ -109,7 +110,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
         }
         RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
         SimulatorContent(state = range.shown, modifier = range.modifier, onEvent = onEvent)
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(PageEnd))
     }
 
     ItemSheetModal(

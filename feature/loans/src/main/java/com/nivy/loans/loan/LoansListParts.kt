@@ -8,7 +8,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.appearTween
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.TotalTile
@@ -87,7 +86,3 @@ internal fun LazyItemScope.Animated(content: @Composable () -> Unit) {
         content()
     }
 }
-
-// Under the list's end, room for the bottom bar, its fade, its buttons and the room under them, so
-// the last of the list scrolls clear of it.
-internal val BarRoom = 96.dp

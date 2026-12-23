@@ -16,6 +16,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.account.invested
 import com.nivy.wallet.ui.displayName
 import com.nivy.wallet.ui.iconName
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.utils.amountAndCode
@@ -224,7 +225,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            Spacer(Modifier.height(150.dp)) // scroll hack
+            Spacer(Modifier.height(BarRoom))
         }
     }
 

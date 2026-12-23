@@ -256,7 +256,8 @@ One that looks smaller than those around it gives way to another drawing, as
   wide, so it's narrower than the panels around it, and its add menu ends where it does. A window
   too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
-  pill bar's own sizes.
+  pill bar's own sizes. Under its last row, a page leaves 24 dp above the phone's navigation bar
+  (`PageEnd`), or 96 where the tabs' bar or a main action floats over its foot (`BarRoom`).
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
   something to tap that close, or in a row that takes taps itself, is made 48 dp itself

@@ -36,6 +36,7 @@ import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.appearTween
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.keptAmount
@@ -162,8 +163,7 @@ private fun LazyListScope.plannedPaymentItems(
 
     item(key = "last_item_spacer") {
         Animated {
-            // last spacer - scroll hack
-            Spacer(Modifier.height(150.dp))
+            Spacer(Modifier.height(BarRoom))
         }
     }
 }

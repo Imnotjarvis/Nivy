@@ -45,6 +45,7 @@ import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.components.NivyButton
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
 import com.nivy.design.system.colors.pureBlur
 import androidx.compose.material3.MaterialTheme
@@ -374,7 +375,6 @@ private fun LazyListScope.reportTransactions(
         },
 
         history = state.history,
-        lastItemSpacer = 48.dp,
 
         onPayOrGet = {
             onEventHandler.invoke(ReportScreenEvent.OnPayOrGet(transaction = it))
@@ -413,7 +413,7 @@ private fun ReportEmptyState(
             onClick = onClick
         )
 
-        Spacer(Modifier.height(96.dp))
+        Spacer(Modifier.height(PageEnd))
     }
 }
 

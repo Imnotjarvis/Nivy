@@ -31,6 +31,7 @@ import com.nivy.ui.R
 import com.nivy.wallet.ui.component.quickadd.QuickAddRow
 import com.nivy.wallet.ui.component.quickadd.name
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.MainActionBar
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -84,8 +85,7 @@ internal fun BoxWithConstraintsScope.UI(
         }
 
         item {
-            // The bottom bar's room.
-            Spacer(Modifier.height(150.dp))
+            Spacer(Modifier.height(BarRoom))
         }
     }
 
