@@ -31,7 +31,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Expense
@@ -436,10 +435,9 @@ private fun Tile(
                 text = addButtonText,
                 backgroundColor = fill,
                 shape = shape,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                textStyle = MaterialTheme.typography.bodySmall.copy(
                     color = readableOn(fill),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
                 ),
                 wrapContentMode = false,
                 onClick = onAddClick,

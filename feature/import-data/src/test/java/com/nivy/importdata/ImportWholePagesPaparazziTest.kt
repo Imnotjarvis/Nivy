@@ -27,7 +27,7 @@ class ImportWholePagesPaparazziTest : PaparazziScreenshotTest(showSystemUi = fal
 
     @Test
     fun `snapshot the whole CSV page in large text on a phone 360 dp wide`() {
-        paparazzi.unsafeUpdateConfig(deviceConfig = narrowLarge(height = 4_000))
+        paparazzi.unsafeUpdateConfig(deviceConfig = narrowLarge(height = 4_100))
         page { CSVPage(SampleFile.state(), launchedFromOnboarding = false, onEvent = {}) }
     }
 

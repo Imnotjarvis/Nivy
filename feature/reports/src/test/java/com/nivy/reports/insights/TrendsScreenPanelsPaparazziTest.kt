@@ -60,10 +60,10 @@ class TrendsScreenPanelsPaparazziTest(
     }
 
     private companion object {
-        // 2,244 dp: all six panels, 16 dp under the frame's top and 16 dp over the navigation bar.
-        const val AllSix = 4_488
+        // 2,281 dp: all six panels, 16 dp under the frame's top and 16 dp over the navigation bar.
+        const val AllSix = 4_562
 
-        // 1,370 dp: the four in their other states.
-        const val OtherStates = 2_740
+        // 1,392 dp: the four in their other states.
+        const val OtherStates = 2_784
     }
 }

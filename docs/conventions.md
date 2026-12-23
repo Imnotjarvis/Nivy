@@ -642,8 +642,11 @@ One that looks smaller than those around it gives way to another drawing, as
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
   24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
-  The font would join characters typed one after the other into a symbol, as it's made for code:
-  that's off (`NivyTypography`), so "->" and "--" in a note stay as typed.
+  Text of 12, 14 and 16 sp has lines of 16, 20 and 24 sp, so rows sit on the 4 dp grid; a bigger
+  one keeps the font's own line. A size comes with its line, so take a style of that size rather
+  than another's with a `fontSize` set over it. The font would join characters typed one after the
+  other into a symbol, as it's made for code: that's off (`NivyTypography`), so "->" and "--" in a
+  note stay as typed.
 - **Section titles:** a section of a sheet or a panel, like the account dialog's "Account type" or
   the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
   text's color, at the edge of what it heads, with no line beside it. Sections stand apart by room

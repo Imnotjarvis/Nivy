@@ -95,8 +95,8 @@ class OneBudgetPaparazziTest(
 
     private companion object {
         // As tall, in pixels, as the longest page of a month, and of a range.
-        const val MonthHeight = 3500
-        const val RangeHeight = 5700
+        const val MonthHeight = 3600
+        const val RangeHeight = 6200
 
         // Past any page's last item: the list stops at its end.
         const val LastItem = 100

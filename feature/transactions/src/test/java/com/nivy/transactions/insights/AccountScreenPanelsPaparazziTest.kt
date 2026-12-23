@@ -152,10 +152,10 @@ class AccountScreenPanelsPaparazziTest(
             3_645.5 to 4_000.0,
         ).mapIndexed { index, (value, invested) -> MonthValue(YearMonth.of(2026, index + 1), value, invested) }
 
-        // 615 dp: the two panels, 16 dp under the frame's top and 16 dp over the navigation bar.
-        const val Panels = 1_230
+        // 628 dp: the two panels, 16 dp under the frame's top and 16 dp over the navigation bar.
+        const val Panels = 1_256
 
-        // 898 dp: the next days in their two other states, and the investment's.
-        const val OtherStates = 1_796
+        // 920 dp: the next days in their two other states, and the investment's.
+        const val OtherStates = 1_840
     }
 }

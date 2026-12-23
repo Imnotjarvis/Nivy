@@ -92,10 +92,10 @@ class SimulatorScreenPanelsPaparazziTest(
     }
 
     private companion object {
-        // 1,285.5 dp: three panels, 16 dp under the frame's top and 16 dp over the navigation bar.
-        const val MoreAMonth = 2_571
+        // 1,312 dp: three panels, 16 dp under the frame's top and 16 dp over the navigation bar.
+        const val MoreAMonth = 2_624
 
-        // 1,615 dp: four.
-        const val OtherStates = 3_230
+        // 1,648 dp: four.
+        const val OtherStates = 3_296
     }
 }

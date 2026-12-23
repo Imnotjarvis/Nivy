@@ -236,33 +236,33 @@ class InsightsPaparazziTest(
     )
 
     private companion object {
-        // 1,609.5 dp: the page with the whole answer under the question, its panels too.
-        const val AnswerPage = 3_219
+        // 1,664 dp: the page with the whole answer under the question, its panels too.
+        const val AnswerPage = 3_328
 
         // The salary split's panel alone, 16 dp under the frame's top and 16 dp over the navigation
-        // bar: 559.5 dp at today's share, with no row's amount now under it, 606 dp at another, and
-        // 621.5 dp with what November went over under what's left too.
-        const val SliderAtToday = 1_119
-        const val SliderPanel = 1_212
-        const val SliderAfterOver = 1_243
+        // bar: 576 dp at today's share, with no row's amount now under it, 624 dp at another, and
+        // 640 dp with what November went over under what's left too.
+        const val SliderAtToday = 1_152
+        const val SliderPanel = 1_248
+        const val SliderAfterOver = 1_280
 
-        // 2,392.5 dp: the page with the whole answer about spending.
-        const val SpendingPage = 4_785
+        // 2,472 dp: the page with the whole answer about spending.
+        const val SpendingPage = 4_944
 
-        // 2,674.5 dp: the page with the whole answer about the months.
-        const val MonthsPage = 5_349
+        // 2,732 dp: the page with the whole answer about the months.
+        const val MonthsPage = 5_464
 
-        // 2,702 dp: the panels over 13 months, by category and day by day, 16 dp over the navigation bar.
-        const val YearPanels = 5_404
+        // 2,754 dp: the panels over 13 months, by category and day by day, 16 dp over the navigation bar.
+        const val YearPanels = 5_508
 
-        // 2,996 dp: the page with all of What's sent over it.
-        const val WhatsSentPage = 5_992
+        // 3,097 dp: the page with all of What's sent over it.
+        const val WhatsSentPage = 6_194
 
-        // 3,040 dp: the same with its lines on what's left out.
-        const val LeftOutPage = 6_080
+        // 3,144 dp: the same with its lines on what's left out.
+        const val LeftOutPage = 6_288
 
-        // 3,363.5 dp: the same with the changes over the months and what November went over.
-        const val SixFullMonthsPage = 6_727
+        // 3,479 dp: the same with the changes over the months and what November went over.
+        const val SixFullMonthsPage = 6_958
 
         val NavigationBar = 48.dp
 
