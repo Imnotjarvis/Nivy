@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.edit.core
 
-import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.ColumnScope
@@ -28,20 +27,14 @@ import com.nivy.wallet.ui.theme.components.NivyTitleTextField
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import com.nivy.data.model.Category
-import com.nivy.design.system.colors.categoryColor
-import com.nivy.design.system.shapes.PillShape
-import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.typedHighlight
 
 @Suppress("ParameterNaming")
@@ -61,7 +54,7 @@ fun ColumnScope.Title(
     val focusManager = LocalFocusManager.current
     NivyTitleTextField(
         modifier = modifier
-            .padding(horizontal = 32.dp)
+            .padding(horizontal = 24.dp)
             .focusRequester(titleFocus),
         value = titleTextFieldValue,
         hint = when (type) {
@@ -170,19 +163,7 @@ private fun Suggestion(
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.width(8.dp))
-            val tinted = categoryColor(category.color.value).tinted(MaterialTheme.colorScheme.surface)
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .background(tinted.fill, PillShape),
-                contentAlignment = Alignment.Center
-            ) {
-                ItemIconSDefaultIcon(
-                    iconName = category.icon?.id,
-                    defaultIcon = R.drawable.ic_custom_category_s,
-                    tint = tinted.content
-                )
-            }
+            CategoryIcon(category, on = MaterialTheme.colorScheme.surface)
         }
     }
 }

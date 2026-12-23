@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
@@ -19,18 +18,21 @@ import com.nivy.wallet.ui.theme.components.NivyDropdown
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
 
-/** The toolbar's ⋮, opening a menu of [actions], as the budget's menu is drawn. */
+/** The toolbar's ⋮, opening a menu of [actions], as the budget's menu is drawn; [onOpen] runs as it does. */
 @Composable
-internal fun EditorMenu(actions: ImmutableList<EditorAction>, onAction: (EditorAction) -> Unit) {
+internal fun EditorMenu(
+    actions: ImmutableList<EditorAction>,
+    onOpen: () -> Unit,
+    onAction: (EditorAction) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         CircleButton(
-            modifier = Modifier
-                .size(48.dp)
-                .testTag("editor_menu"),
+            modifier = Modifier.size(48.dp),
             icon = R.drawable.ic_more_vertical,
             contentDescription = stringResource(R.string.more_options),
         ) {
+            onOpen()
             expanded = true
         }
 
@@ -50,7 +52,6 @@ internal fun EditorMenuItems(actions: ImmutableList<EditorAction>, onAction: (Ed
         when (action) {
             EditorAction.Duplicate -> EditorMenuItem(
                 text = stringResource(R.string.duplicate),
-                modifier = Modifier.testTag("duplicate_button"),
                 onClick = { onAction(action) },
             ) {
                 NivyIcon(icon = R.drawable.ic_copy, size = IconSize.Large)
@@ -58,7 +59,6 @@ internal fun EditorMenuItems(actions: ImmutableList<EditorAction>, onAction: (Ed
 
             EditorAction.Repeat -> EditorMenuItem(
                 text = stringResource(R.string.repeat_as_planned_payment),
-                modifier = Modifier.testTag("repeat_as_planned_payment"),
                 onClick = { onAction(action) },
             ) {
                 NivyIcon(icon = R.drawable.ic_planned_payments, size = IconSize.Large)
@@ -66,7 +66,6 @@ internal fun EditorMenuItems(actions: ImmutableList<EditorAction>, onAction: (Ed
 
             EditorAction.QuickAdd -> EditorMenuItem(
                 text = stringResource(R.string.save_as_quick_add),
-                modifier = Modifier.testTag("save_as_quick_add"),
                 onClick = { onAction(action) },
             ) {
                 NivyIcon(icon = R.drawable.ic_plus, size = IconSize.Large)
