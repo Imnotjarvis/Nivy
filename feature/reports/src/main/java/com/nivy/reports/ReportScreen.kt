@@ -304,12 +304,7 @@ private fun ReportFigures(
             },
         )
     }
-
-    Spacer(Modifier.height(FiguresToDays))
 }
-
-// Between the figures and the first day, with no line: the day keeps room of its own above it.
-private val FiguresToDays = 32.dp
 
 /**
  * What the transfers moved into the report's accounts and out of them, while the cards leave them
