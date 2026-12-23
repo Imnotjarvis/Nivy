@@ -4,14 +4,12 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +34,8 @@ import com.nivy.simulator.plan.PlanSheetModal
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.GroupTitle
+import com.nivy.wallet.ui.theme.components.CircleButtonFilled
+import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.PageHeader
 import kotlin.math.sign
@@ -50,9 +50,10 @@ fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
 }
 
 /**
- * The title, the simulation shown, by its name in a bar that opens the others, and the range to look
- * ahead over; then the money pressure, a usual month, the simulation's items, the months one by one,
- * the savings, how much an expense can cost, and each financing's numbers.
+ * The title, with the buttons that rename and delete the simulation shown; its name, in a bar that
+ * opens the others, and the range to look ahead over; then the money pressure, a usual month, the
+ * simulation's items, the months one by one, the savings, how much an expense can cost, and each
+ * financing's numbers.
  * Another range picked, what's under its selector changes once that range's months are worked out.
  * Its dialogs open over it.
  */
@@ -84,7 +85,15 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
             .verticalScroll(scrollState)
             .systemBarsPadding(),
     ) {
-        PageHeader(title = stringResource(R.string.simulator), onBack = { nav.back() })
+        PageHeader(title = stringResource(R.string.simulator), onBack = { nav.back() }) {
+            if (state.simulation != null) {
+                CircleButtonFilled(
+                    icon = R.drawable.ic_edit,
+                    contentDescription = stringResource(R.string.simulator_rename),
+                ) { onEvent(SimulatorEvent.Rename) }
+                DeleteButton { onEvent(SimulatorEvent.Delete) }
+            }
+        }
         Spacer(Modifier.height(16.dp))
         state.simulation?.let { simulation ->
             NivyOutlinedButton(
@@ -116,7 +125,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
 
 // What lies under the range's selector, as one block: the money pressure, a usual month, the
 // simulation's items, the months one by one, the savings and how much an expense can cost, each
-// financing's numbers and the buttons.
+// financing's numbers and the button that goes ahead with them.
 @Composable
 private fun SimulatorContent(
     state: SimulatorState,
@@ -218,22 +227,6 @@ private fun SimulatorContent(
                     incomeRepeats = state.ahead?.incomeRepeats == true,
                     datedAhead = state.ahead?.datedAhead == true,
                 )
-            }
-            Spacer(Modifier.height(24.dp))
-            Row(Modifier.padding(horizontal = 16.dp)) {
-                NivyOutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    text = stringResource(R.string.simulator_rename),
-                    iconStart = R.drawable.ic_edit,
-                    solidBackground = true,
-                ) { onEvent(SimulatorEvent.Rename) }
-                Spacer(Modifier.width(12.dp))
-                NivyOutlinedButton(
-                    modifier = Modifier.weight(1f),
-                    text = stringResource(R.string.delete),
-                    iconStart = R.drawable.ic_delete,
-                    solidBackground = true,
-                ) { onEvent(SimulatorEvent.Delete) }
             }
         }
     }
