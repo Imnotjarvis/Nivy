@@ -2,8 +2,10 @@ package com.nivy.transaction
 
 import com.nivy.base.model.TransactionType
 import com.nivy.navigation.EditTransactionScreen
+import com.nivy.ui.testing.OnPhonePage
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.Typed
 import com.nivy.ui.testing.phoneAt2x
 import org.junit.Test
 

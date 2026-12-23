@@ -12,18 +12,13 @@ import com.nivy.navigation.EditTransactionScreen
 import com.nivy.transaction.EditTransactionViewEvent.TagEvent
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.tags.ShowTagModal
-import com.nivy.wallet.ui.edit.core.AccountSheet
-import com.nivy.wallet.ui.edit.core.accountLabel
-import com.nivy.wallet.ui.edit.core.withoutCards
+import com.nivy.wallet.ui.edit.core.AccountSheets
+import com.nivy.wallet.ui.edit.core.CategoryDialogs
+import com.nivy.wallet.ui.edit.core.OpenDialogs
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ProgressModal
-import com.nivy.wallet.ui.theme.modal.edit.AccountModal
-import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.ui.theme.modal.edit.CategoryModal
-import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
-import com.nivy.wallet.ui.theme.modal.edit.ChooseCategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
 import com.nivy.wallet.ui.theme.modal.edit.RateHeader
 import java.util.UUID
@@ -32,17 +27,8 @@ private const val ExchangeRateDecimals = 12
 
 /** Which of the editor's modals is open, and what the open one was opened with. */
 @Stable
-internal class OpenModals {
-    /** The sheet of the account it's paid from, or an income is added to. */
-    var payWith by mutableStateOf(false)
-
-    /** The sheet of the account a transfer goes to. */
-    var toAccount by mutableStateOf(false)
-    var chooseCategory by mutableStateOf(false)
-    var editCategory by mutableStateOf<CategoryModalData?>(null)
-    var newAccount by mutableStateOf<AccountModalData?>(null)
+internal class OpenModals : OpenDialogs() {
     var description by mutableStateOf(false)
-    var changeType by mutableStateOf(false)
 
     /** The account, and its card, a loan's transaction moves to once that's confirmed: its currency differs. */
     var loanAccount by mutableStateOf<EditTransactionViewEvent.OnPayWithChanged?>(null)
@@ -59,38 +45,36 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
     onEvent: (EditTransactionViewEvent) -> Unit,
     afterCategoryChoice: () -> Unit,
 ) {
-    AccountSheets(open = open, state = state, onEvent = onEvent)
-
-    ChooseCategoryModal(
-        visible = open.chooseCategory,
-        initialCategory = state.category,
-        categories = state.categories,
-        mostUsed = state.mostUsedCategories,
-        showCategoryModal = { open.editCategory = CategoryModalData(it) },
-        onCategoryChanged = {
-            onEvent(EditTransactionViewEvent.OnCategoryChanged(it))
-            // Taking the chosen one away leaves the dialog open, to choose another.
-            if (it != null || state.category == null) afterCategoryChoice()
+    AccountSheets(
+        open = open,
+        type = state.transactionType,
+        accounts = state.accountChoices,
+        account = state.account,
+        creditCard = state.creditCard,
+        toAccount = state.toAccount,
+        onPayWith = { account, card ->
+            val choice = EditTransactionViewEvent.OnPayWithChanged(account, card)
+            if (state.displayLoanHelper.isLoan && state.account?.asset != account.asset) {
+                open.loanAccount = choice
+            } else {
+                onEvent(choice)
+            }
         },
-        dismiss = {
-            open.chooseCategory = false
-        }
+        onToAccount = { onEvent(EditTransactionViewEvent.OnToAccountChanged(it)) },
+        onCreateAccount = { onEvent(EditTransactionViewEvent.CreateAccount(it)) },
+        charge = state.charge,
+        onMoveCharge = { onEvent(EditTransactionViewEvent.OnMoveCharge(it)) },
     )
 
-    CategoryModal(modal = open.editCategory, onCreateCategory = { createData ->
-        onEvent(EditTransactionViewEvent.CreateCategory(createData))
-        open.chooseCategory = false
-    }, onEditCategory = { onEvent(EditTransactionViewEvent.EditCategory(it)) }, dismiss = {
-        open.editCategory = null
-    })
-
-    AccountModal(
-        modal = open.newAccount,
-        onCreateAccount = { onEvent(EditTransactionViewEvent.CreateAccount(it)) },
-        onEditAccount = { _, _, _ -> },
-        dismiss = {
-            open.newAccount = null
-        }
+    CategoryDialogs(
+        open = open,
+        category = state.category,
+        categories = state.categories,
+        mostUsed = state.mostUsedCategories,
+        onChoose = { onEvent(EditTransactionViewEvent.OnCategoryChanged(it)) },
+        onCreate = { onEvent(EditTransactionViewEvent.CreateCategory(it)) },
+        onEdit = { onEvent(EditTransactionViewEvent.EditCategory(it)) },
+        afterChoice = afterCategoryChoice,
     )
 
     DescriptionModal(
@@ -170,47 +154,5 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
         onTagSelected = { onEvent(TagEvent.OnTagSelect(it)) },
         onTagDeSelected = { onEvent(TagEvent.OnTagDeSelect(it)) },
         onTagSearch = { onEvent(TagEvent.OnTagSearch(it)) }
-    )
-}
-
-/** The sheets its account and, for a transfer, the one it goes to are chosen on, each titled as its row. */
-@Composable
-private fun BoxWithConstraintsScope.AccountSheets(
-    open: OpenModals,
-    state: EditTransactionViewState,
-    onEvent: (EditTransactionViewEvent) -> Unit,
-) {
-    val onAddAccount = {
-        open.newAccount = AccountModalData(account = null, baseCurrency = state.currency, balance = 0.0)
-    }
-
-    AccountSheet(
-        visible = open.payWith,
-        title = accountLabel(state.transactionType),
-        accounts = state.accountChoices,
-        account = state.account,
-        creditCard = state.creditCard,
-        charge = state.charge,
-        onChoose = { account, card ->
-            val choice = EditTransactionViewEvent.OnPayWithChanged(account, card)
-            if (state.displayLoanHelper.isLoan && state.account?.asset != account.asset) {
-                open.loanAccount = choice
-            } else {
-                onEvent(choice)
-            }
-        },
-        onMoveCharge = { onEvent(EditTransactionViewEvent.OnMoveCharge(it)) },
-        onAddAccount = onAddAccount,
-        dismiss = { open.payWith = false },
-    )
-
-    AccountSheet(
-        visible = open.toAccount,
-        title = stringResource(R.string.to),
-        accounts = remember(state.accountChoices) { state.accountChoices.withoutCards() },
-        account = state.toAccount,
-        onChoose = { account, _ -> onEvent(EditTransactionViewEvent.OnToAccountChanged(account)) },
-        onAddAccount = onAddAccount,
-        dismiss = { open.toAccount = false },
     )
 }

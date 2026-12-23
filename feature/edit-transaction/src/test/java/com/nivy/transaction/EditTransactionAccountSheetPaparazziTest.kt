@@ -1,6 +1,8 @@
 package com.nivy.transaction
 
 import app.cash.paparazzi.DeviceConfig
+import com.nivy.ui.testing.LargeTextPhone
+import com.nivy.ui.testing.OnPhonePage
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.ui.testing.phoneAt2x

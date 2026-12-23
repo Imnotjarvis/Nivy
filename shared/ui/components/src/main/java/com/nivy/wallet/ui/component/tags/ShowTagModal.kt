@@ -245,7 +245,6 @@ private fun AddNewTagButton(
         modifier = modifier,
         text = stringResource(R.string.add_new),
         icon = R.drawable.ic_plus,
-        set = false,
         onClick = onClick,
     )
 }

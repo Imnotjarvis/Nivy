@@ -20,8 +20,11 @@ import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.isLight
 import com.nivy.navigation.EditTransactionScreen
+import com.nivy.ui.testing.NarrowPhone
+import com.nivy.ui.testing.OnPhonePage
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
+import com.nivy.ui.testing.Typed
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.ui.component.tags.ShowTagModal
 import com.nivy.wallet.ui.theme.modal.edit.ChooseCategoryModal
