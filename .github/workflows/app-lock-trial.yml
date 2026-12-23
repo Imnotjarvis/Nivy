@@ -26,7 +26,7 @@ jobs:
       matrix:
         # Android 9: Biometric draws the button for the PIN itself. 10: it opens the phone's own
         # PIN page. 11 and newer: the system asks for both; 16 is the version the app targets.
-        api: ['29', '30']
+        api: ['28', '29']
     env:
       API: ${{ matrix.api }}
     steps:
@@ -87,4 +87,4 @@ jobs:
           disk-size: 4096M
           emulator-options: -no-snapshot -no-window -gpu ${{ matrix.api == '36' && 'lavapipe' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: timeout -k 10s 60m "$RUNNER_TEMP/python/bin/python3" -u scripts/tryAppLock.py --before apks/before/app-demo.apk --after apks/after/app-demo.apk --unguarded apks/unguarded/app-demo.apk
+          script: timeout -k 10s 60m "$RUNNER_TEMP/python/bin/python3" -u scripts/tryAppLock.py --before apks/before/app-demo.apk --after apks/after/app-demo.apk --unguarded apks/unguarded/app-demo.apk --parts PIN

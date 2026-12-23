@@ -577,6 +577,10 @@ def quiet_status_bar():
         sh(f"am broadcast -a com.android.systemui.demo -e command {command}")
 
 
+def usual_status_bar():
+    sh("am broadcast -a com.android.systemui.demo -e command exit")
+
+
 def picture(variant, page):
     time.sleep(1.2)
     pages.setdefault(variant, {})[page] = shot(f"{variant}: {page}")
@@ -632,6 +636,7 @@ def visit_pages(variant):
     picture(variant, "recent apps")
     sh("input keyevent 3")
     time.sleep(1)
+    usual_status_bar()
 
 
 def install(apk, name):
@@ -698,12 +703,50 @@ def part(work, *args):
         return None
 
 
+def with_a_pin(options):
+    """Before any finger is enrolled, as removing the PIN doesn't remove them on every version."""
+    install(options.before, "before")
+    onboard()
+    turn_on_the_lock()
+    try_scenarios("before", [cold], "no screen lock")
+    set_pin()
+    try_scenarios("before", WITH_PIN, "PIN")
+    part(visit_pages, "before")
+    clear_pin()
+    install(options.after, "after, over it")
+    try_scenarios("after", [cold], "no screen lock")
+    set_pin()
+    try_scenarios("after", WITH_PIN, "PIN")
+    part(visit_pages, "after")
+    if options.unguarded:
+        install(options.unguarded, "without the guard")
+        try_scenarios("unguarded", [redrawn_under_prompt], "PIN")
+    clear_pin()
+    log("uninstall:", adb("uninstall", PACKAGE))
+
+
+def with_a_finger(options):
+    set_pin()
+    if not enroll_finger():
+        return
+    install(options.before, "before")
+    onboard()
+    turn_on_the_lock()
+    try_scenarios("before", WITH_FINGER, "finger")
+    install(options.after, "after, over it")
+    try_scenarios("after", WITH_FINGER, "finger")
+    if options.unguarded:
+        install(options.unguarded, "without the guard")
+        try_scenarios("unguarded", [redrawn_under_prompt], "finger")
+
+
 def main():
     global API
     parser = argparse.ArgumentParser()
     parser.add_argument("--before", required=True)
     parser.add_argument("--after", required=True)
     parser.add_argument("--unguarded")
+    parser.add_argument("--parts", default="PIN,finger")
     parser.add_argument("--out", default="build/app-lock")
     options = parser.parse_args()
     os.makedirs(options.out, exist_ok=True)
@@ -717,32 +760,10 @@ def main():
     sh("settings put global heads_up_notifications_enabled 0")
 
     try:
-        install(options.before, "before")
-        onboard()
-        turn_on_the_lock()
-        try_scenarios("before", [cold], "no screen lock")
-        set_pin()
-        try_scenarios("before", WITH_PIN, "PIN")
-        part(visit_pages, "before")
-        fingers = part(enroll_finger)
-        if fingers:
-            try_scenarios("before", WITH_FINGER, "finger")
-
-        install(options.after, "after, over it")
-        if fingers:
-            try_scenarios("after", WITH_FINGER, "finger")
-        if options.unguarded:
-            install(options.unguarded, "without the guard")
-            try_scenarios("unguarded", [redrawn_under_prompt], "finger" if fingers else "PIN")
-            install(options.after, "after")
-        clear_pin()
-        try_scenarios("after", [cold], "no screen lock")
-        set_pin()
-        try_scenarios("after", WITH_PIN, "PIN")
-        part(visit_pages, "after")
-        if options.unguarded:
-            install(options.unguarded, "without the guard")
-            try_scenarios("unguarded", [redrawn_under_prompt], "PIN")
+        if "PIN" in options.parts:
+            with_a_pin(options)
+        if "finger" in options.parts:
+            with_a_finger(options)
     except Exception:
         traceback.print_exc()
 
