@@ -46,8 +46,8 @@ import com.nivy.design.utils.rememberInteractionSource
 // Above the bar, or the keyboard, the message.
 private val BarGap = 12.dp
 
-// Its shadow, which the menus' panels have too.
-internal val MessageElevation = 8.dp
+// Its shadow, which the menus' panels and the box of Insights' question have too.
+val MessageElevation = 8.dp
 
 /**
  * A short message over [TabsBottomBar], as wide as the screen's blocks, a little above the bar, with

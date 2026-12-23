@@ -15,6 +15,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.insights.SavedAnswer
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.MissingRates
@@ -36,14 +37,15 @@ import java.time.ZoneOffset
 
 /**
  * Insights' page on Dec 17, 2026, the last 12 months chosen: before anything is asked, waiting for
- * the answer to a question, unable to reach OpenRouter and with no answer this time, the question back
- * in its box in both, an answer two sentences in, one that broke off, the answer to a question with its
- * panels, the salary split with its slider on the 40% asked and what's saved against it, the answer to
- * a question about spending with a panel of each other kind (spending month by month, July cut and
- * December running, rows of what changed, shares of November's spending, tiles with lines over whole
- * months, the budgets in November and a finding on its own), the answer to a question about the months
- * with a panel of each kind drawn over them (income beside spending, what was saved, the share of it,
- * fixed and flexible spending, groceries against their budget, and income and spending added up), panels
+ * the answer to a question, unable to reach OpenRouter and with no answer this time, the question
+ * back in its box in both, an answer two sentences in, one that broke off, a second question's answer
+ * as it's written under the first one's, the answer to a question with its panels, the salary split
+ * with its slider on the 40% asked and what's saved against it, the answer to a question about
+ * spending with a panel of each other kind (spending month by month, July cut and December running,
+ * rows of what changed, shares of November's spending, tiles with lines over whole months, the
+ * budgets in November and a finding on its own), the answer to a question about the months with a
+ * panel of each kind drawn over them (income beside spending, what was saved, the share of it, fixed
+ * and flexible spending, groceries against their budget, and income and spending added up), panels
  * alone (over the 13 months the last 12 touch, last December cut and March below zero, spending by
  * category, and December added up day by day), the salary split's panel alone with its slider on
  * today's 10%, on 25% and on its top, 50%, and on 40% after November went over, and What's sent over
@@ -111,6 +113,21 @@ class InsightsPaparazziTest(
     fun `snapshot the answer to a question`() = page(
         state(shows = InsightsShows.Answer(InsightsSample.Answer)),
         height = AnswerPage,
+    )
+
+    @Test
+    fun `snapshot a second question under the first`() = page(
+        state(
+            before = listOf(InsightsSample.SpendingAnswer.copy(panels = emptyList())),
+            shows = InsightsShows.Answer(
+                InsightsSample.Answer.copy(
+                    lines = InsightsSample.Answer.lines.take(1),
+                    panels = emptyList(),
+                    askedAt = InsightsSample.Answer.askedAt + 240_000,
+                ),
+                AnswerProgress.Writing,
+            ),
+        ),
     )
 
     @Test
@@ -221,6 +238,7 @@ class InsightsPaparazziTest(
 
     private fun state(
         question: String = "",
+        before: List<SavedAnswer> = emptyList(),
         shows: InsightsShows = InsightsShows.NothingAsked,
         showingSent: Boolean = false,
         payload: InsightsPayload = InsightsSample.Payload,
@@ -229,6 +247,7 @@ class InsightsPaparazziTest(
         period = period,
         payload = payload,
         question = question,
+        before = before,
         shows = shows,
         model = InsightsSettings.DefaultModel,
         choosePeriod = null,
@@ -236,8 +255,8 @@ class InsightsPaparazziTest(
     )
 
     private companion object {
-        // 1,664 dp: the page with the whole answer under the question, its panels too.
-        const val AnswerPage = 3_328
+        // 1,510 dp: the page with the whole answer under the question, its panels too.
+        const val AnswerPage = 3_020
 
         // The salary split's panel alone, 16 dp under the frame's top and 16 dp over the navigation
         // bar: 576 dp at today's share, with no row's amount now under it, 624 dp at another, and
@@ -246,11 +265,11 @@ class InsightsPaparazziTest(
         const val SliderPanel = 1_248
         const val SliderAfterOver = 1_280
 
-        // 2,472 dp: the page with the whole answer about spending.
-        const val SpendingPage = 4_944
+        // 2,338 dp: the page with the whole answer about spending.
+        const val SpendingPage = 4_676
 
-        // 2,732 dp: the page with the whole answer about the months.
-        const val MonthsPage = 5_464
+        // 2,570 dp: the page with the whole answer about the months.
+        const val MonthsPage = 5_140
 
         // 2,754 dp: the panels over 13 months, by category and day by day, 16 dp over the navigation bar.
         const val YearPanels = 5_508

@@ -8,23 +8,28 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 
 /**
  * Insights' page: the [period] whose totals are sent, its own and not the app's, the [payload] of
- * it once it's put together, the [question] being typed, and under it what the page [shows]. [model] is
- * the OpenRouter model's whole id. [choosePeriod] and [showingSent] are the sheets open.
+ * it once it's put together, the [question] being typed, and over it the answers [before] the last
+ * question, whole ones, the oldest first, and what the page [shows] of that one. [model] is the
+ * OpenRouter model's whole id. [choosePeriod] and [showingSent] are the sheets open.
  */
 @Immutable
 data class InsightsState(
     val period: TimePeriod,
     val payload: InsightsPayload?,
     val question: String,
+    val before: List<SavedAnswer>,
     val shows: InsightsShows,
     val model: String,
     val choosePeriod: ChoosePeriodModalData?,
     val showingSent: Boolean,
 )
 
-/** What shows under the box the question is typed in. */
+/** What the page shows of the last question asked. */
 @Immutable
 sealed interface InsightsShows {
+    /** Not known yet, as the page opens: the answer kept from before is being read. */
+    data object Opening : InsightsShows
+
     /** Nothing asked yet, and no answer kept from before. */
     data object NothingAsked : InsightsShows
 
@@ -92,11 +97,9 @@ enum class InsightsFailure {
 }
 
 sealed interface InsightsEvent {
-    // The period: its sheet, the one chosen there, and ‹ and › for a month.
+    // The period: its sheet, and the one chosen there, or this month by the ×.
     data object ChoosePeriod : InsightsEvent
     data class SetPeriod(val period: TimePeriod) : InsightsEvent
-    data object PreviousMonth : InsightsEvent
-    data object NextMonth : InsightsEvent
 
     data object ShowSent : InsightsEvent
     data class ChangeQuestion(val question: String) : InsightsEvent

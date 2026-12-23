@@ -65,21 +65,26 @@ import kotlin.math.roundToInt
  * The answer's [panels], in its order, each 16 dp under the one above. One of a kind a screen lends
  * is drawn by the screen's own, of those [lent], from what the answer kept of it. A kind this version
  * doesn't draw, or a panel without what its kind draws, is skipped. The amounts written here are in
- * the [currency].
+ * the [currency]. Each panel is drawn inside [around], with which the page brings it in.
  */
 @Composable
-internal fun AnswerPanels(panels: List<SavedPanel>, currency: String, lent: LentPanels) {
+internal fun AnswerPanels(
+    panels: List<SavedPanel>,
+    currency: String,
+    lent: LentPanels,
+    around: @Composable (panel: @Composable () -> Unit) -> Unit = { it() },
+) {
     panels.forEach { panel ->
         val kind = PanelKind.of(panel.kind)
         if (kind?.filledBy == PanelFiller.Nivy) {
             val drawing = remember(panel, lent) { lent.drawing(panel) }
             if (drawing != null) {
                 Spacer(Modifier.height(16.dp))
-                drawing()
+                around(drawing)
             }
         } else if (kind != null && drawn(kind, panel)) {
             Spacer(Modifier.height(16.dp))
-            KindPanel(kind, panel, currency)
+            around { KindPanel(kind, panel, currency) }
         }
     }
 }

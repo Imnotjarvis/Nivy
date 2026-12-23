@@ -101,7 +101,7 @@ fun NivyOutlinedButton(
  * makes it, its icon as big as ever.
  */
 @Composable
-internal fun ClearIcon(
+fun ClearIcon(
     onClear: () -> Unit,
     label: String?,
     modifier: Modifier = Modifier,

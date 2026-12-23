@@ -1399,21 +1399,24 @@
     <string name="bill_paid">Your bill for %1$s %2$s has been paid</string>
 
     <!-- Insights: a period's totals sent to a model through OpenRouter, on the person's own key,
-         and the answer it gives from them, every number written by the phone. "%1$s" in "A total a
-         %1$s" is a unit: day, month or year. -->
+         and the answer it gives from them, every number written by the phone. A unit is what a total
+         is of: a day, a month or a year. -->
     <string name="insights">Insights</string>
     <string name="insights_unit_day">day</string>
     <string name="insights_unit_month">month</string>
     <string name="insights_unit_year">year</string>
-    <string name="insights_a_total_a">A total a %1$s</string>
     <string name="insights_whats_sent">What\'s sent</string>
-    <string name="insights_question_hint">Ask about these totals, or leave it empty for an overview</string>
+    <string name="insights_question_hint">Ask, or send for an overview</string>
     <string name="insights_get">Get insights</string>
     <string name="insights_try_again">Try again</string>
-    <string name="insights_nothing_asked">Nothing asked yet</string>
-    <string name="insights_nothing_asked_text">What the model finds in these totals shows here\nTap Get insights to send them</string>
+    <string name="insights_greeting">Ask about your money</string>
+    <string name="insights_greeting_text">Your totals go with each question</string>
+    <string name="insights_ask_where">Where does my money go?</string>
+    <string name="insights_ask_changed">What changed this month?</string>
+    <string name="insights_ask_set_aside" formatted="false">What if I set aside 20%?</string>
+    <string name="insights_ask_saved">How much do I save?</string>
     <string name="insights_waiting">Waiting for %1$s</string>
-    <string name="insights_waiting_text">Sending the totals through OpenRouter\nThe answer shows as it\'s written</string>
+    <string name="insights_waiting_text">Sending the totals through OpenRouter</string>
     <string name="insights_unreachable">Couldn\'t reach OpenRouter</string>
     <string name="insights_unreachable_text">Nothing was sent\nTap Try again once you\'re online</string>
     <string name="insights_timed_out">No answer in time</string>
@@ -1431,9 +1434,10 @@
     <string name="insights_no_answer_text">What the model wrote didn\'t add up\nTap Try again, or ask another way</string>
     <string name="insights_no_key">The key couldn\'t be read</string>
     <string name="insights_no_key_text">Nothing was sent\nAdd it again in Settings, under Insights</string>
-    <string name="insights_period_and_total">%1$s, a total a %2$s</string>
-    <string name="insights_asked">Asked %1$s at %2$s</string>
+    <string name="insights_period_and_total">%1$s, a\u00A0total\u00A0a\u00A0%2$s</string>
+    <string name="insights_asked">%1$s at %2$s</string>
     <string name="insights_on_openrouter">%1$s on OpenRouter</string>
+    <string name="insights_on_its_own">Each question is asked on its own</string>
     <string name="insights_overview">Overview</string>
     <string name="insights_writing">%1$s is still writing</string>
     <string name="insights_stopped">The answer stopped partway</string>

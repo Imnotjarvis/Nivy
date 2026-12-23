@@ -181,6 +181,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
                 period = InsightsViewModel.DefaultPeriod,
                 payload = sent ?: InsightsSample.Payload,
                 question = question,
+                before = emptyList(),
                 shows = shows,
                 model = InsightsSettings.DefaultModel,
                 choosePeriod = null,
