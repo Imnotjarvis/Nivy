@@ -26,12 +26,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Transaction
-import com.nivy.design.system.colors.isLight
 import com.nivy.design.system.motion.rememberFadeThrough
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.design.utils.LocalScreenSize
@@ -45,7 +43,6 @@ import com.nivy.wallet.ui.component.transaction.SectionDivider
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.utils.horizontalSwipeListener
 import com.nivy.wallet.utils.rememberSwipeListenerState
-import com.nivy.design.utils.setStatusBarDarkTextCompat
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
@@ -64,7 +61,6 @@ import com.nivy.wallet.ui.theme.modal.edit.CategoryModalData
 import com.nivy.design.system.colors.categoryColor
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.ShapeTop
-import androidx.compose.runtime.DisposableEffect
 import com.nivy.design.system.colors.accountColor
 
 @Composable
@@ -72,19 +68,8 @@ fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
     val viewModel: TransactionsViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
-    val view = LocalView.current
     // Keyed on the screen: opening another account or category from here reuses this composable.
     PageLoadEffect(screen) { opening -> viewModel.start(screen, reset = opening) }
-    // This screen colors the status bar after the account; put the theme's back when leaving.
-    val lightTheme = MaterialTheme.colorScheme.isLight()
-    DisposableEffect(Unit) {
-        onDispose {
-            setStatusBarDarkTextCompat(
-                view = view,
-                darkText = lightTheme
-            )
-        }
-    }
 
     UI(screen = screen, state = uiState, onEvent = viewModel::onEvent)
 }

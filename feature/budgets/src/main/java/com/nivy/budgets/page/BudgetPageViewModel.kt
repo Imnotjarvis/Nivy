@@ -115,7 +115,7 @@ class BudgetPageViewModel @Inject constructor(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             first()
-            val read = budgetRepository.findAll().find { it.id == opened.budget.id } ?: return@launch close()
+            val read = budgetRepository.findAll().find { it.id == opened.budget.id } ?: return@launch closeGone(opened)
             val startDay = appPreferences.startDayOfMonth().also(periodState::setStartDayOfMonth)
             val period = budgetsPeriod.selected ?: thisMonth().also(budgetsPeriod::select)
             val loaded = budgetPageUseCase.content(
@@ -172,16 +172,16 @@ class BudgetPageViewModel @Inject constructor(
         }
     }
 
-    // Deleted, the budget has no page: it closes, unless the database refused.
+    // Deleted, the budget has no page: loaded again, it closes, unless the database refused.
     private fun delete(id: BudgetId) {
         viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { budgetRepository.deleteById(id) }) close()
+            if (userWrites.run(R.string.msg_change_not_saved) { budgetRepository.deleteById(id) }) load()
         }
     }
 
-    // Goes back from the page, once: not from one that has been left since, or that another covers.
-    private fun close() {
-        loadJob?.cancel()
-        if (screen != null && nav.currentScreen === screen) nav.back()
+    // Goes back from [page], whose budget is gone, unless it has been left since. Under another one, it
+    // goes once it's shown.
+    private suspend fun closeGone(page: BudgetPageScreen) {
+        if (nav.isOpen(page)) nav.backFrom(page)
     }
 }

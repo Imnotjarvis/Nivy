@@ -14,6 +14,7 @@ import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UserWrites
+import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.BudgetPageScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -290,10 +291,13 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
     }
 
     @Test
-    fun `a page opened over a budget's isn't closed when the budget is gone`() {
+    fun `a budget gone under a page opened over its own closes once it's back, and not before`() {
         // given: the database takes its time
         val deleted = CompletableDeferred<Unit>()
-        coEvery { budgetRepository.deleteById(any()) } coAnswers { deleted.await() }
+        coEvery { budgetRepository.deleteById(any()) } coAnswers {
+            deleted.await()
+            budgets = emptyList()
+        }
         open(BudgetPageEvent.OnDelete(food))
 
         // when
@@ -303,6 +307,31 @@ class OneBudgetViewModelTest : ComposeViewModelTest() {
 
         // then
         nav.currentScreen shouldBe category
+
+        // when
+        states { nav.back() }
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+    }
+
+    @Test
+    fun `a budget gone after its page was left closes no other page`() {
+        // given: the page left as its budget is being deleted
+        val deleted = CompletableDeferred<Unit>()
+        coEvery { budgetRepository.deleteById(any()) } coAnswers {
+            deleted.await()
+            budgets = emptyList()
+        }
+        open(BudgetPageEvent.OnDelete(food))
+        nav.back()
+        nav.navigateTo(BalanceScreen)
+
+        // when
+        states { deleted.complete(Unit) }
+
+        // then
+        nav.currentScreen shouldBe BalanceScreen
     }
 
     @Test

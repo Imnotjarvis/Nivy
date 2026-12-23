@@ -11,11 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -37,6 +39,12 @@ internal class PageUnderStatusBar {
 }
 
 internal val LocalPageUnderStatusBar = staticCompositionLocalOf<PageUnderStatusBar> { error("No status bar") }
+
+/**
+ * Whether the status bar is over this page, and its icons are the page's: not while it's behind
+ * another, on its way out, or drawn back from the top of the screen.
+ */
+val LocalPageHasStatusBar = compositionLocalOf<() -> Boolean> { { true } }
 
 // A tinted header can need the opposite icon color from the rest of the page.
 @Composable
@@ -61,8 +69,12 @@ fun BoxScope.WithStatusBarShade(
     val darkIcons = page.headerDarkText ?: darkText
     // Over a dimmed page, whatever its color, only light icons read.
     val dimmed by remember { derivedStateOf { page.dim() > CoveredDimAlpha / 2 } }
-    SideEffect {
-        setStatusBarDarkTextCompat(view = view, darkText = darkIcons && !dimmed)
+    val currentHasStatusBar by rememberUpdatedState(LocalPageHasStatusBar.current)
+    val hasStatusBar by remember { derivedStateOf { currentHasStatusBar() } }
+    if (hasStatusBar) {
+        SideEffect {
+            setStatusBarDarkTextCompat(view = view, darkText = darkIcons && !dimmed)
+        }
     }
 
     val bars = WindowInsets.statusBars
@@ -77,7 +89,7 @@ fun BoxScope.WithStatusBarShade(
 }
 
 // Dark status-bar icons and text, for light screens.
-fun setStatusBarDarkTextCompat(view: View, darkText: Boolean) {
+private fun setStatusBarDarkTextCompat(view: View, darkText: Boolean) {
     val window = (view.context as? Activity)?.window ?: return
     WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = darkText
 }
