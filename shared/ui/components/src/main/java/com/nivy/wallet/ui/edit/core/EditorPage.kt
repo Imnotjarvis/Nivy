@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.AppearRiseFraction
 import com.nivy.design.system.motion.appearTween
@@ -67,7 +68,9 @@ import com.nivy.wallet.ui.component.amount.AmountFigure
 import com.nivy.wallet.ui.component.amount.NumberKeys
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.MainActionBar
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import kotlin.math.roundToInt
@@ -98,7 +101,6 @@ fun BoxWithConstraintsScope.EditorPage(
     rows: @Composable ColumnScope.() -> Unit,
 ) {
     val keys = rememberDockedKeys(typing)
-    var mainActionHeight by remember { mutableIntStateOf(0) }
 
     KeysOrKeyboard(typing)
     PageStepBackHandler(enabled = typing.isOpen, onBack = typing::close)
@@ -117,12 +119,10 @@ fun BoxWithConstraintsScope.EditorPage(
         Column(Modifier.onFocusChanged { if (it.hasFocus) typing.close() }) { text() }
         Spacer(Modifier.height(8.dp))
         Column(Modifier.panelPiece(PanelPiece.Alone, MaterialTheme.colorScheme.surfaceVariant)) { rows() }
-        Spacer(Modifier.height(16.dp))
-        // The last row scrolls clear of what's at the foot.
-        Room { maxOf(mainActionHeight, keys.covered) }
+        RoomAtFoot(keys)
     }
 
-    MainAction(onHeight = { mainActionHeight = it }, action = mainAction)
+    MainAction(mainAction)
 
     DockedKeys(typing = typing, keys = keys, onEnter = { if (typing.enter()) onEnter() })
 }
@@ -216,12 +216,8 @@ private fun EditorAmount(
 
 // At the page's foot, over the phone's keyboard while the title is typed.
 @Composable
-private fun BoxWithConstraintsScope.MainAction(onHeight: (Int) -> Unit, action: @Composable () -> Unit) {
-    MainActionBar(
-        modifier = Modifier.onSizeChanged { onHeight(it.height) },
-        bottomInset = keyboardHeight() + uncoveredNavigationBar(),
-        action = action,
-    )
+private fun BoxWithConstraintsScope.MainAction(action: @Composable () -> Unit) {
+    MainActionBar(bottomInset = keyboardOrNavigationBar(), action = action)
 }
 
 // The number keys at the page's foot, as the phone's keyboard is, with Enter under them. The page isn't
@@ -264,8 +260,13 @@ private fun BoxScope.DockedKeys(typing: AmountTyping, keys: DockedKeysPlace, onE
     }
 }
 
-// As tall as [height] says as the page is laid out, so that following it recomposes nothing.
+// The last row scrolls clear of the main action, and of the number keys while they're up. Those are
+// followed as the page is laid out, so that it doesn't recompose as they come and go.
 @Composable
-private fun Room(height: () -> Int) {
-    Layout { _, _ -> layout(0, height()) {} }
+private fun RoomAtFoot(keys: DockedKeysPlace) {
+    val underMainAction = BarRoom + keyboardOrNavigationBar()
+    Layout { _, _ -> layout(0, maxOf(underMainAction.roundToPx(), keys.covered + PageEnd.roundToPx())) {} }
 }
+
+@Composable
+private fun keyboardOrNavigationBar(): Dp = keyboardHeight() + uncoveredNavigationBar()
