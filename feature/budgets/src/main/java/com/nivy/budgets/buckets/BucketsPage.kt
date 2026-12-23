@@ -331,7 +331,7 @@ internal fun WhereItWentRows(rows: List<SpendRow>, currency: String) {
                 trailing = percentTenths(row.tenths),
             )
         } else {
-            // A long name goes on onto a second line, as the pie chart's rows do, never cut.
+            // A long name goes on onto a second line, never cut.
             InfoRow(
                 dot = spendColor(row),
                 title = title,
