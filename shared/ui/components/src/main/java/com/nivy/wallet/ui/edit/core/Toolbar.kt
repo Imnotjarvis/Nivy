@@ -29,8 +29,8 @@ import java.util.UUID
 /**
  * An editor's top row: close; the type, a button to change it, or only its name where it can't
  * change ([typeEditable] false, as a loan record's); [menu], a button of the editor's own, when
- * it has one; delete, once the item is saved. None of them is cut: where there's no room for the type
- * between the others, as in large text on a narrow phone, it goes under them.
+ * it has one; delete, once the item is saved. None of them is cut or touches another: on a narrow phone
+ * they stand closer, and where that leaves no room for the type, as in large text, it goes under them.
  */
 @Composable
 fun Toolbar(
@@ -50,7 +50,8 @@ fun Toolbar(
             { CloseButton { nav.back() } },
             { Type(type = type, onChange = onChangeTransactionTypeModal.takeIf { typeEditable }) },
             {
-                EndButtons(menu = menu, onDelete = onDeleteTrnModal.takeIf { initialTransactionId != null })
+                menu?.invoke()
+                if (initialTransactionId != null) DeleteButton(onClick = onDeleteTrnModal)
             },
         ),
         modifier = modifier
@@ -59,20 +60,30 @@ fun Toolbar(
     ) { (closes, types, ends), constraints ->
         val width = constraints.maxWidth
         val close = closes.single().measure(Constraints())
-        val end = ends.single().measure(Constraints())
         val named = types.single().measure(Constraints(maxWidth = width - PageMargin.roundToPx()))
+        val atEnd = ends.map { it.measure(Constraints()) }
 
-        // The room after the last button gives way before any of them does.
-        val between = maxOf(close.width, width - end.width - named.width)
-        val onRow = between + named.width + end.width - PageMargin.roundToPx() <= width
-        val row = maxOf(close.height, end.height, if (onRow) named.height else 0)
+        fun roomAround(buttons: List<Placeable>) = width - close.width - buttons.sumOf { it.width }
+
+        val all = listOf(named) + atEnd
+        val onRow = roomAround(all) >= ButtonsClosest.roundToPx() * (all.size + 1)
+        val after = if (onRow) all else atEnd
+        // Short of room they share what there is, as much between each two as at the screen's edge.
+        val room = roomAround(after)
+        val apart = minOf(ButtonsApart.roundToPx(), room / (after.size + 1))
+        val edge = minOf(PageMargin.roundToPx(), room - apart * after.size)
+
+        val row = (after + close).maxOf { it.height }
         val under = row + UnderRowGap.roundToPx()
         layout(width, if (onRow) row else under + named.height) {
             fun Placeable.placeOnRow(x: Int) = placeRelative(x, Alignment.CenterVertically.align(height, row))
 
             close.placeOnRow(0)
-            if (onRow) named.placeOnRow(between) else named.placeRelative(0, under)
-            end.placeOnRow(if (onRow) between + named.width else width - end.width)
+            after.foldRight(width - edge) { button, end ->
+                button.placeOnRow(end - button.width)
+                end - button.width - apart
+            }
+            if (!onRow) named.placeRelative(0, under)
         }
     }
 }
@@ -89,24 +100,6 @@ private fun Type(type: TransactionType, onChange: (() -> Unit)?) {
         NivyOutlinedButton(text = stringResource(name), iconStart = icon, onClick = onChange)
     } else {
         TypeName(text = stringResource(name), icon = icon)
-    }
-}
-
-// What's after the type, each of them apart from the one before, and the room at the screen's edge.
-@Composable
-private fun EndButtons(menu: (@Composable () -> Unit)?, onDelete: (() -> Unit)?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (menu != null) {
-            Spacer(Modifier.width(ButtonsApart))
-            menu()
-        }
-
-        if (onDelete != null) {
-            Spacer(Modifier.width(ButtonsApart))
-            DeleteButton(onClick = onDelete)
-        }
-
-        Spacer(Modifier.width(PageMargin))
     }
 }
 
@@ -127,7 +120,9 @@ private fun TypeName(text: String, @DrawableRes icon: Int) {
     }
 }
 
-// The buttons' room from the screen's edges and from each other, and the type's from the ones it goes under.
+// The buttons' room from the screen's edges and from each other, the least of it before the type goes under
+// the others, and the type's from those then.
 private val PageMargin = 24.dp
 private val ButtonsApart = 12.dp
+private val ButtonsClosest = 8.dp
 private val UnderRowGap = 8.dp

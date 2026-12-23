@@ -75,14 +75,32 @@ class ToolbarLayoutTest {
     }
 
     @Test
-    fun `on a narrow phone they stay on one row, each of them whole`() {
+    fun `on a narrow phone they stay on one row, each of them whole, sharing the room there is`() {
         // when
         draw(Narrow, TransactionType.TRANSFER)
 
-        // then
+        // then: as much between each two as at the screen's edge
         buttons.values.forEach { it.center.y shouldBe (button("Close").center.y plusOrMinus Pixel) }
-        button(Type).left shouldBeGreaterThan button("Close").right - Pixel
+        val room = 360f - button("Delete").right
+        room shouldBeGreaterThan 8f
+        room shouldBeLessThan 12f
+        button(Type).left - button("Close").right shouldBe (room plusOrMinus Pixel * 2)
+        button(Menu).left - button(Type).right shouldBe (room plusOrMinus Pixel * 2)
+        button("Delete").left - button(Menu).right shouldBe (room plusOrMinus Pixel * 2)
         shouldBeWhole()
+    }
+
+    @Test
+    fun `a little short of room, it's the screen's edge that gives way first`() {
+        // when
+        draw(Narrow, TransactionType.EXPENSE)
+
+        // then
+        button("Expense").left shouldBeGreaterThan button("Close").right + 12f - Pixel
+        button(Menu).left - button("Expense").right shouldBe (12f plusOrMinus Pixel)
+        button("Delete").left - button(Menu).right shouldBe (12f plusOrMinus Pixel)
+        button("Delete").right shouldBeGreaterThan 360f - 24f
+        button("Delete").right shouldBeLessThan 360f - 12f + Pixel
     }
 
     @Test
