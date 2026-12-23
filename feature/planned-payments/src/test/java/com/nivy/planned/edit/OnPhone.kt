@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.navigation.EditPlannedScreen
@@ -24,6 +25,7 @@ internal fun OnPhone(theme: Theme = Theme.LIGHT, content: @Composable BoxWithCon
 
 /** The editor's page showing [state]: a plan saved already, unless its [screen] opens a new one. */
 @Composable
+@NonRestartableComposable
 internal fun BoxWithConstraintsScope.Editor(
     state: EditPlannedScreenState,
     screen: EditPlannedScreen = SavedPlan.copy(type = state.transactionType),

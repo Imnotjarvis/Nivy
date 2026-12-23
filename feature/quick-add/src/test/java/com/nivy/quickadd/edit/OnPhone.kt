@@ -4,6 +4,7 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import com.nivy.base.model.Theme
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.ui.testing.PhoneWindow
@@ -19,6 +20,7 @@ internal fun OnPhone(theme: Theme = Theme.LIGHT, content: @Composable BoxWithCon
 
 /** The editor's page showing [state]: a quick add saved already, unless its [screen] opens a new one. */
 @Composable
+@NonRestartableComposable
 internal fun BoxWithConstraintsScope.Editor(
     state: EditQuickAddState,
     screen: EditQuickAddScreen = SavedQuickAdd.copy(type = state.type),
