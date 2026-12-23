@@ -190,7 +190,6 @@ internal fun ShowAll(count: Int, modifier: Modifier = Modifier, onClick: () -> U
         modifier = modifier,
         text = stringResource(R.string.import_show_all, formatInt(count.toLong())),
         icon = R.drawable.ic_expandarrow,
-        set = false,
         onPanel = true,
         onClick = onClick,
     )

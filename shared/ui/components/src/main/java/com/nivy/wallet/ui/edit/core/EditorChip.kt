@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +34,7 @@ import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
- * One of the editors' chips, 40 dp tall: filled with [fill], something set, or outlined, an offer;
+ * A chip, 40 dp tall: filled with [fill], something set, or outlined, an offer;
  * [onPanel], where the outline wouldn't show, an offer is filled with the page's color instead.
  * Its [content] is one part, or two with [ChipLine] between them, each a tap of its own.
  */
@@ -63,9 +61,8 @@ fun ChipFrame(
 }
 
 /**
- * A part of a chip, the whole of it the tap [modifier] carries: its icon, [pickedIcon] if it's one
- * picked for a category and not one of the app's own, its text, and [end] after it. The text gives
- * way first, ending in an ellipsis, when the chip would be wider than the row.
+ * A part of a chip, the whole of it the tap [modifier] carries: its icon, its text, and [end] after it.
+ * The text gives way first, ending in an ellipsis, when the chip would be wider than the row.
  */
 @Composable
 fun RowScope.ChipPart(
@@ -74,8 +71,6 @@ fun RowScope.ChipPart(
     style: ChipStyle,
     modifier: Modifier = Modifier,
     end: Dp = 16.dp,
-    pickedIcon: Boolean = false,
-    color: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     Row(
         modifier = modifier
@@ -85,12 +80,15 @@ fun RowScope.ChipPart(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            ChipIcon(icon = icon, color = color, picked = pickedIcon)
+            ChipIcon(icon = icon)
             Spacer(Modifier.width(8.dp))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = style.weight),
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = style.weight,
+            ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -98,26 +96,24 @@ fun RowScope.ChipPart(
 }
 
 /**
- * A chip's icon, in a 24 dp box: one of the app's own, or, [picked] for a category, over the whole
- * box, as its drawing has room of its own around it. It's drawn in a layer of its own, so its tinted
+ * A chip's icon, one of the app's own, in a 24 dp box. It's drawn in a layer of its own, so its tinted
  * edges come out the same wherever the chip lies, as it slides with a chip coming or going above it.
  */
 @Composable
 fun ChipIcon(
     @DrawableRes icon: Int,
     modifier: Modifier = Modifier,
-    picked: Boolean = false,
     color: Color = MaterialTheme.colorScheme.onSurface,
     contentDescription: String? = null,
 ) {
-    val box = modifier
-        .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-        .size(24.dp)
-    if (picked) {
-        Icon(painterResource(icon), contentDescription, box, tint = color)
-    } else {
-        NivyIcon(icon = icon, modifier = box, tint = color, contentDescription = contentDescription)
-    }
+    NivyIcon(
+        icon = icon,
+        modifier = modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .size(24.dp),
+        tint = color,
+        contentDescription = contentDescription,
+    )
 }
 
 /** The thin line between a chip's two parts. */
@@ -132,24 +128,22 @@ fun ChipLine(modifier: Modifier = Modifier) {
 }
 
 /**
- * A chip of one part, a tap of its own: filled once [set], outlined while it's an offer, or [onPanel]
- * in the page's color.
+ * A chip that offers something, a tap on the whole of it: outlined, or [onPanel] in the page's color.
  */
 @Composable
 fun EditorChip(
     text: String,
     @DrawableRes icon: Int,
-    set: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onPanel: Boolean = false,
 ) {
-    ChipFrame(filled = set, modifier = modifier, onPanel = onPanel) {
+    ChipFrame(filled = false, modifier = modifier, onPanel = onPanel) {
         ChipPart(
             modifier = Modifier.clickable(onClick = onClick),
             text = text,
             icon = icon,
-            style = if (set) ChipStyle.Set else ChipStyle.Offer,
+            style = ChipStyle.Offer,
         )
     }
 }

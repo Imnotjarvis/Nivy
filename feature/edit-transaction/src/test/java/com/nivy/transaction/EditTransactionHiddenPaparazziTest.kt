@@ -1,5 +1,6 @@
 package com.nivy.transaction
 
+import com.nivy.ui.testing.NarrowPhone
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.wallet.utils.AmountPrivacy

@@ -64,7 +64,7 @@ import kotlin.math.roundToInt
  * with a [charge], two chips move that by a month, and the sheet stays open.
  */
 @Composable
-fun BoxScope.AccountSheet(
+internal fun BoxScope.AccountSheet(
     visible: Boolean,
     title: String,
     accounts: ImmutableList<AccountChoice>,
@@ -120,7 +120,6 @@ fun BoxScope.AccountSheet(
                 modifier = Modifier.padding(horizontal = 24.dp),
                 text = stringResource(R.string.add_account),
                 icon = R.drawable.ic_plus,
-                set = false,
                 onClick = onAddAccount,
             )
             Spacer(Modifier.height(16.dp))

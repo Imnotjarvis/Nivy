@@ -41,10 +41,8 @@ import com.nivy.design.system.colors.upcomingOrange
 import com.nivy.domain.usecase.planned.monthlyAmount
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
-import com.nivy.planned.edit.endsText
 import com.nivy.planned.edit.everyPlural
 import com.nivy.ui.R
-import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.ui.component.EndsLine
@@ -183,7 +181,7 @@ private fun DateNotes(plan: ListedPlan, currency: String) {
             style = style,
         )
         plan.rule.endDate?.let {
-            DateNote(text = endsText(with(LocalTimeConverter.current) { it.toLocalDateTime() }), style = style)
+            DateNote(text = stringResource(R.string.ends_date, it.dateText()), style = style)
         }
     } else if (overdueSince == null) {
         DateNote(

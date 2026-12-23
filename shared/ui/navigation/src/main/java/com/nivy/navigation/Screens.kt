@@ -76,12 +76,7 @@ data class EditPlannedScreen(
     val creditCardId: UUID? = null,
     val startDate: Instant? = null,
     val repeatedTransactionId: UUID? = null,
-) : Screen {
-    fun mandatoryFilled(): Boolean {
-        return amount != null && amount > 0.0 &&
-                accountId != null
-    }
-}
+) : Screen
 
 data object BalanceScreen : Screen
 

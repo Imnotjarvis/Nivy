@@ -2,20 +2,20 @@ package com.nivy.planned
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
-import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.design.system.colors.Palette
-import com.nivy.navigation.EditPlannedScreen
 import com.nivy.planned.edit.EditPlannedScreenEvent
-import com.nivy.planned.edit.EditPlannedScreenState
+import com.nivy.planned.edit.Editor
+import com.nivy.planned.edit.November16
+import com.nivy.planned.edit.OnPhone
+import com.nivy.planned.edit.PlanOfTransaction
+import com.nivy.planned.edit.SampleRent
 import com.nivy.planned.list.PlannedPaymentsScreenState
 import com.nivy.planned.list.listed
 import com.nivy.ui.testing.HiddenAmountsTest
@@ -30,9 +30,7 @@ import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
 import java.time.Instant
-import java.time.LocalDateTime
 import java.util.UUID
-import com.nivy.planned.edit.UI as PlanEditor
 import com.nivy.planned.list.UI as PlannedPayments
 
 /**
@@ -42,7 +40,9 @@ import com.nivy.planned.list.UI as PlannedPayments
 class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `the page hides its totals, each payment's amount, its sign kept, and what it comes to a month`() {
-        amountsLeftOn { Page { PlannedPayments(state = Planned) } } shouldBe emptySet()
+        amountsLeftOn {
+            NivyPreview(timeProvider = November16) { PlannedPayments(state = Planned) }
+        } shouldBe emptySet()
 
         words shouldContainAll listOf("Car insurance", "Rent", "Salary", "-**** EUR", "+**** EUR")
         words.map { it.replace('\u00A0', ' ') } shouldContainAll listOf(
@@ -53,43 +53,41 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Test
-    fun `a planned payment's editor hides its saved amount`() {
-        amountsLeftOn { Page { RentEditor() } } shouldBe emptySet()
+    fun `a planned payment's editor hides its saved amount, and what each account holds`() {
+        amountsLeftOn { OnPhone { Editor(SampleRent) } } shouldBe emptySet()
+        words shouldContain "Hidden"
 
-        said shouldContain "Hidden"
+        amountsLeftOn(tap("Pay with")) { OnPhone { Editor(SampleRent) } } shouldBe emptySet()
+        words shouldContainAll listOf("Savings", "**** EUR")
     }
 
     @Test
     fun `another amount typed in the editor shows`() {
         AmountPrivacy.hidden = true
 
-        tapThrough(tapNamed("Hidden"), tap("7"), tap("7"), tap("Enter")) { Page { RentEditor() } }
+        tapThrough(tap("Hidden"), tap("7"), tap("7"), tap("Enter")) { OnPhone { RentEditor() } }
 
         words shouldContain "77.00 EUR"
+    }
+
+    @Test
+    fun `an amount a new plan is filled in with was saved elsewhere, so it's hidden`() {
+        amountsLeftOn { OnPhone { Editor(SampleRent, screen = PlanOfTransaction) } } shouldBe emptySet()
+
+        words shouldContain "Hidden"
     }
 
     // The editor of the saved rent, which takes another amount typed in it.
     @Composable
     private fun BoxWithConstraintsScope.RentEditor() {
-        var amount by remember { mutableDoubleStateOf(RentEdited.amount) }
-        PlanEditor(
-            screen = EditPlannedScreen(plannedPaymentRuleId = UUID(0, 1), type = TransactionType.EXPENSE),
-            state = RentEdited.copy(amount = amount),
+        var amount by remember { mutableDoubleStateOf(SampleRent.amount) }
+        Editor(
+            state = SampleRent.copy(amount = amount),
             onEvent = { if (it is EditPlannedScreenEvent.OnAmountChanged) amount = it.newAmount },
         )
     }
 
-    @Composable
-    private fun Page(content: @Composable BoxWithConstraintsScope.() -> Unit) =
-        NivyPreview(timeProvider = FixedTime) {
-            // The keypad asks the app for a setting of its own, which a preview doesn't have.
-            CompositionLocalProvider(LocalInspectionMode provides true) { content() }
-        }
-
     private companion object {
-        /** November 16, 2026, noon, in UTC. */
-        val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 16, 12, 0))
-
         val Bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(0, 10))
         val Savings =
             previewAccount("Savings", color = Palette.Green, icon = "safe", currency = "EUR", id = UUID(0, 11))
@@ -118,27 +116,6 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
             recurringExpenses = 752.5,
             isOneTimePaymentsExpanded = true,
             isRecurringPaymentsExpanded = true,
-        )
-
-        val RentEdited = EditPlannedScreenState(
-            oneTime = false,
-            endDate = null,
-            startDate = LocalDateTime.of(2026, 12, 1, 12, 0),
-            intervalN = 1,
-            intervalType = IntervalType.MONTH,
-            initialTitle = "Rent",
-            currency = "EUR",
-            description = null,
-            category = Housing,
-            account = Bank,
-            toAccount = null,
-            creditCards = persistentListOf(),
-            creditCard = null,
-            amount = 750.0,
-            transactionType = TransactionType.EXPENSE,
-            categories = persistentListOf(Housing),
-            mostUsedCategories = persistentListOf(),
-            accounts = persistentListOf(Bank, Savings),
         )
 
         fun plan(

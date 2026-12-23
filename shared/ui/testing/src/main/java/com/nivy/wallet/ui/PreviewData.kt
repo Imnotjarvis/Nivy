@@ -9,6 +9,8 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.CreditCard
+import com.nivy.data.model.CreditCardId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
 import com.nivy.base.model.IntervalType
@@ -55,6 +57,16 @@ fun previewAccount(
     type = AccountType.OTHER,
     archived = false,
     orderNum = 0.0,
+)
+
+/** A credit card for screenshot tests, charged to the [account] on day 5. */
+fun previewCreditCard(name: String, account: Account): CreditCard = CreditCard(
+    id = CreditCardId(UUID.nameUUIDFromBytes(name.toByteArray())),
+    account = account.id,
+    name = NotBlankTrimmedString.unsafe(name),
+    chargeDay = 5,
+    statementClosingDay = null,
+    creditLimit = null,
 )
 
 /**

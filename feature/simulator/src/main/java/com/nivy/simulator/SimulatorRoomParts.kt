@@ -48,10 +48,10 @@ import com.nivy.wallet.utils.unbroken
 // explored, its legend, and its notes.
 
 /**
- * A chip for each expense of [items], 40 dp tall as the editors' chips are: the one [explored] is
- * filled with the accent and has a tick before its name, both readable on it, as on a button; the
- * others are filled with the page's color, as a panel's buttons are. [onExplore] is told the one
- * tapped. One line, scrolled sideways by [scroll] when it doesn't fit, sliding under the panel's edges.
+ * A chip for each expense of [items]: the one [explored] is filled with the accent and has a tick
+ * before its name, both readable on it, as on a button; the others are filled with the page's color,
+ * as a panel's buttons are. [onExplore] is told the one tapped. One line, scrolled sideways by
+ * [scroll] when it doesn't fit, sliding under the panel's edges.
  */
 @Composable
 internal fun ItemChips(
