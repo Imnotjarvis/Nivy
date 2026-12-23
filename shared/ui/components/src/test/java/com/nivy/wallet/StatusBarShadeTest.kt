@@ -11,11 +11,13 @@ import com.nivy.design.utils.StatusBarDarkText
 import com.nivy.ui.testing.PxPerDp
 import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.wallet.ui.theme.modal.NivyModal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
+import kotlin.math.abs
 
 class StatusBarShadeTest {
     private lateinit var frame: BufferedImage
@@ -40,6 +42,31 @@ class StatusBarShadeTest {
     fun `a light account header can request dark icons in dark mode`() {
         draw(Theme.DARK, darkIcons = true)
         assertTrue(brightness(16) in 128..254)
+    }
+
+    @Test
+    fun `under a dialog the page dims to its top, without a lighter band there`() {
+        listOf(Theme.LIGHT, Theme.DARK).forEach { theme ->
+            // given an empty page, then a dialog over it, then another over that
+            for (dialogs in 1..2) {
+                // when
+                paparazzi.snapshot {
+                    WithNavigationBar(24.dp, statusBar = 32.dp) {
+                        NivyPreview(theme = theme) {
+                            repeat(dialogs) {
+                                NivyModal(visible = true, dismiss = {}, primaryAction = {}) {}
+                            }
+                        }
+                    }
+                }
+
+                // then
+                val page = brightness(100)
+                val apart = (0..100).maxOf { abs(brightness(it) - page) }
+                assertTrue("$theme, $dialogs dialogs: $apart apart", apart <= 1)
+                if (theme == Theme.LIGHT) assertTrue("The page is $page", page in 1..110)
+            }
+        }
     }
 
     private fun draw(theme: Theme, darkIcons: Boolean = theme == Theme.LIGHT) {
