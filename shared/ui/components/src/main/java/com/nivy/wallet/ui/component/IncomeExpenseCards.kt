@@ -390,7 +390,8 @@ private fun Tile(
             .padding(top = 16.dp, bottom = if (addButtonText != null) 8.dp else 16.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            // A glyph has room of its own around it, so its drawing starts where the figure does.
+            modifier = Modifier.padding(start = if (glyph != null) 8.dp else 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (glyph != null) {
