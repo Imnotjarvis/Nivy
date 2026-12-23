@@ -55,7 +55,7 @@ internal val PanelPiece.shape: Shape
 /**
  * Draws [piece] of a panel in [color], the panels' surfaceVariant, 16 dp from the screen's sides:
  * what's drawn after it, a tap's ripple too, is clipped to the piece. Rows other than transactions
- * make a panel this way too, as the pie chart's shares do.
+ * make a panel this way too, as the loans do.
  */
 fun Modifier.panelPiece(piece: PanelPiece, color: Color): Modifier = this
     .fillMaxWidth()

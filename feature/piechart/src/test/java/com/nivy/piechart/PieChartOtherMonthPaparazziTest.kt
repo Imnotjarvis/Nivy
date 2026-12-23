@@ -10,8 +10,9 @@ import com.nivy.wallet.NivyPreview
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDateTime
+import java.time.YearMonth
 
-/** Last month's expenses, seen in December: the month's bar, with the × back to this month. */
+/** Last month's expenses, seen in December: the bar has the × back to this month, and all of October counts. */
 @RunWith(TestParameterInjector::class)
 class PieChartOtherMonthPaparazziTest(
     @TestParameter
@@ -25,7 +26,7 @@ class PieChartOtherMonthPaparazziTest(
     fun `snapshot a month that isn't this month`() {
         snapshot(theme, minimal = colors == Colors.Minimal) {
             NivyPreview(if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT, timeProvider = December9) {
-                UI(state = PieChartSample.State)
+                UI(state = PieChartSample.State.copy(change = ThanInOctober))
             }
         }
     }
@@ -33,3 +34,4 @@ class PieChartOtherMonthPaparazziTest(
 
 // December 9, 2026, noon, in UTC: the sample's November is last month.
 private val December9 = FixedTimeProvider(LocalDateTime.of(2026, 12, 9, 12, 0))
+private val ThanInOctober = ChangeFromBefore(86.0, month = YearMonth.of(2026, 10), sameDay = null)

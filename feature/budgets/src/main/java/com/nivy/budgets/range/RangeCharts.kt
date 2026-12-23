@@ -35,27 +35,32 @@ import java.time.LocalDate
 // A range's bar charts: a bar a part, labelled under it by month or year, light-filled or outlined
 // where it isn't whole.
 
-/** The labels under a range's bars, and which of them, if any, is the part still running. */
-internal class PartLabels(val labels: List<Pair<Float, String>>, val running: Int?)
+/** The labels under a range's bars, and which of them, if any, is in bold, [marked]. */
+internal class PartLabels(val labels: List<Pair<Float, String>>, val marked: Int?)
 
-/** The labels under the bars of [times]: as many of their months or years as fit. */
+/**
+ * The labels under the bars of [times]: as many of their months or years as fit, the one of the part
+ * at [marked] in bold, the part still running unless another is given.
+ */
 @Composable
 @ReadOnlyComposable
-internal fun partLabels(times: RangeTimes): PartLabels {
+internal fun partLabels(
+    times: RangeTimes,
+    marked: Int = times.parts.indexOfFirst { it.running },
+): PartLabels {
     val points = times.parts.map { it.month.atDay(1) }
-    val running = times.parts.indexOfFirst { it.running }
     val shown = barLabels(points, times.step)
     return PartLabels(
         labels = shown.map { (index, label) ->
             (index + SlotMiddle) / points.size to barLabelText(points[index], label)
         },
-        running = shown.indexOfFirst { it.first == running }.takeIf { it >= 0 },
+        marked = shown.indexOfFirst { it.first == marked }.takeIf { it >= 0 },
     )
 }
 
 @Composable
 internal fun RangeAxisLabels(labels: PartLabels) {
-    AxisLabels(labels.labels, Modifier.padding(horizontal = 8.dp), selectedIndex = labels.running)
+    AxisLabels(labels.labels, Modifier.padding(horizontal = 8.dp), selectedIndex = labels.marked)
 }
 
 /**
