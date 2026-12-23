@@ -54,7 +54,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         )
 
         // when
-        val left = amountsLeftOn { alone(panels) }
+        val left = amountsLeftOn { Alone(panels) }
 
         // then
         left shouldBe emptySet()
@@ -74,13 +74,13 @@ class InsightsHiddenTest : HiddenAmountsTest() {
 
         // then
         amountsLeftOn {
-            alone(read(panel("bars", title = "{2026-11}", finding = "Rent took {c.1.2026-11}", items = spent)))
+            Alone(read(panel("bars", title = "{2026-11}", finding = "Rent took {c.1.2026-11}", items = spent)))
         } shouldBe emptySet()
         said shouldContainAll listOf("Rent", "Shopping", "", "Rent took ****\u00A0EUR")
         said shouldNotContain "****\u00A0EUR"
 
         amountsLeftOn {
-            alone(read(panel("bars", title = "Saved", finding = "{2026-11} saved less", items = saved)))
+            Alone(read(panel("bars", title = "Saved", finding = "{2026-11} saved less", items = saved)))
         } shouldBe emptySet()
         said shouldContainAll listOf("October", "27.9%", "November", "14.9%")
     }
@@ -101,7 +101,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
     @Test
     fun `an answer still being written hides its amounts`() {
         val soFar = InsightsSample.Answer.copy(panels = emptyList())
-        amountsLeftOn { page(InsightsShows.Answer(soFar, AnswerProgress.Writing)) } shouldBe emptySet()
+        amountsLeftOn { Page(InsightsShows.Answer(soFar, AnswerProgress.Writing)) } shouldBe emptySet()
         said shouldContain "Groceries and shopping take ****\u00A0EUR a month on average"
     }
 
@@ -113,7 +113,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
 
         // when
         val read = InsightsSample.SpendingAnswer
-        tapThrough({ AmountPrivacy.hidden = false }) { page(InsightsShows.Answer(read)) }
+        tapThrough({ AmountPrivacy.hidden = false }) { Page(InsightsShows.Answer(read)) }
 
         // then
         read shouldBe shown
@@ -134,7 +134,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         )
 
         // when
-        val left = amountsLeftOn { page(InsightsShows.Answer(answer), question = "And 4,000 EUR?") }
+        val left = amountsLeftOn { Page(InsightsShows.Answer(answer), question = "And 4,000 EUR?") }
 
         // then
         left shouldBe emptySet()
@@ -156,22 +156,22 @@ class InsightsHiddenTest : HiddenAmountsTest() {
         )
 
         // then
-        amountsLeftOn { page(sent = payload) } shouldBe emptySet()
+        amountsLeftOn { Page(sent = payload) } shouldBe emptySet()
         said shouldContainAll listOf(SentAsTheyAre, "****\u00A0EUR", "41.2%", "Nov 28, Shopping")
     }
 
     @Test
     fun `what's sent says nothing of hidden amounts while they show`() {
-        tapThrough { page(sent = InsightsSample.Payload) }
+        tapThrough { Page(sent = InsightsSample.Payload) }
         said shouldNotContain SentAsTheyAre
         said shouldContain "8,450.00\u00A0EUR"
     }
 
     // The amounts that can still be read on the page with [answer].
-    private fun leftOf(answer: SavedAnswer): Set<String> = amountsLeftOn { page(InsightsShows.Answer(answer)) }
+    private fun leftOf(answer: SavedAnswer): Set<String> = amountsLeftOn { Page(InsightsShows.Answer(answer)) }
 
     @Composable
-    private fun page(
+    private fun Page(
         shows: InsightsShows = InsightsShows.NothingAsked,
         question: String = "",
         sent: InsightsPayload? = null,
@@ -200,7 +200,7 @@ class InsightsHiddenTest : HiddenAmountsTest() {
 
     // The [panels] of an answer one under the other, without the rest of the page.
     @Composable
-    private fun alone(panels: List<SavedPanel>) = NivyPreview(timeProvider = Time) {
+    private fun Alone(panels: List<SavedPanel>) = NivyPreview(timeProvider = Time) {
         Column { AnswerPanels(panels, InsightsSample.Payload.currency, lentBy()) }
     }
 

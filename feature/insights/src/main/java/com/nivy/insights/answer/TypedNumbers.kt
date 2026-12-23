@@ -6,8 +6,6 @@ import com.nivy.insights.answer.Measure.Factor
 import com.nivy.insights.answer.Measure.Share
 import com.nivy.insights.answer.Measure.Typed
 import com.nivy.insights.answer.Measure.Whole
-import com.nivy.wallet.domain.data.NivyCurrency
-import com.nivy.wallet.utils.HiddenAmount
 import kotlin.math.abs
 
 /**
@@ -43,53 +41,6 @@ internal class TypedNumbers(question: String?) {
     }
 }
 
-/**
- * The amounts among the numbers the person typed in the [question], to hide while the app hides its own:
- * each worth 100 or more, but for a year's, and any with a currency beside it, a symbol or a code,
- * [currency]'s in small letters too. A percent is none, nor is a smaller number, as of months.
- */
-internal class TypedAmounts(question: String, private val currency: String) {
-    // The larger of the two "5.000" may be: the other, 5, isn't what was typed.
-    private val values = InDigitsOrWords.findAll(question).mapNotNull { match ->
-        val number = match.toNumber()
-        number.values.maxOrNull()?.takeIf { value ->
-            val large = value >= Large && !(match.value.trim().matches(Year))
-            !number.percent && (large || hasCurrency(question, match.range))
-        }
-    }.toSet()
-
-    /** [words], the question's or its answer's, with [HiddenAmount] in the place of each of them. */
-    fun hiddenIn(words: String): String = if (values.isEmpty()) {
-        words
-    } else {
-        InDigitsOrWords.replace(words) { match ->
-            val number = match.toNumber()
-            if (number.percent || number.values.none(values::contains)) {
-                match.value
-            } else {
-                HiddenAmount + match.value.takeLastWhile(Char::isWhitespace)
-            }
-        }
-    }
-
-    private fun hasCurrency(question: String, number: IntRange): Boolean {
-        val before = question.take(number.first).trimEnd()
-        val after = question.drop(number.last + 1).trimStart()
-        return before.lastOrNull().isSymbol() || after.firstOrNull().isSymbol() ||
-            before.takeLastWhile(Char::isLetterOrDigit).isCode() || after.takeWhile(Char::isLetterOrDigit).isCode()
-    }
-
-    private fun Char?.isSymbol() = this?.category == CharCategory.CURRENCY_SYMBOL
-
-    private fun String.isCode() = isNotEmpty() && (equals(currency, ignoreCase = true) || this in Codes)
-
-    private companion object {
-        const val Large = 100.0
-        val Year = Regex("""20[1-9]\d""")
-        val Codes by lazy { NivyCurrency.getAvailable().mapTo(mutableSetOf()) { it.code } }
-    }
-}
-
 // A number typed as [text], what it may stand for, its [values], and whether it's typed as a [percent].
 private data class TypedNumber(val text: String, val values: List<Double>, val percent: Boolean) {
     // What a formula may hold of it.
@@ -104,13 +55,10 @@ private data class TypedNumber(val text: String, val values: List<Double>, val p
         }
 }
 
-private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> =
-    pattern.findAll(text).map { it.toNumber() }.toList()
-
-private fun MatchResult.toNumber(): TypedNumber {
-    val (number, scale, percent) = destructured
+private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> = pattern.findAll(text).toList().map { match ->
+    val (number, scale, percent) = match.destructured
     val times = Scales[scale.lowercase()] ?: 1.0
-    return TypedNumber(number, valuesOf(number).map { it * times }, percent = percent.isNotEmpty())
+    TypedNumber(number, valuesOf(number).map { it * times }, percent = percent.isNotEmpty())
 }
 
 // A number in words, or in digits as English writes it, 1,234.56, or as much of Europe does, 1.234,56.
@@ -146,7 +94,8 @@ private val Words: Map<String, List<Double>> = mapOf(
 
 private val Scales = mapOf("k" to 1_000.0, "hundred" to 100.0, "thousand" to 1_000.0)
 
-private const val Digits = """\d+(?:[.,]\d+)*"""
+// 0-9, not \d: on a phone that takes every script's digits, which toDouble() doesn't read.
+private const val Digits = """[0-9]+(?:[.,][0-9]+)*"""
 
 // What may come after a number: "k", "hundred" or "thousand", then "%" or "percent".
 private const val After = """\s?(k\b|hundred\b|thousand\b)?\s*(%|per\s?cent)?"""
@@ -156,6 +105,6 @@ private val InDigits = Regex("($Digits)$After", RegexOption.IGNORE_CASE)
 private val InDigitsOrWords =
     Regex("($Digits|\\b(?:${Words.keys.joinToString("|")})\\b)$After", RegexOption.IGNORE_CASE)
 
-private val EnglishNumber = Regex("""\d+(?:,\d{3})*(?:\.\d+)?""")
+private val EnglishNumber = Regex("""[0-9]+(?:,[0-9]{3})*(?:\.[0-9]+)?""")
 
-private val EuropeanNumber = Regex("""\d+(?:\.\d{3})*(?:,\d+)?""")
+private val EuropeanNumber = Regex("""[0-9]+(?:\.[0-9]{3})*(?:,[0-9]+)?""")
