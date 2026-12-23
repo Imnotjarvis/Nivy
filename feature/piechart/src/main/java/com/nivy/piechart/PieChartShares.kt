@@ -19,6 +19,7 @@ import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
+import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.SharePart
 import com.nivy.wallet.ui.component.SharesPanel
 import com.nivy.wallet.ui.component.accountColor
@@ -40,8 +41,8 @@ import kotlin.math.abs
 @Composable
 internal fun Shares(
     state: PieChartStatisticState,
-    picked: Int?,
-    onPick: (Int?) -> Unit,
+    picked: PickedPart?,
+    onPick: (PickedPart?) -> Unit,
     nav: Navigation,
     modifier: Modifier = Modifier,
 ) {
@@ -67,7 +68,12 @@ private val PieChartStatisticState.quiet: Boolean
 
 // Each category's share of the page's total. A tap opens its transactions of the page.
 @Composable
-private fun CategoryShares(state: PieChartStatisticState, picked: Int?, onPick: (Int?) -> Unit, nav: Navigation) {
+private fun CategoryShares(
+    state: PieChartStatisticState,
+    picked: PickedPart?,
+    onPick: (PickedPart?) -> Unit,
+    nav: Navigation,
+) {
     val amounts = state.categoryAmounts
     val unspecified = stringResource(R.string.unspecified)
     val income = state.transactionType == TransactionType.INCOME
@@ -75,7 +81,12 @@ private fun CategoryShares(state: PieChartStatisticState, picked: Int?, onPick: 
         title = stringResource(if (income) R.string.piechart_where_it_came_from else R.string.buckets_where_it_went),
         legend = pluralStringResource(R.plurals.report_scope_categories, amounts.size, amounts.size),
         parts = amounts.map {
-            SharePart(it.category?.name?.value ?: unspecified, categoryColor(it.category), it.amount)
+            SharePart(
+                id = it.category?.id?.value,
+                name = it.category?.name?.value ?: unspecified,
+                color = categoryColor(it.category),
+                amount = it.amount,
+            )
         }.toImmutableList(),
         total = state.totalAmount,
         currency = state.baseCurrency,
@@ -99,13 +110,20 @@ private fun CategoryShares(state: PieChartStatisticState, picked: Int?, onPick: 
 
 // Each account's share of what the accounts paid, or took in, together. A tap opens the account.
 @Composable
-private fun AccountShares(state: PieChartStatisticState, picked: Int?, onPick: (Int?) -> Unit, nav: Navigation) {
+private fun AccountShares(
+    state: PieChartStatisticState,
+    picked: PickedPart?,
+    onPick: (PickedPart?) -> Unit,
+    nav: Navigation,
+) {
     val amounts = state.accountAmounts
     val income = state.transactionType == TransactionType.INCOME
     SharesPanel(
         title = stringResource(if (income) R.string.piechart_paid_into else R.string.piechart_paid_from),
         legend = pluralStringResource(R.plurals.report_scope_accounts, amounts.size, amounts.size),
-        parts = amounts.map { SharePart(it.account.name.value, accountColor(it.account), it.amount) }.toImmutableList(),
+        parts = amounts.map { (account, amount) ->
+            SharePart(account.id.value, account.name.value, accountColor(account), amount)
+        }.toImmutableList(),
         total = amounts.sumOf { it.amount },
         currency = state.baseCurrency,
         most = if (income) R.string.shares_received_the_most else R.string.shares_paid_the_most,

@@ -42,16 +42,24 @@ import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.showsAsZero
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import java.util.UUID
 
-/** A part of a total, a category or an account: its [name], the [color] of its slice, and its [amount]. */
+/**
+ * A part of a total, a category or an account: its [id], null for what has no category, its [name], the
+ * [color] of its slice, and its [amount].
+ */
 @Immutable
-data class SharePart(val name: String, val color: Color, val amount: Double)
+data class SharePart(val id: UUID?, val name: String, val color: Color, val amount: Double)
+
+/** The part picked, by its [id]: it stays picked as the amounts change, and is let go of with its part. */
+@Immutable
+data class PickedPart(val id: UUID?)
 
 /**
  * What a total splits into, most first: a donut with a slice for each of the [parts], over their rows,
  * each with its name, its amount and its share of the [total]. A tap on a slice picks its part, [onPick]
- * told which it is, or none for the picked one again and off the slices; the part [picked] comes first,
- * filled with the accent, and "Show all" lets go of it. A tap on a row opens its part, [onOpen] told
+ * told which it is, or none for the picked one again and off the slices; the part [picked], if it's among
+ * them, comes first, filled with the accent, and "Show all" lets go of it. A tap on a row opens its part, [onOpen] told
  * which. Under them, the panel's finding, the part that took [most], a string with its name and its
  * share, unless it's the only one or another took as much; and the [note], in grey.
  *
@@ -66,31 +74,32 @@ fun SharesPanel(
     total: Double,
     currency: String,
     @StringRes most: Int,
-    picked: Int?,
-    onPick: (Int?) -> Unit,
+    picked: PickedPart?,
+    onPick: (PickedPart?) -> Unit,
     onOpen: (Int) -> Unit,
     modifier: Modifier = Modifier,
     note: String? = null,
 ) {
+    val first = picked?.let { parts.indexOfFirst { part -> part.id == it.id } }?.takeIf { it >= 0 }
     val tenths = remember(parts, total) { shareTenths(parts.map { it.amount }, total) }
     val colors = if (ColorMode.minimal) partGreys(parts.size) else parts.map { it.color }
     ChartPanel(title = title, legend = { LegendText(legend) }, modifier = modifier) {
         PieChart(
             slices = parts.mapIndexed { index, part -> PieSlice(colors[index], part.amount) }.toImmutableList(),
-            picked = picked,
-            onTap = { tapped -> onPick(tapped.takeIf { it != picked }) },
+            picked = first,
+            onTap = { tapped -> onPick(tapped?.takeIf { it != first }?.let { PickedPart(parts[it].id) }) },
         )
         Spacer(Modifier.height(8.dp))
-        AnimatedVisibility(visible = picked != null, enter = openInPlace(), exit = closeInPlace()) {
+        AnimatedVisibility(visible = first != null, enter = openInPlace(), exit = closeInPlace()) {
             ShowAll { onPick(null) }
         }
         Column(Modifier.shorterBy(RowRoom)) {
-            (listOfNotNull(picked) + (parts.indices - setOfNotNull(picked))).forEach { index ->
+            (listOfNotNull(first) + (parts.indices - setOfNotNull(first))).forEach { index ->
                 PartRow(
                     part = parts[index],
                     color = colors[index],
                     share = percentTenths(tenths[index]),
-                    picked = index == picked,
+                    picked = index == first,
                     currency = currency,
                 ) { onOpen(index) }
             }

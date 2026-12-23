@@ -6,7 +6,10 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 
 sealed interface BudgetPageEvent {
-    /** The page shows, opened as [screen]: it loads again, on the period Budgets shows. */
+    /**
+     * The page shows, opened as [screen], or what it shows changed from outside it, as Undo does: it loads
+     * again, on the period Budgets shows.
+     */
     data class OnStart(val screen: BudgetPageScreen) : BudgetPageEvent
     data object OnPreviousMonth : BudgetPageEvent
     data object OnNextMonth : BudgetPageEvent

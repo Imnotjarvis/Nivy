@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,11 +33,13 @@ import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.data.LeftOut
 import com.nivy.wallet.ui.component.BreakdownToggle
 import com.nivy.wallet.ui.component.LeftOutNote
+import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.TotalPageHeader
@@ -54,8 +55,8 @@ fun BoxWithConstraintsScope.PieChartStatisticScreen(
     val viewModel: PieChartStatisticViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
-    LaunchedEffect(Unit) {
-        viewModel.onEvent(PieChartStatisticEvent.OnStart(screen))
+    PageLoadEffect { opening ->
+        viewModel.onEvent(PieChartStatisticEvent.OnStart(screen, opening))
     }
 
     UI(
@@ -102,14 +103,8 @@ internal fun BoxWithConstraintsScope.UI(
         contentKey = { it.contentPeriod?.to(it.breakdown) },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
-    // The part picked on the chart, by its place among them: another month, split or list of parts starts
-    // with none.
-    var picked by remember(
-        split.shown.contentPeriod,
-        split.shown.breakdown,
-        split.shown.categoryAmounts,
-        split.shown.accountAmounts,
-    ) { mutableStateOf<Int?>(null) }
+    // The part picked on the chart: another month or split starts with none.
+    var picked by remember(split.shown.contentPeriod, split.shown.breakdown) { mutableStateOf<PickedPart?>(null) }
     // The toggle stays where it is as the month changes, and comes or goes with the panel only next to a
     // month with nothing to split.
     val toggle = rememberFadeThrough(

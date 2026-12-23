@@ -27,9 +27,11 @@ import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.BudgetPageScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.component.BreakdownToggle
+import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.TotalPageHeader
@@ -48,7 +50,7 @@ fun BoxWithConstraintsScope.BudgetPageScreen(screen: BudgetPageScreen) {
     val viewModel: BudgetPageViewModel = screenScopedViewModel()
     val uiState = viewModel.uiState()
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(LocalOutsideChanges.current) {
         viewModel.onEvent(BudgetPageEvent.OnStart(screen))
     }
 
@@ -90,8 +92,8 @@ internal fun BoxWithConstraintsScope.UI(
         contentKey = { it.content?.run { period to splitBy(it.breakdown) } },
         slide = { from, to -> to.period.directionFrom(from.period) },
     )
-    // The part picked on the chart, of what it shows: another month or split starts with none.
-    var picked by remember(split.shown.content, split.shown.breakdown) { mutableStateOf<Int?>(null) }
+    // The part picked on the chart: another month or split starts with none.
+    var picked by remember(split.shown.content?.period, split.shown.breakdown) { mutableStateOf<PickedPart?>(null) }
     // The toggle stays where it is as the month changes, and comes or goes with the rows it splits.
     val toggle = rememberFadeThrough(
         target = whole,

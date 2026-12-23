@@ -31,9 +31,27 @@ class OneBudgetPickTest : FingerTest() {
         picked shouldBe listOf(true, false)
     }
 
+    @Test
+    fun `a slice picked stays as what the month has changes, as with Undo`() {
+        // given: on Groceries, the largest; then a dinner makes Eating out larger
+        val withDinner = loadedPage(Food + spent("2026-11-11", 200.0, EatingOut, "Dinner"))
+
+        // when
+        var selected = false
+        val picked = pickThenShow(withDinner) { selected = isSelected("Groceries") }
+
+        // then
+        picked shouldBe listOf(true, true)
+        selected shouldBe true
+    }
+
     // Whether a slice is picked, after a tap on the largest one of [from], right of the hole, and then as
-    // [next] takes its place.
-    private fun pickThenShow(next: BudgetPageState, from: BudgetPageState = loadedPage()): List<Boolean> {
+    // [next] takes its place, and what else the test looks at [after] that.
+    private fun pickThenShow(
+        next: BudgetPageState,
+        from: BudgetPageState = loadedPage(),
+        after: () -> Unit = {},
+    ): List<Boolean> {
         var shown by mutableStateOf(from)
         val picked = mutableListOf<Boolean>()
         touches({ OnNovember12 { UI(state = shown) } }) {
@@ -43,6 +61,7 @@ class OneBudgetPickTest : FingerTest() {
             shown = next
             rest()
             picked += showsAll()
+            after()
         }
         return picked
     }

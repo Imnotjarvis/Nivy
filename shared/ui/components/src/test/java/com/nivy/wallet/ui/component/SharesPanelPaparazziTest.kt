@@ -67,7 +67,7 @@ class SharesPanelPaparazziTest(
                     "Gifts" to 80.0,
                     "Sport" to 45.0,
                     "Books" to 20.0,
-                    picked = 2,
+                    picked = "Eating out",
                     note = "86.00 EUR more than in October",
                 )
             }
@@ -75,17 +75,18 @@ class SharesPanelPaparazziTest(
     }
 
     @Composable
-    private fun Panel(vararg parts: Pair<String, Double>, picked: Int? = null, note: String? = null) = SharesPanel(
+    private fun Panel(vararg parts: Pair<String, Double>, picked: String? = null, note: String? = null) = SharesPanel(
         title = "Where it went",
         legend = pluralStringResource(R.plurals.report_scope_categories, parts.size, parts.size),
         parts = parts.mapIndexed { index, (name, amount) ->
-            SharePart(name, categoryColor(previewCategory(name, PartColors[index % PartColors.size])), amount)
+            val category = previewCategory(name, PartColors[index % PartColors.size])
+            SharePart(category.id.value, name, categoryColor(category), amount)
         }.toImmutableList(),
         total = parts.sumOf { it.second },
         currency = "EUR",
         most = R.string.shares_took_the_most,
         note = note,
-        picked = picked,
+        picked = picked?.let { PickedPart(previewCategory(it).id.value) },
         onPick = {},
         onOpen = {},
     )

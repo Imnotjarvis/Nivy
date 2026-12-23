@@ -2,6 +2,7 @@ package com.nivy.search
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
@@ -23,6 +24,7 @@ import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SearchScreen
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.data.DueSection
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
@@ -74,8 +76,10 @@ class SearchViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): SearchState {
-        DisposableEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             searchAnew()
+        }
+        DisposableEffect(Unit) {
             onDispose {
                 everything = null
                 // The view model stays as the page is left: its next opening starts without the last

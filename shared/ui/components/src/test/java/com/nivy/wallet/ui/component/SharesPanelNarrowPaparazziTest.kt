@@ -58,5 +58,5 @@ class SharesPanelNarrowPaparazziTest {
     }
 
     private fun part(name: String, amount: Double) =
-        SharePart(name, categoryColor(previewCategory(name, Palette.Orange)), amount)
+        previewCategory(name, Palette.Orange).let { SharePart(it.id.value, name, categoryColor(it), amount) }
 }

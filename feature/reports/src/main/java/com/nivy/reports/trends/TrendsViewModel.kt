@@ -2,7 +2,6 @@ package com.nivy.reports.trends
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +15,7 @@ import com.nivy.domain.usecase.simulator.SimulationSummaries
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.PageLoadEffect
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -57,11 +57,16 @@ class TrendsViewModel @Inject constructor(
     private var simulations by mutableStateOf<ImmutableList<SimulationSummary>?>(null)
     private var loadJob: Job? = null
 
+    // Whether the months loaded next, as the page opens and in another range, mark the current one
+    // again; loaded again as they are, the one picked stays.
+    private var marksThisMonth = false
+
     @Composable
     override fun uiState(): TrendsState {
-        LaunchedEffect(Unit) {
+        PageLoadEffect { opening ->
             // Read again each time Trends opens: back from the simulator, they may have changed.
             viewModelScope.launch { simulations = simulationSummaries.summaries().toImmutableList() }
+            if (opening) marksThisMonth = true
             load()
             // The net worth after inflation reads Italy's consumer prices: newer ones, once
             // downloaded, load the trends again.
@@ -82,6 +87,7 @@ class TrendsViewModel @Inject constructor(
             is TrendsEvent.SelectMonth -> selectedIndex = event.index
             is TrendsEvent.SelectRange -> if (event.range != range) {
                 range = event.range
+                marksThisMonth = true
                 load()
             }
         }
@@ -93,8 +99,9 @@ class TrendsViewModel @Inject constructor(
         loadJob = viewModelScope.launch {
             val base = currencyRepository.getBaseCurrency()
             val loaded = trendsUseCase.trends(range, appPreferences.startDayOfMonth(), base)
-            // The current month is marked again, among the range's months.
-            selectedIndex = null
+            val picked = selectedIndex?.takeUnless { marksThisMonth }?.let { detail?.months?.getOrNull(it)?.period }
+            selectedIndex = loaded.months.indexOfFirst { it.period == picked }.takeIf { it >= 0 }
+            marksThisMonth = false
             detail = loaded
             baseCurrency = base.code
         }

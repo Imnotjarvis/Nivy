@@ -61,9 +61,9 @@ class PieChartUseCase @Inject constructor(
 
     /**
      * The total of [type] in [range], in the accounts listed, or in all those in the balance when none is,
-     * and what it splits into. Of the [existingTransactions] where there are any, as Search and Reports
-     * give theirs, whatever account they're of when none is listed. With [monthBefore], how the total
-     * compares with that month's.
+     * and what it splits into. Of the [existingTransactions] alone where it's given some, or none that are
+     * left, as Search and Reports give theirs, whatever account they're of when none is listed. With
+     * [monthBefore], how the total compares with that month's.
      */
     suspend fun pieChart(
         baseCurrency: String,
@@ -71,13 +71,13 @@ class PieChartUseCase @Inject constructor(
         type: TransactionType,
         accountIdFilterList: List<UUID>,
         treatTransferAsIncExp: Boolean = false,
-        existingTransactions: List<Transaction> = emptyList(),
+        existingTransactions: List<Transaction>? = null,
         monthBefore: MonthBefore? = null,
     ): PieChartData = withContext(dispatchers.io) {
-        val accountsUsed = usableAccounts(accountIdFilterList, given = existingTransactions.isNotEmpty())
+        val accountsUsed = usableAccounts(accountIdFilterList, given = existingTransactions != null)
         // The month before is read alongside the shown one, so that it adds next to nothing to the wait.
         val earlier = monthBefore?.let { async { transactionsIn(it.whole, accountsUsed) } }
-        val transactions = existingTransactions.ifEmpty { transactionsIn(range, accountsUsed) }
+        val transactions = existingTransactions ?: transactionsIn(range, accountsUsed)
 
         val incomeExpenseTransfer = transactionsIncomeExpenseUseCase.incomeExpense(
             transactions = transactions,
@@ -93,7 +93,7 @@ class PieChartUseCase @Inject constructor(
             categoryAmounts = categoryAmounts(
                 baseCurrency = baseCurrency,
                 type = type,
-                addAssociatedTransactions = existingTransactions.isNotEmpty(),
+                addAssociatedTransactions = existingTransactions != null,
                 transactions = transactions,
                 accountsUsed = accountsUsed,
             ),

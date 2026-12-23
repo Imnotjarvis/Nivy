@@ -6,7 +6,6 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.DataObserver
 import com.nivy.data.DataWriteEvent
-import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Income
 import com.nivy.data.model.PlannedPaymentInterval
@@ -24,9 +23,12 @@ import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
@@ -37,9 +39,10 @@ import java.util.UUID
 class AutomaticPaymentsUseCaseTest {
     private val ruleRepository = mockk<PlannedPaymentRuleRepository>(relaxed = true)
     private val transactionRepository = mockk<TransactionRepository>(relaxed = true)
-    private val dueTransactionsUseCase = mockk<DueTransactionsUseCase>()
+    private val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxUnitFun = true)
     private val appPreferences = mockk<AppPreferences>()
     private val dataObserver = mockk<DataObserver>(relaxed = true)
+    private val undoOffers = UndoOffers(dataObserver)
 
     // What the preferences hold: the payments taken back.
     private var declined = emptySet<String>()
@@ -53,103 +56,87 @@ class AutomaticPaymentsUseCaseTest {
         // 2 October 2026, 10:00, in UTC.
         timeProvider = FixedTimeProvider(LocalDateTime.of(2026, 10, 2, 10, 0)),
         timeConverter = TestTimeConverter(),
-        databaseTransaction = object : DatabaseTransaction(mockk(), mockk()) {
-            override suspend fun <R> run(block: suspend () -> R): R = block()
-        },
+        undoOffers = undoOffers,
     )
 
     init {
         coEvery { appPreferences.declinedAutomaticPayments() } answers { declined }
         coEvery { appPreferences.setDeclinedAutomaticPayments(any()) } answers { declined = firstArg() }
-        coEvery { dueTransactionsUseCase.pay(any(), any()) } answers {
-            firstArg<Transaction>().copy(settled = true, time = secondArg<Instant>())
-        }
+        coEvery { dueTransactionsUseCase.settle(any()) } answers { settled(firstArg()) }
         coEvery { ruleRepository.findAllAutomatic() } returns listOf(Salary)
-        coEvery { ruleRepository.findById(Salary.id) } returns Salary
     }
 
     @Test
-    fun `adds an automatic plan's payments whose day has come, each on its due date`() = runTest {
-        // given: one paid, two due by today, one next month
+    fun `adds an automatic plan's payments whose day has come, today's too, oldest first`() = runTest {
+        // given: one paid, three due by today, the last at 18:00, one next month
         val paid = income(Salary, due = "2026-08-27T09:00:00Z", settled = true)
         val september = income(Salary, due = "2026-09-27T09:00:00Z")
         val yesterday = income(Salary, due = "2026-10-01T09:00:00Z")
+        val tonight = income(Salary, due = "2026-10-02T18:00:00Z")
         val next = income(Salary, due = "2026-10-27T09:00:00Z")
         coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns
-            listOf(paid, next, yesterday, september)
-
-        // when
-        val added = useCase.addDue()
-
-        // then
-        added.map { it.due } shouldBe listOf(september, yesterday)
-        coVerify { dueTransactionsUseCase.pay(september, at = september.time) }
-        coVerify { dueTransactionsUseCase.pay(yesterday, at = yesterday.time) }
-        coVerify(exactly = 0) { dueTransactionsUseCase.pay(next, any()) }
-        coVerify(exactly = 0) { dueTransactionsUseCase.pay(paid, any()) }
-        coVerify { dataObserver.post(DataWriteEvent.TransactionsChanged) }
-    }
-
-    @Test
-    fun `one due later today is added now, on its day`() = runTest {
-        // given: due at 18:00, the app opened at 10:00
-        val tonight = income(Salary, due = "2026-10-02T18:00:00Z")
-        coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns listOf(tonight)
+            listOf(paid, next, tonight, yesterday, september)
 
         // when
         useCase.addDue()
 
         // then
-        coVerify { dueTransactionsUseCase.pay(tonight, at = Instant.parse("2026-10-02T10:00:00Z")) }
+        coVerifyOrder {
+            dueTransactionsUseCase.settle(september)
+            dueTransactionsUseCase.settle(yesterday)
+            dueTransactionsUseCase.settle(tonight)
+        }
+        coVerify(exactly = 3) { dueTransactionsUseCase.settle(any()) }
+        coVerify { dataObserver.post(DataWriteEvent.TransactionsChanged) }
+        undoOffers.current.value?.done shouldBe
+            Undoable.AddedAutomatically(listOf(september, yesterday, tonight).map { settled(it).paid })
     }
 
     @Test
-    fun `with nothing due, nothing is added or announced`() = runTest {
+    fun `with nothing due, nothing is added or told`() = runTest {
         // given
         coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns
             listOf(income(Salary, due = "2026-10-27T09:00:00Z"))
 
         // when
-        val added = useCase.addDue()
+        useCase.addDue()
 
         // then
-        added shouldBe emptyList()
+        coVerify(exactly = 0) { dueTransactionsUseCase.settle(any()) }
         coVerify(exactly = 0) { dataObserver.post(any()) }
+        undoOffers.current.value shouldBe null
     }
 
     @Test
-    fun `taken back, a payment is due again and isn't added again`() = runTest {
+    fun `what was added can be taken back together`() = runTest {
+        // given
+        val september = income(Salary, due = "2026-09-27T09:00:00Z")
+        val yesterday = income(Salary, due = "2026-10-01T09:00:00Z")
+        coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns listOf(september, yesterday)
+        useCase.addDue()
+
+        // when
+        undoOffers.accept(undoOffers.current.value!!)
+
+        // then
+        coVerify {
+            dueTransactionsUseCase.takeBack(listOf(settled(september).handled, settled(yesterday).handled))
+        }
+    }
+
+    @Test
+    fun `a payment taken back isn't added again`() = runTest {
         // given
         val yesterday = income(Salary, due = "2026-10-01T09:00:00Z")
+        declined = setOf(yesterday.id.value.toString())
         coEvery { transactionRepository.findAllByRecurringRuleId(Salary.id.value) } returns listOf(yesterday)
-        val added = useCase.addDue()
 
         // when
-        useCase.undo(added)
-        val again = useCase.addDue()
+        useCase.addDue()
 
         // then
-        coVerify { transactionRepository.save(yesterday) }
-        again shouldBe emptyList()
-        coVerify(exactly = 1) { dueTransactionsUseCase.pay(yesterday, any()) }
-    }
-
-    @Test
-    fun `taking back the payment a plan ended with brings the plan back`() = runTest {
-        // given: a one-time plan, removed once paid
-        val once = Salary.copy(id = PlannedPaymentRuleId(UUID.randomUUID()), interval = null)
-        val due = income(once, due = "2026-10-01T09:00:00Z")
-        coEvery { ruleRepository.findAllAutomatic() } returns listOf(once)
-        coEvery { ruleRepository.findById(once.id) } returns null
-        coEvery { transactionRepository.findAllByRecurringRuleId(once.id.value) } returns listOf(due)
-        val added = useCase.addDue()
-
-        // when
-        useCase.undo(added)
-
-        // then
-        coVerify { ruleRepository.save(once) }
-        coVerify { transactionRepository.save(due) }
+        coVerify(exactly = 0) { dueTransactionsUseCase.settle(any()) }
+        declined shouldBe setOf(yesterday.id.value.toString())
     }
 
     @Test
@@ -164,6 +151,12 @@ class AutomaticPaymentsUseCaseTest {
         // then
         declined shouldBe emptySet()
     }
+
+    // As the due transactions' use case settles it, whose own tests say when.
+    private fun settled(due: Transaction) = DueTransactionsUseCase.Settled(
+        paid = due.copy(settled = true),
+        handled = DueTransactionsUseCase.Handled(due, rule = Salary),
+    )
 
     private fun income(rule: PlannedPaymentRule, due: String, settled: Boolean = false) = Income(
         id = TransactionId(UUID.randomUUID()),

@@ -29,6 +29,7 @@ import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.component.BudgetBar
 import com.nivy.wallet.ui.component.BudgetLine
 import com.nivy.wallet.ui.component.LeftOutNote
+import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.SharePart
 import com.nivy.wallet.ui.component.SharesPanel
 import com.nivy.wallet.ui.component.accountColor
@@ -98,8 +99,8 @@ internal fun BudgetSpent(content: BudgetPageContent, modifier: Modifier = Modifi
 @Composable
 internal fun Shares(
     state: BudgetPageState,
-    picked: Int?,
-    onPick: (Int?) -> Unit,
+    picked: PickedPart?,
+    onPick: (PickedPart?) -> Unit,
     open: (TransactionsScreen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -115,7 +116,12 @@ internal fun Shares(
                     pluralStringResource(R.plurals.report_scope_categories, it, it)
                 },
                 parts = content.categories.map { (category, amount) ->
-                    SharePart(category?.name?.value ?: unspecified, categoryColor(category), amount)
+                    SharePart(
+                        id = category?.id?.value,
+                        name = category?.name?.value ?: unspecified,
+                        color = categoryColor(category),
+                        amount = amount,
+                    )
                 }.toImmutableList(),
                 total = content.spent,
                 currency = content.baseData.baseCurrency,
@@ -142,7 +148,7 @@ internal fun Shares(
             title = stringResource(R.string.piechart_paid_from),
             legend = content.accounts.size.let { pluralStringResource(R.plurals.report_scope_accounts, it, it) },
             parts = content.accounts.map { (account, amount) ->
-                SharePart(account.name.value, accountColor(account), amount)
+                SharePart(account.id.value, account.name.value, accountColor(account), amount)
             }.toImmutableList(),
             total = content.spent,
             currency = content.baseData.baseCurrency,

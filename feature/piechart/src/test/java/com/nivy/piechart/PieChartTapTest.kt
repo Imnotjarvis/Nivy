@@ -125,7 +125,23 @@ class PieChartTapTest : FingerTest() {
     }
 
     @Test
-    fun `an account picked is let go of as the accounts change, the categories the same`() {
+    fun `a slice picked stays as what the month has changes, as with Undo`() {
+        // given: the groceries paid back, so that Bills is the third of three
+        val withoutGroceries = PieChartSample.State.categoryAmounts.drop(1).toImmutableList()
+
+        // when: on Bills
+        var selected = false
+        val picked = pickThenShow(PieChartSample.State.copy(categoryAmounts = withoutGroceries)) {
+            selected = isSelected("Bills")
+        }
+
+        // then
+        picked shouldBe listOf(true, true)
+        selected shouldBe true
+    }
+
+    @Test
+    fun `an account picked is let go of once it paid nothing`() {
         // given
         val byAccount = PieChartSample.State.copy(breakdown = Breakdown.Accounts)
 
@@ -138,10 +154,11 @@ class PieChartTapTest : FingerTest() {
     }
 
     // Whether a slice is picked, after a tap on the last one of [from], left of the top, and then as
-    // [next] takes its place.
+    // [next] takes its place, and what else the test looks at [after] that.
     private fun pickThenShow(
         next: PieChartStatisticState,
         from: PieChartStatisticState = PieChartSample.State,
+        after: () -> Unit = {},
     ): List<Boolean> {
         var shown by mutableStateOf(from)
         val picked = mutableListOf<Boolean>()
@@ -152,6 +169,7 @@ class PieChartTapTest : FingerTest() {
             shown = next
             rest()
             picked += showsAll()
+            after()
         }
         return picked
     }

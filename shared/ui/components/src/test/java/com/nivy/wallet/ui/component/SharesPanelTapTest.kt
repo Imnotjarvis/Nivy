@@ -11,6 +11,7 @@ import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Test
+import java.util.UUID
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -19,20 +20,22 @@ import kotlin.math.sin
  * on its rows.
  */
 class SharesPanelTapTest : FingerTest() {
-    private var picked by mutableStateOf<Int?>(null)
-    private val picks = mutableListOf<Int?>()
-    private val opened = mutableListOf<Int>()
+    private var picked by mutableStateOf<PickedPart?>(null)
+
+    // The parts' names.
+    private val picks = mutableListOf<String?>()
+    private val opened = mutableListOf<String>()
 
     @Test
     fun `a tap on a slice picks its part`() {
-        // given: from the top, Rent down to 6 o'clock, Food on to 9 o'clock, then Bus and Gym, an eighth each
+        // given: from the top, Rent down to 6 o'clock, Food on to 9 o'clock, then Bus and Unspecified, an eighth each
         val points = listOf(1 to 80, 90 to 55, 179 to 80, 181 to 80, 269 to 107, 292 to 80, 359 to 80)
 
         // when: on each, with nothing picked
         onPanel { points.forEach { touch(listOf(onDonut(it))).also { picked = null } } }
 
         // then
-        picks shouldBe listOf(Rent, Rent, Rent, Food, Food, Bus, Gym)
+        picks shouldBe listOf("Rent", "Rent", "Rent", "Food", "Food", "Bus", "Unspecified")
     }
 
     @Test
@@ -41,7 +44,7 @@ class SharesPanelTapTest : FingerTest() {
         val points = listOf(225 to 80, 0 to 0, 90 to 45, 45 to 120)
 
         // when: on each, with Food picked
-        onPanel { points.forEach { touch(listOf(onDonut(it.also { picked = Food }))) } }
+        onPanel { points.forEach { touch(listOf(onDonut(it.also { picked = pickOf("Food") }))) } }
 
         // then
         picks shouldBe listOf(null, null, null, null)
@@ -50,10 +53,10 @@ class SharesPanelTapTest : FingerTest() {
     @Test
     fun `the part picked comes first, and each row still opens its own part`() {
         // given
-        picked = Bus
+        picked = pickOf("Bus")
 
         // when
-        val names = listOf("Rent", "Food", "Bus", "Gym")
+        val names = Parts.map { it.name }
         lateinit var fromTop: List<String>
         lateinit var selected: List<String>
         onPanel {
@@ -63,15 +66,15 @@ class SharesPanelTapTest : FingerTest() {
         }
 
         // then
-        fromTop shouldBe listOf("Bus", "Rent", "Food", "Gym")
+        fromTop shouldBe listOf("Bus", "Rent", "Food", "Unspecified")
         selected shouldBe listOf("Bus")
-        opened shouldBe listOf(Rent, Food, Bus, Gym)
+        opened shouldBe names
     }
 
     @Test
     fun `Show all lets go of the part picked`() {
         // given
-        picked = Bus
+        picked = pickOf("Bus")
 
         // when
         onPanel { touch(listOf(part("Show all").center)) }
@@ -87,24 +90,21 @@ class SharesPanelTapTest : FingerTest() {
             SharesPanel(
                 title = "Where it went",
                 legend = "4 categories",
-                parts = persistentListOf(
-                    SharePart("Rent", Color.Red, 4.0),
-                    SharePart("Food", Color.Blue, 2.0),
-                    SharePart("Bus", Color.Green, 1.0),
-                    SharePart("Gym", Color.Gray, 1.0),
-                ),
+                parts = Parts,
                 total = 8.0,
                 currency = "EUR",
                 most = R.string.shares_took_the_most,
                 picked = picked,
                 onPick = {
-                    picks += it
+                    picks += it?.let { (id) -> Parts.single { part -> part.id == id }.name }
                     picked = it
                 },
-                onOpen = { opened += it },
+                onOpen = { opened += Parts[it].name },
             )
         }
     }, finger)
+
+    private fun pickOf(name: String) = PickedPart(Parts.single { it.name == name }.id)
 
     // A point of the donut: degrees clockwise from its top, and dp from its center.
     private fun onDonut(point: Pair<Int, Int>): Offset {
@@ -115,10 +115,12 @@ class SharesPanelTapTest : FingerTest() {
     }
 
     private companion object {
-        const val Rent = 0
-        const val Food = 1
-        const val Bus = 2
-        const val Gym = 3
+        val Parts = persistentListOf(
+            SharePart(UUID.randomUUID(), "Rent", Color.Red, 4.0),
+            SharePart(UUID.randomUUID(), "Food", Color.Blue, 2.0),
+            SharePart(UUID.randomUUID(), "Bus", Color.Green, 1.0),
+            SharePart(id = null, "Unspecified", Color.Gray, 1.0),
+        )
         const val DonutHeight = 224
     }
 }

@@ -67,6 +67,20 @@ class PieChartUseCaseTest {
     }
 
     @Test
+    fun `given transactions none of which are left, the page shows none of the month's`() = runBlocking {
+        val output = useCase.pieChart(
+            baseCurrency = "EUR",
+            range = FromToTimeRange(from = Instant.EPOCH, to = Instant.EPOCH),
+            type = TransactionType.EXPENSE,
+            accountIdFilterList = emptyList(),
+            existingTransactions = emptyList(),
+        )
+
+        output.categoryAmounts.shouldBeEmpty()
+        coVerify(exactly = 0) { trnsInRange.transactions(any(), any()) }
+    }
+
+    @Test
     fun `split by account, each account's expenses come largest first, without transfers or accounts with none`() =
         runBlocking<Unit> {
             val output = byAccount(TransactionType.EXPENSE)

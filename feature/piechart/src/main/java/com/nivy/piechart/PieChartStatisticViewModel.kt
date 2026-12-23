@@ -10,8 +10,10 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
+import com.nivy.data.model.Transaction
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
@@ -31,6 +33,7 @@ import javax.inject.Inject
 @HiltViewModel
 class PieChartStatisticViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
+    private val transactionRepository: TransactionRepository,
     private val periodState: PeriodState,
     private val pieChartUseCase: PieChartUseCase,
     private val appPreferences: AppPreferences,
@@ -87,7 +90,7 @@ class PieChartStatisticViewModel @Inject constructor(
                 is PieChartStatisticEvent.OnSetPeriod -> onSetPeriod(event.timePeriod)
                 is PieChartStatisticEvent.OnShowMonthModal -> configureMonthModal(event.timePeriod)
                 is PieChartStatisticEvent.OnBreakdownSelected -> onBreakdownSelected(event.breakdown)
-                is PieChartStatisticEvent.OnStart -> start(event.screen)
+                is PieChartStatisticEvent.OnStart -> start(event.screen, event.opening)
             }
         }
     }
@@ -101,19 +104,24 @@ class PieChartStatisticViewModel @Inject constructor(
         loadJob = viewModelScope.launch(dispatchers.default) { load() }
     }
 
-    private fun start(opened: PieChartStatisticScreen) {
+    private fun start(opened: PieChartStatisticScreen, opening: Boolean) {
+        // What a report or a search gives the page is as they've just read it, unless the page showed it
+        // before.
+        val readsAgain = !opening || content?.screen == opened
         screen = opened
         if (content?.screen != opened) content = null
         loadLatest {
             // The split last chosen, by category or by account.
             breakdown = if (appPreferences.pieChartByAccount()) Breakdown.Accounts else Breakdown.Categories
-            load(periodState.selected)
+            load(periodState.selected, readsAgain)
         }
     }
 
-    // The [period]'s content of the page that opened last, shown all at once.
-    private suspend fun load(period: TimePeriod) {
+    // The [period]'s content of the page that opened last, shown all at once. A page that was given its
+    // transactions [readsAgain] those, which may have changed since.
+    private suspend fun load(period: TimePeriod, readsAgain: Boolean = false) {
         val page = screen ?: return
+        val given = page.transactions.takeIf { it.isNotEmpty() }?.let { if (readsAgain) it.asTheyAreNow() else it }
         val baseCurrency = currencyRepository.getBaseCurrency().code
         val startDay = periodState.startDayOfMonth
         val transfersCount = page.treatTransfersAsIncomeExpense && page.accountList.isNotEmpty() &&
@@ -125,9 +133,9 @@ class PieChartStatisticViewModel @Inject constructor(
                 type = page.type,
                 accountIdFilterList = page.accountList,
                 treatTransferAsIncExp = transfersCount,
-                existingTransactions = page.transactions,
+                existingTransactions = given,
                 // What the page was given isn't of its month, so there's no month before to compare it with.
-                monthBefore = if (page.transactions.isEmpty()) {
+                monthBefore = if (given == null) {
                     monthBefore(period, startDay, timeConverter, timeProvider)
                 } else {
                     null
@@ -136,6 +144,10 @@ class PieChartStatisticViewModel @Inject constructor(
         }
         content = Content(page, period, baseCurrency, data)
     }
+
+    // Without those deleted since, and those no longer paid, as Undo leaves them.
+    private suspend fun List<Transaction>.asTheyAreNow(): List<Transaction> =
+        transactionRepository.findByIds(map { it.id }).filter { it.settled }.sortedByDescending { it.time }
 
     // What a [screen] shows over a [period]: a page of expenses, or of income.
     private class Content(

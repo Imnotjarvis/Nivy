@@ -10,10 +10,14 @@ import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
+import com.nivy.data.model.Expense
+import com.nivy.data.model.Transaction
+import com.nivy.data.model.TransactionId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.repository.TransactionRepository
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.piechart.usecase.PieChartData
 import com.nivy.piechart.usecase.PieChartUseCase
@@ -28,6 +32,7 @@ import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
+import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
 import io.mockk.Runs
 import io.mockk.coVerify
@@ -59,6 +64,10 @@ class PieChartStatisticViewModelTest {
             NothingSpent
         }
     }
+    private var stored = emptyList<Transaction>()
+    private val transactionRepository = mockk<TransactionRepository> {
+        coEvery { findByIds(any()) } answers { stored.filter { it.id in firstArg<List<TransactionId>>() } }
+    }
     private val appPreferences = mockk<AppPreferences> {
         coEvery { transfersAsIncomeExpense() } returns false
         coEvery { pieChartByAccount() } returns false
@@ -67,6 +76,7 @@ class PieChartStatisticViewModelTest {
     private val periodState = PeriodState(FixedTime)
     private val viewModel = PieChartStatisticViewModel(
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
+        transactionRepository = transactionRepository,
         periodState = periodState,
         pieChartUseCase = pieChartUseCase,
         appPreferences = appPreferences,
@@ -379,6 +389,42 @@ class PieChartStatisticViewModelTest {
             if (state.contentPeriod != null) state.contentPeriod shouldBe state.period
         }
     }
+
+    @Test
+    fun `a report's chart no longer counts what Undo took back, then or once opened again`() {
+        // given: a report's lunch and dinner, the dinner planned
+        val lunch = previewTransaction(TransactionType.EXPENSE, previewAccount("Bank", Color.Blue), 25.0) as Expense
+        val dinner = lunch.copy(id = TransactionId(UUID.randomUUID()))
+        val report = PieChartStatisticEvent.OnStart(
+            PieChartStatisticScreen(type = TransactionType.EXPENSE, transactions = persistentListOf(dinner, lunch)),
+        )
+        viewModel.runTest(events = listOf(report)) { showCloseButtonOnly shouldBe true }
+        coVerify { charted(listOf(dinner, lunch)) }
+
+        // when: the dinner is due again
+        stored = listOf(lunch, dinner.copy(settled = false))
+        viewModel.runTest(events = listOf(report.copy(opening = false))) { showCloseButtonOnly shouldBe true }
+
+        // then
+        coVerify(exactly = 1) { charted(listOf(lunch)) }
+
+        // when: nothing is left of them, and the chart opens again
+        stored = emptyList()
+        viewModel.runTest(events = listOf(report)) { showCloseButtonOnly shouldBe true }
+
+        // then: none of the month's others show
+        coVerify(exactly = 1) { charted(emptyList()) }
+    }
+
+    private suspend fun MockKMatcherScope.charted(transactions: List<Transaction>) = pieChartUseCase.pieChart(
+        baseCurrency = any(),
+        range = any(),
+        type = any(),
+        accountIdFilterList = any(),
+        treatTransferAsIncExp = any(),
+        existingTransactions = transactions,
+        monthBefore = null,
+    )
 
     private val start = PieChartStatisticEvent.OnStart(PieChartStatisticScreen(type = TransactionType.EXPENSE))
     private val card = account(AccountId(UUID.randomUUID())).copy(name = NotBlankTrimmedString.unsafe("Card"))
