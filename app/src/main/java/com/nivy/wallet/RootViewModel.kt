@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
-import androidx.biometric.BiometricPrompt
+import androidx.biometric.AuthenticationResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -30,7 +30,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -78,6 +77,10 @@ class RootViewModel @Inject constructor(
 
     private val _appLocked = MutableStateFlow<Boolean?>(null)
     val appLocked = _appLocked.readOnly()
+
+    // The phone's own prompt to unlock the app is on screen. It lives here rather than in the
+    // activity, which Android may recreate (a theme change) while the prompt is open.
+    private var unlockPromptOpen = false
 
     // The export or import waiting for the system file picker. It lives here rather than in the
     // activity, which Android may recreate (a rotation on a tablet) while the picker is open.
@@ -207,25 +210,6 @@ class RootViewModel @Inject constructor(
         return false
     }
 
-    fun handleBiometricAuthResult(
-        onAuthSuccess: () -> Unit = {}
-    ): BiometricPrompt.AuthenticationCallback {
-        return object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                Timber.d("Authentication succeeded")
-                unlockApp()
-                onAuthSuccess()
-            }
-
-            override fun onAuthenticationFailed() {
-                Timber.d("Authentication failed")
-            }
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-            }
-        }
-    }
-
     private suspend fun isOnboardingCompleted(): Boolean {
         return appPreferences.isOnboardingCompleted()
     }
@@ -246,6 +230,18 @@ class RootViewModel @Inject constructor(
 
     fun unlockApp() {
         _appLocked.value = false
+    }
+
+    fun isUnlockPromptOpen(): Boolean = unlockPromptOpen
+
+    fun onUnlockPromptOpened() {
+        unlockPromptOpen = true
+    }
+
+    /** The prompt closed: with a success, or an error such as the user cancelling it. */
+    fun onUnlockResult(result: AuthenticationResult) {
+        unlockPromptOpen = false
+        if (result is AuthenticationResult.Success) unlockApp()
     }
 
     /**

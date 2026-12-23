@@ -6,7 +6,7 @@
          bars in the same color, so the card is one plain color. A transparent bar would keep the
          starting theme's color. The screens still draw under the bars: the app sets them
          transparent as it starts (edge to edge). -->
-    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorPrimary">@color/nivy</item>
         <item name="android:colorPrimaryDark">@color/nivy</item>
         <item name="android:colorAccent">@color/nivy</item>
