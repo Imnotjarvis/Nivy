@@ -40,7 +40,7 @@ import java.util.UUID
 class HiddenAmountPartsTest : HiddenAmountsTest() {
     @Test
     fun `the totals tiles hide their figures`() {
-        amountsLeftOn { page { Tiles() } } shouldBe emptySet()
+        amountsLeftOn { Page { Tiles() } } shouldBe emptySet()
 
         said shouldContainAll listOf("**** EUR", "**** EUR not\u00A0invested", "+**** EUR", "+11.7% return")
     }
@@ -48,7 +48,7 @@ class HiddenAmountPartsTest : HiddenAmountsTest() {
     @Test
     fun `the budgets, the accounts' figures and what's left out hide theirs`() {
         amountsLeftOn {
-            page {
+            Page {
                 BudgetRow(name = "Food", spent = 312.4, limit = 400.0, currency = "EUR")
                 BudgetRow(name = "Fun", spent = 120.0, limit = 100.0, currency = "EUR")
                 LeftOutNote(persistentListOf(LeftOutLine(R.string.left_out_amount, 10_000.0)), currency = "EUR")
@@ -113,7 +113,7 @@ class HiddenAmountPartsTest : HiddenAmountsTest() {
         val coffee = previewQuickAdd("Coffee", TransactionType.EXPENSE, Bank, amount = 4.5, category = null)
 
         amountsLeftOn {
-            page {
+            Page {
                 QuickAddMenuRow(coffee, Data, onClick = {}, onLongClick = {})
                 QuickAddRow(coffee, Data, PanelPiece(first = true, last = true), onClick = {})
             }
@@ -155,7 +155,7 @@ class HiddenAmountPartsTest : HiddenAmountsTest() {
     }
 
     @Composable
-    private fun page(content: @Composable () -> Unit) = NivyPreview { Column { content() } }
+    private fun Page(content: @Composable () -> Unit) = NivyPreview { Column { content() } }
 
     private companion object {
         val Now: Instant = Instant.parse("2026-11-05T12:00:00Z")
