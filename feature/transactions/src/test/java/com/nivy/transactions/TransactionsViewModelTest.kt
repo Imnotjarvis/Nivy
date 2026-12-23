@@ -459,21 +459,22 @@ class TransactionsViewModelTest {
 
         // then
         viewModel.runTest { account shouldBe null }
-        verify { nav.back() }
+        coVerify { nav.backFrom(bankPage) }
     }
 
     @Test
     fun `a page whose category is gone goes back instead of loading`() {
         // given
         val gone = CategoryId(UUID.randomUUID())
+        val gonePage = TransactionsScreen(categoryId = gone.value)
         coEvery { categoryRepository.findById(gone) } returns null
 
         // when
-        viewModel.start(TransactionsScreen(categoryId = gone.value))
+        viewModel.start(gonePage)
 
         // then
         viewModel.runTest { category shouldBe null }
-        verify { nav.back() }
+        coVerify { nav.backFrom(gonePage) }
     }
 
     @Test
@@ -787,7 +788,6 @@ class TransactionsViewModelTest {
             accounts = emptyList(),
             orderNum = 0.0,
         ),
-        month = "November 10 - 20",
         range = BudgetRange,
     )
 

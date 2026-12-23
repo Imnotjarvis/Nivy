@@ -39,7 +39,6 @@ import com.nivy.domain.usecase.split.MonthSplitUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.PeriodState
-import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.wallet.domain.pure.split.MonthSplit
@@ -71,24 +70,18 @@ class BudgetViewModel @Inject constructor(
     private val monthSplitUseCase: MonthSplitUseCase,
     private val budgetRangeUseCase: BudgetRangeUseCase,
     private val carriedOverUseCase: CarriedOverUseCase,
+    private val budgetsPeriod: BudgetsPeriod,
 ) : ComposeViewModel<BudgetScreenState, BudgetScreenEvent>() {
 
     private val baseCurrency = mutableStateOf("")
-    private val timeRange = mutableStateOf<FromToTimeRange?>(null)
-    private val period = mutableStateOf<TimePeriod?>(null)
-    private val contentPeriod = mutableStateOf<TimePeriod?>(null)
-    private val budgets = mutableStateOf<ImmutableList<DisplayBudget>>(persistentListOf())
+    private val content = mutableStateOf<Content?>(null)
     private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
-    private val split = mutableStateOf<MonthSplit?>(null)
-    private val range = mutableStateOf<BudgetRange?>(null)
     private val setAsideShare = mutableStateOf<Double?>(null)
     private val fixedSalary = mutableDoubleStateOf(0.0)
     private val salaryFromIncome = mutableStateOf(false)
     private val carrySince = mutableStateOf<YearMonth?>(null)
-    private val carried = mutableStateOf<Carried?>(null)
     private val firstMonth = mutableStateOf<YearMonth?>(null)
-    private val earlierSalary = mutableStateOf<EarlierSalary?>(null)
     private val reorderModalVisible = mutableStateOf(false)
     private val budgetModalData = mutableStateOf<BudgetModalData?>(null)
 
@@ -97,23 +90,26 @@ class BudgetViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): BudgetScreenState {
+        val period = budgetsPeriod.selected
+        // Another period picked, here or on a budget's page, what was loaded isn't its content: until
+        // that is, the state holds none, so that no period's name is ever over another's.
+        val content = content.value?.takeIf { it.period == period }
         return BudgetScreenState(
             baseCurrency = baseCurrency.value,
             categories = categories.value,
             accounts = accounts.value,
-            budgets = budgets.value,
-            split = split.value,
-            range = range.value,
+            budgets = content?.budgets ?: persistentListOf(),
+            split = content?.split,
+            range = content?.range,
             setAsideShare = setAsideShare.value,
             fixedSalary = fixedSalary.doubleValue,
             salaryFromIncome = salaryFromIncome.value,
             carrySince = carrySince.value,
-            carried = carried.value,
+            carried = content?.carried,
             firstMonth = firstMonth.value,
-            earlierSalary = earlierSalary.value,
-            timeRange = timeRange.value,
-            period = period.value,
-            contentPeriod = contentPeriod.value,
+            earlierSalary = content?.earlierSalary,
+            period = period,
+            contentPeriod = content?.period,
             reorderModalVisible = reorderModalVisible.value,
             budgetModalData = budgetModalData.value
         )
@@ -156,9 +152,9 @@ class BudgetViewModel @Inject constructor(
                 budgetModalData.value = event.budgetModalData
             }
 
-            is BudgetScreenEvent.OnPreviousMonth -> selectMonth(increment = -1)
+            is BudgetScreenEvent.OnPreviousMonth -> stepMonths(-1)
 
-            is BudgetScreenEvent.OnNextMonth -> selectMonth(increment = 1)
+            is BudgetScreenEvent.OnNextMonth -> stepMonths(1)
 
             is BudgetScreenEvent.OnThisMonth -> selectThisMonth()
 
@@ -175,8 +171,8 @@ class BudgetViewModel @Inject constructor(
             accounts.value = accountRepository.findAll().toImmutableList()
             val baseCurrency = currencyRepository.getBaseCurrency()
             val startDateOfMonth = appPreferences.startDayOfMonth().also(periodState::setStartDayOfMonth)
-            // The month the user navigated to; the current one until they do.
-            val selectedPeriod = period.value ?: TimePeriod.currentMonth(
+            // The period picked here or on a budget's page; the current month until one is.
+            val selectedPeriod = budgetsPeriod.selected ?: TimePeriod.currentMonth(
                 startDayOfMonth = startDateOfMonth,
                 timeProvider = timeProvider,
             )
@@ -192,23 +188,17 @@ class BudgetViewModel @Inject constructor(
             val share = appPreferences.setAsideShare()
             val salary = appPreferences.salary()
             val fromIncome = appPreferences.salaryFromIncome()
-            // Written together, nothing awaited in between: the tab shows what's loaded so far, and
-            // budgets shown before their buckets would drop under them a moment later.
-            this@BudgetViewModel.budgets.value = content.budgets
-            split.value = content.split
-            range.value = content.range
+            // Written together, nothing awaited in between, and the content last: the tab shows it once
+            // all of what it's drawn with is there.
             setAsideShare.value = share
             fixedSalary.doubleValue = salary
             salaryFromIncome.value = fromIncome
             carrySince.value = since
-            carried.value = content.carried
             firstMonth.value = first
-            earlierSalary.value = content.earlierSalary
             this@BudgetViewModel.baseCurrency.value = baseCurrency.code
-            this@BudgetViewModel.timeRange.value = content.timeRange
-            period.value = selectedPeriod
-            // Written last: the tab shows the period's content once all of it is there.
-            contentPeriod.value = selectedPeriod
+            // The first load names the month Budgets opens on; one picked while a load ran stays.
+            if (budgetsPeriod.selected == null) budgetsPeriod.select(selectedPeriod)
+            this@BudgetViewModel.content.value = content
         }
     }
 
@@ -221,8 +211,7 @@ class BudgetViewModel @Inject constructor(
         baseCurrency: AssetCode,
         since: YearMonth?,
     ): Content {
-        val timeRange = month.toRange(startDateOfMonth = startDayOfMonth, timeConverter, timeProvider)
-        val range = timeRange.toCloseTimeRange()
+        val range = month.toRange(startDayOfMonth, timeConverter, timeProvider).toCloseTimeRange()
         val transactions = transactionRepository.findAllBetween(range.from, range.to)
         val rates = BaseCurrencyRates(exchangeUseCase, baseCurrency)
         val shown = budgets.map {
@@ -236,10 +225,9 @@ class BudgetViewModel @Inject constructor(
             baseCurrency = baseCurrency.code,
         )
         return Content(
+            period = month,
             budgets = shown,
             split = monthSplit,
-            range = null,
-            timeRange = timeRange,
             carried = carriedInto(month, startDayOfMonth, baseCurrency, since),
             earlierSalary = earlierSalaryFor(month, monthSplit, startDayOfMonth, baseCurrency),
         )
@@ -301,27 +289,24 @@ class BudgetViewModel @Inject constructor(
             baseCurrency = baseCurrency.code,
         )
         return Content(
+            period = period,
             budgets = budgetRange.budgets.map { DisplayBudget(it.budget, it.spent.sum()) }.toImmutableList(),
-            split = null,
             range = budgetRange,
-            timeRange = budgetRangeUseCase.bounded(period, startDayOfMonth),
         )
     }
 
-    // What a period loads: shown all at once.
+    // What a [period] loads: shown all at once.
     private class Content(
+        val period: TimePeriod,
         val budgets: ImmutableList<DisplayBudget>,
-        val split: MonthSplit?,
-        val range: BudgetRange?,
-        val timeRange: FromToTimeRange,
+        val split: MonthSplit? = null,
+        val range: BudgetRange? = null,
         val carried: Carried? = null,
         val earlierSalary: EarlierSalary? = null,
     )
 
-    private fun selectMonth(increment: Long) {
-        val month = period.value?.month ?: return
-        val year = period.value?.year ?: timeProvider.localDateNow().year
-        show(month.incrementMonthPeriod(increment, year))
+    private fun stepMonths(increment: Long) {
+        if (budgetsPeriod.step(increment)) start()
     }
 
     // The current month again, as Budgets shows until the user goes to another.
@@ -329,14 +314,9 @@ class BudgetViewModel @Inject constructor(
         show(TimePeriod.currentMonth(startDayOfMonth = periodState.startDayOfMonth, timeProvider = timeProvider))
     }
 
-    // The period picked: its label and dates at once, its content once it's loaded.
+    // The period picked: its name at once, its content once it's loaded.
     private fun show(picked: TimePeriod) {
-        // Another month's content is on its way: until all of it is, what the state holds isn't whole.
-        // Written before the month, as its dates are: a state with the new month is never said whole
-        // or under the old month's dates.
-        if (picked != contentPeriod.value) contentPeriod.value = null
-        timeRange.value = picked.toRange(startDateOfMonth = periodState.startDayOfMonth, timeConverter, timeProvider)
-        period.value = picked
+        budgetsPeriod.select(picked)
         start()
     }
 
@@ -374,11 +354,13 @@ class BudgetViewModel @Inject constructor(
 
     private fun deleteBudget(budget: Budget) = change { budgetRepository.deleteById(budget.id) }
 
+    // Only their order, on the budgets as they are now: one changed or deleted on its page since the
+    // dialog's were read isn't put back as it was.
     private fun reorder(newOrder: List<DisplayBudget>) = change {
+        val now = budgetRepository.findAll().associateBy { it.id }
         budgetRepository.saveMany(
-            newOrder.mapIndexed { index, item ->
-                item.budget.copy(orderNum = index.toDouble())
-            }
+            newOrder.mapNotNull { now[it.budget.id] }
+                .mapIndexed { index, budget -> budget.copy(orderNum = index.toDouble()) }
         )
     }
 

@@ -20,15 +20,21 @@ import com.nivy.design.system.colors.RedLight
 import com.nivy.domain.usecase.category.CategoryIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsIncomeExpenseUseCase
 import com.nivy.domain.usecase.transaction.TransactionsInRangeUseCase
+import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.toCloseTimeRange
 import com.nivy.piechart.AccountAmount
 import com.nivy.piechart.CategoryAmount
+import com.nivy.piechart.ChangeFromBefore
+import com.nivy.piechart.MonthBefore
 import com.nivy.ui.R
+import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.pure.account.filterExcluded
 import com.nivy.wallet.domain.pure.data.IncomeExpenseTransferPair
+import com.nivy.wallet.utils.showsAsZero
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.UUID
@@ -53,27 +59,25 @@ class PieChartUseCase @Inject constructor(
             orderNum = 0.0,
         )
 
+    /**
+     * The total of [type] in [range], in the accounts listed, or in all those in the balance when none is,
+     * and what it splits into. Of the [existingTransactions] alone where it's given some, or none that are
+     * left, as Search and Reports give theirs, whatever account they're of when none is listed. With
+     * [monthBefore], how the total compares with that month's.
+     */
     suspend fun pieChart(
         baseCurrency: String,
-        range: com.nivy.wallet.data.model.FromToTimeRange,
+        range: FromToTimeRange,
         type: TransactionType,
         accountIdFilterList: List<UUID>,
         treatTransferAsIncExp: Boolean = false,
-        existingTransactions: List<Transaction> = emptyList(),
-        // Only [existingTransactions], even none, as on a budget's page: no others of the range.
-        onlyExisting: Boolean = false,
+        existingTransactions: List<Transaction>? = null,
+        monthBefore: MonthBefore? = null,
     ): PieChartData = withContext(dispatchers.io) {
-        val accountsUsed = usableAccounts(accountIdFilterList)
-        val transactions = if (onlyExisting) {
-            existingTransactions
-        } else {
-            existingTransactions.ifEmpty {
-                transactionsInRangeUseCase.transactions(
-                    range = range.toCloseTimeRange(),
-                    accountIdFilterSet = accountsUsed.map { it.id.value }.toHashSet()
-                )
-            }
-        }
+        val accountsUsed = usableAccounts(accountIdFilterList, given = existingTransactions != null)
+        // The month before is read alongside the shown one, so that it adds next to nothing to the wait.
+        val earlier = monthBefore?.let { async { transactionsIn(it.whole, accountsUsed) } }
+        val transactions = existingTransactions ?: transactionsIn(range, accountsUsed)
 
         val incomeExpenseTransfer = transactionsIncomeExpenseUseCase.incomeExpense(
             transactions = transactions,
@@ -89,8 +93,7 @@ class PieChartUseCase @Inject constructor(
             categoryAmounts = categoryAmounts(
                 baseCurrency = baseCurrency,
                 type = type,
-                existingTransactions = existingTransactions,
-                onlyExisting = onlyExisting,
+                addAssociatedTransactions = existingTransactions != null,
                 transactions = transactions,
                 accountsUsed = accountsUsed,
             ),
@@ -124,31 +127,67 @@ class PieChartUseCase @Inject constructor(
             ).toImmutableList(),
             accountsCovered = accountsUsed.size,
             leftOut = leftOut.toDouble(),
+            change = monthBefore?.let { before ->
+                changeFrom(before, now = transactions, then = earlier?.await().orEmpty(), baseCurrency) { counted ->
+                    totalAmount(
+                        type = type,
+                        treatTransferAsIncExp = treatTransferAsIncExp,
+                        incomeExpenseTransfer = transactionsIncomeExpenseUseCase.incomeExpense(
+                            transactions = counted,
+                            accounts = accountsUsed,
+                            baseCurrency = baseCurrency,
+                        ),
+                    ).toDouble()
+                }
+            },
         )
     }
 
-    // The accounts the chart covers: the filtered ones, or all accounts included in the balance.
-    private suspend fun usableAccounts(accountIdFilterList: List<UUID>): List<Account> {
+    private suspend fun transactionsIn(range: FromToTimeRange, accounts: List<Account>): List<Transaction> =
+        transactionsInRangeUseCase.transactions(
+            range = range.toCloseTimeRange(),
+            accountIdFilterSet = accounts.map { it.id.value }.toHashSet()
+        )
+
+    // How the shown month's transactions, [now], compare with those of the month [before], [then], as
+    // [total] adds up what counts of each. None when that month had nothing, or when the two come to the
+    // same to the cent.
+    private suspend fun changeFrom(
+        before: MonthBefore,
+        now: List<Transaction>,
+        then: List<Transaction>,
+        baseCurrency: String,
+        total: suspend (List<Transaction>) -> Double,
+    ): ChangeFromBefore? {
+        if (total(then) == 0.0) return null
+        val amount = total(now.filter { before.now.includes(it.time) }) -
+            total(then.filter { before.then.includes(it.time) })
+        return ChangeFromBefore(amount = amount, month = before.month, sameDay = before.sameDay)
+            .takeUnless { amount.showsAsZero(NivyCurrency.fromCode(baseCurrency)) }
+    }
+
+    // The accounts the page covers: the filtered ones, or all accounts included in the balance. Where it's
+    // [given] its transactions, all there are: the total counts them whatever account they're of, and so
+    // do its parts.
+    private suspend fun usableAccounts(accountIdFilterList: List<UUID>, given: Boolean): List<Account> {
         val allAccounts = accountRepository.findAll()
-        return if (accountIdFilterList.isEmpty()) {
-            filterExcluded(allAccounts)
-        } else {
-            allAccounts.filter { accountIdFilterList.contains(it.id.value) }
+        return when {
+            accountIdFilterList.isNotEmpty() -> allAccounts.filter { accountIdFilterList.contains(it.id.value) }
+            given -> allAccounts
+            else -> filterExcluded(allAccounts)
         }
     }
 
-    // Each category's total of the chart's type, largest first; categories with nothing are left out.
+    // Each category's total of the page's type, largest first; categories with nothing are left out.
     private suspend fun categoryAmounts(
         baseCurrency: String,
         type: TransactionType,
-        existingTransactions: List<Transaction>,
-        onlyExisting: Boolean,
+        addAssociatedTransactions: Boolean,
         transactions: List<Transaction>,
         accountsUsed: List<Account>,
     ): List<CategoryAmount> {
         // null stands for transactions without a category
         val allCategories = categoryRepository.findAll().plus(null)
-        val addAssociatedTransactions = existingTransactions.isNotEmpty() || onlyExisting
 
         return allCategories.map { category ->
             val categoryTransactions = if (addAssociatedTransactions) {
@@ -180,7 +219,7 @@ class PieChartUseCase @Inject constructor(
             .sortedByDescending { it.amount }
     }
 
-    // Each account's total of the chart's type, largest first; accounts with nothing are left out.
+    // Each account's total of the page's type, largest first; accounts with nothing are left out.
     // So are transfers: they move money between the user's own accounts, and pay nothing.
     private suspend fun accountAmounts(
         baseCurrency: String,
@@ -225,7 +264,7 @@ class PieChartUseCase @Inject constructor(
         }
     }
 
-    // Adds a slice for transfers between accounts, when the chart shows them and there are any.
+    // Adds a part for transfers between accounts, when the page counts them and there are any of its type.
     private fun addAccountTransfersCategory(
         type: TransactionType,
         accountIdFilterList: List<UUID>,
@@ -234,17 +273,13 @@ class PieChartUseCase @Inject constructor(
         categoryAmounts: List<CategoryAmount>,
         transactions: List<Transaction>,
     ): List<CategoryAmount> {
-        val noTransfers = incomeExpenseTransfer.transferIncome == BigDecimal.ZERO &&
-            incomeExpenseTransfer.transferExpense == BigDecimal.ZERO
-        if (!showAccountTransfersCategory || noTransfers) {
-            return categoryAmounts.sortedByDescending { it.amount }
-        }
-
         val amount = if (type == TransactionType.INCOME) {
             incomeExpenseTransfer.transferIncome.toDouble()
         } else {
             incomeExpenseTransfer.transferExpense.toDouble()
         }
+        if (!showAccountTransfersCategory || amount == 0.0) return categoryAmounts
+
         val accountIdFilterSet = accountIdFilterList.toHashSet()
         val transferTransactions = transactions.filterIsInstance<Transfer>().filter {
             if (type == TransactionType.EXPENSE) {
@@ -269,9 +304,10 @@ data class PieChartData(
     val totalAmount: Double,
     val categoryAmounts: ImmutableList<CategoryAmount>,
     val accountAmounts: ImmutableList<AccountAmount> = persistentListOf(),
-    // How many accounts the chart covers: it splits by account only where there's more than one.
+    // How many accounts the page covers: it splits by account only where there's more than one.
     val accountsCovered: Int = 0,
     // What the total leaves out: its type's transactions left out of the statistics, transfers too
     // when they count as income and expenses, in the base currency.
     val leftOut: Double = 0.0,
+    val change: ChangeFromBefore? = null,
 )

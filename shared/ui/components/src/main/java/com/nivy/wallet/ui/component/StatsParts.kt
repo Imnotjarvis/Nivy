@@ -5,15 +5,19 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import com.nivy.data.model.Account
 import com.nivy.data.model.Category
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.toComposeColor
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.Month
+import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.utils.format
@@ -77,6 +81,28 @@ fun monthLabel(month: YearMonth): String =
     if (month.year == LocalTimeProvider.current.localDateNow().year) monthName(month) else monthYear(month)
 
 /**
+ * [period]'s name on its own, away from the month bar that names it on its page: a month with its
+ * year, "March 2026", or by its first and last days where months start on another day than the 1st;
+ * any other period as the bar has it.
+ */
+@Composable
+@ReadOnlyComposable
+fun periodName(period: TimePeriod): String {
+    val month = period.month
+    val startDay = LocalPeriodState.current.startDayOfMonth
+    return if (month != null && startDay == 1) {
+        monthYear(YearMonth.of(period.year ?: LocalTimeProvider.current.localDateNow().year, month.monthValue))
+    } else {
+        period.toDisplayShort(
+            startDateOfMonth = startDay,
+            timeConverter = LocalTimeConverter.current,
+            timeProvider = LocalTimeProvider.current,
+            timeFormatter = LocalTimeFormatter.current,
+        )
+    }
+}
+
+/**
  * A chart's point by its [step]: a day's date; a month's short name, with its year when the chart
  * [spansYears]; a year.
  */
@@ -123,6 +149,9 @@ fun weekdayName(day: DayOfWeek, style: TextStyle): String =
 
 /** A category's own color, in minimal colors its grey as a mark ([asMark]), and grey for none. */
 fun categoryColor(category: Category?): Color = category?.color?.value?.toComposeColor()?.asMark() ?: Gray
+
+/** An account's own color, in minimal colors its grey as a mark ([asMark]). */
+fun accountColor(account: Account): Color = account.color.value.toComposeColor().asMark()
 
 /** An amount without its decimals when it's whole, as a size band's edge. */
 fun wholeOrCents(amount: Double): String =

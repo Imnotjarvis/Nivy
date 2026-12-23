@@ -1,7 +1,5 @@
 package com.nivy.home
 
-import androidx.activity.OnBackPressedDispatcher
-import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +20,6 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleRegistry
 import app.cash.paparazzi.DeviceConfig
 import com.android.resources.ScreenOrientation
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -39,6 +35,7 @@ import com.nivy.navigation.Screen
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.SettingsScreen
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.TestBack
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
@@ -75,13 +72,7 @@ class HomeMenuLayoutTest {
     private val asked = mutableListOf<Boolean>()
     private var whileDrawn: () -> Unit = {}
 
-    // Back, as the system's: a dispatcher of the test's own to press it on, as the one Paparazzi
-    // hands the screen is a new one each time it's asked for.
-    private val back = object : OnBackPressedDispatcherOwner {
-        private val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
-        override val lifecycle: Lifecycle get() = registry
-        override val onBackPressedDispatcher = OnBackPressedDispatcher()
-    }
+    private val back = TestBack()
 
     @get:Rule
     val paparazzi = measuringPaparazzi { image ->
@@ -180,7 +171,7 @@ class HomeMenuLayoutTest {
         val did = mutableMapOf<String, List<Boolean>>()
         whileDrawn = {
             did[Dim] = asking { dim().click() }
-            did[Back] = asking { back.onBackPressedDispatcher.onBackPressed() }
+            did[Back] = asking { back.letGo() }
         }
 
         // when

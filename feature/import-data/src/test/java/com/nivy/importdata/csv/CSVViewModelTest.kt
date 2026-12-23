@@ -286,18 +286,30 @@ class CSVViewModelTest {
     }
 
     @Test
-    fun `leaving a result with back leaves the page, which starts over the next time`() {
+    fun `a page left at its result starts over the next time`() {
         // given
         csv(pickedAndMapped + CSVEvent.Continue) { uiState shouldBe UIState.Result(imported) }
 
         // when
-        csv(CSVEvent.LeaveResult) {
+        csv(CSVEvent.Left) {
             // then
             uiState shouldBe UIState.Idle
             csv shouldBe null
             fields() shouldBe emptyList()
         }
-        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a page left before its import keeps its file`() {
+        // given
+        var before: CSVState? = null
+        csv(pickedAndMapped) { before = this }
+
+        // when
+        csv(CSVEvent.Left) {
+            // then
+            this shouldBe before
+        }
     }
 
     private companion object {

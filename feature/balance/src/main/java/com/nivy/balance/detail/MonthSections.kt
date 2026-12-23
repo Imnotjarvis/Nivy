@@ -9,7 +9,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -24,6 +27,7 @@ import com.nivy.design.system.colors.asMark
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.colors.toComposeColor
+import com.nivy.navigation.Screen
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.ui.time.LocalTimeFormatter
@@ -37,25 +41,42 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.component.SplitBar
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.ui.component.periodName
 import com.nivy.wallet.ui.component.tenthsOfWhole
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatDecimals
+import java.time.LocalDate
 import kotlin.math.floor
 
 /**
  * The [period] in detail, under the Balance page's balances: its days, then the habits its
- * purchases show, then the money as it is now. A section shows when it has something to tell.
+ * purchases show, then the money as it is now. A section shows when it has something to tell. An
+ * underlined amount opens, [onOpen], the transactions it counts; what was spent in the point [picked],
+ * or marked without, is said under Spent each day's chart, where a tap picks another, [onPick].
  */
 @Composable
-internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, period: TimePeriod) {
+internal fun ColumnScope.MonthSections(
+    detail: MonthDetail,
+    currency: String,
+    period: TimePeriod,
+    picked: LocalDate?,
+    onPick: (LocalDate) -> Unit,
+    onOpen: (Screen) -> Unit,
+) {
     val month = period.month
+    val named = periodName(period)
+    val timeConverter = LocalTimeConverter.current
+    val currentOnOpen by rememberUpdatedState(onOpen)
+    val links = remember(detail, named, timeConverter) {
+        MonthLinks(detail, named, timeConverter) { currentOnOpen(it) }
+    }
     if (detail.days.isNotEmpty()) {
         GroupTitle(
             when {
                 month == null -> period.toDisplayShort(
                     startDateOfMonth = LocalPeriodState.current.startDayOfMonth,
-                    timeConverter = LocalTimeConverter.current,
+                    timeConverter = timeConverter,
                     timeProvider = LocalTimeProvider.current,
                     timeFormatter = LocalTimeFormatter.current,
                 )
@@ -78,7 +99,7 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, pe
         }
         if (detail.actualPoints > 0) {
             Spacer(Modifier.height(16.dp))
-            SpentEachDayPanel(detail, currency)
+            SpentEachDayPanel(detail, currency, links, picked, onPick)
         }
         detail.pace?.let {
             Spacer(Modifier.height(16.dp))
@@ -89,7 +110,7 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, pe
     detail.habits?.let { habits ->
         GroupTitle(stringResource(R.string.month_your_habits))
         detail.unusual?.let {
-            UnusualPanel(it, currency)
+            UnusualPanel(it, currency, links)
             Spacer(Modifier.height(16.dp))
         }
         HabitTiles(habits, currency, detail.leftOut, month = month != null)
@@ -98,9 +119,14 @@ internal fun ColumnScope.MonthSections(detail: MonthDetail, currency: String, pe
         Spacer(Modifier.height(16.dp))
         PurchaseSizesPanel(habits, currency)
         Spacer(Modifier.height(16.dp))
-        FixedFlexiblePanel(habits, currency)
+        FixedFlexiblePanel(habits, currency, links)
         Spacer(Modifier.height(16.dp))
-        CategoriesPanel(habits, currency, detail.pace?.takeIf { pace -> (pace.previous.lastOrNull() ?: 0.0) > 0 })
+        CategoriesPanel(
+            habits = habits,
+            currency = currency,
+            previous = detail.pace?.takeIf { pace -> (pace.previous.lastOrNull() ?: 0.0) > 0 },
+            links = links,
+        )
         if (detail.budgets.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             // Another period's bars drawn at their lengths, not gliding from this one's.

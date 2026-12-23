@@ -82,6 +82,11 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are
   tracked or without spending are in `Spending.kt` (`shared:domain`). The Balance page's month
   and Trends both count by them; `MonthAndTrendsAgreeTest`, in `app`, puts one month through both.
+- **The transactions behind a figure:** a tap on an amount of Trends or Balance lists what it counts,
+  and they come to it: the amount says it as a `Figure` (its kind, its dates, its categories), which
+  counts by `Spending.kt`'s rules, and `FigureTransactionsUseCase` finds them. A new amount to tap is
+  a `Figure` too, never a filter of its own; `MonthDetailLinksTest` and `TrendsUseCaseTest` hold
+  each page's amounts against the transactions they open.
 - **A budget over a period:** it allows its amount for each of the period's months, counted from
   the day months start on, a month the period only partly covers for the share of its days in it
   (`monthsIn`, `shared:domain`): 600.00 EUR for a 100.00 EUR budget from June to November. Budgets'
@@ -358,6 +363,20 @@ One that looks smaller than those around it gives way to another drawing, as
   foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
   a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
   scrolling to show it, never as a second sheet over it.
+- **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
+  (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
+  (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened
+  from, in dark with the sheets' edge all round, and a sheet comes in 24 dp from each side and 24 dp
+  down. Swiped down, a page shows the one behind it too; with a dialog open, only the dialog comes
+  down. Let go, it closes from there; carried back, it settles into its place. A page over another of
+  its kind draws back with nothing behind it, and a menu, a tab or a page's own step
+  (`PageStepBackHandler`) only goes once Back is let go.
+- **A page behind isn't there yet:** its own `BackHandler`s are off, and what waits for a page to be
+  shown, as opening the keyboard does, waits for its lifecycle to start (`LocalLifecycleOwner`). The
+  status bar's icons are those of the page under it (`LocalPageHasStatusBar`). A page that finds it
+  has nothing to show goes with `Navigation.backFrom`, which waits too. Take Back only while there's
+  something to close or go back to (`BackHandler(enabled = …)`): with nothing that takes it, Android
+  shows its own way out of the app.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
@@ -383,6 +402,16 @@ One that looks smaller than those around it gives way to another drawing, as
   amount, below). Only an account's balance can be below zero, with a +/- button beside the ×;
   anywhere else, a sum that comes to less than zero shows it in red, and Enter doesn't take it.
   Where whole numbers alone are allowed, there's no separator.
+- **Amounts that open:** an amount underlined, as a link is, opens the transactions it counts: on
+  its own under a chart (`AmountLink`), or in a row, all of which takes the tap (`InfoRow` with
+  `onOpen`, 48 dp tall at least). On Trends they're the income and the expenses, and the categories
+  of Where it goes and Biggest changes; on Balance, Spent each day, Out of the ordinary, Fixed and
+  flexible, and the categories. One of these with nothing behind it has no line, in a row as tall as
+  the others; nor have tiles, budgets, what's coming up or left out, a share, a forecast, or a total
+  whose rows right under it open its parts. The page that opens (`FigureScreen`) is titled as the
+  row was, its dates in grey under the title; "Spent" or "Received" over what they come to, the
+  biggest of them, how many they are, those still planned, and the rest by day. Back, the page is
+  where it was left, with the month or the day still picked.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
@@ -554,14 +583,24 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Day totals:** a day's total is what came in less what went out: green with a + when more came
   in, otherwise in the text's color. A day where nothing came in or went out, only transfers or
   rows left out, shows none.
-- **A chart's parts:** a chart split into parts, like the pie chart's categories or accounts and
-  Budgets' Where it went, lists them as rows of one panel: a dot in the part's color (in minimal
-  colors its grey as a mark, `asMark`, the same as the chart draws it), the name, the amount and
-  its share. A part picked on the chart is chosen on its row (the accent, a tick in the dot's
-  place) and comes first; the other rows stay plain rather than outlined, as they're the chart's
-  key first. "Show all" under the chart lets go of the pick, and so does a tap in the chart's hole.
-  Rows that open something are 48 dp tall, so all of a row answers a tap. A long name goes on onto a
-  second line, the dot beside its first, never cut.
+- **A chart's parts:** what a total splits into is one panel (`SharesPanel`), as Expenses, Income
+  and a budget's page have it by category or by account: a donut with a slice for each part,
+  clockwise from the top, the largest first, over a row for each: a dot in its slice's color, its
+  name, its amount and its share. In minimal colors a part's grey goes by its place, not by its own
+  color, two of which can come out alike: from the largest, which stands most off the panel, on to
+  the smallest, at 3:1 (`partGreys`), its dot the same. Two slices that are greys, or of the same
+  color, have a gap in the panel's color between them. A part picked on the donut is chosen on its
+  row (the accent, a tick in the dot's place) and comes first; the other rows stay plain rather than
+  outlined, as they're the donut's key first. "Show all" under the donut lets go of the pick, and so
+  does a tap in the donut's hole. Rows that open something are 48 dp tall, so all of a row answers a
+  tap. A long name goes on onto more lines, the dot beside its first, never cut. The title says how
+  they split it ("Where it went", "Where it came from"; by account, "Paid from", "Paid into") and
+  the legend counts them ("4 categories"). The finding is the part that took the most and its share
+  ("Groceries took the most, 41.6%"), left out when it's the only one or another took as much. Under
+  it, in grey, Expenses and Income say how a month compares with the one before: a finished one with
+  all of it ("86.00 EUR more than in October"), the one running with the same days of it ("86.00 EUR
+  more than by Oct 9"). Budgets' Where it went is one bar split into its parts, over a row for
+  each with a dot in its color; in minimal colors each keeps its own grey as a mark (`asMark`).
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
@@ -594,9 +633,14 @@ One that looks smaller than those around it gives way to another drawing, as
   in the text's color, or how much it's over, in red, at the end; when the two don't fit side by
   side, the end one goes under the other, never cut. Within the limit the bar is the accent on a
   track that stands for the limit; over it, the bar stands for what was spent, all red, with a gap
-  where the limit falls, as a range's bars draw a part over what it had. A budget's page heads its
-  chart the same way: "Spent", the figure, the bar, and "Of 400.00 EUR" with what's left or over;
-  over more than a month, "Of" is what it allows over all of them (A budget over a period, above).
+  where the limit falls, as a range's bars draw a part over what it had. A budget's page has Edit at
+  its header's end and the month bar, on the period Budgets shows: changed on one, it's changed on
+  the other. It starts the same way: "Spent", the figure, the bar, and "Of 400.00 EUR" with what's
+  left or over; over more than a month, "Of" is what it allows over all of them (A budget over a
+  period, above). Then Month by month: the six months that end in the one shown, none before the
+  first recorded one, each a bar against its limit, the shown one's name in bold; the finding counts
+  the finished ones ("Within its limit in 4 of the last 5 months"), and their average is in grey.
+  Over any other period, the bars are its own months, or its years.
 - **Budgets:** a month's Spending money left ends in its finding: while the month runs, how it keeps
   to an even pace; before it starts, what's left a day ("20.65 EUR a day"); once it's finished,
   "440.00 EUR not spent" or, in red, "280.00 EUR over". A month that isn't this one is named
@@ -616,8 +660,10 @@ One that looks smaller than those around it gives way to another drawing, as
   amount that can still change (a month not finished yet, a planned split, the usual pace), and an
   outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick; a
   bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
-  (`LegendMark`), and a legend lists only what its chart draws. In minimal colors, category and
-  account greys keep 3:1 against the panel (`asMark`).
+  (`LegendMark`), and a legend lists only what its chart draws. A category's or an account's own
+  color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside it, or
+  in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the panel
+  (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
@@ -625,11 +671,12 @@ One that looks smaller than those around it gives way to another drawing, as
   48 dp each and 8 dp apart, whose names TalkBack reads. What's under the row starts 16 dp below it,
   or 8 dp for a grey line that goes with the title. A title is never cut or made smaller: too long
   for its room, it goes on onto a second line, and where one of its words has no room beside the
-  buttons, it goes under them. The header scrolls away with its page; where it stays, as in Reports
-  and Expenses, it's solid, and once Expenses' total has scrolled away, the total takes the title's
-  place ("Expenses 1,480.00 EUR"). An account's, a category's or a loan's page has its arrow in the
-  same place, on its color, and its name under it. The arrow leaves a page; a × closes what lies
-  over one, an editor or a sheet. The page that only searches has the arrow in its field.
+  buttons, it goes under them. The header scrolls away with its page; where it stays, as in Reports,
+  Expenses and a budget's page, it's solid, and on Expenses, Income and a budget's page, once the
+  total under it has scrolled away, the total takes the title's place ("Expenses 1,480.00 EUR",
+  `TotalPageHeader`). An account's, a category's or a loan's page has its arrow in the same place, on
+  its color, and its name under it. The arrow leaves a page; a × closes what lies over one, an
+  editor or a sheet. The page that only searches has the arrow in its field.
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the
@@ -692,6 +739,8 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Kept together:** a count and what it counts ("3 of 5 months", "5 finished months"), and an
   amount and its code, are joined by no-break spaces, so a note breaks between facts, never in one:
   `keptAmount` writes an amount so, and `unbroken` and `amountsUnbroken` join words already written.
+  A count too long for one line in large text breaks once, at its "of" ("4 of" / "the last 5
+  months"), so that no word is cut.
 - **Definitions and footnotes:** one a line, three lines at most.
 
 ## Files

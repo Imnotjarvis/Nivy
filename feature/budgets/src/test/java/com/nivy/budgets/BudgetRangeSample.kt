@@ -106,7 +106,6 @@ internal fun sampleRangeState(range: BudgetRange, from: LocalDate, to: LocalDate
     return SampleBudgetState.copy(
         split = null,
         range = range,
-        timeRange = period.fromToRange,
         period = period,
         contentPeriod = period,
     )

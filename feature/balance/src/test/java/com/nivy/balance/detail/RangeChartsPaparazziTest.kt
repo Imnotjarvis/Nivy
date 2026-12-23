@@ -45,7 +45,7 @@ class RangeChartsPaparazziTest(
                 Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(top = 24.dp)) {
                     DayByDayPanel(detail, currency = "EUR")
                     Spacer(Modifier.height(16.dp))
-                    SpentEachDayPanel(detail, currency = "EUR")
+                    SpentEachDayPanel(detail, "EUR", detail.links(range.name), picked = null, onPick = {})
                 }
             }
         }

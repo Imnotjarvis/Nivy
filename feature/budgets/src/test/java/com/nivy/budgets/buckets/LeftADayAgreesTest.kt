@@ -9,6 +9,7 @@ import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.budgets.BudgetScreenEvent
 import com.nivy.budgets.BudgetScreenState
 import com.nivy.budgets.BudgetViewModel
+import com.nivy.budgets.BudgetsPeriod
 import com.nivy.budgets.range.BudgetRangeUseCase
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
@@ -160,6 +161,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
                 dispatchers = TestDispatchersProvider,
             ),
             carriedOverUseCase = carriedOver(today),
+            budgetsPeriod = BudgetsPeriod(today),
         )
         var shown: BudgetScreenState? = null
         viewModel.runTest(listOf(BudgetScreenEvent.OnOpen), context = paparazzi.context) { shown = this }

@@ -4,6 +4,7 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Budget
 import com.nivy.data.model.Transaction
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
+import com.nivy.wallet.domain.pure.spending.Figure
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.time.Instant
@@ -46,15 +47,17 @@ data class PieChartStatisticScreen(
     val accountList: ImmutableList<UUID> = persistentListOf(),
     val transactions: ImmutableList<Transaction> = persistentListOf(),
     val treatTransfersAsIncomeExpense: Boolean = false,
-    val budgetPage: BudgetPage? = null,
 ) : Screen
 
 /**
- * The pie chart as [budget]'s page for [month], which [range] covers: headed by the budget's name
- * and the month, charting its expenses, even none, and listing them under the chart. They're read
- * each time the page shows, so one edited or deleted from it shows as it is now.
+ * [budget]'s page, on the period Budgets shows: what it spent of its limit, a month at a time and by
+ * category, and its expenses. They're read each time the page shows, as the budget is, so one edited
+ * or deleted from it shows as it is now.
  */
-data class BudgetPage(val budget: Budget, val month: String, val range: ClosedTimeRange)
+data class BudgetPageScreen(val budget: Budget) : Screen
+
+/** What a budget's page shows, for a page opened from it to keep to: [budget]'s expenses in [range]. */
+data class BudgetPage(val budget: Budget, val range: ClosedTimeRange)
 
 /**
  * The planned payment editor: the rule [plannedPaymentRuleId], or a new one filled with the rest.
@@ -121,6 +124,20 @@ data object ExchangeRatesScreen : Screen
 
 /** The simulator: expenses and incomes tried on the months ahead, [simulationId] shown, or the first. */
 data class SimulatorScreen(val simulationId: UUID? = null) : Screen {
+    override val isLegacy get() = false
+}
+
+/**
+ * The transactions behind the [figure] of a stats page, opened by a tap on it: [title] says what they
+ * are and [period] when, as that page names them. An amount a month, averaged over several [months],
+ * is what they all come to, with the average under it.
+ */
+data class FigureScreen(
+    val figure: Figure,
+    val title: String,
+    val period: String,
+    val months: Int = 1,
+) : Screen {
     override val isLegacy get() = false
 }
 
