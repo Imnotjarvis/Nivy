@@ -3,6 +3,7 @@ package com.nivy.wallet.ui.theme.modal.edit
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,8 +46,8 @@ import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
 import com.nivy.wallet.ui.SearchInput
+import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
-import com.nivy.wallet.ui.theme.components.NivyCircleButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.typedHighlight
 import com.nivy.wallet.ui.theme.modal.ModalDone
@@ -231,7 +234,8 @@ private fun CategoryRow(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
-            .padding(start = 4.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
+            .padding(start = 4.dp, top = 4.dp, end = if (selected) 0.dp else 8.dp, bottom = 4.dp)
+            .heightIn(min = 48.dp)
             .testTag("choose_category_button"),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -271,15 +275,21 @@ private fun CategoryRow(
         )
 
         if (selected) {
-            NivyCircleButton(
+            // A circle 32 dp across, its tap 48, as the row around it has its own.
+            Box(
                 modifier = Modifier
-                    .size(32.dp),
-                icon = R.drawable.ic_remove,
-                backgroundColor = content,
-                tint = readableOn(content),
-                contentDescription = stringResource(R.string.remove),
+                    .size(48.dp)
+                    .clip(PillShape)
+                    .clickable(role = Role.Button, onClick = onDeselect),
+                contentAlignment = Alignment.Center,
             ) {
-                onDeselect()
+                NivyIcon(
+                    modifier = Modifier.background(content, PillShape),
+                    icon = R.drawable.ic_remove,
+                    size = IconSize.Large,
+                    tint = readableOn(content),
+                    contentDescription = stringResource(R.string.remove),
+                )
             }
         } else if (takenByEnter) {
             NivyIcon(icon = R.drawable.ic_check)
