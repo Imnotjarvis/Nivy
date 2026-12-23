@@ -55,6 +55,11 @@ deleted. Nivy gets into that folder alone, without a storage permission.
 - A tag's link to a transaction the backup doesn't hold is left out.
 - A backup from before credit cards had their own table gets one card per credit-card account, as
   the database migration does (`LegacyCreditCards.kt`).
+- A repeating planned payment keeps the later of the last dates it has planned (`plannedUntil`), the
+  backup's or the app's, as the payments planned since the backup stay. A backup from before that date
+  was kept gets the latest of its payments, as the database migration does.
+- A planned payment whose days were changed since the backup (its start, repeat or end) goes back to the
+  backup's, and its payments still to pay with it. The paid ones stay.
 - A transfer to or from an account that's in neither the backup nor the app becomes a plain expense
   or income of the account that's there, as the database migration does
   (`TransfersOfDeletedAccounts.kt`). Older versions left those behind when an account was deleted.

@@ -56,6 +56,10 @@ data class PlannedPaymentRuleEntity(
     @SerialName("automatic")
     @ColumnInfo(defaultValue = "0")
     val automatic: Boolean = false,
+    // The last date a payment of a repeating plan was planned for; null in older backups.
+    @SerialName("plannedUntil")
+    @Serializable(with = KSerializerInstant::class)
+    val plannedUntil: Instant? = null,
 
     @Deprecated("Obsolete field used for cloud sync. Can't be deleted because of backwards compatibility")
     @SerialName("isSynced")

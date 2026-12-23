@@ -8,6 +8,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.nivy.data.db.dao.read.AccountDao
 import com.nivy.data.db.dao.read.BudgetDao
 import com.nivy.data.db.dao.read.CategoryDao
@@ -86,8 +87,10 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 142, to = 143),
         // 144: transactions left out of the statistics.
         AutoMigration(from = 143, to = 144),
+        // 145: the last date each repeating plan has planned a payment for.
+        AutoMigration(from = 144, to = 145, spec = NivyRoomDatabase.PlannedUntil::class),
     ],
-    version = 144,
+    version = 145,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
@@ -148,4 +151,18 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     @DeleteTable(tableName = "payment_notifications")
     @DeleteTable(tableName = "payment_sources")
     class DropPaymentNotifications : AutoMigrationSpec
+
+    /** The plans from before it was kept have planned up to the latest of their payments. */
+    class PlannedUntil : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                UPDATE planned_payment_rules SET plannedUntil = (
+                    SELECT MAX(COALESCE(paidForDateTime, dueDate, dateTime)) FROM transactions
+                    WHERE recurringRuleId = planned_payment_rules.id
+                ) WHERE oneTime = 0
+                """.trimIndent()
+            )
+        }
+    }
 }

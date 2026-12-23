@@ -7,7 +7,6 @@ import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.TagAssociation
 import com.nivy.data.model.Transaction
-import com.nivy.data.model.TransactionId
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.AssociationId
@@ -109,16 +108,13 @@ class DueTransactionsUseCase @Inject constructor(
 
     /**
      * Makes what was [handled] due again, as it was: a rule removed as it ended with it comes back,
-     * and the occurrences planned after it go. The automatic ones whose day has come aren't added
+     * and the occurrences planned after it go, to be planned again. The automatic ones whose day has come aren't added
      * again by themselves until they are paid or skipped by hand, unless they were still to add
      * themselves ([Handled.addsItself]).
      */
     internal suspend fun takeBack(handled: List<Handled>) {
         databaseTransaction.run {
-            handled.mapNotNull { it.rule }.distinctBy { it.id }.forEach { rule ->
-                if (plannedPaymentRuleRepository.findById(rule.id) == null) plannedPaymentRuleRepository.save(rule)
-            }
-            handled.flatMap { it.planned }.forEach { transactionRepository.deleteById(it) }
+            handled.groupBy { it.rule?.id }.values.forEach { takeBackRule(it) }
             transactionRepository.saveMany(handled.map { it.due })
             tagRepository.associateMany(handled.flatMap { it.tags })
         }
@@ -130,6 +126,17 @@ class DueTransactionsUseCase @Inject constructor(
             val declined = appPreferences.declinedAutomaticPayments()
             appPreferences.setDeclinedAutomaticPayments(declined + byHand.map { it.due.automaticKey() })
         }
+    }
+
+    // The rule of all the [handled] as it was before the first of them. One changed in between has
+    // planned its payments again, and keeps them.
+    private suspend fun takeBackRule(handled: List<Handled>) {
+        val before = handled.first().rule ?: return
+        val planned = handled.flatMap { it.planned }
+        val now = plannedPaymentRuleRepository.findById(before.id)
+        if (now != null && (planned.isEmpty() || now.plannedUntil != planned.maxOf { it.time })) return
+        plannedPaymentRuleRepository.save((now ?: before).copy(plannedUntil = before.plannedUntil))
+        planned.forEach { transactionRepository.deleteById(it.id) }
     }
 
     /**
@@ -144,7 +151,7 @@ class DueTransactionsUseCase @Inject constructor(
             plannedPaymentRuleRepository.deleteById(rule.id)
             return Handled(transaction, rule)
         }
-        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule, handledUpTo).map { it.id })
+        return Handled(transaction, rule, planned = plannedPaymentsGenerator.topUp(rule, handledUpTo))
     }
 
     private suspend fun atTodaysRate(transaction: Transaction): Transaction =
@@ -172,7 +179,7 @@ class DueTransactionsUseCase @Inject constructor(
     internal data class Handled(
         val due: Transaction,
         val rule: PlannedPaymentRule?,
-        val planned: List<TransactionId> = emptyList(),
+        val planned: List<Transaction> = emptyList(),
         val tags: List<TagAssociation> = emptyList(),
         val addsItself: Boolean = false,
     )
