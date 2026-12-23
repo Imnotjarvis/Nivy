@@ -59,8 +59,7 @@
     <string name="planned_added_automatically">Added automatically</string>
     <!-- The planned payment editor's schedule chip, before the plan has a schedule -->
     <string name="plan_add_date">Add date</string>
-    <!-- The planned payment editor's schedule chip and the plan's row in the list: how often, from
-         its first date -->
+    <!-- The planned payment editor's schedule chip: how often, from its first date -->
     <string name="schedule_from">%1$s from %2$s</string>
     <plurals name="every_days">
         <item quantity="one">Every day</item>
@@ -437,6 +436,14 @@
     <string name="add_payment">Add payment</string>
     <string name="one_time_payments">One-time payments</string>
     <string name="recurring_payments">Recurring payments</string>
+    <!-- What a section of the planned payments comes to: "750.00 EUR out, 2,100.00 EUR in", and,
+         of the recurring ones, "each month" after it -->
+    <string name="plans_out">%1$s out</string>
+    <string name="plans_in">%1$s in</string>
+    <string name="plans_each_month">%1$s each month</string>
+    <!-- A plan's row in the list: "Next on Nov 27, every month", under "Overdue since Nov 3" -->
+    <string name="plan_next_on">Next on %1$s</string>
+    <string name="plan_overdue_since">Overdue since %1$s</string>
     <string name="no_planned_payments">No planned payments</string>
     <string name="no_planned_payments_description">Bills and income you expect, once or on\u00A0repeat, shown before they\'re\u00A0due</string>
     <string name="planned_payments_inline">Planned payments</string>

@@ -9,12 +9,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.TransactionType
+import com.nivy.base.time.TimeConverter
 import com.nivy.data.model.Account
 import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
+import com.nivy.domain.usecase.planned.PlanDates
 import com.nivy.domain.usecase.planned.PlannedPaymentAmountsUseCase
+import com.nivy.domain.usecase.planned.PlannedPaymentDatesUseCase
 import com.nivy.ui.ComposeViewModel
 import com.nivy.data.model.Category
 import com.nivy.data.repository.CategoryRepository
@@ -31,17 +35,19 @@ class PlannedPaymentsViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val plannedPaymentRuleRepository: PlannedPaymentRuleRepository,
     private val plannedPaymentAmountsUseCase: PlannedPaymentAmountsUseCase,
+    private val plannedPaymentDatesUseCase: PlannedPaymentDatesUseCase,
     private val categoriesRepository: CategoryRepository,
-    private val accountRepository: AccountRepository
+    private val accountRepository: AccountRepository,
+    private val timeConverter: TimeConverter,
 ) : ComposeViewModel<PlannedPaymentsScreenState, PlannedPaymentsScreenEvent>() {
 
     private var currency by mutableStateOf("")
     private var categories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private var accounts by mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private var oneTimePlannedPayment by
-        mutableStateOf<ImmutableList<PlannedPaymentRule>>(persistentListOf())
+        mutableStateOf<ImmutableList<ListedPlan>>(persistentListOf())
     private var recurringPlannedPayment by
-        mutableStateOf<ImmutableList<PlannedPaymentRule>>(persistentListOf())
+        mutableStateOf<ImmutableList<ListedPlan>>(persistentListOf())
     private var oneTimeIncome by mutableDoubleStateOf(0.0)
     private var oneTimeExpenses by mutableDoubleStateOf(0.0)
     private var recurringIncome by mutableDoubleStateOf(0.0)
@@ -90,7 +96,10 @@ class PlannedPaymentsViewModel @Inject constructor(
             accounts = accountRepository.findAll().toImmutableList()
 
             val oneTime = plannedPaymentRuleRepository.findAllByOneTime(oneTime = true)
-            oneTimePlannedPayment = oneTime.toImmutableList()
+            val recurring = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
+            val dates = plannedPaymentDatesUseCase.dates(oneTime + recurring)
+
+            oneTimePlannedPayment = oneTime.soonestFirst(dates)
             oneTimeIncome = plannedPaymentAmountsUseCase.total(
                 rules = oneTime.filter { it.type == TransactionType.INCOME },
                 currency = baseCurrency,
@@ -100,8 +109,7 @@ class PlannedPaymentsViewModel @Inject constructor(
                 currency = baseCurrency,
             )
 
-            val recurring = plannedPaymentRuleRepository.findAllByOneTime(oneTime = false)
-            recurringPlannedPayment = recurring.toImmutableList()
+            recurringPlannedPayment = recurring.soonestFirst(dates)
             recurringIncome = plannedPaymentAmountsUseCase.monthlyTotal(
                 rules = recurring.filter { it.type == TransactionType.INCOME },
                 currency = baseCurrency,
@@ -112,4 +120,13 @@ class PlannedPaymentsViewModel @Inject constructor(
             )
         }
     }
+
+    // By the day of the first payment still to pay, so one overdue comes before any to come. Those on
+    // the same day stay in the repository's order, the largest amount first, and a plan with nothing
+    // left to pay comes last.
+    private fun List<PlannedPaymentRule>.soonestFirst(
+        dates: Map<PlannedPaymentRuleId, PlanDates>,
+    ): ImmutableList<ListedPlan> = map { ListedPlan(rule = it, dates = dates[it.id] ?: PlanDates()) }
+        .sortedWith(compareBy(nullsLast()) { plan -> with(timeConverter) { plan.dates.first?.toLocalDate() } })
+        .toImmutableList()
 }

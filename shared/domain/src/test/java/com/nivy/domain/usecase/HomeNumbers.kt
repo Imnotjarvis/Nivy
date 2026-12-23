@@ -174,13 +174,14 @@ internal class HomeNumbers {
         )
     }
 
-    /** A planned income or expense, due on [due] and not paid. */
+    /** A planned income or expense, due on [due] and not paid, of the planned payment [rule]. */
     suspend fun planned(
         account: Account,
         type: TransactionType,
         amount: Double,
         due: Instant,
         leftOut: Boolean = false,
+        rule: UUID? = null,
     ) {
         transactionDao.save(
             TransactionEntity(
@@ -188,6 +189,7 @@ internal class HomeNumbers {
                 type = type,
                 amount = amount,
                 dueDate = due,
+                recurringRuleId = rule,
                 leftOut = leftOut,
             )
         )
