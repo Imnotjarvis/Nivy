@@ -59,8 +59,8 @@ class PlannedPaymentsGenerator @Inject constructor(
         val unpaid = planned.payments.replacing(onDates, oneTime = rule.interval == null) +
             values?.let { moved.map { payment -> plannedTransaction(rule, it, payment.time).inPlaceOf(payment) } }
                 .orEmpty()
-        // An end brought forward forgets what was planned after it.
-        val plannedBefore = sameDates?.plannedUntil?.takeUnless { it.isAfterEndOf(rule) }
+        val takenAway = onDates.map { it.time }.filter { it.isAfterEndOf(rule) }.minOrNull()
+        val plannedBefore = sameDates?.plannedUntil?.let { rule.plannedBefore(takenAway, until = it) }
         val kept = rule.copy(plannedUntil = listOfNotNull(plannedBefore, planned.until).maxOrNull())
         val tags = tagRepository.findByAssociatedId(replaced.map { AssociationId(it.id.value) })
         // One database transaction: cut short, the rule keeps the payments it had.
@@ -94,6 +94,18 @@ class PlannedPaymentsGenerator @Inject constructor(
         return unpaid
             .filterNot { dates.remove(it.time) }
             .filterNot { endsEarlier && it.time.isAfterEndOf(rule) }
+    }
+
+    // The last date planned that stays so, of those [until] the last one: an end brought forward forgets
+    // them from the first payment [takenAway] on.
+    private fun PlannedPaymentRule.plannedBefore(takenAway: Instant?, until: Instant): Instant? {
+        val repeats = interval
+        return if (takenAway == null || repeats == null) {
+            until
+        } else {
+            dates(this, repeats)
+                .takeWhile { takenAway.isPlannedAfter(it) && !it.isPlannedAfter(until) }.lastOrNull()
+        }
     }
 
     // The unpaid occurrences [generate] plans for [rule], given its [existing] transactions, the unpaid

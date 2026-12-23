@@ -328,7 +328,7 @@ class BackupDataUseCase @Inject constructor(
     ) {
         transaction.run {
             // Before the backup's payments join those here.
-            val plannedPaymentRules = plannedUntilTheLast(completeData)
+            val plannedPaymentRules = inPlaceOfThoseHere(completeData)
             transactionWriter.saveMany(completeData.transactions)
             onProgress(ImportProgress.TRANSACTIONS_SAVED)
 
@@ -363,21 +363,31 @@ class BackupDataUseCase @Inject constructor(
     }
 
     /**
-     * The backup's planned payments, each with the last date it has planned, in the backup or here: the
-     * payments planned here since the backup stay, and aren't to be planned again. Without that date, as
-     * in a backup from before it was kept, it's the latest of its payments, as the database migration
-     * has it.
+     * The backup's planned payments, each taking the place of the one here, with the last date it has
+     * planned, in the backup or here: the payments planned here since the backup stay, and aren't to be
+     * planned again. Without that date, as in a backup from before it was kept, it's the latest of its
+     * payments, as the database migration has it.
+     *
+     * One whose dates were changed here since is back on the backup's: its payments still to pay go, as
+     * they do when its dates are changed in the app, and the backup has its own.
      */
-    private suspend fun plannedUntilTheLast(backup: NivyCompleteData): List<PlannedPaymentRuleEntity> {
+    private suspend fun inPlaceOfThoseHere(backup: NivyCompleteData): List<PlannedPaymentRuleEntity> {
         val payments = backup.transactions.groupBy { it.recurringRuleId }
         return backup.plannedPaymentRules.map { rule ->
+            val here = plannedPaymentRuleDao.findById(rule.id)
+            val changed = here != null && here.dates() != rule.dates()
+            if (changed) transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
             if (rule.oneTime) return@map rule
             val inBackup = rule.plannedUntil ?: payments[rule.id]?.latestDueDate()
-            val here = plannedPaymentRuleDao.findById(rule.id)?.plannedUntil
+            val plannedHere = here?.plannedUntil?.takeUnless { changed }
                 ?: transactionDao.findAllByRecurringRuleId(rule.id).latestDueDate()
-            rule.copy(plannedUntil = listOfNotNull(inBackup, here).maxOrNull())
+            rule.copy(plannedUntil = listOfNotNull(inBackup, plannedHere).maxOrNull())
         }
     }
+
+    // What the days a plan's payments fall on come from.
+    private fun PlannedPaymentRuleEntity.dates(): List<Any?> =
+        listOf(startDate, intervalN, intervalType, oneTime, endDate)
 
     // A paid one keeps the date it was planned for.
     private fun List<TransactionEntity>.latestDueDate(): Instant? =

@@ -8,6 +8,7 @@ import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.TransactionEntity
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -83,6 +84,40 @@ class BackupPlansTest : BackupTestSetup {
 
         // then
         plans.findById(rent.id)?.plannedUntil shouldBe at("2027-01-01")
+    }
+
+    @Test
+    fun `a plan changed since comes back as it was, with the payments it had`() = runTest {
+        // given: every month to December, then every week without an end, a week of it paid
+        val rent = plan(plannedUntil = at("2026-12-01")).copy(endDate = at("2026-12-15"))
+        val had = listOf(due(rent, "2026-11-01"), due(rent, "2026-12-01"))
+        val backup = backup(rent, *had.toTypedArray())
+        plans.save(rent.copy(intervalType = IntervalType.WEEK, endDate = null, plannedUntil = at("2028-03-12")))
+        val paid = due(rent, "2026-11-08").copy(dateTime = at("2026-11-08"), dueDate = null)
+        transactions.saveMany(listOf(paid, due(rent, "2026-11-15"), due(rent, "2028-03-12")))
+
+        // when
+        wallet.importJson(backup)
+
+        // then
+        plans.findById(rent.id)?.plannedUntil shouldBe at("2026-12-01")
+        transactions.findAllByRecurringRuleId(rent.id) shouldContainExactlyInAnyOrder had + paid
+    }
+
+    @Test
+    fun `a one-time plan put off since is due once, on the day it was`() = runTest {
+        // given
+        val passport = plan(plannedUntil = null).copy(oneTime = true)
+        val had = due(passport, "2026-11-01")
+        val backup = backup(passport, had)
+        plans.save(passport.copy(startDate = at("2026-12-20")))
+        transactions.save(due(passport, "2026-12-20"))
+
+        // when
+        wallet.importJson(backup)
+
+        // then
+        transactions.findAllByRecurringRuleId(passport.id) shouldBe listOf(had)
     }
 
     private fun backup(plan: PlannedPaymentRuleEntity, vararg payments: TransactionEntity): String =

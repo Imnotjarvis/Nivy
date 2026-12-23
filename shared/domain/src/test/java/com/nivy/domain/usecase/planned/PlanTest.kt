@@ -22,7 +22,7 @@ import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import io.mockk.coEvery
 import io.mockk.mockk
 import java.time.Instant
-import java.time.LocalTime
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
@@ -81,6 +81,7 @@ abstract class PlanTest {
         from: String,
         to: String?,
         every: IntervalType? = IntervalType.MONTH,
+        hour: Int = 12,
     ): PlannedPaymentRule {
         val plan = PlannedPaymentRule(
             id = PlannedPaymentRuleId(UUID.randomUUID()),
@@ -91,7 +92,7 @@ abstract class PlanTest {
             category = null,
             title = null,
             description = null,
-            startDate = at(from),
+            startDate = at(from, hour),
             interval = every?.let { PlannedPaymentInterval(PositiveInt.unsafe(1), it) },
             endDate = to?.let(::at),
             creditCard = null,
@@ -125,7 +126,7 @@ abstract class PlanTest {
     protected suspend fun PlannedPaymentRule.unpaid(): List<Instant> =
         home.transactions.findAllByRecurringRuleId(id.value).filterNot { it.settled }.map { it.time }.sorted()
 
-    protected suspend fun PlannedPaymentRule.pay(date: String) = pay(payment(date))
+    protected suspend fun PlannedPaymentRule.pay(date: String, hour: Int = 12) = pay(payment(date, hour))
 
     protected suspend fun pay(payment: Transaction) = due.pay(payment)
 
@@ -141,10 +142,10 @@ abstract class PlanTest {
     protected suspend fun undo() = undoOffers.accept(checkNotNull(undoOffers.current.value))
 
     /** Its unpaid payment due on [date]. */
-    protected suspend fun PlannedPaymentRule.payment(date: String): Transaction =
-        home.transactions.findAllByRecurringRuleId(id.value).first { !it.settled && it.time == at(date) }
+    protected suspend fun PlannedPaymentRule.payment(date: String, hour: Int = 12): Transaction =
+        home.transactions.findAllByRecurringRuleId(id.value).first { !it.settled && it.time == at(date, hour) }
 
-    /** Noon of [date], in the phone's time zone. */
-    protected fun at(date: String): Instant = Instant.parse("${date}T00:00:00Z")
-        .atZone(ZoneOffset.UTC).toLocalDate().atTime(LocalTime.NOON).atZone(zone).toInstant()
+    /** The [hour] of [date], or noon, in the phone's time zone. */
+    protected fun at(date: String, hour: Int = 12): Instant =
+        LocalDate.parse(date).atTime(hour, 0).atZone(zone).toInstant()
 }

@@ -5,6 +5,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
+import java.time.ZoneId
 
 /** A plan changed in its editor keeps its payments moved to another day, and brings back none that's gone. */
 class ChangedPlanTest : PlanTest() {
@@ -94,6 +95,54 @@ class ChangedPlanTest : PlanTest() {
 
         // then
         course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-01-01", "2027-02-01").map(::at)
+    }
+
+    @Test
+    fun `an end that comes forward and goes back brings back only what it took away`() = runTest {
+        // given: December's was paid on the 5th, and January's skipped
+        val course = plan(from = "2026-10-01", to = "2027-02-15")
+        course.move("2026-12-01", to = "2026-12-05")
+        course.pay("2026-12-05")
+        course.skip("2027-01-01")
+
+        // when
+        course.edited { copy(endDate = at("2026-11-15")) }
+        course.edited { copy(endDate = at("2027-03-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-02-01", "2027-03-01").map(::at)
+    }
+
+    @Test
+    fun `an end that comes forward past nothing left to pay forgets nothing`() = runTest {
+        // given: the last one was moved and paid
+        val course = plan(from = "2026-10-01", to = "2026-12-15")
+        course.move("2026-12-01", to = "2026-12-05")
+        course.pay("2026-12-05")
+
+        // when
+        course.edited { copy(endDate = at("2026-11-15")) }
+        course.edited { copy(endDate = at("2027-01-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-01-01").map(::at)
+    }
+
+    @Test
+    fun `a plan changed further east, where its last payment is a day later, has it once`() = runTest {
+        // given: in the evening, so on January 16 in Paris, past the end there
+        zone = ZoneId.of("America/New_York")
+        val course = plan(from = "2026-10-15", to = "2027-01-15", hour = 20)
+        val planned = course.unpaid()
+
+        // when
+        zone = ZoneId.of("Europe/Paris")
+        course.edited()
+        zone = ZoneId.of("America/New_York")
+        course.pay("2026-10-15", hour = 20)
+
+        // then
+        course.unpaid() shouldBe planned.drop(1)
     }
 
     @Test
