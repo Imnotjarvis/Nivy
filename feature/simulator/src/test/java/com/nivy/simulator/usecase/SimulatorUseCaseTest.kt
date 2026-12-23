@@ -188,6 +188,24 @@ class SimulatorUseCaseTest {
     }
 
     @Test
+    fun `a rule goes on after the last date it has planned, not after the last payment left of it`() = runTest {
+        // given: its last one, in March, skipped ahead of time
+        rules = listOf(
+            rent.copy(
+                endDate = Instant.parse("2027-03-20T10:00:00Z"),
+                plannedUntil = Instant.parse("2027-03-10T10:00:00Z"),
+            )
+        )
+
+        // when
+        val months = useCase.monthsAhead(startDayOfMonth = 1, baseCurrency = AssetCode.EUR).months.shouldNotBeNull()
+
+        // then: December to February
+        months.map { it.planned }.takeWhile { it > 0.0 } shouldBe listOf(500.0, 500.0, 500.0)
+        months.sumOf { it.planned } shouldBe 1_500.0
+    }
+
+    @Test
     fun `a planned pay comes in once, the pay entered by hand before it not again`() = runTest {
         // given the pay planned from December, the past's pay having been entered by hand
         rules = listOf(rent, salary)

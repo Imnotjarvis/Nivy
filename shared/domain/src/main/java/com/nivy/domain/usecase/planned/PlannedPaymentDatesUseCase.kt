@@ -47,20 +47,21 @@ class PlannedPaymentDatesUseCase @Inject constructor(
     /**
      * The next date of a plan with no payment planned ahead. PlannedPaymentsGenerator plans up to 72
      * of them, within three years: a daily plan left unpaid for longer has only overdue ones, and one
-     * every five years none once it's paid. That's its first date [from] a day on, after its last
-     * payment, paid or not; null once it has ended, or without a payment to follow.
+     * every five years none once it's paid. That's its first date [from] a day on, after the last one
+     * planned, or its last payment, paid or not; null once it has ended, or without one to follow.
      */
     private suspend fun nextBySchedule(plan: PlannedPaymentRule, from: Instant): Instant? {
         val interval = plan.interval ?: return null
-        // A paid one keeps the date it was planned for in its metadata.
-        val last = transactionRepository.findAllByRecurringRuleId(plan.id.value)
+        // Skipped ahead of time, the last one planned left no payment. A paid one keeps the date it
+        // was planned for in its metadata.
+        val last = plan.plannedUntil ?: transactionRepository.findAllByRecurringRuleId(plan.id.value)
             .maxOfOrNull { it.metadata.paidForDateTime ?: it.time }
             ?: return null
         val zone = timeProvider.getZoneId()
         val lastDay = plan.endDate?.atZone(zone)?.toLocalDate()
         return generateSequence(0L) { it + interval.n.value }
             .map { interval.type.incrementDate(plan.startDate, intervalN = it, zone = zone) }
-            .first { it.isAfter(last) && !it.isBefore(from) }
+            .first { it.isPlannedAfter(last) && !it.isBefore(from) }
             .takeUnless { lastDay != null && it.atZone(zone).toLocalDate().isAfter(lastDay) }
     }
 }

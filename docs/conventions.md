@@ -71,6 +71,9 @@ One that looks smaller than those around it gives way to another drawing, as
   itself, so that it counts in the month it was planned for; paid before then, the day it's paid.
   With a credit card, it's the day the card charges that purchase
   (`DueTransactionsUseCase.settle`).
+- **What a repeating plan has planned:** its payments up to the date it remembers (`plannedUntil`).
+  One gone from before then was paid, skipped, deleted or moved to another day, which leaves no trace
+  of it, so it isn't planned again (`PlannedPaymentsGenerator`).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many

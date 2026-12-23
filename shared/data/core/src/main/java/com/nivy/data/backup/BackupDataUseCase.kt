@@ -37,6 +37,8 @@ import com.nivy.data.db.dao.write.WriteTagAssociationDao
 import com.nivy.data.db.dao.write.WriteTagDao
 import com.nivy.data.db.dao.write.WriteTransactionDao
 import com.nivy.data.db.entity.AccountEntity
+import com.nivy.data.db.entity.PlannedPaymentRuleEntity
+import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.db.hasCurrency
 import com.nivy.data.db.keepTransfersOfDeletedAccounts
 import com.nivy.data.file.FileSystem
@@ -52,6 +54,7 @@ import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
@@ -324,6 +327,8 @@ class BackupDataUseCase @Inject constructor(
         onProgress: suspend (progressPercent: Double) -> Unit = {}
     ) {
         transaction.run {
+            // Before the backup's payments join those here.
+            val plannedPaymentRules = inPlaceOfThoseHere(completeData)
             transactionWriter.saveMany(completeData.transactions)
             onProgress(ImportProgress.TRANSACTIONS_SAVED)
 
@@ -343,7 +348,7 @@ class BackupDataUseCase @Inject constructor(
             tagAssociationWriter.save(completeData.tagAssociations)
             // Backups from before a deleted transaction took its tags' links with it still carry them.
             tagAssociationWriter.deleteLinksOfDeletedTransactions()
-            plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules)
+            plannedPaymentRuleWriter.saveMany(plannedPaymentRules)
             creditCardWriter.saveMany(completeData.creditCards)
             accountValueWriter.saveMany(completeData.accountValues)
             exchangeRatesWriter.saveMany(completeData.exchangeRates)
@@ -356,6 +361,37 @@ class BackupDataUseCase @Inject constructor(
             onProgress(ImportProgress.EVERYTHING_SAVED)
         }
     }
+
+    /**
+     * The backup's planned payments, each taking the place of the one here, with the last date it has
+     * planned, in the backup or here: the payments planned here since the backup stay, and aren't to be
+     * planned again. Without that date, as in a backup from before it was kept, it's the latest of its
+     * payments, as the database migration has it.
+     *
+     * One whose dates were changed here since is back on the backup's: its payments still to pay go, as
+     * they do when its dates are changed in the app, and the backup has its own.
+     */
+    private suspend fun inPlaceOfThoseHere(backup: NivyCompleteData): List<PlannedPaymentRuleEntity> {
+        val payments = backup.transactions.groupBy { it.recurringRuleId }
+        return backup.plannedPaymentRules.map { rule ->
+            val here = plannedPaymentRuleDao.findById(rule.id)
+            val changed = here != null && here.dates() != rule.dates()
+            if (changed) transactionWriter.deletedByRecurringRuleIdAndNoDateTime(rule.id)
+            if (rule.oneTime) return@map rule
+            val inBackup = rule.plannedUntil ?: payments[rule.id]?.latestDueDate()
+            val plannedHere = here?.plannedUntil?.takeUnless { changed }
+                ?: transactionDao.findAllByRecurringRuleId(rule.id).latestDueDate()
+            rule.copy(plannedUntil = listOfNotNull(inBackup, plannedHere).maxOrNull())
+        }
+    }
+
+    // What the days a plan's payments fall on come from.
+    private fun PlannedPaymentRuleEntity.dates(): List<Any?> =
+        listOf(startDate, intervalN, intervalType, oneTime, endDate)
+
+    // A paid one keeps the date it was planned for.
+    private fun List<TransactionEntity>.latestDueDate(): Instant? =
+        mapNotNull { it.paidForDateTime ?: it.dueDate ?: it.dateTime }.maxOrNull()
 
     private fun AccountEntity.withCurrency(currency: String?): AccountEntity =
         if (currency == null || hasCurrency()) this else copy(currency = currency)

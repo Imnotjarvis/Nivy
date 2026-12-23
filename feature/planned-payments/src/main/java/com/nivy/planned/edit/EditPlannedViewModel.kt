@@ -296,12 +296,16 @@ class EditPlannedViewModel @Inject constructor(
             // them again, so overlapping runs would leave duplicates: one run at a time, in order.
             val saved = saveMutex.withLock {
                 userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
-                    // The rule as it was, so that the payments already skipped stay so.
+                    // The rule as it was, so that the payments already skipped stay so; one with nothing
+                    // left to pay ended with its last save.
                     val previous = plannedPaymentRuleRepository.findById(rule.id)
-                    plannedPaymentRuleRepository.save(rule)
+                        ?: lastSaved?.takeIf { it.id == rule.id }
+                    // Cut short before it plans, it still knows what it had planned.
+                    val saving = rule.copy(plannedUntil = previous?.plannedUntil)
+                    plannedPaymentRuleRepository.save(saving)
                     repeatedTransaction?.let { transactionRepository.findById(it) }
                         ?.let { transactionRepository.save(it.firstPaymentOf(rule)) }
-                    plannedPaymentsGenerator.generate(rule, previous = previous)
+                    lastSaved = plannedPaymentsGenerator.generate(saving, previous = previous)
                 }
             }
 
@@ -313,6 +317,7 @@ class EditPlannedViewModel @Inject constructor(
     }
 
     private var closingSave: Job? = null
+    private var lastSaved: PlannedPaymentRule? = null
 
     /** The rule the form describes, or null while it's incomplete. */
     private fun rule(): PlannedPaymentRule? = either {

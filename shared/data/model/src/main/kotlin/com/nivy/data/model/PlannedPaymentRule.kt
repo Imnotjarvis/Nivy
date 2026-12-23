@@ -23,6 +23,8 @@ value class PlannedPaymentRuleId(override val value: UUID) : UniqueId
  * @property endDate the last day a recurring one can fall on; null when it doesn't end.
  * @property creditCard the card an expense or a transfer is paid with; null when it's paid from [account].
  * @property automatic added on its due date when the app opens, without a Pay or Get tap.
+ * @property plannedUntil the last of its dates a payment was planned for. One gone from up to then was
+ * paid, skipped, deleted or moved to another day, and isn't planned again. Null for a one-time payment.
  */
 data class PlannedPaymentRule(
     override val id: PlannedPaymentRuleId,
@@ -38,6 +40,7 @@ data class PlannedPaymentRule(
     val endDate: Instant?,
     val creditCard: CreditCardId?,
     val automatic: Boolean = false,
+    val plannedUntil: Instant? = null,
 ) : Identifiable<PlannedPaymentRuleId>
 
 data class PlannedPaymentInterval(

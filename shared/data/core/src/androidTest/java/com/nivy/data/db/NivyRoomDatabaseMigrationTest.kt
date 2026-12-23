@@ -48,6 +48,54 @@ class NivyRoomDatabaseMigrationTest {
     }
 
     @Test
+    fun migrate144to145_ThePlansHavePlannedUpToTheLatestOfTheirPayments() {
+        val rent = UUID.randomUUID().toString()
+        val passport = UUID.randomUUID().toString()
+        val new = UUID.randomUUID().toString()
+        helper.createDatabase(TestDb, 144).apply {
+            // Every month, once, and one without a payment.
+            listOf(rent to 0, passport to 1, new to 0).forEach { (id, oneTime) ->
+                execSQL(
+                    """
+                    INSERT INTO planned_payment_rules (startDate, intervalN, intervalType, oneTime, type,
+                        accountId, amount, automatic, isSynced, isDeleted, id)
+                    VALUES (1000, 1, 'MONTH', ?, 'EXPENSE', 'account', 800.0, 0, 0, 0, ?)
+                    """.trimIndent(),
+                    arrayOf<Any>(oneTime, id)
+                )
+            }
+            // The rent: paid early for 3000, and due on 2000. The passport: due on 5000.
+            listOf(
+                arrayOf<Any?>(1500L, null, 3000L, rent),
+                arrayOf<Any?>(null, 2000L, null, rent),
+                arrayOf<Any?>(null, 5000L, null, passport),
+            ).forEach { payment ->
+                execSQL(
+                    """
+                    INSERT INTO transactions (dateTime, dueDate, paidForDateTime, recurringRuleId, accountId,
+                        type, amount, chargeShift, leftOut, isSynced, isDeleted, id)
+                    VALUES (?, ?, ?, ?, 'account', 'EXPENSE', 800.0, 0, 0, 0, 0, lower(hex(randomblob(16))))
+                    """.trimIndent(),
+                    payment
+                )
+            }
+            close()
+        }
+
+        val newDb = helper.runMigrationsAndValidate(TestDb, 145, true)
+
+        fun plannedUntil(rule: String): Long? =
+            newDb.query("SELECT plannedUntil FROM planned_payment_rules WHERE id = ?", arrayOf(rule)).use {
+                it.moveToFirst()
+                if (it.isNull(0)) null else it.getLong(0)
+            }
+        plannedUntil(rent) shouldBe 3000L
+        plannedUntil(passport) shouldBe null
+        plannedUntil(new) shouldBe null
+        newDb.close()
+    }
+
+    @Test
     fun migrate143to144_LeftOutOfTheStatistics() {
         val transaction = UUID.randomUUID().toString()
         helper.createDatabase(TestDb, 143).apply {

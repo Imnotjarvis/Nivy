@@ -20,6 +20,7 @@ import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
+import com.nivy.domain.usecase.planned.isPlannedAfter
 import com.nivy.domain.usecase.spending.balanceMoves
 import com.nivy.domain.usecase.spending.paidBetween
 import com.nivy.domain.usecase.spending.toFlow
@@ -200,9 +201,12 @@ class SimulatorUseCase @Inject constructor(
         val zone = timeProvider.getZoneId()
         val next = rules.flatMap { rule ->
             val account = accounts[rule.account] ?: return@flatMap emptyList()
-            // None planned at all: every one so far was skipped, and there's nothing to follow.
-            val latest = transactionRepository.findAllByRecurringRuleId(rule.id.value)
-                .maxOfOrNull { it.metadata.paidForDateTime ?: it.time } ?: return@flatMap emptyList()
+            // Neither remembered nor left in a payment: every one so far was skipped, and there's
+            // nothing to follow.
+            val latest = rule.plannedUntil
+                ?: transactionRepository.findAllByRecurringRuleId(rule.id.value)
+                    .maxOfOrNull { it.metadata.paidForDateTime ?: it.time }
+                ?: return@flatMap emptyList()
             val amount = rates.inBase(rule.amount.value, account.asset)
             occurrences(rule, after = latest, until = end, zone = zone)
                 .map { Due(it, income = rule.type == TransactionType.INCOME, amount = amount, repeats = true) }
@@ -247,6 +251,6 @@ internal fun occurrences(rule: PlannedPaymentRule, after: Instant, until: Instan
     return generateSequence(0L) { it + 1 }
         .map { step -> interval.type.incrementDate(rule.startDate, intervalN = step * interval.n.value, zone = zone) }
         .takeWhile { !it.isAfter(until) && (lastDay == null || !it.atZone(zone).toLocalDate().isAfter(lastDay)) }
-        .filter { it.isAfter(after) }
+        .filter { it.isPlannedAfter(after) }
         .toList()
 }

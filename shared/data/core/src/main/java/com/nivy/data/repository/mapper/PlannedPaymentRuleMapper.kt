@@ -50,6 +50,7 @@ class PlannedPaymentRuleMapper @Inject constructor() {
             endDate = endDate.takeUnless { oneTime },
             creditCard = creditCardId?.let(::CreditCardId),
             automatic = automatic,
+            plannedUntil = plannedUntil,
         )
     }
 
@@ -68,6 +69,7 @@ class PlannedPaymentRuleMapper @Inject constructor() {
         toAccountId = toAccount?.value,
         endDate = endDate,
         automatic = automatic,
+        plannedUntil = plannedUntil,
         id = id.value,
     )
 }

@@ -1,0 +1,201 @@
+package com.nivy.domain.usecase.planned
+
+import com.nivy.base.model.IntervalType
+import com.nivy.data.model.primitive.NotBlankTrimmedString
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+import java.time.ZoneId
+
+/** A plan changed in its editor keeps its payments moved to another day, and brings back none that's gone. */
+class ChangedPlanTest : PlanTest() {
+    @Test
+    fun `a payment moved to another day stays there, and the last one skipped stays gone`() = runTest {
+        // given
+        val course = plan(from = "2026-10-01", to = "2026-12-15")
+        course.move("2026-11-01", to = "2026-11-10")
+        course.skip("2026-12-01")
+
+        // when: saved at each change
+        course.edited { copy(title = NotBlankTrimmedString.unsafe("Dance")) }
+        course.edited { copy(title = NotBlankTrimmedString.unsafe("Dance course")) }
+        course.pay("2026-10-01")
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-11-10"))
+    }
+
+    @Test
+    fun `a payment moved onto another one's day stays beside it`() = runTest {
+        // given
+        val course = plan(from = "2026-10-01", to = "2026-12-15")
+        course.move("2026-11-01", to = "2026-12-01")
+
+        // when
+        course.edited()
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-10-01"), at("2026-12-01"), at("2026-12-01"))
+    }
+
+    @Test
+    fun `a payment moved past the end stays, on a day of the plan's or not, until the end comes forward`() = runTest {
+        // given: January 1 would be the next one
+        val course = plan(from = "2026-10-01", to = "2026-12-15")
+        course.move("2026-11-01", to = "2027-01-20")
+        course.move("2026-12-01", to = "2027-01-01")
+
+        // when
+        course.edited()
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-10-01"), at("2027-01-01"), at("2027-01-20"))
+
+        // when: the end moves on, and January's own comes
+        course.edited { copy(endDate = at("2027-01-10")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-10-01"), at("2027-01-01"), at("2027-01-01"), at("2027-01-20"))
+
+        // when
+        course.edited { copy(endDate = at("2026-12-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2026-10-01"))
+    }
+
+    @Test
+    fun `a one-time payment moved to another day stays there, until its plan's day changes`() = runTest {
+        // given
+        val passport = plan(from = "2026-12-12", to = null, every = null)
+        passport.move("2026-12-12", to = "2026-12-20")
+
+        // when
+        passport.edited { copy(title = NotBlankTrimmedString.unsafe("Passport")) }
+
+        // then
+        passport.unpaid() shouldBe listOf(at("2026-12-20"))
+
+        // when
+        passport.edited { copy(startDate = at("2026-12-28")) }
+
+        // then
+        passport.unpaid() shouldBe listOf(at("2026-12-28"))
+    }
+
+    @Test
+    fun `a payment made ahead isn't planned again as the end comes forward and goes back`() = runTest {
+        // given: December's paid, November's not
+        val course = plan(from = "2026-10-01", to = "2027-02-15")
+        course.pay("2026-12-01")
+
+        // when
+        course.edited { copy(endDate = at("2026-11-15")) }
+        course.edited { copy(endDate = at("2027-02-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-01-01", "2027-02-01").map(::at)
+    }
+
+    @Test
+    fun `an end that comes forward and goes back brings back only what it took away`() = runTest {
+        // given: December's was paid on the 5th, and January's skipped
+        val course = plan(from = "2026-10-01", to = "2027-02-15")
+        course.move("2026-12-01", to = "2026-12-05")
+        course.pay("2026-12-05")
+        course.skip("2027-01-01")
+
+        // when
+        course.edited { copy(endDate = at("2026-11-15")) }
+        course.edited { copy(endDate = at("2027-03-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-02-01", "2027-03-01").map(::at)
+    }
+
+    @Test
+    fun `an end that comes forward past nothing left to pay forgets nothing`() = runTest {
+        // given: the last one was moved and paid
+        val course = plan(from = "2026-10-01", to = "2026-12-15")
+        course.move("2026-12-01", to = "2026-12-05")
+        course.pay("2026-12-05")
+
+        // when
+        course.edited { copy(endDate = at("2026-11-15")) }
+        course.edited { copy(endDate = at("2027-01-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf("2026-10-01", "2026-11-01", "2027-01-01").map(::at)
+    }
+
+    @Test
+    fun `a plan changed further east, where its last payment is a day later, has it once`() = runTest {
+        // given: in the evening, so on January 16 in Paris, past the end there
+        zone = ZoneId.of("America/New_York")
+        val course = plan(from = "2026-10-15", to = "2027-01-15", hour = 20)
+        val planned = course.unpaid()
+
+        // when
+        zone = ZoneId.of("Europe/Paris")
+        course.edited()
+        zone = ZoneId.of("America/New_York")
+        course.pay("2026-10-15", hour = 20)
+
+        // then
+        course.unpaid() shouldBe planned.drop(1)
+    }
+
+    @Test
+    fun `a plan that ends as it's changed brings back nothing skipped or deleted at the next change`() = runTest {
+        // given: nothing left to pay, December's deleted
+        val course = plan(from = "2026-10-01", to = "2026-12-15")
+        course.pay("2026-10-01")
+        course.skip("2026-11-01")
+        course.delete("2026-12-01")
+
+        // when: it ends with the first change, its editor still open
+        course.edited()
+        course.kept() shouldBe null
+        course.edited()
+
+        // then
+        course.unpaid() shouldBe emptyList()
+        course.kept() shouldBe null
+
+        // when: it goes on for a month
+        course.edited { copy(endDate = at("2027-01-15")) }
+
+        // then
+        course.unpaid() shouldBe listOf(at("2027-01-01"))
+    }
+
+    @Test
+    fun `a daily plan with a payment moved away and back loses none of them`() = runTest {
+        // given: 72 planned, one more than that once one is moved and it's changed
+        val parking = plan(from = "2026-11-01", to = null, every = IntervalType.DAY)
+        parking.move("2026-11-05", to = "2026-11-06")
+        parking.edited()
+
+        // when
+        parking.move("2026-11-06", to = "2026-11-05")
+        parking.edited()
+        parking.pay("2026-11-01")
+
+        // then: every day to January 12, once
+        parking.unpaid() shouldBe (2L..73L).map { day -> at("2026-10-31").plusSeconds(day * 86_400) }
+    }
+
+    @Test
+    fun `a daily plan with its last payment moved on plans the days up to there`() = runTest {
+        // given
+        val parking = plan(from = "2026-11-01", to = null, every = IntervalType.DAY)
+        parking.move("2026-11-01", to = "2027-01-20")
+
+        // when
+        parking.edited()
+        parking.pay("2026-11-02")
+
+        // then
+        parking.unpaid().takeLast(3) shouldBe listOf("2027-01-11", "2027-01-12", "2027-01-20").map(::at)
+    }
+}

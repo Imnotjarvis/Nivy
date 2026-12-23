@@ -1,7 +1,7 @@
 # The database
 
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
-(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 144. Versions up to 130 come
+(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 145. Versions up to 130 come
 from Ivy Wallet; Nivy's own start at 131.
 
 The oldest database the migrations upgrade is version 130, the one Nivy's first release had: Nivy

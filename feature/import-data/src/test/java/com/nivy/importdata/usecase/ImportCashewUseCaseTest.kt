@@ -97,7 +97,10 @@ class ImportCashewUseCaseTest {
             coEvery { save(any()) } answers { write("planned payment") }
         },
         plannedPaymentsGenerator = mockk<PlannedPaymentsGenerator> {
-            coEvery { generate(any(), previous = null) } answers { write("its occurrences") }
+            coEvery { generate(any(), previous = null) } answers {
+                write("its occurrences")
+                firstArg()
+            }
         },
         loanRepository = mockk<LoanRepository> {
             coEvery { findMaxOrderNum() } returns 0.0

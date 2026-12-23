@@ -106,6 +106,16 @@ class PlannedPaymentDatesUseCaseTest {
     }
 
     @Test
+    fun `a plan whose last payment was skipped ahead of time has no next date`() = runTest {
+        // given: October's still to pay, and November's, on the 20th, skipped
+        val course = plan(start = "2026-09-20").copy(endDate = at("2026-11-25"), plannedUntil = at("2026-11-20"))
+        home.account("Bank").due(course, "2026-10-20")
+
+        // then
+        datesOf(course) shouldBe PlanDates(overdueSince = at("2026-10-20"))
+    }
+
+    @Test
     fun `a plan past its end has no next date, only what's overdue`() = runTest {
         // given
         val course = plan(start = "2026-09-12").copy(endDate = at("2026-11-12"))
