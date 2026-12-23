@@ -36,7 +36,6 @@ internal class OpenModals {
     var editCategory by mutableStateOf<CategoryModalData?>(null)
     var newAccount by mutableStateOf<AccountModalData?>(null)
     var description by mutableStateOf(false)
-    var delete by mutableStateOf(false)
     var changeType by mutableStateOf(false)
 
     /** The account a loan's transaction moves to once the user confirms it, since its currency differs. */
@@ -93,15 +92,6 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
             open.description = false
         }
     )
-
-    DeleteModal(
-        visible = open.delete,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.transaction_confirm_deletion_description),
-        dismiss = { open.delete = false }
-    ) {
-        onEvent(EditTransactionViewEvent.Delete)
-    }
 
     ChangeTransactionTypeModal(
         visible = open.changeType,

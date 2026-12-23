@@ -14,6 +14,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.domain.UserWrites
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.domain.data.Reorderable
@@ -58,7 +59,7 @@ class QuickAddsViewModel @Inject constructor(
     @Composable
     override fun uiState(): QuickAddsState {
         // Again on coming back from the editor.
-        LaunchedEffect(Unit) { load() }
+        LaunchedEffect(LocalOutsideChanges.current) { load() }
         return QuickAddsState(quickAdds = quickAdds, baseData = baseData, reorderVisible = reorderVisible)
     }
 

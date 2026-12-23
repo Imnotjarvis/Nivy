@@ -26,6 +26,7 @@ import com.nivy.navigation.BudgetPage
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.domain.usecase.transaction.asTheyAreNow
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.piechart.usecase.PieChartUseCase
@@ -154,7 +155,7 @@ class PieChartStatisticViewModel @Inject constructor(
             }
             val listed = screen.transactions.takeIf { it.isNotEmpty() }?.let {
                 // As the report or the search has just read them, unless the page showed them before.
-                if (opening && screen != contentScreen) it else it.asTheyAreNow()
+                if (opening && screen != contentScreen) it else transactionRepository.asTheyAreNow(it)
             }
             startInternally(
                 period = periodState.selected,
@@ -169,10 +170,6 @@ class PieChartStatisticViewModel @Inject constructor(
             contentScreen = screen
         }
     }
-
-    // Without those deleted since, and those no longer paid, as Undo leaves them.
-    private suspend fun List<Transaction>.asTheyAreNow(): List<Transaction> =
-        transactionRepository.findByIds(map { it.id }).filter { it.settled }.sortedByDescending { it.time }
 
     private suspend fun startInternally(
         period: TimePeriod,

@@ -28,6 +28,7 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.creditcard.accountCreditCards
 import com.nivy.domain.usecase.creditcard.defaultCreditCard
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
@@ -42,6 +43,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import javax.inject.Inject
 
@@ -58,6 +61,7 @@ class EditQuickAddViewModel @Inject constructor(
     private val mostUsedCategoriesUseCase: MostUsedCategoriesUseCase,
     private val creditCardRepository: CreditCardRepository,
     private val quickAddRepository: QuickAddRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val categoryCreator: CategoryCreator,
     private val accountCreator: AccountCreator,
     private val nav: Navigation,
@@ -191,8 +195,11 @@ class EditQuickAddViewModel @Inject constructor(
         // A double tap would save twice and go back twice.
         if (closeScreen && closingSave?.isActive == true) return
         val job = viewModelScope.launch {
-            val saved = userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
-                quickAddRepository.save(quickAdd)
+            // It saves on every keystroke: one save at a time, in order, so a slow one can't land last.
+            val saved = saveMutex.withLock {
+                userWrites.save(R.string.msg_change_not_saved, byButton = closeScreen) {
+                    quickAddRepository.save(quickAdd)
+                }
             }
             if (saved && closeScreen) nav.back()
         }
@@ -200,6 +207,7 @@ class EditQuickAddViewModel @Inject constructor(
     }
 
     private var closingSave: Job? = null
+    private val saveMutex = Mutex()
 
     /** The quick add the form describes, or null while it's incomplete. */
     private fun quickAdd(): QuickAdd? = either {
@@ -225,10 +233,19 @@ class EditQuickAddViewModel @Inject constructor(
     }.getOrNull()
 
     private fun delete() {
-        val id = id ?: return
+        val deleted = id ?: return
+        // At once: a second tap would go back twice, and a late change would save it again.
+        id = null
         viewModelScope.launch {
-            val deleted = userWrites.run(R.string.msg_change_not_saved) { quickAddRepository.deleteById(id) }
-            if (deleted) nav.back()
+            // After the saves still under way, or one of them would bring it back.
+            val done = saveMutex.withLock {
+                userWrites.run(R.string.msg_change_not_saved) { deleteWithUndo.quickAdd(deleted) }
+            }
+            if (done) {
+                nav.back()
+            } else {
+                id = deleted
+            }
         }
     }
 

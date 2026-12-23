@@ -37,6 +37,7 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
@@ -96,6 +97,7 @@ abstract class EditTransactionViewModelFixture {
     protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     protected val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
     protected val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
+    protected val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     protected val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
         coEvery { findAll() } returns emptyList()
         coEvery { findByAssociatedId(any<AssociationId>()) } returns emptyList()
@@ -153,6 +155,7 @@ abstract class EditTransactionViewModelFixture {
                 dispatchers = TestDispatchersProvider,
                 databaseTransaction = databaseTransaction,
             ),
+            deleteWithUndo = deleteWithUndo,
             nav = nav,
             appPreferences = mockk<AppPreferences>(relaxed = true) {
                 coEvery { lastSelectedAccountId() } returns null
@@ -198,6 +201,13 @@ abstract class EditTransactionViewModelFixture {
         type = type,
         accountId = account.id.value,
     )
+
+    protected fun open(transaction: Expense) {
+        coEvery { transactionRepo.findById(transaction.id) } returns transaction
+        viewModel.start(
+            EditTransactionScreen(initialTransactionId = transaction.id.value, type = TransactionType.EXPENSE)
+        )
+    }
 
     private fun PositiveValue.to(currency: AssetCode, rate: Double) = Some(
         PositiveValue(PositiveDouble.unsafe(amount.value * if (asset == currency) 1.0 else rate), currency)

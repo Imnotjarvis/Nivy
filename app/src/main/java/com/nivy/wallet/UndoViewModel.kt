@@ -87,7 +87,7 @@ class UndoViewModel @Inject constructor(
 
     private fun Undoable.shownMillis(): Long = when (this) {
         is Undoable.AddedAutomatically -> AutomaticShownMillis
-        is Undoable.QuickAdded, is Undoable.Paid, is Undoable.Skipped -> ShownMillis
+        else -> ShownMillis
     }
 
     private companion object {

@@ -31,7 +31,6 @@ import com.nivy.wallet.ui.edit.core.EditorChipRow
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
@@ -78,7 +77,7 @@ internal fun BoxWithConstraintsScope.UI(
         Toolbar(
             type = state.type,
             initialTransactionId = screen.quickAddId,
-            onDeleteTrnModal = { open.delete = true },
+            onDeleteTrnModal = { onEvent(EditQuickAddEvent.OnDelete) },
             onChangeTransactionTypeModal = { open.changeType = true },
         )
 
@@ -176,16 +175,6 @@ internal fun BoxWithConstraintsScope.UI(
         dismiss = { open.newAccount = null },
     )
 
-    DeleteModal(
-        visible = open.delete,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.quick_add_confirm_deletion_description),
-        dismiss = { open.delete = false },
-    ) {
-        open.delete = false
-        onEvent(EditQuickAddEvent.OnDelete)
-    }
-
     ChangeTransactionTypeModal(
         title = stringResource(R.string.set_payment_type),
         visible = open.changeType,
@@ -206,7 +195,6 @@ private class OpenModals {
     var chooseCategory by mutableStateOf(false)
     var editCategory by mutableStateOf<CategoryModalData?>(null)
     var newAccount by mutableStateOf<AccountModalData?>(null)
-    var delete by mutableStateOf(false)
     var changeType by mutableStateOf(false)
 
     /** The amount panel, in the bottom sheet. */

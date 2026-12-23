@@ -11,7 +11,6 @@ import com.nivy.budgets.buckets.splitShown
 import com.nivy.budgets.range.RangeSections
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.time.LocalTimeProvider
@@ -105,7 +104,6 @@ internal fun BoxWithConstraintsScope.UI(
     modifier: Modifier = Modifier,
     onEvent: (BudgetScreenEvent) -> Unit = {}
 ) {
-    var deletingBudget by remember { mutableStateOf<Budget?>(null) }
     var choosePeriodModal by remember { mutableStateOf<ChoosePeriodModalData?>(null) }
     // The buckets' sheet, a new one each time it opens.
     var bucketsSheet by remember { mutableStateOf<UUID?>(null) }
@@ -166,7 +164,7 @@ internal fun BoxWithConstraintsScope.UI(
                 modifier = month.modifier,
                 onEvent = onEvent,
                 onBuckets = { bucketsSheet = UUID.randomUUID() },
-                onDelete = { deletingBudget = it },
+                onDelete = { onEvent(BudgetScreenEvent.OnDeleteBudget(it)) },
             )
         }
 
@@ -192,19 +190,6 @@ internal fun BoxWithConstraintsScope.UI(
                 fontWeight = FontWeight.Bold
             )
         )
-    }
-
-    DeleteModal(
-        visible = deletingBudget != null,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(
-            R.string.confirm_budget_deletion_warning,
-            deletingBudget?.name?.value.orEmpty()
-        ),
-        dismiss = { deletingBudget = null }
-    ) {
-        deletingBudget?.let { onEvent(BudgetScreenEvent.OnDeleteBudget(it)) }
-        deletingBudget = null
     }
 
     BudgetModal(

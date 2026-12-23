@@ -140,6 +140,7 @@ class LeftADayAgreesTest : ComposeViewModelTest() {
     private fun tab(today: FixedTimeProvider = Today): BudgetScreenState {
         val viewModel = BudgetViewModel(
             appPreferences = appPreferences,
+            deleteWithUndo = mockk(),
             budgetRepository = mockk<BudgetRepository> { coEvery { findAll() } returns emptyList() },
             periodState = PeriodState(today),
             categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },

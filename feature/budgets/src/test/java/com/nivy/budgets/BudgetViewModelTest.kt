@@ -35,6 +35,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.Carried
 import com.nivy.domain.usecase.split.CarriedOverUseCase
@@ -82,6 +83,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
     private val rent = CategoryId(UUID.randomUUID())
 
     private val budgetRepository = mockk<BudgetRepository>(relaxUnitFun = true)
+    private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     private val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
     private val transactionRepository = mockk<TransactionRepository>()
     private val monthSplitUseCase = mockk<MonthSplitUseCase>()
@@ -122,6 +124,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,
             budgetRepository = budgetRepository,
+            deleteWithUndo = deleteWithUndo,
             periodState = PeriodState(FixedTime),
             categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
             accountRepository = mockk<AccountRepository> {
@@ -305,7 +308,7 @@ class BudgetViewModelTest : ComposeViewModelTest() {
             BudgetScreenEvent.OnReorder(emptyList()),
         )
 
-        coVerify(exactly = 1) { budgetRepository.deleteById(any()) }
+        coVerify(exactly = 1) { deleteWithUndo.budget(any()) }
         verify { saveHaptics wasNot Called }
     }
 

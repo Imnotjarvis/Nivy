@@ -31,7 +31,6 @@ import com.nivy.wallet.ui.edit.core.EditBottomSheet
 import com.nivy.wallet.ui.edit.core.Title
 import com.nivy.wallet.ui.edit.core.Toolbar
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalAddSave
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModal
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModalData
@@ -92,7 +91,7 @@ internal fun BoxWithConstraintsScope.UI(
         Toolbar(
             type = state.transactionType,
             initialTransactionId = screen.plannedPaymentRuleId,
-            onDeleteTrnModal = { open.delete = true },
+            onDeleteTrnModal = { onEvent(EditPlannedScreenEvent.OnDelete) },
             onChangeTransactionTypeModal = { open.changeType = true },
         )
 
@@ -228,16 +227,6 @@ internal fun BoxWithConstraintsScope.UI(
         dismiss = { open.description = false }
     )
 
-    DeleteModal(
-        visible = open.delete,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.planned_payment_confirm_deletion_description),
-        dismiss = { open.delete = false }
-    ) {
-        open.delete = false
-        onEvent(EditPlannedScreenEvent.OnDelete)
-    }
-
     ChangeTransactionTypeModal(
         title = stringResource(R.string.set_payment_type),
         visible = open.changeType,
@@ -303,7 +292,6 @@ private class OpenModals {
     var editCategory by mutableStateOf<CategoryModalData?>(null)
     var newAccount by mutableStateOf<AccountModalData?>(null)
     var description by mutableStateOf(false)
-    var delete by mutableStateOf(false)
     var changeType by mutableStateOf(false)
     var schedule by mutableStateOf<RecurringRuleModalData?>(null)
 
