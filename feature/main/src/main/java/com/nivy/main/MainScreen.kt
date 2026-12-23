@@ -23,15 +23,8 @@ import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.nivy.data.model.QuickAdd
 import com.nivy.navigation.QuickAddsScreen
 import com.nivy.wallet.data.AppBaseData
@@ -113,19 +106,9 @@ internal fun BoxWithConstraintsScope.QuickAddAmount(
     AmountModal(
         id = id,
         visible = quickAdd != null,
+        title = shown?.name(baseData).orEmpty(),
         currency = shown?.currency(baseData) ?: baseData.baseCurrency,
         initialAmount = null,
-        header = {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                modifier = Modifier.padding(start = 32.dp),
-                text = shown?.name(baseData).orEmpty(),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                ),
-            )
-        },
         dismiss = dismiss,
         onAmountChanged = onAmount,
     )

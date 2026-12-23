@@ -23,10 +23,14 @@ import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.util.UUID
 
-/** A dialog keeps what's typed or picked in it until it's gone, and starts anew the next time it opens. */
+/**
+ * A dialog keeps what's typed or picked in it until it's gone, and starts anew the next time it opens;
+ * and what the amount pad takes and what it doesn't, which keeps it open.
+ */
 class DialogsClosingTapTest : PageTapTest() {
     private var open by mutableStateOf(true)
     private var amount by mutableDoubleStateOf(50.0)
+    private var currency by mutableStateOf("EUR")
     private var description by mutableStateOf<String?>(null)
     private var title by mutableStateOf("Currency")
     private var savedCurrency: String? = null
@@ -57,8 +61,8 @@ class DialogsClosingTapTest : PageTapTest() {
         on({ AmountPad() }, tap("1"), tap("2"), tap("Enter"), openAgain)
 
         // then
-        lastOf("Enter") shouldContain "12"
-        words shouldContain "12.00"
+        lastOf("Enter") shouldContain "12 EUR"
+        words shouldContain "12.00 EUR"
     }
 
     @Test
@@ -67,9 +71,9 @@ class DialogsClosingTapTest : PageTapTest() {
         on({ AmountPad() }, tap("7"), tap("7"), closeSheet(), openAgain, look, tap("3"), tap("3"))
 
         // then
-        lastOf("Enter") shouldContain "77"
-        seen shouldContain "50.00"
-        words shouldContain "33"
+        lastOf("Enter") shouldContain "77 EUR"
+        seen shouldContain "50.00 EUR"
+        words shouldContain "33 EUR"
     }
 
     @Test
@@ -78,18 +82,104 @@ class DialogsClosingTapTest : PageTapTest() {
         on({ AmountPad() }, tap("7"), tap("7"), { amount = 20.0 }, look, tap("3"), tap("3"))
 
         // then
-        seen shouldContain "20.00"
-        words shouldContain "33"
+        seen shouldContain "20.00 EUR"
+        words shouldContain "33 EUR"
     }
 
     @Test
-    fun `the calculator keeps its sum, and the amount pad gets the result`() {
+    fun `the amount pad keeps what's typed as its currency changes, as with the account picked over it`() {
         // when
-        on({ AmountPad() }, tapNamed("Calculator"), tap("+"), tap("2"), tap("Done"))
+        on({ AmountPad() }, tap("7"), { currency = "USD" }, tap("+"), tap("5"))
 
         // then
-        lastOf("Calculator") shouldContain "50.00+2"
-        words shouldContain "52.00"
+        words shouldContainAll listOf("7+5", "= 12.00 USD")
+    }
+
+    @Test
+    fun `a sum typed on the amount pad shows what it comes to, which Enter takes`() {
+        // when
+        on({ AmountPad() }, tap("+"), tap("2"), look, tap("Enter"), openAgain)
+
+        // then
+        seen shouldContainAll listOf("50.00+2", "= 52.00 EUR")
+        amount shouldBe 52.0
+        lastOf("Enter") shouldContainAll listOf("50.00+2", "= 52.00 EUR")
+        words shouldContain "52.00 EUR"
+    }
+
+    @Test
+    fun `a sum below zero isn't entered, and the amount pad stays open on it`() {
+        // when
+        on({ AmountPad() }, tap("−"), tap("7"), tap("5"), tap("Enter"))
+
+        // then
+        words shouldContainAll listOf("50.00−75", "= -25.00 EUR", "Enter")
+        open shouldBe true
+        amount shouldBe 50.0
+    }
+
+    @Test
+    fun `a sum divided by zero isn't entered either`() {
+        // when
+        on({ AmountPad() }, tap("÷"), tap("0"), tap("Enter"))
+
+        // then
+        words shouldContainAll listOf("50.00÷0", "Enter")
+        words.filter { "=" in it } shouldBe emptyList()
+        open shouldBe true
+        amount shouldBe 50.0
+    }
+
+    @Test
+    fun `an amount that can be below zero has a button that turns it`() {
+        // when
+        on({ AmountPad(canBeBelowZero = true) }, tap("+/-"), look, tap("−"), tap("5"), tap("Enter"))
+
+        // then
+        seen shouldContain "-50.00 EUR"
+        amount shouldBe -55.0
+    }
+
+    @Test
+    fun `an amount that can be left empty is entered as 0`() {
+        // when
+        on({ AmountPad(emptyAmount = "Any amount") }, tapNamed("Backspace"), look, tap("Enter"))
+
+        // then
+        seen shouldContain "Any amount"
+        amount shouldBe 0.0
+        open shouldBe false
+    }
+
+    @Test
+    fun `any other amount isn't entered with nothing typed`() {
+        // when
+        on({ AmountPad() }, tapNamed("Backspace"), tap("Enter"))
+
+        // then
+        words shouldContainAll listOf("0 EUR", "Enter")
+        amount shouldBe 50.0
+        open shouldBe true
+    }
+
+    @Test
+    fun `a whole number's pad has no separator`() {
+        // when
+        on({ AmountPad(decimals = 0) }, tap("7"))
+
+        // then
+        words shouldContain "7 EUR"
+        words shouldNotContain "."
+    }
+
+    @Test
+    fun `backspace held clears the amount pad`() {
+        // when
+        on({ AmountPad() }, tap("+"), tap("2"), holdNamed("Backspace"), look, tap("7"))
+
+        // then
+        seen shouldContain "0 EUR"
+        words shouldContain "7 EUR"
     }
 
     @Test
@@ -148,12 +238,20 @@ class DialogsClosingTapTest : PageTapTest() {
     )
 
     @Composable
-    private fun BoxWithConstraintsScope.AmountPad() = AmountModal(
+    private fun BoxWithConstraintsScope.AmountPad(
+        canBeBelowZero: Boolean = false,
+        decimals: Int = 2,
+        emptyAmount: String? = null,
+    ) = AmountModal(
         // As the pages give it: another for each amount.
         id = remember(amount) { UUID.randomUUID() },
         visible = open,
-        currency = "EUR",
+        title = "Amount",
+        currency = currency,
         initialAmount = amount,
+        canBeBelowZero = canBeBelowZero,
+        decimalCountMax = decimals,
+        emptyAmount = emptyAmount,
         dismiss = close,
     ) { amount = it }
 

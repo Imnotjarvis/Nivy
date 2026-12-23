@@ -80,14 +80,14 @@ abstract class PageTapTest {
 
     /** Holds down the last that reads [text]. */
     protected fun hold(text: String): () -> Unit = {
-        val held = nodes().last { text in it.words() && SemanticsActions.OnLongClick in it.config }
-        checkNotNull(held.config[SemanticsActions.OnLongClick].action)()
+        nodes().last { text in it.words() && SemanticsActions.OnLongClick in it.config }.hold()
     }
 
     /** Taps the last that has no words of its own and reads as [name], as an arrow or an icon does. */
-    protected fun tapNamed(name: String): () -> Unit = {
-        nodes().last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.tap()
-    }
+    protected fun tapNamed(name: String): () -> Unit = { named(name).tap() }
+
+    /** Holds down the last that has no words of its own and reads as [name]. */
+    protected fun holdNamed(name: String): () -> Unit = { named(name).hold() }
 
     /** Taps the × of the sheet that's open. */
     protected fun closeSheet(): () -> Unit = {
@@ -104,6 +104,13 @@ abstract class PageTapTest {
     private fun SemanticsNode.tap() {
         if (SemanticsProperties.Disabled !in config) checkNotNull(config[SemanticsActions.OnClick].action)()
     }
+
+    private fun SemanticsNode.hold() {
+        checkNotNull(config[SemanticsActions.OnLongClick].action)()
+    }
+
+    private fun named(name: String): SemanticsNode =
+        nodes().last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
 
     private fun nodes(): List<SemanticsNode> = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
 
