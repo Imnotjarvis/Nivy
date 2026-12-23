@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +39,7 @@ import com.nivy.wallet.utils.unbroken
 import com.nivy.ui.R
 import com.nivy.design.system.colors.Gray
 import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.ui.component.nearDayName
 import com.nivy.wallet.ui.theme.components.CircleButton
 import com.nivy.wallet.ui.theme.components.IntervalPicker
 import com.nivy.wallet.ui.theme.components.SectionTitle
@@ -339,7 +339,7 @@ private fun DateRow(
                 }
         ) {
             val date = dateTime.toLocalDate()
-            val closeDay = date.closeDay()
+            val nearDay = nearDayName(date)
             // The short weekday name, then the date in the format the user chose, which stays on
             // one line when the two don't fit on one.
             val weekdayAndDate = date.formatLocal("EEE") + ", " + with(LocalTimeFormatter.current) {
@@ -347,14 +347,14 @@ private fun DateRow(
             }
 
             Text(
-                text = closeDay ?: weekdayAndDate,
+                text = nearDay ?: weekdayAndDate,
                 style = MaterialTheme.typography.titleLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Normal
                 )
             )
 
-            if (closeDay != null) {
+            if (nearDay != null) {
                 Spacer(Modifier.height(4.dp))
 
                 Text(
@@ -392,28 +392,5 @@ private fun RootScreen.pickDateAtNoon(
 ) {
     pickDate(initialDate = initialDate) {
         onDatePicked(it.atTime(LocalTime.NOON))
-    }
-}
-
-@Composable
-@ReadOnlyComposable
-private fun LocalDate.closeDay(): String? {
-    val today = LocalTimeProvider.current.localDateNow()
-    return when (this) {
-        today -> {
-            stringResource(R.string.today)
-        }
-
-        today.minusDays(1) -> {
-            stringResource(R.string.yesterday)
-        }
-
-        today.plusDays(1) -> {
-            stringResource(R.string.tomorrow)
-        }
-
-        else -> {
-            null
-        }
     }
 }

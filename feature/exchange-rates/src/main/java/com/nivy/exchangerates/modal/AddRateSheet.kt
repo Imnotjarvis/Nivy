@@ -29,6 +29,7 @@ import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.SheetLine
 import kotlinx.collections.immutable.ImmutableMap
 
 /**

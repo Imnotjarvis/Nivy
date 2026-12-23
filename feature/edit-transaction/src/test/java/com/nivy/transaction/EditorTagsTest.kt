@@ -299,6 +299,53 @@ class EditorTagsTest {
         tags.all shouldBe persistentListOf(work)
         tags.associated shouldBe persistentListOf(work.id)
     }
+
+    @Test
+    fun `the transaction's tags are named in the list's order, whatever a search leaves of it`() = runTest {
+        // given
+        coEvery {
+            transactionTags.associatedTagIds(AssociationId(transaction))
+        } returns persistentListOf(work.id, holiday.id)
+        coEvery { transactionTags.searchTags("ho") } returns persistentListOf(holiday)
+        val tags = editorTags()
+        tags.show(all = persistentListOf(holiday, tag("Home"), work), transaction = transaction)
+
+        // then
+        tags.names shouldBe listOf("Holiday", "Work")
+
+        // when
+        tags.onEvent(TagEvent.OnTagSearch("ho"))
+        advanceUntilIdle()
+
+        // then
+        tags.all shouldBe persistentListOf(holiday)
+        tags.names shouldBe listOf("Holiday", "Work")
+    }
+
+    @Test
+    fun `a tag chosen, renamed or deleted is named as it is then`() = runTest {
+        // given
+        val office = work.copy(name = NotBlankTrimmedString.unsafe("Office"))
+        coEvery { transactionTags.associatedTagIds(any()) } returns persistentListOf(holiday.id)
+        coEvery { transactionTags.associateTag(any(), work) } returns persistentListOf(holiday.id, work.id)
+        coEvery { transactionTags.updateTag(office) } returns persistentListOf(holiday, office)
+        coEvery { transactionTags.deleteTag(holiday) } returns persistentListOf(office)
+        val tags = editorTags()
+        tags.show(all = persistentListOf(holiday, work), transaction = transaction)
+
+        listOf(
+            TagEvent.OnTagSelect(work) to listOf("Holiday", "Work"),
+            TagEvent.OnTagEdit(office) to listOf("Holiday", "Office"),
+            TagEvent.OnTagDelete(holiday) to listOf("Office"),
+        ).forEach { (event, named) ->
+            // when
+            tags.onEvent(event)
+            advanceUntilIdle()
+
+            // then
+            tags.names shouldBe named
+        }
+    }
 }
 
 private fun tag(name: String) = Tag(
