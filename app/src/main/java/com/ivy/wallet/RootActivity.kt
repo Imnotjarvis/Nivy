@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
@@ -133,10 +132,10 @@ class RootActivity : ComponentActivity(), RootScreen {
         // then the window had nothing to draw.
         splashScreen.setKeepOnScreenCondition { navigation.currentScreen == null }
         setupApp()
-        setupBackHandling()
         setContent {
             val viewModel: RootViewModel = viewModel()
             val isSystemInDarkTheme = isSystemInDarkTheme()
+            val dark = isDarkTheme(themeState.theme, isSystemInDarkTheme)
 
             LaunchedEffect(isSystemInDarkTheme) {
                 viewModel.start(isSystemInDarkTheme, intent)
@@ -180,27 +179,30 @@ class RootActivity : ComponentActivity(), RootScreen {
 
                 false -> {
                     val undoViewModel: UndoViewModel = viewModel()
-                    NavigationRoot(navigation = navigation) { screen ->
-                        NivyTheme(
-                            theme = themeState.theme,
-                            periodState = periodState,
-                            mainScreenState = mainScreenState,
-                            includeSurface = screen?.isLegacy ?: true,
-                            timeConverter = timeConverter,
-                            timeProvider = timeProvider,
-                            timeFormatter = timeFormatter,
-                        ) {
-                            CompositionLocalProvider(LocalOutsideChanges provides undoViewModel.outsideChanges) {
-                                NivyNavGraph(screen) { hiddenFraction ->
-                                    UndoMessage(
-                                        // On the page on screen only: one it slides over, or that
-                                        // it uncovers, has none.
-                                        done = undoViewModel.offer?.done
-                                            .takeIf { screen == navigation.currentScreen },
-                                        categories = undoViewModel.categories,
-                                        onUndo = undoViewModel::undo,
-                                        hiddenFraction = hiddenFraction,
-                                    )
+                    // Around the pages too, for what parts one going back from the one behind it.
+                    NivyMaterial3Theme(dark = dark) {
+                        NavigationRoot(navigation = navigation) { screen ->
+                            NivyTheme(
+                                theme = themeState.theme,
+                                periodState = periodState,
+                                mainScreenState = mainScreenState,
+                                includeSurface = screen?.isLegacy ?: true,
+                                timeConverter = timeConverter,
+                                timeProvider = timeProvider,
+                                timeFormatter = timeFormatter,
+                            ) {
+                                CompositionLocalProvider(LocalOutsideChanges provides undoViewModel.outsideChanges) {
+                                    NivyNavGraph(screen) { hiddenFraction ->
+                                        UndoMessage(
+                                            // On the page on screen only: one it slides over, or that
+                                            // it uncovers, has none.
+                                            done = undoViewModel.offer?.done
+                                                .takeIf { screen == navigation.currentScreen },
+                                            categories = undoViewModel.categories,
+                                            onUndo = undoViewModel::undo,
+                                            hiddenFraction = hiddenFraction,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -208,11 +210,11 @@ class RootActivity : ComponentActivity(), RootScreen {
                 }
             }
 
-            NivyMaterial3Theme(dark = isDarkTheme(themeState.theme, isSystemInDarkTheme)) {
+            NivyMaterial3Theme(dark = dark) {
                 val background = MaterialTheme.colorScheme.background
                 LaunchedEffect(background) {
                     recentsCard(background.toArgb())
-                    // What a screen swiped down uncovers: the window, in the screens' own theme.
+                    // Under the screens as they come and go: the window, in their own theme.
                     window.setBackgroundDrawable(background.toArgb().toDrawable())
                 }
 
@@ -356,19 +358,6 @@ class RootActivity : ComponentActivity(), RootScreen {
                 setIsConfirmationRequired(false)
             }
         )
-    }
-
-    // Screens and dialogs handle back with Compose's BackHandler, which takes precedence over this
-    // callback. What they don't consume goes back a screen; at the first screen, or while the app
-    // is locked, it falls through to the default behaviour (leaving the app).
-    private fun setupBackHandling() {
-        onBackPressedDispatcher.addCallback(this) {
-            if (viewModel.isAppLocked() || !navigation.back()) {
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
-            }
-        }
     }
 
     override fun shareFile(fileUri: Uri, mimeType: String) {

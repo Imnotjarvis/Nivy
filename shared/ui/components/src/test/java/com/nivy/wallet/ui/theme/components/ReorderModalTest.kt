@@ -31,6 +31,7 @@ class ReorderModalTest : FingerTest() {
 
     // The dialog as its page has it: open until it's dismissed, with the amounts the page has loaded.
     private var open by mutableStateOf(true)
+    private var names = "ABCDE"
     private var amount by mutableIntStateOf(0)
 
     // What each tap on Done saved.
@@ -149,12 +150,29 @@ class ReorderModalTest : FingerTest() {
         saved.shouldBeEmpty()
     }
 
+    @Test
+    fun `a finger that goes on up past the list's end, then down, is the list's, not the sheet's`() {
+        // given: a few more rows than fit
+        names = "ABCDEFGHIJKLMNOP"
+
+        // when
+        touches({ Rows() }) {
+            val row = Offset(x = 400f, y = 1400f)
+            touch(listOf(row, row - Offset(x = 0f, y = 1000f)), legFrames = 5)
+            rest()
+            touch(listOf(row, row - Offset(x = 0f, y = 200f), row + Offset(x = 0f, y = 200f)), legFrames = 10)
+        }
+
+        // then
+        open shouldBe true
+    }
+
     // Their numbers aren't in their order, as those of categories listed by name.
     @Composable
     private fun Rows() = NivyPreview {
         ReorderModal(
             visible = open,
-            initialItems = "ABCDE".map { Row(name = it, order = ('E' - it).toDouble(), amount = amount) },
+            initialItems = names.map { Row(name = it, order = (names.last() - it).toDouble(), amount = amount) },
             dismiss = { open = false },
             titleContent = { Box(Modifier.fillMaxWidth().height(TitleHeight.dp).testTag(Title)) },
             onReordered = { saved += it },

@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,6 +36,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.colors.shown
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.motion.leaveTween
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.PageDim
 import com.nivy.ui.R
@@ -69,11 +71,11 @@ internal fun BoxWithConstraintsScope.BottomBar(
     // Registered as the menu opens, after the pages' own, so that back closes it first.
     if (expanded) BackHandler { setExpanded(false) }
 
-    // Like a dialog, the menu comes and goes in 200 ms: over the screen, which dims, the list grows
-    // out of the +'s corner as the + turns into an x, all together. The bar stays as it is.
+    // Like a dialog, the menu comes in 200 ms and goes in 150: over the screen, which dims, the list
+    // grows out of the +'s corner as the + turns into an x, all together. The bar stays as it is.
     val appeared = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = appearTween(),
+        animationSpec = if (expanded) appearTween() else leaveTween(),
         label = "add_menu",
     )
     val shown by remember { derivedStateOf { appeared.value > 0f } }
@@ -134,8 +136,9 @@ internal fun BoxWithConstraintsScope.BottomBar(
     // The accent, or the menu's grey as it opens: fading as the menu does, its + to what's readable
     // on the new color.
     val fabColor = if (expanded) MaterialTheme.colorScheme.onSurfaceVariant else Nivy
-    val fabFill by animateColorAsState(fabColor, appearTween(), label = "add_fill")
-    val fabSign by animateColorAsState(readableTint(fabColor, White), appearTween(), label = "add_sign")
+    val fade = if (expanded) appearTween<Color>() else leaveTween()
+    val fabFill by animateColorAsState(fabColor, fade, label = "add_fill")
+    val fabSign by animateColorAsState(readableTint(fabColor, White), fade, label = "add_sign")
     BottomBarFab(
         iconRotation = { 45f * appeared.value },
         hiddenFraction = hiddenFraction,

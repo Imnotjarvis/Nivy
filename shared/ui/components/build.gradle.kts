@@ -15,6 +15,7 @@ dependencies {
 
     implementation(libs.androidx.work)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.compose.lifecycle.runtime)
 
     testImplementation(projects.shared.data.coreTesting)
     testImplementation(projects.shared.ui.testing)

@@ -1,6 +1,5 @@
 package com.nivy.importdata.csvimport
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -12,6 +11,7 @@ import com.nivy.importdata.csvimport.flow.instructions.ImportInstructions
 import com.nivy.importdata.csvimport.flow.whileOn
 import com.nivy.importdata.usecase.CashewImportResult
 import com.nivy.navigation.ImportScreen
+import com.nivy.navigation.PageStepBackHandler
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
 
@@ -21,7 +21,7 @@ fun ImportCSVScreen(screen: ImportScreen) {
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
     // Past the first step, back returns to it (and does nothing while importing).
-    BackHandler(enabled = viewModel.importStep != ImportStep.IMPORT_FROM) {
+    PageStepBackHandler(enabled = viewModel.importStep != ImportStep.IMPORT_FROM) {
         viewModel.onBack()
     }
     val context = LocalContext.current

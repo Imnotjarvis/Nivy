@@ -1,7 +1,6 @@
 package com.nivy.importdata.csv
 
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +43,8 @@ import com.nivy.importdata.csvimport.flow.panel
 import com.nivy.importdata.csvimport.flow.readAsOne
 import com.nivy.importdata.csvimport.flow.whileOn
 import com.nivy.navigation.CSVScreen
+import com.nivy.navigation.PageStepBackHandler
+import com.nivy.navigation.navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.transaction.PanelPiece
@@ -56,9 +58,13 @@ fun BoxWithConstraintsScope.CSVScreen(screen: CSVScreen) {
     val state = viewModel.uiState()
     val onboardingViewModel: OnboardingViewModel = viewModel()
 
-    // Back does nothing while the file is imported, and lets go of a result.
-    BackHandler(enabled = state.uiState is UIState.Processing) {}
-    BackHandler(enabled = state.uiState is UIState.Result) { viewModel.onEvent(CSVEvent.LeaveResult) }
+    // Back does nothing while the file is imported.
+    PageStepBackHandler(enabled = state.uiState is UIState.Processing) {}
+    // Also as it goes from behind another page, or while the app's locked: it's still open then.
+    val nav = navigation()
+    DisposableEffect(screen) {
+        onDispose { if (!nav.isOpen(screen)) viewModel.onEvent(CSVEvent.Left) }
+    }
 
     val shown = whileOn(screen, state)
     when (val ui = shown.uiState) {
