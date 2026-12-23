@@ -19,6 +19,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.BudgetPageScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
@@ -38,6 +39,7 @@ class BudgetPageViewModel @Inject constructor(
     private val budgetsPeriod: BudgetsPeriod,
     private val budgetPageUseCase: BudgetPageUseCase,
     private val budgetRepository: BudgetRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val currencyRepository: CurrencyRepository,
@@ -175,7 +177,7 @@ class BudgetPageViewModel @Inject constructor(
     // Deleted, the budget has no page: loaded again, it closes, unless the database refused.
     private fun delete(id: BudgetId) {
         viewModelScope.launch {
-            if (userWrites.run(R.string.msg_change_not_saved) { budgetRepository.deleteById(id) }) load()
+            if (userWrites.run(R.string.msg_change_not_saved) { deleteWithUndo.budget(id) }) load()
         }
     }
 

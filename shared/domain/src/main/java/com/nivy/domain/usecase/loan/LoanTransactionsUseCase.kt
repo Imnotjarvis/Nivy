@@ -29,6 +29,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.UndoOffers
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import java.time.Instant
@@ -53,6 +54,7 @@ class LoanTransactionsUseCase @Inject constructor(
     private val timeProvider: TimeProvider,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val databaseTransaction: DatabaseTransaction,
+    private val undoOffers: UndoOffers,
 ) {
     /**
      * Saves [loan] and what follows from it: its records converted to its currency when its
@@ -78,6 +80,8 @@ class LoanTransactionsUseCase @Inject constructor(
             loanRepository.findRecordsByLoanId(loan).forEach { loanRepository.deleteRecordById(it.id) }
             loanRepository.deleteById(loan)
         }
+        // A payment deleted just before would come back without its loan.
+        undoOffers.withdraw()
     }
 
     /** Saves [record] of [loan], its transaction made, updated or removed as [createTransaction] asks. */

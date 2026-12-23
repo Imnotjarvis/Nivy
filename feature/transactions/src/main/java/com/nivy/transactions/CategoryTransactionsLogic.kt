@@ -12,6 +12,7 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.domain.usecase.transaction.TransactionsWithDateDividersUseCase
+import com.nivy.domain.usecase.transaction.asTheyAreNow
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming
@@ -64,8 +65,12 @@ class CategoryTransactionsLogic @Inject constructor(
         }.inAccounts(accounts)
 
     /** Those of the [transactions] a pie chart gave its slice's page, as [inPeriod] would have read them. */
-    fun among(transactions: List<Transaction>, category: Category?, accounts: Set<UUID>): List<Transaction> =
-        transactions.filter { it !is Transfer && it.category == category?.id }.inAccounts(accounts)
+    suspend fun among(transactions: List<Transaction>, category: Category?, accounts: Set<UUID>): List<Transaction> =
+        asTheyAreNow(transactions).filter { it !is Transfer && it.category == category?.id }.inAccounts(accounts)
+
+    /** The [transactions] a pie chart gave its slice's page, one deleted from it since left out. */
+    suspend fun asTheyAreNow(transactions: List<Transaction>): List<Transaction> =
+        transactionRepository.asTheyAreNow(transactions)
 
     suspend fun upcoming(category: Category?, range: FromToTimeRange, accounts: Set<UUID>): List<Transaction> =
         due(category, from = range.upcomingFrom(timeProvider), to = range.to())

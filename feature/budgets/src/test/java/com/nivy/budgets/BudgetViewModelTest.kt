@@ -179,7 +179,7 @@ class BudgetViewModelTest : BudgetTabTest() {
             BudgetScreenEvent.OnReorder(emptyList()),
         )
 
-        coVerify(exactly = 1) { budgetRepository.deleteById(any()) }
+        coVerify(exactly = 1) { deleteWithUndo.budget(any()) }
         verify { saveHaptics wasNot Called }
     }
 
