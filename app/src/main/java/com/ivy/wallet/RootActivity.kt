@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.viewModels
 import androidx.biometric.AuthenticationRequest
@@ -117,6 +118,9 @@ class RootActivity : ComponentActivity(), RootScreen {
         registerForActivityResult(CreateDocument("application/csv")) { it?.let(viewModel::filePicked) }
 
     private val openFileLauncher = registerForActivityResult(OpenFile) { it?.let(viewModel::filePicked) }
+
+    private val openFolderLauncher =
+        registerForActivityResult(OpenDocumentTree()) { it?.let(viewModel::folderPicked) }
 
     // Nothing to do with the answer: without the permission Android drops notifications.
     private val notificationPermissionLauncher = registerForActivityResult(RequestPermission()) {}
@@ -276,6 +280,11 @@ class RootActivity : ComponentActivity(), RootScreen {
     override fun openFile(onOpened: (Uri) -> Unit) {
         viewModel.awaitFile(onOpened)
         openFileLauncher.launch(arrayOf("*/*"))
+    }
+
+    override fun openFolder(onOpened: (Uri) -> Unit) {
+        viewModel.awaitFile(onOpened)
+        openFolderLauncher.launch(null)
     }
 
     // From Android 13, showsAppInRecents keeps the recent-apps view from showing the app. Before,

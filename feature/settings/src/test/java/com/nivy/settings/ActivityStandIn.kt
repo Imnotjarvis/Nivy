@@ -25,4 +25,6 @@ internal class ActivityStandIn(base: Context) : ContextWrapper(base), RootScreen
     override fun createNewFile(fileName: String, onCreated: (Uri) -> Unit) = Unit
 
     override fun openFile(onOpened: (Uri) -> Unit) = Unit
+
+    override fun openFolder(onOpened: (Uri) -> Unit) = Unit
 }
