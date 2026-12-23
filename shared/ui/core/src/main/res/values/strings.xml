@@ -316,9 +316,45 @@
     <string name="budget_no_expenses">Nothing spent in this budget in %1$s</string>
     <!-- A budget's page: what it allows, under its bar -->
     <string name="budget_page_of">Of %1$s</string>
+    <!-- A month's budget among its finished months: "Within its limit in 4 of the last 5 months" -->
+    <plurals name="budget_page_within_last_months">
+        <item quantity="one">Within its limit in %1$d of the\u00A0last\u00A0%2$d\u00A0month</item>
+        <item quantity="other">Within its limit in %1$d of the\u00A0last\u00A0%2$d\u00A0months</item>
+    </plurals>
+    <plurals name="budget_page_within_months">
+        <item quantity="one">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0month</item>
+        <item quantity="other">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0months</item>
+    </plurals>
+    <plurals name="budget_page_within_years">
+        <item quantity="one">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0year</item>
+        <item quantity="other">Within its limit in %1$d\u00A0of\u00A0%2$d\u00A0years</item>
+    </plurals>
     <!-- The pie chart: clears the slice picked -->
     <string name="piechart_show_all">Show all</string>
     <string name="piechart_received">Received</string>
+    <string name="piechart_where_it_came_from">Where it came from</string>
+    <string name="piechart_paid_from">Paid from</string>
+    <string name="piechart_paid_into">Paid into</string>
+    <!-- What the page's month comes to next to the one before: "86.00 EUR more than in October", or,
+         while the month runs, "86.00 EUR more than by Oct 9". The last two for months that start on
+         another day than the 1st, which have no name -->
+    <string name="piechart_more_than_in">%1$s more than in %2$s</string>
+    <string name="piechart_less_than_in">%1$s less than in %2$s</string>
+    <string name="piechart_more_than_by">%1$s more than by %2$s</string>
+    <string name="piechart_less_than_by">%1$s less than by %2$s</string>
+    <string name="piechart_more_than_before">%1$s more than the month before</string>
+    <string name="piechart_less_than_before">%1$s less than the month before</string>
+    <string name="piechart_no_expenses">No expenses</string>
+    <string name="piechart_no_expenses_in">Nothing spent in %1$s</string>
+    <string name="piechart_no_income">No income</string>
+    <string name="piechart_no_income_in">Nothing received in %1$s</string>
+    <!-- After "Nothing spent in" and "Nothing received in", for dates the bar over it names -->
+    <string name="piechart_this_period">this period</string>
+    <!-- The largest part of a total, by category or by account, and its share: "Groceries took the most, 41.6%" -->
+    <string name="shares_took_the_most">%1$s took the most, %2$s</string>
+    <string name="shares_brought_in_the_most">%1$s brought in the most, %2$s</string>
+    <string name="shares_paid_the_most">%1$s paid the most, %2$s</string>
+    <string name="shares_received_the_most">%1$s received the most, %2$s</string>
     <!-- The budget editor: what its categories and accounts mean, under their titles -->
     <string name="budget_categories_none">None picked, so all spending counts</string>
     <string name="budget_categories_picked">%1$d picked; none means all spending</string>

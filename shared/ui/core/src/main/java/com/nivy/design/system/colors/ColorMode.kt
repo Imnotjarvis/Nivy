@@ -39,8 +39,9 @@ fun Color.shown(): Color = if (ColorMode.minimal) ink.copy(alpha = alpha) else t
 
 /**
  * In minimal colors, the tone of a chart's part by its rank, for parts that aren't an account or a
- * category (which have their own greys), as a split bar's: three greys, each at 3:1 or more
- * against the cards' grey, darkest to lightest on light themes and the reverse on dark.
+ * category, as a split bar's: three greys, each at 3:1 or more against the cards' grey, darkest to
+ * lightest on light themes and the reverse on dark. Accounts and categories have their own greys, or
+ * a donut's ([partGreys]).
  */
 fun minimalTone(rank: Int): Color {
     val tones = if (ColorMode.dark) TonesDark else TonesLight

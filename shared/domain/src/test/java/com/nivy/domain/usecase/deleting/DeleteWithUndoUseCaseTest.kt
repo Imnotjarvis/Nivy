@@ -4,6 +4,8 @@ import com.nivy.base.model.TransactionType
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.LoanRecordId
@@ -24,6 +26,7 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.AccountRepository
+import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.SimulationRepository
@@ -53,6 +56,7 @@ class DeleteWithUndoUseCaseTest {
     }
     private val plannedPaymentRuleRepository = mockk<PlannedPaymentRuleRepository>(relaxUnitFun = true)
     private val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxUnitFun = true)
+    private val budgetRepository = mockk<BudgetRepository>(relaxUnitFun = true)
     private val loanRepository = mockk<LoanRepository>(relaxUnitFun = true)
     private val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxUnitFun = true)
     private val simulationRepository = mockk<SimulationRepository>(relaxUnitFun = true)
@@ -68,7 +72,7 @@ class DeleteWithUndoUseCaseTest {
         plannedPaymentRuleRepository = plannedPaymentRuleRepository,
         dueTransactionsUseCase = dueTransactionsUseCase,
         quickAddRepository = mockk(),
-        budgetRepository = mockk(),
+        budgetRepository = budgetRepository,
         loanRepository = loanRepository,
         loanTransactionsUseCase = loanTransactionsUseCase,
         simulationRepository = simulationRepository,
@@ -188,6 +192,34 @@ class DeleteWithUndoUseCaseTest {
         // then
         coVerify { loanRepository.saveRecord(record) }
         coVerify { dueTransactionsUseCase.takeBack(listOf(Handled(added, rule = null))) }
+    }
+
+    @Test
+    fun `a deleted budget comes back as it was last changed`() = runTest {
+        // given
+        val food = Budget(
+            id = BudgetId(UUID.randomUUID()),
+            name = NotBlankTrimmedString.unsafe("Food"),
+            amount = PositiveDouble.unsafe(400.0),
+            categories = emptyList(),
+            accounts = emptyList(),
+            orderNum = 0.0,
+        )
+        coEvery { budgetRepository.findAll() } returnsMany listOf(listOf(food), emptyList())
+
+        // when: Delete is tapped twice
+        useCase.budget(food.id)
+        useCase.budget(food.id)
+
+        // then
+        coVerify(exactly = 1) { budgetRepository.deleteById(food.id) }
+        undoOffers.current.value?.done shouldBe Undoable.DeletedBudget(food)
+
+        // when
+        undo()
+
+        // then
+        coVerify { budgetRepository.save(food) }
     }
 
     @Test

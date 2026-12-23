@@ -2,7 +2,7 @@ package com.nivy.domain.usecase.deleting
 
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountValue
-import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
 import com.nivy.data.model.LoanRecordId
 import com.nivy.data.model.PlannedPaymentRuleId
 import com.nivy.data.model.QuickAddId
@@ -86,8 +86,11 @@ class DeleteWithUndoUseCase @Inject constructor(
         undoOffers.offer(Undoable.DeletedQuickAdd(quickAdd)) { quickAddRepository.save(quickAdd) }
     }
 
-    suspend fun budget(budget: Budget) {
-        budgetRepository.deleteById(budget.id)
+    /** Deletes the budget with [id]; what was spent on it stays. */
+    suspend fun budget(id: BudgetId) {
+        // As it is now: changed on its page, the one another page holds may be older.
+        val budget = budgetRepository.findAll().find { it.id == id } ?: return
+        budgetRepository.deleteById(id)
         undoOffers.offer(Undoable.DeletedBudget(budget)) { budgetRepository.save(budget) }
     }
 

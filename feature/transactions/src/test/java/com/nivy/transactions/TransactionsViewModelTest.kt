@@ -794,7 +794,6 @@ class TransactionsViewModelTest {
             accounts = emptyList(),
             orderNum = 0.0,
         ),
-        month = "November 10 - 20",
         range = BudgetRange,
     )
 
