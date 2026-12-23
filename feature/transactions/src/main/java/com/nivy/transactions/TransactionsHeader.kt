@@ -40,7 +40,8 @@ import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.isDarkColor
-import com.nivy.design.system.motion.FadingContent
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.onTint
@@ -50,7 +51,7 @@ internal fun Header(
     screen: TransactionsScreen,
     state: TransactionsState,
     // The month's figures in the cards, and a category's under its name, which change with it.
-    month: FadingContent<TransactionsState>,
+    month: ChangingContent<TransactionsState>,
     itemColor: Color,
     pickedColor: Color,
     onEdit: () -> Unit,
@@ -97,26 +98,19 @@ internal fun Header(
         )
 
         // A category's figure, or the unspecified one's, is its month's; an account's, its balance, isn't.
-        val figure = month.shown.takeIf { account == null }
-        BalanceRow(
-            modifier = (if (figure != null) month.modifier else Modifier)
-                .padding(start = 32.dp)
-                .testTag("balance")
-                .clickableNoIndication(rememberInteractionSource()) {
-                    onBalanceClick()
-                },
-            textColor = contrastColor,
-            currency = currency,
-            balance = figure?.balance ?: state.balance,
-            balanceAmountPrefix = if (category != null) {
-                balancePrefix(
-                    income = month.shown.income,
-                    expenses = month.shown.expenses
+        if (account == null) {
+            InPlace(month) {
+                PageFigure(
+                    balance = month.shown.balance,
+                    currency = currency,
+                    textColor = contrastColor,
+                    prefix = category?.let { balancePrefix(month.shown.income, month.shown.expenses) },
+                    onClick = onBalanceClick,
                 )
-            } else {
-                null
             }
-        )
+        } else {
+            PageFigure(state.balance, currency, textColor = contrastColor, prefix = null, onClick = onBalanceClick)
+        }
 
         if (currency != state.baseCurrency && state.balanceBaseCurrency != null) {
             BalanceRow(
@@ -191,33 +185,49 @@ internal fun Header(
                     )
                 }
             }
-            IncomeExpensesCards(
-                history = month.shown.history,
-                currency = currency,
-                income = month.shown.income,
-                expenses = month.shown.expenses,
+            InPlace(month) {
+                IncomeExpensesCards(
+                    history = month.shown.history,
+                    currency = currency,
+                    income = month.shown.income,
+                    expenses = month.shown.expenses,
 
-                hasAddButtons = true,
+                    hasAddButtons = true,
 
-                // The page's surface, which the header's tint is made to stand off.
-                tileColor = MaterialTheme.colorScheme.surface,
-                figuresModifier = month.modifier,
-                incomeHeaderCardClicked = { showPieChart(TransactionType.INCOME) },
-                expenseHeaderCardClicked = { showPieChart(TransactionType.EXPENSE) },
-            ) { trnType ->
-                nav.navigateTo(
-                    EditTransactionScreen(
-                        initialTransactionId = null,
-                        type = trnType,
-                        accountId = account?.id?.value,
-                        categoryId = category?.id?.value
+                    // The page's surface, which the header's tint is made to stand off.
+                    tileColor = MaterialTheme.colorScheme.surface,
+                    incomeHeaderCardClicked = { showPieChart(TransactionType.INCOME) },
+                    expenseHeaderCardClicked = { showPieChart(TransactionType.EXPENSE) },
+                ) { trnType ->
+                    nav.navigateTo(
+                        EditTransactionScreen(
+                            initialTransactionId = null,
+                            type = trnType,
+                            accountId = account?.id?.value,
+                            categoryId = category?.id?.value
+                        )
                     )
-                )
+                }
             }
         }
 
         Spacer(Modifier.height(20.dp))
     }
+}
+
+// What the account holds, or what the category's month comes to, under its name.
+@Composable
+private fun PageFigure(balance: Double, currency: String, textColor: Color, prefix: String?, onClick: () -> Unit) {
+    BalanceRow(
+        modifier = Modifier
+            .padding(start = 32.dp)
+            .testTag("balance")
+            .clickableNoIndication(rememberInteractionSource(), onClick),
+        textColor = textColor,
+        currency = currency,
+        balance = balance,
+        balanceAmountPrefix = prefix,
+    )
 }
 
 @Composable

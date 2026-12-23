@@ -144,6 +144,9 @@ internal object SimulatorSample {
         SimulationItemKind.Once(PositiveDouble.unsafe(1_400.0), YearMonth.of(2027, 3), income = false),
     )
 
+    /** A rent of 600 EUR a month: with [Items], the savings run out in the second year ahead. */
+    val Rent = item(6, "Rent", repeating(600.0, every = 1))
+
     /**
      * The page over [range], with [items], the month by month panel on [selected] or the busiest,
      * and how much the expense [explored], or the costliest, can cost at the [floor].

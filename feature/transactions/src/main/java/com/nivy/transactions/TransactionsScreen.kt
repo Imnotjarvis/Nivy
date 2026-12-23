@@ -30,7 +30,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Transaction
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.design.utils.LocalScreenSize
 import com.nivy.design.utils.thenIf
@@ -39,6 +42,7 @@ import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.data.DueSection
 import androidx.compose.foundation.lazy.items
 import com.nivy.design.system.colors.Nivy
+import com.nivy.wallet.ui.component.transaction.RowsMotion
 import com.nivy.wallet.ui.component.transaction.SectionDivider
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.utils.horizontalSwipeListener
@@ -116,25 +120,15 @@ internal fun BoxWithConstraintsScope.UI(
     }
 
     // What the page shows of a month is the last of it that was whole: while another month's content
-    // is on its way, the one before stays, then fades through to it, sliding the way time goes. The
-    // same month loading again changes where it is. Before any was whole, it's what there is, and the
-    // first whole content takes its place at once.
+    // is on its way, the one before stays, then turns into it where it is. The same month loading again
+    // changes at once. Before any was whole, it's what there is, and the first whole content takes its
+    // place at once.
     val whole = rememberLastWhole(state) { state.contentPeriod != null }
-    val month = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.contentPeriod },
-        slide = { from, to -> to.period.directionFrom(from.period) },
-    )
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
     // For what changes with the month: the rest, as an account's balance, is the latest state's.
     val shown = month.shown
-    // While the chart folds or opens, the rows under it hold still and follow its edge: sliding on
-    // their own, they'd trail behind it.
     var chartFolding by remember { mutableStateOf(false) }
-    val rowsAnimated = rowsAnimated(
-        whole = state.contentPeriod != null,
-        changing = month.changing,
-        folding = chartFolding,
-    )
+    val rowsMotion = rowsMotion(state, month, folding = chartFolding)
     // The rows' actions are made here, as the list's content isn't composable and can't remember
     // them: given new ones each time, every row would be composed again.
     val onPayOrGet = { transaction: Transaction -> onEvent(TransactionsEvent.PayOrGet(screen, transaction)) }
@@ -265,15 +259,26 @@ internal fun BoxWithConstraintsScope.UI(
 
             if (shown.periodChart != null) {
                 item(key = "period_chart") {
-                    PeriodChartPanel(
-                        modifier = month.modifier.padding(top = 16.dp),
-                        chart = shown.periodChart,
-                        period = shown.period,
-                        currency = currency,
-                        expanded = state.periodChartExpanded,
-                        onExpandedChange = { onEvent(TransactionsEvent.SetPeriodChartExpanded(it)) },
-                        onFoldingChange = { chartFolding = it },
-                    )
+                    // Next to a month without one, it comes as any part does, and goes with the rows: its
+                    // item only fades it out, as fading it in too would keep it behind the rest.
+                    InPlace(
+                        change = month,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = null,
+                            placementSpec = null,
+                            fadeOutSpec = if (rowsMotion == RowsMotion.Still) null else appearTween(),
+                        ),
+                    ) {
+                        PeriodChartPanel(
+                            modifier = Modifier.padding(top = 16.dp),
+                            chart = shown.periodChart,
+                            period = shown.period,
+                            currency = currency,
+                            expanded = state.periodChartExpanded,
+                            onExpandedChange = { onEvent(TransactionsEvent.SetPeriodChartExpanded(it)) },
+                            onFoldingChange = { chartFolding = it },
+                        )
+                    }
                 }
             }
 
@@ -314,8 +319,8 @@ internal fun BoxWithConstraintsScope.UI(
                 // The page's own account or category isn't repeated on each of its rows.
                 pageAccountId = screen.accountId,
                 pageCategoryId = screen.categoryId,
-                animated = rowsAnimated,
-                itemModifier = month.modifier,
+                motion = rowsMotion,
+                change = month,
             )
         }
     }
@@ -359,19 +364,33 @@ internal fun BoxWithConstraintsScope.UI(
     )
 }
 
-// Whether the rows move on their own: not while a month's change moves them with its figures or the
-// chart's fold with its edge, nor unless the content was [whole] before it changed too, so that
-// what's left from another month or another page is replaced, not faded out row by row. A lazy list
-// fades a row in by whether it animates in the frame it's added, and out by whether it did the last
-// time it was drawn, so they're animated from the frame after whole content is drawn.
+// How the rows move: as another month's take their place, each comes and goes where it is; in the same
+// month, those around one that comes or goes slide to their new places. While the chart folds or opens
+// they follow its edge: sliding on their own, they'd trail behind it. They still fade, as another month can
+// come before it's done. Until whole content has been drawn they don't move at all, for what's left from
+// another month or another page to be replaced, not faded out row by row. A lazy list fades a row in by
+// how it moves in the frame it's added, and out by how it did the last time it was drawn: the rows move
+// from the frame after whole content is drawn, and still do while another month's content is on its way.
 @Composable
-private fun rowsAnimated(whole: Boolean, changing: Boolean, folding: Boolean): Boolean {
+private fun rowsMotion(
+    state: TransactionsState,
+    month: ChangingContent<TransactionsState>,
+    folding: Boolean,
+): RowsMotion {
+    val shown = month.shown.contentPeriod
+    // Without whole content for the month that shows, what's on its way is another page's.
+    val whole = shown != null && (state.contentPeriod != null || state.period != shown)
     var wasWhole by remember { mutableStateOf(false) }
     LaunchedEffect(whole) {
         withFrameNanos {}
         wasWhole = whole
     }
-    return whole && wasWhole && !changing && !folding
+    return when {
+        month.changing -> RowsMotion.InPlace
+        !whole || !wasWhole -> RowsMotion.Still
+        folding -> RowsMotion.InPlace
+        else -> RowsMotion.Each
+    }
 }
 
 // Rounded corners top effect: the list's surface starts under the header, its corners over the

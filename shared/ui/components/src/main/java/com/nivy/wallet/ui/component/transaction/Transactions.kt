@@ -31,8 +31,22 @@ import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.PageEnd
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.appearTween
 import java.util.UUID
+
+/** How a list's transactions move as what they are changes. */
+enum class RowsMotion {
+    /** They don't, for content that's replaced as a whole or moves with what's around it. */
+    Still,
+
+    /** Each comes and goes where it is, as another month's content takes the place of one's. */
+    InPlace,
+
+    /** Each fades in and out, and the others slide to their new places. */
+    Each,
+}
 
 /**
  * A list's transactions: what's upcoming and what's overdue, each a panel under its header, which
@@ -62,11 +76,9 @@ fun LazyListScope.transactions(
     // The page's own account and category, on its page.
     pageAccountId: UUID? = null,
     pageCategoryId: UUID? = null,
-    // Items fade in, fade out and slide to their new places; false for a list whose content a fade
-    // through is changing as a whole.
-    animated: Boolean = true,
-    // Every item's, on what it draws: to change what the list shows as one, with what's around it.
-    itemModifier: Modifier = Modifier,
+    motion: RowsMotion = RowsMotion.Each,
+    // What the list is of, where it changes in place: a section's header stays in the list through it.
+    change: ChangingContent<*>? = null,
 ) {
     val rows = Rows(
         baseData = baseData,
@@ -75,8 +87,8 @@ fun LazyListScope.transactions(
         pageCategoryId = pageCategoryId,
         onPayOrGet = onPayOrGet,
         onSkip = onSkipTransaction,
-        animated = animated,
-        modifier = itemModifier,
+        motion = motion,
+        change = change,
     )
 
     upcomingSection(
@@ -100,7 +112,7 @@ fun LazyListScope.transactions(
 
     if (upcoming?.trns.isNullOrEmpty() && overdue?.trns.isNullOrEmpty() && history.isEmpty()) {
         item(key = "empty_state") {
-            Animated(animated, itemModifier) {
+            Staying(rows) {
                 EmptyState(
                     icon = R.drawable.ic_notransactions_l,
                     title = emptyStateTitle,
@@ -111,7 +123,7 @@ fun LazyListScope.transactions(
     }
 
     item(key = "last_item_spacer") {
-        Animated(animated, itemModifier) {
+        Moving(rows.motion) {
             Spacer(Modifier.height(lastItemSpacer))
         }
     }
@@ -125,8 +137,8 @@ private class Rows(
     val pageCategoryId: UUID?,
     val onPayOrGet: (Transaction) -> Unit,
     val onSkip: (Transaction) -> Unit,
-    val animated: Boolean,
-    val modifier: Modifier,
+    val motion: RowsMotion,
+    val change: ChangingContent<*>?,
 )
 
 private fun LazyListScope.upcomingSection(
@@ -140,7 +152,7 @@ private fun LazyListScope.upcomingSection(
         item(
             key = "upcoming_section"
         ) {
-            Animated(rows.animated, rows.modifier) {
+            Staying(rows) {
                 Spacer(Modifier.height(SectionsApart))
                 DueSectionHeader(
                     expanded = upcoming.expanded,
@@ -175,7 +187,7 @@ private fun LazyListScope.overdueSection(
         item(
             key = "overdue_section"
         ) {
-            Animated(rows.animated, rows.modifier) {
+            Staying(rows) {
                 Spacer(Modifier.height(SectionsApart))
                 DueSectionHeader(
                     expanded = overdue.expanded,
@@ -192,7 +204,7 @@ private fun LazyListScope.overdueSection(
 
         if (overdue.expanded) {
             item(key = "overdue_skip_all") {
-                Animated(rows.animated, rows.modifier) {
+                Moving(rows.motion) {
                     // On the section's panel, under its header, in from its sides as the rows' content
                     // is, on the page's color as each row's Skip is.
                     Box(
@@ -234,7 +246,7 @@ private fun LazyListScope.trnItems(
         key = { _, transaction -> transaction.id.value }
     ) { index, transaction ->
         val nav = navigation()
-        Animated(rows.animated, rows.modifier) {
+        Moving(rows.motion) {
             TransactionCard(
                 baseData = rows.baseData,
 
@@ -270,7 +282,7 @@ private fun LazyListScope.historySection(
                 }
             }
         ) { index, item ->
-            Animated(rows.animated, rows.modifier) {
+            Moving(rows.motion) {
                 when (item) {
                     is TransactionHistoryEntry -> {
                         val nav = navigation()
@@ -319,24 +331,36 @@ private fun LazyListScope.historySection(
 }
 
 /**
- * [content], drawn with [modifier]. When [animated], its item fades in as it's added, fades out as
- * it's removed and slides to its new place when what's above it changes: rows come and go softly,
- * and what's around them follows. Switching [animated] keeps [content] as it is.
+ * An item's [content], moving as [motion] says. Another [motion] keeps [content] as it is.
  *
- * In a column, as the list lays out an item's own children: a section's or a day's header is a
- * spacer then its row, and in a box the row would cover its spacer, losing the room above it.
+ * In a column, as the list lays out an item's own children: a day's header is a spacer then its row,
+ * and in a box the row would cover its spacer, losing the room above it.
  */
 @Composable
-private fun LazyItemScope.Animated(animated: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
-        if (animated) {
-            modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
-        } else {
-            modifier
-        }
-    ) {
-        content()
+private fun LazyItemScope.Moving(motion: RowsMotion, content: @Composable () -> Unit) {
+    Column(moving(motion, fadesIn = true)) { content() }
+}
+
+/**
+ * As [Moving], for an item that can stay while the list changes in place to other content, its own changing
+ * with it, as a section's header does. One that comes with that content fades in as a part of the change.
+ */
+@Composable
+private fun LazyItemScope.Staying(rows: Rows, content: @Composable () -> Unit) {
+    if (rows.change == null) {
+        Moving(rows.motion, content)
+    } else {
+        InPlace(rows.change, moving(rows.motion, fadesIn = rows.motion == RowsMotion.Each)) { content() }
     }
+}
+
+private fun LazyItemScope.moving(motion: RowsMotion, fadesIn: Boolean): Modifier = when (motion) {
+    RowsMotion.Still -> Modifier
+    RowsMotion.InPlace, RowsMotion.Each -> Modifier.animateItem(
+        fadeInSpec = if (fadesIn) appearTween() else null,
+        placementSpec = if (motion == RowsMotion.Each) appearTween() else null,
+        fadeOutSpec = appearTween(),
+    )
 }
 
 private fun onTransactionClick(

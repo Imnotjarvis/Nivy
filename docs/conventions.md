@@ -341,6 +341,15 @@ One that looks smaller than those around it gives way to another drawing, as
   end, floating over the page (`MainActionBar`); only Insights' is in its question's box, an arrow
   up, as in any chat, which TalkBack reads as "Get insights", or Try again. Where it sits at the
   foot with a sheet's ×, the two stand apart, with no line drawn through them.
+- **Changes in place:** another month, another range or the same money split another way takes the
+  place of what's shown where it is: one picture turns into the other in 200 ms
+  (`rememberChangeInPlace`, `InPlace`), with no slide and nothing blank between, so that all that's
+  seen to change is what differs. What it's picked with stays out of it: a month's bar, a selector's
+  track, whose fill glides. It moves only once the new content is loaded, and built, so a long page
+  is a lazy list, which builds what's on screen. A list's rows come and go where they are
+  (`RowsMotion.InPlace`); they slide to a new place only within the same content, as when one above
+  them is deleted. Only another page, as a main tab, fades out before the next fades in
+  (`FadeThrough`), and a page's title as its total takes its place.
 - **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
   (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
   the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a

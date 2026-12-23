@@ -24,10 +24,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import com.nivy.data.model.Transaction
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.home.customerjourney.CustomerJourney
 import com.nivy.wallet.LocalMainScreenState
+import com.nivy.wallet.ui.component.transaction.RowsMotion
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.navigation
@@ -75,28 +78,22 @@ internal fun BoxWithConstraintsScope.HomeUi(
     val nav = navigation()
 
     // What the list shows is the last state whose month was whole: while another month's content is
-    // on its way, the one before stays, then fades through to it, sliding the way time goes. The
-    // same month loading again changes where it is. A whole state's period is its content's.
+    // on its way, the one before stays, then turns into it where it is. The same month loading again
+    // changes at once.
     val whole = rememberLastWhole(uiState) { uiState.contentPeriod != null }
-    val month = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.contentPeriod },
-        slide = { from, to -> to.period.directionFrom(from.period) },
-    )
-    val shown = month.shown
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
 
-    // A new list for each month shown: a list's first rows don't fade in one by one, so a month
-    // the fade through brings comes with its rows as visible as its totals, and rows added in it
-    // later fade in.
-    key(shown.contentPeriod) {
+    // One list whichever the month, so that its header, where the month is picked, stays through a change.
+    // Only the first whole content has a new one: a list's first rows don't fade in one by one, so what
+    // was left from another month is replaced at once.
+    key(month.shown.contentPeriod != null) {
         HomeLazyColumn(
-            state = shown,
+            month = month,
             onEvent = onEvent,
             onSkipAllTransactions = { skipAllModalVisible = true },
             listState = listState,
             pull = pullToSearch,
             modifier = modifier.nestedScroll(pullToSearch),
-            itemModifier = month.modifier,
             header = {
                 HomeHeader(
                     period = uiState.period,
@@ -158,15 +155,15 @@ internal fun BoxWithConstraintsScope.HomeUi(
 
 @Composable
 private fun HomeLazyColumn(
-    state: HomeState,
+    month: ChangingContent<HomeState>,
     onEvent: (HomeEvent) -> Unit,
     onSkipAllTransactions: (List<Transaction>) -> Unit,
     listState: LazyListState,
     pull: PullToSearch,
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    itemModifier: Modifier = Modifier,
 ) {
+    val state = month.shown
     val emptyStateTitle = stringResource(R.string.no_transactions)
     // One step: the month is in the header already.
     val emptyStateText = stringResource(R.string.no_transactions_description)
@@ -189,7 +186,7 @@ private fun HomeLazyColumn(
         }
         item {
             CashFlowInfo(
-                modifier = itemModifier,
+                month = month,
                 currency = state.baseData.baseCurrency,
                 balance = state.balance.toDouble(),
 
@@ -204,18 +201,19 @@ private fun HomeLazyColumn(
             )
         }
         item {
-            CustomerJourney(
-                modifier = itemModifier,
-                customerJourneyCards = state.customerJourneyCards,
-                onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
-            )
+            // The same cards whichever the month, but its lines over them, more or fewer, move them.
+            InPlace(month) {
+                CustomerJourney(
+                    customerJourneyCards = state.customerJourneyCards,
+                    onDismiss = { onEvent(HomeEvent.DismissCustomerJourneyCard(it)) },
+                )
+            }
         }
 
         // Nothing until the month's transactions are loaded, rather than "No transactions" while
         // they are; then they fade in.
         if (state.historyLoaded) {
             transactions(
-                itemModifier = itemModifier,
                 baseData = state.baseData,
                 upcoming = state.upcoming,
                 setUpcomingExpanded = setUpcomingExpanded,
@@ -231,8 +229,9 @@ private fun HomeLazyColumn(
                 onSkipAllTransactions = onSkipAllTransactions,
                 compact = state.compactTransactions,
                 // The search bar moves the rows with the totals as it comes and goes: sliding on their
-                // own, they'd trail behind.
-                animated = !pull.moving,
+                // own, they'd trail behind. They still fade, as a month can come while it's part way.
+                motion = if (month.changing || pull.moving) RowsMotion.InPlace else RowsMotion.Each,
+                change = month,
             )
         }
     }

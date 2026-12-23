@@ -1,6 +1,6 @@
 package com.nivy.reports.trends
 
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.google.testing.junit.testparameterinjector.TestParameter
@@ -45,7 +45,7 @@ class TrendsPaparazziTest(
                 timeProvider = TrendsSample.November9,
             ) {
                 val scrolled = with(LocalDensity.current) { part.scrolled.dp.roundToPx() }
-                TrendsUi(state = TrendsSample.State, onEvent = {}, scrollState = rememberScrollState(scrolled))
+                TrendsUi(state = TrendsSample.State, onEvent = {}, listState = rememberLazyListState(0, scrolled))
             }
         }
     }

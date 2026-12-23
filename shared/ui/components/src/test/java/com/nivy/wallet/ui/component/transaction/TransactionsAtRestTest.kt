@@ -101,7 +101,7 @@ class TransactionsAtRestTest {
                         setUpcomingExpanded = {},
                         setOverdueExpanded = {},
                         compact = compact,
-                        animated = animated,
+                        motion = if (animated) RowsMotion.Each else RowsMotion.Still,
                     )
                 }
             }

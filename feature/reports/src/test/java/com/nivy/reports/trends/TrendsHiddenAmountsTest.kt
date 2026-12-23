@@ -20,7 +20,7 @@ class TrendsHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `no amount can be read on Trends`() {
         // when
-        val left = amountsLeftOn(mayStay = setOf("under 15 EUR")) {
+        val left = amountsLeftOn(mayStay = setOf("under 15 EUR"), phone = WholePage) {
             NivyPreview(timeProvider = TrendsSample.November9) { TrendsUi(state = TrendsSample.State, onEvent = {}) }
         }
 
@@ -30,6 +30,8 @@ class TrendsHiddenAmountsTest : HiddenAmountsTest() {
             "Hidden",
             "Owned\u00A0****\u00A0· Owed\u00A0****\u00A0· Net\u00A0****\u00A0EUR",
             "Heading for **** EUR by February",
+            // The last of the page: all of it was looked at.
+            "Busiest day",
         )
         said shouldNotContain "****"
     }

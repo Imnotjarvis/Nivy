@@ -8,13 +8,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
+import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
-import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,10 +32,10 @@ import java.awt.image.BufferedImage
 /**
  * Another range picked, the simulator keeps what it shows under the range's selector whole while
  * the state's projection is still the old range's, until the new range's is worked out; then it
- * changes by a fade through, sliding the way the selector's fill went: a longer range comes in from
- * the end, a shorter one from the start. Another projection of the same range changes where it is,
- * and the first projection shows at once. Measured on frames 20 ms apart, the state changing once
- * the first frame is drawn, the page scrolled down to where the items meet the month by month panel.
+ * turns into the new range's where it is, the items with it, the same ones as before. What's the
+ * same in both never changes on the way. Another projection of the same range and the first
+ * projection show at once. Measured on frames 20 ms apart, the state changing once the first frame
+ * is drawn, the page scrolled down to where the items meet the month by month panel.
  */
 class SimulatorRangeChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -49,38 +58,73 @@ class SimulatorRangeChangeTest {
     }
 
     @Test
-    fun `a longer range comes in from the end`() {
-        // given
-        val rest = atRest(Five)
+    fun `a longer range's projection takes the place of the one shown`() = turnsInPlace(from = Year, to = Five)
 
-        // when
-        animate(to = Five)
+    @Test
+    fun `a shorter range's projection takes the place of the one shown`() = turnsInPlace(from = Five, to = Year)
 
-        // then
-        val (start, atRest) = changing(rest)
-        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+    @Test
+    fun `so do those further down the page`() {
+        turnsInPlace(from = Year, to = Five, scrolled = Savings)
+        turnsInPlace(from = Five, to = Year, scrolled = Savings)
     }
 
     @Test
-    fun `a shorter range comes from the start`() {
-        // given
-        val rest = atRest(Year)
+    fun `the money pressure and a usual month do too`() {
+        // given: five years ahead without the fuel, as the sample's usual month is the same over any range
+        val new = Five.copy(projection = SimulatorSample.state(SimulatorRange.FiveYears, WithoutFuel).projection)
 
-        // when
-        animate(from = Five, to = Year)
-
-        // then
-        val (start, atRest) = changing(rest)
-        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        // then: under the range's selector, whose fill glides
+        turnsInPlace(from = Year, to = new, scrolled = 0, under = SelectorBottom)
     }
 
     @Test
-    fun `the same range's projection changes where it is`() {
+    fun `the items do too, as what's over them says more over one range than over the other`() {
+        // given: savings that run out in the second year, which only two years ahead say
+        val items = SimulatorSample.Items + SimulatorSample.Rent
+        val year = SimulatorSample.state(items = items)
+        val two = SimulatorSample.state(items = items, range = SimulatorRange.TwoYears)
+
+        // then
+        turnsInPlace(from = year, to = two, scrolled = 0, under = SelectorBottom)
+        turnsInPlace(from = two, to = year, scrolled = 0, under = SelectorBottom)
+        turnsInPlace(from = year, to = two)
+        turnsInPlace(from = two, to = year)
+    }
+
+    @Test
+    fun `the items' switches are the same ones over another range`() {
+        // given
+        val switches = mutableListOf<List<Int>>()
+
+        // when
+        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
+            Page(scrolled = 0) {
+                var state by remember { mutableStateOf(Year) }
+                val root = LocalView.current as RootForTest
+                LaunchedEffect(Unit) {
+                    withFrameNanos {}
+                    switches += root.switches()
+                    state = Five
+                    repeat(AtRestFrames) { withFrameNanos {} }
+                    switches += root.switches()
+                }
+                state
+            }
+        }
+
+        // then
+        val (old, new) = switches
+        assertEquals("a switch for each item", Year.items.size, old.size)
+        assertEquals("TalkBack finds the ones it knows", old, new)
+    }
+
+    @Test
+    fun `the same range's projection changes at once`() {
         // given
         // The projection with the fuel switched off, the items as they were: a switch moves as it's
         // flipped, and that isn't part of the change.
-        val withoutFuel = SimulatorSample.state(items = SimulatorSample.Items.map { it.copy(on = it.on && it != Fuel) })
-        val new = Year.copy(projection = withoutFuel.projection)
+        val new = Year.copy(projection = SimulatorSample.state(items = WithoutFuel).projection)
         val rest = atRest(new)
 
         // when
@@ -106,24 +150,26 @@ class SimulatorRangeChangeTest {
         assertTrue("the frame it shows in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
-    // What a range change has in common, checked against [rest]: the content fades out and the new
-    // range's comes in to its place. Returns where the first rows that change start on their middle
-    // row, 100 ms in and at rest.
-    private fun changing(rest: BufferedImage): Pair<Int, Int> {
-        val old = frames.first()
-        val page = rest.getRGB(0, rest.height - 1)
-        val part = (0 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val change = frames.indexOfFirst { !it.same(old, part) }
-        assertTrue("the content changes", change > 0)
-        val fading = frames.after(change, 40).ink(part, page) / old.ink(part, page)
-        assertTrue("40 ms in, the old range's content is fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 100)
-        val coming = arriving.ink(part, page) / rest.ink(part, page)
-        assertTrue("100 ms in, the new range's content is coming in: %.2f".format(coming), coming in Partly)
-        val done = frames.after(change, 360)
-        assertTrue("360 ms in, the new range is drawn as at rest", done.same(rest, 0 until rest.height))
-        val middle = (part.first + part.last) / 2
-        return arriving.start(middle, page) to rest.start(middle, page)
+    // From [from] to another range's [to], the page [scrolled] down, in dp: it turns into it where it is, on
+    // the rows [under] this many dp of the screen.
+    private fun turnsInPlace(
+        from: SimulatorState,
+        to: SimulatorState,
+        scrolled: Int = Scrolled,
+        under: Double = 0.0,
+    ) {
+        // given
+        val rest = atRest(to, scrolled)
+
+        // when
+        animate(from, to, scrolled)
+
+        // then
+        val rows = (under * PxPerDp).toInt() until rest.height
+        frames.assertTurnsInPlace(rest, rows)
+        val jump = frames[frames.firstChange(rows)].furthest(frames.first(), rows)
+        assertTrue("nothing jumps to its new place: a pixel changes by $jump at first", jump < Jump)
+        frames.clear()
     }
 
     // [from], then [to], once the first frame is drawn, the page [scrolled] down, in dp.
@@ -154,12 +200,15 @@ class SimulatorRangeChangeTest {
         }
     }
 
-    // The most ink among [rows]: the color furthest from the [page]'s.
-    private fun BufferedImage.ink(rows: IntRange, page: Int): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
+    // What TalkBack knows the page's switches by.
+    private fun RootForTest.switches(): List<Int> = semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+        .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
+        .map { it.id }
 
-    // Where something is first drawn on [row], from the screen's start.
-    private fun BufferedImage.start(row: Int, page: Int): Int = (0 until width).first { x -> getRGB(x, row) != page }
+    // How far the pixel of these [rows] furthest from its color in [other] is from it.
+    private fun BufferedImage.furthest(other: BufferedImage, rows: IntRange): Int = rows.maxOf { y ->
+        (0 until width).maxOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)) }
+    }
 
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
@@ -167,26 +216,33 @@ class SimulatorRangeChangeTest {
         return getRGB(0, rows.first, width, height, null, 0, width)
             .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
     }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 }
 
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
-private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
+
+// What another range takes to be at rest, in frames.
+private const val AtRestFrames = 20
 
 // How far down, in dp, the page is scrolled: the range's selector above, the items' end and the
 // month by month panel, or the savings five years ahead, on screen.
 private const val Scrolled = 400
+
+// Further down: the month by month panel and the savings under it, or the savings five years ahead and how
+// much an expense can cost.
+private const val Savings = 1_100
+
+// What a pixel's channels together change by as what's drawn there goes at once: a text's on its panel is
+// near three times this.
+private const val Jump = 250
+
+// Where the range's selector ends, in dp, at the page's top.
+private const val SelectorBottom = 200.0
 
 // The first car a year ahead, and five years ahead, each range's projection worked out from the
 // sample's months.
 private val Year = SimulatorSample.state()
 private val Five = SimulatorSample.state(range = SimulatorRange.FiveYears)
 private val Fuel = SimulatorSample.Items[2]
-
-// How much of the ink counts as part of it.
-private val Partly = 0.05..0.95
+private val WithoutFuel = SimulatorSample.Items.map { it.copy(on = it.on && it != Fuel) }

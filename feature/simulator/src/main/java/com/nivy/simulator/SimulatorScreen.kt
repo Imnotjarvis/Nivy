@@ -16,14 +16,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
@@ -39,7 +42,6 @@ import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
-import kotlin.math.sign
 
 @Composable
 fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
@@ -66,19 +68,19 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
 ) {
     val nav = navigation()
     // What the page shows under the range's selector is the last state that was whole: while another
-    // range's projection is on its way, the one before stays, then fades through to it, sliding the
-    // way the selector's fill went. The same range's projection changes where it is. A whole state's
-    // projection, if it has one, is its range's. Without a projection the page follows the latest.
+    // range's projection is on its way, the one before stays, then turns into it where it is. The same
+    // range's projection changes at once. A whole state's projection, if it has one, is its range's.
+    // Without a projection the page follows the latest.
     val whole = rememberLastWhole(state) { state.projection == null || state.projection.range == state.range }
-    val range = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.projection?.range },
-        slide = { from, to ->
-            val old = from.projection?.range
-            val new = to.projection?.range
-            if (old != null && new != null) new.compareTo(old).sign else 0
-        },
-    )
+    val range = rememberChangeInPlace(target = whole, contentKey = { it.projection?.range })
+    // How far the chips of the expenses to explore are scrolled: kept over their panel, which is built
+    // anew for another range, and let go with it.
+    val chips = key(whole.room == null) { rememberScrollState() }
+    // The items are the same over any range: they're taken along as what's around them is built anew for
+    // another, so TalkBack stays on a switch, and turn with it where it is, as they can come lower or higher.
+    val items = remember {
+        movableContentOf<SimulatorState, (SimulatorEvent) -> Unit> { shown, onItemEvent -> Items(shown, onItemEvent) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -109,7 +111,9 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
             Spacer(Modifier.height(12.dp))
         }
         RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
-        SimulatorContent(state = range.shown, modifier = range.modifier, onEvent = onEvent)
+        InPlace(range) {
+            SimulatorContent(range.shown, chips, onEvent) { items(range.shown, onEvent) }
+        }
         Spacer(Modifier.height(PageEnd))
     }
 
@@ -126,14 +130,16 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
 
 // What lies under the range's selector, as one block: the money pressure, a usual month, the
 // simulation's items, the months one by one, the savings and how much an expense can cost, each
-// financing's numbers and the button that goes ahead with them.
+// financing's numbers and the button that goes ahead with them. [chips] is how far the chips of the
+// expenses to explore are scrolled.
 @Composable
 private fun SimulatorContent(
     state: SimulatorState,
+    chips: ScrollState,
     onEvent: (SimulatorEvent) -> Unit,
-    modifier: Modifier = Modifier,
+    items: @Composable () -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         val ahead = state.ahead
         val projection = state.projection
         val simulation = state.simulation
@@ -164,26 +170,7 @@ private fun SimulatorContent(
         }
 
         GroupTitle(stringResource(R.string.simulator_what_if))
-        // Without a simulation the button makes one.
-        val (add, addEvent) = if (simulation == null) {
-            R.string.simulator_new to SimulatorEvent.New
-        } else {
-            R.string.simulator_add to SimulatorEvent.AddItem
-        }
-        ItemsPanel(
-            items = state.items,
-            currency = simulationCurrency,
-            // An item switched on that does nothing: its currency has no rate to the base currency.
-            noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
-                stringResource(R.string.simulator_no_rate, simulationCurrency, currency)
-            } else {
-                null
-            },
-            onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
-            onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
-            add = add,
-            onAdd = { onEvent(addEvent) },
-        )
+        items()
 
         if (projection != null) {
             if (projection.range != SimulatorRange.FiveYears) {
@@ -206,7 +193,7 @@ private fun SimulatorContent(
                 guide = paidOffGuide(state, projection),
                 currency = currency,
             )
-            ExploredRoom(state, onEvent, Modifier.padding(top = 16.dp))
+            ExploredRoom(state, onEvent, chips, Modifier.padding(top = 16.dp))
         }
 
         state.items.filter { it.item.on }.forEach { plan ->
@@ -231,6 +218,32 @@ private fun SimulatorContent(
             }
         }
     }
+}
+
+// The simulation's items, with the button that adds one.
+@Composable
+private fun Items(state: SimulatorState, onEvent: (SimulatorEvent) -> Unit) {
+    val simulationCurrency = state.simulation?.currency?.code ?: state.currency
+    // Without a simulation the button makes one.
+    val (add, addEvent) = if (state.simulation == null) {
+        R.string.simulator_new to SimulatorEvent.New
+    } else {
+        R.string.simulator_add to SimulatorEvent.AddItem
+    }
+    ItemsPanel(
+        items = state.items,
+        currency = simulationCurrency,
+        // An item switched on that does nothing: its currency has no rate to the base currency.
+        noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
+            stringResource(R.string.simulator_no_rate, simulationCurrency, state.currency)
+        } else {
+            null
+        },
+        onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
+        onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
+        add = add,
+        onAdd = { onEvent(addEvent) },
+    )
 }
 
 // Going ahead: the items switched on become planned payments.

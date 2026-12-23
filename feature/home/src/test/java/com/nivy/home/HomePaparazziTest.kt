@@ -17,6 +17,7 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import com.nivy.base.model.Theme
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
@@ -84,6 +85,7 @@ class HomePaparazziTest(
                 ) {
                     for (balance in listOf(4_812.35, 123_456.78)) {
                         CashFlowInfo(
+                            month = rememberChangeInPlace(target = Unit),
                             currency = "EUR",
                             balance = balance,
                             monthlyIncome = 2_400.0,
@@ -114,6 +116,7 @@ class HomePaparazziTest(
                 ) {
                     for ((expenses, leftADay) in months) {
                         CashFlowInfo(
+                            month = rememberChangeInPlace(target = Unit),
                             currency = "EUR",
                             balance = 4_812.35,
                             monthlyIncome = 2_400.0,
@@ -148,6 +151,7 @@ class HomePaparazziTest(
                     )
                     HomeSearchBar(pull = pull) {}
                     CashFlowInfo(
+                        month = rememberChangeInPlace(target = Unit),
                         currency = "EUR",
                         balance = 2_400.0,
                         monthlyIncome = 1_000.0,

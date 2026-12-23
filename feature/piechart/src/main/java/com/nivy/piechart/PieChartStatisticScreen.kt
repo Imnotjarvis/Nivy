@@ -28,7 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.itemInPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.navigation
@@ -89,29 +91,15 @@ internal fun BoxWithConstraintsScope.UI(
         animationSpec = springBounce(),
         label = "percent expanded"
     )
-    // Another month's total, and another month's or split's panel, take the place of those shown by a
-    // fade through, a month's sliding the way time goes. Both follow the last state that was whole, so
-    // on a month change they run in step; what changes within a month and split changes where it is.
-    // Before any was whole, it's what there is, and the first whole one takes its place at once.
+    // Another month's total, and another month's or split's panel, take the place of those shown where they
+    // are. Both follow the last state that was whole, so on a month change they run in step; what changes
+    // within a month and split changes at once. Before any was whole, it's what there is, and the first whole
+    // one takes its place at once.
     val whole = rememberLastWhole(state) { state.contentPeriod != null }
-    val month = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.contentPeriod },
-        slide = { from, to -> to.period.directionFrom(from.period) },
-    )
-    val split = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.contentPeriod?.to(it.breakdown) },
-        slide = { from, to -> to.period.directionFrom(from.period) },
-    )
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
+    val split = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod?.to(it.breakdown) })
     // The part picked on the chart: another month or split starts with none.
     var picked by remember(split.shown.contentPeriod, split.shown.breakdown) { mutableStateOf<PickedPart?>(null) }
-    // The toggle stays where it is as the month changes, and comes or goes with the panel only next to a
-    // month with nothing to split.
-    val toggle = rememberFadeThrough(
-        target = whole,
-        contentKey = { shown -> shown.contentPeriod?.let { shown.showBreakdownToggle } },
-    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -129,6 +117,7 @@ internal fun BoxWithConstraintsScope.UI(
                 label = type,
                 currency = state.baseCurrency,
                 amount = month.shown.totalAmount,
+                change = month,
                 onBack = { nav.back() },
             )
         }
@@ -163,47 +152,47 @@ internal fun BoxWithConstraintsScope.UI(
 
             Spacer(Modifier.height(4.dp))
 
-            BalanceRow(
-                modifier = month.modifier
-                    .padding(horizontal = 24.dp)
-                    .testTag("piechart_total_amount")
-                    // Nothing until it's known, rather than 0.00.
-                    .alpha(if (state.waiting) 0f else percentExpanded),
-                currency = state.baseCurrency,
-                balance = month.shown.totalAmount,
-            )
+            InPlace(month) {
+                BalanceRow(
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp)
+                        .testTag("piechart_total_amount")
+                        // Nothing until it's known, rather than 0.00.
+                        .alpha(if (state.waiting) 0f else percentExpanded),
+                    currency = state.baseCurrency,
+                    balance = month.shown.totalAmount,
+                )
 
-            // What the total leaves out of the statistics, with the month it's of: its text at the
-            // page's edges, as the note keeps 8 dp in. It scrolls under the header, still in view as
-            // the total goes.
-            LeftOutNote(
-                lines = LeftOut(spending = month.shown.leftOut).lines(spending = true),
-                currency = state.baseCurrency,
-                modifier = month.modifier.padding(horizontal = 16.dp),
-            )
+                // What the total leaves out of the statistics, with the month it's of: its text at the
+                // page's edges, as the note keeps 8 dp in. It scrolls under the header, still in view as
+                // the total goes.
+                LeftOutNote(
+                    lines = LeftOut(spending = month.shown.leftOut).lines(spending = true),
+                    currency = state.baseCurrency,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
         }
 
-        if (toggle.shown.showBreakdownToggle) {
+        // It stays where it is as the month changes, and comes or goes with the panel only next to a month
+        // with nothing to split.
+        if (whole.showBreakdownToggle) {
             item(key = "breakdown") {
-                Spacer(Modifier.height(24.dp))
-
-                // The split chosen, at once; as the toggle leaves, next to a month with nothing to
-                // split, the one it had.
-                val breakdown = if (state.showBreakdownToggle) state.breakdown else toggle.shown.breakdown
-                BreakdownToggle(breakdown = breakdown, modifier = toggle.modifier) {
+                BreakdownToggle(state.breakdown, itemInPlace(month).padding(top = 24.dp)) {
                     onEvent(PieChartStatisticEvent.OnBreakdownSelected(it))
                 }
             }
         }
 
         item(key = "shares") {
-            Shares(
-                state = split.shown,
-                picked = picked,
-                onPick = { picked = it },
-                nav = nav,
-                modifier = split.modifier,
-            )
+            InPlace(split) {
+                Shares(
+                    state = split.shown,
+                    picked = picked,
+                    onPick = { picked = it },
+                    nav = nav,
+                )
+            }
         }
 
         item {

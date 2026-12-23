@@ -135,7 +135,7 @@ class TrendsLinksTapTest : PageTapTest() {
 
     private fun tapped(row: String, state: TrendsState = TrendsSample.State, startDay: Int = 1) {
         val periods = PeriodState(TrendsSample.November9).apply { setStartDayOfMonth(startDay) }
-        tapThrough(tap(row)) {
+        tapThrough(tap(row), phone = WholePage) {
             NivyPreview(timeProvider = TrendsSample.November9) {
                 CompositionLocalProvider(
                     LocalViewModelStoreOwner provides activity,

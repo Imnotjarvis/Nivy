@@ -4,6 +4,7 @@ import androidx.compose.ui.res.stringResource
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.ui.R
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
@@ -33,6 +34,7 @@ class PieChartHeaderPaparazziTest(
                     label = stringResource(R.string.expenses),
                     currency = "EUR",
                     amount = 123_456_789.0,
+                    change = rememberChangeInPlace(target = Unit),
                     onBack = {},
                 )
             }

@@ -62,15 +62,24 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
-/** How much the expense [state]'s panel explores can cost, when it has one to explore. */
+/**
+ * How much the expense [state]'s panel explores can cost, when it has one to explore. [chips] is how far
+ * the row of them is scrolled.
+ */
 @Composable
-internal fun ExploredRoom(state: SimulatorState, onEvent: (SimulatorEvent) -> Unit, modifier: Modifier = Modifier) {
+internal fun ExploredRoom(
+    state: SimulatorState,
+    onEvent: (SimulatorEvent) -> Unit,
+    chips: ScrollState,
+    modifier: Modifier = Modifier,
+) {
     val room = state.room ?: return
     RoomPanel(
         room = room,
         currency = state.currency,
         onExplore = { onEvent(SimulatorEvent.Explore(it)) },
         onFloor = { onEvent(SimulatorEvent.OpenFloor) },
+        chips = chips,
         modifier = modifier,
     )
 }
@@ -78,7 +87,8 @@ internal fun ExploredRoom(state: SimulatorState, onEvent: (SimulatorEvent) -> Un
 /**
  * How much [room]'s expense can cost before the risk of the savings dipping below its floor, in
  * [currency], is over 10%; with others to explore, a chip for each, [onExplore] told the one
- * tapped. A finger held on the chart tries another value; let go, it's back at the expense's own.
+ * tapped, their row scrolled as far as [chips]. A finger held on the chart tries another value; let go,
+ * it's back at the expense's own, as it is once another range takes the panel's place under the finger.
  * [onFloor] opens the floor's amount pad.
  */
 @Composable
@@ -87,10 +97,11 @@ internal fun RoomPanel(
     currency: String,
     onExplore: (SimulationItemId) -> Unit,
     onFloor: () -> Unit,
+    chips: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     var held by remember { mutableStateOf<Double?>(null) }
-    RoomPanel(room, currency, held, { held = it }, onExplore, onFloor, modifier)
+    RoomPanel(room, currency, held, { held = it }, onExplore, onFloor, modifier, chips)
 }
 
 /**
