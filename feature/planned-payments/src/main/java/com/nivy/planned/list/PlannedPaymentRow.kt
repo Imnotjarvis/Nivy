@@ -14,54 +14,70 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
+import com.nivy.data.model.PlannedPaymentInterval
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.design.system.colors.categoryColor
+import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.tinted
 import com.nivy.design.system.colors.upcomingOrange
+import com.nivy.domain.usecase.planned.monthlyAmount
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.navigation.navigation
-import com.nivy.planned.edit.ScheduleShown
 import com.nivy.planned.edit.endsText
-import com.nivy.planned.edit.scheduleShown
-import com.nivy.planned.edit.scheduleText
+import com.nivy.planned.edit.everyPlural
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeConverter
+import com.nivy.ui.time.LocalTimeFormatter
+import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.SignedAmount
 import com.nivy.wallet.ui.component.transaction.TransferAccounts
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.getCustomIconIdS
+import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.unbroken
 import kotlinx.collections.immutable.ImmutableList
+import java.time.Instant
 
 /**
  * A planned payment as a row of its section's panel, as [piece] places it, laid out as a
  * transaction's row is: its title, two lines at most, with its signed amount at the end, green for
- * money in and otherwise in the text's color; under them, in its editor's words, a line for when it
- * falls, in orange, and one for when it ends, in grey; then its chips. Without a title, its chips
- * take the title's place. The row is the tap target: it opens the plan, unless its account is gone.
+ * money in and otherwise in the text's color; under them, when it's due ([DateNotes]); then its
+ * chips. Without a title, its chips take the title's place. The row is the tap target: it opens the
+ * plan, unless its account is gone.
  */
 @Composable
 internal fun PlannedPaymentRow(
     baseCurrency: String,
     categories: ImmutableList<Category>,
     accounts: ImmutableList<Account>,
-    plannedPayment: PlannedPaymentRule,
+    plan: ListedPlan,
     piece: PanelPiece,
     onClick: (PlannedPaymentRule) -> Unit,
 ) {
+    val plannedPayment = plan.rule
     val account = accounts.find { it.id == plannedPayment.account }
+    val currency = account?.asset?.code ?: baseCurrency
     val title = plannedPayment.title?.value
     val chips = @Composable { chipsModifier: Modifier ->
         PlannedPaymentChips(
@@ -112,7 +128,7 @@ internal fun PlannedPaymentRow(
                 SignedAmount(
                     type = plannedPayment.type,
                     amount = plannedPayment.amount.value,
-                    currency = account?.asset?.code ?: baseCurrency,
+                    currency = currency,
                     // Money in green, as read on the panel; money out and a transfer, money that
                     // only moves, in the text's color.
                     color = if (plannedPayment.type == TransactionType.INCOME) {
@@ -124,7 +140,7 @@ internal fun PlannedPaymentRow(
             }
         }
 
-        ScheduleNotes(plannedPayment)
+        DateNotes(plan, currency)
 
         if (title != null) {
             Spacer(Modifier.height(8.dp))
@@ -133,39 +149,99 @@ internal fun PlannedPaymentRow(
     }
 }
 
-// Under the title, or the chips in its place, a line each, as the plan's editor says them: when it
-// falls, "Every month from Dec 1" or "Planned for Dec 12", in the orange of what's to come on the
-// panel, and, for one that ends, "Ends Nov 30, 2027" in grey.
+/**
+ * Under the title, or the chips in its place, a line each: a payment whose day has passed, neither
+ * paid nor skipped, in red ("Overdue since Nov 3"); when the plan is due next, in orange, and how
+ * often in grey ("Next on Nov 27, every month"), with what it comes to a month at the line's end
+ * where that isn't its amount ("40.52 EUR a month"); and, for one that ends, its last day, in grey.
+ * A one-time plan has one line, "Planned for Dec 12" until that day has passed.
+ */
 @Composable
-private fun ScheduleNotes(plannedPayment: PlannedPaymentRule) {
-    val schedule = with(LocalTimeConverter.current) {
-        scheduleShown(
-            startDate = plannedPayment.startDate.toLocalDateTime(),
-            intervalN = plannedPayment.interval?.n?.value,
-            intervalType = plannedPayment.interval?.type,
-            oneTime = plannedPayment.interval == null,
-            endDate = plannedPayment.endDate?.toLocalDateTime(),
-        )
-    }
+private fun DateNotes(plan: ListedPlan, currency: String) {
+    val panel = MaterialTheme.colorScheme.surfaceVariant
     val style = MaterialTheme.typography.labelMedium.copy(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         fontWeight = FontWeight.Normal
     )
+    val (next, overdueSince) = plan.dates
 
-    Spacer(Modifier.height(4.dp))
-    Text(
-        text = scheduleText(schedule),
-        style = style.copy(color = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant))
-    )
+    if (overdueSince != null) {
+        DateNote(
+            text = stringResource(R.string.plan_overdue_since, overdueSince.dateText()),
+            style = style.copy(color = expenseRed(panel))
+        )
+    }
 
-    val until = (schedule as? ScheduleShown.Repeating)?.until
-    if (until != null) {
-        Spacer(Modifier.height(4.dp))
+    val interval = plan.rule.interval
+    if (interval != null) {
+        Spacer(Modifier.height(NotesApart))
+        RepeatsLine(
+            next = next,
+            interval = interval,
+            aMonth = plan.rule.monthlyAmount().takeIf { interval.type != IntervalType.MONTH || interval.n.value != 1 },
+            currency = currency,
+            style = style,
+        )
+        plan.rule.endDate?.let {
+            DateNote(text = endsText(with(LocalTimeConverter.current) { it.toLocalDateTime() }), style = style)
+        }
+    } else if (overdueSince == null) {
+        DateNote(
+            text = stringResource(R.string.planned_for_date, (next ?: plan.rule.startDate).dateText()),
+            style = if (next != null) style.copy(color = upcomingOrange(panel)) else style
+        )
+    }
+}
+
+@Composable
+private fun DateNote(text: String, style: TextStyle) {
+    Spacer(Modifier.height(NotesApart))
+    Text(text = text, style = style)
+}
+
+// "Next on Nov 27, every month", the date in orange, or how often alone with nothing left to pay; at
+// the end [aMonth], what the plan comes to a month, or under it where the two don't fit side by side.
+@Composable
+private fun RepeatsLine(
+    next: Instant?,
+    interval: PlannedPaymentInterval,
+    aMonth: Double?,
+    currency: String,
+    style: TextStyle,
+) {
+    val orange = upcomingOrange(MaterialTheme.colorScheme.surfaceVariant)
+    val nextOn = next?.let { stringResource(R.string.plan_next_on, it.dateText()) }
+    val every = pluralStringResource(everyPlural(interval.type), interval.n.value, interval.n.value).unbroken()
+    val repeats = @Composable {
         Text(
-            text = endsText(until),
+            text = buildAnnotatedString {
+                if (nextOn == null) {
+                    append(every)
+                } else {
+                    withStyle(SpanStyle(color = orange)) { append(nextOn) }
+                    append(", ")
+                    append(every.replaceFirstChar { it.lowercaseChar() })
+                }
+            },
             style = style
         )
     }
+    if (aMonth == null) {
+        repeats()
+    } else {
+        EndsLine(
+            start = repeats,
+            end = { Text(stringResource(R.string.buckets_a_month, keptAmount(aMonth, currency)), style = style) },
+            linesApart = NotesApart,
+        )
+    }
+}
+
+// "Nov 27", or "Jan 1, 2027" in another year, as Upcoming says it, never on two lines.
+@Composable
+@ReadOnlyComposable
+private fun Instant.dateText(): String = with(LocalTimeFormatter.current) {
+    formatLocal(TimeFormatter.Style.DateOnly(includeWeekDay = false)).unbroken()
 }
 
 /**
@@ -263,3 +339,6 @@ private val RowSide = 16.dp
 private val RowEdge = 12.dp
 private val PanelEdge = 16.dp
 private val ChipHeight = 32.dp
+
+// Between the lines under a title.
+private val NotesApart = 4.dp
