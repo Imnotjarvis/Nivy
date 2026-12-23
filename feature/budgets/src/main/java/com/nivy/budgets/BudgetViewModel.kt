@@ -31,6 +31,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.exchange.BaseCurrencyRates
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.Carried
@@ -58,6 +59,7 @@ import javax.inject.Inject
 class BudgetViewModel @Inject constructor(
     private val appPreferences: AppPreferences,
     private val budgetRepository: BudgetRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val periodState: PeriodState,
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
@@ -352,7 +354,7 @@ class BudgetViewModel @Inject constructor(
 
     private fun editBudget(budget: Budget) = save { budgetRepository.save(budget) }
 
-    private fun deleteBudget(budget: Budget) = change { budgetRepository.deleteById(budget.id) }
+    private fun deleteBudget(budget: Budget) = change { deleteWithUndo.budget(budget.id) }
 
     // Only their order, on the budgets as they are now: one changed or deleted on its page since the
     // dialog's were read isn't put back as it was.

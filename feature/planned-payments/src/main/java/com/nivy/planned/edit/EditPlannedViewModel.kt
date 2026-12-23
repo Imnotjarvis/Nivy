@@ -34,6 +34,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
@@ -66,6 +67,7 @@ class EditPlannedViewModel @Inject constructor(
     private val mostUsedCategoriesUseCase: MostUsedCategoriesUseCase,
     private val nav: Navigation,
     private val plannedPaymentRuleRepository: PlannedPaymentRuleRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val plannedPaymentsGenerator: PlannedPaymentsGenerator,
     private val categoryCreator: CategoryCreator,
     private val accountCreator: AccountCreator,
@@ -359,14 +361,19 @@ class EditPlannedViewModel @Inject constructor(
     }
 
     private fun delete() {
+        val deleted = ruleId ?: return
+        // At once: a second tap would go back twice, and a late change would save it again.
+        ruleId = null
         viewModelScope.launch {
-            val deleted = userWrites.run(R.string.msg_change_not_saved) {
-                ruleId?.let {
-                    plannedPaymentRuleRepository.deleteById(it)
-                    transactionRepository.deletedByRecurringRuleIdAndNoDateTime(recurringRuleId = it.value)
-                }
+            // After the saves still under way, or one of them would bring back its payments.
+            val done = saveMutex.withLock {
+                userWrites.run(R.string.msg_change_not_saved) { deleteWithUndo.plannedPayment(deleted) }
             }
-            if (deleted) nav.back()
+            if (done) {
+                nav.back()
+            } else {
+                ruleId = deleted
+            }
         }
     }
 

@@ -27,6 +27,7 @@ import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -69,6 +70,7 @@ class EditTransactionViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val accountRepository: AccountRepository,
     private val transactionRepo: TransactionRepository,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val transactionTags: TransactionTags,
     private val features: Features,
     private val timeConverter: TimeConverter,
@@ -103,6 +105,7 @@ class EditTransactionViewModel @Inject constructor(
     private var backgroundProcessingStarted by mutableStateOf(false)
 
     private var loadedTransaction: TransactionDraft? = null
+    private var deleted = false
     private var editMode = false
 
     private var title: String? = null
@@ -393,9 +396,16 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun delete() {
+        // A second tap would go back twice.
+        if (deleted) return
+        deleted = true
+        val id = loadedTransaction?.id
         viewModelScope.launch {
-            val deleted = userWrites.run(R.string.msg_change_not_saved) {
-                loadedTransaction?.let { transactionRepo.deleteById(TransactionId(it.id)) }
+            // After the saves still under way, or one of them would bring it back.
+            deleted = saveMutex.withLock {
+                userWrites.run(R.string.msg_change_not_saved) {
+                    id?.let { deleteWithUndo.transaction(TransactionId(it)) }
+                }
             }
             if (deleted) closeScreen()
         }
@@ -470,6 +480,8 @@ class EditTransactionViewModel @Inject constructor(
      * phone clicks for a save [byButton] only, not for those the editor makes as things change.
      */
     private fun save(closeScreen: Boolean, byButton: Boolean): Boolean {
+        // Deleted, it stays so: the title still says its text once more as its field leaves.
+        if (deleted) return false
         val valid = transactionSaving.validTransaction(
             scope = viewModelScope,
             transactionType = transactionType,
@@ -544,6 +556,7 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun reset() {
         loadedTransaction = null
+        deleted = false
 
         initialTitle = null
         description = null

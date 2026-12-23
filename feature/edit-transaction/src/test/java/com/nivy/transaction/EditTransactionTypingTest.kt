@@ -147,7 +147,6 @@ class EditTransactionTypingTest : EditorTapTest() {
     @Test
     fun `anything else on the page closes the keys, keeps what's typed, and goes on`() {
         mapOf(
-            tapNamed("Delete") to "Confirm deletion",
             tap("Expense") to "Choose transaction type",
             tap("Weekly shop") to "Description",
             tap("Pay with") to "Add account",
@@ -169,8 +168,9 @@ class EditTransactionTypingTest : EditorTapTest() {
     }
 
     @Test
-    fun `so do the rows without a sheet, and the toolbar's menu`() {
+    fun `so do the rows without a sheet, Delete, and the toolbar's menu`() {
         mapOf(
+            tapNamed("Delete") to listOf(EditTransactionViewEvent.Delete),
             tap("Nov 3") to listOf(EditTransactionViewEvent.OnChangeDate),
             tap("5:30 PM") to listOf(EditTransactionViewEvent.OnChangeTime),
             tap("Leave out of statistics") to listOf(OnLeftOutChanged(true)),

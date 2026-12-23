@@ -333,17 +333,23 @@ One that looks smaller than those around it gives way to another drawing, as
   it (`SaveClicks`), as the page that saved may be gone by then.
 - **Undo:** a tap that takes something off a page, or adds it, without asking first says what it did
   in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
-  and the automatic payments added as the app opens. The use case that does it offers it
-  (`UndoOffers`), with what puts everything back as it was, and the app's root shows it
-  (`UndoViewModel`, `UndoMessage`), one at a time, the latest. It says what, how much and, for a
-  payment that doesn't count today, the day it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5
-  seconds, 8 for what the app added by itself, and goes with the person from page to page, but not
-  into an editor. It sits above the bottom bar, in the same place on a page without one, and above
-  the keyboard. A page that loads as it opens takes `LocalOutsideChanges` as its key, so Undo loads
-  it again, or loads in `PageLoadEffect`, which says whether it's opening, where a month, a row or a
-  search would otherwise be lost. A second tap, before the page shows the first one's change, does
-  nothing: what the use case takes away is read again first. What takes away several at once, as
-  Skip all, asks first too.
+  the automatic payments added as the app opens, and Delete of one thing (`DeleteWithUndoUseCase`):
+  a transaction, a planned payment, a quick add, a budget, a loan's payment, an investment's value,
+  a simulation or one of its items. The use case that does it offers it (`UndoOffers`), with what
+  puts everything back as it was, and the app's root shows it (`UndoViewModel`, `UndoMessage`), one
+  at a time, the latest. It says what, how much and, for a payment that doesn't count today, the day
+  it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8 for what the app added by
+  itself, and goes with the person from page to page, but not into an editor. It sits above the
+  bottom bar, in the same place on a page without one, and above the keyboard. A page that loads as
+  it opens takes `LocalOutsideChanges` as its key, so Undo loads it again, or loads in
+  `PageLoadEffect`, which says whether it's opening, where a month, a row or a search would
+  otherwise be lost. One given its transactions as it opens reads them again (`asTheyAreNow`). A
+  second tap, before the page shows the first one's change, does nothing: what the use case takes
+  away is read again first. An editor that saves as it changes deletes once its saves are done, and
+  saves nothing after. What takes away much at once asks first (`DeleteModal`): Skip all, which can
+  be undone too, and an account, a category, a loan with its payments, a tag, or all the data, which
+  can't. An account, a category or a loan deleted ends the Undo there was (`UndoOffers.withdraw`):
+  what it would bring back may have nothing left to go into.
 - **Dark:** there's one dark theme, on true black (`TrueBlack`): the pages, and the sheets and menus
   over them, are off on an OLED screen, and the panels a step lighter (`CardDark`). Black doesn't
   show where it starts over black, so what opens over a page has an edge in the panels' grey: a

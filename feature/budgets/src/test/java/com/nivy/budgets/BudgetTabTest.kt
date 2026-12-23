@@ -34,6 +34,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.exchange.ExchangeUseCase
 import com.nivy.domain.usecase.split.CarriedOverUseCase
 import com.nivy.domain.usecase.split.MonthSplitUseCase
@@ -73,6 +74,7 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
     protected val rent = CategoryId(UUID.randomUUID())
 
     protected val budgetRepository = mockk<BudgetRepository>(relaxUnitFun = true)
+    protected val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     protected val appPreferences = mockk<AppPreferences>(relaxUnitFun = true)
     protected val transactionRepository = mockk<TransactionRepository>()
     protected val monthSplitUseCase = mockk<MonthSplitUseCase>()
@@ -113,6 +115,7 @@ abstract class BudgetTabTest : ComposeViewModelTest() {
         viewModel = BudgetViewModel(
             appPreferences = appPreferences,
             budgetRepository = budgetRepository,
+            deleteWithUndo = deleteWithUndo,
             periodState = PeriodState(FixedTime),
             categoryRepository = mockk<CategoryRepository> { coEvery { findAll() } returns emptyList() },
             accountRepository = mockk<AccountRepository> {

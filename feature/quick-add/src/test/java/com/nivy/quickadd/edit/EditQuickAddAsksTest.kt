@@ -3,6 +3,7 @@ package com.nivy.quickadd.edit
 import com.nivy.base.model.TransactionType
 import com.nivy.quickadd.edit.EditQuickAddEvent.OnAmountChanged
 import com.nivy.quickadd.edit.EditQuickAddEvent.OnCategoryChanged
+import com.nivy.quickadd.edit.EditQuickAddEvent.OnDelete
 import com.nivy.quickadd.edit.EditQuickAddEvent.OnSave
 import com.nivy.quickadd.edit.EditQuickAddEvent.OnTitleChanged
 import com.nivy.quickadd.edit.EditQuickAddEvent.OnTypeChanged
@@ -204,7 +205,6 @@ class EditQuickAddAsksTest : QuickAddTapTest() {
     @Test
     fun `anything else on the page closes the keys, keeps what's typed, and goes on`() {
         mapOf(
-            tapNamed("Delete") to "Confirm deletion",
             tap("Expense") to "Choose payment type",
             tap("Pay with") to "Add account",
             tap("Category") to "Choose category",
@@ -229,6 +229,15 @@ class EditQuickAddAsksTest : QuickAddTapTest() {
 
         // then
         events shouldBe listOf(OnAmountChanged(7.0), OnSave)
+    }
+
+    @Test
+    fun `Delete closes the keys first, keeping what's typed, for its Undo to bring back`() {
+        // when
+        open(SampleCoffee, tap("3.50 EUR"), *keys("7"), tapNamed("Delete"))
+
+        // then
+        events shouldBe listOf(OnAmountChanged(7.0), OnDelete)
     }
 
     @Test

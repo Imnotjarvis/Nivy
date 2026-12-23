@@ -15,6 +15,7 @@ import com.nivy.data.model.Loan
 import com.nivy.data.model.LoanId
 import com.nivy.data.model.LoanRecord
 import com.nivy.data.model.LoanRecordId
+import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
@@ -22,9 +23,11 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.LoanRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
 import com.nivy.loans.LoanModalData
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.domain.pure.loan.LoanProgress
 import com.nivy.loans.loan.data.DisplayLoanRecord
 import com.nivy.loans.loandetails.events.DeleteLoanModalEvent
@@ -60,6 +63,7 @@ class LoanDetailsViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val accountCreator: AccountCreator,
     private val loanTransactionsUseCase: LoanTransactionsUseCase,
+    private val deleteWithUndo: DeleteWithUndoUseCase,
     private val nav: Navigation,
     private val accountRepository: AccountRepository,
     private val timeConverter: TimeConverter,
@@ -87,7 +91,7 @@ class LoanDetailsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): LoanDetailsScreenState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
         }
 
@@ -374,9 +378,11 @@ class LoanDetailsViewModel @Inject constructor(
 
     private fun deleteLoanRecord(loanRecord: LoanRecord) {
         val loanId = loan.value?.id ?: return
+        // As its dialog shows the amount.
+        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: baseCurrency.value)
         viewModelScope.launch {
             val deleted = userWrites.run(R.string.msg_change_not_saved) {
-                loanTransactionsUseCase.deleteRecord(loanRecord.id)
+                deleteWithUndo.loanPayment(loanRecord.id, currency)
             }
             if (deleted) load(loanId = loanId.value)
         }

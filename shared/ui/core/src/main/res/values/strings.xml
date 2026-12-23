@@ -93,13 +93,21 @@
     </plurals>
     <!-- "Paid Rent, 650.00 EUR, on Nov 1": the day it counts on, when that isn't today -->
     <string name="undo_on_day">%1$s, on %2$s</string>
-    <string name="quick_add_confirm_deletion_description">The transactions it added stay</string>
+    <!-- A transaction, or a simulation's item: "Deleted Lunch, 12.50 EUR" -->
+    <string name="undo_deleted">Deleted %1$s</string>
+    <string name="undo_deleted_planned_payment">Deleted the planned payment: %1$s</string>
+    <string name="undo_deleted_quick_add">Deleted the quick add: %1$s</string>
+    <string name="undo_deleted_budget">Deleted the budget: %1$s</string>
+    <string name="undo_deleted_simulation">Deleted the simulation: %1$s</string>
+    <!-- "Deleted the payment of Nov 7, 200.00 EUR", a loan's -->
+    <string name="undo_deleted_loan_payment">Deleted the payment of %1$s, %2$s</string>
+    <!-- "Deleted the value of Nov 1, 10,250.00 EUR": what an investment was worth that day -->
+    <string name="undo_deleted_value">Deleted the value of %1$s, %2$s</string>
     <string name="no_quick_adds">No quick adds</string>
     <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>
     <string name="pay">Pay</string>
     <string name="get">Get</string>
     <string name="confirm_deletion">Confirm deletion</string>
-    <string name="transaction_confirm_deletion_description">Deleting this transaction will remove it from the transaction history and update the balance accordingly.</string>
     <string name="confirm_account_change">Confirm account change</string>
     <string name="confirm_account_change_description">Note: You are attempting to change the account associated with the loan to an account in a different currency.\nAll loan records will be recalculated based on today’s exchange rates.</string>
     <string name="confirm">Confirm</string>
@@ -405,7 +413,6 @@
     <string name="loan_new_payment">New payment</string>
     <string name="loan_edit_payment">Edit payment</string>
     <string name="loan_this_is_interest">This is interest</string>
-    <string name="loan_delete_payment">Delete the %1$s payment of %2$s?</string>
     <string name="add_income">Add income</string>
     <string name="add_expense">Add expense</string>
     <string name="add_transaction">Add transaction</string>
@@ -450,7 +457,6 @@
     <string name="importing_may_take_a_while">Importing a large backup may take a few minutes. You can always import your data later if you wish.</string>
     <string name="import_backup_file">Import backup file</string>
     <string name="start_fresh">Start fresh</string>
-    <string name="planned_payment_confirm_deletion_description">Deleting this planned payment will remove all related unpaid transactions, whether upcoming or overdue.</string>
     <string name="set_payment_type">Choose payment type</string>
     <string name="deleted">Deleted account</string>
     <string name="ends_date">Ends %1$s</string>
@@ -863,7 +869,6 @@
     <string name="create_budget">Create budget</string>
     <string name="budget_name">Budget name</string>
     <string name="budget_amount_uppercase">Budget amount</string>
-    <string name="confirm_budget_deletion_warning">Are you sure you want to delete the \"%1$s\" budget?</string>
     <string name="choose_icon">Select an icon</string>
     <string name="choose_month">Choose month</string>
     <string name="year_earlier">A year earlier</string>
@@ -1229,7 +1234,6 @@
     <string name="simulator_simulations">Simulations</string>
     <string name="simulator_rename_title">Rename the simulation</string>
     <string name="simulator_name_hint">Name, like First car</string>
-    <string name="simulator_delete_description">%1$s and its items are deleted for good</string>
     <string name="simulator_edit_title">In the simulation</string>
     <string name="simulator_once">Once</string>
     <string name="simulator_repeating">Repeating</string>

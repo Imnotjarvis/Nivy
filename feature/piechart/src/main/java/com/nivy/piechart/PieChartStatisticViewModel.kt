@@ -10,7 +10,6 @@ import com.nivy.base.model.TransactionType
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
-import com.nivy.data.model.Transaction
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
@@ -19,6 +18,7 @@ import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.utils.ioThread
 import com.nivy.navigation.PieChartStatisticScreen
+import com.nivy.domain.usecase.transaction.asTheyAreNow
 import com.nivy.piechart.usecase.PieChartData
 import com.nivy.piechart.usecase.PieChartUseCase
 import com.nivy.ui.ComposeViewModel
@@ -121,7 +121,9 @@ class PieChartStatisticViewModel @Inject constructor(
     // transactions [readsAgain] those, which may have changed since.
     private suspend fun load(period: TimePeriod, readsAgain: Boolean = false) {
         val page = screen ?: return
-        val given = page.transactions.takeIf { it.isNotEmpty() }?.let { if (readsAgain) it.asTheyAreNow() else it }
+        val given = page.transactions.takeIf { it.isNotEmpty() }?.let {
+            if (readsAgain) transactionRepository.asTheyAreNow(it) else it
+        }
         val baseCurrency = currencyRepository.getBaseCurrency().code
         val startDay = periodState.startDayOfMonth
         val transfersCount = page.treatTransfersAsIncomeExpense && page.accountList.isNotEmpty() &&
@@ -144,10 +146,6 @@ class PieChartStatisticViewModel @Inject constructor(
         }
         content = Content(page, period, baseCurrency, data)
     }
-
-    // Without those deleted since, and those no longer paid, as Undo leaves them.
-    private suspend fun List<Transaction>.asTheyAreNow(): List<Transaction> =
-        transactionRepository.findByIds(map { it.id }).filter { it.settled }.sortedByDescending { it.time }
 
     // What a [screen] shows over a [period]: a page of expenses, or of income.
     private class Content(

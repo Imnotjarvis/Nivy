@@ -32,6 +32,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.domain.usecase.planned.PlannedPaymentsGenerator
 import com.nivy.navigation.EditPlannedScreen
 import com.nivy.navigation.Navigation
@@ -107,6 +108,8 @@ class EditPlannedViewModelTest {
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
+    private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
+
     // Made once setUp has set the main dispatcher: what it reads on its scope runs on that.
     private val viewModel by lazy {
         EditPlannedViewModel(
@@ -124,6 +127,7 @@ class EditPlannedViewModelTest {
             },
             nav = nav,
             plannedPaymentRuleRepository = ruleRepository,
+            deleteWithUndo = deleteWithUndo,
             plannedPaymentsGenerator = generator,
             categoryCreator = mockk(relaxed = true),
             accountCreator = mockk(relaxed = true),
@@ -581,18 +585,42 @@ class EditPlannedViewModelTest {
     }
 
     @Test
-    fun `deleting a plan deletes its unpaid payments too, and closes the editor`() {
+    fun `deleting a plan deletes it, to be undone, and closes the editor, once for two taps`() {
         // given
         openGym()
 
         // when
-        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnDelete)) {}
+        viewModel.runTest(events = listOf(EditPlannedScreenEvent.OnDelete, EditPlannedScreenEvent.OnDelete)) {}
 
         // then
         coVerifyOrder {
-            ruleRepository.deleteById(gym.id)
-            transactionRepository.deletedByRecurringRuleIdAndNoDateTime(gym.id.value)
+            deleteWithUndo.plannedPayment(gym.id)
             nav.back()
+        }
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a change still being saved is saved before the plan is deleted, not after it`() {
+        // given: a slow phone
+        val written = CompletableDeferred<Unit>()
+        coEvery { ruleRepository.save(any()) } coAnswers { written.await() }
+        openGym()
+
+        // when
+        viewModel.onEvent(EditPlannedScreenEvent.OnAmountChanged(45.0))
+        viewModel.onEvent(EditPlannedScreenEvent.OnDelete)
+
+        // then
+        coVerify(exactly = 0) { deleteWithUndo.plannedPayment(any()) }
+
+        // when
+        written.complete(Unit)
+
+        // then
+        coVerifyOrder {
+            ruleRepository.save(any())
+            deleteWithUndo.plannedPayment(gym.id)
         }
     }
 

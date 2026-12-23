@@ -4,6 +4,7 @@ import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnAmountChanged
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnCategoryChanged
+import com.nivy.planned.edit.EditPlannedScreenEvent.OnDelete
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnRuleChanged
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnSave
 import com.nivy.planned.edit.EditPlannedScreenEvent.OnSetTransactionType
@@ -241,7 +242,6 @@ class EditPlannedAsksTest : PlanTapTest() {
     @Test
     fun `anything else on the page closes the keys, keeps what's typed, and goes on`() {
         mapOf(
-            tapNamed("Delete") to "Confirm deletion",
             tap("Expense") to "Choose payment type",
             tap("The flat on Rue Oberkampf") to "Description",
             tap("Pay with") to "Add account",
@@ -268,6 +268,15 @@ class EditPlannedAsksTest : PlanTapTest() {
 
         // then
         events shouldBe listOf(OnAmountChanged(7.0), OnSave)
+    }
+
+    @Test
+    fun `Delete closes the keys first, keeping what's typed, for its Undo to bring back`() {
+        // when
+        open(SampleRent, tap("950.00 EUR"), *keys("7"), tapNamed("Delete"))
+
+        // then
+        events shouldBe listOf(OnAmountChanged(7.0), OnDelete)
     }
 
     @Test

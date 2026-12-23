@@ -62,7 +62,7 @@ class CategoryPeriodLoader @Inject constructor(
             ioThread { categoryLogic.inPeriod(pageCategory, range, filter) }
         } else {
             initWithTransactions.value = true
-            categoryLogic.among(given, pageCategory, filter)
+            ioThread { categoryLogic.among(given, pageCategory, filter) }
         }
         balance.doubleValue = ioThread { categoryLogic.balanceOf(inPeriod) }
         income.doubleValue = ioThread { categoryLogic.countedTotal(inPeriod.filterIsInstance<Income>()) }
@@ -93,7 +93,8 @@ class CategoryPeriodLoader @Inject constructor(
         category.value = accountTransferCategory
         chart.value = null
         val accountFilterIdSet = accountFilterList.toHashSet()
-        val trans = transactions.filter {
+        val moved = ioThread { categoryLogic.asTheyAreNow(transactions) }
+        val trans = moved.filter {
             it is Transfer && it.category == null && (
                     it.fromAccount.value in accountFilterIdSet || it.toAccount.value in accountFilterIdSet
                     )
@@ -108,7 +109,7 @@ class CategoryPeriodLoader @Inject constructor(
         income.doubleValue = historyIncomeExpense.transferIncome.toDouble()
         expenses.doubleValue = historyIncomeExpense.transferExpense.toDouble()
         balance.doubleValue = income.doubleValue - expenses.doubleValue
-        history.value = categoryLogic.withDateDividers(transactions).toImmutableList()
+        history.value = categoryLogic.withDateDividers(moved).toImmutableList()
         // Money moved between the accounts: nothing due is listed, nor left from another page.
         setDue(upcoming = emptyList(), overdue = emptyList(), total = categoryLogic::dueTotal)
     }

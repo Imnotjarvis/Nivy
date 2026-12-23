@@ -13,7 +13,6 @@ import com.nivy.wallet.ui.edit.core.CategoryDialogs
 import com.nivy.wallet.ui.edit.core.NewItemStep
 import com.nivy.wallet.ui.edit.core.OpenDialogs
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModal
 import com.nivy.wallet.ui.theme.modal.RecurringRuleModalData
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
@@ -77,16 +76,6 @@ internal fun BoxWithConstraintsScope.EditPlannedModals(
         onDescriptionChanged = { onEvent(EditPlannedScreenEvent.OnDescriptionChanged(it)) },
         dismiss = { open.description = false }
     )
-
-    DeleteModal(
-        visible = open.delete,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.planned_payment_confirm_deletion_description),
-        dismiss = { open.delete = false }
-    ) {
-        open.delete = false
-        onEvent(EditPlannedScreenEvent.OnDelete)
-    }
 
     ChangeTransactionTypeModal(
         title = stringResource(R.string.set_payment_type),

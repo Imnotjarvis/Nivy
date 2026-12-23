@@ -86,15 +86,6 @@ internal fun BoxWithConstraintsScope.EditTransactionModals(
         }
     )
 
-    DeleteModal(
-        visible = open.delete,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.transaction_confirm_deletion_description),
-        dismiss = { open.delete = false }
-    ) {
-        onEvent(EditTransactionViewEvent.Delete)
-    }
-
     ChangeTransactionTypeModal(
         visible = open.changeType,
         includeTransferType = true,

@@ -34,7 +34,6 @@ open class OpenDialogs {
     var chooseCategory by mutableStateOf(false)
     var editCategory by mutableStateOf<CategoryModalData?>(null)
     var changeType by mutableStateOf(false)
-    var delete by mutableStateOf(false)
 }
 
 /**

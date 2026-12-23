@@ -85,7 +85,7 @@ internal fun BoxWithConstraintsScope.UI(
             Toolbar(
                 type = plan.transactionType,
                 initialTransactionId = screen.plannedPaymentRuleId,
-                onDeleteTrnModal = typing.closing { open.delete = true },
+                onDeleteTrnModal = typing.closing { onEvent(EditPlannedScreenEvent.OnDelete) },
                 onChangeTransactionTypeModal = typing.closing { open.changeType = true },
             )
         },

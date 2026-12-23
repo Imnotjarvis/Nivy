@@ -93,7 +93,7 @@ internal fun BoxWithConstraintsScope.UI(
             Toolbar(
                 type = quickAdd.type,
                 initialTransactionId = screen.quickAddId,
-                onDeleteTrnModal = typing.closing { open.delete = true },
+                onDeleteTrnModal = typing.closing { onEvent(EditQuickAddEvent.OnDelete) },
                 onChangeTransactionTypeModal = typing.closing { open.changeType = true },
             )
         },

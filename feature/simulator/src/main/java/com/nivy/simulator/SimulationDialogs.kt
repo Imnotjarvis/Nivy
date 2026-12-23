@@ -16,7 +16,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceRow
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import com.nivy.wallet.ui.theme.modal.ModalSave
@@ -25,7 +24,7 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.dialogOpening
 
-/** The simulations to choose from, the dialog that names one, and the one that deletes it. */
+/** The simulations to choose from, and the dialog that names one. */
 @Composable
 internal fun BoxWithConstraintsScope.SimulationDialogs(state: SimulatorState, onEvent: (SimulatorEvent) -> Unit) {
     val dismiss = { onEvent(SimulatorEvent.Dismiss) }
@@ -83,12 +82,4 @@ internal fun BoxWithConstraintsScope.SimulationDialogs(state: SimulatorState, on
         )
         Spacer(Modifier.height(24.dp))
     }
-
-    DeleteModal(
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.simulator_delete_description, state.simulation?.name?.value.orEmpty()),
-        visible = state.deleting,
-        dismiss = dismiss,
-        onDelete = { onEvent(SimulatorEvent.ConfirmDelete) },
-    )
 }

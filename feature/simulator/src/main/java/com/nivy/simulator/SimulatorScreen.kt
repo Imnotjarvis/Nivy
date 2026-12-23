@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -31,6 +30,7 @@ import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.simulator.item.ItemSheetModal
 import com.nivy.simulator.plan.PlanSheetModal
+import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.WhatIf
 import com.nivy.wallet.ui.component.GroupTitle
@@ -44,8 +44,8 @@ import kotlin.math.sign
 @Composable
 fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
     val viewModel: SimulatorViewModel = screenScopedViewModel()
-    LaunchedEffect(Unit) {
-        viewModel.start(screen)
+    PageLoadEffect { opening ->
+        if (opening) viewModel.start(screen) else viewModel.reload()
     }
     SimulatorUi(state = viewModel.uiState(), onEvent = viewModel::onEvent)
 }

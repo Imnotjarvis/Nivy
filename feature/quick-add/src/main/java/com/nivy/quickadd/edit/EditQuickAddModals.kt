@@ -9,7 +9,6 @@ import com.nivy.wallet.ui.edit.core.CategoryDialogs
 import com.nivy.wallet.ui.edit.core.NewItemStep
 import com.nivy.wallet.ui.edit.core.OpenDialogs
 import com.nivy.wallet.ui.theme.components.ChangeTransactionTypeModal
-import com.nivy.wallet.ui.theme.modal.DeleteModal
 
 /**
  * The editor's modals, each shown while [open] says so. [afterStep] runs once one that a new quick add asks
@@ -47,16 +46,6 @@ internal fun BoxWithConstraintsScope.EditQuickAddModals(
         onEdit = { onEvent(EditQuickAddEvent.OnEditCategory(it)) },
         afterChoice = { afterStep(NewItemStep.Category) },
     )
-
-    DeleteModal(
-        visible = open.delete,
-        title = stringResource(R.string.confirm_deletion),
-        description = stringResource(R.string.quick_add_confirm_deletion_description),
-        dismiss = { open.delete = false },
-    ) {
-        open.delete = false
-        onEvent(EditQuickAddEvent.OnDelete)
-    }
 
     ChangeTransactionTypeModal(
         title = stringResource(R.string.set_payment_type),

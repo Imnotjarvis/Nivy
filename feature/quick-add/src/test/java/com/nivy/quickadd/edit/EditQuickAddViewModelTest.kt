@@ -22,6 +22,7 @@ import com.nivy.data.repository.QuickAddRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.EditQuickAddScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.testing.runComposeTest
@@ -86,6 +87,7 @@ class EditQuickAddViewModelTest {
         coEvery { findById(coffee.id) } returns coffee
         coEvery { save(any()) } answers { saved += firstArg<QuickAdd>() }
     }
+    private val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
 
@@ -104,6 +106,7 @@ class EditQuickAddViewModelTest {
             },
             creditCardRepository = mockk<CreditCardRepository> { coEvery { findAll() } returns listOf(visaCard) },
             quickAddRepository = quickAddRepository,
+            deleteWithUndo = deleteWithUndo,
             categoryCreator = mockk(relaxed = true),
             accountCreator = mockk(relaxed = true),
             shownBalancesUseCase = mockk<ShownBalancesUseCase> {
@@ -379,19 +382,44 @@ class EditQuickAddViewModelTest {
     }
 
     @Test
-    fun `deleting it deletes it and closes the editor`() {
+    fun `deleting it deletes it, to be undone, and closes the editor, once for two taps`() {
         // given
         openCoffee()
 
         // when
-        viewModel.runTest(events = listOf(EditQuickAddEvent.OnDelete)) {}
+        viewModel.runTest(events = listOf(EditQuickAddEvent.OnDelete, EditQuickAddEvent.OnDelete)) {}
 
         // then
         coVerifyOrder {
-            quickAddRepository.deleteById(coffee.id)
+            deleteWithUndo.quickAdd(coffee.id)
             nav.back()
         }
+        verify(exactly = 1) { nav.back() }
         coVerify(exactly = 0) { quickAddRepository.save(any()) }
+    }
+
+    @Test
+    fun `a change still being saved is saved before it's deleted, not after it`() {
+        // given: a slow phone
+        val written = CompletableDeferred<Unit>()
+        coEvery { quickAddRepository.save(any()) } coAnswers { written.await() }
+        openCoffee()
+
+        // when
+        viewModel.onEvent(EditQuickAddEvent.OnTitleChanged("Espresso"))
+        viewModel.onEvent(EditQuickAddEvent.OnDelete)
+
+        // then
+        coVerify(exactly = 0) { deleteWithUndo.quickAdd(any()) }
+
+        // when
+        written.complete(Unit)
+
+        // then
+        coVerifyOrder {
+            quickAddRepository.save(any())
+            deleteWithUndo.quickAdd(coffee.id)
+        }
     }
 
     @Test
