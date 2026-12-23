@@ -1,14 +1,19 @@
 package com.nivy.wallet.ui.component.tags
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.nivy.data.model.Tag
 import com.nivy.data.model.TagId
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Test
 import java.time.Instant
 import java.util.UUID
@@ -21,6 +26,8 @@ class ShowTagModalTapTest : PageTapTest() {
     private val deleted = mutableListOf<Tag>()
     private val renamed = mutableListOf<Tag>()
     private val named = mutableListOf<String>()
+    private var open by mutableStateOf(true)
+    private var search by mutableStateOf("")
 
     @Test
     fun `a tag that isn't on it is added, and one that is comes off`() {
@@ -63,6 +70,19 @@ class ShowTagModalTapTest : PageTapTest() {
         lastOfItsDialog() shouldContainAll listOf("Tag Name", "Trip", "Add")
     }
 
+    @Test
+    fun `the sheet keeps what its search found as it closes, and opens again on every tag`() {
+        // when
+        onTheSheet(type("fam", field = 0), tap("Done"), { open = true })
+
+        // then
+        val closing = lastOf("Tags")
+        closing shouldContainAll listOf("fam", "#Family")
+        closing shouldNotContain "#Holiday"
+        words shouldContainAll listOf("#Family", "#Holiday")
+        words shouldNotContain "fam"
+    }
+
     /** What the dialog with a tag's name read on the last frame it was there, as it faded out. */
     private fun lastOfItsDialog(): List<String> {
         words.filter { "Tag Name" in it } shouldBe emptyList()
@@ -72,17 +92,18 @@ class ShowTagModalTapTest : PageTapTest() {
     private fun onTheSheet(vararg steps: () -> Unit) = tapThrough(*steps) {
         NivyPreview {
             ShowTagModal(
-                onDismiss = {},
-                allTagList = persistentListOf(Holiday, Family),
+                onDismiss = { open = false },
+                allTagList = listOf(Holiday, Family).filter { it.name.value.startsWith(search, ignoreCase = true) }
+                    .toImmutableList(),
                 selectedTagList = persistentListOf(Family.id),
                 onTagAdd = { named += it },
                 onTagEdit = { _, renamedTag -> renamed += renamedTag },
                 onTagDelete = { deleted += it },
                 onTagSelected = { added += it },
                 onTagDeSelected = { removed += it },
-                visible = true,
+                visible = open,
                 focusSearch = false,
-                onTagSearch = {},
+                onTagSearch = { search = it },
             )
         }
     }

@@ -188,13 +188,29 @@ fun BoxScope.NivyModal(
  * keeps showing it while it fades out, instead of emptying as it goes.
  */
 @Composable
-fun <T : Any> dialogData(data: T?): T? {
+fun <T : Any> dialogData(data: T?): T? = dialogData(data, visible = data != null)
+
+/**
+ * A dialog's [data] as it shows it, for data its page changes, rather than clears, as the dialog closes:
+ * as it was when the dialog was last [visible].
+ */
+@Composable
+fun <T> dialogData(data: T, visible: Boolean): T {
     val kept = remember { Kept(data) }
-    if (data != null) kept.value = data
+    if (visible) kept.value = data
     return kept.value
 }
 
-private class Kept<T : Any>(var value: T?)
+private class Kept<T>(var value: T)
+
+/**
+ * One opening of a dialog, to remember what's typed or chosen in it by: another each time it opens, and
+ * on another [id] while it's open, so that it starts anew; the same while it fades out, so that it stays
+ * as it was left.
+ */
+@Composable
+fun dialogOpening(visible: Boolean, id: UUID? = null): UUID =
+    dialogData(remember(visible, id) { UUID.randomUUID() }, visible)
 
 @Composable
 private fun ModalBackHandling(

@@ -20,6 +20,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 
@@ -35,7 +36,7 @@ fun BoxWithConstraintsScope.ChangeTransactionTypeModal(
     id: UUID = UUID.randomUUID(),
     onTransactionTypeChanged: (TransactionType) -> Unit
 ) {
-    var transactionType by remember(id) {
+    var transactionType by remember(dialogOpening(visible)) {
         mutableStateOf(initialType)
     }
 

@@ -35,6 +35,8 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalAdd
 import com.nivy.wallet.ui.theme.modal.ModalDelete
 import com.nivy.wallet.ui.theme.modal.ModalSave
+import com.nivy.wallet.ui.theme.modal.dialogData
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import java.util.UUID
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +52,9 @@ fun BoxWithConstraintsScope.DescriptionModal(
     id: UUID = UUID.randomUUID(),
     dismiss: () -> Unit,
 ) {
-    var descTextFieldValue by remember(description) {
+    // The button goes by the description the dialog opened on, which it changes as it closes.
+    val initial = dialogData(description, visible)
+    var descTextFieldValue by remember(dialogOpening(visible)) {
         mutableStateOf(selectEndTextFieldValue(description))
     }
     val view = LocalView.current
@@ -62,8 +66,8 @@ fun BoxWithConstraintsScope.DescriptionModal(
         dismiss = dismiss,
         primaryAction = {
             PrimaryAction(
-                initialEmpty = description.isNullOrBlank(),
-                initialChanged = description != descTextFieldValue.text,
+                initialEmpty = initial.isNullOrBlank(),
+                initialChanged = initial != descTextFieldValue.text,
                 onSave = {
                     onDescriptionChanged(descTextFieldValue.text)
                     view.hideKeyboard()

@@ -90,9 +90,7 @@ fun BoxWithConstraintsScope.ChooseStartDateOfMonthModal(
     onStartDateOfMonthSelected: (Int) -> Unit,
 ) {
     // A new wheel each time it opens, on the day set then; it keeps its day while it fades out.
-    val opened = remember(visible) { if (visible) UUID.randomUUID() else null }
-    val shown = dialogData(opened)
-    val wheel = remember(shown) {
+    val wheel = remember(dialogOpening(visible)) {
         LazyListState(firstVisibleItemIndex = selectedStartDateOfMonth.coerceIn(FirstDay, LastDay) - FirstDay)
     }
     val rowPx = with(LocalDensity.current) { WheelRow.roundToPx() }

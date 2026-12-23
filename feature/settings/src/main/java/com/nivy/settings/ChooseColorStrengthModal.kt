@@ -41,6 +41,7 @@ import com.nivy.wallet.ui.theme.components.NivySlider
 import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -55,7 +56,7 @@ internal fun BoxWithConstraintsScope.ChooseColorStrengthModal(
     onSet: (ColorStrength) -> Unit,
 ) {
     // The choice shown until it's set.
-    var choice by remember(visible) { mutableStateOf(ColorMode.strength) }
+    var choice by remember(dialogOpening(visible)) { mutableStateOf(ColorMode.strength) }
     val haptics = LocalHapticFeedback.current
 
     NivyModal(

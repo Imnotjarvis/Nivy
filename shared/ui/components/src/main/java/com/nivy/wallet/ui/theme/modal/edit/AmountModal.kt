@@ -53,6 +53,7 @@ import com.nivy.design.system.colors.Red
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
+import com.nivy.wallet.ui.theme.modal.dialogOpening
 import dagger.hilt.android.EntryPointAccessors
 import java.util.UUID
 import kotlin.math.truncate
@@ -84,11 +85,13 @@ fun BoxWithConstraintsScope.AmountModal(
     asText: (Double) -> String = { it.formatAmount(currency, decimalCountMax) },
     onAmountChanged: (Double) -> Unit,
 ) {
-    var amount by remember(id) {
+    // Each time it opens, and on a new id while it's open, it starts from the amount it's given.
+    val opening = dialogOpening(visible, id)
+    var amount by remember(opening) {
         mutableStateOf(initialAmount?.takeIf { it != 0.0 }?.let(asText).orEmpty())
     }
 
-    var calculatorModalVisible by remember(id) {
+    var calculatorModalVisible by remember(opening) {
         mutableStateOf(false)
     }
 
@@ -179,9 +182,9 @@ fun BoxWithConstraintsScope.AmountModal(
 
         Spacer(Modifier.height(8.dp))
 
-        // By id, as the amount is: on a new one, while the dialog stays open too, the first key
-        // replaces what's shown again.
-        key(id) {
+        // As the amount is: on a new id, while the dialog stays open too, the first key replaces
+        // what's shown again.
+        key(opening) {
             AmountInput(
                 currency = currency,
                 decimalCountMax = decimalCountMax,
