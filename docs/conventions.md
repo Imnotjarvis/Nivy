@@ -64,6 +64,9 @@ One that looks smaller than those around it gives way to another drawing, as
 
 - **No exchange rate:** a total leaves out an amount it can't convert, counting it as 0. Never
   add amounts in different currencies (`ExchangeUseCase`'s documentation).
+- **An amount with no currency of its own** is in the base currency: a budget's, the salary, what's
+  set aside, and a loan's or its record's without an account. `BaseCurrencyAmountsUseCase` converts
+  them when that currency changes, and a loan's when its account is deleted; a new one goes there.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
@@ -320,12 +323,12 @@ One that looks smaller than those around it gives way to another drawing, as
   show.
 - **Sheets:** a dialog, and a page's filter, is a sheet (`NivyModal`): it rises from the bottom over
   the dimmed page and sinks as it closes, and a swipe down or Back closes it. As it sinks, it takes
-  no touches and stays as it was left: it keeps its data, which its page has cleared or changed by
-  then (`dialogData`), and what's typed or chosen in it, which starts anew each time it opens
-  (`dialogOpening`). Its × and its main action sit at its foot, clear of the navigation bar, on the
-  sheet's color, and × leaves things as they were. A choice a sheet's row opens, as the buckets'
-  Carry over month, unfolds in place under the row, the sheet scrolling to show it, never as a
-  second sheet over it.
+  no touches, as a menu that's closing doesn't (`MenuPanel`), and stays as it was left: it keeps its
+  data, which its page has cleared or changed by then (`dialogData`), and what's typed or chosen in
+  it, which starts anew each time it opens (`dialogOpening`). Its × and its main action sit at its
+  foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
+  a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
+  scrolling to show it, never as a second sheet over it.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,
@@ -348,8 +351,8 @@ One that looks smaller than those around it gives way to another drawing, as
   nothing under the page's title repeats it, and a month that starts on another day than the 1st
   is named by its first and last days ("Oct 25 - Nov 24"). A range of days has its year at both
   ends whenever its first day has one ("Jan 1, 2017 - Dec 31, 2026"; this year's "Jun 1 - Nov 30"),
-  the balance widget's too, and a month of another year written whole has no comma
-  ("November 2025").
+  the balance widget's too, and a range of a single day is that day, once ("Nov 3"). A month of
+  another year written whole has no comma ("November 2025").
 - **A shared period:** where a list's figures are all of one period, as the account and category
   cards' this month, the period is said once, in a small grey label over the list at the page
   text's edge, not on each row. A figure then has a glyph for what it is, as Home's income and

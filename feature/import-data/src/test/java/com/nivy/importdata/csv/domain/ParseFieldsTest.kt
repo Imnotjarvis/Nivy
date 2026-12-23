@@ -4,6 +4,7 @@ import com.nivy.importdata.csv.DateMetadata
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.LocalDateTime
+import java.util.Locale
 
 class ParseFieldsTest {
     private fun amount(value: String) = parseAmount(value, metadata = 1)
@@ -69,6 +70,33 @@ class ParseFieldsTest {
         parseDate("2026-10-05 13:07:09.123456", DateMetadata.MonthFirst) shouldBe
             LocalDateTime.of(2026, 10, 5, 13, 7, 9)
         parseDate("05/10/2026 13:07:09,5", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 10, 5, 13, 7, 9)
+    }
+
+    @Test
+    fun `a date and its time with a T between them, as Nivy writes them`() {
+        parseDate("2026-10-05T13:07:09", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 10, 5, 13, 7, 9)
+        parseDate("2026-10-05T13:07:09.123", DateMetadata.MonthFirst) shouldBe LocalDateTime.of(2026, 10, 5, 13, 7, 9)
+        parseDate("2026-10-05T13:07", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 10, 5, 13, 7)
+    }
+
+    @Test
+    fun `a month's name is read in English and in the phone's language, whole or short, in any case`() {
+        val language = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.ITALY)
+            val names = listOf("Oct", "oct", "OCTOBER", "October", "ott", "Ott", "ottobre")
+            names.forEach { month ->
+                parseDate("5 $month 2026 13:07", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 10, 5, 13, 7)
+                parseDate("$month 5, 2026", DateMetadata.MonthFirst) shouldBe LocalDateTime.of(2026, 10, 5, 0, 0)
+            }
+            listOf("Sept", "Sep.", "set", "settembre").forEach { month ->
+                parseDate("05 $month 2026", DateMetadata.DateFirst) shouldBe LocalDateTime.of(2026, 9, 5, 0, 0)
+            }
+            // Neither English nor Italian
+            parseDate("5 Okt 2026", DateMetadata.DateFirst) shouldBe null
+        } finally {
+            Locale.setDefault(language)
+        }
     }
 
     @Test

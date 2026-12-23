@@ -29,3 +29,13 @@ fun Budget.expensesIn(transactions: List<Transaction>): List<Expense> = transact
     .filterIsInstance<Expense>()
     .filter { accounts.isEmpty() || it.account in accounts }
     .filter { categories.isEmpty() || it.category in categories }
+
+/**
+ * The budget once [account] or [category] is deleted: without it. Null when it counted nothing else:
+ * with none left, it would count every one.
+ */
+fun Budget.without(account: AccountId? = null, category: CategoryId? = null): Budget? = when {
+    accounts.isNotEmpty() && accounts.all { it == account } -> null
+    categories.isNotEmpty() && categories.all { it == category } -> null
+    else -> copy(accounts = accounts.filter { it != account }, categories = categories.filter { it != category })
+}

@@ -4,6 +4,8 @@ import com.nivy.base.model.AccountType
 import com.nivy.data.model.Account
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.AccountId
+import com.nivy.data.model.Budget
+import com.nivy.data.model.BudgetId
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.Expense
 import com.nivy.data.model.Income
@@ -18,11 +20,13 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
+import com.nivy.data.repository.BudgetRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
 import com.nivy.navigation.Navigation
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -58,6 +62,21 @@ class AccountCategoryDeletionTest {
     private val creditCardRepository = mockk<CreditCardRepository>(relaxUnitFun = true)
     private val accountValueRepository = mockk<AccountValueRepository>(relaxUnitFun = true)
     private val quickAddRepository = mockk<QuickAddRepository>(relaxUnitFun = true)
+
+    // The budgets, as saving and deleting leave them.
+    private var budgets = listOf<Budget>()
+    private val budgetRepository = mockk<BudgetRepository> {
+        coEvery { findAll() } answers { budgets }
+        coEvery { save(any()) } answers {
+            val saved = firstArg<Budget>()
+            budgets = budgets.map { if (it.id == saved.id) saved else it }
+        }
+        coEvery { deleteById(any()) } answers {
+            val deleted = firstArg<BudgetId>()
+            budgets = budgets.filterNot { it.id == deleted }
+        }
+    }
+    private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
 
     // The database transaction's block runs as it is; inTransaction says when.
@@ -81,6 +100,8 @@ class AccountCategoryDeletionTest {
         creditCardRepository = creditCardRepository,
         accountValueRepository = accountValueRepository,
         quickAddRepository = quickAddRepository,
+        budgetRepository = budgetRepository,
+        baseCurrencyAmountsUseCase = baseCurrencyAmounts,
         transaction = transaction,
         nav = nav,
     )
@@ -94,6 +115,8 @@ class AccountCategoryDeletionTest {
         coVerifySequence {
             accountRepository.findById(oldBank.id)
             transactionRepository.findAll()
+            // While the account is still there, to say which currency its loans are in.
+            baseCurrencyAmounts.convertLoansIn(oldBank.id)
             transactionRepository.deleteAllByAccountId(oldBank.id)
             plannedPaymentRuleRepository.deleteAllByAccountId(oldBank.id)
             creditCardRepository.deleteAllByAccountId(oldBank.id)
@@ -106,18 +129,22 @@ class AccountCategoryDeletionTest {
 
     @Test
     fun `deleting an account writes in one database transaction, and leaves its page once it's done`() = runTest {
-        // given: a transfer to keep, and each write and the page's leaving noting where it happens
+        // given: a transfer to keep, a budget to change, and each write and the page's leaving noting
+        // where it happens
         transactions = listOf(transfer(revolut, 60.0, oldBank, 50.0))
+        budgets = listOf(budget("Trips", accounts = listOf(oldBank.id, revolut.id)))
         val events = mutableListOf<String>()
         fun note(event: String) {
             events += if (inTransaction) event else "$event, outside the transaction"
         }
         coEvery { transactionRepository.save(any()) } answers { note("transfer kept") }
+        coEvery { baseCurrencyAmounts.convertLoansIn(any()) } answers { note("loans converted") }
         coEvery { transactionRepository.deleteAllByAccountId(any()) } answers { note("transactions deleted") }
         coEvery { plannedPaymentRuleRepository.deleteAllByAccountId(any()) } answers { note("plans deleted") }
         coEvery { creditCardRepository.deleteAllByAccountId(any()) } answers { note("cards deleted") }
         coEvery { accountValueRepository.deleteAllByAccountId(any()) } answers { note("values deleted") }
         coEvery { quickAddRepository.deleteAllByAccountId(any()) } answers { note("quick adds deleted") }
+        coEvery { budgetRepository.save(any()) } answers { note("budget changed") }
         coEvery { accountRepository.deleteById(any()) } answers { note("account deleted") }
         every { nav.back() } answers {
             note("page left")
@@ -130,11 +157,13 @@ class AccountCategoryDeletionTest {
         // then
         events shouldBe listOf(
             "transfer kept",
+            "loans converted",
             "transactions deleted",
             "plans deleted",
             "cards deleted",
             "values deleted",
             "quick adds deleted",
+            "budget changed",
             "account deleted",
             "page left, outside the transaction",
         )
@@ -228,6 +257,65 @@ class AccountCategoryDeletionTest {
         }
         confirmVerified(transactionRepository)
     }
+
+    @Test
+    fun `a deleted category leaves its budgets, and a budget of it alone goes too`() = runTest {
+        // given: without a category left, a budget would count all spending
+        val pets = CategoryId(UUID.randomUUID())
+        val gifts = CategoryId(UUID.randomUUID())
+        val everything = budget("Everything")
+        val food = budget("Food", categories = listOf(gifts))
+        budgets = listOf(
+            everything,
+            budget("Pets", categories = listOf(pets)),
+            budget("Extras", categories = listOf(gifts, pets), accounts = listOf(cash.id)),
+            food,
+        )
+
+        // when
+        val deletedToo = deletion.budgetsDeletedWith(category = pets)
+        deletion.deleteCategory(pets.value)
+
+        // then
+        deletedToo.map { it.name.value } shouldBe listOf("Pets")
+        budgets.map { it.name.value } shouldBe listOf("Everything", "Extras", "Food")
+        budgets[1].categories shouldBe listOf(gifts)
+        budgets[1].accounts shouldBe listOf(cash.id)
+        coVerify(exactly = 0) { budgetRepository.save(everything) }
+        coVerify(exactly = 0) { budgetRepository.save(food) }
+    }
+
+    @Test
+    fun `a deleted account leaves its budgets, and a budget of it alone goes too`() = runTest {
+        // given
+        val food = CategoryId(UUID.randomUUID())
+        budgets = listOf(
+            budget("Old bank", categories = listOf(food), accounts = listOf(oldBank.id)),
+            budget("Food", categories = listOf(food), accounts = listOf(oldBank.id, cash.id)),
+        )
+
+        // when
+        val deletedToo = deletion.budgetsDeletedWith(account = oldBank.id)
+        deletion.deleteAccount(oldBank.id.value)
+
+        // then
+        deletedToo.map { it.name.value } shouldBe listOf("Old bank")
+        budgets.map { it.name.value } shouldBe listOf("Food")
+        budgets.single().accounts shouldBe listOf(cash.id)
+    }
+
+    private fun budget(
+        name: String,
+        categories: List<CategoryId> = emptyList(),
+        accounts: List<AccountId> = emptyList(),
+    ) = Budget(
+        id = BudgetId(UUID.randomUUID()),
+        name = NotBlankTrimmedString.unsafe(name),
+        amount = PositiveDouble.unsafe(100.0),
+        categories = categories,
+        accounts = accounts,
+        orderNum = 0.0,
+    )
 
     private fun transfer(
         from: Account,

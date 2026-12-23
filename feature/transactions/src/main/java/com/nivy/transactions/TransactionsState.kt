@@ -45,6 +45,8 @@ data class TransactionsState(
     val enableDeletionButton: Boolean,
     val skipAllModalVisible: Boolean,
     val deleteModal1Visible: Boolean,
+    // The names of the budgets of this account or category alone: they're deleted with it.
+    val budgetsDeletedToo: ImmutableList<String> = persistentListOf(),
     val choosePeriodModal: ChoosePeriodModalData?,
     val showAccountColorsInTransactions: Boolean,
     val compactTransactions: Boolean = false,

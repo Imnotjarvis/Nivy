@@ -349,6 +349,24 @@ class PlannedPaymentsGeneratorTest {
         leftOutDates() shouldBe emptyList()
     }
 
+    @Test
+    fun `an occurrence still due at the same time is the same one, and one on a new date isn't`() = runTest {
+        // given
+        val rule = monthlyFrom(date(2026, 1, 1))
+        generator.generate(rule, previous = null)
+        val before = stored.associate { it.time to it.id }
+
+        // when: renamed, then moved to the 10th
+        val renamed = rule.copy(title = NotBlankTrimmedString.unsafe("Gym"))
+        generator.generate(renamed, previous = rule)
+        val afterRenaming = stored.associate { it.time to it.id }
+        generator.generate(renamed.copy(startDate = date(2026, 1, 10)), previous = renamed)
+
+        // then: a payment taken back is remembered by its id
+        afterRenaming shouldBe before
+        stored.map { it.id }.intersect(before.values.toSet()) shouldBe emptySet()
+    }
+
     // Leaves the unpaid occurrence due on [due] out of the statistics, as the editor does.
     private fun leaveOut(due: Instant) {
         val index = stored.indexOfFirst { it.time == due && !it.settled }

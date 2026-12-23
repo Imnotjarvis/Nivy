@@ -471,9 +471,24 @@
   "sharedPrefs": {
     "show_notifications": "false",
     "hide_current_balance": "true",
+    "hide_income": "true",
     "transfers_as_inc_exp": "true",
+    "start_date_of_month": "27",
+    "date_format": "ISO",
+    "minimal_colors": "true",
+    "color_palette": "OCEAN",
+    "color_strength": "STRONG",
+    "bottom_bar_style": "CLASSIC",
+    "corner_radius": "8",
+    "categorySortOrder": "2",
+    "pie_chart_by_account": "true",
+    "period_chart_expanded": "false",
     "lock_app": "true",
+    "lock_delay": "FIVE_MINUTES",
+    "declined_automatic_payments": "eeeeeeee-0000-4000-8000-000000000010",
     "buckets_salary": "2000.0",
+    "buckets_salary_from_income": "true",
+    "buckets_carry_since": "2026-06",
     "buckets_set_aside_share": "0.075"
   }
 }

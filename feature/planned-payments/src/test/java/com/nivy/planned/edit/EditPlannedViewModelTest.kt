@@ -44,6 +44,7 @@ import io.mockk.coVerifyOrder
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.resetMain
@@ -206,6 +207,26 @@ class EditPlannedViewModelTest {
             generator.generate(rule, previous = null)
             nav.back()
         }
+    }
+
+    @Test
+    fun `Save tapped twice saves one plan and goes back once`() {
+        // given
+        val written = CompletableDeferred<Unit>()
+        coEvery { ruleRepository.save(any()) } coAnswers {
+            written.await()
+            saved += firstArg<PlannedPaymentRule>()
+        }
+        newPlan()
+        viewModel.onEvent(monthly)
+
+        // when
+        repeat(2) { viewModel.onEvent(EditPlannedScreenEvent.OnSave) }
+        written.complete(Unit)
+
+        // then
+        saved.size shouldBe 1
+        verify(exactly = 1) { nav.back() }
     }
 
     @Test

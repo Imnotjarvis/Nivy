@@ -102,8 +102,7 @@ class BackupDataUseCaseAndroidTest {
     fun aNivyBackupComesBackWholeAndSoDoesTheBackupMadeOfIt() = runBlocking {
         // given: a backup written by hand, with every kind of row a Nivy backup carries, in a
         // file as the app writes one (UTF-16)
-        val text = InstrumentationRegistry.getInstrumentation().targetContext.assets
-            .open("backups/nivy-2026-11.json").bufferedReader().use { it.readText() }
+        val text = nivyBackup()
         // The cash account it holds without a currency comes in with the backup's, EUR.
         val inFile = json.decodeFromString<NivyCompleteData>(text).tables().withCashInEuros()
         val file = tempAndroidFile("nivy-backup", ".json").apply { writeText(text, Charsets.UTF_16) }
@@ -152,12 +151,19 @@ class BackupDataUseCaseAndroidTest {
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         appPreferences.salary() shouldBe 2_000.0
         appPreferences.setAsideShare() shouldBe 0.075
-        // The file says the lock is on: it's never taken from a file.
+        // All of them are as in the file but the lock, which it has on: it's never taken from a file.
         appPreferences.isAppLockEnabled() shouldBe false
+        settings(useCase.generateJsonBackup()) shouldBe settings(nivyBackup()) + ("lock_app" to "false")
         NivyBackupBalances.forEach { (account, expected) ->
             db.transactionDao.balance(UUID.fromString(account), Instant.EPOCH, Far) shouldBe expected
         }
     }
+
+    private fun nivyBackup(): String = InstrumentationRegistry.getInstrumentation().targetContext.assets
+        .open("backups/nivy-2026-11.json").bufferedReader().use { it.readText() }
+
+    private fun settings(backup: String): Map<String, String> =
+        json.decodeFromString<NivyCompleteData>(backup).sharedPrefs
 
     private suspend fun backupTestCase(version: String) {
         importBackupZipTestCase(version)

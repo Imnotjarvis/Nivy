@@ -91,6 +91,41 @@ class TimePeriodTest {
     }
 
     @Test
+    fun `a range of a single day writes it once`() {
+        // given
+        val formatter = formatter(LocalDate.of(2026, 11, 15))
+
+        // when
+        val thisYear = range("2026-11-03", "2026-11-03").toDisplay(formatter)
+        val lastYear = range("2025-11-03", "2025-11-03").toDisplay(formatter)
+
+        // then
+        thisYear shouldBe "Nov 3"
+        lastYear shouldBe "Nov 3, 2025"
+    }
+
+    @Test
+    fun `a range's chart runs to its last day, or today without one, and takes two days at least`() {
+        // given
+        val third = LocalDate.of(2026, 11, 3)
+        val today = LocalDate.of(2026, 11, 15)
+        val allTime = FromToTimeRange(from = null, to = null)
+
+        // when
+        val days = range("2026-11-03", "2026-11-04").chartDays(first = null, today, converter)
+        val fromTheThird = range("2026-11-03", "2026-11-03").copy(to = null).chartDays(first = null, today, converter)
+        val fromTheFirstMove = allTime.chartDays(first = third, today, converter)
+
+        // then
+        days shouldBe third..third.plusDays(1)
+        fromTheThird shouldBe third..today
+        fromTheFirstMove shouldBe third..today
+        range("2026-11-03", "2026-11-03").chartDays(first = null, today, converter) shouldBe null
+        allTime.chartDays(first = today, today, converter) shouldBe null
+        allTime.chartDays(first = null, today, converter) shouldBe null
+    }
+
+    @Test
     fun `a month from another day than the 1st, written by its days, has its year at both ends in another year`() {
         // given: months start on the 25th, and today is November 15, 2026
         val today = LocalDate.of(2026, 11, 15)

@@ -50,6 +50,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -314,8 +315,10 @@ class EditPlannedViewModel @Inject constructor(
     // The button saves and closes; edit mode saves at each change, and stays open.
     private fun save(closeScreen: Boolean) {
         val rule = rule() ?: return
+        // A double tap would save twice and go back twice.
+        if (closeScreen && closingSave?.isActive == true) return
 
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             // Edit mode saves on every keystroke. Generating deletes the unpaid payments and adds
             // them again, so overlapping runs would leave duplicates: one run at a time, in order.
             val saved = saveMutex.withLock {
@@ -333,7 +336,10 @@ class EditPlannedViewModel @Inject constructor(
                 nav.back()
             }
         }
+        if (closeScreen) closingSave = job
     }
+
+    private var closingSave: Job? = null
 
     /** The rule the form describes, or null while it's incomplete. */
     private fun rule(): PlannedPaymentRule? = either {

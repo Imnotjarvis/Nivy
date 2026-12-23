@@ -1,0 +1,158 @@
+package com.nivy.data.backup
+
+import androidx.datastore.preferences.core.Preferences
+import com.nivy.base.model.AppLockDelay
+import com.nivy.base.model.BottomBarStyle
+import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.DateDisplayFormat
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.data.preferences.InMemoryPreferencesDataStore
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Test
+
+/** The settings a backup carries, so that a phone restored from one looks and counts as the last one did. */
+class SettingsInBackupTest {
+    private val here = AppPreferences(InMemoryPreferencesDataStore())
+
+    @Test
+    fun `a backup carries every setting`() = runTest {
+        // given: what a backup carries elsewhere, and what the app keeps that isn't a setting. A new
+        // setting goes in SettingsInBackup; anything else, in one of these.
+        val elsewhere = setOf(
+            "settings_theme",
+            "settings_base_currency",
+            "settings_buffer_amount",
+            "settings_name",
+            "buckets_salary",
+            "buckets_set_aside_share",
+            "buckets_salary_from_income",
+            "buckets_carry_since",
+        )
+        val notSettings = setOf(
+            "onboarding_completed",
+            "last_selected_account_id",
+            "exchange_rates_synced_for",
+            "exchange_rates_synced_at",
+            "consumer_price_index",
+            "consumer_prices_tried_at",
+        )
+
+        // when: every key the app declares
+        val declared = AppPreferences::class.java.declaredFields
+            .filter { it.type == Preferences.Key::class.java }
+            .map { field -> (field.apply { isAccessible = true }.get(null) as Preferences.Key<*>).name }
+
+        // then
+        SettingsInBackup(here).current().keys shouldBe declared.toSet() - elsewhere - notSettings
+    }
+
+    @Test
+    fun `every setting comes back as it was`() = runTest {
+        // given
+        here.changeEverySetting()
+
+        // when
+        val restored = AppPreferences(InMemoryPreferencesDataStore())
+        SettingsInBackup(restored).restore(SettingsInBackup(here).current())
+
+        // then
+        restored.showNotifications() shouldBe false
+        restored.hideCurrentBalance() shouldBe true
+        restored.hideIncome() shouldBe true
+        restored.transfersAsIncomeExpense() shouldBe true
+        restored.minimalColors.first() shouldBe true
+        restored.pieChartByAccount() shouldBe true
+        restored.periodChartExpanded() shouldBe false
+        restored.dateFormat.first() shouldBe DateDisplayFormat.ISO
+        restored.colorPalette.first() shouldBe ColorPalette.OCEAN
+        restored.colorStrength.first() shouldBe ColorStrength.STRONG
+        restored.bottomBarStyle.first() shouldBe BottomBarStyle.CLASSIC
+        restored.startDayOfMonth() shouldBe 27
+        restored.categorySortOrder(default = 0) shouldBe 2
+        restored.cornerRadius.first() shouldBe 8
+        restored.appLockDelay.first() shouldBe AppLockDelay.FIVE_MINUTES
+        restored.declinedAutomaticPayments() shouldBe setOf("rent", "gym")
+    }
+
+    @Test
+    fun `a setting the backup has at its default goes back to it`() = runTest {
+        // given
+        val defaults = SettingsInBackup(AppPreferences(InMemoryPreferencesDataStore())).current()
+        here.changeEverySetting()
+        here.setDeclinedAutomaticPayments(emptySet())
+
+        // when
+        SettingsInBackup(here).restore(defaults)
+
+        // then
+        SettingsInBackup(here).current() shouldBe defaults
+        here.cornerRadius.first() shouldBe null
+    }
+
+    @Test
+    fun `a value a setting can't have leaves it as it is`() = runTest {
+        // given
+        here.changeEverySetting()
+        val before = SettingsInBackup(here).current()
+
+        // when: a file made by hand, or by a version with more choices
+        listOf("", "yes", "MAGENTA", "-1", "32", "1.5").forEach { value ->
+            SettingsInBackup(here).restore(
+                before.keys.minus(listOf("declined_automatic_payments", "categorySortOrder", "corner_radius"))
+                    .associateWith { value }
+            )
+        }
+        listOf("", "round", "-1").forEach { SettingsInBackup(here).restore(mapOf("corner_radius" to it)) }
+
+        // then
+        SettingsInBackup(here).current() shouldBe before
+    }
+
+    @Test
+    fun `the lock is never taken from a backup, nor how long it waits while it's on`() = runTest {
+        // given
+        here.setAppLockEnabled(true)
+        here.setAppLockDelay(AppLockDelay.IMMEDIATELY)
+
+        // when
+        SettingsInBackup(here).restore(mapOf("lock_app" to "false", "lock_delay" to "FIVE_MINUTES"))
+
+        // then
+        here.isAppLockEnabled() shouldBe true
+        here.appLockDelay.first() shouldBe AppLockDelay.IMMEDIATELY
+    }
+
+    @Test
+    fun `the payments taken back stay so, here and in the backup`() = runTest {
+        // given
+        here.setDeclinedAutomaticPayments(setOf("rent"))
+
+        // when
+        SettingsInBackup(here).restore(mapOf("declined_automatic_payments" to "gym,phone"))
+
+        // then
+        here.declinedAutomaticPayments() shouldBe setOf("rent", "gym", "phone")
+    }
+
+    private suspend fun AppPreferences.changeEverySetting() {
+        setShowNotifications(false)
+        setHideCurrentBalance(true)
+        setHideIncome(true)
+        setTransfersAsIncomeExpense(true)
+        setMinimalColors(true)
+        setPieChartByAccount(true)
+        setPeriodChartExpanded(false)
+        setDateFormat(DateDisplayFormat.ISO)
+        setColorPalette(ColorPalette.OCEAN)
+        setColorStrength(ColorStrength.STRONG)
+        setBottomBarStyle(BottomBarStyle.CLASSIC)
+        setStartDayOfMonth(27)
+        setCategorySortOrder(2)
+        setCornerRadius(8)
+        setAppLockDelay(AppLockDelay.FIVE_MINUTES)
+        setDeclinedAutomaticPayments(setOf("rent", "gym"))
+    }
+}

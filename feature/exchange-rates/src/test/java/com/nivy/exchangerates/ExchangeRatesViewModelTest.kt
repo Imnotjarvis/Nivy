@@ -116,6 +116,19 @@ class ExchangeRatesViewModelTest {
     }
 
     @Test
+    fun `the page opens without the last search`() {
+        viewModel.runTest(events = listOf(RatesEvent.Search("usd"))) {
+            query shouldBe "usd"
+        }
+
+        // The page has been left and opens again, on the view model it had.
+        viewModel.runTest {
+            query shouldBe ""
+            manual shouldBe listOf(RateUi("EUR", "GBP", 0.85))
+        }
+    }
+
+    @Test
     fun `a currency opens with the rate it has, whatever is searched for`() {
         viewModel.runTest(events = listOf(RatesEvent.Search("usd"))) {
             sheetOf("GBP").saved shouldBe SavedRate(RateUi("EUR", "GBP", 0.85), byHand = true)

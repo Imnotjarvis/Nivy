@@ -45,6 +45,22 @@ class BucketsSettingTest {
     }
 
     @Test
+    fun `the salary and what's set aside follow the base currency at its rate, and the share stays`() = runTest {
+        // given
+        preferences.saveSettings(AppSettings(theme = Theme.AUTO, baseCurrency = "EUR", bufferAmount = 0.0, name = ""))
+        preferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
+
+        // when
+        preferences.setBaseCurrency("USD", rate = 1.5)
+
+        // then
+        preferences.baseCurrency() shouldBe "USD"
+        preferences.salary() shouldBe 3_000.0
+        preferences.settings()?.bufferAmount shouldBe 600.0
+        preferences.setAsideShare() shouldBe 0.2
+    }
+
+    @Test
     fun `set aside as an amount, the share set before goes`() = runTest {
         preferences.setBuckets(salary = 2_000.0, setAside = 400.0, share = 0.2)
 

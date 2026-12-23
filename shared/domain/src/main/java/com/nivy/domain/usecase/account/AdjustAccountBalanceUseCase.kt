@@ -10,6 +10,8 @@ import com.nivy.data.model.TransactionMetadata
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.wallet.domain.data.NivyCurrency
+import com.nivy.wallet.utils.showsAsZero
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.abs
@@ -21,6 +23,7 @@ class AdjustAccountBalanceUseCase @Inject constructor(
     private val timeProvider: TimeProvider,
 ) {
     /**
+     * @param newBalance as it was typed; the balance as it's shown, a hair off the one held, changes nothing.
      * @param currentBalance the account's balance now; calculated when it isn't given.
      */
     suspend fun adjust(
@@ -31,6 +34,7 @@ class AdjustAccountBalanceUseCase @Inject constructor(
         val balance = currentBalance
             ?: accountBalanceUseCase.balance(account = account).balance.toDouble()
         val diff = balance - newBalance
+        if (diff.showsAsZero(NivyCurrency.fromCode(account.asset.code))) return
         val value = PositiveDouble.from(abs(diff)).getOrNull()
             ?.let { PositiveValue(amount = it, asset = account.asset) }
             ?: return

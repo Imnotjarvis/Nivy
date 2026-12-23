@@ -28,6 +28,9 @@ data class NivyCsvRow(
     val id: TransactionId
 ) {
     companion object {
+        /** What leaves the account in a transfer: its Amount is 0.00, so that the column adds up without them. */
+        const val TransferAmount = "Transfer Amount"
+
         val Columns = listOf(
             "Date",
             "Title",
@@ -36,7 +39,7 @@ data class NivyCsvRow(
             "Amount",
             "Currency",
             "Type",
-            "Transfer Amount",
+            TransferAmount,
             "Transfer Currency",
             "To Account",
             "Receive Amount",

@@ -186,22 +186,16 @@ class BackupDataUseCase @Inject constructor(
         }
     }
 
-    // Backups carry a few settings, as strings, under their old SharedPreferences names, and the
-    // buckets' salary, share set aside (none when it's set aside as an amount) and month the spending
-    // money carries over from (none when it's off) under new ones: SettingsBackup stays as older
-    // versions read it.
-    private suspend fun getSharedPrefsData(): HashMap<String, String> = hashMapOf(
-        AppPreferences.BackupShowNotifications to appPreferences.showNotifications().toString(),
-        AppPreferences.BackupAppLockEnabled to appPreferences.isAppLockEnabled().toString(),
-        AppPreferences.BackupHideCurrentBalance to appPreferences.hideCurrentBalance().toString(),
-        AppPreferences.BackupTransfersAsIncomeExpense to
-            appPreferences.transfersAsIncomeExpense().toString(),
-        AppPreferences.BackupSalary to appPreferences.salary().toString(),
-        AppPreferences.BackupSalaryFromIncome to appPreferences.salaryFromIncome().toString(),
-    ).apply {
-        appPreferences.setAsideShare()?.let { put(AppPreferences.BackupSetAsideShare, it.toString()) }
-        appPreferences.carrySince()?.let { put(AppPreferences.BackupCarrySince, it.toString()) }
-    }
+    // The settings as text, and the buckets' salary, share set aside (none when it's set aside as an
+    // amount) and month the spending money carries over from (none when it's off): SettingsBackup
+    // stays as older versions read it.
+    private suspend fun getSharedPrefsData(): HashMap<String, String> =
+        HashMap(SettingsInBackup(appPreferences).current()).apply {
+            put(AppPreferences.BackupSalary, appPreferences.salary().toString())
+            put(AppPreferences.BackupSalaryFromIncome, appPreferences.salaryFromIncome().toString())
+            appPreferences.setAsideShare()?.let { put(AppPreferences.BackupSetAsideShare, it.toString()) }
+            appPreferences.carrySince()?.let { put(AppPreferences.BackupCarrySince, it.toString()) }
+        }
 
     // Whatever fails is the result's error, shown to the user.
     @Suppress("TooGenericExceptionCaught")
@@ -380,16 +374,8 @@ class BackupDataUseCase @Inject constructor(
             )
         }
 
-        // The display settings the backup carries replace the current ones; a setting the
-        // file doesn't mention stays as it is. The app lock is never taken from a file: a
-        // backup made by someone else, or one without the key, must not switch it off.
         val backupPrefs = completeData.sharedPrefs
-        backupPrefs.flag(AppPreferences.BackupShowNotifications)
-            ?.let { appPreferences.setShowNotifications(it) }
-        backupPrefs.flag(AppPreferences.BackupHideCurrentBalance)
-            ?.let { appPreferences.setHideCurrentBalance(it) }
-        backupPrefs.flag(AppPreferences.BackupTransfersAsIncomeExpense)
-            ?.let { appPreferences.setTransfersAsIncomeExpense(it) }
+        SettingsInBackup(appPreferences).restore(backupPrefs)
         // The buckets come with their salary; the amount set aside is the backup's buffer amount,
         // and without a share it was set as that amount. A salary that isn't an amount, or a share
         // that isn't one, as only a file made by hand carries, brings no buckets. A backup made
@@ -404,13 +390,11 @@ class BackupDataUseCase @Inject constructor(
                     ?: appPreferences.settings()?.bufferAmount
                     ?: 0.0,
                 share = share,
-                fromIncome = backupPrefs.flag(AppPreferences.BackupSalaryFromIncome) ?: false,
+                fromIncome = backupPrefs[AppPreferences.BackupSalaryFromIncome]?.toBooleanStrictOrNull() ?: false,
                 carrySince = backupPrefs[AppPreferences.BackupCarrySince]?.let(::yearMonthOrNull),
             )
         }
     }
-
-    private fun Map<String, String>.flag(key: String): Boolean? = this[key]?.toBooleanStrictOrNull()
 
     /**
      * Pairs each account and category in the backup with the existing one of the same name, so

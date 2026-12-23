@@ -29,6 +29,8 @@ import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.design.system.colors.NIVY_COLOR_PICKER_HUES
+import com.nivy.domain.usecase.csv.NivyCsvRow
+import com.nivy.importdata.csv.ColumnMapping
 import com.nivy.importdata.csv.ImportantFields
 import com.nivy.importdata.csv.OptionalFields
 import com.nivy.importdata.csv.TransferFields
@@ -71,7 +73,7 @@ class CSVImporterV2 @Inject constructor(
         optionalFields: OptionalFields,
         onProgress: suspend (progressPercent: Double) -> Unit,
     ): ImportResult = transaction.run {
-        val rows = csv.drop(1) // drop the header
+        val rows = csv.withTransferAmounts(importantFields.amount).drop(1) // drop the header
         val rowsCount = rows.size
 
         newCategoryColorIndex = 0
@@ -139,6 +141,20 @@ class CSVImporterV2 @Inject constructor(
             categoriesImported = categories.size - initialCategoriesCount,
             failedRows = failedRows.toImmutableList()
         )
+    }
+
+    /**
+     * In a file of Nivy's own, a transfer has 0.00 under its [amount] and what left the account in
+     * [NivyCsvRow.TransferAmount]: here it's under its amount, as in other files.
+     */
+    private fun List<CSVRowNew>.withTransferAmounts(amount: ColumnMapping<Int>): List<CSVRowNew> {
+        val transferAmount = firstOrNull()?.values.orEmpty().indexOf(NivyCsvRow.TransferAmount)
+        if (transferAmount == -1) return this
+        return map { row ->
+            val left = row.values.getOrNull(transferAmount)
+            if (left.isNullOrBlank() || parseAmount(row.extractValue(amount), metadata = 1) != 0.0) return@map row
+            row.copy(values = row.values.mapIndexed { i, value -> if (i == amount.index) left else value })
+        }
     }
 
     /**

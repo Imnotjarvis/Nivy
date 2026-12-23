@@ -35,8 +35,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.PanelSolidAt
+import com.nivy.design.utils.blockTouches
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.rememberInteractionSource
+import com.nivy.design.utils.thenIf
 
 // The panel a menu opens in, and its rows, in a file of their own: the add menu the main screen's +
 // opens (BottomBarMenu.kt) and Home's quick access are the same panel, each placed its own way.
@@ -49,19 +51,21 @@ import com.nivy.design.utils.rememberInteractionSource
  * rows scroll inside it. Taps on it don't reach what's behind it.
  *
  * It grows out of [corner], mirrored right to left, from 60% of its size, turning solid over the
- * first quarter of the way, its fill, edge and shadow together; then its rows fade in. Closing, it
- * does the same backwards. At 0, nothing of it is drawn or there to tap. [shown] is read as it's
- * drawn, so animating it doesn't recompose it.
+ * first quarter of the way, its fill, edge and shadow together; then its rows fade in. Closing, no
+ * longer [open], it does the same backwards and takes no touches, as a dialog: the second of two
+ * quick taps would do its row's action again. At 0, nothing of it is drawn or there to tap. [shown]
+ * is read as it's drawn, so animating it doesn't recompose it.
  */
 @Composable
 fun BoxScope.MenuPanel(
     shown: () -> Float,
+    open: Boolean,
     corner: Alignment,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val open by remember(shown) { derivedStateOf { shown() > 0f } }
-    if (!open) return
+    val drawn by remember(shown) { derivedStateOf { shown() > 0f } }
+    if (!drawn) return
     val shape = MaterialTheme.shapes.medium
     val elevation = with(LocalDensity.current) { MessageElevation.toPx() }
     val origin = growthOrigin(corner, LocalLayoutDirection.current)
@@ -84,6 +88,7 @@ fun BoxScope.MenuPanel(
             }
             .background(MaterialTheme.colorScheme.surface)
             .border(FloatingBlockEdge, MaterialTheme.colorScheme.surfaceVariant, shape)
+            .thenIf(!open) { blockTouches() }
             .consumeClicks(rememberInteractionSource())
             .graphicsLayer { alpha = rowsAlpha(shown()) }
             .verticalScroll(rememberScrollState())

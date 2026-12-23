@@ -99,13 +99,14 @@ fun Transaction.getToAccount(): AccountId? = when (this) {
     is Transfer -> toAccount
 }
 
-/** This transaction, of whatever kind, with a new [time], [settled] or [metadata]. */
+/** This transaction, of whatever kind, with a new [id], [time], [settled] or [metadata]. */
 fun Transaction.copy(
+    id: TransactionId = this.id,
     time: Instant = this.time,
     settled: Boolean = this.settled,
     metadata: TransactionMetadata = this.metadata,
 ): Transaction = when (this) {
-    is Expense -> copy(time = time, settled = settled, metadata = metadata)
-    is Income -> copy(time = time, settled = settled, metadata = metadata)
-    is Transfer -> copy(time = time, settled = settled, metadata = metadata)
+    is Expense -> copy(id = id, time = time, settled = settled, metadata = metadata)
+    is Income -> copy(id = id, time = time, settled = settled, metadata = metadata)
+    is Transfer -> copy(id = id, time = time, settled = settled, metadata = metadata)
 }
