@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -151,11 +152,16 @@ fun BudgetLine(
 
 /**
  * A line with [start] at its start and [end] at its end, each one element, 8 dp apart at least.
- * Where the two don't fit side by side, the end one goes under the other, still at the end, so
- * neither is cut: as a budget's line under its bar.
+ * Where the two don't fit side by side, the end one goes under the other, [linesApart], still at
+ * the end, so neither is cut: as a budget's line under its bar.
  */
 @Composable
-fun EndsLine(start: @Composable () -> Unit, end: @Composable () -> Unit, modifier: Modifier = Modifier) {
+fun EndsLine(
+    start: @Composable () -> Unit,
+    end: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    linesApart: Dp = 0.dp,
+) {
     Layout(
         modifier = modifier.fillMaxWidth(),
         content = {
@@ -166,11 +172,12 @@ fun EndsLine(start: @Composable () -> Unit, end: @Composable () -> Unit, modifie
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val (first, second) = measurables.map { it.measure(loose) }
         val sideBySide = first.width + LineGap.roundToPx() + second.width <= constraints.maxWidth
-        val height = if (sideBySide) maxOf(first.height, second.height) else first.height + second.height
+        val under = first.height + linesApart.roundToPx()
+        val height = if (sideBySide) maxOf(first.height, second.height) else under + second.height
         // Placed from the left, and mirrored right to left, so each keeps its edge.
         layout(constraints.maxWidth, height) {
             first.placeRelative(0, 0)
-            second.placeRelative(constraints.maxWidth - second.width, if (sideBySide) 0 else first.height)
+            second.placeRelative(constraints.maxWidth - second.width, if (sideBySide) 0 else under)
         }
     }
 }

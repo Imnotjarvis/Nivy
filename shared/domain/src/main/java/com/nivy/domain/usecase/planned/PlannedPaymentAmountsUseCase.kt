@@ -19,17 +19,7 @@ class PlannedPaymentAmountsUseCase @Inject constructor(
 
     /** What the rules bring in or cost per month: each recurring rule's amount spread over a month. */
     suspend fun monthlyTotal(rules: List<PlannedPaymentRule>, currency: AssetCode): Double =
-        rules.sumOf { rule ->
-            val amount = amountIn(rule, currency)
-            val interval = rule.interval ?: return@sumOf amount
-            val n = interval.n.value
-            when (interval.type) {
-                IntervalType.DAY -> amount * AvgDaysInMonth / n
-                IntervalType.WEEK -> amount * AvgDaysInMonth / DaysInWeek / n
-                IntervalType.MONTH -> amount / n
-                IntervalType.YEAR -> amount / (MonthsInYear * n)
-            }
-        }
+        rules.sumOf { it.monthlyAmount(amountIn(it, currency)) }
 
     /**
      * Without a rate, the amount is left out (counts as 0), as in every other total. Without its
@@ -40,10 +30,23 @@ class PlannedPaymentAmountsUseCase @Inject constructor(
         return exchangeUseCase.convert(PositiveValue(rule.amount, asset), to = currency)
             .getOrNull()?.amount?.value ?: 0.0
     }
+}
 
-    private companion object {
-        const val AvgDaysInMonth = 30.436875
-        const val DaysInWeek = 7
-        const val MonthsInYear = 12
+/**
+ * What the rule brings in or costs per month: its [amount], its own unless given, as in another
+ * currency, spread over a month. A one-time rule's is the whole amount.
+ */
+fun PlannedPaymentRule.monthlyAmount(amount: Double = this.amount.value): Double {
+    val interval = interval ?: return amount
+    val n = interval.n.value
+    return when (interval.type) {
+        IntervalType.DAY -> amount * AvgDaysInMonth / n
+        IntervalType.WEEK -> amount * AvgDaysInMonth / DaysInWeek / n
+        IntervalType.MONTH -> amount / n
+        IntervalType.YEAR -> amount / (MonthsInYear * n)
     }
 }
+
+private const val AvgDaysInMonth = 30.436875
+private const val DaysInWeek = 7
+private const val MonthsInYear = 12
