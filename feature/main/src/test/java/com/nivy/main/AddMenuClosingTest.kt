@@ -34,9 +34,9 @@ class AddMenuClosingTest : FingerTest() {
     private var open by mutableStateOf(true)
     private val added = mutableListOf<String>()
 
-    // 80 to 240 ms after the first one, as the row's still under the finger, and as another one is.
+    // 80 to 200 ms after the first one, as the row's still under the finger, and as another one is.
     @Test
-    fun `a second tap on a quick add adds nothing more`(@TestParameter("0", "2", "4") framesApart: Int) {
+    fun `a second tap on a quick add adds nothing more`(@TestParameter("0", "2", "3") framesApart: Int) {
         // when
         touches({ Menu() }) {
             val coffee = part("Coffee").center

@@ -32,7 +32,6 @@ import com.nivy.home.usecase.HistoryWithDateDividersUseCase
 import com.nivy.home.usecase.OverdueTransactionsUseCase
 import com.nivy.home.usecase.UpcomingTransactionsUseCase
 import com.nivy.navigation.BalanceScreen
-import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.ComposeViewModel
 import com.nivy.ui.LoadTimer
@@ -337,7 +336,6 @@ class HomeViewModel @Inject constructor(
         } else {
             // doesn't have transactions lead him to adjust balance
             mainScreenState.selectTab(MainTab.ACCOUNTS)
-            nav.navigateTo(MainScreen)
         }
     }
 

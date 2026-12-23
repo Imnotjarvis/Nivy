@@ -1,10 +1,16 @@
 package com.nivy.navigation
 
+import androidx.compose.runtime.snapshots.Snapshot
 import com.nivy.base.model.TransactionType
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NavigationTest {
     private val navigation = Navigation().apply { navigateTo(MainScreen) }
 
@@ -40,6 +46,24 @@ class NavigationTest {
 
         navigation.back()
         navigation.animation shouldBe null
+    }
+
+    @Test
+    fun `a page with nothing to show goes back once it's the one shown`() = runTest(UnconfinedTestDispatcher()) {
+        navigation.navigateTo(Account)
+        navigation.navigateTo(Transaction)
+
+        // given: the account's page, only shown behind the transaction's while Back is held
+        val leaving = launch { navigation.backFrom(Account) }
+        navigation.currentScreen shouldBe Transaction
+
+        // when
+        navigation.back()
+        Snapshot.sendApplyNotifications()
+
+        // then
+        leaving.join()
+        navigation.currentScreen shouldBe MainScreen
     }
 
     @Test

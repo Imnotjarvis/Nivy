@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.motion.leaveTween
 import com.nivy.design.utils.PageDim
 import com.nivy.design.utils.colorLerp
 import com.nivy.design.utils.thenIf
@@ -50,10 +51,10 @@ import com.nivy.wallet.ui.theme.components.PageHeaderTop
 
 /**
  * Home's quick access, opened by the round button at the start of its header: the screens it
- * reaches, a row each, in the add menu's panel, over Home, which dims. Like a dialog, it comes and
- * goes in 200 ms: the panel grows down out of the button's corner, as the add menu grows up out of
- * the +'s, and the button turns a quarter turn, as the + turns into an x. The button stays where it
- * is, over the panel, and closes the menu from where it opened it, as the dim and Back do.
+ * reaches, a row each, in the add menu's panel, over Home, which dims. Like a dialog, it comes in
+ * 200 ms and goes in 150: the panel grows down out of the button's corner, as the add menu grows up
+ * out of the +'s, and the button turns a quarter turn, as the + turns into an x. The button stays
+ * where it is, over the panel, and closes the menu from where it opened it, as the dim and Back do.
  * The button and panel follow the header as Home scrolls.
  *
  * The button is drawn beside Home's content, not in it, to stay over the menu: [buttonModifier] is
@@ -71,7 +72,7 @@ fun BoxWithConstraintsScope.MoreMenu(
 ) {
     val progress = animateFloatAsState(
         targetValue = if (expanded) 1f else 0f,
-        animationSpec = appearTween(),
+        animationSpec = if (expanded) appearTween() else leaveTween(),
         label = "more_menu",
     )
     val shown by remember { derivedStateOf { progress.value > 0f } }

@@ -340,6 +340,20 @@ One that looks smaller than those around it gives way to another drawing, as
   foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
   a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
   scrolling to show it, never as a second sheet over it.
+- **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
+  (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
+  (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened
+  from, in dark with the sheets' edge all round, and a sheet comes in 24 dp from each side and 24 dp
+  down. Swiped down, a page shows the one behind it too; with a dialog open, only the dialog comes
+  down. Let go, it closes from there; carried back, it settles into its place. A page over another of
+  its kind draws back with nothing behind it, and a menu, a tab or a page's own step
+  (`PageStepBackHandler`) only goes once Back is let go.
+- **A page behind isn't there yet:** its own `BackHandler`s are off, and what waits for a page to be
+  shown, as opening the keyboard does, waits for its lifecycle to start (`LocalLifecycleOwner`). The
+  status bar's icons are those of the page under it (`LocalPageHasStatusBar`). A page that finds it
+  has nothing to show goes with `Navigation.backFrom`, which waits too. Take Back only while there's
+  something to close or go back to (`BackHandler(enabled = …)`): with nothing that takes it, Android
+  shows its own way out of the app.
 - **Add new:** a list that can grow offers a new item once, after its last one, as an outlined
   chip with a + (in dialogs `EditorChip` with `set = false`), never in a bar or before the list.
   What was added, like a filter's words and tags, is a filled chip with a × of its own, 48 dp wide,

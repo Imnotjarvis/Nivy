@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
+import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxScope
@@ -107,9 +108,19 @@ fun <T : Reorderable> BoxScope.ReorderModal(
                     adapter = Adapter(initialItems, itemTouchHelper, itemContent) { items -> reordered = items }
                     layoutManager = LinearLayoutManager(it)
                     itemTouchHelper.attachToRecyclerView(this)
+                    addOnItemTouchListener(KeepsItsTouches)
                 }
             },
         )
+    }
+}
+
+// A finger down on the list is the list's until it's up. The sheet, which is dragged from anywhere, would
+// take one that goes up where the list has ended, and come down with it on its way back.
+private object KeepsItsTouches : RecyclerView.SimpleOnItemTouchListener() {
+    override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) rv.parent.requestDisallowInterceptTouchEvent(true)
+        return false
     }
 }
 
