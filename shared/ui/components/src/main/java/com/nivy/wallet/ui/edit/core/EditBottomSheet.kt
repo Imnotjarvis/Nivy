@@ -127,12 +127,7 @@ fun BoxWithConstraintsScope.EditBottomSheet(
             )
             .consumeClicks(rememberInteractionSource())
     ) {
-        // Accounts label
-        val label = when (type) {
-            TransactionType.INCOME -> stringResource(R.string.add_money_to)
-            TransactionType.EXPENSE -> stringResource(R.string.pay_with)
-            TransactionType.TRANSFER -> stringResource(R.string.from)
-        }
+        val label = accountLabel(type)
 
         SheetHeader(
             percentExpanded = percentExpanded,

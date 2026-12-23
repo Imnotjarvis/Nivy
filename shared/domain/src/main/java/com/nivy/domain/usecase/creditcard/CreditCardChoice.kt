@@ -28,3 +28,10 @@ fun defaultCreditCard(
 ): CreditCard? =
     allCreditCards.firstOrNull { it.account == account.id }
         ?.takeIf { type == TransactionType.EXPENSE && account.type == AccountType.CREDIT_CARD }
+
+/**
+ * What an account pays with once its row is tapped among the others: [ownCard], what a new expense on it
+ * is paid with ([defaultCreditCard]), or, that card being the one [chosen] already, the account itself.
+ */
+fun cardOfTappedAccount(ownCard: CreditCard?, chosen: CreditCard?): CreditCard? =
+    ownCard?.takeIf { it.id != chosen?.id }

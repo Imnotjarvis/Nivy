@@ -921,6 +921,19 @@
     <string name="all_account_types">All</string>
     <string name="credit_card_used">%1$s used</string>
     <string name="credit_used_of_limit">%1$s of %2$s %3$s</string>
+    <!-- The rows of an editor's page. "Choose" offers the account a transfer goes to, and
+         "Charged to Bank on Dec 5" is the note of the card it's paid with -->
+    <string name="choose">Choose</string>
+    <string name="category">Category</string>
+    <string name="date">Date</string>
+    <string name="rate">Rate</string>
+    <string name="loan">Loan</string>
+    <string name="charged_to">Charged to %1$s</string>
+    <string name="charged_to_on">Charged to %1$s on %2$s</string>
+    <!-- The sheet an account is chosen on: when the card chosen charges it, moved a month at a time -->
+    <string name="charged_on_date">Charged %1$s</string>
+    <string name="a_month_earlier">A month earlier</string>
+    <string name="a_month_later">A month later</string>
     <!-- The transaction editor's chips: a planned payment's due date, the card it's paid with and
          when that charges it, how many tags it has, and the transfer's rate put back to the
          market's -->

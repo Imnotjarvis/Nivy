@@ -11,16 +11,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.shown
 import com.nivy.design.system.typography.numberBodyLarge
-import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
-import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.ui.component.nearDayName
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatLocal
@@ -48,8 +46,6 @@ internal fun HistoryDateDivider(
     ) {
         Spacer(Modifier.width(24.dp))
 
-        val today = LocalTimeProvider.current.localDateNow()
-
         Column {
             Text(
                 text = with(LocalTimeFormatter.current) {
@@ -64,20 +60,7 @@ internal fun HistoryDateDivider(
             Spacer(Modifier.height(4.dp))
 
             Text(
-                text = when (date) {
-                    today -> {
-                        stringResource(R.string.today)
-                    }
-                    today.minusDays(1) -> {
-                        stringResource(R.string.yesterday)
-                    }
-                    today.plusDays(1) -> {
-                        stringResource(R.string.tomorrow)
-                    }
-                    else -> {
-                        date.formatLocal("EEEE")
-                    }
-                },
+                text = nearDayName(date) ?: date.formatLocal("EEEE"),
                 style = MaterialTheme.typography.labelMedium.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
@@ -225,19 +226,8 @@ fun ChoiceRow(
     sample: String? = null,
     onClick: () -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.medium
-    // Readable on the fill, also where minimal colors turn it into the text color.
-    val content = if (chosen) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier = modifier
-            .padding(horizontal = 24.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .clip(shape)
-            .then(if (chosen) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
-            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
-            .padding(start = 4.dp, end = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier) { content ->
+        Spacer(Modifier.width(4.dp))
         // Every row keeps the tick's room, the menus' 32 dp, so the texts line up; the rows stay as
         // tall.
         Box(Modifier.size(32.dp)) {
@@ -263,5 +253,34 @@ fun ChoiceRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+/**
+ * What each row of a list of choices is drawn on, 8 dp apart: the accent on the [chosen] one, an outline
+ * on the others. Its [content] ends 16 dp from its edge, in the color it's given, which reads on either.
+ * A choice under another, as an account's card, starts further in, at [start].
+ */
+@Composable
+internal fun ChoiceFrame(
+    chosen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    start: Dp = 24.dp,
+    content: @Composable RowScope.(color: Color) -> Unit,
+) {
+    val shape = MaterialTheme.shapes.medium
+    Row(
+        modifier = modifier
+            .padding(start = start, end = 24.dp, top = 4.dp, bottom = 4.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .then(if (chosen) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
+            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
+            .padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Readable on the fill, also where minimal colors turn it into the text color.
+        content(if (chosen) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface)
     }
 }
