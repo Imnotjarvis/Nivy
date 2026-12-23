@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
@@ -21,35 +23,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
+import java.math.BigDecimal
 import java.time.LocalDateTime
 
 /**
  * Home's header: its menu button where the tabs' headers have theirs, but at the row's start; the
  * month at the row's end, 24 dp from the screen's edge, centered on the button. Both scroll away.
+ * And the eye that hides the amounts, under the month: a button of the same size at the same edge,
+ * centered on the balance and its name.
  */
 class HomeHeaderLayoutTest {
     private var frame: BufferedImage? = null
     private var root: RootForTest? = null
     private var menuTop: Double? = null
     private var month: Bounds? = null
+    private var balanceName: Bounds? = null
+    private var balance: Bounds? = null
+    private var eye: Bounds? = null
 
     @get:Rule
     val paparazzi = measuringPaparazzi { image ->
         frame = image
-        val nodes = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true)
-        menuTop = nodes
-            ?.singleOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "home_more_menu_button" }
-            ?.let { it.positionInRoot.y / PxPerDp }
-        month = nodes
-            ?.singleOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == Month } == true }
-            ?.let { node ->
-                Bounds(
-                    left = node.positionInRoot.x / PxPerDp,
-                    top = node.positionInRoot.y / PxPerDp,
-                    right = (node.positionInRoot.x + node.size.width) / PxPerDp,
-                    bottom = (node.positionInRoot.y + node.size.height) / PxPerDp,
-                )
-            }
+        val nodes = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = true).orEmpty()
+        menuTop = nodes.bounds { it.getOrNull(SemanticsProperties.TestTag) == "home_more_menu_button" }?.top
+        month = nodes.bounds { it.reads(Month) }
+        balanceName = nodes.bounds { it.reads("Active balance") }
+        balance = nodes.bounds { it.getOrNull(SemanticsProperties.TestTag) == "home_balance" }
+        eye = nodes.bounds { "Hide amounts" in it.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
     }
 
     @Test
@@ -94,12 +94,34 @@ class HomeHeaderLayoutTest {
         assertTrue(menuTop == null && month == null)
     }
 
-    private fun home(index: Int = 0, offset: Int = 0): BufferedImage {
+    @Test
+    fun `the eye sits at the end edge, centered on the balance and its name, 12 dp clear of it`() {
+        // when: the balance takes all the room it has, its code on the next line
+        val image = home(state = ScrollableHome.copy(balance = BigDecimal("1234567.89")))
+
+        // then
+        val eye = checkNotNull(eye) { "the eye" }
+        val balance = checkNotNull(balance) { "the balance" }
+        val screen = image.width / PxPerDp
+        assertEquals("the eye's width (dp)", ButtonSize, eye.right - eye.left, Tolerance)
+        assertEquals("the eye's height (dp)", ButtonSize, eye.bottom - eye.top, Tolerance)
+        assertEquals("the eye's room to the end edge (dp)", PageMargin, screen - eye.right, Tolerance)
+        assertEquals("the balance's room to the start edge (dp)", PageMargin, balance.left, Tolerance)
+        assertEquals("the balance's room to the eye (dp)", EyeGap, eye.left - balance.right, Tolerance)
+        assertEquals(
+            "the eye's middle, the balance and its name's (dp)",
+            (checkNotNull(balanceName) { "the balance's name" }.top + balance.bottom) / 2,
+            (eye.top + eye.bottom) / 2,
+            Tolerance,
+        )
+    }
+
+    private fun home(index: Int = 0, offset: Int = 0, state: HomeState = ScrollableHome): BufferedImage {
         paparazzi.snapshot {
             NivyPreview(theme = Theme.LIGHT, timeProvider = Today) {
                 root = LocalView.current as RootForTest
                 HomeUi(
-                    uiState = ScrollableHome,
+                    uiState = state,
                     onEvent = {},
                     listState = rememberLazyListState(index, offset),
                 )
@@ -107,6 +129,20 @@ class HomeHeaderLayoutTest {
         }
         return frame!!
     }
+
+    // Where the one node that [matches] is, or null when none does.
+    private fun List<SemanticsNode>.bounds(matches: (SemanticsConfiguration) -> Boolean): Bounds? =
+        singleOrNull { matches(it.config) }?.let { node ->
+            Bounds(
+                left = node.positionInRoot.x / PxPerDp,
+                top = node.positionInRoot.y / PxPerDp,
+                right = (node.positionInRoot.x + node.size.width) / PxPerDp,
+                bottom = (node.positionInRoot.y + node.size.height) / PxPerDp,
+            )
+        }
+
+    private fun SemanticsConfiguration.reads(text: String): Boolean =
+        getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text }
 
     // A node's edges, in dp from the screen's top and left.
     private class Bounds(val left: Double, val top: Double, val right: Double, val bottom: Double)
@@ -118,9 +154,10 @@ private val Today = FixedTimeProvider(LocalDateTime.of(2023, 1, 24, 12, 0))
 private const val Month = "January"
 
 // In dp: the page's room from the screen's sides; the header's top and its button's size, so the
-// middle of its row; within half a dp, as layout rounds it.
+// middle of its row; the eye's room after the balance; within half a dp, as layout rounds it.
 private const val PageMargin = 24.0
 private const val HeaderTop = 20.0
 private const val ButtonSize = 48.0
 private const val ButtonMiddle = HeaderTop + ButtonSize / 2
+private const val EyeGap = 12.0
 private const val Tolerance = 0.5

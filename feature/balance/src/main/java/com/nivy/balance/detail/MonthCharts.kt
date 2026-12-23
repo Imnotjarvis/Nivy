@@ -44,6 +44,7 @@ import com.nivy.wallet.ui.component.placeLabels
 import com.nivy.wallet.ui.component.plannedLine
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.wholeAmount
+import com.nivy.wallet.utils.AmountPrivacy
 
 /**
  * The period's [balances], a point a step: the first [actual] as they were up to today, then, dashed,
@@ -51,7 +52,8 @@ import com.nivy.wallet.ui.component.wholeAmount
  * balances. With the [likely] ones, from today on, the balance ahead is also drawn as likely, less the
  * everyday spending to come, in a band that 8 runs in 10 stay within. Where today's balance would
  * crowd the end's figures, only the end's and the likely end's are written, the legend naming the
- * lines. The [held] point is marked; with an [onHold], a finger on the chart tells it which it holds.
+ * lines; while amounts are hidden none is, their room kept, so the lines stay as they were. The [held]
+ * point is marked; with an [onHold], a finger on the chart tells it which it holds.
  */
 @Composable
 internal fun MonthBalanceChart(
@@ -113,7 +115,9 @@ internal fun MonthBalanceChart(
         }
         val end = Offset(x(balances.lastIndex), y(balances.last()))
         val likelyEnd = likely?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
-        balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
+        if (!AmountPrivacy.hidden) {
+            balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
+        }
         // After today, on the planned line.
         held?.takeIf { it in balances.indices }?.let { index ->
             heldMarker(Offset(x(index), y(balances[index])), if (index < actual) line else planned, ring, guide)

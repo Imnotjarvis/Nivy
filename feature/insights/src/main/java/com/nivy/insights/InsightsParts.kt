@@ -205,9 +205,9 @@ private fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
 }
 
 /**
- * What was [asked], in a panel of its own over its answer: the question as it was typed, or that it was
- * an overview, then, grey, the period it was asked of, with how its totals go once they're put
- * together, and when.
+ * What was [asked], in a panel of its own over its answer: the question as it was typed, its amounts
+ * too while the app hides its own, or that it was an overview, then, grey, the period it was asked of,
+ * with how its totals go once they're put together, and when.
  */
 @Composable
 internal fun QuestionPanel(asked: SavedAnswer) {
@@ -231,14 +231,15 @@ internal fun QuestionPanel(asked: SavedAnswer) {
 /**
  * The [answer] in words: its first sentence, the answer itself, as the panel's title, then what it rests
  * on, a line each, 12 dp apart, and, grey, the model that gave it or, while it's in [progress], that
- * it's still writing. One that broke off says so.
+ * it's still writing. One that broke off says so. Its amounts are hidden while the app hides them.
  */
 @Composable
 internal fun AnswerPanel(answer: SavedAnswer, progress: AnswerProgress) {
     val stopped = stringResource(R.string.insights_stopped).takeIf { progress == AnswerProgress.Stopped }
+    val lines = answer.lines.map { it.asShown(answer.currency) }
     ChartPanel(title = "", legend = {}) {
-        SectionTitle(answer.lines.first(), Modifier.padding(horizontal = 8.dp))
-        (answer.lines.drop(1) + listOfNotNull(stopped)).forEach { line ->
+        SectionTitle(lines.first(), Modifier.padding(horizontal = 8.dp))
+        (lines.drop(1) + listOfNotNull(stopped)).forEach { line ->
             Spacer(Modifier.height(12.dp))
             PanelNote(line, fontWeight = FontWeight.Normal)
         }

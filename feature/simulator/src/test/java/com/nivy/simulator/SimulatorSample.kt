@@ -220,10 +220,15 @@ internal object SimulatorSample {
         orderNum = 0.0,
     )
 
-    /** The add sheet with [draft], set against the first car's items. */
+    /** The add sheet with [draft], set against the first car's items, or, with one of theirs, the sheet that changes it. */
     fun sheet(draft: ItemDraft): ItemSheet {
         val plans = Items.map { PlanItem(it, if (it.on) whatIf(it.kind, 1.0) else null) }
-        return ItemSheet(draft = draft, preview = preview(draft, plans, Ahead, 1.0), first = First)
+        return ItemSheet(
+            draft = draft,
+            preview = preview(draft, plans, Ahead, 1.0),
+            first = First,
+            saved = Items.find { it.id == draft.id }?.let(ItemDraft::of),
+        )
     }
 
     // The view model's draws: the same all day.

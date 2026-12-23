@@ -31,7 +31,6 @@ import com.nivy.domain.usecase.insights.SalarySplit
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
 import com.nivy.domain.usecase.insights.monthsText
-import com.nivy.insights.answer.writtenAmount
 import com.nivy.insights.answer.writtenCount
 import com.nivy.insights.answer.writtenShare
 import com.nivy.ui.R
@@ -43,6 +42,7 @@ import com.nivy.wallet.ui.component.InfoRow
 import com.nivy.wallet.ui.component.InfoRows
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.unbroken
 import java.time.LocalDate
 
@@ -50,7 +50,7 @@ import java.time.LocalDate
 @Immutable
 internal data class SentGroup(val title: String, val lines: List<String>, val rows: List<SentRow>)
 
-/** A row of What's sent: what it is, its value as the phone writes it, and a grey [note]. */
+/** A row of What's sent: what it is, its value as the phone shows it, and a grey [note]. */
 @Immutable
 internal data class SentRow(val title: String, val value: String, val note: String? = null)
 
@@ -69,9 +69,10 @@ internal fun BoxScope.WhatsSentSheet(
 
 /**
  * What the [payload] holds, as it goes: the period, a total a day, a month or a year, in the base
- * currency, that nothing is named, which accounts the totals count, and what had no exchange rate,
- * when anything hadn't; then the period's groups, and today's after a line that says they're the
- * same whatever the period. A group is left out where it has nothing.
+ * currency, while the app hides amounts, that they're hidden here and go as they are, that nothing is
+ * named, which accounts the totals count, and what had no exchange rate, when anything hadn't; then the
+ * period's groups, and today's after a line that says they're the same whatever the period. A group is
+ * left out where it has nothing.
  */
 @Composable
 internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String) {
@@ -80,6 +81,7 @@ internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String
     Spacer(Modifier.height(8.dp))
     val lines = listOfNotNull(
         stringResource(R.string.insights_sent_line, periodWords, unitWord(payload.grouping), payload.currency),
+        stringResource(R.string.insights_sent_hidden).takeIf { AmountPrivacy.hidden },
         stringResource(R.string.insights_sent_nothing_named),
         accountsLine(payload.accounts),
         missingRatesLine(payload),
@@ -195,7 +197,7 @@ private fun bucketsGroup(title: String, payload: InsightsPayload, values: List<D
     val rows = payload.buckets.mapIndexed { i, bucket ->
         SentRow(
             title = bucket.name,
-            value = writtenAmount(values[i], payload.currency),
+            value = shownAmount(values[i], payload.currency),
             note = when {
                 !bucket.finished -> stringResource(R.string.insights_not_finished)
                 !bucket.whole -> daysOf(bucket.first, bucket.last)
@@ -213,7 +215,7 @@ private fun categoriesGroup(payload: InsightsPayload, unit: String): SentGroup? 
     val averages = payload.counted > 0
     val rows = payload.categories.map { category ->
         val value = payload.averageOf(category.values) ?: payload.totalOf(category.values)
-        SentRow(title = category.name, value = writtenAmount(value, payload.currency))
+        SentRow(title = category.name, value = shownAmount(value, payload.currency))
     }
     return SentGroup(
         title = stringResource(R.string.insights_spending_by_category),
@@ -235,10 +237,10 @@ private fun changesGroup(changes: CategoryChanges, currency: String): SentGroup 
     title = stringResource(R.string.insights_changes_by_category),
     lines = listOf(stringResource(R.string.insights_changes_line, changes.to.name, changes.from.name)),
     rows = changes.items.map { change ->
-        val was = writtenAmount(change.was, currency)
+        val was = shownAmount(change.was, currency)
         SentRow(
             title = change.name,
-            value = writtenAmount(change.now, currency),
+            value = shownAmount(change.now, currency),
             note = change.share?.let { stringResource(R.string.insights_change_from_share, was, writtenShare(it)) }
                 ?: stringResource(R.string.insights_change_from, was),
         )
@@ -262,7 +264,7 @@ private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGro
                 stringResource(R.string.insights_in_all)
             },
         ),
-        habits.typical?.let { SentRow(stringResource(R.string.month_typical_purchase), writtenAmount(it, currency)) },
+        habits.typical?.let { SentRow(stringResource(R.string.month_typical_purchase), shownAmount(it, currency)) },
         habits.weekendShare?.let { SentRow(stringResource(R.string.insights_weekends), writtenShare(it)) },
         habits.busiest?.let { SentRow(stringResource(R.string.month_busiest_day), it) },
         SentRow(
@@ -270,12 +272,12 @@ private fun habitsGroup(habits: Habits, currency: String, unit: String): SentGro
             value = writtenCount(habits.noSpendDays.toDouble()),
             note = pluralStringResource(R.plurals.insights_of_days, habits.trackedDays, habits.trackedDays),
         ),
-        SentRow(stringResource(R.string.insights_fixed), writtenAmount(habits.fixed, currency)),
-        SentRow(stringResource(R.string.insights_by_choice), writtenAmount(habits.chosen, currency)),
+        SentRow(stringResource(R.string.insights_fixed), shownAmount(habits.fixed, currency)),
+        SentRow(stringResource(R.string.insights_by_choice), shownAmount(habits.chosen, currency)),
         habits.biggest?.let {
             SentRow(
                 title = stringResource(R.string.trends_biggest_purchase),
-                value = writtenAmount(it.amount, currency),
+                value = shownAmount(it.amount, currency),
                 note = stringResource(R.string.insights_day_and_category, it.day, it.category),
             )
         },
@@ -299,10 +301,10 @@ private fun budgetsGroup(budgets: Budgets, currency: String, unit: String): Sent
             },
         ),
         rows = budgets.items.map { budget ->
-            val limit = writtenAmount(budget.limit, currency)
+            val limit = shownAmount(budget.limit, currency)
             SentRow(
                 title = budget.name,
-                value = writtenAmount(budget.spent, currency),
+                value = shownAmount(budget.spent, currency),
                 note = if (budgets.months > 0) {
                     pluralStringResource(
                         R.plurals.insights_budget_over,
@@ -330,13 +332,13 @@ private fun soFarGroup(soFar: SoFar, currency: String): SentGroup = SentGroup(
     rows = listOfNotNull(
         SentRow(
             title = stringResource(R.string.month_spent),
-            value = writtenAmount(soFar.spent, currency),
+            value = shownAmount(soFar.spent, currency),
             note = daysOf(soFar.first, soFar.last),
         ),
         soFar.lastMonth?.let {
             SentRow(
                 title = stringResource(R.string.insights_last_month_by_same_day),
-                value = writtenAmount(it.spent, currency),
+                value = shownAmount(it.spent, currency),
                 note = daysOf(it.first, it.day),
             )
         },
@@ -351,10 +353,10 @@ private fun shiftsGroup(shifts: Shifts, currency: String): SentGroup = SentGroup
     title = stringResource(R.string.insights_shifts),
     lines = listOf(stringResource(R.string.insights_shifts_line, shifts.after.name, shifts.before.name)),
     rows = shifts.items.map { shift ->
-        val before = writtenAmount(shift.before, currency)
+        val before = shownAmount(shift.before, currency)
         SentRow(
             title = shift.name,
-            value = writtenAmount(shift.after, currency),
+            value = shownAmount(shift.after, currency),
             // A category with nothing before is new, as Trends says.
             note = shift.change?.let { stringResource(R.string.insights_shift_from_change, before, signedShare(it)) }
                 ?: stringResource(R.string.insights_shift_new),
@@ -371,31 +373,31 @@ private fun splitGroup(split: SalarySplit, currency: String): SentGroup = SentGr
     title = stringResource(R.string.buckets_how_split),
     lines = listOf(stringResource(R.string.insights_this_month, split.month)),
     rows = listOfNotNull(
-        SentRow(stringResource(R.string.buckets_salary), writtenAmount(split.salary, currency)),
-        SentRow(stringResource(R.string.buckets_bills), writtenAmount(split.bills, currency)),
+        SentRow(stringResource(R.string.buckets_salary), shownAmount(split.salary, currency)),
+        SentRow(stringResource(R.string.buckets_bills), shownAmount(split.bills, currency)),
         SentRow(
             title = stringResource(R.string.buckets_set_aside),
-            value = writtenAmount(split.setAside, currency),
+            value = shownAmount(split.setAside, currency),
             note = stringResource(R.string.insights_of_salary, writtenShare(split.setAsideShare)),
         ),
-        SentRow(stringResource(R.string.buckets_investments), writtenAmount(split.investments, currency)),
-        SentRow(stringResource(R.string.buckets_spending_money), writtenAmount(split.spendingMoney, currency)),
+        SentRow(stringResource(R.string.buckets_investments), shownAmount(split.investments, currency)),
+        SentRow(stringResource(R.string.buckets_spending_money), shownAmount(split.spendingMoney, currency)),
         SentRow(
             title = stringResource(R.string.insights_spent_by_choice),
-            value = writtenAmount(split.spent, currency),
+            value = shownAmount(split.spent, currency),
             note = split.chargedLater.takeIf { it > 0 }?.let {
-                stringResource(R.string.insights_of_it_charged_later, writtenAmount(it, currency))
+                stringResource(R.string.insights_of_it_charged_later, shownAmount(it, currency))
             },
         ),
-        split.over?.let { SentRow(overTitle(it), writtenAmount(it.amount, currency)) },
+        split.over?.let { SentRow(overTitle(it), shownAmount(it.amount, currency)) },
         SentRow(
             title = stringResource(R.string.insights_left),
-            value = writtenAmount(split.left, currency),
+            value = shownAmount(split.left, currency),
             note = split.leftADay?.let {
                 pluralStringResource(
                     R.plurals.insights_a_day_for_days_left,
                     split.daysLeft,
-                    writtenAmount(it, currency),
+                    shownAmount(it, currency),
                     split.daysLeft,
                 )
             } ?: stringResource(R.string.buckets_last_day),
@@ -425,28 +427,28 @@ private fun plannedGroup(planned: Planned?, ahead: BalanceAhead?, currency: Stri
             planned?.takeIf { it.outCount > 0 }?.let {
                 SentRow(
                     title = stringResource(R.string.expenses),
-                    value = writtenAmount(it.outTotal, currency),
+                    value = shownAmount(it.outTotal, currency),
                     note = pluralStringResource(R.plurals.month_planned_payments, it.outCount, it.outCount),
                 )
             },
             planned?.takeIf { it.inCount > 0 }?.let {
                 SentRow(
                     title = stringResource(R.string.income),
-                    value = writtenAmount(it.inTotal, currency),
+                    value = shownAmount(it.inTotal, currency),
                     note = pluralStringResource(R.plurals.month_planned_payments, it.inCount, it.inCount),
                 )
             },
             ahead?.let {
                 SentRow(
                     title = stringResource(R.string.insights_balance_on, it.until),
-                    value = writtenAmount(it.end, currency),
+                    value = shownAmount(it.end, currency),
                     note = stringResource(R.string.insights_before_other_spending),
                 )
             },
             ahead?.lowest?.let {
                 SentRow(
                     title = stringResource(R.string.insights_lowest_ahead),
-                    value = writtenAmount(it.amount, currency),
+                    value = shownAmount(it.amount, currency),
                     note = it.day,
                 )
             },
@@ -462,12 +464,12 @@ private fun loansGroup(loans: OpenLoans, currency: String): SentGroup = SentGrou
     rows = listOfNotNull(
         SentRow(
             title = stringResource(R.string.loans_you_owe),
-            value = writtenAmount(loans.owe, currency),
+            value = shownAmount(loans.owe, currency),
             note = pluralStringResource(R.plurals.insights_loans_count, loans.oweCount, loans.oweCount),
         ).takeIf { loans.oweCount > 0 },
         SentRow(
             title = stringResource(R.string.loans_you_are_owed),
-            value = writtenAmount(loans.owed, currency),
+            value = shownAmount(loans.owed, currency),
             note = pluralStringResource(R.plurals.insights_loans_count, loans.owedCount, loans.owedCount),
         ).takeIf { loans.owedCount > 0 },
     ),
@@ -481,11 +483,11 @@ private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGr
     title = stringResource(R.string.month_balance),
     lines = emptyList(),
     rows = listOfNotNull(
-        SentRow(stringResource(R.string.insights_accounts_in_balance), writtenAmount(balance.now, currency)),
+        SentRow(stringResource(R.string.insights_accounts_in_balance), shownAmount(balance.now, currency)),
         balance.runway?.let {
             SentRow(
                 title = stringResource(R.string.insights_spending_a_month),
-                value = writtenAmount(it.monthly, currency),
+                value = shownAmount(it.monthly, currency),
                 note = pluralStringResource(R.plurals.month_lasts_average, it.over, it.over),
             )
         },

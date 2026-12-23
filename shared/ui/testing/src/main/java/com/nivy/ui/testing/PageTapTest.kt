@@ -42,7 +42,13 @@ abstract class PageTapTest {
     }
 
     @get:Rule
-    val paparazzi = measuringPaparazzi { read += nodes().flatMap { it.words() + it.typed() } }
+    val paparazzi = measuringPaparazzi {
+        read += nodes().flatMap { it.words() + it.typed() }
+        onFrame(root)
+    }
+
+    /** What a kind of these tests reads on each frame besides, of the page and the sheet over it in [root]. */
+    internal open fun onFrame(root: RootForTest) = Unit
 
     @Before
     fun speakEnglish() {

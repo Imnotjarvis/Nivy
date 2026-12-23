@@ -1,6 +1,8 @@
 package com.nivy.data.backup
 
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
@@ -8,6 +10,7 @@ import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -59,8 +62,7 @@ class SettingsInBackupTest {
 
         // then
         restored.showNotifications() shouldBe false
-        restored.hideCurrentBalance() shouldBe true
-        restored.hideIncome() shouldBe true
+        restored.hideAmounts.first() shouldBe true
         restored.transfersAsIncomeExpense() shouldBe true
         restored.minimalColors.first() shouldBe true
         restored.pieChartByAccount() shouldBe true
@@ -136,10 +138,68 @@ class SettingsInBackupTest {
         here.declinedAutomaticPayments() shouldBe setOf("rent", "gym", "phone")
     }
 
+    @Test
+    fun `a backup from before Hide amounts hides them when the balance or the income was hidden in it`() = runTest {
+        listOf(
+            mapOf("hide_current_balance" to "true", "hide_income" to "false") to true,
+            mapOf("hide_current_balance" to "false", "hide_income" to "true") to true,
+            mapOf("hide_current_balance" to "true", "hide_income" to "true") to true,
+            mapOf("hide_current_balance" to "false", "hide_income" to "false") to false,
+            mapOf("hide_current_balance" to "yes") to false,
+            emptyMap<String, String>() to false,
+        ).forEach { (inFile, hidden) ->
+            // given
+            val restored = AppPreferences(InMemoryPreferencesDataStore())
+
+            // when
+            SettingsInBackup(restored).restore(inFile)
+
+            // then
+            withClue(inFile) { restored.hideAmounts.first() shouldBe hidden }
+        }
+    }
+
+    @Test
+    fun `a backup from before Hide amounts never shows the amounts hidden here`() = runTest {
+        // given
+        here.setHideAmounts(true)
+
+        // when
+        SettingsInBackup(here).restore(mapOf("hide_current_balance" to "false", "hide_income" to "false"))
+
+        // then
+        here.hideAmounts.first() shouldBe true
+    }
+
+    @Test
+    fun `a backup with Hide amounts goes by it alone`() = runTest {
+        // given
+        here.setHideAmounts(true)
+
+        // when
+        SettingsInBackup(here).restore(mapOf("hide_amounts" to "false", "hide_income" to "true"))
+
+        // then
+        here.hideAmounts.first() shouldBe false
+    }
+
+    @Test
+    fun `a backup has Hide amounts, not the two settings it took the place of`() = runTest {
+        // given: a phone that hid its balance before the update
+        val before = InMemoryPreferencesDataStore()
+        before.edit { it[booleanPreferencesKey("hide_current_balance")] = true }
+
+        // when
+        val backup = SettingsInBackup(AppPreferences(before)).current()
+
+        // then
+        backup["hide_amounts"] shouldBe "true"
+        backup.keys.filter { it.startsWith("hide_") } shouldBe listOf("hide_amounts")
+    }
+
     private suspend fun AppPreferences.changeEverySetting() {
         setShowNotifications(false)
-        setHideCurrentBalance(true)
-        setHideIncome(true)
+        setHideAmounts(true)
         setTransfersAsIncomeExpense(true)
         setMinimalColors(true)
         setPieChartByAccount(true)

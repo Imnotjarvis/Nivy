@@ -195,6 +195,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
             label = stringResource(R.string.loan_amount),
             currency = currencyCode,
             amount = amount,
+            saved = initialRecord?.amount?.value,
             amountPaddingTop = 0.dp,
             amountPaddingBottom = 0.dp,
             divider = false,

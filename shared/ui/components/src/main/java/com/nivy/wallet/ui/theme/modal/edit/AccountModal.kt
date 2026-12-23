@@ -249,6 +249,7 @@ fun BoxWithConstraintsScope.AccountModal(
             label = stringResource(R.string.enter_account_balance),
             currency = currencyCode,
             amount = amount,
+            saved = shown?.balance,
             amountPaddingTop = 40.dp,
             amountPaddingBottom = 40.dp,
         ) {

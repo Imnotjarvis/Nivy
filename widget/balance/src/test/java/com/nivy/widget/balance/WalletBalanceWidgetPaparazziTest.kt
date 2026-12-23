@@ -78,22 +78,23 @@ class WalletBalanceWidgetPaparazziTest {
         snapshot(theme = Theme.DARK, minimal = true)
 
     @Test
-    fun `snapshot the balance widget with the balance hidden`() = snapshot(balanceHidden = true)
-
-    @Test
-    fun `snapshot the balance widget with the income hidden`() = snapshot(incomeHidden = true)
+    fun `snapshot the balance widget with the amounts hidden`() = snapshot(hidden = true)
 
     @Test
     fun `snapshot the balance widget while the app is locked`() = snapshot(locked = true)
 
-    // Each of the widget's looks at the smallest size it's drawn at, with the usual figures and with
-    // large ones. Nothing may wrap or be cut off.
+    // Each of the widget's looks at the smallest size it's drawn at, with the usual figures, with
+    // large ones and with hidden ones. Nothing may wrap or be cut off.
     @Test
     fun `snapshot the balance widget at 240 by 120 dp`() = snapshot(size = DpSize(240.dp, 120.dp))
 
     @Test
     fun `snapshot the balance widget at 240 by 120 dp with large figures`() =
         snapshot(size = DpSize(240.dp, 120.dp), amounts = Large)
+
+    @Test
+    fun `snapshot the balance widget at 240 by 120 dp with the amounts hidden`() =
+        snapshot(size = DpSize(240.dp, 120.dp), hidden = true)
 
     @Test
     fun `snapshot the balance widget at 240 by 200 dp`() = snapshot(size = DpSize(240.dp, 200.dp))
@@ -103,11 +104,19 @@ class WalletBalanceWidgetPaparazziTest {
         snapshot(size = DpSize(240.dp, 200.dp), amounts = Large)
 
     @Test
+    fun `snapshot the balance widget at 240 by 200 dp with the amounts hidden`() =
+        snapshot(size = DpSize(240.dp, 200.dp), hidden = true)
+
+    @Test
     fun `snapshot the balance widget at 320 by 200 dp`() = snapshot(size = DpSize(320.dp, 200.dp))
 
     @Test
     fun `snapshot the balance widget at 320 by 200 dp with large figures`() =
         snapshot(size = DpSize(320.dp, 200.dp), amounts = Large)
+
+    @Test
+    fun `snapshot the balance widget at 320 by 200 dp with the amounts hidden`() =
+        snapshot(size = DpSize(320.dp, 200.dp), hidden = true)
 
     // TalkBack reads each button by what it adds, and each figure's glyph by what it counts.
     @Test
@@ -126,11 +135,10 @@ class WalletBalanceWidgetPaparazziTest {
         cornerRadius: Dp = 16.dp,
         theme: Theme = Theme.AUTO,
         minimal: Boolean = false,
-        balanceHidden: Boolean = false,
-        incomeHidden: Boolean = false,
+        hidden: Boolean = false,
         locked: Boolean = false,
     ) {
-        paparazzi.snapshot(homeScreen(size, amounts, cornerRadius, theme, minimal, balanceHidden, incomeHidden, locked))
+        paparazzi.snapshot(homeScreen(size, amounts, cornerRadius, theme, minimal, hidden, locked))
     }
 
     // The widget on a home screen, drawn at [size] as Glance draws it for the launcher.
@@ -140,8 +148,7 @@ class WalletBalanceWidgetPaparazziTest {
         cornerRadius: Dp = 16.dp,
         theme: Theme = Theme.AUTO,
         minimal: Boolean = false,
-        balanceHidden: Boolean = false,
-        incomeHidden: Boolean = false,
+        hidden: Boolean = false,
         locked: Boolean = false,
     ): View {
         val context = paparazzi.context
@@ -150,11 +157,11 @@ class WalletBalanceWidgetPaparazziTest {
             GlanceRemoteViews().compose(context, size) {
                 WalletBalanceWidgetContent(
                     appLocked = locked,
-                    balance = widgetBalance(amounts.balance, "EUR", hidden = balanceHidden),
+                    balance = widgetAmount(amounts.balance, "EUR", hidden),
                     currency = "EUR",
                     period = "December",
-                    income = widgetFigure(amounts.income, "EUR", hidden = incomeHidden),
-                    expense = widgetFigure(amounts.expense, "EUR"),
+                    income = widgetFigure(amounts.income, "EUR", hidden),
+                    expense = widgetFigure(amounts.expense, "EUR", hidden),
                     colors = widgetColors(theme, ColorPalette.NIVY.colors(), minimal),
                     cornerRadius = cornerRadius,
                     actions = WidgetActions(

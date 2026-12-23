@@ -22,6 +22,7 @@ import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.SimulationRepository
 import com.nivy.domain.UserWrites
 import com.nivy.navigation.SimulatorScreen
+import com.nivy.simulator.item.ItemDraft
 import com.nivy.simulator.usecase.AddAsPlannedPaymentsUseCase
 import com.nivy.simulator.usecase.SimulatorUseCase
 import com.nivy.ui.R
@@ -249,6 +250,17 @@ class SimulatorViewModelTest {
             added.simulation shouldBe SimulatorSample.Car.id
             added.on shouldBe true
         }
+    }
+
+    @Test
+    fun `an item's sheet keeps it as it was saved while it's changed, and a new item's has none`() {
+        val saved = ItemDraft.of(loan)
+
+        test(SimulatorEvent.EditItem(loan.id), SimulatorEvent.ChangeDraft(saved.copy(price = 16_500.0))) {
+            sheet?.draft?.price shouldBe 16_500.0
+            sheet?.saved shouldBe saved
+        }
+        test(SimulatorEvent.AddItem) { sheet.shouldNotBeNull().saved.shouldBeNull() }
     }
 
     @Test

@@ -103,9 +103,9 @@ private fun px(dp: Int) = (dp * PxPerDp).toInt()
 private const val ScreenHeight = 11_000
 
 // The rows, the lock's delay among them: five under Money and dates, twelve under Appearance, two
-// under Adding transactions, four under Privacy, two under Insights, one under Notifications and
+// under Adding transactions, three under Privacy, two under Insights, one under Notifications and
 // four under Your data.
-private const val Rows = 30
+private const val Rows = 29
 
 // The panels' margin from the screen's sides; how tall a row is at least, under which a block is
 // something else; the gap that ends an icon, wider than a drawing's own gaps and narrower than the

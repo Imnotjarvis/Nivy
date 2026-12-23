@@ -48,7 +48,6 @@ import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
-import com.nivy.wallet.utils.HiddenAmount
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.formatGainPercent
@@ -126,7 +125,7 @@ fun IncomeExpensesCards(
 
 /**
  * Home's income and expense tiles: as [IncomeExpensesCards]', each with its total alone, shortened
- * from 100k on. While the income is hidden, [hideIncome], asterisks stand in for it.
+ * from 100k on.
  * @param figuresModifier draws the two totals, apart from their tiles and labels.
  */
 @Composable
@@ -134,7 +133,6 @@ fun IncomeExpensesTotals(
     currency: String,
     income: Double,
     expenses: Double,
-    hideIncome: Boolean,
     onIncomeClick: () -> Unit,
     onExpensesClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -142,11 +140,10 @@ fun IncomeExpensesTotals(
 ) {
     val tileColor = MaterialTheme.colorScheme.surfaceVariant
     TilesRow(modifier) {
-        val shownIncome = if (hideIncome) HiddenAmount else formatAmount(income, currency, shorten = true)
         Tile(
             glyph = R.drawable.ic_income,
             label = stringResource(R.string.income),
-            figure = figureAndCode(shownIncome, currency),
+            figure = figureAndCode(formatAmount(income, currency, shorten = true), currency),
             figureColor = incomeGreen(tileColor),
             tileColor = tileColor,
             figuresModifier = figuresModifier,

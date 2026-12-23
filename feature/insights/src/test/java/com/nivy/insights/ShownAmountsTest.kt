@@ -1,0 +1,153 @@
+package com.nivy.insights
+
+import com.nivy.data.insights.SavedMeasure
+import com.nivy.data.insights.SavedValue
+import com.nivy.insights.answer.count
+import com.nivy.insights.answer.eur
+import com.nivy.insights.answer.savedAmount
+import com.nivy.insights.answer.share
+import com.nivy.wallet.utils.AmountPrivacy
+import io.kotest.assertions.withClue
+import io.kotest.matchers.shouldBe
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.util.Locale
+
+/** What an answer's words and values read while the app hides amounts: each amount gone, all else as it was. */
+class ShownAmountsTest {
+    private val phoneLanguage = Locale.getDefault()
+
+    @Before
+    fun setUp() {
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        Locale.setDefault(phoneLanguage)
+        AmountPrivacy.hidden = false
+    }
+
+    @Test
+    fun `an amount is hidden in English, German and French, its code kept`() {
+        "Spending was highest in November, at 2,042.66\u00A0EUR".amountsHidden("EUR") shouldBe
+            "Spending was highest in November, at ****\u00A0EUR"
+        "At 1.234.567,89\u00A0EUR a month".amountsHidden("EUR") shouldBe "At ****\u00A0EUR a month"
+        // with narrow no-break spaces between thousands, and with wide ones, as older phones have them
+        "At 1\u202F234\u202F567,89\u00A0EUR a month".amountsHidden("EUR") shouldBe "At ****\u00A0EUR a month"
+        "At 1\u00A0234\u00A0567,89\u00A0EUR a month".amountsHidden("EUR") shouldBe "At ****\u00A0EUR a month"
+    }
+
+    @Test
+    fun `an amount in Arabic digits is hidden`() {
+        "Rent was ١٬٢٣٤٫٥٦\u00A0EGP a month".amountsHidden("EGP") shouldBe "Rent was ****\u00A0EGP a month"
+    }
+
+    @Test
+    fun `the sign before an amount stays`() {
+        "-133.16\u00A0EUR left".amountsHidden("EUR") shouldBe "-****\u00A0EUR left"
+        "+133.16\u00A0EUR more".amountsHidden("EUR") shouldBe "+****\u00A0EUR more"
+        // the minus Swedish writes, and Arabic's, with a mark for the reading direction
+        "\u2212133,16\u00A0SEK left".amountsHidden("SEK") shouldBe "\u2212****\u00A0SEK left"
+        "\u061C-١٣٣٫١٦\u00A0EGP left".amountsHidden("EGP") shouldBe "\u061C-****\u00A0EGP left"
+    }
+
+    @Test
+    fun `every amount of a sentence is hidden, and its dates, shares and counts stay`() {
+        "On Nov 28, 289.00\u00A0EUR of 2,042.66\u00A0EUR (14.1%) went to Car 2, after 62 purchases in 2026"
+            .amountsHidden("EUR") shouldBe
+            "On Nov 28, ****\u00A0EUR of ****\u00A0EUR (14.1%) went to Car 2, after 62 purchases in 2026"
+        "Am 28.11. 289,00\u00A0EUR, 41,2% mehr".amountsHidden("EUR") shouldBe "Am 28.11. ****\u00A0EUR, 41,2% mehr"
+        "The balance lasts 4.7 months".amountsHidden("EUR") shouldBe "The balance lasts 4.7 months"
+    }
+
+    @Test
+    fun `an amount in the question's own words, with a plain space, is hidden too`() {
+        "A 3,000 EUR trip leaves 5,450.00\u00A0EUR".amountsHidden("EUR") shouldBe "A **** EUR trip leaves ****\u00A0EUR"
+    }
+
+    @Test
+    fun `only the answer's currency after a number makes it an amount`() {
+        "In 30\u00A0EURO shops, 12\u00A0ATMs".amountsHidden("EUR") shouldBe "In 30\u00A0EURO shops, 12\u00A0ATMs"
+        // one whose code starts with a digit, or has more in it than letters and digits
+        "At 12.5\u00A01INCH, and 3\u00A0A.B".amountsHidden("1INCH") shouldBe "At ****\u00A01INCH, and 3\u00A0A.B"
+        "At 12.5\u00A0A.B, and 3\u00A0AXB".amountsHidden("A.B") shouldBe "At ****\u00A0A.B, and 3\u00A0AXB"
+    }
+
+    @Test
+    fun `an answer without its currency hides what any code follows, and nothing else`() {
+        "Rent was 750.00\u00A0EUR of 1\u202F234,56\u00A0USDT".amountsHidden("") shouldBe
+            "Rent was ****\u00A0EUR of ****\u00A0USDT"
+        "On Nov 28 it made up 41.2%, over 5\u00A0finished months, 301 purchases and 12\u00A0ATMs".let { text ->
+            text.amountsHidden("") shouldBe text
+        }
+    }
+
+    @Test
+    fun `an amount the phone writes is hidden whichever language it's in`() {
+        Locale.getAvailableLocales().forEach { language ->
+            // given
+            Locale.setDefault(language)
+
+            listOf(1_234_567.89, -1_234.5, 0.07).forEach { amount ->
+                // when
+                val written = savedAmount(amount, "EUR").written
+                val sign = written.takeWhile { !it.isDigit() && !it.isSurrogate() }
+
+                // then
+                withClue("$language: $written") {
+                    "In 2026 $written, 3 times".amountsHidden("EUR") shouldBe "In 2026 $sign****\u00A0EUR, 3 times"
+                    "In 2026 $written, 3 times".amountsHidden("") shouldBe "In 2026 $sign****\u00A0EUR, 3 times"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a text is as it was kept until the app hides amounts`() {
+        // given
+        val rent = "Rent was 750.00\u00A0EUR a month"
+
+        // then
+        rent.asShown("EUR") shouldBe rent
+        AmountPrivacy.hidden = true
+        rent.asShown("EUR") shouldBe "Rent was ****\u00A0EUR a month"
+    }
+
+    @Test
+    fun `an amount's value is hidden by its number, and a share and a count stay`() {
+        // given
+        val short = eur(-133.16, "-133.16")
+        short.asShown("EUR") shouldBe short
+
+        // when
+        AmountPrivacy.hidden = true
+
+        // then
+        short.asShown("EUR") shouldBe eur(-133.16, "-****")
+        eur(960.0, "960.00").asShown("EUR") shouldBe eur(960.0, "****")
+        share(0.412, "41.2%").asShown("EUR") shouldBe share(0.412, "41.2%")
+        count(301.0, "301").asShown("EUR") shouldBe count(301.0, "301")
+    }
+
+    @Test
+    fun `an amount of an answer without its currency is hidden with the code it was written with, or none`() {
+        AmountPrivacy.hidden = true
+
+        eur(960.0, "960.00").asShown("") shouldBe eur(960.0, "****")
+        // a share the slider works out has no code to write
+        savedAmount(960.0, "").asShown("").written shouldBe "****\u00A0"
+        SavedValue(960.0, SavedMeasure.Amount, "960.00 EUR").asShown("EUR").written shouldBe "****\u00A0EUR"
+    }
+
+    @Test
+    fun `an amount is kept written in full while the app hides amounts, and only shows hidden`() {
+        AmountPrivacy.hidden = true
+
+        savedAmount(-1_234.5, "EUR") shouldBe eur(-1_234.5, "-1,234.50")
+        savedAmount(-0.001, "EUR") shouldBe eur(0.0, "0.00")
+        shownAmount(-1_234.5, "EUR") shouldBe "-****\u00A0EUR"
+        shownAmount(-0.001, "EUR") shouldBe "****\u00A0EUR"
+    }
+}

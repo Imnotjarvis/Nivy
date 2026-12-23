@@ -17,6 +17,7 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.domain.features.Features
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.readOnly
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
@@ -28,6 +29,7 @@ import com.nivy.wallet.migrations.MigrationsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -152,6 +154,11 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            // Every amount is hidden or shown as the settings change, from Home's eye too.
+            appPreferences.hideAmounts.collect { AmountPrivacy.hidden = it }
+        }
+
+        viewModelScope.launch {
             // The bottom bar is pill-shaped or classic, as chosen in the settings.
             appPreferences.bottomBarStyle.collect { AppBottomBar.style = it }
         }
@@ -164,6 +171,8 @@ class RootViewModel @Inject constructor(
                 // Read before the first screen, so screens start from the stored features, not
                 // from their defaults: a compact list doesn't open as cards first.
                 features.allFeatures.forEach { it.isEnabled(appContext) }
+                // So are the amounts to hide: the first screen would show them for a moment.
+                AmountPrivacy.hidden = appPreferences.hideAmounts.first()
 
                 // Navigation is a singleton that outlives activities: a widget's task-clearing
                 // launch would otherwise put the old activity's screens behind the new one.

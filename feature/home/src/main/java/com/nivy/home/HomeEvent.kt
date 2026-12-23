@@ -9,8 +9,9 @@ sealed interface HomeEvent {
     data class SetOverdueExpanded(val expanded: Boolean) : HomeEvent
 
     data object BalanceClick : HomeEvent
-    data object HiddenBalanceClick : HomeEvent
-    data object HiddenIncomeClick : HomeEvent
+
+    /** Hides every amount in the app, or shows them again. */
+    data object HideAmountsClick : HomeEvent
 
     data class SetPeriod(val period: TimePeriod) : HomeEvent
 

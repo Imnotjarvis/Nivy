@@ -37,7 +37,7 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AccountSettingRow
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.ui.theme.modal.formAmountAndCode
 import com.nivy.wallet.utils.format
 import java.time.LocalTime
 import java.util.UUID
@@ -133,7 +133,7 @@ fun BoxWithConstraintsScope.AccountValueModal(
 
         AccountSettingRow(
             label = stringResource(R.string.investments),
-            value = amount?.let { amountAndCode(it, currency) } ?: "",
+            value = amount?.let { formAmountAndCode(it, saved = existing?.value?.value, currency = currency) } ?: "",
             testTag = "account_value_amount",
             onClick = { amountModalVisible = true },
         )
@@ -142,7 +142,8 @@ fun BoxWithConstraintsScope.AccountValueModal(
 
         AccountSettingRow(
             label = stringResource(R.string.cash),
-            value = cash?.let { amountAndCode(it, currency) } ?: stringResource(R.string.cash_not_set),
+            value = cash?.let { formAmountAndCode(it, saved = existing?.cash?.value, currency = currency) }
+                ?: stringResource(R.string.cash_not_set),
             testTag = "account_value_cash",
             onClick = { cashModalVisible = true },
         )

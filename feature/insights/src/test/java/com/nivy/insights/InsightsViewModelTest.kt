@@ -32,6 +32,7 @@ import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.insights.PanelsAsked
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -132,6 +133,19 @@ class InsightsViewModelTest {
             // and the box is empty for the next question
             question shouldBe ""
         }
+
+    @Test
+    fun `while the app hides amounts the same is sent, and the answer is kept with its amounts`() {
+        AmountPrivacy.hidden = true
+        try {
+            test(InsightsEvent.ChangeQuestion("Where did it go?"), InsightsEvent.GetInsights("Last 12 months")) {
+                verify { openRouter.ask(Key, Model, InsightsSample.Payload.toJson(), "Where did it go?", ModelsKinds) }
+            }
+        } finally {
+            AmountPrivacy.hidden = false
+        }
+        saved.captured.lines shouldBe listOf("Spending was highest in November, at 2,042.66\u00A0EUR", RentWas)
+    }
 
     @Test
     fun `until something of the answer comes, the page waits, the question sent in its panel and out of its box`() {

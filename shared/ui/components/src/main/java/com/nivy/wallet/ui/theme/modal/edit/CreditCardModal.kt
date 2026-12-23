@@ -28,7 +28,7 @@ import com.nivy.wallet.ui.theme.modal.ModalNameInput
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.ui.theme.modal.formAmountAndCode
 import java.util.UUID
 
 /**
@@ -142,7 +142,7 @@ fun BoxWithConstraintsScope.CreditCardModal(
 
         AccountSettingRow(
             label = stringResource(R.string.credit_limit),
-            value = creditLimit?.let { amountAndCode(it, currency) }
+            value = creditLimit?.let { formAmountAndCode(it, saved = card?.creditLimit?.value, currency = currency) }
                 ?: stringResource(R.string.credit_limit_not_set),
             testTag = "credit_card_limit",
             onClick = { creditLimitModalVisible = true },

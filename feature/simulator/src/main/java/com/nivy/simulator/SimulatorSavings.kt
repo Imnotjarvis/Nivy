@@ -43,6 +43,7 @@ import com.nivy.wallet.ui.component.dashedLine
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.pointInRing
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.unbroken
 import java.time.YearMonth
 import kotlin.math.abs
@@ -210,8 +211,8 @@ internal fun withoutRow(with: Double, without: Double, last: YearMonth, currency
 
 /**
  * The savings a month's end each: [with] the simulation, likely and in their band, the [lowest] of them, by
- * its index, marked with its amount, and, where there are, [without] it. The [guide] is a month to point
- * out, by its index, and its label.
+ * its index, marked with its amount, or with the mark alone while amounts are hidden, and, where there
+ * are, [without] it. The [guide] is a month to point out, by its index, and its label.
  */
 @Composable
 internal fun SavingsChart(
@@ -278,6 +279,7 @@ internal fun SavingsChart(
         chartLine(with.indices.map { Offset(x(it), y(with[it].likely)) }, Nivy)
         val point = Offset(x(lowest), y(with[lowest].likely))
         pointInRing(point, Nivy, panel)
+        if (AmountPrivacy.hidden) return@Canvas
         val text = measurer.measure(approxAmount(with[lowest].likely), pointStyle)
         val below = point.y + 10.dp.toPx()
         drawText(

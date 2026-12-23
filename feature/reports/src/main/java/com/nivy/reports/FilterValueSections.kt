@@ -38,7 +38,7 @@ import com.nivy.wallet.ui.theme.components.ListItem
 import com.nivy.wallet.ui.theme.components.ListItemFlowRow
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.SectionTitle
-import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAlways
 
 // The filter sheet's sections of values, and the pieces every section is made of.
 
@@ -258,7 +258,8 @@ internal fun AmountSection(
 }
 
 // A bound of the amount: the offer to set it, or, set, a chip of two parts, as the editor's are:
-// the amount, a tap that changes it, then the × that takes it away.
+// the amount, a tap that changes it, then the × that takes it away. It was typed here, so it shows also
+// while the app hides its amounts.
 @Composable
 private fun AmountBound(
     amount: Double?,
@@ -275,7 +276,7 @@ private fun AmountBound(
         ChipFrame(filled = true) {
             ChipPart(
                 modifier = Modifier.clickable(onClick = onEdit),
-                text = stringResource(setText, amountAndCode(amount, baseCurrency)),
+                text = stringResource(setText, "${amount.formatAlways(baseCurrency)} $baseCurrency"),
                 icon = null,
                 style = ChipStyle.Numbers,
                 end = PartGap,

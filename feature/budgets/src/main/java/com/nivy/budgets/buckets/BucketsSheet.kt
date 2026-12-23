@@ -95,7 +95,9 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
 ) {
     // Closing clears the id: the sheet keeps its draft while it fades out.
     val shown = dialogData(id)
-    var draft by remember(shown) {
+    // What the salary and what's set aside are while nobody types them, which the sheet hides while the
+    // app hides its amounts: what it opened with, also once Save has changed what's saved.
+    var untyped by remember(shown) {
         mutableStateOf(
             BucketsDraft(
                 salary = salary,
@@ -107,6 +109,7 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
             )
         )
     }
+    var draft by remember(shown) { mutableStateOf(untyped) }
     var pad by remember(shown) { mutableStateOf<PadField?>(null) }
     // The pad keeps what's typed in it by its id: a new one each time it opens, or the form changes.
     var padId by remember(shown) { mutableStateOf(UUID.randomUUID()) }
@@ -131,9 +134,9 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         Spacer(Modifier.height(4.dp))
         LegendText(stringResource(R.string.buckets_caption), Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(24.dp))
-        SalaryLines(draft, currency, onDraft = { draft = it }) { openPad(PadField.Salary) }
+        SalaryLines(draft, untyped, currency, onDraft = { draft = it }) { openPad(PadField.Salary) }
         Spacer(Modifier.height(24.dp))
-        BucketLines(split, draft, currency) { openPad(PadField.SetAside) }
+        BucketLines(split, draft, untyped, currency) { openPad(PadField.SetAside) }
         Spacer(Modifier.height(24.dp))
         DraftSplitBar(split, draft, currency)
         CarryOverSection(
@@ -155,6 +158,8 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
         dismiss = { pad = null },
         onSwitch = {
             draft = draft.switched()
+            // Worked out from a hidden salary, the amount would tell it.
+            if (draft.hidesSalary(untyped, currency)) untyped = untyped.copy(amount = draft.setAside)
             padId = UUID.randomUUID()
         },
         onDraft = { draft = it },
@@ -165,15 +170,21 @@ internal fun BoxWithConstraintsScope.BucketsSheet(
 private enum class PadField { Salary, SetAside }
 
 // The salary, typed while it's fixed, or the month's income, which is what it is; under it, the
-// switch between the two. A tap on a fixed salary opens the pad, [onType].
+// switch between the two. A tap on a fixed salary opens the pad, [onType]. An [untyped] one can be hidden.
 @Composable
-private fun SalaryLines(draft: BucketsDraft, currency: String, onDraft: (BucketsDraft) -> Unit, onType: () -> Unit) {
+private fun SalaryLines(
+    draft: BucketsDraft,
+    untyped: BucketsDraft,
+    currency: String,
+    onDraft: (BucketsDraft) -> Unit,
+    onType: () -> Unit,
+) {
     EditRow(
         name = stringResource(R.string.buckets_salary),
         counts = stringResource(
             if (draft.fromIncome) R.string.buckets_salary_income_note else R.string.buckets_salary_note
         ),
-        value = amountAndCode(draft.monthSalary, currency),
+        value = draft.salaryText(untyped, currency),
         under = null,
         dot = null,
         onClick = onType.takeUnless { draft.fromIncome },
@@ -194,9 +205,16 @@ private fun SalaryLines(draft: BucketsDraft, currency: String, onDraft: (Buckets
 // The four buckets, a line each, 16 dp apart: [split]'s bills and investments, what's set aside,
 // which a tap types, [onSetAside], and the spending money they leave of the [draft]'s salary. Each
 // has its amount on top and its share of the salary under it, to a tenth, as the month's split
-// writes it.
+// writes it. What's set aside can be hidden while it's [untyped], and the other three always, as
+// they're worked out from the month's own figures.
 @Composable
-private fun BucketLines(split: MonthSplit?, draft: BucketsDraft, currency: String, onSetAside: () -> Unit) {
+private fun BucketLines(
+    split: MonthSplit?,
+    draft: BucketsDraft,
+    untyped: BucketsDraft,
+    currency: String,
+    onSetAside: () -> Unit,
+) {
     val bills = split?.bills?.total ?: 0.0
     val investments = split?.investments?.total ?: 0.0
     val tenths = draft.shareTenths(bills, investments)
@@ -223,7 +241,7 @@ private fun BucketLines(split: MonthSplit?, draft: BucketsDraft, currency: Strin
     EditRow(
         name = bucketName(Bucket.SetAside),
         counts = stringResource(R.string.buckets_set_aside_note, currency),
-        value = amountAndCode(draft.setAside, currency),
+        value = draft.setAsideText(untyped, currency),
         under = share?.let(::percent) ?: shares[Bucket.SetAside],
         dot = bucketColor(Bucket.SetAside),
         fieldUnder = share != null,

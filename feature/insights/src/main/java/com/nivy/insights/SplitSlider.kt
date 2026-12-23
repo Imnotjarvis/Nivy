@@ -74,9 +74,9 @@ internal fun SplitSliderPanel(
     currency: String,
     onStop: (Int) -> Unit,
 ) {
-    val now = split.now
+    val now = split.now.asShown(currency)
     val share = stops[stop]
-    val shown = split.shownAt(share, currency)
+    val shown = split.shownAt(share, currency).asShown(currency)
     ChartPanel(title = stringResource(R.string.buckets_how_split), legend = { LegendText(now.salary.written) }) {
         ContextNote(stringResource(R.string.insights_now))
         Spacer(Modifier.height(8.dp))
@@ -92,8 +92,7 @@ internal fun SplitSliderPanel(
         Spacer(Modifier.height(16.dp))
         PanelNote(stringResource(R.string.insights_set_aside_leaves, ratePercent(share), shown.spendingMoney.written))
         Spacer(Modifier.height(4.dp))
-        val spent = savedAmount(split.base.spent, currency)
-        ContextNote(stringResource(R.string.insights_already_spent, spent.written))
+        ContextNote(stringResource(R.string.insights_already_spent, shownAmount(split.base.spent, currency)))
     }
 }
 

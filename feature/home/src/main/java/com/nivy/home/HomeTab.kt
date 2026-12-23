@@ -192,16 +192,12 @@ private fun HomeLazyColumn(
                 currency = state.baseData.baseCurrency,
                 balance = state.balance.toDouble(),
 
-                hideBalance = state.hideBalance,
-
                 monthlyIncome = state.stats.income.toDouble(),
                 monthlyExpenses = state.stats.expense.toDouble(),
                 leftADay = state.leftADay.takeIf { state.showsLeftADay },
 
                 onBalanceClick = { onEvent(HomeEvent.BalanceClick) },
-                onHiddenBalanceClick = { onEvent(HomeEvent.HiddenBalanceClick) },
-                hideIncome = state.hideIncome,
-                onHiddenIncomeClick = { onEvent(HomeEvent.HiddenIncomeClick) },
+                onHideAmountsClick = { onEvent(HomeEvent.HideAmountsClick) },
                 balanceLoaded = state.balanceLoaded,
                 statsLoaded = state.statsLoaded,
             )

@@ -1,0 +1,129 @@
+package com.nivy.planned
+
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.IntervalType
+import com.nivy.base.model.TransactionType
+import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.model.PlannedPaymentRule
+import com.nivy.design.system.colors.Palette
+import com.nivy.navigation.EditPlannedScreen
+import com.nivy.planned.edit.EditPlannedScreenState
+import com.nivy.planned.list.PlannedPaymentsScreenState
+import com.nivy.ui.testing.HiddenAmountsTest
+import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewCategory
+import com.nivy.wallet.ui.previewPlannedPaymentRule
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.shouldBe
+import kotlinx.collections.immutable.persistentListOf
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDateTime
+import java.util.UUID
+import com.nivy.planned.edit.UI as PlanEditor
+import com.nivy.planned.list.UI as PlannedPayments
+
+/** While the app hides its amounts, none reads on the planned payments' page or in a saved one's editor. */
+class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
+    @Test
+    fun `the page hides its totals and each payment's amount, its sign kept`() {
+        amountsLeftOn { Page { PlannedPayments(state = Planned) } } shouldBe emptySet()
+
+        words shouldContainAll listOf("Car insurance", "Rent", "Salary", "-**** EUR", "+**** EUR")
+    }
+
+    @Test
+    fun `a planned payment's editor hides its saved amount`() {
+        amountsLeftOn {
+            Page {
+                PlanEditor(
+                    screen = EditPlannedScreen(plannedPaymentRuleId = UUID(0, 1), type = TransactionType.EXPENSE),
+                    state = RentEdited,
+                    onEvent = {},
+                )
+            }
+        } shouldBe emptySet()
+
+        said shouldContain "Hidden"
+    }
+
+    @Composable
+    private fun Page(content: @Composable BoxWithConstraintsScope.() -> Unit) =
+        NivyPreview(timeProvider = FixedTime) {
+            // The keypad asks the app for a setting of its own, which a preview doesn't have.
+            CompositionLocalProvider(LocalInspectionMode provides true) { content() }
+        }
+
+    private companion object {
+        /** November 16, 2026, noon, in UTC. */
+        val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 16, 12, 0))
+
+        val Bank = previewAccount("Bank", color = Palette.Blue, icon = "bank", currency = "EUR", id = UUID(0, 10))
+        val Savings =
+            previewAccount("Savings", color = Palette.Green, icon = "safe", currency = "EUR", id = UUID(0, 11))
+        val Housing = previewCategory("Housing", Palette.Orange, id = UUID(0, 20))
+
+        // One paid once, then each kind that repeats.
+        val Planned = PlannedPaymentsScreenState(
+            currency = "EUR",
+            categories = persistentListOf(Housing),
+            accounts = persistentListOf(Bank, Savings),
+            oneTimePlannedPayment = persistentListOf(
+                plan("Car insurance", 486.2, TransactionType.EXPENSE, monthly = false),
+            ),
+            oneTimeIncome = 0.0,
+            oneTimeExpenses = 486.2,
+            recurringPlannedPayment = persistentListOf(
+                plan("Rent", 750.0, TransactionType.EXPENSE),
+                plan("To savings", 200.0, TransactionType.TRANSFER),
+                plan("Salary", 2_100.0, TransactionType.INCOME),
+            ),
+            recurringIncome = 2_100.0,
+            recurringExpenses = 750.0,
+            isOneTimePaymentsExpanded = true,
+            isRecurringPaymentsExpanded = true,
+        )
+
+        val RentEdited = EditPlannedScreenState(
+            oneTime = false,
+            endDate = null,
+            startDate = LocalDateTime.of(2026, 12, 1, 12, 0),
+            intervalN = 1,
+            intervalType = IntervalType.MONTH,
+            initialTitle = "Rent",
+            currency = "EUR",
+            description = null,
+            category = Housing,
+            account = Bank,
+            toAccount = null,
+            creditCards = persistentListOf(),
+            creditCard = null,
+            amount = 750.0,
+            transactionType = TransactionType.EXPENSE,
+            categories = persistentListOf(Housing),
+            mostUsedCategories = persistentListOf(),
+            accounts = persistentListOf(Bank, Savings),
+        )
+
+        fun plan(
+            title: String,
+            amount: Double,
+            type: TransactionType,
+            monthly: Boolean = true,
+        ): PlannedPaymentRule = previewPlannedPaymentRule(
+            account = Bank.id,
+            title = title,
+            category = Housing.id.takeUnless { type == TransactionType.TRANSFER },
+            amount = amount,
+            startDate = Instant.parse("2026-12-01T12:00:00Z"),
+            type = type,
+            interval = (1 to IntervalType.MONTH).takeIf { monthly },
+            toAccount = Savings.id.takeIf { type == TransactionType.TRANSFER },
+        )
+    }
+}

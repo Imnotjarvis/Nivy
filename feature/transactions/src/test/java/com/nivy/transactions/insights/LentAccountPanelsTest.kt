@@ -24,13 +24,17 @@ import com.nivy.transactions.insights.LentSample.jan
 import com.nivy.transactions.insights.LentSample.planned
 import com.nivy.transactions.stripLabels
 import com.nivy.ui.testing.wordsOn
+import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.formatAlways
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * What the account page's panels say in an answer, in the app's words: the sample's accounts, asked
@@ -43,6 +47,11 @@ class LentAccountPanelsTest {
     @Before
     fun setup() {
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun showAmounts() {
+        AmountPrivacy.hidden = false
     }
 
     @Test
@@ -185,6 +194,27 @@ class LentAccountPanelsTest {
     }
 
     @Test
+    fun `it's worth the same just while what's between them would be written as nothing`() {
+        listOf("EUR" to Cents, "BTC" to LastDecimals).forEach { (currency, betweens) ->
+            betweens.flatMap { listOf(it, -it) }.forEach { between ->
+                val nothing = abs(between).formatAlways(currency) == 0.0.formatAlways(currency)
+
+                (worth(now = between, putIn = 0.0, currency = currency) == TheSame) shouldBe nothing
+            }
+        }
+    }
+
+    @Test
+    fun `with the amounts hidden, more, less and the same are told as before`() {
+        AmountPrivacy.hidden = true
+
+        worth(now = 7_820.0, putIn = 7_000.0) shouldBe "Worth ****\u00A0EUR more than the money invested"
+        worth(now = 3_645.5, putIn = 4_000.0) shouldBe "Worth ****\u00A0EUR less than the money invested"
+        worth(now = 7_000.0, putIn = 7_000.0) shouldBe TheSame
+        worth(now = 7_000.01, putIn = 7_000.0) shouldBe "Worth ****\u00A0EUR more than the money invested"
+    }
+
+    @Test
     fun `six months at most are named, every other one of more, and always the last`() {
         // given: from January on
         val year = (1..12).map { MonthValue(YearMonth.of(2026, it), value = 1_000.0, invested = 1_000.0) }
@@ -214,4 +244,12 @@ class LentAccountPanelsTest {
     // What [text] says, read in the app's resources and dates [on] a day.
     private fun <T> words(on: FixedTimeProvider = Asked, text: @Composable () -> T): T =
         wordsOn(on, paparazzi.context, text)
+
+    private companion object {
+        const val TheSame = "Worth the same as the money invested"
+
+        // Around the last decimal written: a cent, and in a coin the 9th.
+        val Cents = listOf(0.0, 0.001, 0.0049, 0.005, 0.0051, 0.01, 0.4, 820.0)
+        val LastDecimals = listOf(0.0, 1e-10, 4.9e-10, 5e-10, 5.1e-10, 1e-9, 0.004, 0.05)
+    }
 }

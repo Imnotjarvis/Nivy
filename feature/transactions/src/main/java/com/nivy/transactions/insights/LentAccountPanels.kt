@@ -18,6 +18,7 @@ import com.nivy.transactions.ValueLines
 import com.nivy.transactions.daysNotes
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeProvider
+import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
@@ -28,6 +29,7 @@ import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.pointLabel
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.keptAmount
+import com.nivy.wallet.utils.showsAsZero
 import kotlin.math.abs
 
 // The account page's panels in an answer: its own strip, chart and notes over what the answer kept,
@@ -96,7 +98,7 @@ internal fun lentNotes(days: DaysAhead, past: Boolean): DaysNotes {
 
 /**
  * What an investment is worth against the money put in, "Worth 820.00 EUR more than the money
- * invested": the same while what's between them is written as nothing.
+ * invested": the same while what's between them is too small to show ([showsAsZero]).
  */
 @Composable
 @ReadOnlyComposable
@@ -104,7 +106,7 @@ internal fun worthText(shown: AccountValueShown): String {
     val more = shown.now - shown.putIn
     val between = keptAmount(abs(more), shown.currency)
     return when {
-        between == keptAmount(0.0, shown.currency) -> stringResource(R.string.insights_worth_the_same)
+        more.showsAsZero(NivyCurrency.fromCode(shown.currency)) -> stringResource(R.string.insights_worth_the_same)
         more < 0 -> stringResource(R.string.insights_worth_less, between)
         else -> stringResource(R.string.insights_worth_more, between)
     }

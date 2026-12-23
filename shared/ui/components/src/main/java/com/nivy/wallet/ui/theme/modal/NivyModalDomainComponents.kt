@@ -22,7 +22,8 @@ import androidx.compose.material3.MaterialTheme
 /**
  * A dialog's amount: its [label] over it, and the amount, which a tap opens to change. At the
  * dialog's bottom a line sets it off from what's above; with [divider] false, as at the dialog's
- * top under its title, there's none.
+ * top under its title, there's none. While amounts are hidden, one that's still the one the dialog
+ * was opened with, [saved], is hidden too, and one typed in it shows ([hiddenInForm]).
  */
 @Composable
 fun ModalAmountSection(
@@ -32,6 +33,7 @@ fun ModalAmountSection(
     amountPaddingTop: Dp,
     amountPaddingBottom: Dp,
     modifier: Modifier = Modifier,
+    saved: Double? = null,
     header: (@Composable () -> Unit)? = null,
     divider: Boolean = true,
     showAmountModal: () -> Unit
@@ -67,6 +69,7 @@ fun ModalAmountSection(
 
             balanceFontSize = 40.sp,
 
+            hiddenMode = hiddenInForm(amount, saved, currency),
         )
 
         Spacer(Modifier.height(amountPaddingBottom))

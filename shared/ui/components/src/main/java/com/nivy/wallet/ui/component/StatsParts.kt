@@ -16,7 +16,9 @@ import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.domain.pure.simulator.Pressure
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.format
+import com.nivy.wallet.utils.masked
 import com.nivy.wallet.utils.unbroken
 import java.text.DecimalFormat
 import java.time.DayOfWeek
@@ -106,15 +108,22 @@ fun weekdayName(day: DayOfWeek, style: TextStyle): String =
 /** A category's own color, in minimal colors its grey as a mark ([asMark]), and grey for none. */
 fun categoryColor(category: Category?): Color = category?.color?.value?.toComposeColor()?.asMark() ?: Gray
 
-/** An amount without its decimals when it's whole, as a size band's edge. */
+/**
+ * An amount without its decimals when it's whole, as a size band's edge. The sizes are fixed,
+ * whoever's purchases they count, so they show also while amounts are hidden.
+ */
 fun wholeOrCents(amount: Double): String =
     if (amount == floor(amount)) "%,.0f".format(amount) else "%,.2f".format(amount)
 
-/** An amount whole, with its thousands apart: 8,450. */
-fun wholeAmount(amount: Double): String = "%,.0f".format(amount)
+/** An amount whole, with its thousands apart: 8,450; while amounts are hidden, [masked]. */
+fun wholeAmount(amount: Double): String = if (AmountPrivacy.hidden) amount.masked() else "%,.0f".format(amount)
 
-/** A forecast's amount, as round as it deserves: to 10 from 100 on, whole below. */
+/**
+ * A forecast's amount, as round as it deserves: to 10 from 100 on, whole below; while amounts are
+ * hidden, [masked].
+ */
 fun approxAmount(amount: Double): String {
+    if (AmountPrivacy.hidden) return amount.masked()
     val step = if (abs(amount) >= ApproxFrom) ApproxStep else 1.0
     return DecimalFormat("#,##0").format((amount / step).roundToInt() * step)
 }

@@ -36,6 +36,7 @@ import com.nivy.ui.R
 import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.ThemeState
 import com.nivy.wallet.domain.usecase.StartDayOfMonthUseCase
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.getISOFormattedDateTime
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.utils.uiThread
@@ -78,8 +79,6 @@ class SettingsViewModel @Inject constructor(
     private val lockApp = mutableStateOf(false)
     private val lockDelay = mutableStateOf(AppLockDelay.Default)
     private val showNotifications = mutableStateOf(true)
-    private val hideCurrentBalance = mutableStateOf(false)
-    private val hideIncome = mutableStateOf(false)
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
@@ -100,12 +99,12 @@ class SettingsViewModel @Inject constructor(
             lockApp = lockApp.value,
             lockDelay = lockDelay.value,
             showNotifications = showNotifications.value,
-            hideCurrentBalance = hideCurrentBalance.value,
+            // As it changes, from Home's eye too; from the first frame as the app already has it.
+            hideAmounts = appPreferences.hideAmounts.collectAsState(initial = AmountPrivacy.hidden).value,
             treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense.value,
             startDateOfMonth = startDateOfMonth.intValue,
             dateFormat = dateFormatState.format,
             progressState = progressState.value,
-            hideIncome = hideIncome.value,
             featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
             loaded = loaded,
             insightsKeyAdded = insightsSettings.keyAdded.collectAsState(initial = false).value,
@@ -136,8 +135,6 @@ class SettingsViewModel @Inject constructor(
         initializeCurrentTheme()
         initializeLockApp()
         initializeShowNotifications()
-        initializeHideCurrentBalance()
-        initializeHideIncome()
         initializeTransfersAsIncomeExpense()
         initializeStartDateOfMonth()
     }
@@ -159,14 +156,6 @@ class SettingsViewModel @Inject constructor(
         showNotifications.value = appPreferences.showNotifications()
     }
 
-    private suspend fun initializeHideCurrentBalance() {
-        hideCurrentBalance.value = appPreferences.hideCurrentBalance()
-    }
-
-    private suspend fun initializeHideIncome() {
-        hideIncome.value = appPreferences.hideIncome()
-    }
-
     private suspend fun initializeTransfersAsIncomeExpense() {
         treatTransfersAsIncomeExpense.value = appPreferences.transfersAsIncomeExpense()
     }
@@ -184,13 +173,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
             is SettingsEvent.SetLockDelay -> setLockDelay(event.delay)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
-            is SettingsEvent.SetHideCurrentBalance -> setHideCurrentBalance(
-                event.hideCurrentBalance
-            )
 
-            is SettingsEvent.SetHideIncome -> setHideIncome(
-                event.hideIncome
-            )
+            // Saved; the root view model hides or shows the amounts, and the balance widget is drawn again.
+            is SettingsEvent.SetHideAmounts -> viewModelScope.launch { appPreferences.setHideAmounts(event.hide) }
 
             is SettingsEvent.SetTransfersAsIncomeExpense -> setTransfersAsIncomeExpense(
                 event.treatTransfersAsIncomeExpense
@@ -341,22 +326,6 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             appPreferences.setShowNotifications(notificationsShow)
-        }
-    }
-
-    private fun setHideCurrentBalance(hideBalance: Boolean) {
-        hideCurrentBalance.value = hideBalance
-
-        viewModelScope.launch {
-            appPreferences.setHideCurrentBalance(hideBalance)
-        }
-    }
-
-    private fun setHideIncome(isHideIncome: Boolean) {
-        hideIncome.value = isHideIncome
-
-        viewModelScope.launch {
-            appPreferences.setHideIncome(isHideIncome)
         }
     }
 

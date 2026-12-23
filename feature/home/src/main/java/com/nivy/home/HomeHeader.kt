@@ -42,8 +42,10 @@ import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.IncomeExpensesTotals
 import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountsUnbroken
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.horizontalSwipeListener
@@ -134,11 +136,8 @@ fun CashFlowInfo(
     monthlyIncome: Double,
     monthlyExpenses: Double,
     leftADay: LeftADay?,
-    hideBalance: Boolean,
-    hideIncome: Boolean,
-    onHiddenIncomeClick: () -> Unit,
     onBalanceClick: () -> Unit,
-    onHiddenBalanceClick: () -> Unit,
+    onHideAmountsClick: () -> Unit,
     modifier: Modifier = Modifier,
     balanceLoaded: Boolean = true,
     statsLoaded: Boolean = true,
@@ -150,34 +149,40 @@ fun CashFlowInfo(
     Column(
         modifier = modifier,
     ) {
-        // Named as Accounts names the same figure.
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = stringResource(R.string.active_balance),
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Normal,
-            ),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(start = 24.dp, end = 12.dp)) {
+                // Named as Accounts names the same figure.
+                Text(
+                    text = stringResource(R.string.active_balance),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                )
 
-        Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(4.dp))
 
-        BalanceRow(
-            modifier = Modifier
-                .graphicsLayer { alpha = balanceShown.value }
-                .padding(horizontal = 24.dp)
-                .clickableNoIndication(rememberInteractionSource()) {
-                    if (hideBalance) {
-                        onHiddenBalanceClick()
-                    } else {
-                        onBalanceClick()
-                    }
-                }
-                .testTag("home_balance"),
-            currency = currency,
-            balance = balance,
-            hiddenMode = hideBalance
-        )
+                BalanceRow(
+                    modifier = Modifier
+                        .graphicsLayer { alpha = balanceShown.value }
+                        .clickableNoIndication(rememberInteractionSource(), onBalanceClick)
+                        .testTag("home_balance"),
+                    currency = currency,
+                    balance = balance,
+                )
+            }
+
+            // Hides every amount in the app, or shows them again: its eye says how they are now, its
+            // name what a tap does.
+            CircleButtonFilled(
+                modifier = Modifier.padding(end = 24.dp),
+                icon = if (AmountPrivacy.hidden) R.drawable.ic_hide else R.drawable.ic_show,
+                contentDescription = stringResource(
+                    if (AmountPrivacy.hidden) R.string.show_amounts else R.string.hide_amounts
+                ),
+                onClick = onHideAmountsClick,
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -186,28 +191,17 @@ fun CashFlowInfo(
             currency = currency,
             income = monthlyIncome,
             expenses = monthlyExpenses.absoluteValue,
-            hideIncome = hideIncome,
-            onIncomeClick = {
-                if (hideIncome) {
-                    onHiddenIncomeClick()
-                } else {
-                    nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME))
-                }
-            },
+            onIncomeClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME)) },
             onExpensesClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE)) },
             figuresModifier = Modifier.graphicsLayer { alpha = statsShown.value },
         )
 
-        // Hidden with the income too, which they'd tell: the cash flow with the expenses beside it, and
-        // what's left a day, worked out from the salary.
-        if (!hideBalance && !hideIncome) {
-            MonthLines(
-                cashflow = monthlyIncome - monthlyExpenses,
-                leftADay = leftADay,
-                currency = currency,
-                modifier = Modifier.graphicsLayer { alpha = statsShown.value },
-            )
-        }
+        MonthLines(
+            cashflow = monthlyIncome - monthlyExpenses,
+            leftADay = leftADay,
+            currency = currency,
+            modifier = Modifier.graphicsLayer { alpha = statsShown.value },
+        )
     }
 }
 

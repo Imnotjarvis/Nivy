@@ -34,6 +34,7 @@ import com.nivy.wallet.ui.component.LegendText
 import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.likelihood
+import com.nivy.wallet.utils.AmountPrivacy
 import java.text.NumberFormat
 
 /**
@@ -185,7 +186,7 @@ internal fun simulationsText(runs: Int): String =
 
 /**
  * Round amounts under the front one of the ridges of [curves], where they fall along its floor, drawn
- * by [labels].
+ * by [labels]. While amounts are hidden, their room alone.
  */
 @Composable
 internal fun RidgesAxis(
@@ -193,7 +194,7 @@ internal fun RidgesAxis(
     labels: @Composable (List<Pair<Float, String>>) -> Unit = { AxisLabels(it) },
 ) {
     val line = curves.first().line
-    BoxWithConstraints {
+    BoxWithConstraints(if (AmountPrivacy.hidden) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
         val width = maxWidth
         val span = (width - NameRoom - RidgeStepX * (curves.size - 1)) / width
         val left = NameRoom / width

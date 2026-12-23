@@ -42,12 +42,14 @@ import com.nivy.wallet.ui.component.LabelRoom
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.drawLabel
 import com.nivy.wallet.ui.component.placeLabels
+import com.nivy.wallet.utils.AmountPrivacy
 
 /**
  * The months ahead as ridges, one behind the other, a curve each along the line they share: across,
  * the net worth a run ends the month at; up, how many runs end there. What's under the [target] is
- * red, its amount, [targetLabel], over the line it draws across the months' floors. [names] are the
- * months'. With an [onPick], a tap picks the month [RidgeLayout.pick] finds.
+ * red, its amount, [targetLabel], over the line it draws across the months' floors, or its room alone
+ * while amounts are hidden. [names] are the months'. With an [onPick], a tap picks the month
+ * [RidgeLayout.pick] finds.
  */
 @Composable
 internal fun RidgesChart(
@@ -143,12 +145,14 @@ private fun DrawScope.ridge(layout: RidgeLayout, month: Int, target: Double, und
 }
 
 // The target up from the furthest month's floor, over its ridge, its amount over it, inside the canvas.
+// While amounts are hidden, the line is as tall without it.
 private fun DrawScope.targetWall(layout: RidgeLayout, target: Double, label: TextLayoutResult, color: Color) {
     val back = layout.curves.lastIndex
     val base = layout.base(back)
     val cut = layout.x(target, back)
     val wall = (base - layout.tall - WallGap.toPx()).coerceAtLeast(label.size.height + LabelGap.toPx())
     drawLine(color, Offset(cut, base), Offset(cut, wall), TargetWidth.toPx())
+    if (AmountPrivacy.hidden) return
     val left = (cut - label.size.width / 2f).coerceIn(0f, (size.width - label.size.width).coerceAtLeast(0f))
     drawText(label, topLeft = Offset(left, wall - label.size.height - LabelGap.toPx()))
 }
@@ -156,7 +160,8 @@ private fun DrawScope.targetWall(layout: RidgeLayout, target: Double, label: Tex
 /**
  * The [month] picked, face on across the panel: where its runs end along its own line, cut in the
  * panel's color at the [band]'s low, middle and high, their amounts over it, and the [target] across,
- * its amount, [targetLabel], on top. A tap goes back, to [onBack]; a drag sideways moves the target,
+ * its amount, [targetLabel], on top; while amounts are hidden, none of them, their room kept. A tap
+ * goes back, to [onBack]; a drag sideways moves the target,
  * snapped by [snap], to [onTarget], with a tick as it passes the low, middle or high, and doesn't move
  * the page behind.
  */
@@ -237,6 +242,7 @@ internal fun FaceChart(
         // The target under the amounts: one it crosses is written on a patch of the panel.
         val targetLine = listOf(Offset(cut, base), Offset(cut, top - LabelGap.toPx()))
         drawLine(text, targetLine[0], targetLine[1], TargetWidth.toPx())
+        if (AmountPrivacy.hidden) return@Canvas
         val gap = LabelGap.toPx()
         val labels = marks.map { (amount, label) ->
             val mx = x(amount)

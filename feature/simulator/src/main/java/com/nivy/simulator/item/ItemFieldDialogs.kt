@@ -27,7 +27,7 @@ import com.nivy.wallet.ui.theme.modal.ModalDone
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
-import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.formatAlways
 import java.time.YearMonth
 import java.util.UUID
 import kotlin.math.roundToInt
@@ -52,7 +52,7 @@ internal fun BoxWithConstraintsScope.FieldDialogs(
         initialAmount = amountField?.let { draft.valueOf(it) },
         dismiss = close,
         decimalCountMax = if (amountField == Field.Payments) 0 else 2,
-        emptyAmount = if (amountField in Optional) formatAmount(0.0, currency) else null,
+        emptyAmount = if (amountField in Optional) 0.0.formatAlways(currency) else null,
         header = {
             Spacer(Modifier.height(24.dp))
             Text(
@@ -114,8 +114,8 @@ private fun fieldLabel(field: Field): String = stringResource(
     }
 )
 
-// A field's value as the amount pad shows it: a rate in percent.
-private fun ItemDraft.valueOf(field: Field): Double = when (field) {
+/** A field's value as the amount pad shows it: a rate in percent. */
+internal fun ItemDraft.valueOf(field: Field): Double = when (field) {
     Field.Amount -> amount
     Field.Price -> price
     Field.DownPayment -> downPayment

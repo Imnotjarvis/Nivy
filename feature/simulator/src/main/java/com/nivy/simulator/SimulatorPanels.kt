@@ -225,7 +225,7 @@ internal fun UsualMonthPanel(most: SimulatedMonth, items: List<PlanItem>, curren
 @Composable
 @ReadOnlyComposable
 private fun beforeNote(change: Double, before: Double, currency: String): String? = when {
-    formatAmount(change, currency) == formatAmount(before, currency) -> null
+    change.readsAs(before, currency) -> null
     before >= 0 && change >= 0 -> stringResource(R.string.simulator_without_it, formatAmount(before, currency))
     before >= 0 -> stringResource(R.string.simulator_saved_without_it, formatAmount(before, currency))
     else -> stringResource(R.string.simulator_short_without_it, formatAmount(-before, currency))

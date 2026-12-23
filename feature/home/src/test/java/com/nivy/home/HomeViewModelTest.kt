@@ -44,6 +44,7 @@ import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -82,6 +83,13 @@ class HomeViewModelTest : ComposeViewModelTest() {
 
     private val periodState = PeriodState(FixedTime)
 
+    // Whether amounts are hidden, as the settings keep it.
+    private val hidden = MutableStateFlow(false)
+    private val preferences = mockk<AppPreferences>(relaxed = true) {
+        every { hideAmounts } returns hidden
+        coEvery { setHideAmounts(any()) } answers { hidden.value = firstArg() }
+    }
+
     // Whether an OpenRouter key is kept.
     private val insightsKey = MutableStateFlow(false)
 
@@ -99,10 +107,7 @@ class HomeViewModelTest : ComposeViewModelTest() {
             coEvery { balance(any(), any()) } coAnswers { balance.await() }
         },
         leftADayUseCase = leftADayUseCase,
-        appPreferences = mockk<AppPreferences>(relaxed = true) {
-            coEvery { hideCurrentBalance() } returns false
-            coEvery { hideIncome() } returns false
-        },
+        appPreferences = preferences,
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
         accountRepository = mockk { coEvery { findAll() } returns persistentListOf() },
         categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
@@ -179,6 +184,25 @@ class HomeViewModelTest : ComposeViewModelTest() {
         viewModel.runTest(events = listOf(HomeEvent.SelectPreviousMonth)) {
             period shouldBe November
             leftADay shouldBe LeftADay(34.72, lastDay = false)
+        }
+    }
+
+    @Test
+    fun `the eye saves that amounts are hidden, then that they show again`() {
+        // when
+        viewModel.runTest(events = listOf(HomeEvent.HideAmountsClick)) {}
+
+        // then
+        hidden.value shouldBe true
+
+        // when
+        viewModel.runTest(events = listOf(HomeEvent.HideAmountsClick)) {}
+
+        // then
+        hidden.value shouldBe false
+        coVerifyOrder {
+            preferences.setHideAmounts(true)
+            preferences.setHideAmounts(false)
         }
     }
 

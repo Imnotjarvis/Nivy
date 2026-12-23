@@ -331,8 +331,7 @@ private fun itemMonthNote(kind: SimulationItemKind, month: YearMonth): String? =
 private fun monthNote(month: SimulatedMonth, currency: String): String {
     val change = month.change
     val before = month.changeBefore
-    val same = month.spent <= 0 && month.received <= 0 ||
-        formatAmount(change, currency) == formatAmount(before, currency)
+    val same = month.spent <= 0 && month.received <= 0 || change.readsAs(before, currency)
     return when {
         change >= 0 && same -> stringResource(R.string.simulator_month_left, formatAmount(change, currency), currency)
         change >= 0 && before >= 0 ->
