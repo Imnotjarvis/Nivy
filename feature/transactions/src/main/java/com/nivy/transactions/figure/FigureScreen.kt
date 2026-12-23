@@ -75,6 +75,8 @@ internal fun FigureUi(screen: FigureScreen, state: FigureState) {
         nav.navigateTo(EditTransactionScreen(initialTransactionId = id.value, type = TransactionType.EXPENSE))
     }
     val emptyTitle = stringResource(R.string.no_transactions)
+    // An amount that opens counts some, so a page without any had them until a moment ago.
+    val emptyText = stringResource(R.string.figure_none_left)
     // The list is composed once it has its rows, so that back from one of them it's where it was.
     LazyColumn(
         modifier = page.testTag("figure_transactions"),
@@ -99,7 +101,7 @@ internal fun FigureUi(screen: FigureScreen, state: FigureState) {
                 overdue = null,
                 history = content.history,
                 emptyStateTitle = emptyTitle,
-                emptyStateText = screen.period,
+                emptyStateText = emptyText,
                 shouldShowAccountSpecificColorInTransactions = state.showAccountColors,
                 onPayOrGet = {},
                 setUpcomingExpanded = {},
@@ -203,6 +205,7 @@ private fun PlannedPanel(planned: List<Flow>, currency: String, onOpen: (Transac
                 title = flowName(flow),
                 note = flow.account?.name?.value,
                 value = amountAndCode(flow.amount, currency),
+                wrapsTitle = true,
                 onOpen = flow.id?.let { id -> { onOpen(id) } },
             )
         }

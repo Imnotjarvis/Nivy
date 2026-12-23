@@ -90,6 +90,17 @@ class TrendsLinksTapTest : PageTapTest() {
     }
 
     @Test
+    fun `a month of another year says which, on the chart and on the page it opens`() {
+        // when
+        val december = detail.months.first()
+        tapped("${amountAndCode(december.expense, "EUR")} out", TrendsSample.State.copy(selectedIndex = 0))
+
+        // then: over the money in and out, and over Where it goes
+        words.count { it == "In December 2025" } shouldBe 2
+        (nav.currentScreen as FigureScreen).period shouldBe "December 2025"
+    }
+
+    @Test
     fun `with months from the 25th, the month opened runs from its 25th too`() {
         // when
         tapped("${amountAndCode(july.expense, "EUR")} out", startDay = 25)

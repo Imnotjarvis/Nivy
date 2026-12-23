@@ -287,7 +287,7 @@ internal fun IncomeExpensesPanel(
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
         PanelNote(
-            text = stringResource(R.string.trends_in_the_month, monthName(chosen.period)),
+            text = stringResource(R.string.trends_in_the_month, monthInYear(chosen.period)),
             fontWeight = FontWeight.Normal,
         )
         Spacer(Modifier.height(4.dp))
@@ -299,7 +299,7 @@ internal fun IncomeExpensesPanel(
             // With the links' own 4 dp, on the notes' edge and 16 dp apart.
             modifier = Modifier.padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+            verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             AmountLink(
                 text = stringResource(R.string.trends_amount_in, chosen.income.format(currency), currency),

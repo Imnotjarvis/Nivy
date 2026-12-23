@@ -382,6 +382,8 @@
          the biggest of them: "Biggest: Laptop, 1,240.00 EUR" -->
     <string name="figure_biggest">Biggest: %1$s, %2$s</string>
     <string name="figure_still_planned">%1$s of it is still planned</string>
+    <!-- Under "No transactions", back from the last of them -->
+    <string name="figure_none_left">They were changed or deleted</string>
     <plurals name="figure_transactions">
         <item quantity="one">%1$d transaction</item>
         <item quantity="other">%1$d transactions</item>

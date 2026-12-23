@@ -27,6 +27,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
+import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.GroupTitle
 import com.nivy.wallet.ui.component.LegendDot
@@ -257,6 +258,14 @@ internal fun overTitle(range: TrendsRange, first: TimePeriod): String = when (ra
 @Composable
 @ReadOnlyComposable
 internal fun monthName(period: TimePeriod): String = period.month?.displayName().orEmpty()
+
+/** The [period]'s month, with its year when it isn't this year's: "July", "July 2025". */
+@Composable
+@ReadOnlyComposable
+internal fun monthInYear(period: TimePeriod): String {
+    val thisYear = LocalTimeProvider.current.localDateNow().year
+    return if ((period.year ?: thisYear) == thisYear) monthName(period) else monthYear(period)
+}
 
 @Composable
 @ReadOnlyComposable

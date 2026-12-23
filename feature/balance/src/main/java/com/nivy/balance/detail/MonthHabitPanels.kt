@@ -68,8 +68,7 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
         legend = {},
     ) {
         Column {
-            unusual.purchases.forEachIndexed { index, purchase ->
-                if (index > 0) Spacer(Modifier.height(TallRowsApart))
+            unusual.purchases.forEach { purchase ->
                 val category = purchase.category?.name?.value
                 val since = purchase.since
                 InfoRow(
@@ -85,11 +84,12 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                         else -> stringResource(R.string.month_biggest_any_since, sinceName(since, purchase.day))
                     },
                     value = amountAndCode(purchase.amount, currency),
+                    wrapsTitle = true,
                     onOpen = purchase.id?.let(links::purchase),
+                    tall = true,
                 )
             }
-            unusual.categories.forEachIndexed { index, item ->
-                if (index > 0 || unusual.purchases.isNotEmpty()) Spacer(Modifier.height(TallRowsApart))
+            unusual.categories.forEach { item ->
                 val name = item.category?.name?.value ?: stringResource(R.string.unspecified)
                 val usual = approxAmount(item.usual)
                 InfoRow(
@@ -107,8 +107,10 @@ internal fun UnusualPanel(unusual: Unusual, currency: String, links: MonthLinks)
                     },
                     // A finding, higher or lower than usual: in the text's color, as money out is.
                     value = amountAndCode(item.amount, currency),
+                    wrapsTitle = true,
                     // Bills and subscriptions aren't what's out of the ordinary.
                     onOpen = links.category(FigureKind.Chosen, item.category, name).takeIf { item.amount > 0 },
+                    tall = true,
                 )
             }
         }
@@ -328,7 +330,8 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
         val fixedColor = partColor(0, BucketShade.Bills.tone)
         val flexibleColor = partColor(1, BucketShade.SpendingMoney.tone)
         SplitBar(listOf(habits.fixed.amount to fixedColor, habits.flexible.amount to flexibleColor))
-        Spacer(Modifier.height(16.dp))
+        // With the row's own 8 dp, 16 dp to its text.
+        Spacer(Modifier.height(8.dp))
         val fixed = stringResource(R.string.month_fixed)
         val flexible = stringResource(R.string.month_flexible)
         InfoRow(
@@ -337,16 +340,19 @@ internal fun FixedFlexiblePanel(habits: Habits, currency: String, links: MonthLi
             note = pluralStringResource(R.plurals.month_planned_payments, habits.fixed.count, habits.fixed.count),
             value = amountAndCode(habits.fixed.amount, currency),
             trailing = percentTenths(fixedTenths),
+            wrapsTitle = true,
             onOpen = links.figure(FigureKind.Fixed, fixed).takeIf { habits.fixed.count > 0 },
+            tall = true,
         )
-        Spacer(Modifier.height(TallRowsApart))
         InfoRow(
             dot = flexibleColor,
             title = flexible,
             note = pluralStringResource(R.plurals.month_other_purchases, habits.flexible.count, habits.flexible.count),
             value = amountAndCode(habits.flexible.amount, currency),
             trailing = percentTenths(flexibleTenths),
+            wrapsTitle = true,
             onOpen = links.figure(FigureKind.Chosen, flexible).takeIf { habits.flexible.count > 0 },
+            tall = true,
         )
     }
 }
@@ -381,6 +387,7 @@ internal fun CategoriesPanel(habits: Habits, currency: String, previous: Pace?, 
                     change.change == null || (change.change * 100).roundToInt() == 0 -> Gray
                     else -> MaterialTheme.colorScheme.onSurface
                 },
+                wrapsTitle = true,
                 onOpen = links.category(FigureKind.Purchases, change.category, name),
             )
         }
@@ -400,6 +407,3 @@ internal fun BudgetsPanel(budgets: ImmutableList<BudgetMonth>, currency: String)
         }
     }
 }
-
-// Between rows that open and have a note under their name: with their own room, 16 dp from text to text.
-private val TallRowsApart = 4.dp

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -81,7 +80,7 @@ internal fun CategoriesPanel(
         val taken = categories.map { it.values[selected] }
         val spent = taken.sum()
         Spacer(Modifier.height(12.dp))
-        PanelNote(stringResource(R.string.trends_in_the_month, monthName(month)), fontWeight = FontWeight.Normal)
+        PanelNote(stringResource(R.string.trends_in_the_month, monthInYear(month)), fontWeight = FontWeight.Normal)
         Spacer(Modifier.height(4.dp))
         PanelNote(stringResource(R.string.amount_spent, amountAndCode(spent, currency)))
         Spacer(Modifier.height(8.dp))
@@ -97,14 +96,14 @@ internal fun CategoriesPanel(
                 categories = if (series.other) AllBut(drawn) else Only(series.category?.id),
             )
             InfoRow(
-                // As tall when the category took nothing, so that the rows stay put as months are picked.
-                modifier = Modifier.heightIn(min = 48.dp),
                 dot = colors[index],
                 title = name,
                 wrapsTitle = true,
                 value = amountAndCode(taken[index], currency),
                 trailing = percentTenths(shares[index]),
                 onOpen = { onOpen(figure) }.takeIf { taken[index] > 0 },
+                // The same when the category took nothing, so that the rows stay put as months are picked.
+                tall = true,
             )
         }
     }
@@ -130,9 +129,9 @@ internal fun ChangesPanel(
             val name = shift.category?.name?.value ?: stringResource(R.string.unspecified)
             val figure = shiftFigure(shift, current, title = name)
             InfoRow(
-                modifier = Modifier.heightIn(min = 48.dp),
                 dot = categoryColor(shift.category),
                 title = name,
+                wrapsTitle = true,
                 note = if (shift.before > 0) {
                     stringResource(R.string.trends_from, shift.before.format(currency), currency)
                 } else {
@@ -150,6 +149,7 @@ internal fun ChangesPanel(
                     else -> MaterialTheme.colorScheme.onSurface
                 },
                 onOpen = { onOpen(figure) }.takeIf { shift.average > 0 },
+                tall = true,
             )
         }
     }

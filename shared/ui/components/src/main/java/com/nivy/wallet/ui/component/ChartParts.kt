@@ -1,31 +1,21 @@
 package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -33,20 +23,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.IconSize
-import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.domain.pure.chart.ChartStep
 import com.nivy.wallet.utils.formatDecimals
 import java.time.LocalDate
@@ -54,7 +37,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-// The small pieces the stats screens draw their panels with: axis labels, bars, shares, rows and
+// The small pieces the stats screens draw their panels with: axis labels, bars, shares, notes and
 // tiles. Inside a [ChartPanel], rows sit 8 dp in, under its title.
 
 /**
@@ -349,173 +332,6 @@ fun ProgressBar(fraction: Double, color: Color, modifier: Modifier = Modifier, l
 }
 
 /**
- * A row of a list in a panel: a [dot] of color, or a tick in its place where the row is [ticked], as
- * a chosen one is, or a short [lead], a [title], in [titleColor], over a [note] of
- * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
- * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
- * goes on onto more lines, as a name is never cut. With a note of several lines, or a note or a
- * title that wraps, the row lines up at its top. A row that opens what's behind its amount, [onOpen],
- * has the amount underlined and answers all across it, 48 dp tall at least.
- */
-@Composable
-fun InfoRow(
-    title: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    note: String? = null,
-    noteLines: Int = 1,
-    lead: String? = null,
-    dot: Color? = null,
-    ticked: Boolean = false,
-    titleColor: Color = MaterialTheme.colorScheme.onSurface,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    trailing: String? = null,
-    trailingColor: Color = Gray,
-    wrapsTitle: Boolean = false,
-    onOpen: (() -> Unit)? = null,
-) {
-    // Whether the note, or the title, took a second line: set as it's laid out, and read only as the
-    // row places what it holds, after it, so that the row lines up at its top on the very frame the
-    // text wraps in.
-    val wraps = remember { mutableStateOf(false) }
-    val titleWraps = remember { mutableStateOf(false) }
-    val hasNote = note != null
-    val fromTop = remember(noteLines, hasNote, wrapsTitle) {
-        {
-            noteLines > 1 || (hasNote && wraps.value) || (wrapsTitle && titleWraps.value)
-        }
-    }
-    val alignment = remember(fromTop) {
-        Alignment.Vertical { size, space ->
-            (if (fromTop()) Alignment.Top else Alignment.CenterVertically).align(size, space)
-        }
-    }
-    val opens = if (onOpen == null) {
-        Modifier
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .heightIn(min = 48.dp)
-            .padding(vertical = OpeningRowInset)
-            .wrapContentHeight()
-    }
-    Row(
-        modifier = modifier
-            .then(opens)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = alignment,
-    ) {
-        if (dot != null || ticked) {
-            val fill = dot?.takeUnless { ticked } ?: Color.Transparent
-            Box(
-                modifier = Modifier
-                    // Beside the title's line, when the row lines up at its top.
-                    .offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) }
-                    .size(10.dp)
-                    .background(fill, MaterialTheme.shapes.extraSmall),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Its mark where the dot would be, about as wide.
-                if (ticked) NivyIcon(R.drawable.ic_check, size = IconSize.Small, tint = titleColor)
-            }
-            Spacer(Modifier.width(8.dp))
-        }
-        if (lead != null) {
-            Text(
-                modifier = Modifier.width(56.dp),
-                text = lead,
-                maxLines = 1,
-                style = MaterialTheme.typography.labelMedium.copy(color = Gray),
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                maxLines = if (wrapsTitle) Int.MAX_VALUE else 1,
-                overflow = if (wrapsTitle) TextOverflow.Clip else TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium.copy(color = titleColor, fontWeight = FontWeight.Bold),
-                onTextLayout = { titleWraps.value = it.lineCount > 1 },
-            )
-            if (note != null) {
-                Text(
-                    text = note,
-                    maxLines = maxOf(noteLines, 2),
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelSmall.copy(color = Gray),
-                    onTextLayout = { wraps.value = it.lineCount > 1 },
-                )
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = value,
-            maxLines = 1,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = valueColor,
-                textDecoration = if (onOpen != null) TextDecoration.Underline else null,
-            ),
-        )
-        if (trailing != null) {
-            Text(
-                modifier = Modifier.widthIn(min = 60.dp),
-                text = trailing,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-                style = MaterialTheme.typography.bodyMedium.copy(color = trailingColor, fontWeight = FontWeight.Bold),
-            )
-        }
-    }
-}
-
-/** [items], each as [row] draws it, one under the other. */
-@Composable
-fun <T> InfoRows(items: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) {
-    Column(modifier) {
-        items.forEachIndexed { index, item ->
-            if (index > 0) Spacer(Modifier.height(12.dp))
-            row(item)
-        }
-    }
-}
-
-/**
- * An amount in a panel's words, bold and in its own [color], that opens the transactions behind it,
- * [onOpen]: underlined, as a link is. Compose stretches its reach to 48 dp, nothing else to tap being
- * that close. Without anything to open, it's the words alone. Its text is 4 dp in from its sides, so
- * that the tap's round corners don't cut the line: 4 dp from a panel's content edge, it lines up with
- * the panel's notes.
- */
-@Composable
-fun AmountLink(
-    text: String,
-    onOpen: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-) {
-    Text(
-        modifier = modifier
-            .then(
-                if (onOpen == null) {
-                    Modifier
-                } else {
-                    Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .clickable(role = Role.Button, onClick = onOpen)
-                }
-            )
-            .padding(horizontal = 4.dp),
-        text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            color = color,
-            fontWeight = FontWeight.Bold,
-            textDecoration = if (onOpen != null) TextDecoration.Underline else null,
-        ),
-    )
-}
-
-/**
  * A short note under a chart, in a panel: its finding, bold, or in [FontWeight.Normal] a fact under
  * the finding, in the text's color or green or red.
  */
@@ -592,8 +408,6 @@ private val ShareLabelGap = 12.dp
 private val PercentWidth = 60.dp
 private val PercentGap = 8.dp
 
-// A row that opens has this over and under its text, for the tap's fill; a short one has more.
-private val OpeningRowInset = 6.dp
 private val BarRadius = 6.dp
 private val BarTopSpace = 10.dp
 private val MinBarHeight = 2.dp

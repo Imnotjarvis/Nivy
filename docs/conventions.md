@@ -369,14 +369,16 @@ One that looks smaller than those around it gives way to another drawing, as
   ("Credit limit", "Minimum"). Only an account's balance can be below zero, with a +/- button beside
   the ×; anywhere else, a sum that comes to less than zero shows it in red, and Enter doesn't take
   it. Where whole numbers alone are allowed, there's no separator.
-- **Amounts that open:** on Trends and Balance, an amount with transactions behind it is underlined,
-  as a link is, and a tap opens them: on their own under a chart (`AmountLink`), or in a row, all of
-  which takes the tap (`InfoRow` with `onOpen`, 48 dp tall at least). One with nothing behind it, or
-  a figure that isn't a sum of transactions, like a share or a forecast, has no line; nor has a
-  total whose rows right under it open its parts, as Where it goes' do. The page that opens
-  (`FigureScreen`) is titled as the row was, its dates in grey under the title; "Spent" or
-  "Received" over what they come to, the biggest of them, how many they are, those still planned,
-  and the rest by day. Back, the page is where it was left, with the month or the day still picked.
+- **Amounts that open:** an amount underlined, as a link is, opens the transactions it counts: on
+  its own under a chart (`AmountLink`), or in a row, all of which takes the tap (`InfoRow` with
+  `onOpen`, 48 dp tall at least). On Trends they're the income and the expenses, and the categories
+  of Where it goes and Biggest changes; on Balance, Spent each day, Out of the ordinary, Fixed and
+  flexible, and the categories. One of these with nothing behind it has no line, in a row as tall as
+  the others; nor have tiles, budgets, what's coming up or left out, a share, a forecast, or a total
+  whose rows right under it open its parts. The page that opens (`FigureScreen`) is titled as the
+  row was, its dates in grey under the title; "Spent" or "Received" over what they come to, the
+  biggest of them, how many they are, those still planned, and the rest by day. Back, the page is
+  where it was left, with the month or the day still picked.
 - **Periods:** a page whose month can change has one control, the month bar (`PeriodSelector`),
   16 dp from the screen's sides under the page's header: ‹ and › step a month, and the label, the
   month's whole name ("November"; another year's "Jan 2023"), opens the choice of another period.
