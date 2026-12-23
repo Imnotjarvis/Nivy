@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.runtime.mutableStateOf
 import com.nivy.wallet.ui.component.amount.amountKeys
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -25,6 +26,7 @@ class AmountTypingTest {
     @After
     fun tearDown() {
         Locale.setDefault(phoneLanguage)
+        AmountPrivacy.hidden = false
     }
 
     @Test
@@ -181,6 +183,41 @@ class AmountTypingTest {
         typing.typedAmount shouldBe 0.0
         typing.press("<<<")
         typing.typedAmount shouldBe 0.0
+    }
+
+    @Test
+    fun `while amounts are hidden, one shows once it's typed, and any does while the keys are up`() {
+        // given
+        AmountPrivacy.hidden = true
+        val edited = mutableStateOf(EditedAmount(42.5, "EUR", emptyAmount = null))
+        val typing = AmountTyping(
+            edited = edited,
+            onAmountChange = mutableStateOf({ edited.value = edited.value.copy(amount = it) }),
+            startsOpen = false,
+        )
+        typing.isHidden shouldBe true
+
+        // when: the keys are opened, and closed as they came
+        typing.open()
+        typing.isHidden shouldBe false
+        typing.enter()
+
+        // then
+        typing.isHidden shouldBe true
+
+        // when
+        typing.open()
+        typing.press("7")
+        typing.enter()
+
+        // then
+        typing.isHidden shouldBe false
+        // Any other amount wasn't typed here.
+        edited.value = edited.value.copy(amount = 99.0)
+        typing.isHidden shouldBe true
+        // None at all shows, as there's nothing to hide.
+        edited.value = edited.value.copy(amount = 0.0)
+        typing.isHidden shouldBe false
     }
 
     private fun typing(amount: Double, startsOpen: Boolean = false, emptyAmount: String? = null) = AmountTyping(

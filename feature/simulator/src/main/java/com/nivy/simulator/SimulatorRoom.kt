@@ -52,8 +52,9 @@ import com.nivy.wallet.ui.component.holdPoints
 import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.formatAlways
 import kotlinx.serialization.Serializable
 import java.util.UUID
 import kotlin.math.ceil
@@ -208,12 +209,12 @@ internal fun RoomChart(
     }
 }
 
-/** The amounts under [RoomChart], where its [scale] has them. */
+/** The amounts under [RoomChart], where its [scale] has them; while amounts are hidden, their room alone. */
 @Composable
 internal fun RoomAxis(scale: RoomScale) {
     val labels = scale.labels()
     AxisLabels(
-        labels = labels.map { (place, amount) -> place to wholeAmount(amount) },
+        labels = labels.map { (place, amount) -> place to if (AmountPrivacy.hidden) "" else wholeAmount(amount) },
         // From a down payment, a round amount close by gives way to it.
         optional = if (scale.from > 0) labels.indices.drop(1).toSet() else emptySet(),
     )
@@ -297,7 +298,7 @@ internal fun BoxWithConstraintsScope.FloorPad(state: SimulatorState, onEvent: (S
         currency = state.currency,
         initialAmount = state.floor,
         dismiss = { onEvent(SimulatorEvent.Dismiss) },
-        emptyAmount = formatAmount(0.0, state.currency),
+        emptyAmount = 0.0.formatAlways(state.currency),
         onAmountChanged = { onEvent(SimulatorEvent.SetFloor(it)) },
     )
 }

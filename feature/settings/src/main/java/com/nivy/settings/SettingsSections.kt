@@ -151,7 +151,7 @@ internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsE
 }
 
 /**
- * The lock and what's hidden on Home. "Lock after leaving" is there while Lock app is on: once the
+ * The lock, and whether amounts are hidden. "Lock after leaving" is there while Lock app is on: once the
  * settings are [loaded][SettingsState.loaded], switching Lock app opens and closes it in place, the
  * rows under it following; before, as they're read, it's drawn at once.
  */
@@ -184,19 +184,11 @@ internal fun PrivacySection(
         }
         SettingSwitchRow(
             icon = R.drawable.ic_hide,
-            name = stringResource(R.string.hide_balance),
-            description = stringResource(R.string.hide_balance_description),
-            on = state.hideCurrentBalance,
-            piece = PanelPiece.Middle,
-            onChange = { onEvent(SettingsEvent.SetHideCurrentBalance(it)) },
-        )
-        SettingSwitchRow(
-            icon = R.drawable.ic_hide,
-            name = stringResource(R.string.hide_income),
-            description = stringResource(R.string.hide_income_description),
-            on = state.hideIncome,
+            name = stringResource(R.string.hide_amounts),
+            description = stringResource(R.string.hide_amounts_description),
+            on = state.hideAmounts,
             piece = Last,
-            onChange = { onEvent(SettingsEvent.SetHideIncome(it)) },
+            onChange = { onEvent(SettingsEvent.SetHideAmounts(it)) },
         )
     }
 }

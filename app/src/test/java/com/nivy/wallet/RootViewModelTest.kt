@@ -21,6 +21,7 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SettingsScreen
 import com.nivy.ui.R
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -28,9 +29,12 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -58,6 +62,7 @@ class RootViewModelTest {
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
+    private val hideAmountsSetting = MutableStateFlow(false)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { theme } returns themeSetting
         every { appLockEnabled } returns appLockSetting
@@ -68,6 +73,7 @@ class RootViewModelTest {
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
+        every { hideAmounts } returns hideAmountsSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
@@ -95,6 +101,7 @@ class RootViewModelTest {
         ColorMode.palette = ColorPalette.NIVY
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
+        AmountPrivacy.hidden = false
     }
 
     private fun viewModel() = RootViewModel(
@@ -171,6 +178,47 @@ class RootViewModelTest {
 
         // then
         AppBottomBar.style shouldBe BottomBarStyle.CLASSIC
+    }
+
+    @Test
+    fun `amounts are hidden and shown as the setting changes`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+        AmountPrivacy.hidden shouldBe false
+
+        // when
+        hideAmountsSetting.value = true
+
+        // then
+        AmountPrivacy.hidden shouldBe true
+
+        // when
+        hideAmountsSetting.value = false
+
+        // then
+        AmountPrivacy.hidden shouldBe false
+    }
+
+    @Test
+    fun `the first screen waits until the app knows whether to hide its amounts`() = runTest(dispatcher) {
+        // given: a phone that hides them, and takes a while to read its settings
+        every { appPreferences.hideAmounts } returns flow {
+            delay(1_000)
+            emit(true)
+        }
+
+        // when
+        startedViewModel()
+
+        // then
+        nav.currentScreen shouldBe null
+
+        // when
+        advanceTimeBy(1_001)
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        AmountPrivacy.hidden shouldBe true
     }
 
     @Test

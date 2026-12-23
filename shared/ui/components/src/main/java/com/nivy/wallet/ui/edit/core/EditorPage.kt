@@ -197,6 +197,7 @@ private fun EditorAmount(
             typed = typed,
             unit = typing.currency,
             typing = typing.isOpen,
+            hidden = typing.isHidden,
             textAlign = TextAlign.Start,
             emptyAmount = typing.emptyAmount,
         )

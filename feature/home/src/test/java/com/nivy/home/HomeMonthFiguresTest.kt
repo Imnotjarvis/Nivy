@@ -10,26 +10,23 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.text.TextLayoutResult
 import app.cash.paparazzi.DeviceConfig
-import com.google.testing.junit.testparameterinjector.TestParameter
-import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.domain.usecase.split.LeftADay
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
-import io.kotest.matchers.collections.shouldBeEmpty
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
 import java.math.BigDecimal
 
 /**
  * What Home says of the month under its balance: its two totals' tiles, then a line for the cash flow
- * and one for what's left a day. Which lines there are, what they say, and where a total's code goes
- * when its tile is narrow. Read from the texts as laid out.
+ * and one for what's left a day. Which lines there are, what they say, and where the balance's code
+ * and a total's go when there's no room beside the number. Read from the texts as laid out.
  */
-@RunWith(TestParameterInjector::class)
 class HomeMonthFiguresTest {
     private lateinit var root: RootForTest
 
@@ -39,10 +36,9 @@ class HomeMonthFiguresTest {
     @get:Rule
     val paparazzi = measuringPaparazzi { texts = textsLaidOut() }
 
-    enum class Hidden(val balance: Boolean, val income: Boolean) {
-        Balance(balance = true, income = false),
-        Income(balance = false, income = true),
-        Both(balance = true, income = true),
+    @After
+    fun showAmounts() {
+        AmountPrivacy.hidden = false
     }
 
     @Test
@@ -82,12 +78,26 @@ class HomeMonthFiguresTest {
     }
 
     @Test
-    fun `with the balance or the income hidden, neither line shows`(@TestParameter hidden: Hidden) {
+    fun `with amounts hidden, both lines stay, without their numbers`() {
+        // given
+        AmountPrivacy.hidden = true
+
         // when
-        draw(December.copy(hideBalance = hidden.balance, hideIncome = hidden.income))
+        draw(December)
 
         // then
-        monthLines().shouldBeEmpty()
+        monthLines() shouldBe listOf("Cashflow: +**** EUR", "Left a day: **** EUR")
+
+        // when
+        draw(
+            December.copy(
+                stats = IncomeExpensePair(income = BigDecimal("2400"), expense = BigDecimal("2587.65")),
+                leftADay = LeftADay(-12.5, lastDay = true),
+            )
+        )
+
+        // then
+        monthLines() shouldBe listOf("Cashflow: -**** EUR", "Left today: nothing")
     }
 
     @Test
@@ -131,6 +141,24 @@ class HomeMonthFiguresTest {
         // then
         texts shouldContain listOf("12,400.00", "EUR")
         texts shouldContain listOf("11,187.65", "EUR")
+    }
+
+    @Test
+    fun `the balance's code is on its line, or whole on the next where there's no room beside the eye`() {
+        // given
+        val big = December.copy(balance = BigDecimal("123456.78"))
+
+        // when
+        draw(big)
+
+        // then
+        texts shouldContain listOf("123,456.78 EUR")
+
+        // when
+        draw(big, screenWidth = NarrowWidth)
+
+        // then
+        texts shouldContain listOf("123,456.78", "EUR")
     }
 
     private fun draw(state: HomeState, screenWidth: Int = DeviceConfig.PIXEL_6_PRO.screenWidth) {

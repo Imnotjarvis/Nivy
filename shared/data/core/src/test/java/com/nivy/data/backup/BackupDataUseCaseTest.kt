@@ -41,6 +41,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.verify
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.decodeFromString
@@ -257,15 +258,19 @@ class BackupDataUseCaseTest : BackupTestSetup {
         preferences.settings() shouldBe
             AppSettings(theme = Theme.DARK, baseCurrency = "EUR", bufferAmount = 150.0)
         preferences.showNotifications() shouldBe false
-        preferences.hideCurrentBalance() shouldBe true
+        // The file is from before Hide amounts: its balance and its income were hidden.
+        preferences.hideAmounts.first() shouldBe true
         preferences.transfersAsIncomeExpense() shouldBe true
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         preferences.salary() shouldBe 2_000.0
         preferences.setAsideShare() shouldBe 0.075
-        // All of them are as in the file but the lock, which it has on: it's never taken from a file.
+        // All of them are as in the file but the lock, which it has on: it's never taken from a file;
+        // and Hide amounts, in the place of the two settings the file has for it.
         preferences.isAppLockEnabled() shouldBe false
         settings(backup.generateJsonBackup()) shouldBe
-            settings(testResource("backups/nivy-2026-11.json").readText()) + ("lock_app" to "false")
+            settings(testResource("backups/nivy-2026-11.json").readText()) -
+            setOf("hide_current_balance", "hide_income") +
+            mapOf("hide_amounts" to "true", "lock_app" to "false")
         NivyBackupBalances.forEach { (account, expected) -> balance(account) shouldBe expected }
     }
 
@@ -289,7 +294,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
             // then
             appPreferences.isAppLockEnabled() shouldBe true
             appPreferences.showNotifications() shouldBe false
-            appPreferences.hideCurrentBalance() shouldBe true
+            appPreferences.hideAmounts.first() shouldBe true
         }
 
     @Test

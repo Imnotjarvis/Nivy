@@ -1,10 +1,12 @@
 package com.nivy.widget.balance
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.Theme
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
@@ -19,8 +21,7 @@ class WalletBalanceWidgetStateTest {
             income = 2_500.0,
             expense = 80.5,
             period = "Nov 15 - Dec 14",
-            hideBalance = true,
-            hideIncome = true,
+            hideAmounts = true,
             theme = Theme.DARK,
             palette = ColorPalette.SUNSET,
             minimalColors = true,
@@ -43,6 +44,38 @@ class WalletBalanceWidgetStateTest {
     }
 
     @Test
+    fun `a widget kept with its balance or its income hidden hides every amount until it's read again`() {
+        for (balance in listOf(false, true)) {
+            for (income in listOf(false, true)) {
+                withClue("balance hidden: $balance, income hidden: $income") {
+                    // given: drawn before the app was updated, and not since
+                    val kept = mutablePreferencesOf(HideBalance to balance, HideIncome to income)
+
+                    // then
+                    kept.shown().hideAmounts shouldBe (balance || income)
+                }
+            }
+        }
+        mutablePreferencesOf(HideIncome to true).shown().hideAmounts shouldBe true
+    }
+
+    @Test
+    fun `once the worker has read Hide amounts, what the widget kept before it no longer counts`() {
+        for (hidden in listOf(false, true)) {
+            withClue("amounts hidden: $hidden") {
+                // given: the other way round before the app was updated
+                val kept = mutablePreferencesOf(HideBalance to !hidden, HideIncome to !hidden)
+
+                // when
+                kept.store(kept.shown().copy(hideAmounts = hidden))
+
+                // then
+                kept.shown().hideAmounts shouldBe hidden
+            }
+        }
+    }
+
+    @Test
     fun `until the worker has kept anything, the widget follows the phone in Nivy's colors and hides nothing`() {
         emptyPreferences().shown() shouldBe WalletBalanceWidgetNumbers.Shown(
             appLocked = false,
@@ -51,11 +84,16 @@ class WalletBalanceWidgetStateTest {
             income = 0.0,
             expense = 0.0,
             period = "",
-            hideBalance = false,
-            hideIncome = false,
+            hideAmounts = false,
             theme = Theme.AUTO,
             palette = ColorPalette.NIVY,
             minimalColors = false,
         )
+    }
+
+    private companion object {
+        // By the names on phones, which an update must still find.
+        val HideBalance = booleanPreferencesKey("hideBalance")
+        val HideIncome = booleanPreferencesKey("hideIncome")
     }
 }

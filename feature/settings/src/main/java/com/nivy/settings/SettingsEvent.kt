@@ -19,8 +19,7 @@ sealed interface SettingsEvent {
     data class SetLockApp(val lockApp: Boolean) : SettingsEvent
     data class SetLockDelay(val delay: AppLockDelay) : SettingsEvent
     data class SetShowNotifications(val showNotifications: Boolean) : SettingsEvent
-    data class SetHideCurrentBalance(val hideCurrentBalance: Boolean) : SettingsEvent
-    data class SetHideIncome(val hideIncome: Boolean) : SettingsEvent
+    data class SetHideAmounts(val hide: Boolean) : SettingsEvent
     data class SetTransfersAsIncomeExpense(val treatTransfersAsIncomeExpense: Boolean) :
         SettingsEvent
 

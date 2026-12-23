@@ -30,17 +30,18 @@ class TransactionRowValuesTest {
 
     @Test
     fun `a transfer between two currencies shows what the other account receives, of what's typed once it is`() {
-        HolidayMoney.receivedLabel(typed = null) shouldBe "108.00 USD"
-        HolidayMoney.receivedLabel(typed = 50.0) shouldBe "54.00 USD"
-        HolidayMoney.receivedLabel(typed = 0.0) shouldBe "0.00 USD"
+        HolidayMoney.receivedLabel(typed = null, hidden = false) shouldBe "108.00 USD"
+        HolidayMoney.receivedLabel(typed = 50.0, hidden = false) shouldBe "54.00 USD"
+        HolidayMoney.receivedLabel(typed = 0.0, hidden = false) shouldBe "0.00 USD"
     }
 
     @Test
     fun `without a rate, or a second currency, what the other account receives doesn't show`() {
-        WithoutRate.receivedLabel(typed = null) shouldBe null
-        WithoutRate.receivedLabel(typed = 50.0) shouldBe null
-        InOneCurrency.receivedLabel(typed = 50.0) shouldBe null
-        HolidayMoney.copy(transactionType = TransactionType.EXPENSE).receivedLabel(typed = 50.0) shouldBe null
+        WithoutRate.receivedLabel(typed = null, hidden = false) shouldBe null
+        WithoutRate.receivedLabel(typed = 50.0, hidden = false) shouldBe null
+        InOneCurrency.receivedLabel(typed = 50.0, hidden = false) shouldBe null
+        HolidayMoney.copy(transactionType = TransactionType.EXPENSE)
+            .receivedLabel(typed = 50.0, hidden = false) shouldBe null
     }
 
     @Test

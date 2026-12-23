@@ -77,9 +77,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     var localFilter by remember(sheetId, pageFilter, startingFilter) {
         mutableStateOf(pageFilter ?: startingFilter)
     }
-    val setLocalFilter = { newFilter: ReportFilter ->
-        localFilter = newFilter
-    }
+    val setLocalFilter = { newFilter: ReportFilter -> localFilter = newFilter }
 
     var choosePeriodModal: ChoosePeriodModalData? by remember {
         mutableStateOf(null)
@@ -160,6 +158,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
         AmountSection(
             baseCurrency = baseCurrency,
             filter = localFilter,
+            opened = pageFilter,
             onEditMinimum = { minAmountModalShown = true },
             onEditMaximum = { maxAmountModalShown = true },
             onSetFilter = setLocalFilter,

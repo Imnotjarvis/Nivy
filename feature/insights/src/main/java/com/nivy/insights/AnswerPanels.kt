@@ -27,9 +27,9 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.PanelFiller
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedItem
+import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedOver
 import com.nivy.data.insights.SavedPanel
-import com.nivy.data.insights.SavedSplit
 import com.nivy.data.insights.SavedSplitParts
 import com.nivy.data.insights.SavedValue
 import com.nivy.design.system.colors.BucketShade
@@ -52,12 +52,14 @@ import com.nivy.wallet.ui.component.Stat
 import com.nivy.wallet.ui.component.StatTiles
 import com.nivy.wallet.ui.component.monthsSpan
 import com.nivy.wallet.ui.component.percentTenths
+import com.nivy.wallet.utils.AmountPrivacy
 import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.roundToInt
 
 // An answer's panels, each drawn as its kind is: the title, with a legend beside it where the kind
 // has one, the chart, then the finding and its notes. Every value is as the phone wrote it when the
-// answer was read; only a budget's spent, left or over is written here, in the answer's currency.
+// answer was read, an amount hidden while the app hides them; only a budget's spent, left or over is
+// written here, in the answer's currency.
 
 /**
  * The answer's [panels], in its order, each 16 dp under the one above. One of a kind a screen lends
@@ -105,12 +107,14 @@ private fun overBuckets(panel: SavedPanel, series: Int): Boolean =
     panel.buckets.isNotEmpty() && panel.series.size == series &&
         panel.series.all { it.values.size == panel.buckets.size }
 
+// The panel of [kind] the answer [kept], the amounts in it hidden while the app hides them.
 @Composable
-private fun KindPanel(kind: PanelKind, panel: SavedPanel, currency: String) {
+private fun KindPanel(kind: PanelKind, kept: SavedPanel, currency: String) {
+    val panel = kept.asShown(currency)
     when (kind) {
         PanelKind.Finding -> ChartPanel(title = panel.title, legend = {}) { Finding(panel, top = 0.dp) }
         PanelKind.Tiles -> TilesPanel(panel)
-        PanelKind.Bars -> if (panel.series.isEmpty()) ItemBarsPanel(panel) else BucketBarsPanel(panel)
+        PanelKind.Bars -> if (panel.series.isEmpty()) ItemBarsPanel(panel, kept.items) else BucketBarsPanel(panel)
         PanelKind.Shares -> panel.against?.let { SharesPanel(panel, it) }
         PanelKind.Rows -> ChartPanel(title = panel.title, legend = {}) { ItemRows(panel) }
         // With a share asked about, the slider's panel, whose words are all Nivy's; without one, the
@@ -120,7 +124,7 @@ private fun KindPanel(kind: PanelKind, panel: SavedPanel, currency: String) {
             if (split.asked != null && rate != null) {
                 SplitSliderPanel(split, rate, currency)
             } else {
-                SplitPanel(panel, split)
+                SplitPanel(panel, split.now.asShown(currency))
             }
         }
         PanelKind.Budgets -> BudgetsPanel(panel, currency)
@@ -167,12 +171,13 @@ private fun TilesPanel(panel: SavedPanel) {
 
 // Figures as bars in the text's color, each one's label under its bar and its value under the
 // label, where every label and value fits its bar's slot at the text size shown, 8 dp to spare; the
-// figures as rows where one doesn't, so that nothing overlaps or is cut.
+// figures as rows where one doesn't, so that nothing overlaps or is cut. It goes by the figures as they
+// were [kept], so hiding amounts doesn't change which of the two it is.
 @Composable
-private fun ItemBarsPanel(panel: SavedPanel) {
+private fun ItemBarsPanel(panel: SavedPanel, kept: List<SavedItem>) {
     ChartPanel(title = panel.title, legend = {}) {
         BoxWithConstraints {
-            val fits = fitsSlots(panel.items, panel.highlight, constraints.maxWidth / panel.items.size)
+            val fits = fitsSlots(kept, panel.highlight, constraints.maxWidth / kept.size)
             Column {
                 if (fits) {
                     LabeledBars(
@@ -180,7 +185,7 @@ private fun ItemBarsPanel(panel: SavedPanel) {
                         labels = panel.items.map { it.label },
                         color = MaterialTheme.colorScheme.onSurface,
                         highlight = panel.highlight,
-                        notes = panel.items.map { it.value.written },
+                        notes = panel.items.map { it.value.underBar },
                     )
                     Finding(panel, top = 12.dp)
                 } else {
@@ -190,6 +195,11 @@ private fun ItemBarsPanel(panel: SavedPanel) {
         }
     }
 }
+
+// What's written under this value's bar: hidden amounts leave their line empty, rather than fill it with
+// asterisks.
+private val SavedValue.underBar: String
+    get() = if (AmountPrivacy.hidden && measure == SavedMeasure.Amount) "" else written
 
 // Whether each item's label and value fit a [slot] of that many pixels, 8 dp to spare, as the
 // labels under bars write them: the [highlight]ed label bolder.
@@ -232,15 +242,15 @@ private fun ItemRows(panel: SavedPanel) {
     Finding(panel, top = 16.dp)
 }
 
-// The salary split now in one bar over a row a bucket, as Budgets has it, under the model's title,
-// over its finding. Only ever a split without a share asked about: one with a share asked is the
+// The salary split as it is [now] in one bar over a row a bucket, as Budgets has it, under the model's
+// title, over its finding. Only ever a split without a share asked about: one with a share asked is the
 // slider's panel (SplitSliderPanel).
 @Composable
-private fun SplitPanel(panel: SavedPanel, split: SavedSplit) {
-    ChartPanel(title = panel.title, legend = { LegendText(split.now.salary.written) }) {
-        SplitBar(barParts(split.now))
+private fun SplitPanel(panel: SavedPanel, now: SavedSplitParts) {
+    ChartPanel(title = panel.title, legend = { LegendText(now.salary.written) }) {
+        SplitBar(barParts(now))
         Spacer(Modifier.height(16.dp))
-        SplitRows(shown = split.now, now = null)
+        SplitRows(shown = now, now = null)
         Finding(panel, top = 16.dp)
     }
 }

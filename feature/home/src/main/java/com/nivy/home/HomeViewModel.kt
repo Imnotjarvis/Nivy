@@ -54,17 +54,12 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.seconds
-
-// How long a tap shows a hidden balance or income.
-private val RevealHiddenFor = 5.seconds
 
 @Stable
 @HiltViewModel
@@ -134,8 +129,6 @@ class HomeViewModel @Inject constructor(
     )
     private var customerJourneyCards by
     mutableStateOf<ImmutableList<CustomerJourneyCardModel>>(persistentListOf())
-    private var hideBalance by mutableStateOf(false)
-    private var hideIncome by mutableStateOf(false)
 
     @Composable
     override fun uiState(): HomeState {
@@ -166,8 +159,6 @@ class HomeViewModel @Inject constructor(
             upcoming = upcoming,
             overdue = overdue,
             customerJourneyCards = customerJourneyCards,
-            hideBalance = hideBalance,
-            hideIncome = hideIncome,
             shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
             insights = insightsSettings.keyAdded.collectAsState(initial = false).value,
@@ -183,8 +174,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             when (event) {
                 HomeEvent.BalanceClick -> onBalanceClick()
-                HomeEvent.HiddenBalanceClick -> onHiddenBalanceClick()
-                HomeEvent.HiddenIncomeClick -> onHiddenIncomeClick()
+                // Saved; the root view model hides or shows the amounts, here and everywhere.
+                is HomeEvent.HideAmounts -> appPreferences.setHideAmounts(event.hide)
                 is HomeEvent.PayOrGetPlanned -> payOrGetPlanned(event.transaction)
                 is HomeEvent.SkipPlanned -> skipPlanned(event.transaction)
                 is HomeEvent.SkipAllPlanned -> skipAllPlanned(event.transactions)
@@ -221,14 +212,10 @@ class HomeViewModel @Inject constructor(
     private suspend fun load(timePeriod: TimePeriod) {
         val timer = LoadTimer("Home")
         val baseCurrency = timer.step("settings") { currencyRepository.getBaseCurrency().code }
-        val hideBalance = appPreferences.hideCurrentBalance()
-        val hideIncome = appPreferences.hideIncome()
 
         period = timePeriod
         // Another period's content is on its way: until all of it is, what the state holds isn't whole.
         if (timePeriod != contentPeriod) contentPeriod = timePeriod.takeIf { !loadedOnce }
-        this.hideBalance = hideBalance
-        this.hideIncome = hideIncome
 
         val timeRange = period.toRange(
             startDateOfMonth = periodState.startDayOfMonth,
@@ -337,22 +324,6 @@ class HomeViewModel @Inject constructor(
             // doesn't have transactions lead him to adjust balance
             mainScreenState.selectTab(MainTab.ACCOUNTS)
         }
-    }
-
-    private suspend fun onHiddenBalanceClick() {
-        hideBalance = false
-
-        delay(RevealHiddenFor)
-
-        hideBalance = true
-    }
-
-    private suspend fun onHiddenIncomeClick() {
-        hideIncome = false
-
-        delay(RevealHiddenFor)
-
-        hideIncome = true
     }
 
     private suspend fun payOrGetPlanned(transaction: Transaction) {

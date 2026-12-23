@@ -63,6 +63,8 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   (`TransfersOfDeletedAccounts.kt`). Older versions left those behind when an account was deleted.
 - The settings are applied once the data is in. One the backup doesn't mention, or with a value it
   can't have, stays as it is.
+- A backup from before "Hide amounts" has the two settings it took the place of, `hide_current_balance`
+  and `hide_income`: either one on turns it on, and both off leave it as it is.
 - The app lock is never applied, nor how long it waits while it's on: a backup made by someone else,
   or one without the key, mustn't switch it off or loosen it.
 - The buckets come with their salary: a backup without one leaves the salary and the share as they

@@ -40,10 +40,10 @@ import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.ui.component.percent
+import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.format
 import com.nivy.wallet.utils.unbroken
-import java.text.DecimalFormat
 
 // ---- Net worth
 
@@ -246,17 +246,17 @@ internal fun accountKeys(sides: AccountSides): List<Pair<Color, String>> =
  * owed, and the net. It wraps between its parts where the row is too narrow.
  */
 @Composable
+@ReadOnlyComposable
 internal fun sidesText(sides: AccountSides, index: Int, currency: String): String {
-    val whole = remember { DecimalFormat("#,##0") }
     val reading = sidesReading(
         owned = sides.owned.sumOf { it.values[index] },
         owed = sides.owed.sumOf { it.values[index] },
     )
     return stringResource(
         R.string.trends_accounts_reading,
-        whole.format(reading.owned),
-        whole.format(reading.owed),
-        whole.format(reading.net),
+        wholeAmount(reading.owned.toDouble()),
+        wholeAmount(reading.owed.toDouble()),
+        wholeAmount(reading.net.toDouble()),
         currency,
     )
 }

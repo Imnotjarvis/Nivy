@@ -1,6 +1,7 @@
 package com.nivy.widget.balance
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -19,9 +20,11 @@ import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.domain.AppStarter
-import com.nivy.wallet.utils.HiddenAmount
-import com.nivy.wallet.utils.amountAndCode
-import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.domain.data.NivyCurrency
+import com.nivy.wallet.utils.formatAlways
+import com.nivy.wallet.utils.masked
+import com.nivy.wallet.utils.shortenAlways
+import com.nivy.wallet.utils.shouldShortAmount
 
 object PrefsKey {
     const val APP_LOCKED = "appLocked"
@@ -31,26 +34,32 @@ object PrefsKey {
     const val EXPENSE = "expense_v2"
     const val CORNER_RADIUS = "cornerRadius"
     const val PERIOD = "period"
-    const val HIDE_BALANCE = "hideBalance"
-    const val HIDE_INCOME = "hideIncome"
+    const val HIDE_AMOUNTS = "hideAmounts"
     const val THEME = "theme"
     const val PALETTE = "palette"
     const val MINIMAL_COLORS = "minimalColors"
+
+    // What widgets kept before HIDE_AMOUNTS took their place: read while it's missing, never written.
+    const val HIDE_BALANCE = "hideBalance"
+    const val HIDE_INCOME = "hideIncome"
 }
 
 /**
  * How the widget writes its three figures, the balance, the income and the expenses: as Home
- * writes them, in [currency]'s format and in full, shortened from 100k on (123.46k).
+ * writes them, in [currency]'s format and in full, shortened from 100k on (123.46k), or masked
+ * while the settings hide the amounts. It goes by [hidden], which the worker read from the
+ * settings, not by what the app's screens go by (AmountPrivacy): that isn't set in a process
+ * started for the widget alone. The balance's code is drawn beside its number, hidden or not.
  */
-internal fun widgetAmount(amount: Double, currency: String): String = formatAmount(amount, currency, shorten = true)
+internal fun widgetAmount(amount: Double, currency: String, hidden: Boolean): String = when {
+    hidden -> amount.masked(NivyCurrency.fromCode(currency))
+    shouldShortAmount(amount) -> shortenAlways(amount)
+    else -> amount.formatAlways(currency)
+}
 
-/** The balance's number, or Home's mask while the settings hide it; its code stays beside it either way, as on Home. */
-internal fun widgetBalance(balance: Double, currency: String, hidden: Boolean): String =
-    if (hidden) HiddenAmount else widgetAmount(balance, currency)
-
-/** Income or expenses with their code, or Home's mask alone while the settings hide the income, as Home's cards do. */
-internal fun widgetFigure(amount: Double, currency: String, hidden: Boolean = false): String =
-    if (hidden) HiddenAmount else amountAndCode(amount, currency, shorten = true)
+/** Income or expenses as [widgetAmount] writes them, with their code, hidden or not, as on Home's tiles. */
+internal fun widgetFigure(amount: Double, currency: String, hidden: Boolean): String =
+    "${widgetAmount(amount, currency, hidden)} $currency"
 
 /** Keeps what the worker read for the widget to draw. */
 internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
@@ -60,8 +69,7 @@ internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
     this[doublePreferencesKey(PrefsKey.INCOME)] = shown.income
     this[doublePreferencesKey(PrefsKey.EXPENSE)] = shown.expense
     this[stringPreferencesKey(PrefsKey.PERIOD)] = shown.period
-    this[booleanPreferencesKey(PrefsKey.HIDE_BALANCE)] = shown.hideBalance
-    this[booleanPreferencesKey(PrefsKey.HIDE_INCOME)] = shown.hideIncome
+    this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)] = shown.hideAmounts
     this[stringPreferencesKey(PrefsKey.THEME)] = shown.theme.name
     this[stringPreferencesKey(PrefsKey.PALETTE)] = shown.palette.name
     this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] = shown.minimalColors
@@ -78,13 +86,17 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     income = this[doublePreferencesKey(PrefsKey.INCOME)] ?: 0.00,
     expense = this[doublePreferencesKey(PrefsKey.EXPENSE)] ?: 0.00,
     period = this[stringPreferencesKey(PrefsKey.PERIOD)].orEmpty(),
-    hideBalance = this[booleanPreferencesKey(PrefsKey.HIDE_BALANCE)] ?: false,
-    hideIncome = this[booleanPreferencesKey(PrefsKey.HIDE_INCOME)] ?: false,
+    hideAmounts = hidesAmounts(),
     theme = Theme.stored(this[stringPreferencesKey(PrefsKey.THEME)]) ?: Theme.AUTO,
     palette = ColorPalette.entries.find { it.name == this[stringPreferencesKey(PrefsKey.PALETTE)] }
         ?: ColorPalette.NIVY,
     minimalColors = this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] ?: false,
 )
+
+// A widget is drawn from what it kept before the worker reads the settings again. Kept before the
+// app was updated, that's Hide balance and Hide income: either one hides every amount, as in the app.
+private fun Preferences.hidesAmounts(): Boolean = this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)]
+    ?: listOf(PrefsKey.HIDE_BALANCE, PrefsKey.HIDE_INCOME).any { this[booleanPreferencesKey(it)] == true }
 
 class WalletBalanceWidget(
     private val getAppStarter: () -> AppStarter,
@@ -93,36 +105,40 @@ class WalletBalanceWidget(
     override val sizeMode = SizeMode.Responsive(WidgetFit.sizes)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            val prefs = currentState<Preferences>()
-            val shown = prefs.shown()
-            // The app's corner radius, from Android 12; until the worker has read it, its default.
-            val cornerRadius = prefs[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] ?: DefaultCornerRadiusDp
+        provideContent { Kept(context) }
+    }
 
-            WalletBalanceWidgetContent(
-                appLocked = shown.appLocked,
-                balance = widgetBalance(shown.balance, shown.currency, hidden = shown.hideBalance),
-                currency = shown.currency,
-                period = shown.period,
-                income = widgetFigure(shown.income, shown.currency, hidden = shown.hideIncome),
-                expense = widgetFigure(shown.expense, shown.currency),
-                colors = widgetColors(shown.theme, shown.palette.colorsFor(context), shown.minimalColors),
-                cornerRadius = cornerRadius.dp,
-                // Activity actions, so a tap opens the app directly instead of going through a
-                // broadcast receiver.
-                actions = WidgetActions(
-                    onIncomeClick = actionStartActivity(
-                        getAppStarter().addTransactionIntent(TransactionType.INCOME)
-                    ),
-                    onExpenseClick = actionStartActivity(
-                        getAppStarter().addTransactionIntent(TransactionType.EXPENSE)
-                    ),
-                    onTransferClick = actionStartActivity(
-                        getAppStarter().addTransactionIntent(TransactionType.TRANSFER)
-                    ),
-                    onWidgetClick = actionStartActivity(getAppStarter().homeIntent()),
+    /** The widget as the worker last kept it. */
+    @Composable
+    internal fun Kept(context: Context) {
+        val prefs = currentState<Preferences>()
+        val shown = prefs.shown()
+        // The app's corner radius, from Android 12; until the worker has read it, its default.
+        val cornerRadius = prefs[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] ?: DefaultCornerRadiusDp
+
+        WalletBalanceWidgetContent(
+            appLocked = shown.appLocked,
+            balance = widgetAmount(shown.balance, shown.currency, hidden = shown.hideAmounts),
+            currency = shown.currency,
+            period = shown.period,
+            income = widgetFigure(shown.income, shown.currency, hidden = shown.hideAmounts),
+            expense = widgetFigure(shown.expense, shown.currency, hidden = shown.hideAmounts),
+            colors = widgetColors(shown.theme, shown.palette.colorsFor(context), shown.minimalColors),
+            cornerRadius = cornerRadius.dp,
+            // Activity actions, so a tap opens the app directly instead of going through a
+            // broadcast receiver.
+            actions = WidgetActions(
+                onIncomeClick = actionStartActivity(
+                    getAppStarter().addTransactionIntent(TransactionType.INCOME)
                 ),
-            )
-        }
+                onExpenseClick = actionStartActivity(
+                    getAppStarter().addTransactionIntent(TransactionType.EXPENSE)
+                ),
+                onTransferClick = actionStartActivity(
+                    getAppStarter().addTransactionIntent(TransactionType.TRANSFER)
+                ),
+                onWidgetClick = actionStartActivity(getAppStarter().homeIntent()),
+            ),
+        )
     }
 }

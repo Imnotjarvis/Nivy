@@ -51,8 +51,7 @@ class WalletBalanceWidgetNumbersTest {
                 income = 2_500.0,
                 expense = 80.5,
                 period = "Nov 15 - Dec 14",
-                hideBalance = false,
-                hideIncome = false,
+                hideAmounts = false,
                 theme = Theme.AUTO,
                 palette = ColorPalette.NIVY,
                 minimalColors = false,
@@ -102,7 +101,7 @@ class WalletBalanceWidgetNumbersTest {
     }
 
     @Test
-    fun `the widget takes its theme, its colors and what it hides from the settings`() = runTest {
+    fun `the widget takes its theme, its colors and whether its amounts are hidden from the settings`() = runTest {
         // given
         val numbers = numbers(
             today = November20,
@@ -110,8 +109,7 @@ class WalletBalanceWidgetNumbersTest {
             theme = Theme.DARK,
             palette = ColorPalette.SUNSET,
             minimal = true,
-            balanceHidden = true,
-            incomeHidden = true,
+            hidden = true,
             locked = true,
         )
 
@@ -120,8 +118,7 @@ class WalletBalanceWidgetNumbersTest {
 
         // then
         shown.appLocked shouldBe true
-        shown.hideBalance shouldBe true
-        shown.hideIncome shouldBe true
+        shown.hideAmounts shouldBe true
         shown.theme shouldBe Theme.DARK
         shown.palette shouldBe ColorPalette.SUNSET
         shown.minimalColors shouldBe true
@@ -168,20 +165,18 @@ class WalletBalanceWidgetNumbersTest {
         theme: Theme? = Theme.AUTO,
         palette: ColorPalette = ColorPalette.NIVY,
         minimal: Boolean = false,
-        balanceHidden: Boolean = false,
-        incomeHidden: Boolean = false,
+        hidden: Boolean = false,
         locked: Boolean = false,
     ) = WalletBalanceWidgetNumbers(
         appPreferences = mockk<AppPreferences> {
             coEvery { startDayOfMonth() } returns startDay
             coEvery { isAppLockEnabled() } returns locked
-            coEvery { hideCurrentBalance() } returns balanceHidden
-            coEvery { hideIncome() } returns incomeHidden
             coEvery { settings() } returns theme?.let {
                 AppSettings(theme = it, baseCurrency = "EUR", bufferAmount = 0.0)
             }
             every { colorPalette } returns flowOf(palette)
             every { minimalColors } returns flowOf(minimal)
+            every { hideAmounts } returns flowOf(hidden)
             every { dateFormat } returns flowOf(format)
         },
         currencyRepository = mockk<CurrencyRepository> {
