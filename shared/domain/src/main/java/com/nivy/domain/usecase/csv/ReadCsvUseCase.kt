@@ -39,17 +39,17 @@ class ReadCsvUseCase @Inject constructor() {
         while (i < text.length) {
             val char = text[i]
             when {
-                // Two quotes inside quotes are one of the text.
-                quoted && char == QUOTE && text.getOrNull(i + 1) == QUOTE -> {
+                char == QUOTE && !quoted && value.isEmpty() -> quoted = true
+                // Two quotes are one of the text, also where the quotes around the value are missing.
+                char == QUOTE && text.getOrNull(i + 1) == QUOTE -> {
                     value.append(QUOTE)
                     i++
                 }
-                quoted && char == QUOTE -> quoted = false
+                char == QUOTE && quoted -> quoted = false
                 quoted -> value.append(char)
-                // Further on, a quote is part of the value, like the inches of a 27" screen.
-                char == QUOTE && value.isEmpty() -> quoted = true
                 char == separator -> endValue()
                 char == '\n' -> endRow()
+                // A quote after the value's start too, like the inches of a 27" screen.
                 else -> value.append(char)
             }
             i++

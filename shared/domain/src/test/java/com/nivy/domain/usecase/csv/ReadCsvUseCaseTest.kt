@@ -70,6 +70,15 @@ class ReadCsvUseCaseTest {
     }
 
     @Test
+    fun `two quotes are one of the text, also where the quotes around the value are missing`() {
+        // when
+        val rows = readCsv.readCsv("12,The \"\"Blue\"\" bar\n300,\"Screen, 27\"\"\"\n")
+
+        // then
+        rows shouldBe listOf(listOf("12", "The \"Blue\" bar"), listOf("300", "Screen, 27\""))
+    }
+
+    @Test
     fun `a quote that never closes fails, as the rest of the file would be one value`() {
         shouldThrow<IOException> {
             readCsv.readCsv("Title,Amount\n\"Coffee,2\nBus,3\n")
