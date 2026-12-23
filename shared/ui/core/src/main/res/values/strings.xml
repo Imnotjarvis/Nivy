@@ -111,8 +111,8 @@
     <string name="home_left_a_day_nothing">Left a day: nothing</string>
     <string name="home_left_today">Left today: %1$s</string>
     <string name="home_left_today_nothing">Left today: nothing</string>
-    <string name="search_transactions">Search transactions…</string>
-    <string name="search_titles_and_notes">Search titles and notes</string>
+    <string name="search">Search</string>
+    <string name="search_transactions">Search transactions</string>
     <!-- The Budget tab's buckets: how each month's salary splits, bills first, the rest to spend -->
     <string name="buckets_spending_money_left">Spending money left</string>
     <plurals name="buckets_days_left">
@@ -693,7 +693,7 @@
         <item quantity="one">without %1$d tag</item>
         <item quantity="other">without any of %1$d tags</item>
     </plurals>
-    <string name="no_transactions_for_query">No title or note contains \"%1$s\"</string>
+    <string name="no_transactions_for_query">No transaction has \"%1$s\" in its title, note, category, account, tags or amount</string>
     <string name="no_matches">No matches</string>
     <string name="money_and_dates">Money and dates</string>
     <string name="appearance">Appearance</string>
