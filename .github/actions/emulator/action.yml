@@ -72,7 +72,8 @@ runs:
         IMAGE: system-images;android-${{ inputs.api }};${{ steps.image.outputs.tag }};x86_64
       run: |
         sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-        yes | "$sdkmanager" --licenses > /dev/null
+        # yes ends in an error once nothing reads it any more, which mustn't fail the step.
+        { yes 2>/dev/null || true; } | "$sdkmanager" --licenses > /dev/null
         for attempt in 1 2 3; do
           "$sdkmanager" --install "$IMAGE" > /dev/null && exit 0
           echo "Download failed (attempt $attempt of 3)."

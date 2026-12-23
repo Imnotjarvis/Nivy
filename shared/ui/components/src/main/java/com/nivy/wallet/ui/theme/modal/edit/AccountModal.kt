@@ -263,9 +263,10 @@ fun BoxWithConstraintsScope.AccountModal(
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
+        title = stringResource(R.string.enter_account_balance),
         currency = currencyCode,
         initialAmount = amount,
-        showPlusMinus = true,
+        canBeBelowZero = true,
         dismiss = { amountModalVisible = false }
     ) { newAmount ->
         amount = newAmount

@@ -40,7 +40,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
-// The net worth screen's panels in an answer: its own charts, labels and notes over what the answer
+// The Balance page's panels in an answer: its own charts, labels and notes over what the answer
 // kept, standing still, under titles that say what they're of without the screen around them.
 
 /**

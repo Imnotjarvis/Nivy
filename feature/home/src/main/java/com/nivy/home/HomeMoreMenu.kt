@@ -2,10 +2,8 @@ package com.nivy.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,8 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -34,8 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.utils.PageDim
 import com.nivy.design.utils.colorLerp
 import com.nivy.design.utils.thenIf
 import com.nivy.navigation.CategoriesScreen
@@ -83,17 +79,9 @@ fun BoxWithConstraintsScope.MoreMenu(
     if (shown) {
         BackHandler(enabled = expanded) { setExpanded(false) }
 
-        // The dim and the panel read the animated value while drawing, not in composition.
-        Spacer(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind { drawRect(Color.Black, alpha = CoveredDimAlpha * progress.value) }
-                // No ripple: on the dim it would wash over the whole screen as the menu closes.
-                .clickable(interactionSource = null, indication = null, enabled = expanded) {
-                    setExpanded(false)
-                }
-                .zIndex(DimZIndex)
-        )
+        PageDim(shown = { progress.value }, open = expanded, modifier = Modifier.zIndex(DimZIndex)) {
+            setExpanded(false)
+        }
 
         QuickAccess(shown = { progress.value }, open = expanded, insights = insights, modifier = modifier)
     }

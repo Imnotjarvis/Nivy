@@ -253,14 +253,14 @@ class MonthStatsTest {
     }
 
     @Test
-    fun `the money lasts the net worth over the months that had spending`() {
-        val runway = runway(netWorth = 12_000.0, monthlySpending = listOf(1_000.0, 0.0, 1_400.0))!!
+    fun `the money lasts the balance over the months that had spending`() {
+        val runway = runway(balance = 12_000.0, monthlySpending = listOf(1_000.0, 0.0, 1_400.0))!!
 
         runway.monthly shouldBe 1_200.0
         runway.months shouldBe 10.0
         runway.over shouldBe 2
-        runway(netWorth = -5.0, monthlySpending = listOf(1_000.0)).shouldBeNull()
-        runway(netWorth = 500.0, monthlySpending = listOf(0.0)).shouldBeNull()
+        runway(balance = -5.0, monthlySpending = listOf(1_000.0)).shouldBeNull()
+        runway(balance = 500.0, monthlySpending = listOf(0.0)).shouldBeNull()
     }
 
     private fun november(): Habits? = habits(Purchases)

@@ -326,41 +326,27 @@ private fun BoxWithConstraintsScope.DraftPad(
     AmountModal(
         id = id,
         visible = field != null,
+        title = when (shown) {
+            PadField.Salary -> stringResource(R.string.buckets_salary)
+            PadField.SetAside -> bucketName(Bucket.SetAside)
+            null -> ""
+        },
         currency = if (asShare) "" else currency,
         initialAmount = if (shown == PadField.SetAside) draft.padValue else draft.salary,
         dismiss = dismiss,
         decimalCountMax = if (asShare) 0 else 2,
         header = {
-            PadHeader(shown, currency, asShare) { percent -> if (percent != asShare) onSwitch() }
+            if (shown == PadField.SetAside) {
+                Spacer(Modifier.height(16.dp))
+                SegmentedTrack(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    labels = listOf(currency, Percent),
+                    selected = if (asShare) 1 else 0,
+                ) { side -> if ((side == 1) != asShare) onSwitch() }
+            }
         },
     ) { value ->
         onDraft(if (shown == PadField.SetAside) draft.withPadValue(value) else draft.copy(salary = value))
-    }
-}
-
-// The pad's title, and for what's set aside the form it's set in: the currency, or a share in percent.
-@Composable
-private fun PadHeader(field: PadField?, currency: String, asShare: Boolean, onShare: (Boolean) -> Unit) {
-    Spacer(Modifier.height(24.dp))
-    Text(
-        modifier = Modifier.padding(start = 32.dp),
-        text = when (field) {
-            PadField.Salary -> stringResource(R.string.buckets_salary)
-            PadField.SetAside -> bucketName(Bucket.SetAside)
-            null -> ""
-        },
-        style = MaterialTheme.typography.titleLarge.copy(
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.ExtraBold,
-        ),
-    )
-    if (field == PadField.SetAside) {
-        Spacer(Modifier.height(16.dp))
-        SegmentedTrack(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            labels = listOf(currency, Percent),
-            selected = if (asShare) 1 else 0,
-        ) { onShare(it == 1) }
     }
 }
 

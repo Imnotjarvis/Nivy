@@ -316,6 +316,7 @@ fun BoxWithConstraintsScope.LoanRecordModal(
     AmountModal(
         id = amountModalId,
         visible = amountModalVisible,
+        title = stringResource(R.string.loan_amount),
         currency = currencyCode,
         initialAmount = amount,
         dismiss = { amountModalVisible = false }

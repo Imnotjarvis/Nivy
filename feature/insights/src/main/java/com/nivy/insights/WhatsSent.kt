@@ -475,7 +475,7 @@ private fun loansGroup(loans: OpenLoans, currency: String): SentGroup = SentGrou
     ),
 )
 
-// The balance of the accounts in it, then, where the net worth screen works it out, the spending a
+// The balance of the accounts in it, then, where the Balance page works it out, the spending a
 // month it's set against and how long it lasts at that.
 @Composable
 @ReadOnlyComposable
@@ -483,7 +483,7 @@ private fun balanceGroup(balance: Balance, currency: String): SentGroup = SentGr
     title = stringResource(R.string.month_balance),
     lines = emptyList(),
     rows = listOfNotNull(
-        SentRow(stringResource(R.string.insights_accounts_in_balance), shownAmount(balance.now, currency)),
+        SentRow(stringResource(R.string.active_balance), shownAmount(balance.now, currency)),
         balance.runway?.let {
             SentRow(
                 title = stringResource(R.string.insights_spending_a_month),

@@ -21,7 +21,6 @@ import com.nivy.exchangerates.data.SavedRate
 import com.nivy.exchangerates.rateText
 import com.nivy.ui.R
 import com.nivy.wallet.ui.edit.core.EditorChip
-import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.dialogData
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.utils.amountToDoubleOrNull
@@ -58,14 +57,14 @@ internal fun BoxWithConstraintsScope.RateSheet(
     AmountModal(
         id = remember(shown) { shown?.id ?: UUID.randomUUID() },
         visible = sheet != null,
+        title = shown?.let { it.name ?: it.currency }.orEmpty(),
         currency = "",
         unit = shown?.currency.orEmpty(),
         initialAmount = saved?.rate?.rate,
         decimalCountMax = MaxRateDecimals,
-        // A downloaded rate as its row has it; what the calculator gives is set by hand.
+        // A downloaded rate as its row has it; what a sum comes to is set by hand.
         asText = { rateText(it, byHand = byHand || it != saved?.rate?.rate) },
         dismiss = dismiss,
-        amountSpacerTop = if (byHand) 24.dp else 48.dp,
         header = {
             if (shown != null) {
                 Header(
@@ -85,10 +84,6 @@ internal fun BoxWithConstraintsScope.RateSheet(
 
 @Composable
 private fun Header(sheet: RateSheetData, onReset: () -> Unit) {
-    Spacer(Modifier.height(32.dp))
-
-    ModalTitle(text = sheet.name ?: sheet.currency)
-
     Spacer(Modifier.height(4.dp))
 
     SheetLine(stringResource(R.string.rates_what_one_buys, sheet.baseCurrency))

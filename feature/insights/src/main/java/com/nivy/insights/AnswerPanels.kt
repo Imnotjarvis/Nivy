@@ -282,7 +282,7 @@ internal fun SplitRows(shown: SavedSplitParts, now: SavedSplitParts?) {
     )
 }
 
-// How far earlier months went over, which what's left counts, in the net worth screen's words:
+// How far earlier months went over, which what's left counts, in the Balance page's words:
 // "Counting 100.00 EUR over in Oct".
 @Composable
 @ReadOnlyComposable
