@@ -80,6 +80,19 @@ class InfoRowLayoutTest {
     }
 
     @Test
+    fun `in larger text the share keeps 8 dp from the amount, beside the name and under it`() {
+        listOf("Gas", "Entertainment").forEach { name ->
+            // when
+            draw(textSize = 1.5f) { Category(name, "30.30 EUR") }
+
+            // then
+            text("25.4%").left - text("30.30 EUR").right shouldBe (8f plusOrMinus Pixel)
+            text("25.4%").top shouldBe (text("30.30 EUR").top plusOrMinus Pixel)
+            nothingIsCut()
+        }
+    }
+
+    @Test
     fun `in the largest text the share goes under the amount`() {
         // when
         draw(textSize = 2f) { Category("Entertainment", "1,250.00 EUR") }

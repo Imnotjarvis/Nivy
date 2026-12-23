@@ -158,7 +158,10 @@ fun InfoRow(
             trailing = {
                 if (trailing != null) {
                     Text(
-                        modifier = Modifier.widthIn(min = 60.dp),
+                        // Short ones line the amounts up; a longer one keeps off the amount before it.
+                        modifier = Modifier
+                            .widthIn(min = 60.dp)
+                            .padding(start = 8.dp),
                         text = trailing,
                         maxLines = 1,
                         textAlign = TextAlign.End,
