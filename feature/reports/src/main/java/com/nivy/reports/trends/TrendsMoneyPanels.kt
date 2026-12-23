@@ -22,7 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
+import com.nivy.wallet.domain.pure.spending.FigureKind
+import com.nivy.wallet.ui.component.AmountLink
 import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
@@ -260,6 +263,7 @@ internal fun sidesText(sides: AccountSides, index: Int, currency: String): Strin
 
 // ---- Money in and out
 
+/** Money in and out month by month, and the [selected] month's under them, each opening its transactions. */
 @Composable
 internal fun IncomeExpensesPanel(
     months: List<MonthTrend>,
@@ -267,6 +271,7 @@ internal fun IncomeExpensesPanel(
     selected: Int,
     currency: String,
     onSelect: (Int) -> Unit,
+    onOpen: (FigureScreen) -> Unit,
 ) {
     val panel = MaterialTheme.colorScheme.surfaceVariant
     ChartPanel(
@@ -282,34 +287,29 @@ internal fun IncomeExpensesPanel(
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
         PanelNote(
-            text = stringResource(R.string.trends_in_the_month, monthName(chosen.period)),
+            text = stringResource(R.string.trends_in_the_month, monthInYear(chosen.period)),
             fontWeight = FontWeight.Normal,
         )
         Spacer(Modifier.height(4.dp))
-        InAndOut(
-            moneyIn = stringResource(R.string.trends_amount_in, chosen.income.format(currency), currency),
-            moneyOut = stringResource(R.string.trends_amount_out, chosen.expense.format(currency), currency),
-            inColor = incomeGreen(panel),
+        val income = monthFigure(FigureKind.Income, chosen.period, stringResource(R.string.income))
+        val expenses = monthFigure(FigureKind.Expenses, chosen.period, stringResource(R.string.expenses))
+        // Side by side, or under each other where the two don't fit a row: far enough apart then for
+        // each to answer across 48 dp.
+        FlowRow(
+            // With the links' own 4 dp, on the notes' edge and 16 dp apart.
+            modifier = Modifier.padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(32.dp),
+        ) {
+            AmountLink(
+                text = stringResource(R.string.trends_amount_in, chosen.income.format(currency), currency),
+                onOpen = { onOpen(income) }.takeIf { chosen.income > 0 },
+                color = incomeGreen(panel),
+            )
             // Money out in the text's color, as amounts are.
-            outColor = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-// A month's money in and out side by side, in green and in the text's color; under each other
-// where the two don't fit a row.
-@Composable
-private fun InAndOut(moneyIn: String, moneyOut: String, inColor: Color, outColor: Color) {
-    FlowRow(
-        modifier = Modifier.padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(moneyIn to inColor, moneyOut to outColor).forEach { (text, color) ->
-            Text(
-                text = text,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = FontWeight.Bold),
+            AmountLink(
+                text = stringResource(R.string.trends_amount_out, chosen.expense.format(currency), currency),
+                onOpen = { onOpen(expenses) }.takeIf { chosen.expense > 0 },
             )
         }
     }
