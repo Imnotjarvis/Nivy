@@ -578,10 +578,11 @@ One that looks smaller than those around it gives way to another drawing, as
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
   one for a likely course or a pace, a light fill inside a full-strength edge (`lightFilled`) for an
   amount that can still change (a month not finished yet, a planned split, the usual pace), and an
-  outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick; a
-  bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
-  (`LegendMark`), and a legend lists only what its chart draws. In minimal colors, category and
-  account greys keep 3:1 against the panel (`asMark`).
+  outline (`outlined`) for a month or year a range only partly covers. Nothing is filled under a
+  line, as its chart doesn't start at zero: the one fill by it is the band its likely course stays
+  within. A limit is a grey tick; a bar gone past its limit is red, with a gap where the limit
+  falls. A key is drawn like its mark (`LegendMark`), and a legend lists only what its chart draws.
+  In minimal colors, category and account greys keep 3:1 against the panel (`asMark`).
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and

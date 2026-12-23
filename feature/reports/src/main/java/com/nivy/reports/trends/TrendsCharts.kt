@@ -36,7 +36,6 @@ import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
 import com.nivy.wallet.ui.component.chartLine
 import com.nivy.wallet.ui.component.likelyLine
-import com.nivy.wallet.ui.component.lineOverArea
 import com.nivy.wallet.ui.component.pickedSlot
 import com.nivy.wallet.ui.component.pointInRing
 import com.nivy.wallet.ui.component.selects
@@ -106,7 +105,7 @@ internal fun NetWorthChart(
             chartLine(adjusted.indices.map { Offset(x(it), y(adjusted[it])) }, adjustedLine, AdjustedWidth)
         }
         if (values.size > 1) {
-            lineOverArea(values.indices.map { Offset(x(it), y(values[it])) }, line, top, bottom)
+            chartLine(values.indices.map { Offset(x(it), y(values[it])) }, line)
         }
         if (outlook != null && outlook.isNotEmpty()) {
             val last = values.lastIndex
