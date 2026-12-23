@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.ui.R
+import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.wallet.ui.theme.components.NivyButton
@@ -167,5 +168,18 @@ fun ModalTitle(
             color = color,
             fontWeight = FontWeight.ExtraBold
         )
+    )
+}
+
+/** The grey line under a sheet's title. */
+@Composable
+fun SheetLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        modifier = modifier.padding(horizontal = 24.dp),
+        text = text,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            color = Gray,
+            fontWeight = FontWeight.Normal,
+        ),
     )
 }

@@ -47,7 +47,6 @@ import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.design.system.colors.readableOn
 import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
-import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.system.typography.numberHeadlineLarge
 import com.nivy.design.system.colors.accountColor
 
@@ -277,7 +276,6 @@ internal fun Amount(
     label: String,
     account: Account?,
     onShowAmountModal: () -> Unit,
-    showConvertedAmountText: String? = null,
     // Shown instead of an amount of nothing, as a quick add's that's entered each time.
     emptyAmount: String? = null,
     onAccountMiniClick: () -> Unit
@@ -300,41 +298,30 @@ internal fun Amount(
             )
         }
 
-        Column {
-            // The amount, or what stands in for it, opens the amount panel, its ripple kept to the
-            // figure. No line under it: it's the editor's one figure.
-            val amountModifier = Modifier
-                .clip(MaterialTheme.shapes.small)
-                .clickable(role = Role.Button) { onShowAmountModal() }
-                .testTag("edit_amount_balance_row")
-            if (emptyAmount != null && amount == 0.0) {
-                Text(
-                    modifier = amountModifier,
-                    text = emptyAmount,
-                    style = MaterialTheme.typography.numberHeadlineLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = balanceFontSize.sp,
-                    ),
-                )
-            } else {
-                BalanceRow(
-                    modifier = amountModifier,
-                    currency = currency,
-                    balance = amount,
+        // The amount, or what stands in for it, opens the amount panel, its ripple kept to the figure.
+        // No line under it: it's the editor's one figure.
+        val amountModifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button) { onShowAmountModal() }
+            .testTag("edit_amount_balance_row")
+        if (emptyAmount != null && amount == 0.0) {
+            Text(
+                modifier = amountModifier,
+                text = emptyAmount,
+                style = MaterialTheme.typography.numberHeadlineLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = balanceFontSize.sp,
+                ),
+            )
+        } else {
+            BalanceRow(
+                modifier = amountModifier,
+                currency = currency,
+                balance = amount,
 
-                    balanceFontSize = balanceFontSize.sp,
-                )
-            }
-            if (showConvertedAmountText != null) {
-                Text(
-                    text = showConvertedAmountText,
-                    style = MaterialTheme.typography.numberBodyLarge.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-            }
+                balanceFontSize = balanceFontSize.sp,
+            )
         }
 
         Spacer(Modifier.weight(1f))

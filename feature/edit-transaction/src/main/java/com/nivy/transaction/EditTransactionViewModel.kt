@@ -15,7 +15,6 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeConverter
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Account
-import com.nivy.data.model.AccountId
 import com.nivy.data.model.Category
 import com.nivy.data.model.CategoryId
 import com.nivy.data.model.CreditCard
@@ -28,10 +27,8 @@ import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
-import com.nivy.domain.usecase.creditcard.accountCreditCards
-import com.nivy.domain.usecase.creditcard.defaultCreditCard
-import com.nivy.domain.usecase.creditcard.minChargeShift
 import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
@@ -80,7 +77,8 @@ class EditTransactionViewModel @Inject constructor(
     private val timeConverter: TimeConverter,
     private val timeProvider: TimeProvider,
     private val transactionDateTimePicker: TransactionDateTimePicker,
-    private val creditCardRepository: CreditCardRepository,
+    creditCardRepository: CreditCardRepository,
+    shownBalancesUseCase: ShownBalancesUseCase,
     private val userWrites: UserWrites,
     private val saveHaptics: SaveHaptics,
     private val dispatchers: DispatchersProvider,
@@ -92,14 +90,8 @@ class EditTransactionViewModel @Inject constructor(
     private var description by mutableStateOf<String?>(null)
     private var dateTime by mutableStateOf<Instant?>(null)
     private var dueDate by mutableStateOf<Instant?>(null)
-    private var chargeShift by mutableIntStateOf(0)
-    private var allCreditCards by mutableStateOf<List<CreditCard>>(emptyList())
-    private var creditCard by mutableStateOf<CreditCard?>(null)
-    private var accounts by mutableStateOf<ImmutableList<Account>>(persistentListOf())
     private var categories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
     private var mostUsedCategories by mutableStateOf<ImmutableList<Category>>(persistentListOf())
-    private var account by mutableStateOf<Account?>(null)
-    private var toAccount by mutableStateOf<Account?>(null)
     private var category by mutableStateOf<Category?>(null)
     private var amount by mutableDoubleStateOf(0.0)
     private var hasChanges by mutableStateOf(false)
@@ -122,6 +114,15 @@ class EditTransactionViewModel @Inject constructor(
 
     private var title: String? = null
 
+    // The page is there to tap from its first frame: what's done on it waits for its transaction.
+    private var reading: Job? = null
+
+    private val accounts = EditorAccounts(
+        accountRepository = accountRepository,
+        creditCardRepository = creditCardRepository,
+        shownBalances = shownBalancesUseCase,
+        scope = viewModelScope,
+    )
     private val tags = EditorTags(
         transactionTags = transactionTags,
         userWrites = userWrites,
@@ -135,7 +136,7 @@ class EditTransactionViewModel @Inject constructor(
     private val rateCard = RateCard(transferExchangeRate)
 
     fun start(screen: EditTransactionScreen) {
-        viewModelScope.launch {
+        reading = viewModelScope.launch {
             editMode = screen.initialTransactionId != null
 
             val tagList = async { transactionTags.getAllTags() }
@@ -147,24 +148,20 @@ class EditTransactionViewModel @Inject constructor(
             }
 
             categories = categoryRepository.findAll().toImmutableList()
-            allCreditCards = creditCardRepository.findAll()
+            val creditCards = accounts.readCreditCards()
 
             reset()
 
-            loadedTransaction = screen.initialTransactionId?.let {
+            val transaction = screen.initialTransactionId?.let {
                 transactionRepo.findById(TransactionId(it))?.toDraft()
-            } ?: newDraft(screen, getAccounts.pickable().ifEmpty { getAccounts }, allCreditCards, appPreferences)
+            } ?: newDraft(screen, getAccounts.pickable().ifEmpty { getAccounts }, creditCards, appPreferences)
+            loadedTransaction = transaction
 
-            accounts = getAccounts.pickable(
-                listOf(
-                    AccountId(loadedTransaction().accountId),
-                    loadedTransaction().toAccountId?.let(::AccountId),
-                )
-            ).toImmutableList()
-
-            tags.show(all = tagList.await(), transaction = loadedTransaction().id)
-            display(loadedTransaction!!)
+            accounts.show(transaction, all = getAccounts)
+            tags.show(all = tagList.await(), transaction = transaction.id)
+            display(transaction)
             shown++
+            accounts.readBalances(transaction)
         }
     }
 
@@ -181,15 +178,13 @@ class EditTransactionViewModel @Inject constructor(
             description = description,
             dateTime = dateTime,
             dueDate = dueDate,
-            creditCards = accountCreditCards(transactionType, allCreditCards, account),
-            creditCard = creditCard,
-            chargeDate = chargeDate(transactionType, dueDate, creditCard, chargeShift, ::purchase),
-            canMoveChargeEarlier = canMoveChargeEarlier(creditCard, chargeShift, ::purchase),
-            accounts = accounts,
+            accountChoices = accounts.choices(transactionType),
+            account = accounts.account,
+            toAccount = accounts.toAccount,
+            creditCard = accounts.creditCard,
+            charge = cardCharge(transactionType, dueDate, accounts.creditCard, accounts.chargeShift, ::purchase),
             categories = categories,
             mostUsedCategories = mostUsedCategories,
-            account = account,
-            toAccount = toAccount,
             category = category,
             amount = amount,
             canSave = amount > 0.0,
@@ -200,6 +195,7 @@ class EditTransactionViewModel @Inject constructor(
             customExchangeRateState = rateCard.state,
             tags = tags.all,
             transactionAssociatedTags = tags.associated,
+            tagNames = tags.names,
             leftOut = leftOut,
             loaded = shown != shownBefore,
         )
@@ -210,13 +206,26 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     override fun onEvent(event: EditTransactionViewEvent) {
+        val reading = reading
+        if (reading?.isActive == true) {
+            viewModelScope.launch {
+                reading.join()
+                // None is read when there's no account to make one on: the editor closes.
+                if (loadedTransaction != null) handle(event)
+            }
+        } else {
+            handle(event)
+        }
+    }
+
+    private fun handle(event: EditTransactionViewEvent) {
         when (event) {
             is EditTransactionViewEvent.CreateAccount -> createAccount(event.data)
             is EditTransactionViewEvent.CreateCategory -> createCategory(event.data)
             EditTransactionViewEvent.Delete -> delete()
             EditTransactionViewEvent.Duplicate -> duplicate()
             is EditTransactionViewEvent.EditCategory -> editCategory(event.updatedCategory)
-            is EditTransactionViewEvent.OnAccountChanged -> onAccountChanged(event.newAccount)
+            is EditTransactionViewEvent.OnPayWithChanged -> onPayWithChanged(event.account, event.creditCard)
             is EditTransactionViewEvent.OnAmountChanged -> onAmountChanged(event.newAmount)
             is EditTransactionViewEvent.OnCategoryChanged -> onCategoryChanged(event.newCategory)
             is EditTransactionViewEvent.OnDescriptionChanged ->
@@ -227,7 +236,6 @@ class EditTransactionViewModel @Inject constructor(
             is EditTransactionViewEvent.OnChangeDate -> handleChangeDate()
             is EditTransactionViewEvent.OnChangeTime -> handleChangeTime()
             is EditTransactionViewEvent.OnMoveCharge -> onMoveCharge(event.months)
-            is EditTransactionViewEvent.OnCreditCardChanged -> onCreditCardChanged(event.creditCard)
             is EditTransactionViewEvent.OnSetTransactionType ->
                 onSetTransactionType(event.newTransactionType)
 
@@ -249,23 +257,16 @@ class EditTransactionViewModel @Inject constructor(
         dateTime = transaction.dateTime
         description = transaction.description
         dueDate = transaction.dueDate
-        chargeShift = transaction.chargeShift
-        creditCard = allCreditCards.find { it.id.value == transaction.creditCardId }
         paidHistory = transaction.paidFor
-        val selectedAccount = accountRepository.findById(AccountId(transaction.accountId))!!
-        account = selectedAccount
-        toAccount = transaction.toAccountId?.let {
-            accountRepository.findById(AccountId(it))
-        }
         category = transaction.categoryId?.let {
             categoryRepository.findById(CategoryId(it))
         }
         amount = transaction.amount
         leftOut = transaction.leftOut
 
-        updateCurrency(account = selectedAccount)
+        updateCurrency()
 
-        rateCard.show(transaction, account = account, toAccount = toAccount, currency = currency)
+        rateCard.show(transaction, accounts.account, accounts.toAccount, currency)
 
         displayLoanHelper = transactionLoanDisplay.getDisplayLoanHelper(trans = transaction)
         // Saved and paid, in no plan and no loan: a plan can repeat it, a quick add add it again.
@@ -279,7 +280,7 @@ class EditTransactionViewModel @Inject constructor(
                 amount = newAmount
             )
             amount = newAmount
-            updateCustomExchangeRateState(amt = newAmount)
+            updateCustomExchangeRateState()
 
             saveIfEditMode()
         }
@@ -312,27 +313,15 @@ class EditTransactionViewModel @Inject constructor(
         saveIfEditMode()
     }
 
-    private fun onAccountChanged(newAccount: Account) {
+    private fun onPayWithChanged(newAccount: Account, newCard: CreditCard?) {
         viewModelScope.launch {
-            // Another account's card can't pay it: the one its new expenses start on instead.
-            if (newAccount.id != account?.id) {
-                creditCard = defaultCreditCard(allCreditCards, newAccount, transactionType)
-                chargeShift = 0
-            }
-            loadedTransaction = loadedTransaction().copy(
-                accountId = newAccount.id.value,
-                creditCardId = creditCard?.id?.value,
-                chargeShift = chargeShift,
-            )
-            account = newAccount
+            accounts.payWith(newAccount, newCard)
+            loadedTransaction = accounts.payFor(loadedTransaction())
 
-            updateCustomExchangeRateState(fromAccount = newAccount)
+            updateCustomExchangeRateState()
+            updateCurrency()
 
-            viewModelScope.launch {
-                updateCurrency(account = newAccount)
-            }
-
-            // update last selected account
+            // A new transaction starts on the account used last.
             appPreferences.setLastSelectedAccountId(newAccount.id.value.toString())
 
             saveIfEditMode()
@@ -341,8 +330,8 @@ class EditTransactionViewModel @Inject constructor(
         }
     }
 
-    private fun updateCurrency(account: Account) {
-        currency = account.asset.code
+    private fun updateCurrency() {
+        currency = accounts.account?.asset?.code.orEmpty()
     }
 
     private fun onToAccountChanged(newAccount: Account) {
@@ -350,8 +339,8 @@ class EditTransactionViewModel @Inject constructor(
             loadedTransaction = loadedTransaction().copy(
                 toAccountId = newAccount.id.value
             )
-            toAccount = newAccount
-            updateCustomExchangeRateState(toAccountValue = newAccount)
+            accounts.toAccount = newAccount
+            updateCustomExchangeRateState()
 
             saveIfEditMode()
         }
@@ -393,44 +382,21 @@ class EditTransactionViewModel @Inject constructor(
         saveIfEditMode()
     }
 
-    // The move is kept when the purchase date changes; a move earlier than the purchase allows
-    // counts as the earliest one.
     private fun onMoveCharge(months: Int) {
-        val earliest = creditCard?.minChargeShift(purchase()) ?: return
-        chargeShift = (chargeShift.coerceAtLeast(earliest) + months).coerceAtLeast(earliest)
-        loadedTransaction = loadedTransaction().copy(chargeShift = chargeShift)
+        if (!accounts.moveCharge(months, purchase())) return
+        loadedTransaction = accounts.payFor(loadedTransaction())
 
         saveIfEditMode()
     }
 
     private fun onSetTransactionType(newTransactionType: TransactionType) {
-        // Another type starts with its own default card, which only an expense has.
-        if (newTransactionType != transactionType) {
-            creditCard = account?.let { defaultCreditCard(allCreditCards, it, newTransactionType) }
-            chargeShift = 0
-        }
-        loadedTransaction = loadedTransaction().copy(
-            type = newTransactionType,
-            creditCardId = creditCard?.id?.value,
-            chargeShift = chargeShift,
-        )
+        if (newTransactionType != transactionType) accounts.changeType(newTransactionType)
+        loadedTransaction = accounts.payFor(loadedTransaction()).copy(type = newTransactionType)
         transactionType = newTransactionType
         saveIfEditMode()
         viewModelScope.launch {
             mostUsedCategories = mostUsedCategoriesUseCase.mostUsed(newTransactionType).toImmutableList()
         }
-    }
-
-    // A move counts from a card's usual charge date, so another card starts without one.
-    private fun onCreditCardChanged(newCreditCard: CreditCard?) {
-        creditCard = newCreditCard
-        chargeShift = 0
-        loadedTransaction = loadedTransaction().copy(
-            creditCardId = newCreditCard?.id?.value,
-            chargeShift = 0,
-        )
-
-        saveIfEditMode()
     }
 
     private fun onPayPlannedPayment() {
@@ -504,7 +470,11 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private fun updateTitleSuggestions(title: String? = loadedTransaction().title) {
-        titleSuggestions.update(title = title, categoryId = category?.id?.value, accountId = account?.id?.value)
+        titleSuggestions.update(
+            title = title,
+            categoryId = category?.id?.value,
+            accountId = accounts.account?.id?.value,
+        )
     }
 
     private fun editCategory(updatedCategory: Category) {
@@ -517,10 +487,7 @@ class EditTransactionViewModel @Inject constructor(
 
     private fun createAccount(data: CreateAccountData) {
         viewModelScope.launch {
-            accountCreator.createAccount(data) {
-                accounts = accountRepository.findAll().pickable(listOf(account?.id, toAccount?.id)).toImmutableList()
-                allCreditCards = creditCardRepository.findAll()
-            }
+            accountCreator.createAccount(data) { accounts.onAccountCreated() }
         }
     }
 
@@ -540,8 +507,8 @@ class EditTransactionViewModel @Inject constructor(
         val valid = transactionSaving.validTransaction(
             scope = viewModelScope,
             transactionType = transactionType,
-            account = account,
-            toAccount = toAccount,
+            account = accounts.account,
+            toAccount = accounts.toAccount,
             amount = amount,
             customExchangeRateState = rateCard.state,
         )
@@ -561,12 +528,16 @@ class EditTransactionViewModel @Inject constructor(
     private var closingSave: Job? = null
     private val saveMutex = Mutex()
 
+    // Held while what a transfer receives is worked out, for a save to wait for it.
+    private val rateMutex = Mutex()
+
     private suspend fun saveInternal(closeScreen: Boolean, byButton: Boolean) {
         val saved = transactionSaving.trySaving {
+            val received = rateMutex.withLock { rateCard.state.convertedAmount }
             loadedTransaction = loadedTransaction().copy(
-                accountId = account?.id?.value ?: error("no accountId"),
-                toAccountId = toAccount?.id?.value,
-                toAmount = rateCard.state.convertedAmount ?: amount,
+                accountId = accounts.account?.id?.value ?: error("no accountId"),
+                toAccountId = accounts.toAccount?.id?.value,
+                toAmount = received ?: amount,
                 title = title?.trim(),
                 description = description?.trim(),
                 amount = amount,
@@ -589,8 +560,10 @@ class EditTransactionViewModel @Inject constructor(
         }
 
         if (byButton) saveHaptics.ended(saved)
-        if (saved && closeScreen) {
-            closeScreen()
+        when {
+            !saved -> Unit
+            closeScreen -> closeScreen()
+            else -> accounts.readBalances(loadedTransaction())
         }
     }
 
@@ -626,20 +599,19 @@ class EditTransactionViewModel @Inject constructor(
     }
 
     private suspend fun updateCustomExchangeRateState(
-        toAccountValue: Account? = null,
-        fromAccount: Account? = null,
-        amt: Double? = null,
         exchangeRate: Double? = null,
         resetRate: Boolean = false
     ) {
-        val shown = withContext(dispatchers.default) {
-            rateCard.update(
-                from = fromAccount ?: account,
-                to = toAccountValue ?: toAccount,
-                amount = { amt ?: amount },
-                exchangeRate = exchangeRate,
-                resetRate = resetRate,
-            )
+        val shown = rateMutex.withLock {
+            withContext(dispatchers.default) {
+                rateCard.update(
+                    from = accounts.account,
+                    to = accounts.toAccount,
+                    amount = { amount },
+                    exchangeRate = exchangeRate,
+                    resetRate = resetRate,
+                )
+            }
         }
         if (shown) {
             saveIfEditMode()

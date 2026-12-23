@@ -18,6 +18,7 @@ import com.nivy.navigation.EditTransactionScreen
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
+import com.nivy.wallet.ui.edit.core.CardCharge
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
@@ -29,7 +30,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.junit.Test
 import java.time.Instant
-import java.time.LocalDateTime
+import java.time.LocalDate
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -65,6 +66,29 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         transfer.fromValue shouldBe PositiveValue(PositiveDouble.unsafe(100.0), Eur)
         transfer.toAccount shouldBe dollars.id
         transfer.toValue shouldBe PositiveValue(PositiveDouble.unsafe(200.0), Usd)
+    }
+
+    @Test
+    fun `a transfer saved while its rate is still being read receives the converted amount`() {
+        // given
+        val read = CompletableDeferred<Unit>()
+        coEvery { exchangeUseCase.convert(any<PositiveValue>(), Usd) } coAnswers {
+            read.await()
+            firstArg<PositiveValue>().to(Usd, 2.0)
+        }
+        viewModel.start(newTransaction(TransactionType.TRANSFER, bank))
+        viewModel.onEvent(EditTransactionViewEvent.OnToAccountChanged(dollars))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(100.0))
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+        read.complete(Unit)
+
+        // then
+        val transfer = saved().shouldBeInstanceOf<Transfer>()
+        transfer.fromValue shouldBe PositiveValue(PositiveDouble.unsafe(100.0), Eur)
+        transfer.toValue shouldBe PositiveValue(PositiveDouble.unsafe(200.0), Usd)
+        verify(exactly = 1) { nav.back() }
     }
 
     @Test
@@ -470,7 +494,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     @Test
     fun `an expense paid with a card counts on the day the card charges it`() {
         viewModel.start(newTransaction(TransactionType.EXPENSE, bank))
-        viewModel.onEvent(EditTransactionViewEvent.OnCreditCardChanged(visa))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(bank, visa))
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(25.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
@@ -505,8 +529,8 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     @Test
     fun `another account doesn't take the card of the one it replaces`() {
         viewModel.start(newTransaction(TransactionType.EXPENSE, bank))
-        viewModel.onEvent(EditTransactionViewEvent.OnCreditCardChanged(visa))
-        viewModel.onEvent(EditTransactionViewEvent.OnAccountChanged(wallet))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(bank, visa))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(wallet, creditCard = null))
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(25.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 
@@ -517,10 +541,10 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     }
 
     @Test
-    fun `choosing the same account or type again keeps the card`() {
+    fun `choosing the same card or type again keeps the card`() {
         viewModel.start(newTransaction(TransactionType.EXPENSE, bank))
-        viewModel.onEvent(EditTransactionViewEvent.OnCreditCardChanged(visa))
-        viewModel.onEvent(EditTransactionViewEvent.OnAccountChanged(bank))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(bank, visa))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(bank, visa))
         viewModel.onEvent(EditTransactionViewEvent.OnSetTransactionType(TransactionType.EXPENSE))
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(25.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
@@ -535,11 +559,13 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         viewModel.runTest(
             events = listOf(
                 EditTransactionViewEvent.OnToAccountChanged(wallet),
-                EditTransactionViewEvent.OnCreditCardChanged(visa),
+                EditTransactionViewEvent.OnPayWithChanged(bank, visa),
             )
         ) {
-            creditCards shouldBe listOf(visa)
-            chargeDate shouldBe LocalDateTime.of(2026, 12, 15, 12, 0)
+            accountChoices.single { it.account == bank }.cards shouldBe listOf(visa)
+            creditCard shouldBe visa
+            // A month earlier it would be charged on the day it's made.
+            charge shouldBe CardCharge(LocalDate.of(2026, 12, 15), canMoveEarlier = false)
         }
     }
 
@@ -547,7 +573,7 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
     fun `a transfer paid with a card leaves its account on the day the card charges it`() {
         viewModel.start(newTransaction(TransactionType.TRANSFER, bank))
         viewModel.onEvent(EditTransactionViewEvent.OnToAccountChanged(wallet))
-        viewModel.onEvent(EditTransactionViewEvent.OnCreditCardChanged(visa))
+        viewModel.onEvent(EditTransactionViewEvent.OnPayWithChanged(bank, visa))
         viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(25.0))
         viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
 

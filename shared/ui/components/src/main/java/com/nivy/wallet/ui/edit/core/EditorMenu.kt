@@ -1,50 +1,29 @@
 package com.nivy.wallet.ui.edit.core
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.CreditCard
-import com.nivy.design.system.colors.Gray
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlinx.collections.immutable.ImmutableList
 
-/**
- * The card menu's items: "Debit" and each of the [cards], the [selected] one checked, each choosing
- * and closing; with a charge date, the charge moved a month earlier or later, the menu kept open.
- */
+/** The card menu's items: "Debit" and each of the [cards], the [selected] one checked. */
 @Composable
-fun CardMenuItems(
+internal fun CardMenuItems(
     cards: ImmutableList<CreditCard>,
     selected: CreditCard?,
     onSelect: (CreditCard?) -> Unit,
-    modifier: Modifier = Modifier,
-    hasChargeDate: Boolean = false,
-    canMoveEarlier: Boolean = false,
-    onMove: (months: Int) -> Unit = {},
 ) {
-    Column(modifier) {
-        CardItems(cards = cards, selected = selected, onSelect = onSelect)
-        if (hasChargeDate) ChargeItems(canMoveEarlier = canMoveEarlier, onMove = onMove)
-    }
-}
-
-@Composable
-private fun CardItems(cards: ImmutableList<CreditCard>, selected: CreditCard?, onSelect: (CreditCard?) -> Unit) {
     (listOf(null) + cards).forEach { card ->
         val chosen = card?.id == selected?.id
         EditorMenuItem(
@@ -60,67 +39,34 @@ private fun CardItems(cards: ImmutableList<CreditCard>, selected: CreditCard?, o
     }
 }
 
-@Composable
-private fun ChargeItems(canMoveEarlier: Boolean, onMove: (months: Int) -> Unit) {
-    HorizontalDivider(
-        modifier = Modifier.padding(vertical = 4.dp),
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-    )
-    EditorMenuItem(
-        text = stringResource(R.string.charge_earlier),
-        modifier = Modifier.testTag("transaction_charge_earlier"),
-        enabled = canMoveEarlier,
-        onClick = { onMove(-1) },
-    ) {
-        NivyIcon(
-            modifier = Modifier.rotate(HalfTurn),
-            icon = R.drawable.ic_arrow_right,
-            size = IconSize.Large,
-            tint = if (canMoveEarlier) MaterialTheme.colorScheme.onSurface else Gray,
-        )
-    }
-    EditorMenuItem(
-        text = stringResource(R.string.charge_later),
-        modifier = Modifier.testTag("transaction_charge_later"),
-        onClick = { onMove(1) },
-    ) {
-        NivyIcon(icon = R.drawable.ic_arrow_right, size = IconSize.Large)
-    }
-}
-
 /** An item of an editor's menu: its [icon], one of the app's own, large, then its text. */
 @Composable
 fun EditorMenuItem(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
     weight: FontWeight = FontWeight.SemiBold,
     icon: @Composable () -> Unit,
 ) {
     DropdownMenuItem(
-        // Measured to its items' text alone, the menu comes out a hair short of the longest and
-        // breaks it on two lines: this is room for "Charge a month earlier" on one.
+        // Measured to its items' text alone, a menu comes out a hair short of the longest and breaks
+        // it on two lines, so every editor's menu is this wide.
         modifier = modifier.widthIn(min = MenuWidth),
         text = {
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else Gray,
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = weight,
                 ),
             )
         },
         leadingIcon = icon,
-        enabled = enabled,
         onClick = onClick,
     )
 }
 
 // As much as an icon takes, so every item's text starts in line.
 private val MenuIconRoom = 32.dp
-
-private const val HalfTurn = 180f
 
 private val MenuWidth = 288.dp

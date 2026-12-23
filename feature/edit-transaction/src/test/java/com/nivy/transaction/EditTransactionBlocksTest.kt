@@ -1,54 +1,63 @@
 package com.nivy.transaction
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import com.nivy.base.model.Theme
-import com.nivy.base.time.impl.FixedTimeProvider
-import com.nivy.navigation.EditTransactionScreen
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.measuringPaparazzi
-import com.nivy.wallet.NivyPreview
-import kotlinx.collections.immutable.persistentListOf
+import com.nivy.wallet.domain.data.CustomExchangeRateState
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
-import java.time.LocalDateTime
-import java.util.UUID
 
 /**
- * The editor's chips that come and go with what the transaction is open and close in 200 ms: a chip
- * grows from nothing as it fades in, or shrinks as it fades out, what's under it following. Each
- * scene's chip has a row of its own, so the chips under it move. Measured on frames 20 ms apart, on
- * a screen tall enough to show the chips above the amount's panel, the editor changed once the
- * first frame is drawn.
+ * The editor's rows that come and go with what the transaction is open and close in 200 ms: a row grows
+ * from nothing as it fades in, or shrinks as it fades out, the rows under it following, and so does the
+ * note of the card it's paid with. Measured on the panel, on frames 20 ms apart, the editor changed once
+ * the first frame is drawn.
  */
 class EditTransactionBlocksTest {
+    private lateinit var root: RootForTest
     private val frames = mutableListOf<BufferedImage>()
 
+    // Where the category's name is on each of the frames, from the page's top, and once the editor's at rest.
+    private val categoryTops = mutableListOf<Float>()
+    private var restingTop = 0f
+
     @get:Rule
-    val paparazzi = measuringPaparazzi(screenHeight = ScreenHeight) { frames += it }
-
-    @Test
-    fun `the card chip opens on a row of its own, the left-out chip sliding down`() {
-        // given
-        val from = atRest(SampleExpense)
-        val rest = atRest(PaidByCard)
-
-        // when
-        animate(from = SampleExpense, to = PaidByCard)
-
-        // then
-        moving(from = from, rest = rest, chip = rest)
+    val paparazzi = measuringPaparazzi {
+        frames += it
+        categoryTops += topOf("Category")
     }
 
     @Test
-    fun `the due date chip closes, keeping its date while it goes`() {
+    fun `a transfer's rate opens on a row of its own, the rows under it sliding down`() {
+        // given: no rate is known between the two currencies, so what the other account receives isn't shown
+        val oneCurrency = HolidayMoney.copy(customExchangeRateState = CustomExchangeRateState())
+        val between = HolidayMoney.copy(
+            customExchangeRateState = CustomExchangeRateState(showCard = true, toCurrencyCode = "USD"),
+        )
+        val from = atRest(oneCurrency)
+        val rest = atRest(between)
+
+        // when
+        animate(from = oneCurrency, to = between)
+
+        // then
+        moving(from = from, rest = rest, with = rest)
+    }
+
+    @Test
+    fun `the due date's row closes, keeping its date while it goes`() {
         // given
         val planned = SampleExpense.copy(dueDate = SampleDue, repeatable = false)
         val plain = SampleExpense.copy(repeatable = false)
@@ -59,19 +68,38 @@ class EditTransactionBlocksTest {
         animate(from = planned, to = plain)
 
         // then
-        moving(from = from, rest = rest, chip = from)
+        moving(from = from, rest = rest, with = from)
     }
 
     @Test
-    fun `a chip there from the start is drawn at once`() {
+    fun `a card's note opens in its row, and closes, the rows under it sliding`() {
+        listOf(SampleExpense to PaidByCard, PaidByCard to SampleExpense).forEach { (from, to) ->
+            // given
+            atRest(from)
+            val old = restingTop
+            atRest(to)
+            val new = restingTop
+
+            // when
+            animate(from, to)
+
+            // then
+            assertTrue("the category is where it rests as the editor shows", categoryTops.first() == old)
+            val change = categoryTops.indexOfFirst { it != old }
+            assertTrue("the category moves", change > 0)
+            val now = categoryTops.after(change, 40)
+            assertTrue(
+                "40 ms in, the category lies between its places: $old, $now, $new",
+                now > minOf(old, new) && now < maxOf(old, new),
+            )
+            assertTrue("300 ms in, the category is at rest", categoryTops.after(change, 300) == new)
+        }
+    }
+
+    @Test
+    fun `a row there from the start is drawn at once, and so is a card's note`() {
         // given
-        val planned = SampleExpense.copy(
-            dateTime = null,
-            dueDate = SampleDue,
-            repeatable = false,
-            creditCards = persistentListOf(SampleVisa),
-            creditCard = SampleVisa,
-        )
+        val planned = PlannedRent.copy(creditCard = SampleVisa)
         val rest = atRest(planned)
 
         // when
@@ -82,46 +110,47 @@ class EditTransactionBlocksTest {
     }
 
     @Test
-    fun `as the transaction is read, a chip that comes is drawn at once`() {
-        // given
-        val rest = atRest(PaidByCard)
+    fun `as the transaction is read, a row that comes is drawn at once, and so is a card's note`() {
+        // given: over what's left of the last transaction
+        val rent = PlannedRent.copy(creditCard = SampleVisa)
+        val rest = atRest(rent)
 
         // when
-        animate(from = SampleExpense.copy(loaded = false), to = PaidByCard)
+        animate(from = SampleExpense.copy(loaded = false), to = rent)
 
         // then
         val change = frames.indexOfFirst { !it.same(frames.first()) }
         assertTrue("the editor changes", change > 0)
         assertTrue(
-            "from the frame the chip comes in, the editor is drawn as at rest",
+            "from the frame the row comes in, the editor is drawn as at rest",
             frames.drop(change).all { it.same(rest) },
         )
     }
 
-    // What a chip coming or going does, checked against [from] and [rest], the editor at rest before
-    // and after, and [chip], the one of them the chip is drawn in: the first frame is drawn as at
-    // rest; 80 ms in, what's under the chip lies between its places, and what shows of the chip above
-    // it is the chip partly faded; 300 ms in, the frame is drawn as at rest.
-    private fun moving(from: BufferedImage, rest: BufferedImage, chip: BufferedImage) {
+    // What a row coming or going does, checked against [from] and [rest], the editor at rest before and
+    // after, and [with], the one of them the row is drawn in: the first frame is drawn as at rest; 80 ms
+    // in, what's under the row lies between its places, and what shows of the row above it is the row
+    // partly faded; 300 ms in, the frame is drawn as at rest.
+    private fun moving(from: BufferedImage, rest: BufferedImage, with: BufferedImage) {
         assertTrue("the editor is drawn as at rest as it shows", frames.first().same(from))
         val change = frames.indexOfFirst { !it.same(frames.first()) }
         assertTrue("the editor changes", change > 0)
         val at = frames.after(change, 80)
         val top = (0 until from.height).first { !from.row(it).contentEquals(rest.row(it)) }
-        val page = from.getRGB(0, top)
-        // What's under the chip, drawn at rest where the chip isn't, from where the frame 80 ms in
-        // draws otherwise.
-        val without = if (chip === rest) from else rest
+        val panel = from.row(top).first()
+        // What's under the row, drawn at rest where the row isn't, from where the frame 80 ms in draws
+        // otherwise.
+        val without = if (with === rest) from else rest
         val changed = (0 until at.height).firstOrNull { !at.row(it).contentEquals(without.row(it)) } ?: top
-        val under = without.band(without.drawnFrom(changed, page))
+        val under = without.band(without.drawnFrom(changed, panel))
         val (old, new) = from.find(under, changed) to rest.find(under, changed)
         val now = at.find(under, changed)
         assertTrue(
-            "80 ms in, what's under the chip lies between its places: $old, $now, $new",
+            "80 ms in, what's under the row lies between its places: $old, $now, $new",
             now in minOf(old, new) + 1 until maxOf(old, new),
         )
-        val shown = at.faded(chip, changed until now, page)
-        assertTrue("80 ms in, the chip is drawn partly: %.2f".format(shown), shown in Partly)
+        val shown = at.faded(with, changed until now, panel)
+        assertTrue("80 ms in, the row is drawn partly: %.2f".format(shown), shown in Partly)
         assertTrue("300 ms in, the frame is drawn as at rest", frames.after(change, 300).same(rest))
     }
 
@@ -133,27 +162,25 @@ class EditTransactionBlocksTest {
                 withFrameNanos {}
                 state = to
             }
-            Editor(state)
+            root = LocalView.current as RootForTest
+            OnPhone { Editor(state) }
         }
     }
 
     // The editor drawn as it rests with [state], the frames taken so far dropped.
     private fun atRest(state: EditTransactionViewState): BufferedImage {
-        paparazzi.snapshot { Editor(state) }
+        paparazzi.snapshot {
+            root = LocalView.current as RootForTest
+            OnPhone { Editor(state) }
+        }
+        restingTop = categoryTops.last()
+        categoryTops.clear()
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
-    @Composable
-    private fun Editor(state: EditTransactionViewState) {
-        NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {
-            UI(
-                // An existing transaction: a new one opens the amount panel at once.
-                screen = EditTransactionScreen(initialTransactionId = UUID(0, 1), type = state.transactionType),
-                state = state,
-                onEvent = {},
-            )
-        }
-    }
+    private fun topOf(text: String): Float = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+        .first { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }
+        .boundsInRoot.top
 
     // The first row from [top] on that draws something on [background].
     private fun BufferedImage.drawnFrom(top: Int, background: Int): Int =
@@ -178,33 +205,34 @@ class EditTransactionBlocksTest {
         return misses
     }
 
-    // How much of [chip] this frame draws on [rows], over [background]: every pixel lies between the
-    // two, and of the ones drawn at all, the middle share; NaN when a pixel is something else.
-    private fun BufferedImage.faded(chip: BufferedImage, rows: IntRange, background: Int): Double {
+    // How much of what [whole] draws on [rows] this frame does, over [background]: every pixel lies
+    // between the two, and of the ones drawn at all, the middle share; NaN when a pixel is something else.
+    private fun BufferedImage.faded(whole: BufferedImage, rows: IntRange, background: Int): Double {
         val shares = mutableListOf<Double>()
         for (y in rows) {
             val drawn = row(y)
-            val full = chip.row(y)
+            val full = whole.row(y)
             for (x in drawn.indices) {
-                val whole = colorDistance(full[x], background)
+                val strength = colorDistance(full[x], background)
                 val between = colorDistance(drawn[x], background) + colorDistance(drawn[x], full[x])
-                if (between > whole + Rounding) return Double.NaN
-                val share = colorDistance(drawn[x], background).toDouble() / whole
-                if (whole > Strong && share > Faint) shares += share
+                if (between > strength + Rounding) return Double.NaN
+                val share = colorDistance(drawn[x], background).toDouble() / strength
+                if (strength > Strong && share > Faint) shares += share
             }
         }
         return shares.sorted().getOrElse(shares.size / 2) { Double.NaN }
     }
 
-    // Row [y].
-    private fun BufferedImage.row(y: Int): IntArray = getRGB(0, y, width, 1, null, 0, width)
+    // Row [y], as far as the panel goes.
+    private fun BufferedImage.row(y: Int): IntArray =
+        (width - 2 * PanelSide).let { getRGB(PanelSide, y, it, 1, null, 0, it) }
 
     // Whether this frame is [other], pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage): Boolean =
         (0 until height).all { row(it).contentEquals(other.row(it)) }
 
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
+    // What the frame [millis] after the one at [index] has.
+    private fun <T> List<T>.after(index: Int, millis: Int): T =
         this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 }
 
@@ -213,10 +241,10 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 600L
 
-// A screen 1,200 dp tall, in px: the chips show above the amount's panel.
-private const val ScreenHeight = 4200
+// The panel is 16 dp from the screen's sides.
+private const val PanelSide = 56
 
-// How many rows of what's under a chip are looked for: enough to take in its text.
+// How many rows of pixels of what's under a row are looked for: enough to take in its text.
 private const val Band = 100
 
 // How many of its pixels a band found elsewhere may be drawn otherwise.
@@ -225,21 +253,10 @@ private const val Misses = 200
 // How far, in the sum of its channels, a color blended over another may lie off the line between them.
 private const val Rounding = 6
 
-// How far from the page, in the sum of its channels, a pixel of the chip lies to be weighed, and how
+// How far from the panel, in the sum of its channels, a pixel of the row lies to be weighed, and how
 // much of it must show to count as drawn.
 private const val Strong = 60
 private const val Faint = 0.02
 
-// How much of the chip counts as partly drawn.
+// How much of the row counts as partly drawn.
 private val Partly = 0.05..0.95
-
-/** November 7, 2026, noon, in UTC. */
-private val FixedTime = FixedTimeProvider(LocalDateTime.of(2026, 11, 7, 12, 0))
-
-// The expense paid with the bank's credit card: its chip, "Visa, charged Dec 5", is too wide to
-// share the date's row.
-private val PaidByCard = SampleExpense.copy(
-    creditCards = persistentListOf(SampleVisa),
-    creditCard = SampleVisa,
-    chargeDate = SampleCharge,
-)

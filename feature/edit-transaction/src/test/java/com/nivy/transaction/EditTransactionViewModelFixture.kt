@@ -1,6 +1,5 @@
 package com.nivy.transaction
 
-import android.content.Context
 import arrow.core.Some
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
@@ -35,6 +34,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
@@ -44,6 +44,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
+import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -102,6 +103,18 @@ abstract class EditTransactionViewModelFixture {
         coEvery { findAll() } returns emptyList()
         coEvery { findByAssociatedId(any<AssociationId>()) } returns emptyList()
     }
+    protected val shownBalancesUseCase = mockk<ShownBalancesUseCase> {
+        coEvery { shownBalances(any()) } returns emptyMap()
+    }
+    protected val exchangeUseCase = mockk<ExchangeUseCase> {
+        // 1 EUR = 2 USD
+        coEvery { convert(any<PositiveValue>(), Usd) } answers { firstArg<PositiveValue>().to(Usd, 2.0) }
+        coEvery { convert(any<PositiveValue>(), Eur) } answers { firstArg<PositiveValue>().to(Eur, 0.5) }
+    }
+    protected val accountCreator = mockk<AccountCreator>(relaxed = true)
+    protected val appPreferences = mockk<AppPreferences>(relaxed = true) {
+        coEvery { lastSelectedAccountId() } returns null
+    }
 
     // The database transaction's block runs as it is; writes says, for each write in turn,
     // whether it was made within one.
@@ -126,24 +139,14 @@ abstract class EditTransactionViewModelFixture {
 
         coEvery { accountRepository.findAll() } returns persistentListOf(bank, wallet, dollars, amexAccount)
         val timeConverter = TestTimeConverter()
-        val context = mockk<Context>(relaxed = true)
         val categoryRepository = mockk<CategoryRepository> {
             coEvery { findAll() } returns listOf(food)
             coEvery { findById(food.id) } returns food
         }
         val features = mockk<Features>(relaxed = true)
         viewModel = EditTransactionViewModel(
-            transactionLoanDisplay = TransactionLoanDisplay(
-                context = context,
-                loanDao = mockk(relaxed = true),
-            ),
-            transferExchangeRate = TransferExchangeRate(
-                exchangeUseCase = mockk<ExchangeUseCase> {
-                    // 1 EUR = 2 USD
-                    coEvery { convert(any<PositiveValue>(), Usd) } answers { firstArg<PositiveValue>().to(Usd, 2.0) }
-                    coEvery { convert(any<PositiveValue>(), Eur) } answers { firstArg<PositiveValue>().to(Eur, 0.5) }
-                },
-            ),
+            transactionLoanDisplay = TransactionLoanDisplay(loanDao = mockk(relaxed = true)),
+            transferExchangeRate = TransferExchangeRate(exchangeUseCase),
             transactionSaving = TransactionSaving(
                 toaster = toaster,
                 transactionRepo = transactionRepo,
@@ -157,11 +160,9 @@ abstract class EditTransactionViewModelFixture {
             ),
             deleteWithUndo = deleteWithUndo,
             nav = nav,
-            appPreferences = mockk<AppPreferences>(relaxed = true) {
-                coEvery { lastSelectedAccountId() } returns null
-            },
+            appPreferences = appPreferences,
             categoryCreator = mockk(relaxed = true),
-            accountCreator = mockk(relaxed = true),
+            accountCreator = accountCreator,
             smartTitleSuggestionsLogic = mockk<SmartTitleSuggestionsLogic> {
                 coEvery { suggest(any(), any(), any()) } returns emptyList()
             },
@@ -183,6 +184,7 @@ abstract class EditTransactionViewModelFixture {
                 timeProvider = FixedTime,
             ),
             creditCardRepository = creditCardRepository,
+            shownBalancesUseCase = shownBalancesUseCase,
             userWrites = UserWrites(toaster, saveHaptics),
             saveHaptics = saveHaptics,
             // The view model's background work runs where it's started, so a test sees it done.
@@ -209,7 +211,7 @@ abstract class EditTransactionViewModelFixture {
         )
     }
 
-    private fun PositiveValue.to(currency: AssetCode, rate: Double) = Some(
+    protected fun PositiveValue.to(currency: AssetCode, rate: Double) = Some(
         PositiveValue(PositiveDouble.unsafe(amount.value * if (asset == currency) 1.0 else rate), currency)
     )
 

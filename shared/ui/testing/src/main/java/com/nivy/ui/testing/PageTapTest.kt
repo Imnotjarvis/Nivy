@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -73,6 +74,14 @@ abstract class PageTapTest {
         }
     }
 
+    /** What the last that reads [text] is now, a button or a switch; null when it's only read. */
+    protected fun roleOf(text: String): Role? =
+        nodes().last { text in it.words() }.config.getOrNull(SemanticsProperties.Role)
+
+    /** What the chosen one of a sheet's choices reads now; nothing with none chosen. */
+    protected fun chosen(): List<String> =
+        nodes().filter { it.config.getOrNull(SemanticsProperties.Selected) == true }.flatMap { it.words() }
+
     /** Taps the last that reads [text], as a sheet comes after the page it's over. */
     protected fun tap(text: String): () -> Unit = {
         nodes().last { text in it.words() && SemanticsActions.OnClick in it.config }.tap()
@@ -96,9 +105,22 @@ abstract class PageTapTest {
 
     /** Types [text] in a [field], counted from 0 at the page's top, a sheet's after the page's. */
     protected fun type(text: String, field: Int): () -> Unit = {
-        val fields = nodes().filter { SemanticsActions.SetText in it.config }
-        checkNotNull(fields[field].config[SemanticsActions.SetText].action)(AnnotatedString(text))
+        checkNotNull(field(field).config[SemanticsActions.SetText].action)(AnnotatedString(text))
     }
+
+    /** Taps a [field], counted as [type] does, to type in it. */
+    protected fun tapField(field: Int): () -> Unit = { field(field).tap() }
+
+    /** Presses the phone keyboard's own key in a [field], "Done" or what else it says there. */
+    protected fun pressDone(field: Int): () -> Unit = {
+        checkNotNull(field(field).config[SemanticsActions.OnImeAction].action)()
+    }
+
+    /** Whether what's typed goes to [field] now. */
+    protected fun isTypedIn(field: Int): Boolean =
+        field(field).config.getOrNull(SemanticsProperties.Focused) == true
+
+    private fun field(field: Int): SemanticsNode = nodes().filter { SemanticsActions.SetText in it.config }[field]
 
     // One that's disabled takes no tap.
     private fun SemanticsNode.tap() {

@@ -12,6 +12,8 @@ import com.nivy.wallet.domain.data.CustomExchangeRateState
 import com.nivy.wallet.domain.logic.TitleSuggestion
 import com.nivy.wallet.domain.logic.model.CreateAccountData
 import com.nivy.wallet.domain.logic.model.CreateCategoryData
+import com.nivy.wallet.ui.edit.core.AccountChoice
+import com.nivy.wallet.ui.edit.core.CardCharge
 import kotlinx.collections.immutable.ImmutableList
 import java.time.Instant
 import java.time.LocalDateTime
@@ -26,20 +28,17 @@ data class EditTransactionViewState(
     val description: String?,
     val dateTime: Instant?,
     val dueDate: Instant?,
-    // The credit cards of the expense's or transfer's account, one of which it can be paid with; none otherwise.
-    val creditCards: ImmutableList<CreditCard>,
+    // The accounts to choose from, each with what it holds and the credit cards it can be paid with.
+    val accountChoices: ImmutableList<AccountChoice>,
+    val account: Account?,
+    val toAccount: Account?,
     // The card it's paid with; null when it's paid from the account.
     val creditCard: CreditCard?,
     // When the credit card charges this expense or transfer; null when it isn't paid with one.
-    val chargeDate: LocalDateTime?,
-    // Whether the charge can move a month earlier without falling on or before the purchase.
-    val canMoveChargeEarlier: Boolean,
-    val accounts: ImmutableList<Account>,
+    val charge: CardCharge?,
     val categories: ImmutableList<Category>,
     // The categories this type of transaction was put in most over the last 12 months.
     val mostUsedCategories: ImmutableList<Category>,
-    val account: Account?,
-    val toAccount: Account?,
     val category: Category?,
     val amount: Double,
     // Add and Save are enabled: without an amount there's nothing to save.
@@ -51,8 +50,11 @@ data class EditTransactionViewState(
     val repeatable: Boolean,
     val backgroundProcessingStarted: Boolean,
     val customExchangeRateState: CustomExchangeRateState,
+    // The tags the tag dialog lists: those its search leaves.
     val tags: ImmutableList<Tag>,
     val transactionAssociatedTags: ImmutableList<TagId>,
+    // The transaction's tags by name, whatever that search leaves.
+    val tagNames: ImmutableList<String>,
     // Left out of the statistics: still counted in the balance.
     val leftOut: Boolean,
     // This opening's transaction is read and shown whole: before, the editor shows what's left of the
@@ -65,13 +67,12 @@ sealed interface EditTransactionViewEvent {
     data class OnTitleChanged(val newTitle: String?) : EditTransactionViewEvent
     data class OnDescriptionChanged(val newDescription: String?) : EditTransactionViewEvent
     data class OnCategoryChanged(val newCategory: Category?) : EditTransactionViewEvent
-    data class OnAccountChanged(val newAccount: Account) : EditTransactionViewEvent
+    data class OnPayWithChanged(val account: Account, val creditCard: CreditCard?) : EditTransactionViewEvent
     data class OnToAccountChanged(val newAccount: Account) : EditTransactionViewEvent
     data class OnDueDateChanged(val newDueDate: LocalDateTime) : EditTransactionViewEvent
     data object OnChangeDate : EditTransactionViewEvent
     data object OnChangeTime : EditTransactionViewEvent
     data class OnMoveCharge(val months: Int) : EditTransactionViewEvent
-    data class OnCreditCardChanged(val creditCard: CreditCard?) : EditTransactionViewEvent
     data class OnSetTransactionType(val newTransactionType: TransactionType) :
         EditTransactionViewEvent
 

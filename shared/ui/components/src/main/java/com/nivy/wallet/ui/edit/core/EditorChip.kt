@@ -156,7 +156,7 @@ fun EditorChip(
 
 /**
  * A switch as a chip: off, outlined, [offText] offers it; on, filled, [onText] says it's so. The
- * whole chip toggles it; [switchModifier] goes with the switch, as a test tag does.
+ * whole chip toggles it.
  */
 @Composable
 fun SwitchChip(
@@ -166,13 +166,10 @@ fun SwitchChip(
     @DrawableRes icon: Int,
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    switchModifier: Modifier = Modifier,
 ) {
     ChipFrame(filled = on, modifier = modifier) {
         ChipPart(
-            modifier = Modifier
-                .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-                .then(switchModifier),
+            modifier = Modifier.toggleable(value = on, role = Role.Switch, onValueChange = onChange),
             text = if (on) onText else offText,
             icon = icon,
             style = if (on) ChipStyle.Set else ChipStyle.Offer,
