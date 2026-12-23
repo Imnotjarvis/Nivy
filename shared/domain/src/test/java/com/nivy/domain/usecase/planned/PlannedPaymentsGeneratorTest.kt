@@ -92,8 +92,11 @@ class PlannedPaymentsGeneratorTest {
         coEvery { findById(Savings.id) } returns Savings
     }
 
-    // Removes the rules that end.
-    private val ruleRepository = mockk<PlannedPaymentRuleRepository>(relaxed = true)
+    /** The rules, as the database keeps them. Those that end are removed. */
+    private val rules = mutableMapOf<PlannedPaymentRuleId, PlannedPaymentRule>()
+    private val ruleRepository = mockk<PlannedPaymentRuleRepository>(relaxed = true) {
+        coEvery { save(any()) } answers { firstArg<PlannedPaymentRule>().let { rules[it.id] = it } }
+    }
 
     // Today's rate from euros to dollars: 1.10.
     private val exchangeUseCase = mockk<ExchangeUseCase> {
@@ -282,6 +285,80 @@ class PlannedPaymentsGeneratorTest {
     }
 
     @Test
+    fun `an edit keeps a payment moved to another day there, and brings back no last one skipped`() = runTest {
+        // given: February's moved to the 10th, and tagged; March's skipped
+        val rule = planned(monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 15)))
+        move(date(2026, 2, 1), to = date(2026, 2, 10))
+        tag(date(2026, 2, 10))
+        stored.removeAll { it.time == date(2026, 3, 1) }
+
+        // when
+        generator.generate(rule.copy(title = NotBlankTrimmedString.unsafe("Gym")), previous = kept(rule))
+
+        // then
+        unpaidDates() shouldBe listOf(date(2026, 1, 1), date(2026, 2, 10))
+        stored.map { it.title?.value }.toSet() shouldBe setOf("Gym")
+        taggedDates() shouldBe listOf(date(2026, 2, 10))
+    }
+
+    @Test
+    fun `an edit keeps a payment moved onto another one's day, beside it`() = runTest {
+        // given: February's moved to 1 March
+        val rule = planned(monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 15)))
+        move(date(2026, 2, 1), to = date(2026, 3, 1))
+        val before = stored.map { it.id }.toSet()
+
+        // when
+        generator.generate(rule.copy(amount = PositiveDouble.unsafe(12.0)), previous = kept(rule))
+
+        // then
+        unpaidDates() shouldBe listOf(date(2026, 1, 1), date(2026, 3, 1), date(2026, 3, 1))
+        stored.map { it.id }.toSet() shouldBe before
+    }
+
+    @Test
+    fun `a plan with 72 payments, its last one moved, plans on after the day that one had`() = runTest {
+        // given: the 72nd day's payment moved to a later hour
+        val rule = planned(dailyFrom(date(2026, 1, 1)))
+        move(date(2026, 3, 13), to = noon(2026, 3, 13))
+
+        // when
+        generator.generate(rule.copy(amount = PositiveDouble.unsafe(12.0)), previous = kept(rule))
+
+        // then
+        unpaidDates().takeLast(2) shouldBe listOf(noon(2026, 3, 13), date(2026, 3, 14))
+    }
+
+    @Test
+    fun `a payment moved past an end brought forward goes, as the others after it`() = runTest {
+        // given: January's moved to 20 March, past the end, and an edit that leaves the end alone
+        val rule = planned(monthlyFrom(date(2026, 1, 1)).copy(endDate = noon(2026, 3, 15)))
+        move(date(2026, 1, 1), to = date(2026, 3, 20))
+        generator.generate(rule.copy(amount = PositiveDouble.unsafe(12.0)), previous = kept(rule))
+        unpaidDates() shouldBe listOf(date(2026, 2, 1), date(2026, 3, 1), date(2026, 3, 20))
+
+        // when: it ends in February
+        generator.generate(rule.copy(endDate = noon(2026, 2, 15)), previous = kept(rule))
+
+        // then
+        unpaidDates() shouldBe listOf(date(2026, 2, 1))
+    }
+
+    @Test
+    fun `a rule from before it remembered its last date plans on after the latest of its payments`() = runTest {
+        // given: as its database had it, with no last date
+        val rule = planned(dailyFrom(date(2026, 1, 1)))
+        pay(date(2026, 1, 1))
+
+        // when
+        generator.topUp(rule, handledUpTo = date(2026, 1, 1))
+
+        // then: the 73rd day
+        unpaidDates().last() shouldBe date(2026, 3, 14)
+        kept(rule).plannedUntil shouldBe date(2026, 3, 14)
+    }
+
+    @Test
     fun `an end moved before what's left to pay removes the rule`() = runTest {
         // given: January paid, then the end moved to before February
         val rule = monthlyFrom(date(2026, 1, 1))
@@ -416,6 +493,21 @@ class PlannedPaymentsGeneratorTest {
 
         // then
         taggedDates() shouldBe listOf(date(2026, 2, 3))
+    }
+
+    // Plans the payments of [rule], new, as its editor does.
+    private suspend fun planned(rule: PlannedPaymentRule): PlannedPaymentRule {
+        generator.generate(rule, previous = null)
+        return rule
+    }
+
+    // The rule as the database keeps it.
+    private fun kept(rule: PlannedPaymentRule): PlannedPaymentRule = rules[rule.id] ?: rule
+
+    // Moves the unpaid occurrence due on [due] to another day, as the editor does.
+    private fun move(due: Instant, to: Instant) {
+        val index = stored.indexOfFirst { it.time == due && !it.settled }
+        stored[index] = stored[index].copy(time = to)
     }
 
     // Tags the unpaid occurrence due on [due], as the editor does.

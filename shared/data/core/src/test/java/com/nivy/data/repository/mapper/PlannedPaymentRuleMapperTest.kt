@@ -43,6 +43,17 @@ class PlannedPaymentRuleMapperTest {
     }
 
     @Test
+    fun `a rule remembers the last date it has planned`() {
+        val last = Instant.parse("2025-01-15T09:00:00Z")
+        val entity = RecurringEntity.copy(plannedUntil = last)
+
+        val rule = with(mapper) { entity.toDomain() }.shouldBeRight()
+
+        rule.plannedUntil shouldBe last
+        with(mapper) { rule.toEntity() } shouldBe entity
+    }
+
+    @Test
     fun `one-time rule has no interval`() {
         // given
         val entity = RecurringEntity.copy(oneTime = true)

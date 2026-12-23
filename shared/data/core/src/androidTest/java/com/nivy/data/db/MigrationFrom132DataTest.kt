@@ -107,7 +107,7 @@ class MigrationFrom132DataTest {
                     startDate = Nov1Morning, intervalN = 1, intervalType = IntervalType.MONTH,
                     oneTime = false, type = TransactionType.EXPENSE, accountId = bank, amount = 800.0,
                     categoryId = null, title = "Rent", description = "Flat", creditCardId = null,
-                    toAccountId = null, endDate = null, id = rentRule,
+                    toAccountId = null, endDate = null, plannedUntil = Dec1Morning, id = rentRule,
                 ),
             )
             db.exchangeRatesDao.findAll().first() shouldContainExactlyInAnyOrder listOf(

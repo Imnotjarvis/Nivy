@@ -185,6 +185,8 @@ class DueTransactionsUseCaseTest {
         val next = expense(rule = MonthlyRule.id, settled = false, time = Instant.parse("2032-10-01T09:00:00Z"))
         coEvery { plannedPaymentsGenerator.topUp(MonthlyRule, any()) } returns listOf(next)
         useCase.pay(due)
+        coEvery { plannedPaymentRuleRepository.findById(MonthlyRule.id) } returns
+            MonthlyRule.copy(plannedUntil = next.time)
 
         // when
         undo()
@@ -193,7 +195,8 @@ class DueTransactionsUseCaseTest {
         coVerify { transactionRepository.saveMany(listOf(due)) }
         coVerify(exactly = 1) { transactionRepository.deleteById(any()) }
         coVerify { transactionRepository.deleteById(next.id) }
-        coVerify(exactly = 0) { plannedPaymentRuleRepository.save(any()) }
+        // To plan that one again.
+        coVerify(exactly = 1) { plannedPaymentRuleRepository.save(MonthlyRule) }
         declined shouldBe emptySet()
     }
 
