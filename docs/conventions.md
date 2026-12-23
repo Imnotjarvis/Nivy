@@ -500,6 +500,8 @@ One that looks smaller than those around it gives way to another drawing, as
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
   24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
+  The font would join characters typed one after the other into a symbol, as it's made for code:
+  that's off (`NivyTypography`), so "->" and "--" in a note stay as typed.
 - **Section titles:** a section of a sheet or a panel, like the account sheet's "Account type" or
   the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
   text's color, at the edge of what it heads, with no line beside it. Sections stand apart by room
@@ -513,11 +515,12 @@ One that looks smaller than those around it gives way to another drawing, as
   so that its year fits at any text size.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
-  what's over a limit or below zero, short or overdue. Never in an account's or category's color,
-  nor in the accent, which means an action, a choice or a state. A chart's marks for money out are
-  in the text's color too. A finding is in the text's color; an adverse one is red, with words that
-  say so. A level, like the simulator's pressure, is a word in the text's color, never a traffic
-  light, and progress, like a loan paid back, is in the accent at every level.
+  what's over a limit or below zero, short or overdue; green and red stay so in minimal colors. An
+  amount is never in an account's or category's color, nor in the accent, which means an action, a
+  choice or a state. A chart's marks for money out are in the text's color too. A finding is in the
+  text's color; an adverse one is red, with words that say so. A level, like the simulator's
+  pressure, is a word in the text's color, never a traffic light, and progress, like a loan paid
+  back, is in the accent at every level.
 - **Buckets:** Budgets' four buckets are shades of the palette's accent (`BucketShade`), each 3:1 or
   more against the panel. Spending money is the accent and Bills the shade farthest from it in
   lightness, so fixed and flexible spending on Balance and Trends, which take Bills' and Spending
