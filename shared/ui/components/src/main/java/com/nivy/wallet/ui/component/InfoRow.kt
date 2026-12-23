@@ -25,13 +25,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.MultiContentMeasurePolicy
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -192,20 +199,32 @@ private fun TitleAndValue(
     trailing: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Layout(contents = listOf(title, value, trailing), modifier = modifier) { (titles, values, trailings), constraints ->
+    Layout(
+        contents = listOf(title, value, trailing),
+        modifier = modifier,
+        measurePolicy = remember(whole, alignment, onUnder) { TitleAndValuePolicy(whole, alignment, onUnder) },
+    )
+}
+
+private class TitleAndValuePolicy(
+    private val whole: Boolean,
+    private val alignment: Alignment.Vertical,
+    private val onUnder: (Boolean) -> Unit,
+) : MultiContentMeasurePolicy {
+    override fun MeasureScope.measure(measurables: List<List<Measurable>>, constraints: Constraints): MeasureResult {
+        val (titles, values, trailings) = measurables
         val width = constraints.maxWidth
-        val gap = 8.dp.roundToPx()
         val start = titles.single()
         val amount = values.single().measure(Constraints(maxWidth = width))
-        val besideAmount = (width - gap - amount.width).coerceAtLeast(0)
+        val besideAmount = besideAmount(width, amount.width)
         val share = trailings.singleOrNull()?.measure(Constraints(maxWidth = if (whole) width else besideAmount))
         val shareWidth = share?.width ?: 0
         val besideBoth = besideAmount - shareWidth
-        val under = whole && start.minIntrinsicWidth(Constraints.Infinity) > besideBoth
+        val under = goesUnder(start, besideBoth)
         onUnder(under)
-        if (under) {
+        return if (under) {
             val text = start.measure(Constraints(maxWidth = width))
-            val top = text.height + 4.dp.roundToPx()
+            val top = text.height + UnderTitle.roundToPx()
             val oneLine = amount.width + shareWidth <= width
             val shareTop = if (oneLine) top else top + amount.height
             layout(width, maxOf(top + amount.height, shareTop + (share?.height ?: 0))) {
@@ -223,7 +242,48 @@ private fun TitleAndValue(
             }
         }
     }
+
+    // Asked by what's as tall as its rows, as a day's block with a bar along it: as measured above.
+    // What Compose works out by itself has the value as wide as the row, and so always under the title.
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(
+        measurables: List<List<IntrinsicMeasurable>>,
+        width: Int,
+    ): Int = height(measurables, width)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(
+        measurables: List<List<IntrinsicMeasurable>>,
+        width: Int,
+    ): Int = height(measurables, width)
+
+    private fun Density.height(measurables: List<List<IntrinsicMeasurable>>, width: Int): Int {
+        val (titles, values, trailings) = measurables
+        val start = titles.single()
+        val amount = values.single()
+        val share = trailings.singleOrNull()
+        val amountWidth = amount.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width)
+        val besideAmount = besideAmount(width, amountWidth)
+        val shareWidth = share?.maxIntrinsicWidth(Constraints.Infinity)
+            ?.coerceAtMost(if (whole) width else besideAmount) ?: 0
+        val besideBoth = besideAmount - shareWidth
+        val amountHeight = amount.minIntrinsicHeight(amountWidth)
+        val shareHeight = share?.minIntrinsicHeight(shareWidth) ?: 0
+        return if (goesUnder(start, besideBoth)) {
+            val oneLine = amountWidth + shareWidth <= width
+            start.minIntrinsicHeight(width) + UnderTitle.roundToPx() +
+                if (oneLine) maxOf(amountHeight, shareHeight) else amountHeight + shareHeight
+        } else {
+            maxOf(start.minIntrinsicHeight(besideBoth), amountHeight, shareHeight)
+        }
+    }
+
+    private fun Density.besideAmount(width: Int, amountWidth: Int) =
+        (width - 8.dp.roundToPx() - amountWidth).coerceAtLeast(0)
+
+    private fun goesUnder(title: IntrinsicMeasurable, room: Int) =
+        whole && title.minIntrinsicWidth(Constraints.Infinity) > room
 }
+
+private val UnderTitle = 4.dp
 
 // As tall as a finger needs, and 16 dp from its text to the next one's; with an [onOpen], it answers
 // all across, a tap filling the [shape].

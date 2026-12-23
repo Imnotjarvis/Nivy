@@ -1,7 +1,9 @@
 package com.nivy.wallet.ui.component
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -132,6 +134,21 @@ class InfoRowLayoutTest {
         }
         still shouldBe opens
         opens.first shouldBeGreaterThan 48f
+    }
+
+    @Test
+    fun `a block as tall as its rows leaves no room under them`() {
+        listOf("Gas" to 1f, "Eating out with friends" to 1f, "Entertainment" to 1.5f, "Entertainment" to 2f)
+            .forEach { (name, textSize) ->
+                val (alone, inBlock) = listOf(Modifier, Modifier.height(IntrinsicSize.Min)).map { height ->
+                    // when
+                    draw(textSize) { Column(height) { Category(name, "1,250.00 EUR") } }
+                    row().height
+                }
+
+                // then
+                inBlock shouldBe (alone plusOrMinus Pixel)
+            }
     }
 
     @Composable
