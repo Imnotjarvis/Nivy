@@ -1,5 +1,9 @@
 package com.nivy.reports.trends
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withCompositionLocals
 import com.nivy.data.model.SimulationId
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
@@ -11,6 +15,8 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.reports.usecase.TrendsUseCase
+import com.nivy.ui.LocalOutsideChanges
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -110,6 +116,23 @@ class TrendsViewModelTest {
 
         // then
         viewModel.runTest { selectedIndex shouldBe 11 }
+    }
+
+    @Test
+    fun `the month picked stays as Undo loads the trends again`() {
+        var undone by mutableIntStateOf(0)
+        runComposeTest(
+            present = { withCompositionLocals(LocalOutsideChanges provides undone) { viewModel.uiState() } },
+            // when
+            actions = {
+                viewModel.onEvent(TrendsEvent.SelectMonth(4))
+                undone++
+            },
+        ) {
+            // then
+            selectedIndex shouldBe 4
+        }
+        asked shouldBe listOf(TrendsRange.Year, TrendsRange.Year)
     }
 
     @Test

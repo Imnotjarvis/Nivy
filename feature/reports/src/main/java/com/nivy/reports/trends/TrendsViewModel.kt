@@ -19,6 +19,7 @@ import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.reports.usecase.TrendsUseCase
 import com.nivy.ui.ComposeViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.data.model.TimePeriod
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
@@ -66,7 +67,7 @@ class TrendsViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): TrendsState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             // Read again each time Trends opens: back from the simulator, they may have changed.
             viewModelScope.launch { simulations = simulationSummaries.summaries().toImmutableList() }
             load()

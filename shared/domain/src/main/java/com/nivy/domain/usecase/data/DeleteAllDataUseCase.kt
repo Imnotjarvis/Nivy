@@ -21,12 +21,14 @@ import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.SimulationRepository
 import com.nivy.data.repository.TagRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
  * Deletes everything the user stored: the database's rows, the settings in DataStore, and what
- * Insights keeps there, the OpenRouter key with the Keystore's key that sealed it.
+ * Insights keeps there, the OpenRouter key with the Keystore's key that sealed it. The weekly backup
+ * goes off; the backups it saved stay in their folder, as those made by hand stay where they are.
  */
 class DeleteAllDataUseCase @Inject constructor(
     private val dispatchers: DispatchersProvider,
@@ -46,6 +48,7 @@ class DeleteAllDataUseCase @Inject constructor(
     private val quickAddRepository: QuickAddRepository,
     private val simulationRepository: SimulationRepository,
     private val insightsSettings: InsightsSettings,
+    private val weeklyBackupUseCase: WeeklyBackupUseCase,
 ) {
     suspend operator fun invoke() {
         withContext(dispatchers.io) {
@@ -65,6 +68,8 @@ class DeleteAllDataUseCase @Inject constructor(
                 quickAddRepository.deleteAll()
                 simulationRepository.deleteAll()
             }
+            // Before the settings, which say what folder to give back.
+            weeklyBackupUseCase.turnOff()
             // also forgets the settings in AppPreferences, but not that the old ones were copied:
             // they aren't to come back
             dataStore.edit {

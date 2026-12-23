@@ -29,6 +29,7 @@ import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.FigureScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.domain.pure.spending.FigureCategories
@@ -48,7 +49,7 @@ import com.nivy.wallet.utils.keptAmount
 @Composable
 fun FigureScreen(screen: FigureScreen) {
     val viewModel: FigureViewModel = screenScopedViewModel()
-    LaunchedEffect(screen) {
+    LaunchedEffect(screen, LocalOutsideChanges.current) {
         viewModel.onEvent(FigureEvent.Load(screen.figure))
     }
     FigureUi(screen = screen, state = viewModel.uiState())

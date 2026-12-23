@@ -18,6 +18,7 @@ import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.domain.usecase.wallet.WalletBalanceUseCase
 import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.Navigation
+import com.nivy.ui.LocalOutsideChanges
 import com.nivy.wallet.PeriodState
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.TimePeriod
@@ -56,7 +57,7 @@ class BalanceViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): BalanceState {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(LocalOutsideChanges.current) {
             start()
         }
         // Back from a page opened from it, the page still marks the day picked; opened anew, it doesn't.

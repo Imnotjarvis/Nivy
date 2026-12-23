@@ -125,7 +125,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
 
         item { NotificationsSection(state, onEvent) }
 
-        item { YourDataSection(onEvent, onDeleteAllData = { deleteAllDataModalVisible = true }) }
+        item { YourDataSection(state, onEvent, onDeleteAllData = { deleteAllDataModalVisible = true }) }
 
         item {
             Spacer(modifier = Modifier.height(120.dp)) // last item spacer

@@ -3,8 +3,10 @@ package com.nivy.settings
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
+import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.insights.InsightsSettings
 import kotlinx.collections.immutable.ImmutableSet
+import java.time.Instant
 
 data class SettingsState(
     val currencyCode: String,
@@ -25,6 +27,9 @@ data class SettingsState(
     // Whether an OpenRouter key is kept for Insights, and the id of the model it asks.
     val insightsKeyAdded: Boolean = false,
     val insightsModel: String = InsightsSettings.DefaultModel,
+    // The weekly backup, while it's on, and when the last backup was saved, by hand or the weekly one.
+    val weeklyBackup: WeeklyBackup? = null,
+    val lastBackupAt: Instant? = null,
 )
 
 /**

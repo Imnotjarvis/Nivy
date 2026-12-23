@@ -8,6 +8,7 @@ import androidx.biometric.AuthenticationResult
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
@@ -17,11 +18,13 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.domain.features.Features
+import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.wallet.utils.readOnly
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.OnboardingScreen
+import com.nivy.ui.R
 import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.migrations.MigrationsManager
@@ -39,6 +42,8 @@ class RootViewModel @Inject constructor(
     private val nav: Navigation,
     private val appPreferences: AppPreferences,
     private val transactionReminderScheduler: TransactionReminderScheduler,
+    private val weeklyBackupUseCase: WeeklyBackupUseCase,
+    private val toaster: Toaster,
     private val migrationsManager: MigrationsManager,
     private val dateFormatState: DateFormatState,
     private val features: Features,
@@ -82,7 +87,7 @@ class RootViewModel @Inject constructor(
     // activity, which Android may recreate (a theme change) while the prompt is open.
     private var unlockPromptOpen = false
 
-    // The export or import waiting for the system file picker. It lives here rather than in the
+    // The export, import or folder waiting for the system file picker. It lives here rather than in the
     // activity, which Android may recreate (a rotation on a tablet) while the picker is open.
     private var onFilePicked: ((Uri) -> Unit)? = null
 
@@ -94,6 +99,21 @@ class RootViewModel @Inject constructor(
     fun filePicked(uri: Uri) {
         onFilePicked?.invoke(uri)
         onFilePicked = null
+    }
+
+    /**
+     * A folder for the weekly backup, the one thing that asks for one. If Android closed the app while
+     * the picker was open, nothing waits for it any more: it's turned on here, rather than left off
+     * without a word.
+     */
+    fun folderPicked(folder: Uri) {
+        if (onFilePicked != null) {
+            filePicked(folder)
+        } else {
+            viewModelScope.launch {
+                if (!weeklyBackupUseCase.turnOn(folder)) toaster.show(R.string.msg_weekly_backup_not_saved)
+            }
+        }
     }
 
     fun start(systemDarkMode: Boolean, intent: Intent) {
@@ -178,6 +198,10 @@ class RootViewModel @Inject constructor(
 
         viewModelScope.launch {
             migrationsManager.executeMigrations()
+        }
+
+        viewModelScope.launch {
+            weeklyBackupUseCase.keepScheduled()
         }
     }
 

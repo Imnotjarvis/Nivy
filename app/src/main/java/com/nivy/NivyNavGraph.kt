@@ -50,17 +50,36 @@ import com.nivy.transaction.EditTransactionScreen
 import com.nivy.transactions.TransactionsScreen
 import com.nivy.transactions.figure.FigureScreen
 
+/**
+ * The page of [screen], and over it [undoMessage], what was just done with Undo: on every page but
+ * the editors, whose foot holds their own buttons, and the onboarding. The main screen moves it with
+ * its bar.
+ */
 @Composable
-fun BoxWithConstraintsScope.NivyNavGraph(screen: Screen?) {
+fun BoxWithConstraintsScope.NivyNavGraph(
+    screen: Screen?,
+    undoMessage: @Composable BoxWithConstraintsScope.(hiddenFraction: () -> Float) -> Unit,
+) {
     when (screen) {
-        null -> {
-            // show nothing
-        }
-
         is MainScreen -> MainScreen(
             budgetTab = { BudgetTab(it) },
             trendsTab = { TrendsTab(it) },
+            undoMessage = undoMessage,
         )
+        null, is OnboardingScreen, is EditTransactionScreen, is EditPlannedScreen, is EditQuickAddScreen,
+        -> Page(screen)
+        else -> {
+            Page(screen)
+            undoMessage { 0f }
+        }
+    }
+}
+
+@Composable
+private fun BoxWithConstraintsScope.Page(screen: Screen?) {
+    when (screen) {
+        // The main screen takes the message itself, above.
+        null, is MainScreen -> Unit
         is OnboardingScreen -> OnboardingScreen()
         is ExchangeRatesScreen -> ExchangeRatesScreen()
         is EditTransactionScreen -> EditTransactionScreen(screen = screen)
