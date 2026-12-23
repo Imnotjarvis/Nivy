@@ -29,9 +29,12 @@ import java.util.UUID
 class MainHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `the add menu's quick adds hide their amounts`() {
+        // given
+        val quickAdds = persistentListOf(Metro, Lunch, Tips)
+
         // when
         val left = amountsLeftOn {
-            Screen { SampleBottomBar(expanded = true, quickAdds = persistentListOf(Metro, Lunch, Tips), baseData = Data) }
+            Screen { SampleBottomBar(expanded = true, quickAdds = quickAdds, baseData = Data) }
         }
 
         // then

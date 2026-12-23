@@ -276,8 +276,10 @@ internal fun Amount(
     percentExpanded: Float,
     label: String,
     account: Account?,
+    // Asterisks stand for the amount; what it's converted to comes as it's to be read.
+    amountHidden: Boolean,
     onShowAmountModal: () -> Unit,
-    showConvertedAmountText: String? = null,
+    convertedAmountText: String? = null,
     // Shown instead of an amount of nothing, as a quick add's that's entered each time.
     emptyAmount: String? = null,
     onAccountMiniClick: () -> Unit
@@ -324,11 +326,13 @@ internal fun Amount(
                     balance = amount,
 
                     balanceFontSize = balanceFontSize.sp,
+
+                    hiddenMode = amountHidden,
                 )
             }
-            if (showConvertedAmountText != null) {
+            if (convertedAmountText != null) {
                 Text(
-                    text = showConvertedAmountText,
+                    text = convertedAmountText,
                     style = MaterialTheme.typography.numberBodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold

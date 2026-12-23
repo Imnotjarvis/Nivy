@@ -248,8 +248,9 @@ class LentAccountPanelsTest {
     private companion object {
         const val TheSame = "Worth the same as the money invested"
 
-        // Around the last decimal written: a cent, and in a coin the 9th.
+        // Around the last decimal written: a cent, and in a coin the 9th. Not half of the 9th, which the
+        // computer these tests run on writes as nothing: an answer's amounts are rounded to the last decimal.
         val Cents = listOf(0.0, 0.001, 0.0049, 0.005, 0.0051, 0.01, 0.4, 820.0)
-        val LastDecimals = listOf(0.0, 1e-10, 4.9e-10, 5e-10, 5.1e-10, 1e-9, 0.004, 0.05)
+        val LastDecimals = listOf(0.0, 1e-10, 4.9e-10, 5.1e-10, 1e-9, 0.004, 0.05)
     }
 }

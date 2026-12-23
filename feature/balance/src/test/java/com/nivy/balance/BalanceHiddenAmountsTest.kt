@@ -36,9 +36,9 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
         said shouldContainAll listOf(
             "Hidden",
             "+**** EUR since Nov 1",
-            "-**** EUR planned by Nov 30",
+            "-****\u00A0EUR planned by Nov 30",
             "**** EUR a day",
-            "Balance heading for **** EUR by Nov 30",
+            "Balance heading for ****\u00A0EUR by Nov 30",
             "<5",
             "5-15",
         )
@@ -65,7 +65,7 @@ class BalanceHiddenAmountsTest : HiddenAmountsTest() {
 
         // then
         left shouldBe emptySet()
-        said shouldContain "Nov 18, planned: **** EUR"
+        said shouldContain "Nov 18 · **** EUR planned"
     }
 
     @Test

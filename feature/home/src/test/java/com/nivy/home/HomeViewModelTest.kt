@@ -190,13 +190,13 @@ class HomeViewModelTest : ComposeViewModelTest() {
     @Test
     fun `the eye saves that amounts are hidden, then that they show again`() {
         // when
-        viewModel.runTest(events = listOf(HomeEvent.HideAmountsClick)) {}
+        viewModel.runTest(events = listOf(HomeEvent.HideAmounts(true))) {}
 
         // then
         hidden.value shouldBe true
 
         // when
-        viewModel.runTest(events = listOf(HomeEvent.HideAmountsClick)) {}
+        viewModel.runTest(events = listOf(HomeEvent.HideAmounts(false))) {}
 
         // then
         hidden.value shouldBe false

@@ -137,7 +137,7 @@ fun CashFlowInfo(
     monthlyExpenses: Double,
     leftADay: LeftADay?,
     onBalanceClick: () -> Unit,
-    onHideAmountsClick: () -> Unit,
+    onHideAmounts: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     balanceLoaded: Boolean = true,
     statsLoaded: Boolean = true,
@@ -174,13 +174,12 @@ fun CashFlowInfo(
 
             // Hides every amount in the app, or shows them again: its eye says how they are now, its
             // name what a tap does.
+            val hidden = AmountPrivacy.hidden
             CircleButtonFilled(
                 modifier = Modifier.padding(end = 24.dp),
-                icon = if (AmountPrivacy.hidden) R.drawable.ic_hide else R.drawable.ic_show,
-                contentDescription = stringResource(
-                    if (AmountPrivacy.hidden) R.string.show_amounts else R.string.hide_amounts
-                ),
-                onClick = onHideAmountsClick,
+                icon = if (hidden) R.drawable.ic_hide else R.drawable.ic_show,
+                contentDescription = stringResource(if (hidden) R.string.show_amounts else R.string.hide_amounts),
+                onClick = { onHideAmounts(!hidden) },
             )
         }
 

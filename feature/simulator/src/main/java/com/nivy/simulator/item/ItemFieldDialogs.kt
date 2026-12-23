@@ -225,8 +225,8 @@ private val AmountFields = setOf(
     Field.Payment, Field.StartCosts, Field.PaymentCost, Field.FinalPayment,
 )
 
-// A count and a rate, not amounts of money.
-private val PlainNumbers = setOf(Field.Payments, Field.Rate)
+/** A count and a rate, not amounts of money. */
+internal val PlainNumbers = setOf(Field.Payments, Field.Rate)
 
 // The ones left empty for none.
 private val Optional = setOf(Field.DownPayment, Field.StartCosts, Field.PaymentCost, Field.FinalPayment)

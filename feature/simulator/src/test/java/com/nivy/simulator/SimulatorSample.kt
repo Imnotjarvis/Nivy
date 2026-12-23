@@ -220,7 +220,10 @@ internal object SimulatorSample {
         orderNum = 0.0,
     )
 
-    /** The add sheet with [draft], set against the first car's items, or, with one of theirs, the sheet that changes it. */
+    /**
+     * The add sheet with [draft], set against the first car's items, or, with one of theirs, the sheet
+     * that changes it.
+     */
     fun sheet(draft: ItemDraft): ItemSheet {
         val plans = Items.map { PlanItem(it, if (it.on) whatIf(it.kind, 1.0) else null) }
         return ItemSheet(

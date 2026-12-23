@@ -188,8 +188,11 @@ class InsightsHiddenTest : HiddenAmountsTest() {
     }
 
     // The panels a model writes, [json], as an answer over [payload] keeps them.
-    private fun read(vararg json: JsonObject, payload: InsightsPayload = InsightsSample.Payload): List<SavedPanel> =
-        readPanels(answerWith(*json), payload, question = null, offeredKinds(payload)).also { it.size shouldBe json.size }
+    private fun read(vararg json: JsonObject, payload: InsightsPayload = InsightsSample.Payload): List<SavedPanel> {
+        val panels = readPanels(answerWith(*json), payload, question = null, offeredKinds(payload))
+        panels.size shouldBe json.size
+        return panels
+    }
 
     // The [panels] of an answer one under the other, without the rest of the page.
     @Composable

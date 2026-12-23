@@ -115,9 +115,7 @@ internal fun MonthBalanceChart(
         }
         val end = Offset(x(balances.lastIndex), y(balances.last()))
         val likelyEnd = likely?.lastOrNull()?.let { Offset(end.x, y(it.likely)) }
-        if (!AmountPrivacy.hidden) {
-            balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
-        }
+        balanceLabels(listOf(todayText to today, endText to end, likelyText to likelyEnd), drawn, ring)
         // After today, on the planned line.
         held?.takeIf { it in balances.indices }?.let { index ->
             heldMarker(Offset(x(index), y(balances[index])), if (index < actual) line else planned, ring, guide)
@@ -131,12 +129,14 @@ private fun Modifier.holds(points: Int, haptics: HapticFeedback, onHold: State<(
 
 // Today's balance and the end's over their points, the likely end's under its own: [labels] in
 // that order, those with no text or point left out, apart and off the [lines]. Where today's, by
-// its point, would crowd the end's or the likely end's, by theirs, only those two are written.
+// its point, would crowd the end's or the likely end's, by theirs, only those two are written. While
+// amounts are hidden none is: a **** by each point would say nothing.
 private fun DrawScope.balanceLabels(
     labels: List<Pair<TextLayoutResult?, Offset?>>,
     lines: List<List<Offset>>,
     ring: Color,
 ) {
+    if (AmountPrivacy.hidden) return
     val room = labelRoom()
     val written = labels.mapIndexedNotNull { index, (text, point) ->
         if (text == null || point == null) return@mapIndexedNotNull null

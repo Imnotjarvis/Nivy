@@ -30,10 +30,10 @@ fun ModalAmountSection(
     label: String,
     currency: String,
     amount: Double,
+    saved: Double?,
     amountPaddingTop: Dp,
     amountPaddingBottom: Dp,
     modifier: Modifier = Modifier,
-    saved: Double? = null,
     header: (@Composable () -> Unit)? = null,
     divider: Boolean = true,
     showAmountModal: () -> Unit

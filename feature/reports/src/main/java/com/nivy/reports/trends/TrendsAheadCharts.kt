@@ -161,9 +161,8 @@ private fun DrawScope.targetWall(layout: RidgeLayout, target: Double, label: Tex
  * The [month] picked, face on across the panel: where its runs end along its own line, cut in the
  * panel's color at the [band]'s low, middle and high, their amounts over it, and the [target] across,
  * its amount, [targetLabel], on top; while amounts are hidden, none of them, their room kept. A tap
- * goes back, to [onBack]; a drag sideways moves the target,
- * snapped by [snap], to [onTarget], with a tick as it passes the low, middle or high, and doesn't move
- * the page behind.
+ * goes back, to [onBack]; a drag sideways moves the target, snapped by [snap], to [onTarget], with a
+ * tick as it passes the low, middle or high, and doesn't move the page behind.
  */
 @Composable
 internal fun FaceChart(

@@ -10,8 +10,8 @@ sealed interface HomeEvent {
 
     data object BalanceClick : HomeEvent
 
-    /** Hides every amount in the app, or shows them again. */
-    data object HideAmountsClick : HomeEvent
+    /** Hides every amount in the app, or shows them again, as the eye said a tap would. */
+    data class HideAmounts(val hide: Boolean) : HomeEvent
 
     data class SetPeriod(val period: TimePeriod) : HomeEvent
 

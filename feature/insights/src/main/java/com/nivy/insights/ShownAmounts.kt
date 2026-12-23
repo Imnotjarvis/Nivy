@@ -33,9 +33,10 @@ internal fun String.asShown(currency: String): String = if (AmountPrivacy.hidden
  * no-break space the phone writes before one.
  */
 internal fun String.amountsHidden(currency: String): String {
-    // An amount the question holds can be in the model's own words too, a plain space before its code.
+    // An amount the question holds can be in the model's own words too, as "3,000 EUR" or "5k EUR", with a
+    // plain space before its code.
     val code = if (currency.isEmpty()) AnyCode else "[\u00A0 ]${Regex.escape(currency)}"
-    return replace(Regex("$Number(?=$code$WordEnd)"), HiddenAmount)
+    return replace(Regex("$Number[kK]?(?=$code$WordEnd)"), HiddenAmount)
 }
 
 /**

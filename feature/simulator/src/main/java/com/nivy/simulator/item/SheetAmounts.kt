@@ -41,7 +41,9 @@ internal class SheetAmounts(private val draft: ItemDraft, saved: ItemDraft?, pri
         val before = saved ?: return true
         // Without a payment of its own the draft goes by its rate.
         if (field == Field.Payment && draft.payment == null) return false
-        return !(draft.valueOf(field) - before.valueOf(field)).showsAsZero(NivyCurrency.fromCode(currency))
+        // The rate's pad has two decimals, also where the currency's is crypto and shows more.
+        val written = NivyCurrency.fromCode(currency).takeUnless { field in PlainNumbers }
+        return !(draft.valueOf(field) - before.valueOf(field)).showsAsZero(written)
     }
 
     private fun written(amount: Double, hidden: Boolean): String =

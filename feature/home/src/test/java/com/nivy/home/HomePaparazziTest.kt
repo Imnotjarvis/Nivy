@@ -90,7 +90,7 @@ class HomePaparazziTest(
                             monthlyExpenses = 1_187.65,
                             leftADay = LeftADay(34.72, lastDay = false),
                             onBalanceClick = {},
-                            onHideAmountsClick = {},
+                            onHideAmounts = {},
                         )
                     }
                 }
@@ -120,7 +120,7 @@ class HomePaparazziTest(
                             monthlyExpenses = expenses,
                             leftADay = leftADay,
                             onBalanceClick = {},
-                            onHideAmountsClick = {},
+                            onHideAmounts = {},
                         )
                     }
                 }
@@ -154,7 +154,7 @@ class HomePaparazziTest(
                         monthlyExpenses = 400.0,
                         leftADay = null,
                         onBalanceClick = {},
-                        onHideAmountsClick = {},
+                        onHideAmounts = {},
                     )
                 }
                 MoreMenu(expanded = false, setExpanded = {})

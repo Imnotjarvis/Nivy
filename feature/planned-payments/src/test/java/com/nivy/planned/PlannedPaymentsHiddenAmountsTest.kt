@@ -3,6 +3,10 @@ package com.nivy.planned
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.base.model.IntervalType
 import com.nivy.base.model.TransactionType
@@ -10,6 +14,7 @@ import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.model.PlannedPaymentRule
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.EditPlannedScreen
+import com.nivy.planned.edit.EditPlannedScreenEvent
 import com.nivy.planned.edit.EditPlannedScreenState
 import com.nivy.planned.list.PlannedPaymentsScreenState
 import com.nivy.ui.testing.HiddenAmountsTest
@@ -17,6 +22,7 @@ import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewPlannedPaymentRule
+import com.nivy.wallet.utils.AmountPrivacy
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
@@ -28,7 +34,10 @@ import java.util.UUID
 import com.nivy.planned.edit.UI as PlanEditor
 import com.nivy.planned.list.UI as PlannedPayments
 
-/** While the app hides its amounts, none reads on the planned payments' page or in a saved one's editor. */
+/**
+ * While the app hides its amounts, none reads on the planned payments' page or in a saved one's editor,
+ * except the one typed in it.
+ */
 class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `the page hides its totals and each payment's amount, its sign kept`() {
@@ -39,17 +48,29 @@ class PlannedPaymentsHiddenAmountsTest : HiddenAmountsTest() {
 
     @Test
     fun `a planned payment's editor hides its saved amount`() {
-        amountsLeftOn {
-            Page {
-                PlanEditor(
-                    screen = EditPlannedScreen(plannedPaymentRuleId = UUID(0, 1), type = TransactionType.EXPENSE),
-                    state = RentEdited,
-                    onEvent = {},
-                )
-            }
-        } shouldBe emptySet()
+        amountsLeftOn { Page { RentEditor() } } shouldBe emptySet()
 
         said shouldContain "Hidden"
+    }
+
+    @Test
+    fun `another amount typed in the editor shows`() {
+        AmountPrivacy.hidden = true
+
+        tapThrough(tapNamed("Hidden"), tap("7"), tap("7"), tap("Enter")) { Page { RentEditor() } }
+
+        words shouldContain "77.00 EUR"
+    }
+
+    // The editor of the saved rent, which takes another amount typed in it.
+    @Composable
+    private fun BoxWithConstraintsScope.RentEditor() {
+        var amount by remember { mutableDoubleStateOf(RentEdited.amount) }
+        PlanEditor(
+            screen = EditPlannedScreen(plannedPaymentRuleId = UUID(0, 1), type = TransactionType.EXPENSE),
+            state = RentEdited.copy(amount = amount),
+            onEvent = { if (it is EditPlannedScreenEvent.OnAmountChanged) amount = it.newAmount },
+        )
     }
 
     @Composable

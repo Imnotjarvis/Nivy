@@ -1,6 +1,7 @@
 package com.nivy.widget.balance
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -104,36 +105,40 @@ class WalletBalanceWidget(
     override val sizeMode = SizeMode.Responsive(WidgetFit.sizes)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            val prefs = currentState<Preferences>()
-            val shown = prefs.shown()
-            // The app's corner radius, from Android 12; until the worker has read it, its default.
-            val cornerRadius = prefs[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] ?: DefaultCornerRadiusDp
+        provideContent { Kept(context) }
+    }
 
-            WalletBalanceWidgetContent(
-                appLocked = shown.appLocked,
-                balance = widgetAmount(shown.balance, shown.currency, hidden = shown.hideAmounts),
-                currency = shown.currency,
-                period = shown.period,
-                income = widgetFigure(shown.income, shown.currency, hidden = shown.hideAmounts),
-                expense = widgetFigure(shown.expense, shown.currency, hidden = shown.hideAmounts),
-                colors = widgetColors(shown.theme, shown.palette.colorsFor(context), shown.minimalColors),
-                cornerRadius = cornerRadius.dp,
-                // Activity actions, so a tap opens the app directly instead of going through a
-                // broadcast receiver.
-                actions = WidgetActions(
-                    onIncomeClick = actionStartActivity(
-                        getAppStarter().addTransactionIntent(TransactionType.INCOME)
-                    ),
-                    onExpenseClick = actionStartActivity(
-                        getAppStarter().addTransactionIntent(TransactionType.EXPENSE)
-                    ),
-                    onTransferClick = actionStartActivity(
-                        getAppStarter().addTransactionIntent(TransactionType.TRANSFER)
-                    ),
-                    onWidgetClick = actionStartActivity(getAppStarter().homeIntent()),
+    /** The widget as the worker last kept it. */
+    @Composable
+    internal fun Kept(context: Context) {
+        val prefs = currentState<Preferences>()
+        val shown = prefs.shown()
+        // The app's corner radius, from Android 12; until the worker has read it, its default.
+        val cornerRadius = prefs[floatPreferencesKey(PrefsKey.CORNER_RADIUS)] ?: DefaultCornerRadiusDp
+
+        WalletBalanceWidgetContent(
+            appLocked = shown.appLocked,
+            balance = widgetAmount(shown.balance, shown.currency, hidden = shown.hideAmounts),
+            currency = shown.currency,
+            period = shown.period,
+            income = widgetFigure(shown.income, shown.currency, hidden = shown.hideAmounts),
+            expense = widgetFigure(shown.expense, shown.currency, hidden = shown.hideAmounts),
+            colors = widgetColors(shown.theme, shown.palette.colorsFor(context), shown.minimalColors),
+            cornerRadius = cornerRadius.dp,
+            // Activity actions, so a tap opens the app directly instead of going through a
+            // broadcast receiver.
+            actions = WidgetActions(
+                onIncomeClick = actionStartActivity(
+                    getAppStarter().addTransactionIntent(TransactionType.INCOME)
                 ),
-            )
-        }
+                onExpenseClick = actionStartActivity(
+                    getAppStarter().addTransactionIntent(TransactionType.EXPENSE)
+                ),
+                onTransferClick = actionStartActivity(
+                    getAppStarter().addTransactionIntent(TransactionType.TRANSFER)
+                ),
+                onWidgetClick = actionStartActivity(getAppStarter().homeIntent()),
+            ),
+        )
     }
 }

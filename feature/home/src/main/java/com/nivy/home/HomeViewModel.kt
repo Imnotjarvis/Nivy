@@ -57,7 +57,6 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.math.BigDecimal
@@ -176,7 +175,8 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             when (event) {
                 HomeEvent.BalanceClick -> onBalanceClick()
-                HomeEvent.HideAmountsClick -> onHideAmountsClick()
+                // Saved; the root view model hides or shows the amounts, here and everywhere.
+                is HomeEvent.HideAmounts -> appPreferences.setHideAmounts(event.hide)
                 is HomeEvent.PayOrGetPlanned -> payOrGetPlanned(event.transaction)
                 is HomeEvent.SkipPlanned -> skipPlanned(event.transaction)
                 is HomeEvent.SkipAllPlanned -> skipAllPlanned(event.transactions)
@@ -326,11 +326,6 @@ class HomeViewModel @Inject constructor(
             mainScreenState.selectTab(MainTab.ACCOUNTS)
             nav.navigateTo(MainScreen)
         }
-    }
-
-    // Saved; the root view model hides or shows the amounts, here and everywhere.
-    private suspend fun onHideAmountsClick() {
-        appPreferences.setHideAmounts(!appPreferences.hideAmounts.first())
     }
 
     private suspend fun payOrGetPlanned(transaction: Transaction) {

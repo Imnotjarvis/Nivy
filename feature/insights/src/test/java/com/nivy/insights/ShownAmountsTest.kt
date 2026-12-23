@@ -65,6 +65,7 @@ class ShownAmountsTest {
     @Test
     fun `an amount in the question's own words, with a plain space, is hidden too`() {
         "A 3,000 EUR trip leaves 5,450.00\u00A0EUR".amountsHidden("EUR") shouldBe "A **** EUR trip leaves ****\u00A0EUR"
+        "A 5k EUR trip takes 5 months".amountsHidden("EUR") shouldBe "A **** EUR trip takes 5 months"
     }
 
     @Test

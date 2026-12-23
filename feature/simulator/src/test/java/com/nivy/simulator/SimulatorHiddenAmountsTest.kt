@@ -1,10 +1,13 @@
 package com.nivy.simulator
 
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInspectionMode
 import com.nivy.simulator.insights.LentPressure
 import com.nivy.simulator.insights.LentRoom
 import com.nivy.simulator.insights.LentWhatIfSavings
@@ -104,8 +107,47 @@ class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
         amountsLeftOn(dearer) { Sheet() }
 
         // then
-        said shouldContainAll listOf("16,500.00 EUR", "11,600.00 EUR", "230.20 EUR a month", "For 11,600.00 EUR borrowed")
+        said shouldContainAll listOf(
+            "16,500.00 EUR",
+            "11,600.00 EUR",
+            "230.20 EUR a month",
+            "For 11,600.00 EUR borrowed",
+        )
         listOf("4,900.00 EUR", "316.00 EUR", "3.50 EUR", "526.00 EUR").forEach { said shouldNotContain it }
+    }
+
+    @Test
+    fun `an amount typed on the keypad shows, and hides again as it's typed back`() {
+        // given the tyres, saved at 420 EUR
+        sheet = SimulatorSample.sheet(ItemDraft.of(SimulatorSample.Items.last()))
+
+        // when
+        amountsLeftOn(tap("Amount"), tap("5"), tap("1"), tap("0"), tap("Enter")) { Sheet() }
+
+        // then
+        said shouldContain "510.00 EUR"
+
+        // when
+        amountsLeftOn(tap("Amount"), tap("4"), tap("2"), tap("0"), tap("Enter")) { Sheet() }
+
+        // then: what the month leaves is hidden too
+        said shouldNotContain "420.00 EUR"
+        said.count { it == "**** EUR" } shouldBe 2
+    }
+
+    @Test
+    fun `a keypad with nothing typed shows 0, a field's and the floor's`() {
+        // when
+        amountsLeftOn(tap("Final payment")) { Sheet() }
+
+        // then
+        said shouldContain "0.00"
+
+        // when
+        amountsLeftOn { Page(SimulatorSample.state(floor = 0.0).copy(settingFloor = true)) }
+
+        // then
+        said shouldContain "0.00"
     }
 
     @Test
@@ -148,14 +190,21 @@ class SimulatorHiddenAmountsTest : HiddenAmountsTest() {
     }
 
     @Composable
-    private fun Page(state: SimulatorState) {
-        NivyPreview(timeProvider = SimulatorSample.November9) { SimulatorUi(state = state, onEvent = {}) }
+    private fun Page(state: SimulatorState) = Preview { SimulatorUi(state = state, onEvent = {}) }
+
+    // The sheet, changed by what's typed in it as the view model changes it.
+    @Composable
+    private fun Sheet() = Preview {
+        ItemSheetModal(sheet, currency = "EUR", baseCurrency = "EUR") { event ->
+            if (event is SimulatorEvent.ChangeDraft) sheet = SimulatorSample.sheet(event.draft)
+        }
     }
 
     @Composable
-    private fun Sheet() {
+    private fun Preview(content: @Composable BoxWithConstraintsScope.() -> Unit) {
         NivyPreview(timeProvider = SimulatorSample.November9) {
-            ItemSheetModal(sheet, currency = "EUR", baseCurrency = "EUR", onEvent = {})
+            // The keypad asks the app for a setting of its own, which a preview doesn't have.
+            CompositionLocalProvider(LocalInspectionMode provides true) { content() }
         }
     }
 }

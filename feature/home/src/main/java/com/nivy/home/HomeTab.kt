@@ -197,7 +197,7 @@ private fun HomeLazyColumn(
                 leftADay = state.leftADay.takeIf { state.showsLeftADay },
 
                 onBalanceClick = { onEvent(HomeEvent.BalanceClick) },
-                onHideAmountsClick = { onEvent(HomeEvent.HideAmountsClick) },
+                onHideAmounts = { onEvent(HomeEvent.HideAmounts(it)) },
                 balanceLoaded = state.balanceLoaded,
                 statsLoaded = state.statsLoaded,
             )

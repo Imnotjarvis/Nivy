@@ -194,13 +194,14 @@ internal fun RidgesAxis(
     labels: @Composable (List<Pair<Float, String>>) -> Unit = { AxisLabels(it) },
 ) {
     val line = curves.first().line
-    BoxWithConstraints(if (AmountPrivacy.hidden) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+    BoxWithConstraints {
         val width = maxWidth
         val span = (width - NameRoom - RidgeStepX * (curves.size - 1)) / width
         val left = NameRoom / width
         labels(
             amountTicks(line, AxisAmounts).map { amount ->
-                (left + span * ((amount - line.lo) / (line.hi - line.lo)).toFloat()) to approxAmount(amount)
+                val place = left + span * ((amount - line.lo) / (line.hi - line.lo)).toFloat()
+                place to if (AmountPrivacy.hidden) "" else approxAmount(amount)
             }
         )
     }

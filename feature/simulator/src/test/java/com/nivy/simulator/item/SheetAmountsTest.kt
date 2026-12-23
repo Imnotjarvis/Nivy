@@ -77,8 +77,10 @@ class SheetAmountsTest {
         amounts(asked).workedNumber(218.47, MonthlyFrom) shouldBe "****"
         amounts(asked.copy(payment = 230.0)).of(Field.Payment) shouldBe "230.00 EUR"
         amounts(asked.copy(payment = 230.0)).workedNumber(233.5, MonthlyFrom) shouldBe "233.50"
-        // The rate it goes back to is the saved one, to its two decimals.
-        amounts(asked.typingRate()).workedNumber(218.47, MonthlyFrom) shouldBe "****"
+        // The rate it goes back to is the saved one, to its two decimals, whatever its currency has.
+        listOf("EUR", "BTC").forEach { currency ->
+            SheetAmounts(asked.typingRate(), loan, currency).workedNumber(218.47, MonthlyFrom) shouldBe "****"
+        }
     }
 
     @Test

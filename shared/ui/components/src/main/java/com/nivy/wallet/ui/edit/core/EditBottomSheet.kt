@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,11 +40,15 @@ import com.nivy.design.utils.lerp
 import com.nivy.design.utils.rememberInteractionSource
 import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.ui.R
+import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.theme.components.AccountsRow
 import com.nivy.wallet.ui.theme.components.topOutline
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
+import com.nivy.wallet.ui.theme.modal.hiddenInForm
 import com.nivy.wallet.utils.amountAndCode
+import com.nivy.wallet.utils.formatAlways
 import com.nivy.wallet.utils.rememberSwipeListenerState
+import com.nivy.wallet.utils.showsAsZero
 import com.nivy.wallet.utils.springBounce
 import com.nivy.wallet.utils.verticalSwipeListener
 import java.util.UUID
@@ -91,13 +96,11 @@ fun BoxWithConstraintsScope.EditBottomSheet(
     )
     val percentCollapsed = 1f - percentExpanded
 
-    val showConvertedAmountText = remember(type, convertedAmount, convertedAmountCurrencyCode) {
-        if (type == TransactionType.TRANSFER && convertedAmount != null && convertedAmountCurrencyCode != null) {
-            amountAndCode(convertedAmount, convertedAmountCurrencyCode)
-        } else {
-            null
-        }
-    }
+    // The amount the keypad gave, also after a rotation. While the app hides its amounts that one shows,
+    // as it was typed here, and any other is hidden: it was saved before, or filled in from what was.
+    var typedAmount by rememberSaveable(initialTransactionId) { mutableStateOf<Double?>(null) }
+    val untypedAmount = amount.takeUnless { it == typedAmount }
+    val amountHidden = hiddenInForm(amount, saved = untypedAmount, currency = currency)
 
     // How high the sheet reaches above the navigation bar, for what should stay clear of it.
     val density = LocalDensity.current
@@ -166,7 +169,10 @@ fun BoxWithConstraintsScope.EditBottomSheet(
             currency = currency,
             label = label,
             account = selectedAccount,
-            showConvertedAmountText = showConvertedAmountText,
+            amountHidden = amountHidden,
+            convertedAmountText = convertedAmount?.takeIf { type == TransactionType.TRANSFER }?.let { converted ->
+                convertedAmountCurrencyCode?.let { convertedText(converted, currency = it, hidden = amountHidden) }
+            },
             emptyAmount = emptyAmount,
             percentExpanded = percentExpanded,
             onShowAmountModal = {
@@ -226,7 +232,15 @@ fun BoxWithConstraintsScope.EditBottomSheet(
         dismiss = {
             setAmountModalShown(false)
         }
-    ) {
-        onAmountChanged(it)
+    ) { entered ->
+        // Enter on a saved amount as it is types nothing: it stays hidden.
+        if (untypedAmount == null || !(entered - untypedAmount).showsAsZero(NivyCurrency.fromCode(currency))) {
+            typedAmount = entered
+        }
+        onAmountChanged(entered)
     }
 }
+
+// What a transfer arrives as, hidden with its amount, which it would tell.
+private fun convertedText(amount: Double, currency: String, hidden: Boolean): String =
+    if (hidden) amountAndCode(amount, currency) else "${amount.formatAlways(currency)} $currency"

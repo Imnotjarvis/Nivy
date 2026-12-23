@@ -71,7 +71,7 @@ class HomeHiddenAmountsTest : HiddenAmountsTest() {
         hidden.amounts().shouldBeEmpty()
         hidden shouldContain "Show amounts"
         said shouldBe before
-        events shouldBe listOf(HomeEvent.HideAmountsClick, HomeEvent.HideAmountsClick)
+        events shouldBe listOf(HomeEvent.HideAmounts(true), HomeEvent.HideAmounts(false))
     }
 
     @Test
@@ -109,7 +109,7 @@ class HomeHiddenAmountsTest : HiddenAmountsTest() {
                 uiState = state,
                 onEvent = {
                     events += it
-                    if (it == HomeEvent.HideAmountsClick) AmountPrivacy.hidden = !AmountPrivacy.hidden
+                    if (it is HomeEvent.HideAmounts) AmountPrivacy.hidden = it.hide
                 },
             )
         }

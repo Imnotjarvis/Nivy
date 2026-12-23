@@ -22,7 +22,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
@@ -30,7 +29,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -216,8 +214,7 @@ internal fun RoomChart(
 internal fun RoomAxis(scale: RoomScale) {
     val labels = scale.labels()
     AxisLabels(
-        labels = labels.map { (place, amount) -> place to wholeAmount(amount) },
-        modifier = if (AmountPrivacy.hidden) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
+        labels = labels.map { (place, amount) -> place to if (AmountPrivacy.hidden) "" else wholeAmount(amount) },
         // From a down payment, a round amount close by gives way to it.
         optional = if (scale.from > 0) labels.indices.drop(1).toSet() else emptySet(),
     )
