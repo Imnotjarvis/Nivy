@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.InterceptPlatformTextInput
@@ -74,6 +75,7 @@ private object NoKeyboard : SoftwareKeyboardController {
 
 /** The editor's page showing [state]: a transaction saved already, unless its [screen] opens another. */
 @Composable
+@NonRestartableComposable
 internal fun BoxWithConstraintsScope.Editor(
     state: EditTransactionViewState,
     screen: EditTransactionScreen = state.saved(),
