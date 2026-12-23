@@ -84,7 +84,7 @@ class BalanceViewModelTest {
     }
 
     @Test
-    fun `a period chosen for the net worth screen is the one the app's screens show`() {
+    fun `a period chosen for the Balance page is the one the app's screens show`() {
         val january = TimePeriod(month = Month.monthsList()[0], year = 2027)
 
         viewModel.runTest(events = listOf(BalanceEvent.OnSetPeriod(january))) {

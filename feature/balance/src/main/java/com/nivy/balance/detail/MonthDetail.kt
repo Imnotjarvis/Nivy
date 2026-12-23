@@ -18,7 +18,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * The net worth screen's period in detail, amounts in the base currency: its balance a [step] at a
+ * The Balance page's period in detail, amounts in the base currency: its balance a [step] at a
  * time, what's still to come, where the money went and how, and what's owned and owed now.
  */
 @Immutable
@@ -215,12 +215,12 @@ data class Portion(val amount: Double, val count: Int)
 @Immutable
 data class CategoryChange(val category: Category?, val amount: Double, val change: Double?)
 
-/** The accounts in the balance, as now: what's owned, what's owed, and the net worth. */
+/** The accounts in the balance, as now: what's owned, what's owed, and the balance. */
 @Immutable
 data class Holdings(
     val assets: ImmutableList<Holding>,
     val debts: ImmutableList<Holding>,
-    val netWorth: Double,
+    val balance: Double,
 )
 
 @Immutable

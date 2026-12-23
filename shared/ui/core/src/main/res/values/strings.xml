@@ -11,7 +11,6 @@
     <string name="app_locked">App locked</string>
     <string name="authenticate_text">Authenticate to enter the app</string>
     <string name="unlock">Unlock</string>
-    <string name="current_balance">Current balance</string>
     <string name="balance_after_payments">Balance after planned payments</string>
     <string name="balance_planned_by">%1$s\u00A0%2$s planned by %3$s</string>
     <string name="balance_nothing_planned_by">Nothing planned by %1$s</string>
@@ -413,7 +412,7 @@
     <string name="due_on">Due on %1$s</string>
     <string name="upcoming">Upcoming</string>
     <string name="overdue">Overdue</string>
-    <!-- The net worth screen's month in detail -->
+    <!-- The Balance page's month in detail -->
     <string name="month_since">%1$s %2$s since %3$s</string>
     <string name="month_this_month">This month</string>
     <string name="month_your_habits">Your habits</string>
@@ -531,7 +530,7 @@
     </plurals>
     <string name="month_versus">vs %1$s</string>
     <string name="month_new">new</string>
-    <!-- The net worth screen's outlook: what the rest of the month likely holds -->
+    <!-- The Balance page's outlook: what the rest of the month likely holds -->
     <string name="month_likely">Forecast</string>
     <string name="month_likely_lowest">Down to about %1$s\u00A0%2$s around %3$s, the lowest ahead</string>
     <string name="month_stays_above">Should stay above %1$s %2$s</string>
@@ -1280,7 +1279,6 @@
     <string name="skip_all">Skip all</string>
     <string name="confirm_skip_all">Confirm skipping all</string>
     <string name="confirm_skip_all_description">Are you sure you want to skip all overdue planned payments?</string>
-    <string name="wallet_balance">Wallet balance</string>
     <string name="active_balance">Active balance</string>
     <string name="msg_select_account_to_transfer">Select the transfer destination</string>
     <string name="msg_enter_exchange_rate">Enter the exchange rate for this transfer</string>
@@ -1450,7 +1448,6 @@
     <string name="insights_shifts_line">%1$s against %2$s, a month on average</string>
     <string name="insights_shift_new">New</string>
     <string name="insights_shift_from_change">From %1$s a month, %2$s</string>
-    <string name="insights_accounts_in_balance">Accounts in the balance</string>
     <string name="insights_spending_a_month">Spending a month</string>
     <string name="insights_months">%1$s\u00A0months</string>
     <!-- An answer's salary split with a share asked: the split now, then at the share its slider

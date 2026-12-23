@@ -131,7 +131,7 @@ class InsightsPayloadUseCase @Inject constructor(
         val trackedFrom = transactionRepository.findFirstPaidTime()?.localDate()
         val tracked = days.trackedSince(trackedFrom)
         val wholeMonths = periodMonths(period.first, last, startDayOfMonth).filter { !it.cut && it.monthLast < today }
-        val netWorth = walletBalanceUseCase.balance(baseCurrency).toDouble()
+        val balance = walletBalanceUseCase.balance(baseCurrency).toDouble()
         val payload = InsightsPayload(
             today = today,
             currency = baseCurrency,
@@ -151,9 +151,9 @@ class InsightsPayloadUseCase @Inject constructor(
             shifts = context.shifts(trackedFrom),
             split = context.split(),
             planned = context.planned(),
-            ahead = context.ahead(now = netWorth),
+            ahead = context.ahead(now = balance),
             loans = context.loans(),
-            balance = Balance(now = cents(netWorth), runway = runway(netWorth, context.monthlySpending())),
+            balance = Balance(now = cents(balance), runway = runway(balance, context.monthlySpending())),
         )
         // What had no rate, once every amount is counted.
         payload.copy(missingRates = context.missingRates(paid, buckets, grouping))

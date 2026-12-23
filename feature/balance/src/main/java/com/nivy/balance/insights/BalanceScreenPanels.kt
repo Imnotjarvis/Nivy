@@ -24,7 +24,7 @@ import java.time.YearMonth
 import javax.inject.Inject
 
 /**
- * The net worth screen's panels of a month in Insights' answers: its balance day by day, what was
+ * The Balance page's panels of a month in Insights' answers: its balance day by day, what was
  * spent each day, and its spending against the month before's. Each is of the month the answer names,
  * or else of the last month asked, worked out as the screen works it out.
  */
@@ -73,7 +73,7 @@ class BalanceScreenPanels @Inject constructor(
     }
 }
 
-/** The net worth screen's panels, among those the screens lend Insights. */
+/** The Balance page's panels, among those the screens lend Insights. */
 @Module
 @InstallIn(SingletonComponent::class)
 interface BalanceScreenPanelsModule {
