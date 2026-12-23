@@ -10,7 +10,7 @@ class CategoriesHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `no amount can be read on the categories' cards`() {
         // when
-        val left = amountsLeftOn { CategoriesScreenUiTest(isDark = false) }
+        val left = amountsLeftOn { CategoriesSample(isDark = false) }
 
         // then
         left shouldBe emptySet()
@@ -20,7 +20,7 @@ class CategoriesHiddenAmountsTest : HiddenAmountsTest() {
     @Test
     fun `nor on the compact ones`() {
         // when
-        val left = amountsLeftOn { CategoriesScreenCompactUiTest(isDark = false) }
+        val left = amountsLeftOn { CategoriesSample(isDark = false, compact = true) }
 
         // then
         left shouldBe emptySet()
