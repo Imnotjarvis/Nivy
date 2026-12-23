@@ -17,10 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.data.model.Category
@@ -234,8 +235,9 @@ private fun TransferHeader(
 }
 
 /**
- * A transfer's two accounts in one pill: the one it leaves, an arrow, the one it goes to. With
- * [accountColors], each half takes its account's color. A deleted account reads as deleted.
+ * A transfer's two accounts in one pill: the one it leaves, an arrow, the one it goes to; one over
+ * the other where they don't fit side by side, so neither name is squeezed. With [accountColors],
+ * each half takes its account's color. A deleted account reads as deleted.
  */
 @Composable
 fun TransferAccounts(
@@ -244,80 +246,70 @@ fun TransferAccounts(
     accountColors: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Two tinted halves, the source account's color then the destination's, where both accounts
-    // are there to color them; a plain pill otherwise.
-    val card = MaterialTheme.colorScheme.surfaceVariant
-    val from = account?.takeIf { accountColors && toAccount != null }?.let { accountColor(it.color.value) }
-    val to = toAccount?.takeIf { from != null }?.let { accountColor(it.color.value) }
-    Row(
-        modifier = modifier
-            .then(
-                if (from != null && to != null) {
-                    Modifier
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                0f to from.tintOver(card),
-                                0.5f to from.tintOver(card),
-                                0.5f to to.tintOver(card),
-                                1f to to.tintOver(card)
-                            ),
-                            shape = PillShape
-                        )
-                } else {
-                    Modifier.background(MaterialTheme.colorScheme.surface, PillShape)
-                }
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Spacer(Modifier.width(8.dp))
+    // Two tinted halves where both accounts are there to color them; a plain pill otherwise.
+    val tinted = accountColors && account != null && toAccount != null
+    Layout(
+        content = {
+            TransferHalf(account, tinted) { color ->
+                Spacer(Modifier.width(12.dp))
+                NivyIcon(icon = R.drawable.ic_arrow_right, tint = color)
+                Spacer(Modifier.width(4.dp))
+            }
+            // As much room after the text as before the first icon's drawing, as a chip has.
+            TransferHalf(toAccount, tinted) { Spacer(Modifier.width(14.dp)) }
+        },
+        modifier = modifier.clip(PillShape),
+    ) { halves, constraints ->
+        val widths = halves.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val sideBySide = widths.sum() <= constraints.maxWidth
+        val widest = widths.max().coerceAtMost(constraints.maxWidth)
+        val (from, to) = halves.zip(widths) { half, width ->
+            half.measure(Constraints.fixedWidth(if (sideBySide) width else widest))
+        }
+        if (sideBySide) {
+            layout(from.width + to.width, maxOf(from.height, to.height)) {
+                from.placeRelative(0, 0)
+                to.placeRelative(from.width, 0)
+            }
+        } else {
+            layout(widest, from.height + to.height) {
+                from.placeRelative(0, 0)
+                to.placeRelative(0, from.height)
+            }
+        }
+    }
+}
 
-        val accountContrastColor = from?.onTint(from.tintOver(card)) ?: MaterialTheme.colorScheme.onSurface
+// One of a transfer's accounts, its icon and its name, on its own color when it's [tinted], then its
+// [end] in the same color as they are.
+@Composable
+private fun TransferHalf(account: Account?, tinted: Boolean, end: @Composable (Color) -> Unit) {
+    val own = account?.takeIf { tinted }?.let { accountColor(it.color.value) }
+    val fill = own?.tintOver(MaterialTheme.colorScheme.surfaceVariant) ?: MaterialTheme.colorScheme.surface
+    val color = own?.onTint(fill) ?: MaterialTheme.colorScheme.onSurface
+    Row(Modifier.background(fill), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(8.dp))
 
         ItemIconSDefaultIcon(
             iconName = account?.icon?.id,
             defaultIcon = R.drawable.ic_custom_account_s,
-            tint = accountContrastColor
+            tint = color
         )
 
         Spacer(Modifier.width(4.dp))
 
         Text(
+            // What's at the end keeps its room where the name goes on onto a second line.
             modifier = Modifier
+                .weight(1f, fill = false)
                 .padding(vertical = 8.dp),
             text = account?.name?.value ?: stringResource(R.string.deleted),
             style = MaterialTheme.typography.labelMedium.copy(
-                color = accountContrastColor,
+                color = color,
                 fontWeight = FontWeight.ExtraBold
             )
         )
 
-        Spacer(Modifier.width(12.dp))
-
-        NivyIcon(icon = R.drawable.ic_arrow_right, tint = accountContrastColor)
-
-        Spacer(Modifier.width(12.dp))
-
-        val toAccountContrastColor = to?.onTint(to.tintOver(card)) ?: MaterialTheme.colorScheme.onSurface
-
-        ItemIconSDefaultIcon(
-            iconName = toAccount?.icon?.id,
-            defaultIcon = R.drawable.ic_custom_account_s,
-            tint = toAccountContrastColor
-        )
-
-        Spacer(Modifier.width(4.dp))
-
-        Text(
-            modifier = Modifier
-                .padding(vertical = 8.dp),
-            text = toAccount?.name?.value ?: stringResource(R.string.deleted),
-            style = MaterialTheme.typography.labelMedium.copy(
-                color = toAccountContrastColor,
-                fontWeight = FontWeight.ExtraBold
-            )
-        )
-
-        // As much room after the text as before the first icon's drawing, as a chip has.
-        Spacer(Modifier.width(14.dp))
+        end(color)
     }
 }

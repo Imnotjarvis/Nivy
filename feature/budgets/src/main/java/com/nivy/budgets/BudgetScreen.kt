@@ -1,5 +1,6 @@
 package com.nivy.budgets
 
+import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.IconSize
 import java.util.UUID
 import com.nivy.budgets.buckets.BucketsSections
@@ -163,7 +164,7 @@ internal fun BoxWithConstraintsScope.UI(
             )
         }
 
-        Spacer(Modifier.height(150.dp)) // scroll hack
+        Spacer(Modifier.height(BarRoom))
     }
 
     ReorderModal(

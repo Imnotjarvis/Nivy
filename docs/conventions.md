@@ -261,14 +261,16 @@ One that looks smaller than those around it gives way to another drawing, as
   wide, so it's narrower than the panels around it, and its add menu ends where it does. A window
   too narrow for that leaves it 8 dp from each side, its tabs sharing what's left.
 - **Spacing:** on the 4 dp grid, except a value that centers or aligns something exactly, and the
-  pill bar's own sizes.
+  pill bar's own sizes. Under its last row, a page leaves 24 dp above the phone's navigation bar
+  (`PageEnd`), or 96 where the tabs' bar or a main action floats over its foot (`BarRoom`).
 - **Touch:** whatever can be tapped answers across 48 by 48 dp. Compose stretches a smaller
   control's reach to that on its own, as long as nothing else to tap is within it; a control with
-  something to tap that close is made 48 dp itself (`heightIn(min = 48.dp)`), as the add menu's Edit
-  is. A link, on its own or in a sentence, is underlined, in the text's color, so it doesn't lean on
-  the accent, which minimal colors don't have; an editor's amount, its one figure, has no line under
-  it, and a tap on it opens the amount panel. A control that would do nothing, like search's × with
-  nothing typed, isn't shown.
+  something to tap that close, or in a row that takes taps itself, is made 48 dp itself
+  (`heightIn(min = 48.dp)`), as the add menu's Edit and a chosen category's Remove are. A link, on
+  its own or in a sentence, is underlined, in the text's color, so it doesn't lean on the accent,
+  which minimal colors don't have; an editor's amount, its one figure, has no line under it, and a
+  tap on it opens the amount panel. A control that would do nothing, like search's × with nothing
+  typed, isn't shown.
 - **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads.
   A block close inside another one's corners, 8 dp in like a switch's selected half or
   the + in the pill bar, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
@@ -309,14 +311,15 @@ One that looks smaller than those around it gives way to another drawing, as
   search bar has. Only the box of Insights' question has a grey one, 3:1 or more against the page,
   as nothing but its hint says it's a field.
 - **Main actions:** a screen's or a dialog's main action is filled with the accent
-  (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its
-  own. Its verb says what it does: Add creates, Save keeps a change, Done closes a picker or a
-  setting's dialog with what's chosen (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks
-  Add or Save); Pay, Get and Transfer say what happens to the money. A list of settings applies a
-  tap and closes; a slider or a wheel applies with Done, and × leaves the setting as it was. A
-  page's sits alone at its foot, at the end, floating over the page (`MainActionBar`). Where it sits
-  at the foot with a back or × button, on a sheet or the transaction editor's bar, the two stand
-  apart, with no line drawn through them.
+  (`ModalPositiveButton`, or `NivyButton` on `Nivy`), never with green, black or a color of its own.
+  Of two buttons side by side, only the one used most is: Add expense on an account's or a
+  category's page and an investment's Update value, the other outlined. Its verb says what it does:
+  Add creates, Save keeps a change, Done closes a picker or a setting's dialog with what's chosen
+  (`ModalAdd`, `ModalSave`, `ModalDone`; `ModalAddSave` picks Add or Save); Pay, Get and Transfer
+  say what happens to the money. A list of settings applies a tap and closes; a slider or a wheel
+  applies with Done, and × leaves the setting as it was. A page's sits alone at its foot, at the
+  end, floating over the page (`MainActionBar`). Where it sits at the foot with a back or × button,
+  on a sheet or the transaction editor's bar, the two stand apart, with no line drawn through them.
 - **Clicks and ticks:** the phone answers a few moments by touch, each feel with one meaning
   (`Haptics.kt`). One click: what a button adds, saves or pays is saved, once it really is, not at
   the tap. Two quick ones: it's refused, and a message says why. A light tick: a slider passes a
@@ -556,8 +559,9 @@ One that looks smaller than those around it gives way to another drawing, as
   folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
   often, in the text's color, behind two confirmations: no red, and no Danger zone.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
-  category's chip, which every row there would repeat; a transfer keeps its two accounts, which
-  say which way the money went. A compact row leaves out its account line on that account's page.
+  category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
+  which way the money went, one over the other where both names don't fit on a line. A compact row
+  leaves out its account line on that account's page.
 - **Day totals:** a day's total is what came in less what went out: green with a + when more came
   in, otherwise in the text's color. A day where nothing came in or went out, only transfers or
   rows left out, shows none.
@@ -583,6 +587,8 @@ One that looks smaller than those around it gives way to another drawing, as
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is
   24 sp, so the first leads. An amount being entered, at the top of an editor or a dialog, is 40 sp.
+  The font would join characters typed one after the other into a symbol, as it's made for code:
+  that's off (`NivyTypography`), so "->" and "--" in a note stay as typed.
 - **Section titles:** a section of a sheet or a panel, like the account sheet's "Account type" or
   the icon picker's groups, is titled in `SectionTitle`: 16 sp (`titleMedium`), ExtraBold, in the
   text's color, at the edge of what it heads, with no line beside it. Sections stand apart by room
@@ -596,11 +602,12 @@ One that looks smaller than those around it gives way to another drawing, as
   so that its year fits at any text size.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
-  what's over a limit or below zero, short or overdue. Never in an account's or category's color,
-  nor in the accent, which means an action, a choice or a state. A chart's marks for money out are
-  in the text's color too. A finding is in the text's color; an adverse one is red, with words that
-  say so. A level, like the simulator's pressure, is a word in the text's color, never a traffic
-  light, and progress, like a loan paid back, is in the accent at every level.
+  what's over a limit or below zero, short or overdue; green and red stay so in minimal colors. An
+  amount is never in an account's or category's color, nor in the accent, which means an action, a
+  choice or a state. A chart's marks for money out are in the text's color too. A finding is in the
+  text's color; an adverse one is red, with words that say so. A level, like the simulator's
+  pressure, is a word in the text's color, never a traffic light, and progress, like a loan paid
+  back, is in the accent at every level.
 - **Buckets:** Budgets' four buckets are shades of the palette's accent (`BucketShade`), each 3:1 or
   more against the panel. Spending money is the accent and Bills the shade farthest from it in
   lightness, so fixed and flexible spending on Balance and Trends, which take Bills' and Spending
@@ -636,25 +643,26 @@ One that looks smaller than those around it gives way to another drawing, as
   shows by its shape, never by fading: a dashed line for what's planned or charged later, a dotted
   one for a likely course or a pace, a light fill inside a full-strength edge (`lightFilled`) for an
   amount that can still change (a month not finished yet, a planned split, the usual pace), and an
-  outline (`outlined`) for a month or year a range only partly covers. A limit is a grey tick; a
-  bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its mark
-  (`LegendMark`), and a legend lists only what its chart draws. A category's or an account's own
-  color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside it, or
-  in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the panel
-  (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
+  outline (`outlined`) for a month or year a range only partly covers. The fill under a balance's or
+  a value's line is light and even, down to its chart's foot (`lineOverArea`). A limit is a grey
+  tick; a bar gone past its limit is red, with a gap where the limit falls. A key is drawn like its
+  mark (`LegendMark`), and a legend lists only what its chart draws. A category's or an account's
+  own color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside
+  it, or in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the
+  panel (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
   its title 8 dp after it; a tab has its title there. At the end are the page's own round buttons,
-  48 dp each and 8 dp apart, whose names TalkBack reads. What's under the row starts 16 dp below it,
-  or 8 dp for a grey line that goes with the title. A title is never cut or made smaller: too long
-  for its room, it goes on onto a second line, and where one of its words has no room beside the
-  buttons, it goes under them. The header scrolls away with its page; where it stays, as in Reports,
-  Expenses and a budget's page, it's solid, and on Expenses, Income and a budget's page, once the
-  total under it has scrolled away, the total takes the title's place ("Expenses 1,480.00 EUR",
-  `TotalPageHeader`). An account's, a category's or a loan's page has its arrow in the same place, on
-  its color, and its name under it. The arrow leaves a page; a × closes what lies over one, an
-  editor or a sheet. The page that only searches has the arrow in its field.
+  48 dp each and 8 dp apart, whose names TalkBack reads, Delete last and red. What's under the row
+  starts 16 dp below it, or 8 dp for a grey line that goes with the title. A title is never cut or
+  made smaller: too long for its room, it goes on onto a second line, and where one of its words has
+  no room beside the buttons, it goes under them. The header scrolls away with its page; where it
+  stays, as in Reports, Expenses and a budget's page, it's solid, and on Expenses, Income and a
+  budget's page, once the total under it has scrolled away, the total takes the title's place
+  ("Expenses 1,480.00 EUR", `TotalPageHeader`). An account's, a category's or a loan's page has its
+  arrow in the same place, on its color, and its name under it. The arrow leaves a page; a × closes
+  what lies over one, an editor or a sheet. The page that only searches has the arrow in its field.
 - **Headers:** an account's, a category's or a loan's colored header stands 1.15:1 or more off the
   page, in light, dark and minimal colors (`headerTintOver`): a tint fainter than that takes as
   much more of its color as it needs, and a color itself too near the page goes on toward the

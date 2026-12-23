@@ -1,9 +1,7 @@
 package com.nivy.wallet.ui.component.quickadd
 
 import com.nivy.design.system.colors.tinted
-import com.nivy.design.system.shapes.SoftOutline
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -40,8 +38,11 @@ import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.ui.R
 import com.nivy.wallet.data.AppBaseData
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.amountPrefix
+import com.nivy.wallet.ui.component.transaction.compactRowPadding
 import com.nivy.wallet.ui.component.transaction.label
+import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.utils.amountAndCode
@@ -74,7 +75,7 @@ fun QuickAddMenuRow(
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuickAddIcon(quickAdd, baseData, size = 32.dp)
+        QuickAddIcon(quickAdd, baseData, size = 32.dp, on = surface, plain = MaterialTheme.colorScheme.surfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(
             modifier = Modifier.weight(1f),
@@ -99,27 +100,27 @@ fun QuickAddMenuRow(
 }
 
 /**
- * A quick add in their list, as Home's compact rows show a transaction: its category's icon on
- * its color, its name over its account, and its signed amount, or that it's entered each time.
+ * A quick add as a row of their list's panel, [piece], as Home's compact rows show a transaction: its
+ * category's icon on its color, its name over its account, and its signed amount, or that it's entered
+ * each time.
  */
 @Composable
 fun QuickAddRow(
     quickAdd: QuickAdd,
     baseData: AppBaseData,
+    piece: PanelPiece,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val page = MaterialTheme.colorScheme.background
+    val panel = MaterialTheme.colorScheme.surfaceVariant
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .border(SoftOutline, MaterialTheme.shapes.medium)
+            .panelPiece(piece, panel)
             .clickable(onClick = onClick)
-            .padding(8.dp),
+            .compactRowPadding(piece),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QuickAddIcon(quickAdd, baseData, size = 40.dp)
+        QuickAddIcon(quickAdd, baseData, size = 40.dp, on = panel, plain = MaterialTheme.colorScheme.surface)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -150,13 +151,12 @@ fun QuickAddRow(
             Text(
                 text = amount,
                 style = MaterialTheme.typography.numberBodyLarge.copy(
-                    color = amountColor(quickAdd.type, page, MaterialTheme.colorScheme.onSurface),
+                    color = amountColor(quickAdd.type, panel, MaterialTheme.colorScheme.onSurface),
                     fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
             )
         }
-        Spacer(Modifier.width(8.dp))
     }
 }
 
@@ -197,13 +197,13 @@ private fun QuickAdd.accounts(baseData: AppBaseData): String {
     return "$from → ${name(to) ?: stringResource(R.string.deleted)}"
 }
 
-// The category's icon on a light tint of its color, as Home's compact rows draw it; a transfer's
-// arrows on grey.
+// The category's icon on a light tint of its color over what it's [on], as Home's compact rows draw it;
+// a transfer's arrows, or no category's icon, on [plain].
 @Composable
-private fun QuickAddIcon(quickAdd: QuickAdd, baseData: AppBaseData, size: Dp) {
+private fun QuickAddIcon(quickAdd: QuickAdd, baseData: AppBaseData, size: Dp, on: Color, plain: Color) {
     val category = baseData.categories.find { it.id == quickAdd.category }
-    val tinted = category?.let { categoryColor(it.color.value).tinted(MaterialTheme.colorScheme.surface) }
-    val background = tinted?.fill ?: MaterialTheme.colorScheme.surfaceVariant
+    val tinted = category?.let { categoryColor(it.color.value).tinted(on) }
+    val background = tinted?.fill ?: plain
     Box(
         modifier = Modifier
             .size(size)

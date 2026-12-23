@@ -20,12 +20,12 @@ import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.component.quickadd.QuickAddMenuRow
 import com.nivy.wallet.ui.component.quickadd.QuickAddRow
+import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewQuickAdd
 import com.nivy.wallet.ui.previewTransaction
 import com.nivy.wallet.ui.theme.components.TwoAmountsRow
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1Row
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.shouldBe
@@ -52,7 +52,6 @@ class HiddenAmountPartsTest : HiddenAmountsTest() {
                 BudgetRow(name = "Food", spent = 312.4, limit = 400.0, currency = "EUR")
                 BudgetRow(name = "Fun", spent = 120.0, limit = 100.0, currency = "EUR")
                 LeftOutNote(persistentListOf(LeftOutLine(R.string.left_out_amount, 10_000.0)), currency = "EUR")
-                AmountCurrencyB1Row(amount = 85.5, currency = "EUR")
                 TwoAmountsRow(
                     startLabel = "Income this month",
                     startAmount = 3_045.0,
@@ -116,7 +115,7 @@ class HiddenAmountPartsTest : HiddenAmountsTest() {
         amountsLeftOn {
             page {
                 QuickAddMenuRow(coffee, Data, onClick = {}, onLongClick = {})
-                QuickAddRow(coffee, Data, onClick = {})
+                QuickAddRow(coffee, Data, PanelPiece(first = true, last = true), onClick = {})
             }
         } shouldBe emptySet()
 

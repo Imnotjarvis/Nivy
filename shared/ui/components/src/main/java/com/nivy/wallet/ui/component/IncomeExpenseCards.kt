@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableOn
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
@@ -56,10 +58,11 @@ import com.nivy.wallet.utils.unbroken
 /**
  * The income and expense tiles, as Home has them: each one's glyph and label in grey, its total
  * with its code, and how many transactions it counts, in grey; with [hasAddButtons], a button
- * under each to add one, as on an account's or a category's page, where both always show. Without
- * buttons, a side with no transactions and nothing to its total is left out, the other taking the
- * whole width, and with neither there are no tiles. The tiles are [tileColor]: on a page's tinted
- * header, the page's surface, which the tint stands off; on the page, the panels' surfaceVariant.
+ * under each to add one, as on an account's or a category's page, where both always show: Add
+ * expense is the page's main action, Add income the other. Without buttons, a side with no
+ * transactions and nothing to its total is left out, the other taking the whole width, and with
+ * neither there are no tiles. The tiles are [tileColor]: on a page's tinted header, the page's
+ * surface, which the tint stands off; on the page, the panels' surfaceVariant.
  * Where the totals count transfers, as Reports' can, [transfersCountedFor] names the accounts they
  * were counted for, and the counts take them in as the totals do (see [tileCounts]).
  */
@@ -113,6 +116,7 @@ fun IncomeExpensesCards(
                 figureColor = readableOn(tileColor),
                 detail = greyText(countText(expenseCount), grey),
                 addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
+                mainButton = true,
                 tileColor = tileColor,
                 figuresModifier = figuresModifier,
                 onClick = expenseHeaderCardClicked,
@@ -191,7 +195,7 @@ internal fun showsTile(hasAddButtons: Boolean, count: Int, total: Double): Boole
 /**
  * An investment account's tiles: the money invested, with the cash beside it (or the transfers in,
  * when its cash isn't entered) and a button to transfer more; and the gain on it, or a dash before a
- * value was entered, with a button to enter one. There's no glyph for them.
+ * value was entered, with a button to enter one, the page's main action. There's no glyph for them.
  */
 @Composable
 fun InvestmentCards(
@@ -245,6 +249,7 @@ fun InvestmentCards(
                 grey = grey,
             ),
             addButtonText = stringResource(R.string.update_value),
+            mainButton = true,
             tileColor = tileColor,
             onAddClick = onUpdateValue,
         )
@@ -350,8 +355,8 @@ private fun figureThenWords(figure: String, figureColor: Color, words: String, g
 /**
  * A tile: its [glyph], when there's one, and its [label] in grey; its [figure] in [figureColor]; its
  * [detail], a count or a second figure, when it has one; and, with [addButtonText], the button that
- * adds to it, in the accent as every main action is, 8 dp in from the tile's sides and bottom. The
- * text's colors are worked out on [tileColor].
+ * adds to it, 8 dp in from the tile's sides and bottom: in the accent where it's the page's main
+ * action, [mainButton], outlined otherwise. The text's colors are worked out on [tileColor].
  * @param figuresModifier draws the figure and the detail, apart from the tile: named for them.
  * @param figureEnd how near the tile's end the figure comes before its code goes on the next line.
  * @param onClick what a tap on the tile does; with none, the tile isn't tappable.
@@ -367,6 +372,7 @@ private fun Tile(
     figureEnd: Dp = 16.dp,
     detail: AnnotatedString? = null,
     addButtonText: String? = null,
+    mainButton: Boolean = false,
     @DrawableRes glyph: Int? = null,
     onClick: (() -> Unit)? = {},
     onAddClick: () -> Unit = {},
@@ -381,7 +387,8 @@ private fun Tile(
             .padding(top = 16.dp, bottom = if (addButtonText != null) 8.dp else 16.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
+            // A glyph has room of its own around it, so its drawing starts where the figure does.
+            modifier = Modifier.padding(start = if (glyph != null) 8.dp else 16.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (glyph != null) {
@@ -418,16 +425,19 @@ private fun Tile(
             Spacer(Modifier.height(16.dp))
             // Where the other tile is taller, the button stays at the bottom, in line with its.
             Spacer(Modifier.weight(1f))
+            // 8 dp inside the tile on three sides: corners concentric with the tile's.
+            val shape = nestedShape(8.dp)
+            val fill = if (mainButton) Nivy else tileColor
             NivyButton(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 8.dp)
+                    .then(if (mainButton) Modifier else Modifier.border(SoftOutline, shape)),
                 text = addButtonText,
-                backgroundColor = Nivy,
-                // 8 dp inside the tile on three sides: corners concentric with the tile's.
-                shape = nestedShape(8.dp),
+                backgroundColor = fill,
+                shape = shape,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = readableOn(Nivy),
+                    color = readableOn(fill),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                 ),

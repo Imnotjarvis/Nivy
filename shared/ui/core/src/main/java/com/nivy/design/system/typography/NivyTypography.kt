@@ -26,6 +26,8 @@ private fun mono(weight: FontWeight, size: TextUnit) = TextStyle(
     fontFamily = JetBrainsMono,
     fontWeight = weight,
     fontSize = size,
+    // JetBrains Mono is made for code: left on, "->" or "--" typed in a note is drawn as one symbol.
+    fontFeatureSettings = "'calt' 0",
 )
 
 private fun TextStyle.asNumber(weight: FontWeight) = copy(fontWeight = weight)

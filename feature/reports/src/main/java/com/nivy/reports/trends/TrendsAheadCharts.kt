@@ -116,7 +116,7 @@ private fun Density.ridgeLayout(width: Float, height: Float, curves: List<Curve>
     nameRoom = NameRoom.toPx(),
     stepX = RidgeStepX.toPx(),
     stepY = RidgeStepY.toPx(),
-    tall = RidgeTall.toPx(),
+    tall = height - OverRidges.toPx(),
     floorInset = FloorInset.toPx(),
     line = curves.first().line,
     curves = curves.map { it.heights },
@@ -269,7 +269,7 @@ internal fun FaceChart(
 // The amount at [x] across a canvas [width] px wide that this line spans.
 private fun AmountLine.amountAt(x: Float, width: Int): Double = lo + (hi - lo) * (x / width.coerceAtLeast(1))
 
-/** The height of both the ridges' and a month's canvas. */
+/** The height of the ridges' and a month's canvas, where they aren't given more. */
 internal val AheadChartHeight = 176.dp
 
 /** The room left of the ridges for the months' names. */
@@ -278,7 +278,9 @@ internal val NameRoom = 36.dp
 /** How far right each month further on stands from the one before. */
 internal val RidgeStepX = 24.dp
 private val RidgeStepY = 28.dp
-private val RidgeTall = 84.dp
+
+// Over the tallest ridge: the months further on, each a step up, and the target's amount.
+private val OverRidges = 92.dp
 private val FloorInset = 1.dp
 private val EdgeWidth = 2.dp
 private val TargetWidth = 1.dp

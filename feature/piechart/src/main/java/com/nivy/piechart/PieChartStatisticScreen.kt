@@ -42,6 +42,7 @@ import com.nivy.wallet.ui.component.LeftOutNote
 import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.lines
 import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.TotalPageHeader
 import com.nivy.wallet.ui.theme.modal.ChoosePeriodModal
 import com.nivy.wallet.ui.theme.wallet.PeriodSelector
@@ -205,9 +206,8 @@ internal fun BoxWithConstraintsScope.UI(
             )
         }
 
-        // The list already keeps clear of the navigation bar.
         item {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(PageEnd))
         }
     }
 

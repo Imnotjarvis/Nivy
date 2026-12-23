@@ -91,20 +91,27 @@ internal fun AheadPanel(
         // goes under the title too, so the panel is as tall in both views.
         widestLegend = { LegendText(runs) },
     ) {
-        Column(view.modifier) {
-            when (val shown = view.shown) {
-                null -> {
+        // As tall as the tallest of its views, whichever is shown, so nothing under the panel moves:
+        // every view is laid out, unseen, and the shown one's chart takes what its notes leave.
+        Box {
+            (listOf<Int?>(null) + spread.indices).forEach { each ->
+                Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
+                    Spacer(Modifier.height(AheadChartHeight))
+                    UnderChart(each, outlook, ahead, curves, currency, target)
+                }
+            }
+            Column(Modifier.matchParentSize().then(view.modifier)) {
+                val shown = view.shown
+                if (shown == null) {
                     RidgesChart(
                         curves = curves,
                         names = ahead.map { monthName(it).take(ShortMonth) },
                         target = target,
                         targetLabel = targetLabel,
+                        modifier = Modifier.weight(1f),
                         onPick = onPick,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    RidgesAxis(curves)
-                }
-                else -> {
+                } else {
                     FaceChart(
                         month = spread[shown],
                         band = outlook.months[shown],
@@ -113,69 +120,77 @@ internal fun AheadPanel(
                         snap = { snappedTarget(it, nearest, spread[shown].alone.line) },
                         onBack = { onPick(null) },
                         onTarget = onTarget,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.height(4.dp))
-                    FaceAxis(spread[shown], outlook.months[shown])
                 }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        // Every view's notes, one over the other, only the shown one seen: the panel is as tall as
-        // the tallest, whichever view is shown.
-        Box {
-            (listOf<Int?>(null) + spread.indices).forEach { each ->
-                val notes = if (each == view.shown) view.modifier else Modifier.alpha(0f).clearAndSetSemantics {}
-                Column(notes) {
-                    if (each == null) {
-                        PanelNote(
-                            stringResource(
-                                R.string.trends_ahead_likely_end,
-                                monthName(ahead.first()),
-                                approxAmount(nearest),
-                                currency,
-                            )
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        ContextNote(stringResource(R.string.trends_ahead_tap_month))
-                    } else {
-                        val band = outlook.months[each]
-                        val ends = spread[each].ends
-                        PanelNote(
-                            stringResource(
-                                R.string.trends_ahead_below,
-                                likelihood(below(ends, target), ends.size, capitalized = true),
-                                approxAmount(target),
-                                currency,
-                            )
-                        )
-                        // The first month's runs went below by then just as they end below.
-                        if (each > 0) {
-                            val lows = spread[each].lows
-                            Spacer(Modifier.height(4.dp))
-                            PanelNote(
-                                text = stringResource(
-                                    R.string.trends_ahead_by_then,
-                                    likelihood(below(lows, target), lows.size, capitalized = true),
-                                ),
-                                fontWeight = FontWeight.Normal,
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        ContextNote(
-                            stringResource(
-                                R.string.trends_ahead_between,
-                                approxAmount(band.low),
-                                approxAmount(band.high),
-                                currency,
-                            )
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        ContextNote(stringResource(R.string.trends_ahead_drag))
-                    }
-                }
+                UnderChart(shown, outlook, ahead, curves, currency, target)
             }
         }
     }
+}
+
+// What's under a view's chart: the amounts along it, or a [month]'s low, middle and high; then its
+// notes. The ridges' view has no month.
+@Composable
+private fun UnderChart(
+    month: Int?,
+    outlook: NetWorthOutlook,
+    ahead: List<TimePeriod>,
+    curves: List<Curve>,
+    currency: String,
+    target: Double,
+) {
+    Spacer(Modifier.height(4.dp))
+    if (month == null) {
+        RidgesAxis(curves)
+        Spacer(Modifier.height(12.dp))
+        PanelNote(
+            stringResource(
+                R.string.trends_ahead_likely_end,
+                monthName(ahead.first()),
+                approxAmount(outlook.months.first().likely),
+                currency,
+            )
+        )
+        Spacer(Modifier.height(4.dp))
+        ContextNote(stringResource(R.string.trends_ahead_tap_month))
+        return
+    }
+    val band = outlook.months[month]
+    val ends = outlook.spread[month].ends
+    FaceAxis(outlook.spread[month], band)
+    Spacer(Modifier.height(12.dp))
+    PanelNote(
+        stringResource(
+            R.string.trends_ahead_below,
+            likelihood(below(ends, target), ends.size, capitalized = true),
+            approxAmount(target),
+            currency,
+        )
+    )
+    // The first month's runs went below by then just as they end below.
+    if (month > 0) {
+        val lows = outlook.spread[month].lows
+        Spacer(Modifier.height(4.dp))
+        PanelNote(
+            text = stringResource(
+                R.string.trends_ahead_by_then,
+                likelihood(below(lows, target), lows.size, capitalized = true),
+            ),
+            fontWeight = FontWeight.Normal,
+        )
+    }
+    Spacer(Modifier.height(4.dp))
+    ContextNote(
+        stringResource(
+            R.string.trends_ahead_between,
+            approxAmount(band.low),
+            approxAmount(band.high),
+            currency,
+        )
+    )
+    Spacer(Modifier.height(4.dp))
+    ContextNote(stringResource(R.string.trends_ahead_drag))
 }
 
 /** How many [runs] the months ahead are simulated by, said in the legend's place: "2,000 simulations". */

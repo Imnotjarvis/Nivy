@@ -34,10 +34,12 @@ import com.nivy.wallet.ui.theme.components.ItemIconMDefaultIcon
 import com.nivy.design.system.colors.readableOn
 import com.nivy.wallet.ui.theme.modal.edit.AccountModal
 import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
-import com.nivy.wallet.ui.theme.wallet.AmountCurrencyB1Row
+import com.nivy.wallet.ui.theme.wallet.figureAndCode
+import com.nivy.wallet.utils.format
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.accountColor
 import com.nivy.design.system.colors.onTint
+import com.nivy.design.system.typography.numberTitleLarge
 
 @Composable
 internal fun BoxWithConstraintsScope.OnboardingAccounts(
@@ -144,11 +146,9 @@ private fun AccountCard(
                 )
             )
 
-            AmountCurrencyB1Row(
-                amount = accountBalance.balance,
-                currency = account.asset.code,
-                amountFontWeight = FontWeight.ExtraBold,
-                textColor = readableOn(headerColor)
+            Text(
+                text = figureAndCode(accountBalance.balance.format(account.asset.code), account.asset.code),
+                style = MaterialTheme.typography.numberTitleLarge.copy(color = readableOn(headerColor)),
             )
         }
 
