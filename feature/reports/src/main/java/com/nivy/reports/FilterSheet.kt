@@ -197,6 +197,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     AmountModal(
         id = remember(localFilter.id, localFilter.minAmount) { UUID.randomUUID() },
         visible = minAmountModalShown,
+        title = stringResource(R.string.report_filter_minimum),
         currency = baseCurrency,
         initialAmount = localFilter.minAmount?.takeIf { it > 0 },
         dismiss = { minAmountModalShown = false },
@@ -205,6 +206,7 @@ internal fun BoxWithConstraintsScope.FilterSheet(
     AmountModal(
         id = remember(localFilter.id, localFilter.maxAmount) { UUID.randomUUID() },
         visible = maxAmountModalShown,
+        title = stringResource(R.string.report_filter_maximum),
         currency = baseCurrency,
         initialAmount = localFilter.maxAmount?.takeIf { it > 0 },
         dismiss = { maxAmountModalShown = false },
