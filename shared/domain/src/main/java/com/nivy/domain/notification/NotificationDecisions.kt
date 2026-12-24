@@ -194,9 +194,9 @@ object NotificationDecisions {
     // A card tells two payments apart only when both show one.
     private fun cardsAgree(one: String?, other: String?) = one == null || other == null || one == other
 
-    private fun Earlier.isWallet() = packageName == PaymentNotificationReader.GoogleWallet
+    private fun Earlier.isWallet() = packageName in PaymentNotificationReader.Wallets
 
-    private fun Posted.isWallet() = packageName == PaymentNotificationReader.GoogleWallet
+    private fun Posted.isWallet() = packageName in PaymentNotificationReader.Wallets
 
     private val AddedOrWould = setOf(Outcome.Added, Outcome.WouldAdd)
     private val Repeatable = setOf(Outcome.Added, Outcome.WouldAdd, Outcome.SamePayment)

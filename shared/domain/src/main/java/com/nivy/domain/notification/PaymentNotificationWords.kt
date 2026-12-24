@@ -34,7 +34,8 @@ private val Codes = listOf(
 
 // AmountPattern's groups: a currency, as a symbol or a code, then the number; or the number,
 // then its currency as a symbol or a code. Codes are in capitals, as apps write them, but euro's.
-// Both are on one line: a title like "MARKET 1234" isn't the number of the "$3.89" under it.
+// Both are on one line: a title like "MARKET 1234" isn't the number of the "$3.89" under it, nor
+// is the shop's in Samsung Wallet's "MARKET 284 EUR 5.99".
 internal const val SymbolBefore = 1
 internal const val CodeBefore = 2
 internal const val NumberAfterCurrency = 3
@@ -42,7 +43,8 @@ internal const val NumberBeforeCurrency = 4
 internal const val SymbolAfter = 5
 internal const val CodeAfter = 6
 internal val AmountPattern = Regex(
-    """(?:($Symbol)|\b($Codes)(?![A-Za-z])):? ?($Number)|($Number) ?(?:($Symbol)|($Codes)\b)""",
+    """(?:($Symbol)|\b($Codes)(?![A-Za-z])):? ?($Number)|""" +
+        """($Number) ?(?:($Symbol)|($Codes)\b(?! ?\d+[.,]\d{2}(?:\n|$)))""",
 )
 internal val Decimals = Regex("""[.,](\d{1,2})$""")
 
@@ -186,7 +188,7 @@ internal val WaySigns = linkedMapOf(
     ),
     MoneyWay.Cash to signs("preliev\\w*", "prelevat\\w*", "withdrawal", "withdrew"),
     MoneyWay.Spent to signs(
-        "pagat\\w*", "spes[oa]", "pagament\\w*", "acquisto", "acquisti", "acquistat[oa]", "addebit\\w*",
+        "pagat\\w*", "spes[oai]", "pagament\\w*", "acquisto", "acquisti", "acquistat[oa]", "addebit\\w*",
         "operazion\\w*",
         "autorizzat\\w*", "transazion\\w*", "utilizzo", "utilizzat[oa]", "paid", "spent", "payment", "purchased?",
         "purchases", "charged?", "debited", "transaction",
@@ -196,7 +198,7 @@ internal val WaySigns = linkedMapOf(
 // ---- The shop or the person
 
 // What only comes before a shop's name.
-internal val ShopLeadIn = leadIns("presso", "c/o", "at", "@", "(?:a|in) favore di", "da parte di")
+internal val ShopLeadIn = leadIns("presso", "c/o", "at", "@", "(?:a|in) favore di", "da parte di", "per:")
 
 // The other words before a shop, or a person, by which way the money went.
 internal val LeadIns: Map<MoneyWay?, Regex> = mapOf(

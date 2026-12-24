@@ -65,11 +65,17 @@ private val SymbolCurrencies = mapOf(
  * why the notification isn't a payment. Codes, holds, declines, reminders, offers and access
  * alerts carry amounts too, so they're told apart by their words. A sentence is read by itself
  * where it can be: what a bank adds after it (the balance, "see the receipt", "not you?") says
- * nothing about the payment. Only Google Wallet needs a rule of its own: its payments have no verb.
+ * nothing about the payment. Only the wallets need rules of their own: their payments have no verb.
  */
 object PaymentNotificationReader {
     /** Google Wallet: its payments name the shop in the title and have no verb. */
     const val GoogleWallet = "com.google.android.apps.walletnfcrel"
+
+    /** Samsung Wallet: the card in the title, then the shop and the amount, with no verb. */
+    const val SamsungWallet = "com.samsung.android.spay"
+
+    /** The apps that tell of a payment beside the bank that makes it. */
+    val Wallets = setOf(GoogleWallet, SamsungWallet)
 
     fun read(notification: NotificationText): Reading {
         val title = notification.title?.let(::normalize).orEmpty()
@@ -99,13 +105,20 @@ object PaymentNotificationReader {
         .trim()
 
     private fun money(notification: NotificationText, title: String, all: String, amount: Amount): Reading.Money {
-        val fromWallet = notification.packageName == GoogleWallet
         val card = CardPatterns.firstNotNullOfOrNull { it.find(all)?.groupValues?.get(1) }
         val sentence = sentenceAround(all, amount)
-        // Wallet's title is the shop's name, whose words say nothing of the money.
-        val way = wayOf(all, title.takeUnless { fromWallet }, sentence, amount)
-            ?: MoneyWay.Spent.takeIf { fromWallet && (card != null || PaidWith.matchesAt(all, amount.end)) }
-        val shop = if (fromWallet) shopTitle(title, notification.appName) else null
+        val shop = when (notification.packageName) {
+            GoogleWallet -> shopTitle(title, notification.appName)
+            SamsungWallet -> clean(all.substring(0, amount.start).substringAfterLast('\n'))
+            else -> null
+        }
+        val way = when (notification.packageName) {
+            // The words here are the shop's name, and say nothing of the money.
+            SamsungWallet -> MoneyWay.Spent.takeIf { shop != null }
+            GoogleWallet -> wayOf(all, title = null, sentence, amount)
+                ?: MoneyWay.Spent.takeIf { card != null || PaidWith.matchesAt(all, amount.end) }
+            else -> wayOf(all, title, sentence, amount)
+        }
         val named = shop ?: merchantIn(all, sentence, amount, way)
         val titled = titleMerchant(title, notification.appName)
         return Reading.Money(

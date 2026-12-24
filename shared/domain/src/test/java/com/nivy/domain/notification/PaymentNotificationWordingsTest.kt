@@ -4,6 +4,7 @@ import com.nivy.domain.notification.MoneyWay.Received
 import com.nivy.domain.notification.MoneyWay.Sent
 import com.nivy.domain.notification.MoneyWay.Spent
 import com.nivy.domain.notification.Why.Declined
+import com.nivy.domain.notification.Why.NoAmount
 import com.nivy.domain.notification.Why.NotYet
 import com.nivy.domain.notification.Why.Offer
 import io.kotest.assertions.assertSoftly
@@ -29,6 +30,15 @@ class PaymentNotificationWordingsTest {
             to money(Spent, 550, "LADEN AM PLATZ", currency = "CHF"),
         wallet(null, "€9,90 with Demo Card ••0000") to money(Spent, 990, null, card = "0000"),
         wallet("Pagamento rifiutato", "€12,40 con Visa ••0000") to Reading.Ignored(Declined),
+    )
+
+    @Test
+    fun `Samsung Wallet, the card in the title and the shop before the amount`() = expect(
+        samsung("Prova Visa Card", "NEGOZIO LOUNGE CAD 31.30")
+            to money(Spent, 3130, "NEGOZIO LOUNGE", currency = "CAD"),
+        samsung("Prova Visa Card", "SQ *BAR TRANSFER'S PLA EUR 3.75") to money(Spent, 375, "SQ *BAR TRANSFER'S PLA"),
+        samsung("Prova Visa Card", "NEGOZIO # 284 EUR 5.99") to money(Spent, 599, "NEGOZIO # 284"),
+        samsung("Samsung Wallet", "You earned 8 points.") to Reading.Ignored(NoAmount),
     )
 
     @Test
@@ -59,7 +69,10 @@ class PaymentNotificationWordingsTest {
     )
 
     @Test
-    fun `UniCredit's and Revolut's, as terse as they are`() = expect(
+    fun `UniCredit's, Fineco's, Trade Republic's and Revolut's, as terse as they are`() = expect(
+        bank("Negozio", "Spesi 36,99 € presso Negozio.") to money(Spent, 3699, "Negozio"),
+        bank(null, "Fineco: Autorizzato utilizzo Carta ***1234 Importo: 6,01 EUR, per: NEGOZIO il 23/12/2026")
+            to money(Spent, 601, "NEGOZIO", card = "1234"),
         bank(
             null,
             "UniCredit: autorizzata op.Internet 19,99 EUR carta *1210 c/o NEGOZIO*7215 Dublin 01/01/26 21:59. " +
@@ -118,6 +131,13 @@ class PaymentNotificationWordingsTest {
     private fun wallet(title: String?, text: String) = NotificationText(
         packageName = PaymentNotificationReader.GoogleWallet,
         appName = "Wallet",
+        title = title,
+        text = text,
+    )
+
+    private fun samsung(title: String?, text: String) = NotificationText(
+        packageName = PaymentNotificationReader.SamsungWallet,
+        appName = "Samsung Wallet",
         title = title,
         text = text,
     )
