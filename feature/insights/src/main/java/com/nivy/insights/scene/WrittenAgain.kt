@@ -14,15 +14,18 @@ import kotlinx.serialization.json.putJsonObject
 // The answers of a chat as they go with its next question: which do, and each written again as a model writes
 // one, so that the model sees its own answers, and can change a panel of one.
 
+/** The turns of this chat, the oldest first, that go with its next question: the last [MostBefore]. */
+internal fun List<SavedTurn>.goingAlong(): List<SavedTurn> = takeLast(MostBefore)
+
 /**
  * The turns of [before], a chat's, the oldest first, whose answers go with a question over the [totals], by their
- * [SavedTurn.totals]' id, and so are the ones its answer can change: those over the same ones, the last
- * [MostBefore], by the surface each has in that request: "a1", "a2" and on. The question's own answer is the
- * next. The reader and the sender both go by this.
+ * [SavedTurn.totals]' id, and so are the ones its answer can change: of those that go ([goingAlong]) the ones over
+ * the same, by the surface each has in that request: "a1", "a2" and on. The question's own answer is the next. The
+ * reader and the sender both go by this.
  */
 internal fun surfacesOf(before: List<SavedTurn>, totals: String): Map<String, SavedTurn> =
-    before.filter { it.totals?.id == totals && it.scenes.isNotEmpty() }
-        .takeLast(MostBefore)
+    before.goingAlong()
+        .filter { it.totals?.id == totals && it.scenes.isNotEmpty() }
         .mapIndexed { index, turn -> "a${index + 1}" to turn }
         .toMap()
 

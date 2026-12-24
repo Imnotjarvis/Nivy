@@ -111,6 +111,25 @@ class ReplySoFarTest {
     }
 
     @Test
+    fun `an amount of nobody's waits for its slider, never read as where the one before it was`() = runTest {
+        // given: 135, half of an average, where the slider before was at 200
+        val before = sampleChat(3)
+        val panel = part("p1", "Panel", """"title":"With half",${children("x1", "v1")}""")
+        val figure = part("x1", "Figures", """"items":[{"label":"Shopping","value":"{set.shopping}"}]""")
+        val most = """"most":"{c.3.2026-11}""""
+        val slider = part("v1", "Slider", """"label":"A month",$most,"value":{"path":"/set/shopping"}""")
+        val sentence = "With shopping at {set.shopping}, rent is {c.1.avg}"
+        val reply = answered(listOf("p1"), panel, figure, slider, set = """"shopping":135""", sentence = sentence)
+
+        // then
+        written("What if I halve it?", reply, before)
+        val come = reply.indexOf(slider) + slider.length
+        val reading = readingOf(asked("What if I halve it?", before), before)
+        reading.read(reply.take(come - 1), over = false).turn.shouldBeNull()
+        reading.read(reply.take(come), over = false).turn.shouldNotBeNull()
+    }
+
+    @Test
     fun `an answer over many lines, in a fence`() = runTest {
         val spread = replyAt("chat/1-where-it-went").replace("{\"", "{\n  \"").replace("},", "},\n")
         written(SampleQuestions[0], "Here it is:\n```json\n$spread\n```")

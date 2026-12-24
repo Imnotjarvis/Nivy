@@ -98,7 +98,7 @@ class InsightsAskingTest : InsightsPageTest() {
 
     @Test
     fun `an answer that breaks off shows what came of it, isn't kept, and leaves its question in the box`() {
-        listOf(OpenRouterEnd.TimedOut, OpenRouterEnd.OutOfRoom, OpenRouterEnd.Done).forEach { ended ->
+        listOf(OpenRouterEnd.TimedOut, OpenRouterEnd.OutOfRoom, OpenRouterEnd.Failed).forEach { ended ->
             answers(OpenRouterAnswer(Partway, ended = null), OpenRouterAnswer(Partway, ended))
             test(*ask("Where did it go?")) {
                 last.progress shouldBe AnswerProgress.Stopped
@@ -109,6 +109,17 @@ class InsightsAskingTest : InsightsPageTest() {
         // and it's not asked for again by itself: there's something to show
         asked.size shouldBe 3
         saves.shouldBeEmpty()
+    }
+
+    @Test
+    fun `an answer the model ended is kept, though what's after its first sentence can't be read`() {
+        answers(OpenRouterAnswer(Partway, ended = null), done(Partway))
+        test(*ask("Where did it go?")) {
+            last.progress shouldBe AnswerProgress.Whole
+            last.turn.sentences shouldBe Said.take(1)
+            question shouldBe ""
+            saves shouldBe listOf(SavedChat(listOf(last.turn)))
+        }
     }
 
     @Test

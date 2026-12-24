@@ -54,6 +54,7 @@ data class SavedSet(val id: String, val label: String, val amount: Double)
  * @property grouping how they were grouped, a grouping's key (a day, a month or a year).
  * @property currency the currency of every amount.
  * @property today the day they were sent.
+ * @property monthStartDay the day of the month months started on, which says which month [today] was in.
  * @property figures the value of each id the scenes point at.
  * @property names the names and dates in them with a number, which a sentence may hold as they are.
  */
@@ -63,6 +64,7 @@ data class SavedTotals(
     val grouping: String,
     val currency: String,
     @Serializable(with = KSerializerLocalDate::class) val today: LocalDate,
+    val monthStartDay: Int,
     val figures: Map<String, SavedFigure> = emptyMap(),
     val names: List<String> = emptyList(),
 )

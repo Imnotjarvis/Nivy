@@ -44,9 +44,9 @@ internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
 
 /**
  * A panel's slots, read against the [payload] that was sent, never another, and the numbers the person
- * [typed]: words held to a [line]'s rules, values worked out and written as a sentence's are, by the
- * [totals], and series, buckets, months, rates and amounts typed as the payload and the question hold
- * them. Each is null when it doesn't pass.
+ * [typed] in the chat: words held to a [line]'s rules, values worked out and written as a sentence's are,
+ * by the [totals], series, buckets and months as the payload holds them, and rates and amounts as the
+ * person typed them. Each is null when it doesn't pass.
  */
 internal class PanelSlots(
     private val payload: InsightsPayload,
@@ -71,8 +71,8 @@ internal class PanelSlots(
 
     /**
      * The amount [text] gives a panel Nivy fills, what a What if tries or the floor it keeps to: a [value]
-     * that's one, as {calc:250} or {calc:-1200/12} is where the question holds the number. Null for
-     * anything else, as for 12 alone, or for 10 or 0.1 where the question has only "10%", a share.
+     * that's one, as {calc:250} or {calc:-1200/12} is where the person typed the number in the chat. Null
+     * for anything else, as for 12 alone, or for 10 or 0.1 where they typed only "10%", a share.
      */
     fun amount(text: String): SavedValue? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }
 
@@ -109,8 +109,8 @@ internal class PanelSlots(
         ?.takeUnless { YearMonth.parse(it).isAfter(monthOf(payload.today, payload.monthStartDay)) }
 
     /**
-     * [rate], a share as a fraction, when it's above 0 and 1 at most, and one the question holds, as
-     * typed or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
+     * [rate], a share as a fraction, when it's above 0 and 1 at most, and one the person typed in the
+     * chat, as it is or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
      */
     fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && Measure.Typed in typed.measuresOf(it) }
 

@@ -105,7 +105,7 @@ class AnsweringTest {
     }
 
     @Test
-    fun `an answer cut within a part, or with one it names missing, broke off, however it ended`() = runTest {
+    fun `an answer cut within a part, or with one it names missing, broke off, unless the model ended it`() = runTest {
         // given: the last bracket gone, and a panel that never came
         val cut = RentWas.dropLast(1)
         val missing = RentWas.replace(""""children":["s1"]""", """"children":["s1","p1"]""")
@@ -113,8 +113,13 @@ class AnsweringTest {
 
         // then
         listOf(cut, missing).forEach { reply ->
-            listOf(OpenRouterEnd.Done, OpenRouterEnd.TimedOut).forEach { ended ->
-                shownOf(ending(reply, ended)).single().shows.seen().progress shouldBe AnswerProgress.Stopped
+            mapOf(
+                OpenRouterEnd.Done to AnswerProgress.Whole,
+                OpenRouterEnd.TimedOut to AnswerProgress.Stopped,
+                OpenRouterEnd.Failed to AnswerProgress.Stopped,
+                OpenRouterEnd.OutOfRoom to AnswerProgress.Stopped,
+            ).forEach { (ended, progress) ->
+                shownOf(ending(reply, ended)).single().shows.seen().progress shouldBe progress
             }
         }
     }
@@ -130,6 +135,8 @@ class AnsweringTest {
             written(none) to InsightsFailure.NothingPassed,
             written("I can't say") to InsightsFailure.Unreadable,
             written("", OpenRouterEnd.TimedOut) to InsightsFailure.TimedOut,
+            // the first was sent, so never that nothing was
+            written("", OpenRouterEnd.Unreachable) to InsightsFailure.Failed,
         ).forEach { (second, failure) ->
             shownOf(written(none), second).map { it.shows } shouldBe listOf(waiting, InsightsShows.Failed(failure))
         }

@@ -109,7 +109,7 @@ data class OpenRouterAnswer(val content: String, val ended: OpenRouterEnd?, val 
 
 /** How an answer from OpenRouter ended. */
 enum class OpenRouterEnd {
-    /** The model wrote all it would. */
+    /** The model wrote all it would, as it or OpenRouter said. */
     Done,
 
     /** The model had more to write, but no room left for it (`max_tokens`). */
@@ -130,7 +130,7 @@ enum class OpenRouterEnd {
     /** Too many requests at once (429). */
     TooManyRequests,
 
-    /** OpenRouter, or the model's provider, failed otherwise. */
+    /** OpenRouter, or the model's provider, failed otherwise, or closed the stream with no word of its end. */
     Failed,
 }
 
@@ -158,10 +158,12 @@ private fun chatRequest(model: String, messages: List<ChatMessage>) = ChatReques
     stream = true,
 )
 
-// What has come of an answer so far: what the model wrote, what it was charged, and whether it ran out of room.
+// What has come of an answer so far: what the model wrote, what it was charged, whether it said that it stopped, and
+// whether it ran out of room.
 private class Written {
     val content = StringBuilder()
     var cost: Double? = null
+    var stopped = false
     var outOfRoom = false
 
     fun ended(end: OpenRouterEnd) = OpenRouterAnswer(content.toString(), end, cost)
@@ -169,22 +171,26 @@ private class Written {
 
 // Emits the answer in [stream], server-sent events, each time a chunk brings more of it, then how it
 // ended: with an error in a chunk, as a provider's failure comes once OpenRouter has answered 200, or
-// with the stream. That it ran out of room, and then what it was charged, come after its last words.
+// with the stream. Why the model stopped, and then what it was charged, come after its last words: a
+// stream that closes before it says why, or that it's done, broke off.
 private suspend fun FlowCollector<OpenRouterAnswer>.emitWritten(stream: ByteReadChannel, written: Written) {
     var ended: OpenRouterEnd? = null
     while (ended == null) {
-        val chunk = stream.nextData()?.let(::chunkIn)
+        val data = stream.nextData()
+        val chunk = data?.takeIf { it != DoneMark }?.let(::chunkIn)
         val choice = chunk?.choices?.firstOrNull()
         val error = chunk?.error ?: choice?.error
         val more = choice?.delta?.content.orEmpty()
         written.content.append(more)
+        if (choice?.finishReason != null) written.stopped = true
         if (choice?.finishReason == OutOfTokens) written.outOfRoom = true
         chunk?.usage?.cost.dollars()?.let { written.cost = it }
         ended = when {
             error != null -> endOf((error.code as? JsonPrimitive)?.intOrNull)
             chunk != null -> null
             written.outOfRoom -> OpenRouterEnd.OutOfRoom
-            else -> OpenRouterEnd.Done
+            written.stopped || data == DoneMark -> OpenRouterEnd.Done
+            else -> OpenRouterEnd.Failed
         }
         if (ended != null) {
             emit(written.ended(ended))
@@ -194,12 +200,12 @@ private suspend fun FlowCollector<OpenRouterAnswer>.emitWritten(stream: ByteRead
     }
 }
 
-// The data of the stream's next event; null once it's done. Whatever isn't data is passed over: the
+// The data of the stream's next event; null once it's closed. Whatever isn't data is passed over: the
 // comments that keep the connection open (": OPENROUTER PROCESSING") and the blank lines between events.
 private suspend fun ByteReadChannel.nextData(): String? {
     var line = readLine()
     while (line != null && !line.startsWith(DataPrefix)) line = readLine()
-    return line?.removePrefix(DataPrefix)?.trim()?.takeIf { it != DoneMark }
+    return line?.removePrefix(DataPrefix)?.trim()
 }
 
 // The chunk in an event's [data]; one that isn't JSON, or not a chunk's, has nothing in it.

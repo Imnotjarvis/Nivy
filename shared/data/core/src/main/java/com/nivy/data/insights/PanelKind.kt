@@ -2,7 +2,7 @@ package com.nivy.data.insights
 
 /**
  * A slot of data the model gives for a panel of Insights' answer: references to the payload that was
- * sent, or a month or an amount of the question's. A slot its kind doesn't use is left empty.
+ * sent, or a month or an amount the person typed in the chat. A slot its kind doesn't use is left empty.
  */
 enum class PanelSlot {
     /** Series, by their ids as the payload names them: "spending", "c.3", "budget.1". */
@@ -20,7 +20,7 @@ enum class PanelSlot {
     /** A month, YYYY-MM. */
     Month,
 
-    /** A share as a fraction, 0.4 for 40%, one the question holds. */
+    /** A share as a fraction, 0.4 for 40%, one the person typed in the chat. */
     Rate,
 
     /** What a What if kind tries, one amount: a change in a month's spending, or a purchase's price. */

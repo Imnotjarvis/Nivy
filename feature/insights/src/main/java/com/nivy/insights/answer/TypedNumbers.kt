@@ -10,16 +10,17 @@ import kotlin.math.abs
 
 /**
  * The numbers the person typed in the [texts], the questions they asked, each as it may be meant: "5,000",
- * "5.000", "5000" and "5k" are one number, and "two" and "half" are numbers too. They're the only ones an
- * answer may repeat in its words, and, but for the calendar's, the only plain numbers a formula may hold:
- * any other is one the model came up with.
+ * "5.000", "5000" and "5k" are one number, in the digits of any script, and "two" and "half" are numbers too.
+ * They're the only ones an answer may repeat in its words, a percent only where it was typed as one, and, but
+ * for the calendar's, the only plain numbers a formula may hold: any other is one the model came up with.
  */
 internal class TypedNumbers(texts: List<String>) {
     private val typed = texts.flatMap { numbersIn(it, InDigitsOrWords) }
 
     /** Whether the person typed every number in [words]. */
     fun holdAllOf(words: String): Boolean = numbersIn(words, InDigits).all { number ->
-        typed.any { it.text == number.text || it.values.any(number.values::contains) }
+        typed.filter { it.percent || it.beforePercent || !number.percent }
+            .any { it.text == number.text || it.values.any(number.values::contains) }
     }
 
     /**
@@ -41,8 +42,14 @@ internal class TypedNumbers(texts: List<String>) {
     }
 }
 
-// A number typed as [text], what it may stand for, its [values], and whether it's typed as a [percent].
-private data class TypedNumber(val text: String, val values: List<Double>, val percent: Boolean) {
+// A number typed as [text], what it may stand for, its [values], whether it's typed as a [percent], and whether it
+// comes just [beforePercent], as the 10 of "10 or 20%", and so may be one too.
+private class TypedNumber(
+    val text: String,
+    val values: List<Double>,
+    val percent: Boolean,
+    val beforePercent: Boolean,
+) {
     // What a formula may hold of it.
     val inFormulas: List<Quantity>
         get() = values.flatMap { value ->
@@ -55,10 +62,17 @@ private data class TypedNumber(val text: String, val values: List<Double>, val p
         }
 }
 
-private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> = pattern.findAll(text).toList().map { match ->
-    val (number, scale, percent) = match.destructured
-    val times = Scales[scale.lowercase()] ?: 1.0
-    TypedNumber(number, valuesOf(number).map { it * times }, percent = percent.isNotEmpty())
+private fun numbersIn(text: String, pattern: Regex): List<TypedNumber> = text.inAscii().let { ascii ->
+    pattern.findAll(ascii).toList().map { match ->
+        val (number, scale, percent) = match.destructured
+        val times = Scales[scale.lowercase()] ?: 1.0
+        TypedNumber(
+            text = number,
+            values = valuesOf(number).map { it * times },
+            percent = percent.isNotEmpty(),
+            beforePercent = OnToPercent.matchesAt(ascii, match.range.last + 1),
+        )
+    }
 }
 
 // A number in words, or in digits as English writes it, 1,234.56, or as much of Europe does, 1.234,56.
@@ -94,11 +108,16 @@ private val Words: Map<String, List<Double>> = mapOf(
 
 private val Scales = mapOf("k" to 1_000.0, "hundred" to 100.0, "thousand" to 1_000.0)
 
-// 0-9, not \d: on a phone that takes every script's digits, which toDouble() doesn't read.
+// 0-9, as the text is read with its digits in ASCII.
 private const val Digits = """[0-9]+(?:[.,][0-9]+)*"""
 
+private const val Percent = """(?:%|per\s?cent)"""
+
 // What may come after a number: "k", "hundred" or "thousand", then "%" or "percent".
-private const val After = """\s?(k\b|hundred\b|thousand\b)?\s*(%|per\s?cent)?"""
+private const val After = """\s?(k\b|hundred\b|thousand\b)?\s*($Percent)?"""
+
+// What comes after a number typed in one breath with a percent: " or 20%", ", 15 or 20 percent", "-20%".
+private val OnToPercent = Regex("(?:\\s*(?:,|-|\u2013|or\\b|and\\b|to\\b)\\s*$Digits)+\\s*$Percent", RegexOption.IGNORE_CASE)
 
 private val InDigits = Regex("($Digits)$After", RegexOption.IGNORE_CASE)
 

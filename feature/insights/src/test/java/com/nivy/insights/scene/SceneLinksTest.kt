@@ -3,6 +3,7 @@ package com.nivy.insights.scene
 import com.nivy.data.insights.SavedLink
 import com.nivy.data.model.CategoryId
 import com.nivy.insights.InsightsSample
+import com.nivy.insights.answer.byYear
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -83,6 +84,29 @@ class SceneLinksTest {
         opened(""""screen":"category","id":"c.3","bucket":"2025-11"""").shouldBeNull()
         opened(""""screen":"spending","bucket":"November"""").shouldBeNull()
         payload.opened(Json.parseToJsonElement(part("l1", "Link")).jsonObject, "Last 12 months").shouldBeNull()
+    }
+
+    @Test
+    fun `a bucket is read as a number too, and one there that isn't one is no link to the whole period`() {
+        // given: totals by year, whose keys are numbers
+        val years = byYear(2)
+        fun opened(bucket: String) = years.opened(
+            Json.parseToJsonElement(link(""""screen":"spending",$bucket""")).jsonObject,
+            period = "Last 2 years",
+        )
+        val all = opened(""""bucket":null""").shouldNotBeNull()
+
+        // then
+        opened(""""bucket":2025""").shouldNotBeNull() shouldBe opened(""""bucket":"2025"""")
+        opened(""""bucket":2025""")?.to shouldBe LocalDate.of(2025, 12, 31)
+        opened(""""month":2025""") shouldBe opened(""""bucket":2025""")
+        listOf("2024", "true", """["2025"]""", """{"key":"2025"}""").forEach { none ->
+            opened(""""bucket":$none""").shouldBeNull()
+            opened(""""month":$none""").shouldBeNull()
+        }
+        // none given is the whole period, however it's said
+        all.from shouldBe LocalDate.of(2025, 1, 1)
+        opened(""""bucket":""""") shouldBe all
     }
 
     @Test

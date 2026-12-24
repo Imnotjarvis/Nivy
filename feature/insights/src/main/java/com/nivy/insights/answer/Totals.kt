@@ -18,6 +18,9 @@ internal interface Totals {
     /** The day they were sent. */
     val today: LocalDate
 
+    /** The day of the month months start on. */
+    val monthStartDay: Int
+
     /** The names and dates in them with a number, which an answer may hold as they are, the longest first. */
     val numberedNames: List<String>
 
@@ -29,6 +32,7 @@ internal interface Totals {
 internal class SentTotals(private val payload: InsightsPayload) : Totals {
     override val currency: String get() = payload.currency
     override val today: LocalDate get() = payload.today
+    override val monthStartDay: Int get() = payload.monthStartDay
 
     override val numberedNames: List<String> by lazy {
         val texts = payload.figures.values.mapNotNull { (it.value as? FigureValue.Text)?.value }
@@ -49,6 +53,7 @@ internal class SentTotals(private val payload: InsightsPayload) : Totals {
 internal class KeptTotals(private val kept: SavedTotals) : Totals {
     override val currency: String get() = kept.currency
     override val today: LocalDate get() = kept.today
+    override val monthStartDay: Int get() = kept.monthStartDay
     override val numberedNames: List<String> get() = kept.names
 
     override fun lookup(id: String): FigureValue? = kept.figures[id]?.toValue()

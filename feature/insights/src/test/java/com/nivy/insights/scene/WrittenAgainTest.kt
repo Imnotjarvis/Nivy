@@ -108,8 +108,8 @@ class WrittenAgainTest {
     }
 
     @Test
-    fun `the last 20 answers over the same totals go, numbered from the first of them`() = runTest {
-        // given: 22 of them, and between them one over others and one that never came
+    fun `of the last 20 turns those over the same totals go, numbered from the first of them`() = runTest {
+        // given: 22 over the same, and between them one over others and one that never came
         val answered = List(22) { asked("Is 300 enough?").copy(askedAt = it + 1L) }.map {
             readingOf(it).read(answered(emptyList()), over = true).turn.shouldNotBeNull()
         }
@@ -121,10 +121,12 @@ class WrittenAgainTest {
         val surfaces = surfacesOf(chat, totals)
 
         // then
-        surfaces.keys.toList() shouldContainExactly (1..20).map { "a$it" }
-        surfaces.values.map { it.askedAt } shouldContainExactly (3L..22L).toList()
+        surfaces.keys.toList() shouldContainExactly (1..18).map { "a$it" }
+        surfaces.values.map { it.askedAt } shouldContainExactly (5L..22L).toList()
         surfacesOf(chat, "another").values.toList() shouldContainExactly listOf(other)
         surfacesOf(chat, "a third").entries.shouldBeEmpty()
+        // and one before the last 20 doesn't, though there's room for it
+        surfacesOf(listOf(other) + answered, "another").entries.shouldBeEmpty()
     }
 
     @Test

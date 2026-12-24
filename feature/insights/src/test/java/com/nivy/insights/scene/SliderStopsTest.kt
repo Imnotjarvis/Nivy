@@ -137,6 +137,56 @@ class SliderStopsTest {
     }
 
     @Test
+    fun `it stops short of where its panel's words, or a count, would go below zero`() = runTest {
+        // given: 270.44 less it, and how many times that goes in 1,200
+        val less = "{calc:c.3.avg-set.cap}"
+        val times = "{calcCount:1200/(c.3.avg-set.cap)}"
+        suspend fun most(words: String = "", value: String = "{set.cap}", note: String = "", start: Int = 200) = shown(
+            answered(
+                listOf("p1"),
+                part("p1", "Panel", """"title":"With a cap",$words${children("x1", "v1")}"""),
+                part("x1", "Figures", """"items":[{"label":"What it comes to","value":"$value"$note}]"""),
+                slider("{c.3.2026-11}"),
+                set = """"cap":$start""",
+            ),
+        ).shouldNotBeNull().first<Slider>().stops
+
+        // then
+        val under = SavedStops(0.0, 270.0, 10.0)
+        most(""""finding":"You'd save $less more a month",""") shouldBe under
+        most(""""note":"You'd save $less more a month",""") shouldBe under
+        most(""""legend":"$less less",""") shouldBe under
+        most(note = ""","note":"$less less"""") shouldBe under
+        most(value = times) shouldBe under
+        // below zero where it starts, it stays there
+        most(""""finding":"You'd save $less more a month",""", start = 300) shouldBe SavedStops(280.0, 420.0, 10.0)
+        // but an amount may go below zero, and words that aren't there say nothing
+        most(value = less) shouldBe SavedStops(0.0, 420.0, 10.0)
+        most(""""finding":"You'd save $less more in 99 months",""") shouldBe SavedStops(0.0, 420.0, 10.0)
+    }
+
+    @Test
+    fun `two sliders that a count is worked out by never take their panel away`() = runTest {
+        // given: 1,200 over what one has more than the other, in steps of 10 and of 5
+        val reply = answered(
+            listOf("p1"),
+            part("p1", "Panel", """"title":"Two of them",${children("x1", "v1", "v2")}"""),
+            figures("{calcCount:1200/(set.cap-set.trip)}"),
+            slider("{c.3.2026-11}"),
+            slider("{calc:300}", name = "trip", id = "v2"),
+            set = """"cap":200,"trip":55""",
+        )
+
+        // when
+        val turns = emptyList<SavedTurn>().andAsked("What about 300 and 1,200?", reply)
+
+        // then
+        val (cap, trip) = turns.scene.ofParts.single().parts.filterIsInstance<Slider>().map { it.stops }
+        cap shouldBe SavedStops(60.0, 420.0, 10.0)
+        trip shouldBe SavedStops(0.0, 55.0, 5.0)
+    }
+
+    @Test
     fun `with one stop left there's no slider, and its panel stays as it starts`() = runTest {
         // given: an amount over nothing a stop up, in the panel, and a stop down, in the sentence
         val scene = shown(

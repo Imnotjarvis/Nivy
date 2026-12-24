@@ -3,7 +3,9 @@ package com.nivy.insights.scene
 import com.nivy.data.insights.SavedLink
 import com.nivy.domain.usecase.insights.CategorySpending
 import com.nivy.domain.usecase.insights.InsightsPayload
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * What a [link] of an answer opens, over the payload that was sent: a category's expenses, or every one's, in one
@@ -38,6 +40,8 @@ private fun InsightsPayload.expenses(category: CategorySpending?, context: JsonO
     )
 }
 
-// A category's id or a bucket's key, also in the braces models write around one now and then; null for none.
-private fun JsonObject.key(name: String): String? =
-    string(name)?.trim()?.removeSurrounding("{", "}")?.ifEmpty { null }
+// A category's id or a bucket's key, also in the braces models write around one now and then, or with no quotes, as a
+// year's; null for none. Anything else there is as it's written, which is no one's.
+private fun JsonObject.key(name: String): String? = get(name)?.takeUnless { it is JsonNull }
+    ?.let { (it as? JsonPrimitive)?.content ?: it.toString() }
+    ?.trim()?.removeSurrounding("{", "}")?.ifEmpty { null }

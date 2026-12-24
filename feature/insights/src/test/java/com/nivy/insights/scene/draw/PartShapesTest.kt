@@ -83,6 +83,19 @@ class PartShapesTest {
     }
 
     @Test
+    fun `what happens now is where its line starts, and nothing is always in the chart's height`() {
+        // given: 200 out now, and 200 in
+        val cost = course(now = null, tried = 50.0, Course.Once("Laptop", 0, -200.0), months = 3).lines()
+        val gain = course(now = null, tried = 50.0, Course.Once("Bonus", 0, 200.0), months = 3).lines()
+
+        // then
+        cost.main shouldContainExactly listOf(-200.0, -150.0, -100.0, -50.0)
+        cost.low to cost.high shouldBe (-200.0 to 0.0)
+        gain.main shouldContainExactly listOf(200.0, 250.0, 300.0, 350.0)
+        gain.low to gain.high shouldBe (0.0 to 350.0)
+    }
+
+    @Test
     fun `lines that stay at nothing still have a height to be drawn on`() {
         val lines = course(now = 0.0, tried = 0.0).lines()
         lines.low shouldBe 0.0

@@ -96,9 +96,9 @@ class OpenRouterDataSourceTest {
                 ": OPENROUTER PROCESSING\n\n" +
                     data("""{"choices":[{"delta":{"role":"assistant","content":"","reasoning":"Spending is up"}}]}""") +
                     ": OPENROUTER PROCESSING\n\n" +
-                    chunk("""{"answer":[{"text":"Spending """) +
-                    chunk("""was {spending.total}"""") +
-                    chunk(""","role":"answer"}],"panels":[]}""") +
+                    chunk("""{"version":"v0.9",""") +
+                    chunk(""""createSurface":{"surfaceId":"a1",""") +
+                    chunk(""""catalogId":"nivy/insights/1"}}""") +
                     data("""{"choices":[{"delta":{"content":""},"finish_reason":"stop"}]}""") +
                     data("""{"choices":[],"usage":{"completion_tokens":21,"cost":0.001592325}}""") +
                     Done,
@@ -107,8 +107,8 @@ class OpenRouterDataSourceTest {
 
         // then
         asking().toList() shouldBe listOf(
-            OpenRouterAnswer("""{"answer":[{"text":"Spending """, ended = null),
-            OpenRouterAnswer("""{"answer":[{"text":"Spending was {spending.total}"""", ended = null),
+            OpenRouterAnswer("""{"version":"v0.9",""", ended = null),
+            OpenRouterAnswer("""{"version":"v0.9","createSurface":{"surfaceId":"a1",""", ended = null),
             OpenRouterAnswer(Written, ended = null),
             OpenRouterAnswer(Written, OpenRouterEnd.Done, cost = 0.001592325),
         )
@@ -240,19 +240,35 @@ class OpenRouterDataSourceTest {
     }
 
     @Test
-    fun `a stream that closes without its last mark, or with nothing to read in it, is done all the same`() = runTest {
+    fun `an answer is done once the model says why it stopped, or the stream that it's over`() = runTest {
         mapOf(
-            chunk("Spending") to "Spending",
+            chunk("Spending") + data("""{"choices":[{"delta":{},"finish_reason":"stop"}]}""") to "Spending",
+            chunk("Spending") + Done to "Spending",
+            // with nothing to read in it too
             Done to "",
-            "" to "",
             data("""{"choices":[]}""") + data("not JSON") + Done to "",
-            "<html>Bad gateway</html>" to "",
         ).forEach { (stream, content) ->
             // given
             answer = { respondStream(stream) }
 
             // then
             asking().last() shouldBe OpenRouterAnswer(content, OpenRouterEnd.Done)
+        }
+    }
+
+    @Test
+    fun `a stream that just closes failed, with what came before`() = runTest {
+        mapOf(
+            chunk("Spending") + Charged to OpenRouterAnswer("Spending", OpenRouterEnd.Failed, cost = 0.0028),
+            chunk("Spending") to OpenRouterAnswer("Spending", OpenRouterEnd.Failed),
+            "" to OpenRouterAnswer("", OpenRouterEnd.Failed),
+            "<html>Bad gateway</html>" to OpenRouterAnswer("", OpenRouterEnd.Failed),
+        ).forEach { (stream, ended) ->
+            // given
+            answer = { respondStream(stream) }
+
+            // then
+            asking().last() shouldBe ended
         }
     }
 
@@ -429,8 +445,9 @@ class OpenRouterDataSourceTest {
     private companion object {
         const val Payload = """{"version":1,"currency":"EUR"}"""
 
-        // An answer as a model writes it.
-        const val Written = """{"answer":[{"text":"Spending was {spending.total}","role":"answer"}],"panels":[]}"""
+        // A line of an answer, as a model writes it.
+        const val Written =
+            """{"version":"v0.9","createSurface":{"surfaceId":"a1","catalogId":"nivy/insights/1"}}"""
 
         // The event that says what the answer cost, and the one that ends a stream.
         const val Charged = "data: {\"choices\":[],\"usage\":{\"cost\":0.0028}}\n\n"

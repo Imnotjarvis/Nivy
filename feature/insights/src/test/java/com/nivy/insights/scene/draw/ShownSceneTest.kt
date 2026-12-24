@@ -76,6 +76,38 @@ class ShownSceneTest {
         }
 
     @Test
+    fun `an amount in a link's words is hidden too, one typed or one the phone wrote`() = runTest {
+        // given
+        val figure = part("x1", "Figures", """"items":[{"label":"Shopping","value":"{c.3.avg}"}]""")
+        val opens = """"opens":{"event":{"name":"open","context":{"screen":"spending"}}}"""
+        val link = part("l1", "Link", """"label":"The 3,000 and {c.3.avg}",$opens""")
+        val panel = part("p1", "Panel", """"title":"Shopping",${children("x1", "l1")}""")
+        val chat = emptyList<SavedTurn>()
+            .andAsked("Can I spend 3,000?", answered(listOf("p1"), panel, figure, link))
+        AmountPrivacy.hidden = true
+
+        // when
+        val shown = chat.scene.asShown(givenBy(chat.last(), chat)).ofParts.single().link
+
+        // then
+        chat.scene.ofParts.single().link?.label shouldBe "The 3,000 and 270.44\u00A0EUR"
+        shown?.label shouldBe "The **** and ****\u00A0EUR"
+    }
+
+    @Test
+    fun `a number that ends a question isn't read on into the next one`() = runTest {
+        // given
+        val chat = emptyList<SavedTurn>()
+            .andAsked("What if I put aside 250", answered(emptyList()))
+            .andAsked("500 more?", answered(emptyList(), sentence = "250 and 500 are less than {c.1.avg}"))
+        AmountPrivacy.hidden = true
+
+        // then
+        chat.scene.asShown(givenBy(chat.last(), chat)).sentences shouldContainExactly
+            listOf("**** and **** are less than ****\u00A0EUR")
+    }
+
+    @Test
     fun `where a slider was as the question was asked is hidden too, however small`() = runTest {
         // given: shopping moved to 80, then a question about it
         val moved = sampleChats()[2].moved("shopping", 80.0)

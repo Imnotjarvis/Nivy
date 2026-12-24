@@ -59,8 +59,8 @@ sealed interface Undoable {
 class UndoOffer internal constructor(val done: Undoable, internal val takeBack: suspend () -> Unit)
 
 /**
- * The one thing that can be taken back now, whichever page did it: the use cases offer what they
- * did, and the root shows it with Undo over the page on screen. The latest replaces the other.
+ * The one thing that can be taken back now, whichever page did it: what does it offers it here, and
+ * the root shows it with Undo over the page on screen. The latest replaces the other.
  */
 @Singleton
 class UndoOffers @Inject constructor(private val dataObserver: DataObserver) {

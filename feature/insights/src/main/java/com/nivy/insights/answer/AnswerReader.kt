@@ -54,14 +54,21 @@ internal fun line(text: String, writer: PlaceholderWriter, advice: Boolean = fal
         ?.takeIf { it.length in 1..MaxChars }
 
 // Whether the sentence rests on what was sent or asked: it holds something of it as a placeholder, a
-// figure, a name, a date, or a formula of the question's own numbers, unless it says what's missing; and
-// none of its formulas comes out below zero, as then the model worked it out the wrong way round, and the
-// words around it go with that.
+// figure, a name, a date, or a formula of the numbers the person typed in the chat, unless it says what's
+// missing; and none of its formulas comes out below zero, as then the model worked it out the wrong way
+// round, and the words around it go with that.
 private fun Sentence.restsOnTotals(writer: PlaceholderWriter): Boolean {
-    val inside = pieces(text).orEmpty().filterIsInstance<Piece.Placeholder>().map { it.inside }
-    val formulas = inside.filter(writer::isFormula).mapNotNull(writer::valueOf)
-    return (role == AnswerRole.Missing || inside.isNotEmpty()) && formulas.none { it.value < 0 }
+    val restsOnOne = pieces(text).orEmpty().any { it is Piece.Placeholder }
+    return (role == AnswerRole.Missing || restsOnOne) && true !in belowZero(text, writer)
 }
+
+/**
+ * Whether each formula of a [text], in order, comes out below zero: the words around it say which way it goes, so
+ * they're untrue where that changes.
+ */
+internal fun belowZero(text: String, writer: PlaceholderWriter): List<Boolean> = pieces(text).orEmpty()
+    .filterIsInstance<Piece.Placeholder>().map { it.inside }
+    .filter(writer::isFormula).mapNotNull(writer::valueOf).map { it.value < 0 }
 
 // The words hold no number but those the [writer] allows, and no [advice] where none was asked for.
 private fun List<Piece>.passes(writer: PlaceholderWriter, advice: Boolean): Boolean {

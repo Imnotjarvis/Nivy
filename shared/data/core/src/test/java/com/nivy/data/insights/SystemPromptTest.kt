@@ -41,7 +41,7 @@ class SystemPromptTest {
             "pairedBars", "savedBars", "rateLine", "stackedBars", "budgetTrack", "addedUp",
         )
         prompt shouldNotContain NivysOwn
-        // Nothing of the one JSON object an answer was before.
+        // No schema goes with a question, so nothing speaks of one.
         listOf("schema", "Every panel has every field", "null for rate").forEach { prompt shouldNotContain it }
     }
 
@@ -74,6 +74,8 @@ class SystemPromptTest {
             "change that panel rather than write it again: after your own answer's words, one more updateComponents " +
             "with the earlier answer's surfaceId and only the parts that change, whole, under their old ids."
         rules.last() shouldContain "{set.NAME} is what a Slider bound to /set/NAME is set to, an amount"
+        rules.last() shouldContain "which then follows the slider, but never in a NivyPanel, which doesn't follow " +
+            "one: write the typed amount there, as {calc:150}."
     }
 
     @Test
@@ -89,7 +91,9 @@ class SystemPromptTest {
                 "Parts come to their whole: name what's left over as one more part, The rest",
                 "The words on the page answer; the finding says what the chart shows. Never the same thing twice",
                 "Before you call anything the highest, the lowest, the first, the only or every one, go through",
-                "Words in a panel with a Slider have to stay true wherever it's set.",
+                "Words that read {set.NAME}, the answer's sentences too, have to stay true wherever it's set: when " +
+                    "they say below, above, more or left, write by how much as a formula, and the app stops " +
+                    "the slider where that ends.",
                 "Labels in Flow and Bridge are 12 characters at most, titles 2 to 5 words",
                 "You choose what's shown and in what order. Nivy chooses colours, sizes and type",
             ),
@@ -114,6 +118,13 @@ class SystemPromptTest {
             "Link" to listOf("label", "opens"),
             "NivyPanel" to listOf("panel"),
         )
+    }
+
+    @Test
+    fun `what happens once in a course is in one of the months ahead, from the one after this`() {
+        section("The parts").single { partIn(it) == "Course" } shouldContain
+            "month: string (YYYY-MM, one of the months ahead, which start with the month after this one; something " +
+            "bought now goes in that first one)"
     }
 
     @Test

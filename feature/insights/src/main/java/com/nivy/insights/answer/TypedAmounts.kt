@@ -79,9 +79,8 @@ private fun numbersIn(text: String): Sequence<WrittenNumber> = NumberPattern.fin
     )
 }
 
-// This text with any script's digits as 0-9, and Arabic's marks between them as English's, each in its
-// place.
-private fun String.inAscii(): String = map { char ->
+/** This text with any script's digits as 0-9, and Arabic's marks between them as English's, each in its place. */
+internal fun String.inAscii(): String = map { char ->
     when {
         char.isDigit() -> '0' + char.digitToInt()
         char == '\u066B' -> '.'

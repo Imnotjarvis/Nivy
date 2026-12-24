@@ -266,6 +266,7 @@ class InsightsSettingsTest {
                         grouping = "Month",
                         currency = "EUR",
                         today = LocalDate.of(2026, 12, 16),
+                        monthStartDay = 25,
                         figures = mapOf(
                             "saved.avg" to SavedFigure(value = 620.4, measure = SavedMeasure.Amount),
                             "2026-11" to SavedFigure(text = "November 2026"),

@@ -9,6 +9,7 @@ import com.nivy.data.insights.SavedSet
 import com.nivy.data.insights.SavedTurn
 import com.nivy.insights.scene.draw.GivenAmounts
 import com.nivy.insights.scene.draw.givenBy
+import com.nivy.insights.scene.goingAlong
 import com.nivy.insights.scene.sceneOf
 import com.nivy.insights.scene.set
 import com.nivy.insights.scene.surfacesOf
@@ -16,17 +17,17 @@ import com.nivy.insights.scene.writtenAgain
 
 /**
  * What of a [chat], its turns whose answers are whole, the oldest first, goes with its next question over the
- * [totals], by what a turn names them: What's sent lists it, and it's what's sent ([asking]), so the two never
- * say different things.
+ * [totals], by what a turn names them: its last turns ([goingAlong]), whichever totals they're over. What's sent
+ * lists it, and it's what's sent ([asking]), so the two never say different things.
  */
 internal class GoesAlong(private val chat: List<SavedTurn>, totals: String) {
     private val surfaces = surfacesOf(chat, totals)
 
-    /** The questions over the same totals, the oldest first, whose answers go in full: the last ones. */
+    /** Of those turns, the ones over the same totals, the oldest first, whose answers go in full. */
     val answered: List<SavedTurn> = surfaces.values.toList()
 
-    /** The questions over other totals, the oldest first, whose answers go in words. */
-    val overOthers: List<SavedTurn> = chat.filter { it.totals?.id != totals }
+    /** Of those turns, the ones over other totals, the oldest first, whose answers go in words. */
+    val overOthers: List<SavedTurn> = chat.goingAlong().filter { it.totals?.id != totals }
 
     /** Where the sliders of the last answer are. */
     val set: List<SavedSet> = slidersIn(chat)

@@ -1,5 +1,7 @@
 package com.nivy.insights.scene
 
+import com.nivy.data.insights.SavedTurn
+import com.nivy.insights.InsightsSample
 import com.nivy.insights.answer.count
 import com.nivy.insights.answer.eur
 import com.nivy.insights.answer.share
@@ -18,8 +20,10 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Before
 import org.junit.Test
+import java.time.YearMonth
 import java.util.Locale
 
 /**
@@ -251,11 +255,67 @@ class PartReaderTest {
         (once("2027-06", way = ""","way":"cost"""") as? Course)?.once shouldBe Course.Once("Trip", 6, -1_200.0)
         (once("2027-06", way = ""","way":"gain"""") as? Course)?.once shouldBe Course.Once("Trip", 6, 1_200.0)
 
-        // this month, one after the last, one that's none, and an amount the person never gave
-        once("2026-12").shouldBeNull()
+        // this month's is now, before the first
+        (once("2026-12") as? Course)?.once shouldBe Course.Once("Trip", 0, -1_200.0)
+
+        // last month, one after the last, one that's none, and an amount the person never gave
+        once("2026-11").shouldBeNull()
         once("2027-07").shouldBeNull()
         once("March").shouldBeNull()
         once("2027-03", amount = "{calc:900}").shouldBeNull()
+    }
+
+    @Test
+    fun `what adds up starts after the month that's running, whichever day months start on`() = runTest {
+        // given: Dec 17, before a month that starts on the 25th
+        val payload = InsightsSample.Payload.copy(monthStartDay = 25)
+        val course = part(
+            "x1",
+            "Course",
+            """"adds":"Saved","tried":{"label":"With a trip","eachMonth":"{saved.avg}"},""" +
+                """"once":{"label":"Trip","month":"2026-12","amount":"{calc:300}"}""",
+        )
+
+        // when
+        val turns = emptyList<SavedTurn>()
+            .andAsked("And a trip of 300 next month?", answered(listOf("x1"), course), payload)
+
+        // then: also as it's worked out again from what's kept
+        val kept = Json.decodeFromString<SavedTurn>(Json.encodeToString(turns.single()))
+        listOf(turns, listOf(kept)).forEach { chat ->
+            chat.scene.first<Course>().first shouldBe YearMonth.of(2026, 12)
+            chat.scene.first<Course>().once?.month shouldBe 1
+        }
+    }
+
+    @Test
+    fun `parts come to their whole but for a cent of rounding, and what's left under none by that is none`() = runTest {
+        // given: three categories that are all there is, a month's average of each rounded up on its own, theirs down
+        fun over(amount: Double) = listOf(0.0, 0.01, 0.01, 0.01, 0.0, 0.0).map { amount + it }
+        val each = listOf(100.0, 200.0, 300.0).map(::over)
+        val payload = InsightsSample.Payload.run {
+            copy(
+                spending = buckets.indices.map { month -> each.sumOf { it[month] } },
+                categories = categories.zip(each) { category, values -> category.copy(values = values) },
+            )
+        }
+        val named = listOf(item("Rent", "{c.1.avg}"), item("Food", "{c.2.avg}"), item("Shopping", "{c.3.avg}"))
+        val rest = item("The rest", "{calc:spending.avg-c.1.avg-c.2.avg-c.3.avg}")
+        suspend fun read(component: String, whole: String, parts: List<String>) =
+            emptyList<SavedTurn>().andAsked(
+                question = "Where does a month's money go?",
+                reply = answered(listOf("x1"), part("x1", component, """"whole":$whole,"parts":$parts""")),
+                payload = payload,
+            ).scene.ofParts.single().parts.single()
+
+        // then: 600.02 in all, and 600.03 by its parts
+        val amounts = listOf(eur(100.01, "100.01"), eur(200.01, "200.01"), eur(300.01, "300.01"))
+        listOf(named to amounts, named + rest to amounts + eur(0.0, "0.00")).forEach { (parts, shown) ->
+            read("Flow", """{"label":"Spent","value":"{spending.avg}"}""", parts)
+                .shouldBeInstanceOf<Flow>().whole.parts.map { it.value } shouldContainExactly shown
+            read("Hundred", """"{spending.avg}"""", parts)
+                .shouldBeInstanceOf<Hundred>().parts.map { it.value } shouldContainExactly shown
+        }
     }
 
     @Test
@@ -297,6 +357,11 @@ class PartReaderTest {
         compare(shopping, """{"label":"Rent","was":"{c.1.2026-10}"}""").shouldBeNull()
         compare(shopping, rent, rent, rent, rent, rent, rent).shouldBeNull()
         compare(shopping, rent, before = "").shouldBeNull()
+        // an amount is no time, and a name of one is, whichever id it has
+        compare(shopping, rent, before = "{spending.2026-10}").shouldBeNull()
+        compare(shopping, rent, before = "{calc:c.1.avg}").shouldBeNull()
+        compare(shopping, rent, before = "{change.from}").shouldNotBeNull()
+        compare(shopping, rent, before = "In {2026-10}").shouldNotBeNull()
     }
 
     @Test

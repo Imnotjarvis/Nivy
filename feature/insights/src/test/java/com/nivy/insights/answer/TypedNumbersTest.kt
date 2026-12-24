@@ -54,6 +54,40 @@ class TypedNumbersTest {
     }
 
     @Test
+    fun `a percent in an answer is one the person typed as a percent`() {
+        listOf("40%", "40 %", "40 percent", "40 per cent").forEach { percent ->
+            val typed = TypedNumbers(listOf("What if I set aside $percent?"))
+            listOf("40%", "40 percent", "40 per cent", "40").map { typed.holdAllOf("At $it") } shouldBe
+                List(4) { true }
+        }
+        TypedNumbers(listOf("What if I cut food by 50 a month?")).run {
+            holdAllOf("Food took 50% of it") shouldBe false
+            holdAllOf("Food took 50 of it") shouldBe true
+        }
+        // the first of two in one breath too
+        listOf("10 or 20%", "10-20 %", "10, 15 or 20 percent", "10 to 20%").forEach { percents ->
+            TypedNumbers(listOf("Should I set aside $percents?")).run {
+                holdAllOf("At 10% it's less than at 20%") shouldBe true
+                // and it may still be an amount
+                measuresOf(10.0) shouldBe setOf(Typed, Amount, Count)
+            }
+        }
+        TypedNumbers(listOf("If I save 300, is that 20%?")).holdAllOf("Yes, 300%") shouldBe false
+    }
+
+    @Test
+    fun `the digits of any script are read as numbers, in the question and in the answer`() {
+        // given: 5,000 and 300, in the digits Arabic is written in
+        val typed = TypedNumbers(listOf("\u0665\u066C\u0660\u0660\u0660 or \u0663\u0660\u0660?"))
+
+        // then
+        listOf(5_000.0, 300.0).map(typed::measuresOf) shouldBe List(2) { setOf(Typed, Amount, Count) }
+        typed.holdAllOf("5,000, 300 and \u0663\u0660\u0660") shouldBe true
+        typed.holdAllOf("It was \u0667\u0665\u0660") shouldBe false
+        TypedNumbers(emptyList()).holdAllOf("It was \u0667\u0665\u0660") shouldBe false
+    }
+
+    @Test
     fun `a date holds as it's typed, and none of its parts does`() {
         val typed = TypedNumbers(listOf("Since 28.11.2026?"))
         typed.holdAllOf("Since 28.11.2026") shouldBe true

@@ -1,5 +1,6 @@
 package com.nivy.insights.scene
 
+import com.nivy.data.insights.SavedSet
 import io.kotest.matchers.booleans.shouldBeFalse
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -120,6 +121,38 @@ class SceneReaderTest {
             average("x1"),
             average("x2", of = 9),
         ).map { it.id } shouldContainExactly listOf("p3")
+    }
+
+    @Test
+    fun `where a slider is reads as its amount only with one there, or as the person's own`() = runTest {
+        // given: an amount in the sentence and in a panel, 812.34 and nobody's
+        val figure = part("x1", "Figures", """"items":[{"label":"The rest","value":"{set.rest}"}]""")
+        val slider = part("v1", "Slider", """"label":"The rest","most":"{c.1.avg}","value":{"path":"/set/rest"}""")
+        suspend fun shown(set: String, held: Array<String>, vararg parts: String, went: List<SavedSet> = emptyList()) =
+            readingOf(asked("Is 300 enough?").copy(set = went)).read(
+                answered(
+                    listOf("p1"),
+                    panel("p1", *held),
+                    *parts,
+                    set = """"rest":$set""",
+                    sentence = "The rest was {set.rest}",
+                ),
+                over = true,
+            ).turn?.let { sceneOf(it, listOf(it)) }
+
+        // then: with no slider there's nothing to say
+        shown("812.34", arrayOf("x1"), figure).shouldBeNull()
+        // but where the slider was as it was asked
+        val went = listOf(SavedSet("rest", "The rest", 120.0))
+        shown("812.34", arrayOf("x1"), figure, went = went).shouldNotBeNull().run {
+            sentences shouldBe listOf("The rest was 120.00\u00A0EUR")
+            first<ScenePart.Figures>().items.single().value.written shouldBe "120.00\u00A0EUR"
+        }
+        shown("812.34", arrayOf("x1", "v1"), figure, slider)?.sentences shouldBe listOf("The rest was 812.34\u00A0EUR")
+        shown("300", arrayOf("x1"), figure)?.sentences shouldBe listOf("The rest was 300.00\u00A0EUR")
+        // and a slider of another amount is none of its
+        val other = slider.replace("/set/rest", "/set/other")
+        shown("812.34", arrayOf("x1", "v1"), figure, other).shouldBeNull()
     }
 
     @Test

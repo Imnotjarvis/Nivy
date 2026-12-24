@@ -24,7 +24,15 @@ class TotalsTest {
     // What's kept of the totals sent with the [ids] an answer used, written and read as the phone does.
     private fun kept(vararg ids: String): Totals {
         val figures = ids.associateWith { checkNotNull(sent.lookup(it)).toSaved() }
-        val saved = SavedTotals("an id", "month", sent.currency, sent.today, figures, sent.numberedNames)
+        val saved = SavedTotals(
+            id = "an id",
+            grouping = "month",
+            currency = sent.currency,
+            today = sent.today,
+            monthStartDay = sent.monthStartDay,
+            figures = figures,
+            names = sent.numberedNames,
+        )
         return KeptTotals(Json.decodeFromString(Json.encodeToString(SavedTotals.serializer(), saved)))
     }
 
@@ -60,6 +68,7 @@ class TotalsTest {
         }
         kept.write("calc:c.3.2026-11-c.3.2026-10") shouldBe "144.00\u00A0EUR"
         kept.currency to kept.today shouldBe ("EUR" to InsightsSample.Today)
+        kept.monthStartDay shouldBe 1
     }
 
     @Test
@@ -78,7 +87,7 @@ class TotalsTest {
             copy(categories = categories.map { if (it.id == "c.2") it.copy(name = "Lidl 24") else it })
         }
         val names = SentTotals(payload).numberedNames
-        val kept = SavedTotals("an id", "month", "EUR", payload.today, names = names)
+        val kept = SavedTotals("an id", "month", "EUR", payload.today, monthStartDay = 1, names = names)
 
         // the dates in the sample are names too, the longest first
         names shouldBe listOf("Lidl 24", "Nov 28", "Nov 17", "Dec 31", "Dec 28")

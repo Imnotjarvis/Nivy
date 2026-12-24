@@ -80,14 +80,22 @@ class GoesAlongTest {
     }
 
     @Test
-    fun `of more than 20 over the same totals only the last go, and the rest don't go in words either`() {
-        // given
+    fun `only the chat's last 20 go, whichever totals they're over`() {
+        // given: 22, those of every other place over other totals
+        val other = chat[0].totals?.copy(id = "another")
         val many = List(22) { chat[0].copy(askedAt = it + 1L) }
-        val goesAlong = GoesAlong(many, totals)
+        val mixed = many.mapIndexed { index, turn -> if (index % 2 == 0) turn.copy(totals = other) else turn }
 
         // then
-        goesAlong.answered shouldBe many.takeLast(AskedChat.MostBefore)
-        goesAlong.overOthers.shouldBeEmpty()
-        goesAlong.asking(asked(null, many), "{}", emptySet()).before.size shouldBe 20
+        GoesAlong(many, totals).run {
+            answered shouldBe many.takeLast(AskedChat.MostBefore)
+            overOthers.shouldBeEmpty()
+            asking(asked(null, many), "{}", emptySet()).before.size shouldBe 20
+        }
+        GoesAlong(mixed, totals).run {
+            (answered + overOthers).sortedBy { it.askedAt } shouldBe mixed.takeLast(AskedChat.MostBefore)
+            answered.size shouldBe 10
+            asking(asked(null, mixed), "{}", emptySet()).overOthers.size shouldBe 10
+        }
     }
 }
