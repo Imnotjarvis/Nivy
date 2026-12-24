@@ -41,6 +41,7 @@ In characters, on the sample data. The totals are the same as today's, to the ch
   OpenRouter, whatever the line under them says: that line is part of the page.
 - [These four](cheap-model.png) and [these seven](cheap-model-more.png) are from a cheap model asked through
   OpenRouter with the app's own settings, drawn as they came. The next part says how it did.
+- [These two](stronger-model.png) are from a stronger model, asked the same way, beside the cheap one's.
 - Sending, the + for a new chat, saving a chat and the What's sent page aren't built.
 
 ## How a cheap model did
@@ -60,6 +61,19 @@ question, and 3 to 34 seconds each.
 From what it got wrong, the phone now leaves out a panel it can't work out in full, rather than draw it with an
 amount missing, and gives a panel to a chart that came without one.
 
+## How a stronger model did
+
+It was asked two of the questions the cheap one was weakest at, once each, with the same guidelines.
+
+- Both replies held, and every amount shown was right.
+- Shown both models' answers without being told whose they were, two reviewers picked the stronger one's each
+  time: clearly for the laptop, slightly for the year. It says what the totals don't cover, and that the laptop
+  is more than December's spending money. It's also longer, with a second laptop panel nobody needed.
+- The two cost 18.9 US cents, more than a hundred times the cheap model's, and took 48 and 75 seconds. It
+  thought for 7,619 and 12,429 tokens where the app allows 3,200: OpenRouter's
+  [page on thinking](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens-providers.md) says that
+  for this maker's models the limit only picks a level. Asking for a low level instead hasn't been tried.
+
 ## Where things are
 
 All under `feature/insights/src/test`:
@@ -67,7 +81,8 @@ All under `feature/insights/src/test`:
 - `java/com/nivy/insights/a2ui/NivyCatalog.kt`: the parts, and what the model is told of each.
 - `resources/a2ui/guidelines.md`: the design guidelines the model gets.
 - `java/com/nivy/insights/a2ui/ChatSession.kt`: the chat, and how a follow-up changes an earlier panel.
-- `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn, the cheap model's in `openrouter`.
+- `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn, the cheap model's in `openrouter`
+  and the stronger one's in `openrouter-strong`.
 
 The app's own code changes only so that the tests can use its parts: a few functions of `Conversation.kt` are
 internal, `QuestionBox` takes its hint, and `PlaceholderWriter` can read a slider.

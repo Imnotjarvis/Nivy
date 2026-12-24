@@ -34,13 +34,15 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
         CheapYear("openrouter/b", CheapModel, *YearQuestions),
         CheapLaptop("openrouter/c", CheapModel, *LaptopQuestions),
         CheapFood("openrouter/d", CheapModel, "Is my food spending getting out of hand?", "What if I cut it by 50 a month?", "Make it 100"),
+        StrongYear("openrouter-strong/b", StrongModel, YearQuestions.first()),
+        StrongLaptop("openrouter-strong/c", StrongModel, LaptopQuestions.first()),
     }
 
     @Test
     fun replies(@TestParameter chat: Chat) {
         val session = session(chat)
         assertEquals(emptyList<String>(), session.errors)
-        draw(session, session.turns, height = 2_400 * chat.questions.size)
+        draw(session, session.turns, height = maxOf(2_400 * chat.questions.size, Heights[chat.model] ?: 0))
     }
 
     /** Each turn on a page of its own, for a board of them side by side. */
@@ -48,7 +50,7 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
     fun turn(@TestParameter chat: Chat, @TestParameter("1", "2", "3", "4") turn: Int) {
         assumeTrue(turn <= chat.questions.size)
         val session = session(chat)
-        draw(session, listOf(session.turns[turn - 1]), height = if (chat.model == CheapModel) 2_560 else 2_960)
+        draw(session, listOf(session.turns[turn - 1]), height = Heights[chat.model] ?: 2_960)
     }
 
     private fun session(chat: Chat) = ChatSession(InsightsSample.Payload, chat.model).apply {
@@ -68,6 +70,9 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
 }
 
 private const val CheapModel = "mistralai/mistral-5-flash"
+private const val StrongModel = "google/gemini-helium"
+
+private val Heights = mapOf(CheapModel to 2_680, StrongModel to 3_900)
 
 private val YearQuestions = arrayOf("How did this year go?", "Which of my spending changed the most since October?")
 
