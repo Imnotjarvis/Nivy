@@ -101,6 +101,23 @@ class WriteCreditCardDaoTest {
         assertEquals(setOf(bank.copy(creditCardId = null), other), db.paymentSourceDao.findAll().toSet())
     }
 
+    @Test
+    fun deletingAnAccountsCardsLeavesTheAppsThatPaidWithThemWithoutACard() = runBlocking {
+        val account = AccountEntity(name = "Bank", currency = "EUR", color = 0)
+        val another = AccountEntity(name = "Another bank", currency = "EUR", color = 0)
+        val visa = card(account, "Visa")
+        val amex = card(another, "Amex")
+        val bank = PaymentSourceEntity(PaymentSourceEntity.App, "com.example.bank", "Bank", account.id, visa.id)
+        val other = PaymentSourceEntity(PaymentSourceEntity.Card, "1501", name = null, another.id, amex.id)
+        db.writeCreditCardDao.saveMany(listOf(visa, amex))
+        db.writePaymentSourceDao.saveMany(listOf(bank, other))
+
+        db.writeCreditCardDao.deleteAllByAccountId(account.id)
+
+        assertEquals(listOf(amex), db.creditCardDao.findAll())
+        assertEquals(setOf(bank.copy(creditCardId = null), other), db.paymentSourceDao.findAll().toSet())
+    }
+
     private fun card(account: AccountEntity, name: String) = CreditCardEntity(
         accountId = account.id,
         name = name,

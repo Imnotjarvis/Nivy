@@ -51,8 +51,24 @@ interface WriteCreditCardDao {
     @Query("DELETE FROM credit_cards WHERE id = :id")
     suspend fun deleteCreditCardRow(id: UUID)
 
+    /**
+     * Deletes the cards of an account that's deleted with all it holds. Only the apps and cards that
+     * paid with one stay, without it, as they do without the account.
+     */
+    @Transaction
+    suspend fun deleteAllByAccountId(accountId: UUID) {
+        unlinkPaymentSourcesOfAccount(accountId)
+        deleteCreditCardRowsOfAccount(accountId)
+    }
+
+    @Query(
+        "UPDATE payment_sources SET creditCardId = NULL " +
+            "WHERE creditCardId IN (SELECT id FROM credit_cards WHERE accountId = :accountId)"
+    )
+    suspend fun unlinkPaymentSourcesOfAccount(accountId: UUID)
+
     @Query("DELETE FROM credit_cards WHERE accountId = :accountId")
-    suspend fun deleteAllByAccountId(accountId: UUID)
+    suspend fun deleteCreditCardRowsOfAccount(accountId: UUID)
 
     @Query("DELETE FROM credit_cards")
     suspend fun deleteAll()
