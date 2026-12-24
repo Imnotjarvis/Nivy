@@ -68,14 +68,20 @@ internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
     trim().takeIf { it.isNotEmpty() }?.let(read)
 
 /**
- * A panel's slots, read against the [payload] that was sent with the [question], never another:
- * words held to a [line]'s rules, values worked out and written as a sentence's are, and series,
- * buckets, months, rates and amounts typed as the payload and the question hold them. Each is null
- * when it doesn't pass.
+ * A panel's slots, read against the [payload] that was sent, never another, and the numbers the person
+ * [typed]: words held to a [line]'s rules, values worked out and written as a sentence's are, by the
+ * [totals], and series, buckets, months, rates and amounts typed as the payload and the question hold
+ * them. Each is null when it doesn't pass.
  */
-internal class PanelSlots(private val payload: InsightsPayload, question: String?) {
-    private val writer = PlaceholderWriter(payload, question)
-    private val typed = TypedNumbers(question)
+internal class PanelSlots(
+    private val payload: InsightsPayload,
+    private val typed: TypedNumbers,
+    totals: Totals = SentTotals(payload),
+) {
+    private val writer = PlaceholderWriter(totals, typed)
+
+    /** Over the [payload] that was sent with the [question]. */
+    constructor(payload: InsightsPayload, question: String?) : this(payload, TypedNumbers(question))
 
     /**
      * [text], a title, a finding, a note or a label, as the page shows it, by [line]'s rules; null when
@@ -135,14 +141,6 @@ internal class PanelSlots(private val payload: InsightsPayload, question: String
      * typed or as a percent's fraction: 0.4 for "40%" or "40". Null otherwise.
      */
     fun rate(rate: Double): Double? = rate.takeIf { it > 0 && it <= 1 && Measure.Typed in typed.measuresOf(it) }
-
-    // What's between the braces of [text]'s one placeholder, when nothing but spaces is around it and
-    // [text] is [MaxTyped] long at most, as a sentence is.
-    private fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxTyped }
-        ?.let(::pieces)
-        ?.filterNot { it is Piece.Words && it.text.isBlank() }
-        ?.let { it.singleOrNull() as? Piece.Placeholder }
-        ?.inside
 
     // A series' name: its category's or its budget's, as the payload has them, or its own id.
     private fun nameOf(id: String): String = payload.categories.firstOrNull { it.id == id }?.name

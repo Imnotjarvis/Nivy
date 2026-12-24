@@ -9,13 +9,16 @@ import com.nivy.insights.answer.Measure.Whole
 import kotlin.math.abs
 
 /**
- * The numbers the person typed in the [question], each as it may be meant: "5,000", "5.000", "5000"
- * and "5k" are one number, and "two" and "half" are numbers too. They're the only ones an answer may
- * repeat in its words, and, but for the calendar's, the only plain numbers a formula may hold: any
- * other is one the model came up with.
+ * The numbers the person typed in the [texts], the questions they asked, each as it may be meant: "5,000",
+ * "5.000", "5000" and "5k" are one number, and "two" and "half" are numbers too. They're the only ones an
+ * answer may repeat in its words, and, but for the calendar's, the only plain numbers a formula may hold:
+ * any other is one the model came up with.
  */
-internal class TypedNumbers(question: String?) {
-    private val typed = numbersIn(question.orEmpty(), InDigitsOrWords)
+internal class TypedNumbers(texts: List<String>) {
+    private val typed = texts.flatMap { numbersIn(it, InDigitsOrWords) }
+
+    /** Those in one [question], or none in none. */
+    constructor(question: String?) : this(listOfNotNull(question))
 
     /** Whether the person typed every number in [words]. */
     fun holdAllOf(words: String): Boolean = numbersIn(words, InDigits).all { number ->

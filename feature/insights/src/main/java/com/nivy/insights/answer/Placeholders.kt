@@ -40,31 +40,32 @@ internal fun pieces(line: String): List<Piece>? {
 }
 
 /**
- * Writes the placeholders of an answer from the [payload]: an id's value as the app writes it, an
+ * What's between the braces of [text]'s one placeholder, when nothing but spaces is around it and [text] is
+ * [MaxTyped] long at most, as a sentence is; null otherwise.
+ */
+internal fun placeholderIn(text: String): String? = text.takeIf { it.length <= MaxTyped }
+    ?.let(::pieces)
+    ?.filterNot { it is Piece.Words && it.text.isBlank() }
+    ?.let { it.singleOrNull() as? Piece.Placeholder }
+    ?.inside
+
+/**
+ * Writes the placeholders of an answer from the [totals]: an id's value as the app writes it, an
  * amount with its currency's code after it, a share as a percent to its tenth, a count whole, words
  * as they are; a calc as an amount, a calcPct as a share and a calcCount as a count, to its tenth where
- * it isn't whole, each only when its formula works out to one. The plain numbers it may hold are the
- * [TypedNumbers] of the [question].
+ * it isn't whole, each only when its formula works out to one. The plain numbers it may hold are those
+ * the person [typed].
  */
-internal class PlaceholderWriter(private val payload: InsightsPayload, question: String?) {
-    private val typed = TypedNumbers(question)
-
-    // The names and dates in the payload with a number in them, the longest first.
-    private val numberedNames: List<String> by lazy {
-        val texts = payload.figures.values.mapNotNull { (it.value as? FigureValue.Text)?.value }
-        val budgets = payload.budgets?.items.orEmpty().map { it.name }
-        (payload.categories.map { it.name } + budgets + payload.buckets.map { it.name } + texts)
-            .filter { name -> name.any { it.isDigit() } && name.any { it.isLetter() } }
-            .distinct()
-            .sortedByDescending { it.length }
-    }
+internal class PlaceholderWriter(private val totals: Totals, private val typed: TypedNumbers) {
+    /** Over the [payload] that was sent with the [question]. */
+    constructor(payload: InsightsPayload, question: String?) : this(SentTotals(payload), TypedNumbers(question))
 
     /**
      * Whether every number in [words], what the model wrote around its placeholders, is one it was
-     * given: typed in the question, or part of a name or a date in the payload ("Car 2", "Nov 28").
+     * given: typed by the person, or part of a name or a date in the totals ("Car 2", "Nov 28").
      */
     fun allows(words: String): Boolean =
-        typed.holdAllOf(numberedNames.fold(words) { left, name -> left.replace(name, " ") })
+        typed.holdAllOf(totals.numberedNames.fold(words) { left, name -> left.replace(name, " ") })
 
     /** What [inside] stands for, written; null when it can't be. */
     fun write(inside: String): String? = valueOf(inside)?.written ?: wordsOf(inside)
@@ -87,10 +88,10 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, question:
 
     // The words an id stands for, as a bucket's name or a weekday; null for a formula or a value.
     private fun wordsOf(inside: String): String? =
-        if (isFormula(inside)) null else (payload.lookup(inside.trim()) as? FigureValue.Text)?.value
+        if (isFormula(inside)) null else (totals.lookup(inside.trim()) as? FigureValue.Text)?.value
 
     // A figure's value and what it measures, for a formula to work with; words are none.
-    private fun quantity(id: String): Quantity? = when (val value = payload.lookup(id)) {
+    private fun quantity(id: String): Quantity? = when (val value = totals.lookup(id)) {
         is FigureValue.Amount -> Quantity(value.value, Measure.Amount)
         is FigureValue.Share -> Quantity(value.value, Measure.Share)
         is FigureValue.Count -> Quantity(value.value, Measure.Count)
@@ -99,7 +100,7 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, question:
 
     // A [value] and how it's written, a count as [count] writes it. A plain number is none.
     private fun savedValue(value: Double, measure: Measure, count: (Double) -> String): SavedValue? = when (measure) {
-        Measure.Amount -> savedAmount(value, payload.currency)
+        Measure.Amount -> savedAmount(value, totals.currency)
         Measure.Share -> SavedValue(value, SavedMeasure.Share, writtenShare(value))
         Measure.Count -> SavedValue(value, SavedMeasure.Count, count(value))
         Measure.Typed, Measure.Factor, Measure.Whole -> null

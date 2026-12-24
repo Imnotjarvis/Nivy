@@ -40,6 +40,17 @@ internal fun readPanels(
     return panels.filterIndexed { index, panel -> index == finding || panel.kind != PanelKind.Finding.key }
 }
 
+/**
+ * The one [panel] an answer writes on its own, read as [readPanels] reads each of its panels, its words and
+ * values by the [slots]; null when it doesn't pass. It never throws.
+ */
+internal fun readPanel(
+    panel: JsonObject,
+    payload: InsightsPayload,
+    slots: PanelSlots,
+    offered: Set<PanelKind>,
+): SavedPanel? = PanelReader(payload, slots, offered).read(panel)
+
 /** What leaves a panel out: its reading stops there, and the answer's next panel is read. */
 internal class LeftOut : Exception("A panel the phone leaves out")
 

@@ -29,15 +29,30 @@ internal const val MaxTyped = 600
  */
 internal fun readAnswer(json: JsonObject, payload: InsightsPayload, question: String?): List<String> {
     val writer = PlaceholderWriter(payload, question)
-    val sentences = sentencesIn(json)
-    val lead = sentences.firstOrNull { it.role == AnswerRole.Answer }
-        ?: sentences.firstOrNull { it.role == AnswerRole.Missing }
-    return (listOfNotNull(lead) + sentences.filter { it !== lead })
-        .mapNotNull { sentence ->
-            line(sentence.text, writer, advice = question != null)?.takeIf { sentence.restsOnTotals(writer) }
-        }
-        .take(MaxLines)
+    return sentencesIn(json).leadFirst().mapNotNull { it.shown(writer, advice = question != null) }.take(MaxLines)
 }
+
+/** A sentence as the model wrote it, its [text]'s placeholders not written yet, and what it's for, its [role]. */
+internal data class Sentence(val text: String, val role: AnswerRole)
+
+/**
+ * What a sentence is for, by its role's [key]; one with a role the model wasn't given counts as a reason,
+ * held to the same rules.
+ */
+internal fun roleOf(key: String?): AnswerRole = AnswerRole.entries.firstOrNull { it.key == key } ?: AnswerRole.Reason
+
+/** These sentences as the page shows them: the answer itself first, or without one what's missing, then the rest. */
+internal fun List<Sentence>.leadFirst(): List<Sentence> {
+    val lead = firstOrNull { it.role == AnswerRole.Answer } ?: firstOrNull { it.role == AnswerRole.Missing }
+    return listOfNotNull(lead) + filter { it !== lead }
+}
+
+/**
+ * This sentence as the page shows it, when it passes: a [line] of the page's, its numbers written by the
+ * [writer], that rests on the totals, one of [advice] only where that was asked for. Null when it's left out.
+ */
+internal fun Sentence.shown(writer: PlaceholderWriter, advice: Boolean): String? =
+    line(text, writer, advice)?.takeIf { restsOnTotals(writer) }
 
 /** Whether the model wrote a sentence in its answer, [json], whether or not it passes. */
 internal fun holdsSentences(json: JsonObject): Boolean = sentencesIn(json).isNotEmpty()
@@ -59,16 +74,11 @@ internal fun line(text: String, writer: PlaceholderWriter, advice: Boolean = fal
         ?.tidy()
         ?.takeIf { it.length in 1..MaxChars }
 
-// A sentence as the model wrote it, its placeholders not written yet, and what it's for.
-private data class Sentence(val text: String, val role: AnswerRole)
-
-// The sentences in [json], in its order; one with a role the schema doesn't list counts as a reason,
-// held to the same rules. Whatever else the JSON holds is ignored.
+// The sentences in [json], in its order. Whatever else the JSON holds is ignored.
 private fun sentencesIn(json: JsonObject): List<Sentence> =
     (json["answer"] as? JsonArray).orEmpty().mapNotNull { element ->
         val sentence = element as? JsonObject
-        val role = AnswerRole.entries.firstOrNull { it.key == sentence?.get("role")?.string() } ?: AnswerRole.Reason
-        sentence?.get("text")?.string()?.let { Sentence(it, role) }
+        sentence?.get("text")?.string()?.let { Sentence(it, roleOf(sentence["role"]?.string())) }
     }
 
 // Whether the sentence rests on what was sent or asked: it holds something of it as a placeholder, a
