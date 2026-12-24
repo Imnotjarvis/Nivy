@@ -30,10 +30,10 @@ class InsightsSpentRowTest : PageTapTest() {
     }
 
     @Test
-    fun `out of reach, OpenRouter's row says so, without an amount`() {
-        section(InsightsSpent.NotReached)
+    fun `when OpenRouter does not say it, the row says so, without an amount`() {
+        section(InsightsSpent.NotKnown)
 
-        words.takeLast(2) shouldBe listOf(Spent, "Couldn't reach OpenRouter")
+        words.takeLast(2) shouldBe listOf(Spent, "OpenRouter couldn't answer")
     }
 
     @Test

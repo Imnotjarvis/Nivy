@@ -229,8 +229,8 @@ internal fun InsightsSection(
                 icon = R.drawable.ic_coins,
                 name = stringResource(R.string.insights_spent_month),
                 description = stringResource(
-                    if (spent == InsightsSpent.NotReached) {
-                        R.string.insights_unreachable
+                    if (spent == InsightsSpent.NotKnown) {
+                        R.string.insights_failed
                     } else {
                         R.string.insights_spent_month_description
                     }

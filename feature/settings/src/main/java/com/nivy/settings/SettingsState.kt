@@ -42,7 +42,7 @@ sealed interface InsightsSpent {
     data object Asked : InsightsSpent
 
     /** OpenRouter couldn't be reached, or didn't say. */
-    data object NotReached : InsightsSpent
+    data object NotKnown : InsightsSpent
 
     /** All the key was charged, in US [dollars]. */
     data class Known(val dollars: Double) : InsightsSpent

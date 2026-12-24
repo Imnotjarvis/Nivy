@@ -264,7 +264,7 @@ class SettingsViewModel @Inject constructor(
         askingSpent = viewModelScope.launch {
             val key = insightsSettings.key() ?: return@launch
             val dollars = withContext(dispatchers.io) { openRouter.spentThisMonth(key) }
-            insightsSpent.value = dollars?.let(InsightsSpent::Known) ?: InsightsSpent.NotReached
+            insightsSpent.value = dollars?.let(InsightsSpent::Known) ?: InsightsSpent.NotKnown
         }
     }
 

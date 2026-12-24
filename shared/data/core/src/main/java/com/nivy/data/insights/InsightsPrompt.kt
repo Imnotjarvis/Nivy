@@ -85,7 +85,7 @@ How it should look
 - One panel shows one idea, with one chart. One panel is enough for most questions, two when the second shows something the first can't, never three.
 - Pick out one thing at most, the one the answer's first sentence is about, and pick it out the same way in each panel. When nothing stands out, pick nothing.
 - Parts come to their whole: name what's left over as one more part, The rest, worked out by taking the named ones off the whole. Largest first, The rest after them, and what was saved last.
-- The words on the page answer; the finding says what the chart shows. Never the same thing twice, on the page, in a finding, a note or a chart. Leave a finding or a note out rather than repeat, but give one when the chart shows something the sentences don't say. A NivyPanel always has its finding.
+- The words on the page answer; the finding says what the chart shows. Never the same thing twice, on the page, in a finding, a note or a chart. Leave a finding or a note out rather than repeat, but give one when the chart shows something the sentences don't say. A NivyPanel always has its finding, but for the kinds Nivy fills.
 - Before you call anything the highest, the lowest, the first, the only or every one, go through each value it stands among, one by one.
 - Words in a panel with a Slider have to stay true wherever it's set.
 - Labels in Flow and Bridge are 12 characters at most, titles 2 to 5 words, in plain words the person would use. The person sees the panel: never say chart, bar, slider, colour or tap.

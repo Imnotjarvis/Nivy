@@ -234,7 +234,7 @@ class SettingsInsightsTest {
         charged.getValue(Key).complete(null)
 
         // then
-        settings { rowSays(InsightsSpent.NotReached) }
+        settings { rowSays(InsightsSpent.NotKnown) }
     }
 
     @Test
