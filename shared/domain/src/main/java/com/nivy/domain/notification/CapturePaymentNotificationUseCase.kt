@@ -45,6 +45,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     private val paysFromUseCase: PaysFromUseCase,
     private val paymentInNivyUseCase: PaymentInNivyUseCase,
     private val transactions: NotificationTransactions,
+    private val knownShops: KnownShops,
     private val accountRepository: AccountRepository,
     private val appPreferences: AppPreferences,
     private val databaseTransaction: DatabaseTransaction,
@@ -65,6 +66,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
                 if (chosen && appPreferences.paymentsFromNotifications.first()) read(handed, sources) else null
             }
         } ?: return null
+        keptNotifications.deleteOld()
         dataObserver.post(DataWriteEvent.PaymentNotificationsChanged)
         if (kept.changed) dataObserver.post(DataWriteEvent.TransactionsChanged)
         return kept.payment?.takeIf { appPreferences.tellPayments() }
@@ -92,7 +94,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
     ): Kept? {
         val why = handed.why.asWhy()
         if (why == null || NotificationDecisions.isKept(handed, earlier)) return null
-        save(new.copy(why = why.name))
+        repository.save(new.copy(why = why.name))
         return Kept()
     }
 
@@ -145,7 +147,7 @@ class CapturePaymentNotificationUseCase @Inject constructor(
             ?: earlier.filter { it.row.id in decision.replaces }.firstNotNullOfOrNull { it.row.merchant }
         val money = posted.money.copy(merchant = shop)
         val added = from?.takeIf { decision.outcome == Outcome.Added }?.let { add(new.id, money, posted.time, it) }
-        save(
+        repository.save(
             new.copy(
                 textMark = posted.textMark,
                 outcome = decision.outcome.name,
@@ -167,12 +169,14 @@ class CapturePaymentNotificationUseCase @Inject constructor(
         earlier.filter { it.row.id in decision.replaces || it.isAbout(decision.replaces) }.forEach {
             repository.save(it.row.copy(outcome = Outcome.SamePayment.name, why = null, about = listed ?: new.id))
         }
+        knownShops.learnFrom(listed ?: new.id)
         return added
     }
 
     private suspend fun add(id: UUID, money: Reading.Money, time: Instant, from: PaysFrom): PaymentAdded {
         val value = PositiveValue(PositiveDouble.unsafe(money.cents.fromCents()), from.account.asset)
-        val transaction = transactions.add(value, money.merchant, time, from, income = false)
+        val shop = money.merchant?.let { knownShops.titleOf(it) }
+        val transaction = transactions.add(value, shop, time, from, income = false)
         return PaymentAdded(id, transaction.id, value, money.merchant, from.name)
     }
 
@@ -194,7 +198,8 @@ class CapturePaymentNotificationUseCase @Inject constructor(
                 guessedAccount = first.row.guessedAccount.takeUnless { moved },
             )
         )
-        val titled = named && first.transaction != null && transactions.nameShop(first.transaction.id, shop)
+        val title = if (shop == null) null else knownShops.titleOnceNamed(first, shop)
+        val titled = title != null && transactions.titleAs(title, first)
         return moved || titled
     }
 
@@ -208,11 +213,6 @@ class CapturePaymentNotificationUseCase @Inject constructor(
 
     private fun KeptNotification.isAbout(replaced: Set<UUID>) =
         outcome == Outcome.SamePayment && row.about in replaced
-
-    private suspend fun save(row: PaymentNotificationEntity) {
-        repository.save(row)
-        repository.deleteOlderThan(timeProvider.utcNow() - PaymentsKeptFor)
-    }
 
     private fun List<PaymentSourceEntity>.nameOf(app: String): String? =
         find { it.kind == PaymentSourceEntity.App && it.id == app }?.name

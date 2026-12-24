@@ -86,7 +86,7 @@ class PaymentNotificationListUseCaseTest {
     }
 
     @Test
-    fun `what's over 30 days old goes as the list is read, and its payment stays`() = runTest {
+    fun `what's over 30 days old isn't listed, and goes as Nivy opens, but its payment stays`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))
         payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD")
@@ -97,6 +97,11 @@ class PaymentNotificationListUseCaseTest {
 
         // then
         listed shouldBe PaymentsFromNotifications(added = emptyList(), notAdded = emptyList())
+
+        // when
+        payments.keptNotifications.deleteOld()
+
+        // then
         payments.kept().shouldBeEmpty()
         payments.transactions().size shouldBe 1
     }

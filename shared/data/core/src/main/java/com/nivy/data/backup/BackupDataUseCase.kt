@@ -159,6 +159,7 @@ class BackupDataUseCase @Inject constructor(
             val exchangeRates = async { exchangeRatesDao.findAllManuallyOverridden() }
             val quickAdds = async { transactionSources.quickAdds() }
             val paymentSources = async { transactionSources.paymentSources() }
+            val knownShops = async { transactionSources.knownShops() }
             val simulations = async { simulationDao.findAll() }
             val simulationItems = async { simulationDao.findAllItems() }
 
@@ -181,6 +182,7 @@ class BackupDataUseCase @Inject constructor(
                 simulations = simulations.await(),
                 simulationItems = simulationItems.await(),
                 paymentSources = paymentSources.await(),
+                knownShops = knownShops.await(),
             )
 
             json.encodeToString(completeData)

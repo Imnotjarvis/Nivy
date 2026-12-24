@@ -93,7 +93,9 @@ One that looks smaller than those around it gives way to another drawing, as
   notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
   `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by
   a tap: so is what can be another payment or the same. One transaction and what's kept of its
-  notification change together, one payment at a time (`OneAtATime`).
+  notification change together, one payment at a time (`OneAtATime`). A payment gets the title and
+  category that the last one from its shop has by then, however the person changed them
+  (`KnownShops`).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many

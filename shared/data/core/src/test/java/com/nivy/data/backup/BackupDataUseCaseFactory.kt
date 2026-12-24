@@ -9,6 +9,7 @@ import com.nivy.data.db.dao.fake.FakeBudgetDao
 import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
 import com.nivy.data.db.dao.fake.FakePaymentSourceDao
@@ -45,6 +46,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
     quickAddDao: FakeQuickAddDao = FakeQuickAddDao(),
     simulationDao: FakeSimulationDao = FakeSimulationDao(),
     paymentSourceDao: FakePaymentSourceDao = FakePaymentSourceDao(),
+    knownShopDao: FakeKnownShopDao = FakeKnownShopDao(),
     fileSystem: FileSystem = mockk(relaxed = true),
     json: Json = this.json,
 ): BackupDataUseCase {
@@ -85,6 +87,8 @@ internal fun BackupTestSetup.newBackupDataUseCase(
             quickAddWriter = quickAddDao,
             paymentSourceDao = paymentSourceDao,
             paymentSourceWriter = paymentSourceDao,
+            knownShopDao = knownShopDao,
+            knownShopWriter = knownShopDao,
             accountDao = accountDao,
         ),
         simulationDao = simulationDao,

@@ -22,6 +22,7 @@ import com.nivy.data.db.entity.BudgetEntity
 import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.CreditCardEntity
 import com.nivy.data.db.entity.ExchangeRateEntity
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PaymentNotificationEntity
@@ -194,6 +195,8 @@ class DeleteAllDataTest {
                 writePaymentNotificationDao = db.writePaymentNotificationDao,
                 paymentSourceDao = db.paymentSourceDao,
                 writePaymentSourceDao = db.writePaymentSourceDao,
+                knownShopDao = db.knownShopDao,
+                writeKnownShopDao = db.writeKnownShopDao,
                 dispatchersProvider = dispatchers,
             ),
             insightsSettings = InsightsSettings(dataStore, KeystoreKeyCipher(), dispatchers),
@@ -239,6 +242,7 @@ class DeleteAllDataTest {
         db.simulationDao.findAllItems(),
         db.paymentNotificationDao.findSince(Instant.EPOCH),
         db.paymentSourceDao.findAll(),
+        db.knownShopDao.findAll(),
     )
 
     private suspend fun fillEveryTable() {
@@ -321,6 +325,7 @@ class DeleteAllDataTest {
         db.writePaymentSourceDao.save(
             PaymentSourceEntity(PaymentSourceEntity.App, "com.example.bank", name = "Bank", accountId = account.id)
         )
+        db.writeKnownShopDao.save(KnownShopEntity("bakery", transactionId = transaction.id))
         db.writePaymentNotificationDao.save(
             PaymentNotificationEntity(
                 id = UUID.randomUUID(),

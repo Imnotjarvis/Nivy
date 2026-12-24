@@ -1,5 +1,7 @@
 package com.nivy.domain.notification
 
+import android.database.sqlite.SQLiteException
+import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.model.AccountId
@@ -10,6 +12,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.paymentreader.Counted
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.Reading
+import timber.log.Timber
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -30,12 +33,25 @@ data class KeptNotification(
 class KeptNotifications @Inject constructor(
     private val repository: PaymentNotificationRepository,
     private val transactionRepository: TransactionRepository,
+    private val timeProvider: TimeProvider,
 ) {
     /** Those posted from [since] on, the newest first. */
     suspend fun findSince(since: Instant): List<KeptNotification> = repository.findSince(since).asTheyAreNow()
 
     suspend fun findById(id: UUID): KeptNotification? =
         listOfNotNull(repository.findById(id)).asTheyAreNow().firstOrNull()
+
+    /**
+     * Deletes those kept for long enough, as a payment is read and as Nivy opens. What can't be deleted now,
+     * with the phone's storage full, goes the next time.
+     */
+    suspend fun deleteOld() {
+        try {
+            repository.deleteOlderThan(timeProvider.utcNow() - PaymentsKeptFor)
+        } catch (e: SQLiteException) {
+            Timber.e("Old payments read from notifications not deleted: ${e.javaClass.name}")
+        }
+    }
 
     private suspend fun List<PaymentNotificationEntity>.asTheyAreNow(): List<KeptNotification> {
         val added = filter { it.outcome == Outcome.Added.name }.mapNotNull { row ->

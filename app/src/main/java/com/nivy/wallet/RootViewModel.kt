@@ -18,6 +18,7 @@ import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.KeptNotifications
 import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.wallet.utils.AmountPrivacy
@@ -48,6 +49,7 @@ class RootViewModel @Inject constructor(
     private val transactionReminderScheduler: TransactionReminderScheduler,
     private val weeklyBackupUseCase: WeeklyBackupUseCase,
     private val paymentReader: PaymentReader,
+    private val keptNotifications: KeptNotifications,
     private val toaster: Toaster,
     private val migrationsManager: MigrationsManager,
     private val dateFormatState: DateFormatState,
@@ -230,6 +232,11 @@ class RootViewModel @Inject constructor(
         viewModelScope.launch {
             // A backup restored, or all data deleted, changes which apps' payments are read.
             paymentReader.tellOfChanges()
+        }
+
+        viewModelScope.launch {
+            // What was read from notifications is kept for 30 days: also once nothing is read any more.
+            keptNotifications.deleteOld()
         }
     }
 

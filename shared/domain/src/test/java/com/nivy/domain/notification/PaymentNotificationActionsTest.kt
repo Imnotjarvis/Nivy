@@ -115,11 +115,12 @@ class PaymentNotificationActionsTest {
     }
 
     @Test
-    fun `what's undone or added and what's kept of its notification land together`() = runTest {
+    fun `what's undone or added, what's kept of its notification and its shop land together`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))
         payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD")
         val id = payments.kept().single().id
+        payments.shops.deleteAll()
         payments.landed.clear()
 
         // when
@@ -127,7 +128,7 @@ class PaymentNotificationActionsTest {
         actions.add(id)
 
         // then
-        payments.landed shouldBe listOf(0 to 1, 1 to 1)
+        payments.landed shouldBe listOf(Triple(0, 1, 0), Triple(1, 1, 1))
     }
 
     @Test

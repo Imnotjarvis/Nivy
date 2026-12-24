@@ -12,6 +12,7 @@ import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.dao.fake.FakeCategoryDao
 import com.nivy.data.db.dao.fake.FakeCreditCardDao
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakePaymentNotificationDao
 import com.nivy.data.db.dao.fake.FakePaymentSourceDao
 import com.nivy.data.db.entity.AccountEntity
@@ -60,11 +61,12 @@ internal class PaymentsFixture {
     val preferences = AppPreferences(InMemoryDataStore()).also { runBlocking { it.setBaseCurrency("EUR") } }
     val rows = FakePaymentNotificationDao()
     val sources = FakePaymentSourceDao()
+    val shops = FakeKnownShopDao()
     val phone = FakeReaderOnPhone()
     val undoOffers = UndoOffers(dataObserver)
 
-    /** How many transactions and notifications kept there were as each database transaction ended. */
-    val landed = mutableListOf<Pair<Int, Int>>()
+    /** How many transactions, notifications kept and known shops there were as each database transaction ended. */
+    val landed = mutableListOf<Triple<Int, Int, Int>>()
 
     /** What else happens just before the next database transaction starts. */
     var asOneStarts: (() -> Unit)? = null
@@ -77,6 +79,8 @@ internal class PaymentsFixture {
         writePaymentNotificationDao = rows,
         paymentSourceDao = sources,
         writePaymentSourceDao = sources,
+        knownShopDao = shops,
+        writeKnownShopDao = shops,
         dispatchersProvider = TestDispatchersProvider,
     )
     private val creditCards = CreditCardRepository(
@@ -90,20 +94,23 @@ internal class PaymentsFixture {
             // As a real one lets something else run before it starts.
             yield()
             asOneStarts?.also { asOneStarts = null }?.invoke()
-            return block().also { landed += transactions().size to kept().size }
+            return block().also { landed += Triple(transactions().size, kept().size, shops.findAll().size) }
         }
     }
-    private val titleSuggestions = SmartTitleSuggestionsLogic(
-        transactionDao = numbers.transactionDao,
-        categoryRepository = CategoryRepository(
-            mapper = CategoryMapper(),
-            writeCategoryDao = categoryDao,
-            categoryDao = categoryDao,
-            dispatchersProvider = TestDispatchersProvider,
-            memoFactory = fakeRepositoryMemoFactory(),
-        ),
+    val categories = CategoryRepository(
+        mapper = CategoryMapper(),
+        writeCategoryDao = categoryDao,
+        categoryDao = categoryDao,
+        dispatchersProvider = TestDispatchersProvider,
+        memoFactory = fakeRepositoryMemoFactory(),
     )
-    private val keptNotifications = KeptNotifications(repository, numbers.transactions)
+    val knownShops = KnownShops(
+        repository = repository,
+        transactionRepository = numbers.transactions,
+        categoryRepository = categories,
+        titleSuggestions = SmartTitleSuggestionsLogic(numbers.transactionDao, categories),
+    )
+    val keptNotifications = KeptNotifications(repository, numbers.transactions, timeProvider)
     private val paysFrom = PaysFromUseCase(
         accountRepository = numbers.accounts,
         creditCardRepository = creditCards,
@@ -114,7 +121,6 @@ internal class PaymentsFixture {
     private val notificationTransactions = NotificationTransactions(
         transactionRepository = numbers.transactions,
         creditCardChargeUseCase = CreditCardChargeUseCase(creditCards, TestTimeConverter()),
-        titleSuggestions = titleSuggestions,
         exchangeUseCase = numbers.exchange,
     )
     private val oneAtATime = OneAtATime()
@@ -126,6 +132,7 @@ internal class PaymentsFixture {
         paysFromUseCase = paysFrom,
         paymentInNivyUseCase = PaymentInNivyUseCase(numbers.transactions, timeProvider, TestTimeConverter()),
         transactions = notificationTransactions,
+        knownShops = knownShops,
         accountRepository = numbers.accounts,
         appPreferences = preferences,
         databaseTransaction = databaseTransaction,
@@ -140,7 +147,7 @@ internal class PaymentsFixture {
         transactions = notificationTransactions,
         transactionRepository = numbers.transactions,
         currencyRepository = CurrencyRepository(preferences, TestDispatchersProvider),
-        titleSuggestions = titleSuggestions,
+        knownShops = knownShops,
         appPreferences = preferences,
         paymentReader = reader,
         undoOffers = undoOffers,
@@ -149,7 +156,7 @@ internal class PaymentsFixture {
         dataObserver = dataObserver,
         timeProvider = timeProvider,
     )
-    val list = PaymentNotificationListUseCase(repository, keptNotifications, timeProvider)
+    val list = PaymentNotificationListUseCase(keptNotifications, timeProvider)
     val paymentSources = PaymentSourcesUseCase(repository, paysFrom, timeProvider)
 
     suspend fun transactions(): List<Transaction> = numbers.transactions.findAll()

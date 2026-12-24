@@ -152,6 +152,7 @@ class MigrationFrom132DataTest {
             db.simulationDao.findAllItems().shouldBeEmpty()
             db.paymentNotificationDao.findSince(Instant.EPOCH).shouldBeEmpty()
             db.paymentSourceDao.findAll().shouldBeEmpty()
+            db.knownShopDao.findAll().shouldBeEmpty()
 
             // Salary in, the transfer and the paid rent out; the rent still due counts for nothing.
             db.transactionDao.balance(bank, Instant.EPOCH, Far) shouldBe 1600.0

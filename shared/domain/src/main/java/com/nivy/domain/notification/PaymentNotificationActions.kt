@@ -20,7 +20,6 @@ import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.inCents
-import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
@@ -63,7 +62,7 @@ class PaymentNotificationActions @Inject constructor(
     private val transactions: NotificationTransactions,
     private val transactionRepository: TransactionRepository,
     private val currencyRepository: CurrencyRepository,
-    private val titleSuggestions: SmartTitleSuggestionsLogic,
+    private val knownShops: KnownShops,
     private val appPreferences: AppPreferences,
     private val paymentReader: PaymentReader,
     private val undoOffers: UndoOffers,
@@ -115,6 +114,7 @@ class PaymentNotificationActions @Inject constructor(
         val money = row.money()
         val value = money?.let { transactions.valueIn(asset, it) }
         val way = money?.way
+        val shop = row.merchant?.let { knownShops.titleOf(it, row.wrongMatch()) }
         if (from == null || value == null || way !in AddedAtOnce) {
             return AddResult.FillIn(
                 id = row.id,
@@ -127,12 +127,12 @@ class PaymentNotificationActions @Inject constructor(
                 account = from?.account?.id,
                 creditCard = from?.creditCard?.id.takeUnless { way == MoneyWay.Received },
                 amount = value?.amount?.value,
-                title = row.merchant,
-                category = row.merchant?.let { titleSuggestions.categoryOf(it) }?.id,
+                title = shop?.title,
+                category = shop?.category,
             )
         }
         val income = way == MoneyWay.Received
-        val transaction = transactions.add(value, row.merchant, row.postTime, from, income)
+        val transaction = transactions.add(value, shop, row.postTime, from, income)
         saveAdded(row.copy(guessedAccount = from.account.id.value.takeIf { from.guessed }), transaction.id)
         return AddResult.Added
     }
@@ -163,7 +163,11 @@ class PaymentNotificationActions @Inject constructor(
         repository.save(
             row.copy(outcome = Outcome.Added.name, why = null, about = null, transactionId = transactionId.value)
         )
+        knownShops.learnFrom(row.id, row.wrongMatch())
     }
+
+    // The transaction entered by hand it was taken for, wrongly, as a person adds it after all.
+    private fun PaymentNotificationEntity.wrongMatch(): UUID? = transactionId.takeIf { why == Why.AddedByHand.name }
 
     // The amount the person gave to one that came without, or in another currency: the other app's
     // notification of the same payment is known by it, or by the one it came with.
@@ -286,7 +290,7 @@ class PaymentNotificationActions @Inject constructor(
     /** Stops reading them. The apps stay chosen, and the last 30 days' payments listed. */
     suspend fun turnOff() {
         appPreferences.setPaymentsFromNotifications(false)
-        repository.deleteOlderThan(timeProvider.utcNow() - PaymentsKeptFor)
+        keptNotifications.deleteOld()
         paymentReader.appsChanged()
         tell(transactionsChanged = false)
     }

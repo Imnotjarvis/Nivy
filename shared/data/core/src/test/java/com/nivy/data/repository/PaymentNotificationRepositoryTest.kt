@@ -1,11 +1,14 @@
 package com.nivy.data.repository
 
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakePaymentNotificationDao
 import com.nivy.data.db.dao.fake.FakePaymentSourceDao
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.PaymentNotificationEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.time.Instant
@@ -15,16 +18,19 @@ class PaymentNotificationRepositoryTest {
 
     private val notificationDao = FakePaymentNotificationDao()
     private val sourceDao = FakePaymentSourceDao()
+    private val shopDao = FakeKnownShopDao()
     private val repository = PaymentNotificationRepository(
         paymentNotificationDao = notificationDao,
         writePaymentNotificationDao = notificationDao,
         paymentSourceDao = sourceDao,
         writePaymentSourceDao = sourceDao,
+        knownShopDao = shopDao,
+        writeKnownShopDao = shopDao,
         dispatchersProvider = TestDispatchersProvider,
     )
 
     @Test
-    fun `deleting everything leaves neither a payment read nor an app chosen`() = runTest {
+    fun `deleting everything leaves no payment read, app chosen or shop known`() = runTest {
         // given
         repository.saveSource(
             PaymentSourceEntity(PaymentSourceEntity.App, "com.example.bank", "Bank", accountId = UUID.randomUUID())
@@ -52,11 +58,14 @@ class PaymentNotificationRepositoryTest {
             )
         )
 
+        repository.saveShop(KnownShopEntity("bakery", transactionId = UUID.randomUUID()))
+
         // when
         repository.deleteAll()
 
         // then
         repository.findSince(Instant.EPOCH).shouldBeEmpty()
         repository.findSources().shouldBeEmpty()
+        repository.findShop("bakery").shouldBeNull()
     }
 }

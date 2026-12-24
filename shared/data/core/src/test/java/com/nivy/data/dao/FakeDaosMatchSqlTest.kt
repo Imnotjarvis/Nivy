@@ -4,6 +4,7 @@ import com.nivy.base.model.IntervalType
 import com.nivy.base.model.LoanType
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeBudgetDao
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
 import com.nivy.data.db.dao.fake.FakePaymentNotificationDao
@@ -15,6 +16,7 @@ import com.nivy.data.db.dao.fake.FakeTagAssociationDao
 import com.nivy.data.db.dao.fake.FakeTagDao
 import com.nivy.data.db.dao.fake.FakeTransactionDao
 import com.nivy.data.db.entity.BudgetEntity
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PaymentNotificationEntity
@@ -270,6 +272,19 @@ class FakeDaosMatchSqlTest {
 
         dao.delete(PaymentSourceEntity.Card, "1501")
         dao.findAll() shouldBe listOf(app)
+    }
+
+    @Test
+    fun `a shop is one by its name, spelled the same`() = runTest {
+        val dao = FakeKnownShopDao()
+        val pub = KnownShopEntity("the lion pub", transactionId = UUID.randomUUID(), title = "Pub night")
+        val bar = KnownShopEntity("bar roma", transactionId = UUID.randomUUID())
+        dao.saveMany(listOf(pub, bar))
+
+        dao.save(pub.copy(title = "Darts"))
+        dao.findAll() shouldBe listOf(pub.copy(title = "Darts"), bar)
+        dao.findByName("bar roma") shouldBe bar
+        dao.findByName("Bar Roma") shouldBe null
     }
 
     private fun paymentNotification(postTime: Instant) = PaymentNotificationEntity(

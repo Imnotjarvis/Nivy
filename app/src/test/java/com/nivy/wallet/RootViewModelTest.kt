@@ -17,6 +17,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.KeptNotifications
 import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.MainScreen
@@ -91,6 +92,7 @@ class RootViewModelTest {
     private val nav = Navigation()
     private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
     private val paymentReader = mockk<PaymentReader>(relaxUnitFun = true)
+    private val keptNotifications = mockk<KeptNotifications>(relaxUnitFun = true)
     private val toaster = mockk<Toaster>(relaxed = true)
 
     private var now = 0L
@@ -123,6 +125,7 @@ class RootViewModelTest {
         transactionReminderScheduler = mockk(relaxed = true),
         weeklyBackupUseCase = weeklyBackupUseCase,
         paymentReader = paymentReader,
+        keptNotifications = keptNotifications,
         toaster = toaster,
         migrationsManager = mockk(relaxed = true),
         dateFormatState = mockk(relaxed = true),
@@ -322,6 +325,15 @@ class RootViewModelTest {
             // then
             coVerify(exactly = 1) { paymentReader.tellOfChanges() }
         }
+
+    @Test
+    fun `starting the app deletes what was read from notifications over 30 days ago`() = runTest(dispatcher) {
+        // when
+        startedViewModel()
+
+        // then
+        coVerify(exactly = 1) { keptNotifications.deleteOld() }
+    }
 
     @Test
     fun `a folder picked goes to what asked for it`() = runTest(dispatcher) {

@@ -57,8 +57,6 @@ class PaymentInNivyUseCase @Inject constructor(
 
     private fun LocalDate.daysFrom(day: LocalDate): Long = abs(ChronoUnit.DAYS.between(this, day))
 
-    private fun Transaction.madeAt(): Instant = metadata.purchaseDateTime ?: time
-
     // A transfer takes it out too, as one that tops up another account.
     private fun Transaction.takenOutOf(account: AccountId): Long? = when (this) {
         is Expense -> value
@@ -76,3 +74,6 @@ class PaymentInNivyUseCase @Inject constructor(
         val PaidAhead: Duration = Duration.ofDays(60)
     }
 }
+
+/** When it was made: one paid with a credit card is dated when the card charges it. */
+internal fun Transaction.madeAt(): Instant = metadata.purchaseDateTime ?: time

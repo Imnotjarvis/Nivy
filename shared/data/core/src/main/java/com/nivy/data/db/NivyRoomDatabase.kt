@@ -15,6 +15,7 @@ import com.nivy.data.db.dao.read.CategoryDao
 import com.nivy.data.db.dao.read.AccountValueDao
 import com.nivy.data.db.dao.read.CreditCardDao
 import com.nivy.data.db.dao.read.ExchangeRatesDao
+import com.nivy.data.db.dao.read.KnownShopDao
 import com.nivy.data.db.dao.read.LoanDao
 import com.nivy.data.db.dao.read.LoanRecordDao
 import com.nivy.data.db.dao.read.PaymentNotificationDao
@@ -31,6 +32,7 @@ import com.nivy.data.db.dao.write.WriteCategoryDao
 import com.nivy.data.db.dao.write.WriteAccountValueDao
 import com.nivy.data.db.dao.write.WriteCreditCardDao
 import com.nivy.data.db.dao.write.WriteExchangeRatesDao
+import com.nivy.data.db.dao.write.WriteKnownShopDao
 import com.nivy.data.db.dao.write.WriteLoanDao
 import com.nivy.data.db.dao.write.WriteLoanRecordDao
 import com.nivy.data.db.dao.write.WritePaymentNotificationDao
@@ -47,6 +49,7 @@ import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.AccountValueEntity
 import com.nivy.data.db.entity.CreditCardEntity
 import com.nivy.data.db.entity.ExchangeRateEntity
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
 import com.nivy.data.db.entity.PaymentNotificationEntity
@@ -69,7 +72,7 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         LoanEntity::class, LoanRecordEntity::class, TagEntity::class, TagAssociationEntity::class,
         CreditCardEntity::class, AccountValueEntity::class, QuickAddEntity::class,
         SimulationEntity::class, SimulationItemEntity::class,
-        PaymentNotificationEntity::class, PaymentSourceEntity::class,
+        PaymentNotificationEntity::class, PaymentSourceEntity::class, KnownShopEntity::class,
     ],
     autoMigrations = [
         // 133: indices on transactions (TransactionEntity).
@@ -96,7 +99,8 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 143, to = 144),
         // 145: the last date each repeating plan has planned a payment for.
         AutoMigration(from = 144, to = 145, spec = NivyRoomDatabase.PlannedUntil::class),
-        // 146: the payments read from notifications, without their text, and the apps and cards they're paid from.
+        // 146: the payments read from notifications, without their text, the apps and cards they're paid from,
+        // and the shops they're from.
         AutoMigration(from = 145, to = 146),
     ],
     version = 146,
@@ -120,6 +124,7 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val simulationDao: SimulationDao
     abstract val paymentNotificationDao: PaymentNotificationDao
     abstract val paymentSourceDao: PaymentSourceDao
+    abstract val knownShopDao: KnownShopDao
 
     abstract val writeAccountDao: WriteAccountDao
     abstract val writeTransactionDao: WriteTransactionDao
@@ -137,6 +142,7 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val writeSimulationDao: WriteSimulationDao
     abstract val writePaymentNotificationDao: WritePaymentNotificationDao
     abstract val writePaymentSourceDao: WritePaymentSourceDao
+    abstract val writeKnownShopDao: WriteKnownShopDao
 
     companion object {
         const val DB_NAME = "ivywallet.db"

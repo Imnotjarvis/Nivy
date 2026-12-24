@@ -52,8 +52,8 @@ class NivyRoomDatabaseMigrationTest {
     fun migrate145to146_PaymentNotificationsWithoutTheirText() {
         helper.createDatabase(TestDb, 145).close()
 
-        // The two tables from 140 again, without the notifications' text: Room adds them, and
-        // checks the schema.
+        // The two tables from 140 again, without the notifications' text, and the shops': Room adds them,
+        // and checks the schema.
         val newDb = helper.runMigrationsAndValidate(TestDb, 146, true)
 
         newDb.execSQL(
@@ -69,6 +69,11 @@ class NivyRoomDatabaseMigrationTest {
             it.columnNames.toList() shouldNotContainAnyOf listOf("title", "text")
             it.moveToFirst()
             it.isNull(it.getColumnIndexOrThrow("transactionId")) shouldBe true
+        }
+        newDb.execSQL("INSERT INTO known_shops (name, transactionId) VALUES ('bakery', '${UUID.randomUUID()}')")
+        newDb.query("SELECT title, categoryId FROM known_shops WHERE name = 'bakery'").use {
+            it.moveToFirst()
+            (it.isNull(0) && it.isNull(1)) shouldBe true
         }
         newDb.close()
     }

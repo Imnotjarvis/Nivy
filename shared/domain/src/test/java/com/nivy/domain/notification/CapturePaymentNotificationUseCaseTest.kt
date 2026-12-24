@@ -79,7 +79,7 @@ class CapturePaymentNotificationUseCaseTest {
     }
 
     @Test
-    fun `the payment and what's kept of its notification land together`() = runTest {
+    fun `the payment, what's kept of its notification and its shop land together`() = runTest {
         // given
         payments.chosen(IntesaApp, numbers.account("Intesa"))
 
@@ -87,7 +87,7 @@ class CapturePaymentNotificationUseCaseTest {
         payments.capture(IntesaApp, "Hai pagato 12,50 € presso CONAD")
 
         // then
-        payments.landed shouldContainExactly listOf(1 to 1)
+        payments.landed shouldContainExactly listOf(Triple(1, 1, 1))
     }
 
     @Test

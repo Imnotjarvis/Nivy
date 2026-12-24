@@ -3,12 +3,17 @@ package com.nivy.data.backup
 import android.content.Context
 import com.nivy.base.di.KotlinxSerializationModule
 import com.nivy.data.db.dao.fake.FakeAccountDao
+import com.nivy.data.db.dao.fake.FakeCategoryDao
+import com.nivy.data.db.dao.fake.FakeKnownShopDao
 import com.nivy.data.db.dao.fake.FakePaymentSourceDao
 import com.nivy.data.db.entity.AccountEntity
+import com.nivy.data.db.entity.CategoryEntity
 import com.nivy.data.db.entity.CreditCardEntity
+import com.nivy.data.db.entity.KnownShopEntity
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
+import com.nivy.data.testResource
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -20,17 +25,21 @@ import org.junit.Test
 import java.time.Instant
 import java.util.UUID
 
-/** The apps and cards of the payments read from notifications, as a backup comes back, and what stays out of it. */
+/** The apps, cards and shops of the payments read from notifications, as a backup brings them back or not. */
 class BackupPaymentSourcesTest : BackupTestSetup {
     override val json = KotlinxSerializationModule.provideJson()
     override val context = mockk<Context>(relaxed = true)
 
     private val accounts = FakeAccountDao()
+    private val categories = FakeCategoryDao()
     private val sources = FakePaymentSourceDao()
+    private val shops = FakeKnownShopDao()
     private val preferences = AppPreferences(InMemoryPreferencesDataStore())
     private val wallet = newBackupDataUseCase(
         accountDao = accounts,
+        categoryDao = categories,
         paymentSourceDao = sources,
+        knownShopDao = shops,
         appPreferences = preferences,
     )
 
@@ -87,6 +96,39 @@ class BackupPaymentSourcesTest : BackupTestSetup {
 
         // then
         sources.findAll() shouldContainExactlyInAnyOrder listOf(bank, wallets)
+    }
+
+    @Test
+    fun `a shop's category lands on the one of its name here, and the shops known here stay`() = runTest {
+        // given
+        val here = CategoryEntity(name = "Eating out", color = 1)
+        categories.save(here)
+        val bar = KnownShopEntity("bar roma", transactionId = UUID.randomUUID(), title = "Breakfast")
+        val pubHere = KnownShopEntity("the lion pub", transactionId = UUID.randomUUID())
+        shops.saveMany(listOf(bar, pubHere))
+        val inBackup = CategoryEntity(name = "Eating out", color = 1)
+        val pub = pubHere.copy(transactionId = UUID.randomUUID(), title = "Pub night", categoryId = inBackup.id)
+
+        // when
+        wallet.importJson(
+            json.encodeToString(NivyCompleteData(categories = listOf(inBackup), knownShops = listOf(pub)))
+        )
+
+        // then
+        shops.findAll() shouldContainExactlyInAnyOrder listOf(bar, pub.copy(categoryId = here.id))
+    }
+
+    @Test
+    fun `a backup from before shops were kept imports, and leaves those known here`() = runTest {
+        // given
+        val bar = KnownShopEntity("bar roma", transactionId = UUID.randomUUID(), title = "Breakfast")
+        shops.save(bar)
+
+        // when
+        wallet.importJson(testResource("backups/450-150.json").readText(Charsets.UTF_16)).error shouldBe null
+
+        // then
+        shops.findAll() shouldBe listOf(bar)
     }
 
     @Test

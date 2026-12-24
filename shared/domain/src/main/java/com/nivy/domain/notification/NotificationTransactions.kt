@@ -20,7 +20,6 @@ import com.nivy.domain.usecase.transaction.newTransaction
 import com.nivy.paymentreader.Reading
 import com.nivy.paymentreader.fromCents
 import com.nivy.paymentreader.inCents
-import com.nivy.wallet.domain.logic.SmartTitleSuggestionsLogic
 import java.time.Instant
 import javax.inject.Inject
 
@@ -28,20 +27,25 @@ import javax.inject.Inject
 class NotificationTransactions @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
-    private val titleSuggestions: SmartTitleSuggestionsLogic,
     private val exchangeUseCase: ExchangeUseCase,
 ) {
     /**
-     * Saves a payment made at [time] as a paid expense, or an [income], of [value], titled with its [shop]
-     * and in the category that shop is in most, on its card's charge date when it's paid with one.
+     * Saves a payment made at [time] as a paid expense, or an [income], of [value], titled as its [shop]
+     * is and in its category, on its card's charge date when it's paid with one.
      */
-    suspend fun add(value: PositiveValue, shop: String?, time: Instant, from: PaysFrom, income: Boolean): Transaction {
+    suspend fun add(
+        value: PositiveValue,
+        shop: ShopTitle?,
+        time: Instant,
+        from: PaysFrom,
+        income: Boolean,
+    ): Transaction {
         val transaction = newTransaction(
             type = if (income) TransactionType.INCOME else TransactionType.EXPENSE,
             account = from.account.id,
             value = value,
             title = shop?.asTitle(),
-            category = shop?.let { titleSuggestions.categoryOf(it) }?.id,
+            category = shop?.category,
             time = time,
             settled = true,
             metadata = TransactionMetadata(
@@ -67,12 +71,10 @@ class NotificationTransactions @Inject constructor(
         }
     }
 
-    /** Titles the expense [id] with its [shop], in that shop's category, while it has neither. */
-    suspend fun nameShop(id: TransactionId, shop: String): Boolean {
-        val expense = transactionRepository.findById(id) as? Expense
-        if (expense == null || expense.title != null || expense.category != null) return false
-        val category = titleSuggestions.categoryOf(shop)?.id
-        transactionRepository.save(expense.copy(title = shop.asTitle(), category = category))
+    /** Titles a [payment]'s expense as its [shop] is, in its category. False when it has no expense. */
+    suspend fun titleAs(shop: ShopTitle, payment: KeptNotification): Boolean {
+        val expense = payment.transaction?.let { transactionRepository.findById(it.id) } as? Expense ?: return false
+        transactionRepository.save(expense.copy(title = shop.asTitle(), category = shop.category))
         return true
     }
 
@@ -123,5 +125,5 @@ class NotificationTransactions @Inject constructor(
         return if (told == null) exchangeUseCase.convert(value, to = asset).getOrNull() else valueIn(asset, told)
     }
 
-    private fun String.asTitle(): NotBlankTrimmedString? = NotBlankTrimmedString.from(this).getOrNull()
+    private fun ShopTitle.asTitle(): NotBlankTrimmedString? = NotBlankTrimmedString.from(title).getOrNull()
 }

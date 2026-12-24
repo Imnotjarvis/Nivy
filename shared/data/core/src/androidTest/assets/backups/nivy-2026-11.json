@@ -376,6 +376,19 @@
       "creditCardId": "c0c0c0c0-0000-4000-8000-000000000001"
     }
   ],
+  "knownShops": [
+    {
+      "name": "conad superstore",
+      "transactionId": "eeeeeeee-0000-4000-8000-000000000002",
+      "title": "Groceries",
+      "categoryId": "cccccccc-0000-4000-8000-000000000001"
+    },
+    {
+      "name": "bar roma",
+      "transactionId": "eeeeeeee-0000-4000-8000-0000000000ff",
+      "title": null
+    }
+  ],
   "budgets": [
     {
       "name": "Food",
