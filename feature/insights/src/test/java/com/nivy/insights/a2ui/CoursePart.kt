@@ -46,8 +46,7 @@ private object CourseProps {
     val now = A2uiProperty.nestedObject(
         "now",
         listOf(label, eachMonth),
-        required = true,
-        description = "As things are",
+        description = "As things are. Leave it out when there's nothing to set what's tried against",
         isAdditionalPropertiesAllowed = false,
     )
     val tried = A2uiProperty.nestedObject(
@@ -81,10 +80,9 @@ internal object CoursePart : Part(
 ) {
     // What's tried has to be all there: without the one cost it's about, what it comes to would be wrong.
     override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean {
-        val tried = properties[CourseProps.tried]
+        val courses = listOfNotNull(properties[CourseProps.now], properties[CourseProps.tried])
         val once = properties[CourseProps.once]
-        return scene.amount(properties[CourseProps.now]?.get(CourseProps.eachMonth)) != null &&
-            (tried == null || scene.amount(tried[CourseProps.eachMonth]) != null) &&
+        return courses.isNotEmpty() && courses.all { scene.amount(it[CourseProps.eachMonth]) != null } &&
             (once == null || (scene.amount(once[CourseProps.amount]) != null && monthOf(once[CourseProps.month], properties, scene) != null))
     }
 
@@ -102,21 +100,21 @@ internal object CoursePart : Part(
         if (!holds(properties, scene)) return
         val months = monthsAhead(properties)
         val first = firstMonth(scene)
-        val now = properties[CourseProps.now] ?: return
+        val now = properties[CourseProps.now]
         val tried = properties[CourseProps.tried]
         val once = properties[CourseProps.once]
-        val nowEach = scene.amount(now[CourseProps.eachMonth]) ?: return
-        val triedEach = scene.amount(tried?.get(CourseProps.eachMonth)) ?: nowEach
+        val nowEach = scene.amount(now?.get(CourseProps.eachMonth))
+        val triedEach = scene.amount(tried?.get(CourseProps.eachMonth)) ?: nowEach ?: return
         val at = once?.let { monthOf(it[CourseProps.month], properties, scene) }
         // The way it goes is said in a word, not by a sign, which models write in formulas the phone doesn't take.
         val onceAmount = abs(scene.amount(once?.get(CourseProps.amount)) ?: 0.0) * if (once?.get(CourseProps.way) == "gain") 1 else -1
-        val asNow = List(months + 1) { nowEach * it }
+        val asNow = nowEach?.let { List(months + 1) { month -> it * month } }
         val withIt = List(months + 1) { triedEach * it + if (at != null && it >= at) onceAmount else 0.0 }
         Column(modifier.fillMaxWidth()) {
             ComesTo(
                 label = "${scene.words(properties[CourseProps.adds])} by ${first.plusMonths(months - 1L).written()}",
                 comes = withIt.last(),
-                more = withIt.last() - asNow.last(),
+                more = asNow?.let { withIt.last() - it.last() },
                 currency = scene.currency,
             )
             Spacer(Modifier.height(16.dp))
@@ -131,15 +129,18 @@ internal object CoursePart : Part(
                 if (tried != null) {
                     LegendDot(Nivy, scene.words(tried[CourseProps.label]).orEmpty(), mark = LegendMark.Line)
                 }
-                LegendDot(Gray, scene.words(now[CourseProps.label]).orEmpty(), mark = LegendMark.Dashed)
+                if (now != null) {
+                    LegendDot(Gray, scene.words(now[CourseProps.label]).orEmpty(), mark = LegendMark.Dashed)
+                }
             }
         }
     }
 }
 
-// What it comes to by the last month, in the size of a page's figure, and against what it would with nothing changed.
+// What it comes to by the last month, in the size of a page's figure, and against what it would with nothing changed,
+// when there's something to set it against.
 @Composable
-private fun ComesTo(label: String, comes: Double, more: Double, currency: String) {
+private fun ComesTo(label: String, comes: Double, more: Double?, currency: String) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = 8.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium.copy(color = Gray))
@@ -147,6 +148,7 @@ private fun ComesTo(label: String, comes: Double, more: Double, currency: String
             text = savedAmount(comes, currency).written,
             style = MaterialTheme.typography.headlineMedium.copy(color = colors.onSurface, fontWeight = FontWeight.Bold),
         )
+        if (more == null) return@Column
         val far = savedAmount(abs(more), currency)
         Text(
             text = when {
@@ -160,15 +162,15 @@ private fun ComesTo(label: String, comes: Double, more: Double, currency: String
 }
 
 @Composable
-private fun CourseChart(now: List<Double>, tried: List<Double>, mark: Pair<Int, String>?) {
+private fun CourseChart(now: List<Double>?, tried: List<Double>, mark: Pair<Int, String>?) {
     val measurer = rememberTextMeasurer()
     val ink = MaterialTheme.colorScheme.onSurface
     val style = MaterialTheme.typography.labelSmall.copy(color = ink, fontWeight = FontWeight.Bold)
     Canvas(Modifier.fillMaxWidth().height(CourseHeight)) {
-        val high = maxOf(now.max(), tried.max(), 1.0)
-        val low = minOf(now.min(), tried.min(), 0.0)
+        val high = maxOf(now?.max() ?: 0.0, tried.max(), 1.0)
+        val low = minOf(now?.min() ?: 0.0, tried.min(), 0.0)
         val inset = 6.dp.toPx()
-        val last = now.lastIndex
+        val last = tried.lastIndex
         val words = mark?.let { measurer.measure(it.second, style) }
         // What happens once is named over the chart, clear of its lines.
         val over = if (words == null) 0f else words.size.height + 4.dp.toPx()
@@ -176,7 +178,7 @@ private fun CourseChart(now: List<Double>, tried: List<Double>, mark: Pair<Int, 
             x = inset + month * (size.width - 2 * inset) / last,
             y = over + inset + ((high - value) / (high - low)).toFloat() * (size.height - over - 2 * inset),
         )
-        val nowLine = now.mapIndexed(::place)
+        val nowLine = (now ?: tried.map { 0.0 }).mapIndexed(::place)
         val triedLine = tried.mapIndexed(::place)
         drawLine(Gray, Offset(0f, place(0, 0.0).y), Offset(size.width, place(0, 0.0).y), 1.dp.toPx())
         // The difference between the two: in the accent where there's more than now, in grey where there's less.
@@ -207,7 +209,7 @@ private fun CourseChart(now: List<Double>, tried: List<Double>, mark: Pair<Int, 
             val fits = x + beside + words.size.width <= size.width
             drawText(words, topLeft = Offset(if (fits) x + beside else (x - beside - words.size.width).coerceAtLeast(0f), 0f))
         }
-        plannedLine(nowLine, Gray)
+        if (now != null) plannedLine(nowLine, Gray)
         chartLine(triedLine, Nivy)
         drawCircle(Nivy, 4.5.dp.toPx(), triedLine.last())
     }

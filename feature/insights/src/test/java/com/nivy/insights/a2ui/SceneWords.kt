@@ -41,8 +41,10 @@ internal class SceneWords(
     /** The amount [text] stands for; null for a share, a count and what can't be worked out. */
     fun amount(text: String?): Double? = value(text)?.takeIf { it.measure == SavedMeasure.Amount }?.value
 
-    // "set.shopping" is what's at /set/shopping, an amount; "share.aside" at /share/aside, a share.
+    // "set.shopping" is what's at /set/shopping, an amount; "share.aside" at /share/aside, a share. An id that also
+    // names the list it's from, as "figures.buckets.finished", is that figure's: models write it so now and then.
     private fun setTo(id: String): FigureValue? {
+        if (id.startsWith(FiguresList)) return payload.lookup(id.removePrefix(FiguresList))
         val (root, name) = id.split('.', limit = 2).takeIf { it.size == 2 } ?: return null
         val path = A2uiDataPath("/$root/$name")
         val value = (listOf(surface) + beside).firstNotNullOfOrNull { it.dataModel[path] as? Number }?.toDouble()
@@ -52,6 +54,10 @@ internal class SceneWords(
             "share" -> FigureValue.Share(value)
             else -> null
         }
+    }
+
+    private companion object {
+        const val FiguresList = "figures."
     }
 }
 

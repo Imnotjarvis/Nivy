@@ -44,6 +44,12 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
         LeastYear("openrouter-least/b", StrongModel, YearQuestions.first()),
         LeastLaptop("openrouter-least/c", StrongModel, *LaptopQuestions),
         LeastFood("openrouter-least/d", StrongModel, FoodQuestions.first()),
+
+        // The cheap model again, with what to count towards something being saved for in the guidelines.
+        FixedYear("openrouter-fixed/b", CheapModel, YearQuestions.first()),
+        FixedLaptop("openrouter-fixed/c", CheapModel, *LaptopQuestions),
+        FixedFood("openrouter-fixed/d", CheapModel, FoodQuestions.first()),
+        FixedBike("openrouter-fixed/e", CheapModel, "I want a 2,400 bike, how long if I put away 200 a month?"),
     }
 
     @Test

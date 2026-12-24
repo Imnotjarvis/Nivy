@@ -27,7 +27,7 @@ In characters, on the sample data. The totals are the same as today's, to the ch
 
 | | Today | Full chat |
 | --- | --- | --- |
-| Instructions and the list of parts | 14,746 | 22,309 |
+| Instructions and the list of parts | 14,746 | 23,075 |
 | Totals | 12,154 | 12,154 |
 | Each earlier question and its reply | | 1,100 to 1,400 |
 
@@ -45,6 +45,8 @@ In characters, on the sample data. The totals are the same as today's, to the ch
 - [These twelve](thinking-compared.png) are the same four questions asked three ways: the cheap model with the
   app's limit on its thinking and without it, and the stronger one at its least thinking. They're the second of
   three rounds.
+- [These five](after-the-fixes.png) are the cheap model's before and after the last changes to the guidelines,
+  with a question it hadn't been asked. The part on the two slips says what changed.
 - Sending, the + for a new chat, saving a chat and the What's sent page aren't built.
 
 ## How a cheap model did
@@ -54,8 +56,8 @@ question, and 3 to 34 seconds each.
 
 - The first time it wrote its messages in shapes of its own. Once the guidelines showed the exact lines, all 88
   replies held.
-- The guidelines changed four times on the way. The last two rounds, 22 replies, were asked with them as they are
-  here, and checked claim by claim against the totals: every amount shown was right, and one sentence was left
+- The guidelines changed four times on the way. The last two rounds, 22 replies, were asked with them as they were
+  then, and checked claim by claim against the totals: every amount shown was right, and one sentence was left
   out, for a placeholder that doesn't exist.
 - What it's weaker at is the argument. Asked how the year went, it doesn't say that the totals start in July.
   Asked whether food is getting out of hand, it says no, over a panel with three months of four over budget. And
@@ -93,10 +95,25 @@ each ranked one round's three answers to every question, without being told whos
 - Most rankings were close. Without the limit the cheap model did better on food and on the year, and worse on
   both laptop questions.
 - The stronger model at its least thinking is the only one quick enough to feel like a chat, and ranked lowest.
-- Two slips have nothing to do with thinking: an id written `figures.buckets.finished` instead of
-  `buckets.finished`, which loses a sentence, and "150 more aside" read as 10, 3.8 or 1.9 months to the laptop.
-  The guidelines or the phone can settle both.
+- Two slips have nothing to do with thinking. The next part settles them.
 - Without the limit the most it thought was 9,537 tokens, so the 16,000 the app allows an answer were enough.
+
+## The two slips, settled
+
+The cheap model was asked 18 more times with its thinking limited, for 1.9 US cents, while the guidelines changed.
+
+- An id written `figures.buckets.finished` instead of `buckets.finished` lost its sentence. The phone now reads
+  both, and the guidelines ask for the short one. The comparison's pictures are from before, as they were ranked.
+- "150 more aside every month for it" came out as 10, 3.8 or 1.9 months to the laptop, by what else was counted.
+  The guidelines now say to count that amount alone first, and what's already saved as a reason after it. All four
+  answers since say 10 months, and a new question of the same kind, on a bike, came out right too.
+- The new words first moved other answers: one on whether the laptop can be bought led with saving, not with the
+  balance, and some panels counted the purchase itself, down to 0.00. Two more lines settled those.
+- One reply of the 18 couldn't be read, for a missing quote, the first since the guidelines showed the exact
+  lines. The app would have to ask again when that happens, and it isn't built.
+- The guidelines as they are here have been asked with once, on the bike, and one line, that a panel of Nivy's
+  always has its finding, came after that. The other answers in `openrouter-fixed` are from one or two versions
+  before.
 
 ## Where things are
 
@@ -105,9 +122,9 @@ All under `feature/insights/src/test`:
 - `java/com/nivy/insights/a2ui/NivyCatalog.kt`: the parts, and what the model is told of each.
 - `resources/a2ui/guidelines.md`: the design guidelines the model gets.
 - `java/com/nivy/insights/a2ui/ChatSession.kt`: the chat, and how a follow-up changes an earlier panel.
-- `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn, the cheap model's in `openrouter`
-  the stronger one's in `openrouter-strong`,
-  and the two thinking settings' in `openrouter-unlimited` and `openrouter-least`.
+- `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn, the cheap model's in `openrouter`,
+  and after the last changes in `openrouter-fixed`, the stronger one's in `openrouter-strong`, and the two
+  thinking settings' in `openrouter-unlimited` and `openrouter-least`.
 
 The app's own code changes only so that the tests can use its parts: a few functions of `Conversation.kt` are
 internal, `QuestionBox` takes its hint, and `PlaceholderWriter` can read a slider.
