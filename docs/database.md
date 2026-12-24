@@ -31,12 +31,13 @@ so a missing one fails the instrumented tests rather than wiping anyone's data.
 Three tables hold them. None has a column for a notification's title or text, nor may one be added:
 only the payment is kept.
 
-- `payment_notifications` is this phone's log: each payment read, whether it was added and why not, and
-  the transaction it added, or the one entered by hand or planned that it's the same as. It's kept for
-  30 days (`KeptNotifications.deleteOld`, as Nivy opens too) and is never in a backup. A transaction deleted since leaves its row, which then reads as
-  undone. Another notification of a payment already read has a row too (`SamePayment`, `about` that one):
-  it's never listed, and its own repeats are known by it. `guessedAccount` is the account a payment was
-  put on while nobody had said what its app or card pays from: once someone does, it moves from there.
+- `payment_notifications` is this phone's log: each payment read, whether it was added and why not,
+  and the transaction it added, or the one entered by hand or planned that it's the same as. It's
+  kept for 30 days (`KeptNotifications.deleteOld`, as Nivy opens too) and is never in a backup. A
+  transaction deleted since leaves its row, which then reads as undone. Another notification of a
+  payment already read has a row too (`SamePayment`, `about` that one): it's never listed, and its
+  own repeats are known by it. `guessedAccount` is the account a payment was put on while nobody had
+  said what its app or card pays from: once someone does, it moves from there.
 - `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
   account it pays from, or that account's credit card. An app starts with the account used most, and is
   `guessed` until a person gives it one. It's in backups. A deleted credit card leaves it on the account
