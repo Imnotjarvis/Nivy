@@ -34,6 +34,7 @@ private val Codes = listOf(
 
 // AmountPattern's groups: a currency, as a symbol or a code, then the number; or the number,
 // then its currency as a symbol or a code. Codes are in capitals, as apps write them, but euro's.
+// Both are on one line: a title like "MARKET 1234" isn't the number of the "$3.89" under it.
 internal const val SymbolBefore = 1
 internal const val CodeBefore = 2
 internal const val NumberAfterCurrency = 3
@@ -41,7 +42,7 @@ internal const val NumberBeforeCurrency = 4
 internal const val SymbolAfter = 5
 internal const val CodeAfter = 6
 internal val AmountPattern = Regex(
-    """(?:($Symbol)|\b($Codes)(?![A-Za-z])):?\s?($Number)|($Number)\s?(?:($Symbol)|($Codes)\b)""",
+    """(?:($Symbol)|\b($Codes)(?![A-Za-z])):? ?($Number)|($Number) ?(?:($Symbol)|($Codes)\b)""",
 )
 internal val Decimals = Regex("""[.,](\d{1,2})$""")
 
@@ -78,8 +79,12 @@ internal val CardPatterns = listOf(
         RegexOption.IGNORE_CASE,
     ),
     Regex("""(?:[•*]{1,4}|[Xx]{2,4})\s?(\d{4})\b"""),
+    Regex("""\b(?:visa|mastercard|maestro|amex|bancomat)\s+(\d{4})\b""", RegexOption.IGNORE_CASE),
     Regex("""\b(?:termina(?:nte)?|ending)(?:\s+(?:con|in|with))?\s+(\d{4})\b""", RegexOption.IGNORE_CASE),
 )
+
+/** Google Wallet's payment, right after its amount, when it shows no digits: "7,59 € con Visa". */
+internal val PaidWith = Regex("""\s(?:con|with|mit|avec)\s+\S""")
 
 // ---- What isn't a payment
 
@@ -102,7 +107,9 @@ internal val CodeAfterWord = Regex(
 
 // A payment made, said in so many words.
 internal val Done = signs(
-    "hai (?:pagato|speso|effettuato|prelevato|ricevuto|inviato)",
+    "hai (?:pagato|speso|effettuato|prelevato|ricevuto|inviato|rimborsato)",
+    "ti ha (?:inviato|mandato|pagato|trasferito)",
+    "(?:sent|paid) you",
     "you(?:'ve)? (?:paid|spent|sent|received)",
     "(?:operazione|transazione) (?:autorizzata|eseguita)",
     "pagamento (?:autorizzato|effettuato|eseguito|riuscito)",
@@ -123,7 +130,7 @@ internal val NotMoneySigns = linkedMapOf(
     ),
     Why.Declined to signs(
         "rifiutat[oa]", "non riuscit[oa]", "non (?:è |e )?andat[oa] a buon fine", "negat[oa]", "respint[oa]",
-        "annullat[oa]", "stornat[oa]", "revocat[oa]", "non autorizzat[oa]", "declined", "failed",
+        "non hai pagato", "annullat[oa]", "stornat[oa]", "revocat[oa]", "non autorizzat[oa]", "declined", "failed",
         "cancell?ed", "reversed", "rejected", "unsuccessful",
     ),
     Why.LowBalance to signs(
@@ -154,17 +161,26 @@ internal val NotMoneySigns = linkedMapOf(
     ),
 )
 
+// An offer's too, but only next to its amount: a bank can end a payment's with "Scopri i vantaggi".
+internal val OfferOfAmount = signs(
+    "scopri", "invita", "guadagna", "ricevi", "a (?:solo|partire da)", "fino a",
+    "discover", "invite", "earn", "for (?:only|just)", "up to",
+)
+
 // ---- Which way the money went
 
 // Checked in this order: money in, money sent, cash, then a payment. "Ricevuta" is a receipt too,
 // so it only counts as money in where it can't be one.
+private const val GaveYou =
+    "ti ha (?:inviato|mandato|pagato|trasferito)|ha pagato la tua richiesta|(?:sent|paid) you|paid your request"
 internal val WaySigns = linkedMapOf(
     MoneyWay.Received to signs(
-        "ricevut[oi]", "somma ricevuta", "in entrata", "in arrivo", "accredit\\w*", "rimbors\\w*", "storno",
-        "cashback", "versament\\w*", "stipendio", "ti ha (?:inviato|mandato|pagato|trasferito)", "received",
-        "refund\\w*", "credited", "incoming", "(?:sent|paid) you", "salary",
+        "ricevut[oi]", "somma ricevuta", "in entrata", "in arrivo", "accredit\\w*", "(?<!hai )rimbors\\w*",
+        "storno", "cashback", "versament\\w*", "stipendio", "a tuo favore", GaveYou, "received",
+        "(?<!you )refund\\w*", "credited", "incoming", "salary",
     ),
     MoneyWay.Sent to signs(
+        "hai rimborsato", "you refunded",
         "inviat[oaie](?! un pagamento)", "bonific\\w*", "giroconto", "trasferi(?:t[oa]|ment[oi])",
         "sent(?! a payment)", "transfer(?:red|s)?", "outgoing",
     ),
@@ -199,7 +215,7 @@ private fun leadIns(vararg words: String) = Regex(
 )
 
 private const val NotNames =
-    """(?:(?:il|la|un|una|tuo|tua|your|the|my)\s+)*(?:conto|c/c|carta|card|account|app|mezzo|""" +
+    """(?:(?:il|la|un|una|tuo|tua|your|the|my)\s+)*(?:conto|c/c|carta(?! e )|card|account|app|mezzo|""" +
         """favore|parte|rate|distanza|te|buon fine|debito|credito|remoto|partire|oggi|domicilio|""" +
         """smartphone|telefono|dispositivo|phone|device|you|me|spesa|acquisto|ordine|importo|""" +
         """totale|\d)\b"""
@@ -210,6 +226,15 @@ internal val CapitalsAfterAmount = Regex("""\s+(?=\p{Lu}{2})(?!(?:$Codes)\b)""")
 
 // A name and a dash or a colon, right before the amount.
 internal val BeforeAmount = Regex("""(.+?)\s*[-–:|]\s*""")
+
+// Who gave the money, before the verb: "Mario Rossi ti ha inviato 20 €".
+internal val Giver = Regex("""(?:^|[.\n]\s*)([^.\n]+?)\s+(?:$GaveYou)\b""", RegexOption.IGNORE_CASE)
+
+// Who was paid, before the amount: "Pagamento a Spotify di 9,99 €".
+internal val PaidTo = Regex(
+    """\b(?:pagamento|acquisto|addebito|payment|purchase)\s+(?:a|da|su|to|by|from)\s+(?=\S)(?!$NotNames)""",
+    RegexOption.IGNORE_CASE,
+)
 
 private const val Months =
     "gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic|jan|may|jun|jul|aug|sep|oct|dec"

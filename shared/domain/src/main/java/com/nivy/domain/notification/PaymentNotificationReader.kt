@@ -76,8 +76,10 @@ object PaymentNotificationReader {
         val all = listOf(title, notification.text?.let(::normalize).orEmpty())
             .filter { it.isNotEmpty() }
             .joinToString("\n")
-        val money = amountIn(all)?.let { money(notification, title, all, it) }
-        val notMoney = notMoney(all, shop = money?.takeIf { it.way != null }?.merchant)
+        val amount = amountIn(all)
+        val money = amount?.let { money(notification, title, all, it) }
+        val sentence = amount?.let { all.substring(sentenceAround(all, it)) }.orEmpty()
+        val notMoney = notMoney(all, sentence, shop = money?.takeIf { it.way != null }?.merchant)
         return when {
             notMoney != null -> Reading.Ignored(notMoney)
             else -> money ?: Reading.Ignored(Why.NoAmount)
@@ -102,15 +104,16 @@ object PaymentNotificationReader {
         val sentence = sentenceAround(all, amount)
         // Wallet's title is the shop's name, whose words say nothing of the money.
         val way = wayOf(all, title.takeUnless { fromWallet }, sentence, amount)
-            ?: MoneyWay.Spent.takeIf { fromWallet && card != null }
+            ?: MoneyWay.Spent.takeIf { fromWallet && (card != null || PaidWith.matchesAt(all, amount.end)) }
         val shop = if (fromWallet) shopTitle(title, notification.appName) else null
+        val named = shop ?: merchantIn(all, sentence, amount, way)
+        val titled = titleMerchant(title, notification.appName)
         return Reading.Money(
             way = way,
             cents = amount.cents,
             currency = amount.currency,
-            merchant = shop
-                ?: merchantIn(all, sentence, amount, way)
-                ?: titleMerchant(title, notification.appName),
+            // A name cut short, "da NEGOZIO DI...", can be whole in the title.
+            merchant = titled?.takeIf { named != null && it.startsWith(named, ignoreCase = true) } ?: named ?: titled,
             card = card,
             counterpart = counterpart(all, amount),
         )
@@ -118,15 +121,17 @@ object PaymentNotificationReader {
 
     // The words that make it something else than a payment. A shop's name can have some of them, and
     // so can a payment made: "Promo Sport" isn't an offer, nor is "You paid 5 € with a coupon".
-    private fun notMoney(all: String, shop: String?): Why? {
+    private fun notMoney(all: String, sentence: String, shop: String?): Why? {
         val besidesShop = if (shop == null) all else all.replace(shop, " ")
         val done = Done.containsMatchIn(besidesShop)
-        return if (isCode(besidesShop, done)) {
-            Why.Code
-        } else {
-            NotMoneySigns.entries.firstOrNull { (why, words) ->
-                !(done && why in InPayments) && words.containsMatchIn(if (why in InShopNames) besidesShop else all)
-            }?.key
+        val said = NotMoneySigns.entries.firstOrNull { (why, words) ->
+            !(done && why in InPayments) && words.containsMatchIn(if (why in InShopNames) besidesShop else all)
+        }?.key
+        return when {
+            isCode(besidesShop, done) -> Why.Code
+            said != null -> said
+            !done && OfferOfAmount.containsMatchIn(sentence.replace(shop.orEmpty().ifEmpty { "\n" }, " ")) -> Why.Offer
+            else -> null
         }
     }
 
@@ -229,17 +234,23 @@ object PaymentNotificationReader {
     private fun merchantIn(all: String, sentence: IntRange, amount: Amount, way: MoneyWay?): String? {
         val before = all.substring(sentence.first, amount.start)
         val after = all.substring(amount.end, sentence.last + 1)
-        val later = SentenceEnd.split(all.substring(sentence.last + 1))
-            .filter { way != null && WaySigns.getValue(way).containsMatchIn(it) }
         val weak = LeadIns.getValue(way)
+        // PayPal's title can end with the amount, and the text go on with the name: "da Mario Rossi".
+        val later = SentenceEnd.split(all.substring(sentence.last + 1)).map(String::trim)
+            .filter { way != null && (WaySigns.getValue(way).containsMatchIn(it) || weak.matchesAt(it, 0)) }
         return named(after, ShopLeadIn)
             ?: AfterAmount.matchAt(after, 0)?.let { merchantFrom(after.substring(it.range.last + 1)) }
             ?: named(after, weak)
             ?: CapitalsAfterAmount.matchAt(after, 0)?.let { merchantFrom(after.trimStart()) }
-            ?: BeforeAmount.matchEntire(before)?.let { nameIn(it.groupValues[1]) }
+            ?: BeforeAmount.matchEntire(before)?.let { nameIn(it.groupValues[1]) }?.takeUnless(::offers)
+            ?: Giver.find(before)?.takeIf { way == MoneyWay.Received }?.let { clean(it.groupValues[1]) }
             ?: later.firstNotNullOfOrNull { named(it, ShopLeadIn) ?: named(it, weak) }
             ?: named(all.substring(0, amount.start), ShopLeadIn)
+            ?: named(before, PaidTo)
     }
+
+    private fun offers(name: String) =
+        OfferOfAmount.containsMatchIn(name) || NotMoneySigns.getValue(Why.Offer).containsMatchIn(name)
 
     private fun named(text: String, leadIn: Regex): String? = leadIn.findAll(text)
         .firstNotNullOfOrNull { merchantFrom(text.substring(it.range.last + 1)) }
@@ -262,7 +273,9 @@ object PaymentNotificationReader {
 
     // A name with nothing about money in it, or it's a heading: "Movimento carta".
     private fun nameIn(text: String): String? =
-        clean(text)?.takeUnless { wayIn(it) != null || Heading.containsMatchIn(it) }
+        clean(text)?.takeUnless { name ->
+            wayIn(name) != null || Heading.containsMatchIn(name) || CardPatterns.any { it.containsMatchIn(name) }
+        }
 
     // Without emoji and symbols, trailing punctuation or runs of spaces; null when no word is left.
     private fun clean(text: String): String? = text

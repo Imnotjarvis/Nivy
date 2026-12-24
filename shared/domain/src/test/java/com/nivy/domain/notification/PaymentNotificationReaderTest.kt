@@ -231,8 +231,8 @@ class PaymentNotificationReaderTest {
 
     @Test
     fun `money that came in isn't spent, whoever tells of it`() = expect(
-        bank("Bank", "Mario Rossi ti ha inviato 20 €") to money(Received, 2000, merchant = null),
-        bank("Bank", "Mario Rossi ti ha pagato 20 €") to money(Received, 2000, merchant = null),
+        bank("Bank", "Mario Rossi ti ha inviato 20 €") to money(Received, 2000, "Mario Rossi"),
+        bank("Bank", "Mario Rossi ti ha pagato 20 €") to money(Received, 2000, "Mario Rossi"),
         bank("Bank", "Hai ricevuto un bonifico di 1.250,00 € da ACME SRL") to money(Received, 125_000, "ACME SRL"),
         bank("Bank", "Bonifico in entrata", "1.250,00 € da ACME SRL") to money(Received, 125_000, "ACME SRL"),
         bank("Bank", "Storno di 12,50 € presso CONAD") to money(Received, 1250, "CONAD"),
