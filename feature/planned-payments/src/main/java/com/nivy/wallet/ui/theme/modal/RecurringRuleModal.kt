@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
+import com.nivy.design.system.motion.SwapInPlace
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.domain.RootScreen
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
@@ -139,35 +143,37 @@ internal fun BoxWithConstraintsScope.RecurringRuleModal(
             oneTime = it
         }
 
-        if (oneTime) {
-            OneTime(
-                date = startDate,
-                onDatePicked = {
-                    startDate = it
-                }
-            )
-        } else {
-            MultipleTimes(
-                startDate = startDate,
-                intervalN = intervalN,
-                intervalType = intervalType,
+        SwapInPlace(oneTime) { once ->
+            if (once) {
+                OneTime(
+                    date = startDate,
+                    onDatePicked = {
+                        startDate = it
+                    }
+                )
+            } else {
+                MultipleTimes(
+                    startDate = startDate,
+                    intervalN = intervalN,
+                    intervalType = intervalType,
 
-                modalScrollState = modalScrollState,
+                    modalScrollState = modalScrollState,
 
-                onSetStartDate = {
-                    startDate = it
-                },
-                onSetIntervalN = {
-                    intervalN = it
-                },
-                onSetIntervalType = {
-                    intervalType = it
-                },
-                endDate = endDate,
-                onSetEndDate = {
-                    endDate = it
-                }
-            )
+                    onSetStartDate = {
+                        startDate = it
+                    },
+                    onSetIntervalN = {
+                        intervalN = it
+                    },
+                    onSetIntervalType = {
+                        intervalType = it
+                    },
+                    endDate = endDate,
+                    onSetEndDate = {
+                        endDate = it
+                    }
+                )
+            }
         }
     }
 }
@@ -285,11 +291,18 @@ private fun MultipleTimes(
         onSelectFirst = { never -> onSetEndDate(if (never) null else endDate ?: startDate.plusYears(1)) },
     )
 
-    if (endDate != null) {
-        Spacer(Modifier.height(24.dp))
+    // As its row closes, the date it had.
+    var lastEnd by remember { mutableStateOf(endDate) }
+    if (endDate != null) lastEnd = endDate
+    AnimatedVisibility(visible = endDate != null, enter = openInPlace(), exit = closeInPlace()) {
+        lastEnd?.let { end ->
+            Column {
+                Spacer(Modifier.height(24.dp))
 
-        DateRow(dateTime = endDate) {
-            onSetEndDate(it)
+                DateRow(dateTime = end) {
+                    onSetEndDate(it)
+                }
+            }
         }
     }
 

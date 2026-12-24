@@ -1,7 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,9 +28,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 
@@ -66,7 +61,8 @@ fun ChoiceGrid(
 
 /**
  * One of a grid's choices, as a month is, 48 dp tall: the [selected] one is filled with the accent,
- * its [text] readable on it, with no tick, as a name fills its pill; the others are outlined. One
+ * its [text] readable on it, with no tick, as a name fills its pill; the others are outlined. Another
+ * picked, one's fill fades as the other's comes in. One
  * that can't be picked, without [onClick], is its name alone, in grey. A name written short is read
  * as the whole one, [description].
  */
@@ -78,16 +74,12 @@ fun ChoicePill(
     modifier: Modifier = Modifier,
     description: String? = null,
 ) {
-    val frame = when {
-        selected -> Modifier.background(Nivy, PillShape)
-        onClick != null -> Modifier.border(SoftOutline, PillShape)
-        else -> Modifier
-    }
+    val share = chosenShare(selected)
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(PillShape)
-            .then(frame)
+            .choiceFrame(share, SoftOutline.takeIf { onClick != null }, PillShape)
             .selectable(selected = selected, enabled = onClick != null, role = Role.RadioButton) { onClick?.invoke() },
         contentAlignment = Alignment.Center,
     ) {
@@ -96,12 +88,7 @@ fun ChoicePill(
             text = text,
             maxLines = 1,
             style = pillStyle().copy(
-                color = when {
-                    // Readable on the accent, also where minimal colors turn it into the text color.
-                    selected -> readableTint(Nivy, White)
-                    onClick != null -> MaterialTheme.colorScheme.onSurface
-                    else -> Gray
-                },
+                color = choiceColor(share, off = if (onClick != null) MaterialTheme.colorScheme.onSurface else Gray),
                 textAlign = TextAlign.Center,
             ),
         )

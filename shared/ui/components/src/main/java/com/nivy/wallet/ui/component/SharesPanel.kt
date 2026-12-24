@@ -2,6 +2,7 @@ package com.nivy.wallet.ui.component
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateBounds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -16,11 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -28,16 +32,19 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.partGreys
-import com.nivy.design.system.colors.readableOn
+import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
+import com.nivy.wallet.ui.theme.components.choiceColor
+import com.nivy.wallet.ui.theme.components.chosenShare
 import com.nivy.wallet.utils.amountAndCode
 import com.nivy.wallet.utils.showsAsZero
 import kotlinx.collections.immutable.ImmutableList
@@ -59,7 +66,8 @@ data class PickedPart(val id: UUID?)
  * What a total splits into, most first: a donut with a slice for each of the [parts], over their rows,
  * each with its name, its amount and its share of the [total]. A tap on a slice picks its part, [onPick]
  * told which it is, or none for the picked one again and off the slices; the part [picked], if it's among
- * them, comes first, filled with the accent, and "Show all" lets go of it. A tap on a row opens its part, [onOpen] told
+ * them, comes first, filled with the accent, its row gliding there as the others make room, and "Show
+ * all" lets go of it. A tap on a row opens its part, [onOpen] told
  * which. Under them, the panel's finding, the part that took [most], a string with its name and its
  * share, unless it's the only one or another took as much; and the [note], in grey.
  *
@@ -90,18 +98,29 @@ fun SharesPanel(
             onTap = { tapped -> onPick(tapped?.takeIf { it != first }?.let { PickedPart(parts[it].id) }) },
         )
         Spacer(Modifier.height(8.dp))
-        AnimatedVisibility(visible = first != null, enter = openInPlace(), exit = closeInPlace()) {
-            ShowAll { onPick(null) }
-        }
-        Column(Modifier.shorterBy(RowRoom)) {
-            (listOfNotNull(first) + (parts.indices - setOfNotNull(first))).forEach { index ->
-                PartRow(
-                    part = parts[index],
-                    color = colors[index],
-                    share = percentTenths(tenths[index]),
-                    picked = index == first,
-                    currency = currency,
-                ) { onOpen(index) }
+        // Both in it, so that a row glides to where "Show all" leaves it room, not after it.
+        LookaheadScope {
+            Column {
+                AnimatedVisibility(visible = first != null, enter = openInPlace(), exit = closeInPlace()) {
+                    ShowAll { onPick(null) }
+                }
+                Column(Modifier.shorterBy(RowRoom)) {
+                    (listOfNotNull(first) + (parts.indices - setOfNotNull(first))).forEach { index ->
+                        key(parts[index].id) {
+                            PartRow(
+                                part = parts[index],
+                                color = colors[index],
+                                share = percentTenths(tenths[index]),
+                                picked = index == first,
+                                currency = currency,
+                                modifier = Modifier
+                                    // Over the rows it passes.
+                                    .zIndex(if (index == first) 1f else 0f)
+                                    .animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> appearTween() }),
+                            ) { onOpen(index) }
+                        }
+                    }
+                }
             }
         }
         val top = largestAlone(parts.map { it.amount }, currency)
@@ -167,14 +186,18 @@ private fun PartRow(
     share: String,
     picked: Boolean,
     currency: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
-    val text = if (picked) readableOn(Nivy) else MaterialTheme.colorScheme.onSurface
+    val filled = chosenShare(picked)
+    val text = choiceColor(filled)
+    // Solid on its way, over the rows it passes.
+    val fill = if (filled > 0f) lerp(MaterialTheme.colorScheme.surfaceVariant, Nivy, filled) else Color.Transparent
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(shape)
-            .background(if (picked) Nivy else Color.Transparent, shape)
+            .background(fill, shape)
             .semantics { if (picked) selected = true }
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
@@ -185,11 +208,11 @@ private fun PartRow(
             title = part.name,
             value = amountAndCode(part.amount, currency),
             dot = color,
-            ticked = picked,
+            ticked = filled,
             titleColor = text,
             valueColor = text,
             trailing = share,
-            trailingColor = if (picked) text else Gray,
+            trailingColor = choiceColor(filled, off = Gray),
             wrapsTitle = true,
         )
     }

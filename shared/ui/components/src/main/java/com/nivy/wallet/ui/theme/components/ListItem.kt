@@ -1,8 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -20,12 +18,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
-import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 
 /**
@@ -71,12 +65,13 @@ private fun ListItemChip(
 ) {
     // Picked, it's filled with the accent and has a tick before its icon; the tick, the icon and the
     // name are readable on it, as on a button. The others are outlined.
-    val textColor = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    val share = chosenShare(selected)
+    val textColor = choiceColor(share)
 
     Row(
         modifier = modifier
             .clip(PillShape)
-            .then(if (selected) Modifier.background(Nivy, PillShape) else Modifier.border(SoftOutline, PillShape))
+            .choiceFrame(share, SoftOutline, PillShape)
             .clickable(
                 onClick = {
                     onClick(selected)
@@ -84,11 +79,7 @@ private fun ListItemChip(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(if (selected) 4.dp else 12.dp))
-
-        if (selected) {
-            NivyIcon(icon = R.drawable.ic_check, tint = textColor)
-        }
+        ChoiceTick(share, textColor, start = 4.dp, bare = 12.dp)
 
         icon(textColor)
 

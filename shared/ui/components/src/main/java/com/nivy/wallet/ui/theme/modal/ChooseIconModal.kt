@@ -1,7 +1,5 @@
 package com.nivy.wallet.ui.theme.modal
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
@@ -25,14 +23,14 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.utils.hideKeyboard
-import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.wallet.ui.theme.components.ItemIconS
 import com.nivy.wallet.ui.theme.components.SectionTitle
+import com.nivy.wallet.ui.theme.components.choiceColor
+import com.nivy.wallet.ui.theme.components.choiceFrame
+import com.nivy.wallet.ui.theme.components.chosenShare
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.material3.MaterialTheme
@@ -180,19 +178,17 @@ private fun Icon(
 
     onClick: () -> Unit,
 ) {
+    val share = chosenShare(selected)
     ItemIconS(
         modifier = Modifier
             .clip(PillShape)
-            .border(2.dp, if (selected) Nivy else MaterialTheme.colorScheme.surfaceVariant, PillShape)
-            .thenIf(selected) {
-                background(Nivy, PillShape)
-            }
+            .choiceFrame(share, SoftOutline, PillShape)
             .clickable {
                 onClick()
             }
             .padding(all = 8.dp)
             .testTag(icon),
         iconName = icon,
-        tint = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.inverseSurface
+        tint = choiceColor(share, off = MaterialTheme.colorScheme.inverseSurface)
     )
 }

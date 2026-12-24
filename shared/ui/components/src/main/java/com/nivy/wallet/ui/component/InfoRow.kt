@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -47,8 +48,8 @@ import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
- * A row of a list in a panel: a [dot] of color, or a tick in its place where the row is [ticked], as
- * a chosen one is, or a short [lead], a [title], in [titleColor], over a [note] of
+ * A row of a list in a panel: a [dot] of color, or a tick in its place as far as the row is [ticked],
+ * whole on a chosen one, or a short [lead], a [title], in [titleColor], over a [note] of
  * up to two lines, or [noteLines] where that's more, a [value], and a [trailing] share or change. A
  * note too long ends in an ellipsis, and so does a title, unless it's a name that [wrapsTitle]: that
  * goes on onto more lines, as a name is never cut, and where one of its words has no room beside the
@@ -66,7 +67,7 @@ fun InfoRow(
     noteLines: Int = 1,
     lead: String? = null,
     dot: Color? = null,
-    ticked: Boolean = false,
+    ticked: Float = 0f,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     valueColor: Color = MaterialTheme.colorScheme.onSurface,
     trailing: String? = null,
@@ -98,19 +99,14 @@ fun InfoRow(
             .padding(horizontal = 8.dp),
         verticalAlignment = alignment,
     ) {
-        if (dot != null || ticked) {
-            val fill = dot?.takeUnless { ticked } ?: Color.Transparent
-            Box(
-                modifier = Modifier
-                    // Beside the title's line, when the row lines up at its top.
-                    .offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) }
-                    .size(10.dp)
-                    .background(fill, MaterialTheme.shapes.extraSmall),
-                contentAlignment = Alignment.Center,
-            ) {
-                // Its mark where the dot would be, about as wide.
-                if (ticked) NivyIcon(R.drawable.ic_check, size = IconSize.Small, tint = titleColor)
-            }
+        if (dot != null || ticked > 0f) {
+            DotOrTick(
+                dot = dot,
+                ticked = ticked,
+                tick = titleColor,
+                // Beside the title's line, when the row lines up at its top.
+                modifier = Modifier.offset { IntOffset(0, if (fromTop()) 6.dp.roundToPx() else 0) },
+            )
             Spacer(Modifier.width(8.dp))
         }
         if (lead != null) {
@@ -180,6 +176,28 @@ fun InfoRow(
                 }
             },
         )
+    }
+}
+
+// A row's mark: its [dot], giving way to a [tick] of that color as far as the row is [ticked].
+@Composable
+private fun DotOrTick(dot: Color?, ticked: Float, tick: Color, modifier: Modifier = Modifier) {
+    val fill = dot?.let { it.copy(alpha = it.alpha * (1f - ticked)) } ?: Color.Transparent
+    Box(
+        modifier = modifier
+            .size(10.dp)
+            .background(fill, MaterialTheme.shapes.extraSmall),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Where the dot would be, about as wide.
+        if (ticked > 0f) {
+            NivyIcon(
+                icon = R.drawable.ic_check,
+                modifier = Modifier.graphicsLayer { alpha = ticked },
+                size = IconSize.Small,
+                tint = tick,
+            )
+        }
     }
 }
 

@@ -1,10 +1,10 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.toMutableStateList
@@ -27,13 +28,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.stringResource
@@ -48,7 +55,6 @@ import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.readableTint
-import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.ui.R
@@ -60,8 +66,9 @@ import kotlin.math.floor
 
 /**
  * A track of options, one per label, the [selected] one filled with the brand color; [onSelect]
- * gets the index of the one tapped. Picking another slides the fill there as the labels fade to
- * their colors, in 200 ms. The caller gives the room at its sides with [modifier].
+ * gets the index of the one tapped. Another picked, the fill glides there in about 250 ms, and each
+ * label takes the color that reads on the fill where the fill is, and only there. One picked on the way
+ * turns it without a stop. The caller gives the room at its sides with [modifier].
  */
 @Composable
 fun SegmentedTrack(
@@ -73,24 +80,39 @@ fun SegmentedTrack(
     // Where each option is in the track, as laid out: the fill goes from one to the other, either
     // way the layout runs.
     val options = remember(labels.size) { List(labels.size) { Rect.Zero }.toMutableStateList() }
-    val position by animateFloatAsState(selected.toFloat(), appearTween(), label = "track_fill")
+    val position = animateFloatAsState(selected.toFloat(), Glide, visibilityThreshold = Settled, label = "track_fill")
+    val gliding by remember(selected) { derivedStateOf { position.value != selected.toFloat() } }
     // The track keeps 8 dp around the options: corners concentric with its own.
     val shape = nestedShape(8.dp)
+    // Readable on the fill, also where minimal colors turn it into the text color.
+    val onFill = readableTint(Nivy, White)
+
+    fun DrawScope.drawFill(color: Color, blendMode: BlendMode = BlendMode.SrcOver) {
+        // A spring turned on its way can pass the last option by a hair.
+        val at = position.value.coerceIn(0f, options.lastIndex.toFloat())
+        val from = floor(at)
+        val option = lerp(options[from.toInt()], options[ceil(at).toInt()], at - from)
+        // 8 dp inside the option's top and bottom, rounded to pixels as padding rounds it.
+        val inset = 8.dp.roundToPx().toFloat()
+        val fill = Size(option.width, option.height - 2 * inset)
+        translate(option.left, option.top + inset) {
+            drawOutline(shape.createOutline(fill, layoutDirection, this), color, blendMode = blendMode)
+        }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
             .selectableGroup()
-            // Read as it's drawn: the slide doesn't recompose the track.
-            .drawBehind {
-                val from = floor(position)
-                val option = lerp(options[from.toInt()], options[ceil(position).toInt()], position - from)
-                // 8 dp inside the option's top and bottom, rounded to pixels as padding rounds it.
-                val inset = 8.dp.roundToPx().toFloat()
-                val fill = Size(option.width, option.height - 2 * inset)
-                translate(option.left, option.top + inset) {
-                    drawOutline(shape.createOutline(fill, layoutDirection, this), Nivy)
-                }
+            // Read as it's drawn: the glide doesn't recompose the track.
+            .drawBehind { drawFill(Nivy) }
+            // The labels on their own, to be colored again where the fill passes under them.
+            .graphicsLayer {
+                compositingStrategy = if (gliding) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+            }
+            .drawWithContent {
+                drawContent()
+                if (gliding) drawFill(onFill, BlendMode.SrcAtop)
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -100,6 +122,7 @@ fun SegmentedTrack(
             SegmentedOption(
                 label = label,
                 selected = index == selected,
+                color = if (index == selected && !gliding) onFill else Gray,
                 shape = shape,
                 modifier = Modifier.onPlaced { options[index] = it.boundsInParent() },
             ) { onSelect(index) }
@@ -108,22 +131,17 @@ fun SegmentedTrack(
     }
 }
 
-// One option of SegmentedTrack: its label, tappable within [shape]. The track draws the fill
-// behind it.
+// One option of SegmentedTrack: its label in [color], tappable within [shape]. The track draws the fill
+// behind it, and, as it glides, the label's part on it.
 @Composable
 private fun RowScope.SegmentedOption(
     label: String,
     selected: Boolean,
+    color: Color,
     shape: Shape,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val color by animateColorAsState(
-        // Readable on the fill, also where minimal colors turn it into the text color.
-        targetValue = if (selected) readableTint(Nivy, White) else Gray,
-        animationSpec = appearTween(),
-        label = "track_label",
-    )
     Text(
         modifier = modifier
             .weight(1f)
@@ -155,6 +173,7 @@ fun SelectableOptionRow(
     selectedContent: Color = White,
     onClick: () -> Unit,
 ) {
+    val share = chosenShare(selected)
     Row(
         modifier = modifier
             // 24 dp from the dialog's edges, as its title and its other controls.
@@ -162,7 +181,7 @@ fun SelectableOptionRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(
-                color = if (selected) selectedFill else MaterialTheme.colorScheme.surfaceVariant,
+                color = lerp(MaterialTheme.colorScheme.surfaceVariant, selectedFill, share),
                 shape = MaterialTheme.shapes.medium
             )
             .clickable(onClick = onClick)
@@ -173,7 +192,7 @@ fun SelectableOptionRow(
 
         // Readable on the selected fill, also where minimal colors turn it into the text color.
         val content = readableTint(selectedFill, selectedContent)
-        val textColor = if (selected) content else MaterialTheme.colorScheme.onSurface
+        val textColor = choiceColor(share, on = content)
 
         NivyIcon(
             icon = icon,
@@ -190,18 +209,18 @@ fun SelectableOptionRow(
             )
         )
 
-        if (selected) {
+        if (share > 0f) {
             Spacer(Modifier.weight(1f))
 
             NivyIcon(
                 icon = R.drawable.ic_check,
-                tint = content
+                tint = content.copy(alpha = content.alpha * share),
             )
 
             Text(
                 text = stringResource(R.string.selected_text),
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    color = content,
+                    color = content.copy(alpha = content.alpha * share),
                     fontWeight = FontWeight.SemiBold
                 )
             )
@@ -226,12 +245,12 @@ fun ChoiceRow(
     sample: String? = null,
     onClick: () -> Unit,
 ) {
-    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier) { content ->
+    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier) { share, content ->
         Spacer(Modifier.width(4.dp))
         // Every row keeps the tick's room, the menus' 32 dp, so the texts line up; the rows stay as
         // tall.
         Box(Modifier.size(32.dp)) {
-            if (chosen) NivyIcon(icon = R.drawable.ic_check, tint = content)
+            ChoiceTick(share, content)
         }
         Text(
             modifier = Modifier
@@ -246,7 +265,7 @@ fun ChoiceRow(
                 modifier = Modifier.widthIn(max = 136.dp),
                 text = sample,
                 style = MaterialTheme.typography.bodyMedium.copy(
-                    color = if (chosen) content else Gray,
+                    color = choiceColor(share, off = Gray),
                     fontWeight = FontWeight.Normal,
                 ),
                 maxLines = 1,
@@ -258,7 +277,8 @@ fun ChoiceRow(
 
 /**
  * What each row of a list of choices is drawn on, 8 dp apart: the accent on the [chosen] one, an outline
- * on the others. Its [content] ends 16 dp from its edge, in the color it's given, which reads on either.
+ * on the others, one going into the other in 200 ms. Its [content] ends 16 dp from its edge, in the color
+ * it's given, which reads on either, and is told how far the row is filled.
  * A choice under another, as an account's card, starts further in, at [start].
  */
 @Composable
@@ -267,20 +287,25 @@ internal fun ChoiceFrame(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     start: Dp = 24.dp,
-    content: @Composable RowScope.(color: Color) -> Unit,
+    content: @Composable RowScope.(share: Float, color: Color) -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
+    val share = chosenShare(chosen)
     Row(
         modifier = modifier
             .padding(start = start, end = 24.dp, top = 4.dp, bottom = 4.dp)
             .fillMaxWidth()
             .clip(shape)
-            .then(if (chosen) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
+            .choiceFrame(share, SoftOutline, shape)
             .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
             .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Readable on the fill, also where minimal colors turn it into the text color.
-        content(if (chosen) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface)
+        content(share, choiceColor(share))
     }
 }
+
+// How the fill glides from an option to another: a spring, which keeps its speed where another is picked
+// on the way, with no bounce, and how near the option, of the way from one to the next, it's there.
+private val Glide = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 700f)
+private const val Settled = 0.004f

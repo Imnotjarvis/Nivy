@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,18 +15,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
-import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.ui.R
@@ -35,7 +36,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * The accounts to pick one from, with Add account last, in a row that brings the picked one into
- * view: 24 dp in, where the first one starts, unless it's in full view already.
+ * view: 24 dp in, where the first one starts, unless it's in full view already. It opens there, and
+ * glides there as another is picked.
  */
 @Composable
 @Suppress("ParameterNaming")
@@ -48,6 +50,8 @@ fun AccountsRow(
     onAddNewAccount: () -> Unit,
 ) {
     val lazyState = rememberLazyListState()
+    var opened by remember { mutableStateOf(false) }
+    val tickRoom = with(LocalDensity.current) { (TickIn + IconSize.Medium.box - NoTick).toPx() }
 
     LaunchedEffect(accounts, selectedAccount) {
         val selectedIndex = accounts.indexOf(selectedAccount)
@@ -56,10 +60,15 @@ fun AccountsRow(
         // otherwise comes to rest at the row's 24 dp margin, the one before it peeking out.
         val layout = snapshotFlow { lazyState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         val shown = layout.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        // One picked just now is about to open the tick's room.
+        val opening = if (opened) tickRoom else 0f
         val inFullView = shown != null &&
             shown.offset >= layout.viewportStartOffset &&
-            shown.offset + shown.size <= layout.viewportEndOffset
-        if (!inFullView) lazyState.scrollToItem(selectedIndex)
+            shown.offset + shown.size + opening <= layout.viewportEndOffset
+        if (!inFullView) {
+            if (opened) lazyState.animateScrollToItem(selectedIndex) else lazyState.scrollToItem(selectedIndex)
+        }
+        opened = true
     }
 
     LazyRow(
@@ -97,22 +106,19 @@ private fun Account(
     // Picked, it's filled with the accent and has a tick before its icon; the tick, the icon and the
     // name are readable on it, as on a button. The others are outlined. As tall either way: the tick
     // is as big as the icon.
-    val textColor = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    val share = chosenShare(selected)
+    val textColor = choiceColor(share)
 
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .then(if (selected) Modifier.background(Nivy, PillShape) else Modifier.border(SoftOutline, PillShape))
+            .choiceFrame(share, SoftOutline, PillShape)
             .clickable(onClick = onClick)
             .testTag(testTag)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(if (selected) 4.dp else 12.dp))
-
-        if (selected) {
-            NivyIcon(icon = R.drawable.ic_check, tint = textColor)
-        }
+        ChoiceTick(share, textColor, start = TickIn, bare = NoTick)
 
         ItemIconSDefaultIcon(
             iconName = account.icon?.id,
@@ -148,7 +154,7 @@ private fun AddAccount(
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(NoTick))
 
         NivyIcon(
             icon = R.drawable.ic_plus,
@@ -169,3 +175,7 @@ private fun AddAccount(
         Spacer(Modifier.width(24.dp))
     }
 }
+
+// How far in from a chip's own 8 dp its tick is, and its icon without one.
+private val TickIn = 4.dp
+private val NoTick = 12.dp

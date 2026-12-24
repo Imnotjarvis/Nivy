@@ -43,7 +43,8 @@ import com.nivy.domain.usecase.creditcard.cardOfTappedAccount
 import com.nivy.ui.R
 import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.theme.components.ChoiceFrame
-import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.ChoiceTick
+import com.nivy.wallet.ui.theme.components.choiceColor
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogData
@@ -205,12 +206,9 @@ private fun SheetRow(
         onClick = onClick,
         modifier = Modifier.thenIf(chosen) { onPlaced { reportChosen(it.boundsInParent()) } },
         start = start,
-    ) { color ->
-        Spacer(Modifier.width(12.dp))
-        if (chosen) {
-            NivyIcon(R.drawable.ic_check, tint = color)
-            Spacer(Modifier.width(4.dp))
-        }
+    ) { share, color ->
+        ChoiceTick(share, color, start = 12.dp, bare = 12.dp)
+        Spacer(Modifier.width(4.dp * share))
         // The name says whose it is, so the icon isn't read.
         Box(Modifier.clearAndSetSemantics {}) { icon() }
         Spacer(Modifier.width(12.dp))
@@ -229,7 +227,7 @@ private fun SheetRow(
                     Text(
                         text = end,
                         style = MaterialTheme.typography.bodyMedium.copy(
-                            color = if (chosen) color else Gray,
+                            color = choiceColor(share, off = Gray),
                             fontWeight = FontWeight.Medium,
                         ),
                     )

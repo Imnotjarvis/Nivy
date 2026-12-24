@@ -1,6 +1,5 @@
 package com.nivy.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -26,13 +25,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BottomBarStylePreview
-import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.ChoiceTick
+import com.nivy.wallet.ui.theme.components.choiceColor
+import com.nivy.wallet.ui.theme.components.choiceFrame
+import com.nivy.wallet.ui.theme.components.chosenShare
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 
@@ -78,18 +78,16 @@ internal fun BottomBarStyle.label(): String = stringResource(
 @Composable
 private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () -> Unit) {
     val shape = MaterialTheme.shapes.medium
-    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-    val frame = if (selected) {
-        Modifier.background(Nivy).border(SelectedOutline, Nivy, shape)
-    } else {
-        Modifier.border(SoftOutline, shape)
-    }
+    val share = chosenShare(selected)
+    val content = choiceColor(share)
     Column(
         modifier = Modifier
             .padding(horizontal = 24.dp, vertical = 6.dp)
             .fillMaxWidth()
             .clip(shape)
-            .then(frame)
+            .choiceFrame(share, SoftOutline, shape)
+            // Over the bar too, which would hide the fill's edge.
+            .border(SelectedOutline, Nivy.copy(alpha = share), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag("bottom_bar_${style.name}"),
     ) {
@@ -98,7 +96,7 @@ private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () ->
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                if (selected) NivyIcon(icon = R.drawable.ic_check, tint = content)
+                ChoiceTick(share, content)
             }
             Text(
                 modifier = Modifier.padding(vertical = 12.dp),

@@ -1,5 +1,6 @@
 package com.nivy.simulator.item
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.SwapInPlace
+import com.nivy.design.system.motion.closeInPlace
+import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.utils.thenIf
 import com.nivy.simulator.MonthsPerYear
 import com.nivy.simulator.SimulatorEvent
@@ -134,7 +138,6 @@ private fun ColumnScope.SheetContent(
     open: (Field) -> Unit,
 ) {
     val draft = sheet.draft
-    val amounts = SheetAmounts(draft, sheet.saved, currency)
     Spacer(Modifier.height(32.dp))
     ModalTitle(stringResource(if (draft.id == null) R.string.simulator_add else R.string.simulator_edit_title))
     Spacer(Modifier.height(24.dp))
@@ -144,17 +147,33 @@ private fun ColumnScope.SheetContent(
         selected = draft.type.ordinal,
         modifier = Modifier.padding(horizontal = 24.dp),
     ) { change(draft.copy(type = ItemType.entries[it])) }
-    if (draft.type != ItemType.Financing) {
-        Spacer(Modifier.height(12.dp))
+    AnimatedVisibility(visible = draft.type != ItemType.Financing, enter = openInPlace(), exit = closeInPlace()) {
         SegmentedTrack(
             labels = listOf(R.string.simulator_money_out, R.string.simulator_money_in).map { stringResource(it) },
             selected = if (draft.income) 1 else 0,
-            modifier = Modifier.padding(horizontal = 24.dp),
+            modifier = Modifier
+                .padding(horizontal = 24.dp)
+                .padding(top = 12.dp),
         ) { change(draft.copy(income = it == 1)) }
     }
     Spacer(Modifier.height(24.dp))
     NameField(draft.title, key) { change(draft.copy(title = it)) }
     Spacer(Modifier.height(16.dp))
+    SwapInPlace(sheet, contentKey = { it.draft.type }) { KindFields(it, currency, baseCurrency, change, open) }
+    Spacer(Modifier.height(24.dp))
+}
+
+// What the item's kind asks for, then what the item would do.
+@Composable
+private fun ColumnScope.KindFields(
+    sheet: ItemSheet,
+    currency: String,
+    baseCurrency: String,
+    change: (ItemDraft) -> Unit,
+    open: (Field) -> Unit,
+) {
+    val draft = sheet.draft
+    val amounts = SheetAmounts(draft, sheet.saved, currency)
     when (draft.type) {
         ItemType.Once -> Fields {
             FieldRow(stringResource(R.string.simulator_amount), amounts.of(Field.Amount), first = true) {
@@ -175,11 +194,17 @@ private fun ColumnScope.SheetContent(
         }
         ItemType.Financing -> FinancingFields(draft, amounts, change, open)
     }
-    sheet.preview?.let { preview ->
-        Spacer(Modifier.height(16.dp))
-        Result(draft, preview, amounts, currency, baseCurrency)
+    // Once there's enough to work it out from.
+    var last by remember { mutableStateOf(sheet.preview) }
+    if (sheet.preview != null) last = sheet.preview
+    AnimatedVisibility(visible = sheet.preview != null, enter = openInPlace(), exit = closeInPlace()) {
+        last?.let { preview ->
+            Column {
+                Spacer(Modifier.height(16.dp))
+                Result(draft, preview, amounts, currency, baseCurrency)
+            }
+        }
     }
-    Spacer(Modifier.height(24.dp))
 }
 
 @Composable
