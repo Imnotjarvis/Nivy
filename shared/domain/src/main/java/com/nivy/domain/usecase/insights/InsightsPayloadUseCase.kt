@@ -246,6 +246,7 @@ class InsightsPayloadUseCase @Inject constructor(
                     name = category?.name?.value ?: Unspecified,
                     values = values,
                     color = category?.color,
+                    category = category?.id,
                 )
             }
         return Sums(income.map(::cents), spending.map(::cents), categorySpending)
