@@ -29,6 +29,7 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.exchange.BaseCurrencyAmountsUseCase
+import com.nivy.domain.usecase.planned.DueTransactionsUseCase
 import com.nivy.navigation.Navigation
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -79,6 +80,7 @@ class AccountCategoryDeletionTest {
         }
     }
     private val baseCurrencyAmounts = mockk<BaseCurrencyAmountsUseCase>(relaxUnitFun = true)
+    private val dueTransactions = mockk<DueTransactionsUseCase>(relaxUnitFun = true)
     private val nav = mockk<Navigation>(relaxed = true)
 
     // The database transaction's block runs as it is; inTransaction says when.
@@ -106,6 +108,7 @@ class AccountCategoryDeletionTest {
         quickAddRepository = quickAddRepository,
         budgetRepository = budgetRepository,
         baseCurrencyAmountsUseCase = baseCurrencyAmounts,
+        dueTransactionsUseCase = dueTransactions,
         transaction = transaction,
         undoOffers = undoOffers,
         nav = nav,
@@ -118,12 +121,14 @@ class AccountCategoryDeletionTest {
 
         // then
         coVerifySequence {
-            accountRepository.findById(oldBank.id)
             transactionRepository.findAll()
+            accountRepository.findById(oldBank.id)
             // While the account is still there, to say which currency its loans are in.
             baseCurrencyAmounts.convertLoansIn(oldBank.id)
-            transactionRepository.deleteAllByAccountId(oldBank.id)
+            // Before what's due goes, which tells the plans left that it's gone.
             plannedPaymentRuleRepository.deleteAllByAccountId(oldBank.id)
+            dueTransactions.deleteForGood(emptyList())
+            transactionRepository.deleteAllByAccountId(oldBank.id)
             creditCardRepository.deleteAllByAccountId(oldBank.id)
             accountValueRepository.deleteAllByAccountId(oldBank.id)
             quickAddRepository.deleteAllByAccountId(oldBank.id)
@@ -167,6 +172,7 @@ class AccountCategoryDeletionTest {
         coEvery { baseCurrencyAmounts.convertLoansIn(any()) } answers { note("loans converted") }
         coEvery { transactionRepository.deleteAllByAccountId(any()) } answers { note("transactions deleted") }
         coEvery { plannedPaymentRuleRepository.deleteAllByAccountId(any()) } answers { note("plans deleted") }
+        coEvery { dueTransactions.deleteForGood(any()) } answers { note("what's due of others deleted") }
         coEvery { creditCardRepository.deleteAllByAccountId(any()) } answers { note("cards deleted") }
         coEvery { accountValueRepository.deleteAllByAccountId(any()) } answers { note("values deleted") }
         coEvery { quickAddRepository.deleteAllByAccountId(any()) } answers { note("quick adds deleted") }
@@ -184,8 +190,9 @@ class AccountCategoryDeletionTest {
         events shouldBe listOf(
             "transfer kept",
             "loans converted",
-            "transactions deleted",
             "plans deleted",
+            "what's due of others deleted",
+            "transactions deleted",
             "cards deleted",
             "values deleted",
             "quick adds deleted",
@@ -250,7 +257,7 @@ class AccountCategoryDeletionTest {
 
         // then: it's not kept on Revolut as an expense, nor left a transfer to nowhere
         saved shouldBe emptyList()
-        coVerify { transactionRepository.deleteById(planned.id) }
+        coVerify { dueTransactions.deleteForGood(listOf(planned)) }
         coVerify { plannedPaymentRuleRepository.deleteAllByAccountId(oldBank.id) }
     }
 
