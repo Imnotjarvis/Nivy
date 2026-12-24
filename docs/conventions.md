@@ -900,6 +900,8 @@ uses becomes `internal`.
 - On CI two machines share the unit and screenshot tests (`scripts/testTasks.sh`), and a module that
   didn't change takes its results from the cache. At night all of them run again on `main`, as some
   use random data.
+- CI's jobs start from saved Gradle caches. The test job completes them with the libraries of every
+  module (`downloadLibraries`), so a new library or module needs no change to the workflows.
 - Instrumented tests (`src/androidTest` in `shared:data:core` and `shared:domain`) cover what
   needs a real database or real files: migrations, balances, backups.
 - `main` takes changes through pull requests only, squash-merged, once these checks pass:

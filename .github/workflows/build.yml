@@ -468,22 +468,21 @@ jobs:
           if-no-files-found: ignore
 
       # The first run after a build file changes saves Gradle's caches for the next ones, on every
-      # branch. The app's half does, as the app has every module's libraries. It adds what only
-      # other jobs use: detekt's tools for the checks job, lint's and the demo build's for theirs,
-      # and the instrumented tests' and their runner's libraries for the lint, build and device
-      # jobs. What nothing has used for a day is an earlier version's, and goes.
+      # branch. The app's half does, as it compiles every module. It adds what its own tests didn't
+      # need and another job does: downloadLibraries (build.gradle.kts) fetches the libraries of
+      # everything each module can build, test or check, a new one's too. What nothing has used
+      # for a day is an earlier version's, and goes.
       # A failed download doesn't fail the tests: nothing is saved, and the next run tries again.
-      - name: Fetch the other jobs' tools
-        id: tools
+      - name: Fetch every module's libraries
+        id: libraries
         if: matrix.half == 2 && steps.gradle-caches.outputs.complete != 'true'
         continue-on-error: true
         run: |
-          ./gradlew -I scripts/dropUnusedCaches.init.gradle.kts \
-            resolveDetektTools :app:resolveLintAndDemoTools resolveInstrumentedTestLibraries
+          ./gradlew -I scripts/dropUnusedCaches.init.gradle.kts downloadLibraries
           ./gradlew --stop
 
       - name: Save Gradle's caches
-        if: matrix.half == 2 && steps.tools.outcome == 'success'
+        if: matrix.half == 2 && steps.libraries.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

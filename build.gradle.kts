@@ -51,11 +51,33 @@ moduleGraphAssert {
     )
 }
 
-// CI's test job saves the Gradle caches every job restores, when its tests pass. It runs this
-// after them, best effort, so the caches hold detekt's own tools too: the checks job downloaded
-// them every run.
-tasks.register("resolveDetektTools") {
-    val tools = files(configurations.named("detekt"), configurations.named("detektPlugins"))
-    inputs.files(tools)
-    doLast { logger.lifecycle("Detekt's tools: ${tools.files.size} files") }
+// CI's test job saves the Gradle caches that every job starts from, and runs this after its tests
+// to complete them: the tests bring only the libraries they use. One that only another job used was
+// downloaded in every run, and that job failed when Maven Central answered "429 Too Many Requests".
+// So this asks each module for the libraries of everything it can build, test or check, from the
+// lists Gradle keeps of them: a new library or module needs no change here. Nor does a new plugin,
+// unless it keeps its tools off those lists and only another job runs it. Today's two that do, the
+// Android plugin's aapt2 and KSP's compiler, come with the tests.
+allprojects {
+    tasks.register("downloadLibraries") {
+        val libraries = files(
+            // The Android plugin creates most of the lists after this script runs.
+            provider {
+                configurations
+                    .filter { it.isCanBeResolved && !it.hasOnlyFiles() }
+                    .map { list ->
+                        // Without this build's own modules, which would have to be built first.
+                        list.incoming
+                            .artifactView { componentFilter { it is ModuleComponentIdentifier } }
+                            .files
+                    }
+            },
+        )
+        inputs.files(libraries)
+        doLast { logger.lifecycle("${libraries.files.size} files") }
+    }
 }
+
+// Hilt's hiltCompileOnly lists: classes this build would have to compile first, and no library.
+fun Configuration.hasOnlyFiles(): Boolean =
+    allDependencies.isNotEmpty() && allDependencies.none { it !is FileCollectionDependency }
