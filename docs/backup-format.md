@@ -23,7 +23,7 @@ empty, so a backup from an older version imports, and an older version can impor
 In the rows, IDs are UUID strings and times (`Instant` and `LocalDateTime` alike) are epoch
 milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime`.
 
-A backup never carries Insights' OpenRouter key, the model it asks or its last answer: they stay
+A backup never carries Insights' OpenRouter key, the model it asks or its chat: they stay
 on the phone they were set on (`BackupLeavesOutInsightsTest`).
 
 ## The weekly backup

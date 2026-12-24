@@ -42,10 +42,9 @@ enum class PanelFiller {
 
 /**
  * A kind of panel Insights' answer can hold: one of the charts or rows Nivy draws, chosen by the
- * model and drawn by the app. Each has its [key], as the answer and the schema write it, who fills it
- * ([filledBy]), and the [slots] of data the model gives for it; an answer's panels all have the same
- * fields, whatever their kind, so only the kinds offered change the schema. The model's kinds come
- * first, then Nivy's. The app only offers a kind when it has the data for it.
+ * model and drawn by the app. Each has its [key], as an answer writes it, who fills it ([filledBy]),
+ * and the [slots] of data the model gives for it. The model's kinds come first, then Nivy's. The app
+ * only offers a kind when it has the data for it.
  */
 enum class PanelKind(val key: String, val filledBy: PanelFiller, vararg uses: PanelSlot) {
     /** A finding and up to two grey lines, by the shared `PanelNote` and `ContextNote`. */

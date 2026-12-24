@@ -10,7 +10,8 @@ import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.insights.FakeKeyCipher
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedChat
+import com.nivy.data.insights.SavedTurn
 import com.nivy.data.preferences.LegacySettingsMigration
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.AccountValueRepository
@@ -123,15 +124,8 @@ class DeleteAllDataUseCaseTest {
         // given
         insights.saveKey("sk-or-v1-secret")
         insights.setModel("acme/fast-model")
-        insights.saveAnswer(
-            SavedAnswer(
-                lines = listOf("Spending was highest in November"),
-                question = null,
-                period = "Last 12 months",
-                grouping = "Month",
-                askedAt = 0L,
-                model = "acme/fast-model",
-            )
+        insights.saveChat(
+            SavedChat(listOf(SavedTurn("Where did it go", "Last 12 months", askedAt = 0L, model = "acme/fast-model")))
         )
 
         // when
@@ -142,7 +136,7 @@ class DeleteAllDataUseCaseTest {
         insights.keyAdded.first() shouldBe false
         insights.key() shouldBe null
         insights.model.first() shouldBe InsightsSettings.DefaultModel
-        insights.lastAnswer.first() shouldBe null
+        insights.chat.first() shouldBe null
         cipher.forgotten shouldBe 1
     }
 

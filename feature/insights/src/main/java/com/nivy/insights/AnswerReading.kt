@@ -77,7 +77,8 @@ private fun AnswerSoFar.progress(ended: OpenRouterEnd?): AnswerProgress = when {
 
 // Why there's no answer from a model that ended so, and [wrote] sentences or none.
 private fun OpenRouterEnd.failure(wrote: Boolean): InsightsFailure = when (this) {
-    OpenRouterEnd.Done -> if (wrote) InsightsFailure.NothingPassed else InsightsFailure.Unreadable
+    OpenRouterEnd.Done, OpenRouterEnd.OutOfRoom ->
+        if (wrote) InsightsFailure.NothingPassed else InsightsFailure.Unreadable
     OpenRouterEnd.Unreachable -> InsightsFailure.Unreachable
     OpenRouterEnd.TimedOut -> InsightsFailure.TimedOut
     OpenRouterEnd.KeyRefused -> InsightsFailure.KeyRefused

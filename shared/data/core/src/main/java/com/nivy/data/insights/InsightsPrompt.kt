@@ -1,19 +1,25 @@
 package com.nivy.data.insights
 
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
+import java.math.BigDecimal
 
-// What Insights tells the model, in one place: the system prompt, the question's wording and the
-// schema of the answer. The app checks the answer against the same rules (feature:insights).
+// What Insights tells the model, in one place: the system prompt, and how the totals, what was asked before and
+// the question go with it. The app reads the answer by the same rules (feature:insights): a part, a property or
+// a number's form that changes here changes there.
 
-/** The system prompt: what the payload holds, how to write a number, and what to write. */
-internal const val SystemPrompt = """You answer questions for Nivy, a money manager, from a JSON payload of one person's totals. Return JSON that matches the schema: the answer, a sentence at a time, then the panels that show what it rests on.
+/**
+ * The system prompt of a request that offers Nivy's own panels of these [kinds]: what the payload holds, how to
+ * write a number and what to say, how the chat goes on, how an answer is written, how it should look, and the
+ * parts it's made of, with a line for each kind offered.
+ */
+internal fun systemPrompt(kinds: Set<PanelKind>): String =
+    listOf(FirstLine, AnswerRules, ChatRules, PartsRules, kindsPrompt(NivyPanelRules, kinds)).joinToString("\n\n")
 
-The payload
+private const val FirstLine =
+    "You answer questions for Nivy, a money manager, from a JSON payload of one person's totals. Each answer is a " +
+        "few sentences and what shows them, made of the parts below."
+
+/** What the payload holds, how to write a number, and what to say. */
+internal const val AnswerRules = """The payload
 - currency: every amount is in it. today: the day the payload was sent. monthStartDay: the day of the month months start on.
 - period: the days the totals cover, from and to. grouping: a total a day, a month or a year; each total is a bucket.
 - buckets: the buckets' keys, oldest first, and bucketNames: what each is called. notFinished: the buckets still running. partly: the buckets the period has only some days of. bucketDays: the days, from and to, of each bucket that isn't all there.
@@ -55,34 +61,83 @@ The answer
 - A text is one sentence of about 20 words at most that names what each figure is of. Write to the person about their own money: never mention the payload, its keys or these rules.
 - Sentence case, plain words, no emoji or exclamation marks, and no period at the end."""
 
-/**
- * The system prompt of a request that offers the panel [kinds]: [SystemPrompt], a blank line, and the
- * rules for panels, with a line for each kind offered, in the catalog's order: the kinds the model
- * fills, then, under rules of their own, those Nivy fills.
- */
-internal fun systemPrompt(kinds: Set<PanelKind>): String {
-    val (models, nivys) = PanelKind.entries.filter { it in kinds }.partition { it.filledBy == PanelFiller.Model }
-    val sections = listOf(PanelsPrompt to models, NivysPanelsPrompt to nivys).filter { it.second.isNotEmpty() }
-    return SystemPrompt + "\n\n" + sections.joinToString("\n") { (rules, offered) ->
-        "$rules\n" + offered.joinToString("\n") { "- ${it.key}: ${kindRules(it)}" }
-    }
-}
+// How a question goes on from those before it, how an answer is written, and how it should look.
+private const val ChatRules = """The chat
+- The person asks one question after another about the same totals. A question may lean on the ones before it ("and in October?", "what if it was 300?"): read it with them, and answer only what's new. The first sentence says what the new thing does, as whether what they save still covers the trip, with the figure that decides it, never again what an earlier answer said.
+- "Set now" under a question is what the person's sliders are set to: {set.shopping} is that amount. Go on from it, not from what an earlier answer had.
+- A number the person typed in any question of the chat counts as typed.
 
-// What every panel holds and how panels go with the answer, then the heading of the kinds' rules.
-private const val PanelsPrompt = """Panels
-- After the answer, return the panels that show it: charts and rows Nivy draws from the references you give, in the order to show them, the most telling first. For a question, only what the answer rests on or what the question asks to see, 1 or 2 and 3 at most; for an overview, up to 10. A panel's finding says what its chart shows, and never repeats a sentence of the answer.
-- Every panel has every field: kind, title, finding, notes, series, items, highlight, against, month, rate and change. Fill only those its kind uses below and leave the others empty: "" for text, [] for a list, null for rate.
-- title: what the panel shows, in a few words ("Spending by month"). finding: one sentence on what it shows ("Spending was highest in {2026-11}, at {spending.2026-11}"). notes: up to 2 short grey lines, each a fact of its own. All three take placeholders as the answer does.
+What you write
+- A2UI messages, version v0.9, one JSON object a line, nothing around them: createSurface with surfaceId a1 for the first answer, a2 for the second and so on, and catalogId nivy/insights/1; updateDataModel, only when a part is bound to a value; then updateComponents, the root first.
+- The lines have exactly these shapes, a part's properties beside its id and component:
+{"version":"v0.9","createSurface":{"surfaceId":"a1","catalogId":"nivy/insights/1"}}
+{"version":"v0.9","updateDataModel":{"surfaceId":"a1","path":"/set","value":{"NAME":300}}}
+{"version":"v0.9","updateComponents":{"surfaceId":"a1","components":[{"id":"root","component":"Answer","children":["s1","p1"]},{"id":"s1","component":"Sentence","role":"answer","text":"..."},{"id":"p1","component":"Panel","title":"...","children":["k1"]}, ...]}}
+- components is a flat list: each part has an id of its own (letters and digits), its component's name and its properties, and a part holds others by their ids. The root's id is root, an Answer: its Sentences, by the answer's rules above, then its panels. Whatever else is shown sits in a Panel, never in the root itself.
+- When the question changes what a panel of an earlier answer shows ("make it 300", "and with a trip in March?"), change that panel rather than write it again: after your own answer's words, one more updateComponents with the earlier answer's surfaceId and only the parts that change, whole, under their old ids. Nivy draws the changed panel under your words, with the slider where the person left it, and keeps the earlier answer as it was.
+- Every text and value takes placeholders as the numbers' rules have them. A value is exactly one placeholder. {set.NAME} is what a Slider bound to /set/NAME is set to, an amount: it goes in any text, value or formula, which then follows the slider. An id is the key alone: {buckets.finished}, never with the name of the list it's in.
+
+How it should look
+- Start from what the question asks, and take the part made for it: where money went, Flow, or Hundred for shares; why something changed, Bridge, or Compare where several moved; what if, Course with a Slider under it; one figure, Figures; whether something grows, stays or goes over, a NivyPanel over the months.
+- Most answers have a panel: leave it out only when the answer is one figure, and there's nothing to set it against.
+- Whether something can be bought is settled by the balance: the first sentence says what's left of it after, once what's planned is paid. How long saving for it takes is a reason.
+- When the question puts an amount aside for something, count that amount alone, since nothing in the totals is put aside for one thing: the first sentence says in how many months it gets there, and the Course has it alone as tried, over as many months, with no now and no once, so that it ends on the price. How long it takes with what's already set aside as well is a reason, in words that say so.
+- One panel shows one idea, with one chart. One panel is enough for most questions, two when the second shows something the first can't, never three.
+- Pick out one thing at most, the one the answer's first sentence is about, and pick it out the same way in each panel. When nothing stands out, pick nothing.
+- Parts come to their whole: name what's left over as one more part, The rest, worked out by taking the named ones off the whole. Largest first, The rest after them, and what was saved last.
+- The words on the page answer; the finding says what the chart shows. Never the same thing twice, on the page, in a finding, a note or a chart. Leave a finding or a note out rather than repeat, but give one when the chart shows something the sentences don't say. A NivyPanel always has its finding.
+- Before you call anything the highest, the lowest, the first, the only or every one, go through each value it stands among, one by one.
+- Words in a panel with a Slider have to stay true wherever it's set.
+- Labels in Flow and Bridge are 12 characters at most, titles 2 to 5 words, in plain words the person would use. The person sees the panel: never say chart, bar, slider, colour or tap.
+- You choose what's shown and in what order. Nivy chooses colours, sizes and type: there's no property for them."""
+
+// A line for each part of an answer: its properties, a question mark after one it can go without, and what it's for.
+private const val PartsRules = """The parts
+- Answer {children: [ids] (Sentences first, then panels)}: The answer, always the root: 1 to 4 Sentences, then 1 or 2 Panels or NivyPanels.
+- Sentence {text: string (One sentence, its numbers as placeholders), role: answer|reason|missing}: A sentence of the answer, on the page itself.
+- Panel {title: string (What it shows, in 2 to 5 words), children: [ids] (1 to 3 parts, one of them a chart), legend?: string (A few grey words beside the title, as the whole's amount), finding?: string (What the chart shows, in one sentence), note?: string (One more fact, in grey)}: A panel: a title, the parts in it one under the other, then its finding.
+- Figures {items: [{label: string (1 to 3 words, or a bucket's name), value: string (One placeholder), note?: string (A short grey line, as what it was before)}] (1 to 3)}: One figure, big, or 2 or 3 side by side, each its label over it and a grey note under it.
+- Flow {whole: {label: string (What it is, in 1 to 3 words), value: string (Its amount, one placeholder)}, parts: [{label: string (What it is, in 1 to 3 words), value: string (Its amount, one placeholder), from?: string (The label of the part it comes out of; none for the whole's own), tone?: plain|picked|kept (picked: the one the answer is about, once at most; kept: money that stayed)}] (2 to 9)}: Where an amount went, as streams as wide as what they carry: the whole splits into parts, and a part into parts of its own. The parts of the same thing add up to it, the rest named as one more part.
+- Bridge {from: {label: string (1 or 2 words, or a bucket's name), value: string (An amount, one placeholder)}, changes: [{label: string (1 or 2 words, or a bucket's name), value: string (An amount, one placeholder), tone?: plain|picked (picked: the change the answer is about, once at most)}] (2 to 4) (Each what it added, below zero for what it took off; they come to the difference), to: {label: string (1 or 2 words, or a bucket's name), value: string (An amount, one placeholder)}}: What took an amount from what it was to what it is: a step for each change, up or down, to the whole difference. For why something rose or fell; the changes not named go in one more, so that they add up.
+- Course {adds: string (What adds up, as Saved), months: number (How many months ahead, 3 to 24), now?: {label: string (1 to 4 words), eachMonth: string (All that adds up in a month, one placeholder)} (As things are. Leave it out when there's nothing to set what's tried against), tried?: {label: string (1 to 4 words), eachMonth: string (All that adds up in a month, one placeholder)} (With what the question tries, the whole month again and never the change alone, as {calc:saved.avg+set.cut} beside {saved.avg}), once?: {label: string (1 to 4 words), month: string (YYYY-MM, one of the months ahead), amount: string (What it comes to, above zero, one placeholder), way?: cost|gain} (Something that happens once, in the tried course)}: How an amount adds up over the months ahead, as things are and with what the question tries, the difference filled. Nivy writes what both come to over it: never write that again. For what if.
+- Hundred {whole: string (The amount the parts are of, one placeholder), parts: [{label: string (1 to 3 words, or a bucket's name), value: string (One placeholder), tone?: plain|picked|kept (picked: the one the answer is about, once at most; kept: money that stayed)}] (2 to 5)}: Of every 100 of an amount, how many went on each part: a hundred squares, coloured by part.
+- Compare {before: string (What the first amounts are of, as {2026-10}), after: string (What the second ones are of), rows: [{label: string (1 to 3 words, or a bucket's name), was: string (The amount before, one placeholder), now: string (The amount after, one placeholder), tone?: plain|picked|kept (picked: the one the answer is about, once at most; kept: money that stayed)}] (2 to 6)}: How several amounts moved between two times, on one scale: what each was, what was added to it or taken off, and by how much. For what changed the most.
+- Slider {label: string (What it sets, as Shopping a month), value: {"path": ...} (Bound to /set/NAME, sent first in updateDataModel; any text or value then reads {set.NAME}), most: string (The top of it, an amount, one placeholder)}: An amount the person can try others of, from 0. Whatever reads it follows it as it moves, with no further question. Only for a question that tries an amount, once a panel, over the chart it moves.
+- Choice {options: [{label: string (1 or 2 words), child: id}] (2 to 3), value: {"path": ...} (The one shown, bound to /view/NAME)}: 2 or 3 views of the same figures in one panel, one shown at a time: the person taps to change.
+- Link {label: string (What opens, in 2 to 4 words), opens: {"event": {name, context}} (An event named open, its context {screen: category|spending, id, bucket}: id a category's, as c.1, only for category; bucket a bucket's key, left out for the whole period)}: Opens the app's own page of that category's expenses, or of all of them, one a panel at most.
+""" +
+    "- NivyPanel {panel: object (One panel, as the panels' rules have it)}: One of the panels Nivy already draws, " +
+    "whole: its title, chart and finding. For what happened over the months, and the budgets."
+
+/** What's in a panel of a kind the model fills, then the heading of the kinds' lines. */
+internal const val PanelRules = """- title: what the panel shows, in a few words ("Spending by month"). finding: one sentence on what it shows ("Spending was highest in {2026-11}, at {spending.2026-11}"). notes: up to 2 short grey lines, each a fact of its own. All three take placeholders as the answer does.
 - items: each a label, a note and a value. A label is a few words or a bucket's name ({2026-11}); a note is a short grey line, or "". A value is exactly one placeholder, {id}, {calc:...}, {calcPct:...} or {calcCount:...}, and nothing else. It stands for an amount, a share or a count, never for a text.
 - highlight: a bucket's key (2026-11) or, among items, one item's value written exactly as in that item.
 - Show each finding with the kind that shows it best and, where two fit, one not used yet. A finding panel only for what no chart shows, once at most.
 The kinds:"""
+
+// How a panel of Nivy's own is written, then what's in it.
+private const val NivyPanelRules = """NivyPanel's panels
+- A panel has its kind, title and finding, notes if any, and the fields its kind uses below, no others.
+$PanelRules"""
 
 // How the kinds Nivy fills go with the rest, then the heading of their lines.
 private const val NivysPanelsPrompt = """The kinds Nivy fills
 - Nivy fills these kinds itself, words and numbers, from what's on the phone, as of today. What they show isn't in the payload: never say what one shows, in the answer or in another panel.
 - Return one when what it shows helps answer the question, or adds to an overview, with its kind and only the fields its line names: its title and finding stay "" and its notes [].
 The kinds:"""
+
+/**
+ * The [rules] of the panels the model fills, with a line for each of their [kinds] offered, in the catalog's order,
+ * then those Nivy fills, under rules of their own.
+ */
+internal fun kindsPrompt(rules: String, kinds: Set<PanelKind>): String {
+    val (models, nivys) = PanelKind.entries.filter { it in kinds }.partition { it.filledBy == PanelFiller.Model }
+    val sections = listOf(rules to models, NivysPanelsPrompt to nivys).filter { it.second.isNotEmpty() }
+    return sections.joinToString("\n") { (rules, offered) ->
+        "$rules\n" + offered.joinToString("\n") { "- ${it.key}: ${kindRules(it)}" }
+    }
+}
 
 // What a panel of [kind] holds: what the model fills of it, or, of Nivy's own, what it shows.
 private fun kindRules(kind: PanelKind): String = when (kind) {
@@ -167,78 +222,43 @@ private fun kindRules(kind: PanelKind): String = when (kind) {
             """person typed it ({calc:3000}), or "" for zero; change: the price they typed ({calc:1400}), or ""."""
 }
 
-/** The person's message: the [payload], then their [question], or, without one, a request for an overview. */
-internal fun userMessage(payload: String, question: String?): String {
-    val ask = question?.trim()?.takeIf { it.isNotEmpty() }
-    return if (ask == null) {
-        "$payload\n\nNo question: give an overview of what stands out in these totals."
-    } else {
-        "$payload\n\nThe person asks: $ask"
+/**
+ * What a question is sent as: the system prompt, then each question before it over the same totals with its reply,
+ * then the question. The totals go once, first of all the person says, and after them what was asked over other
+ * totals, in words, as its replies would point at figures that are gone.
+ */
+internal fun messagesOf(chat: AskedChat): List<ChatMessage> {
+    val turns = chat.before.flatMap { listOf(ChatMessage(User, asking(it.asked)), ChatMessage(Assistant, it.reply)) } +
+        ChatMessage(User, asking(chat.asked))
+    val first = listOfNotNull(chat.payload, overOtherTotals(chat.overOthers), turns.first().content)
+    return listOf(ChatMessage(System, systemPrompt(chat.kinds)), ChatMessage(User, first.joinToString("\n\n"))) +
+        turns.drop(1)
+}
+
+private const val System = "system"
+private const val User = "user"
+private const val Assistant = "assistant"
+
+// What the person asks, or that they ask for an overview, then where the sliders of the answer before are, if it
+// has any: plain numbers, as a formula takes them.
+private fun asking(asked: AskedQuestion): String {
+    val question = asked.question.words()?.let { "The person asks: $it" }
+        ?: "No question: give an overview of what stands out in these totals."
+    if (asked.set.isEmpty()) return question
+    return "$question\nSet now: " + asked.set.joinToString { "{set.${it.id}} is ${it.amount.plain()}" }
+}
+
+// Each question over other totals with its answer's sentences under it; null without any.
+private fun overOtherTotals(asked: List<AskedOverOthers>): String? {
+    if (asked.isEmpty()) return null
+    return asked.joinToString("\n", prefix = "Asked before, over other totals, which are gone:\n") { turn ->
+        val question = "- ${turn.question.words() ?: "An overview"} (${turn.period})"
+        (listOf(question) + turn.sentences.map { "  - $it" }).joinToString("\n")
     }
 }
 
-/**
- * The answer's shape with the panel [kinds] offered, held to strictly: its sentences, each a text and
- * its role, then its panels, each with every field whatever its kind, a field its kind doesn't use
- * empty. The fields are the same whatever the kinds: only the list of kinds changes, in the catalog's
- * order. The answer comes first, and a sentence, an item and a panel each end in a short field, as an
- * answer is read while it's written, and a model may stop a list after one that ends in long text.
- */
-internal fun answerSchema(kinds: Set<PanelKind>): JsonObject = strictObject(
-    mapOf(
-        "answer" to arraySchema(
-            strictObject(mapOf("text" to textSchema(), "role" to choiceSchema(AnswerRole.entries.map { it.key }))),
-        ),
-        "panels" to arraySchema(panelSchema(kinds)),
-    ),
-)
+// A question as it was typed; null for an overview.
+private fun String?.words(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
 
-/** The schema's name, as the request gives it. */
-internal const val AnswerSchemaName = "nivy_insights"
-
-// A panel: its kind, one of those offered, its words, and the slots of data any kind may fill.
-private fun panelSchema(kinds: Set<PanelKind>): JsonObject = strictObject(
-    mapOf(
-        "kind" to choiceSchema(PanelKind.entries.filter { it in kinds }.map { it.key }),
-        "title" to textSchema(),
-        "finding" to textSchema(),
-        "notes" to textsSchema(),
-        "series" to textsSchema(),
-        "items" to arraySchema(
-            strictObject(mapOf("label" to textSchema(), "note" to textSchema(), "value" to textSchema())),
-        ),
-        "highlight" to textSchema(),
-        "against" to textSchema(),
-        "month" to textSchema(),
-        "rate" to buildJsonObject {
-            putJsonArray("type") {
-                add("number")
-                add("null")
-            }
-        },
-        "change" to textSchema(),
-    ),
-)
-
-// An object of exactly its [properties], each one required.
-private fun strictObject(properties: Map<String, JsonElement>): JsonObject = buildJsonObject {
-    put("type", "object")
-    put("properties", JsonObject(properties))
-    putJsonArray("required") { properties.keys.forEach { add(it) } }
-    put("additionalProperties", false)
-}
-
-private fun arraySchema(items: JsonElement): JsonObject = buildJsonObject {
-    put("type", "array")
-    put("items", items)
-}
-
-private fun textSchema(): JsonObject = buildJsonObject { put("type", "string") }
-
-private fun textsSchema(): JsonObject = arraySchema(textSchema())
-
-// A string that's one of the [choices].
-private fun choiceSchema(choices: List<String>): JsonObject = buildJsonObject {
-    put("type", "string")
-    putJsonArray("enum") { choices.forEach { add(it) } }
-}
+// This number in digits, with no thousands' separators: 1200, 99.5.
+private fun Double.plain(): String = BigDecimal.valueOf(this).stripTrailingZeros().toPlainString()

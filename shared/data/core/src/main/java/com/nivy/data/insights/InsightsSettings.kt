@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.nivy.base.threading.DispatchersProvider
+import com.nivy.data.datastore.DatastoreKeys.InsightsChat
 import com.nivy.data.datastore.DatastoreKeys.InsightsKey
 import com.nivy.data.datastore.DatastoreKeys.InsightsKeyIv
 import com.nivy.data.datastore.DatastoreKeys.InsightsLastAnswer
@@ -11,8 +12,10 @@ import com.nivy.data.datastore.DatastoreKeys.InsightsModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.security.GeneralSecurityException
@@ -22,7 +25,7 @@ import javax.inject.Singleton
 
 /**
  * What Insights keeps on the phone: the person's OpenRouter key, sealed by [KeyCipher], the model
- * it asks, and the last answer. In the app's DataStore under keys of their own, which a backup
+ * it asks, and the chat. In the app's DataStore under keys of their own, which a backup
  * never carries and Delete everything clears ([clear]).
  */
 @Singleton
@@ -37,9 +40,14 @@ class InsightsSettings @Inject constructor(
     /** The OpenRouter model asked, its whole id, as it changes. */
     val model: Flow<String> = dataStore.data.map { it[InsightsModel] ?: DefaultModel }.distinctUntilChanged()
 
-    /** The last answer, as it changes; null before the first, or once it's cleared. */
-    val lastAnswer: Flow<SavedAnswer?> = dataStore.data.map { it[InsightsLastAnswer]?.let(::decode) }
+    /**
+     * The chat, as it changes; null before the first question, once it's cleared, and when what's kept
+     * doesn't read, as another version's may not. Read only when it has changed, as it can be long.
+     */
+    val chat: Flow<SavedChat?> = dataStore.data.map { it[InsightsChat] }
         .distinctUntilChanged()
+        .map { kept -> kept?.let { decode(SavedChat.serializer(), it) } }
+        .flowOn(dispatchers.default)
 
     /**
      * Keeps [key], sealed, in place of any kept before: true once it's kept, false when the
@@ -90,20 +98,51 @@ class InsightsSettings @Inject constructor(
         dataStore.edit { if (model.isEmpty()) it.remove(InsightsModel) else it[InsightsModel] = model }
     }
 
+    /** Keeps [chat] in place of the one before. */
+    suspend fun saveChat(chat: SavedChat) {
+        dataStore.edit {
+            // Written out in its turn, so that a chat cleared right after stays cleared.
+            it[InsightsChat] = withContext(dispatchers.default) {
+                Format.encodeToString(SavedChat.serializer(), chat)
+            }
+            it.remove(InsightsLastAnswer)
+        }
+    }
+
+    /** Forgets the chat. */
+    suspend fun clearChat() {
+        dataStore.edit {
+            it.remove(InsightsChat)
+            it.remove(InsightsLastAnswer)
+        }
+    }
+
+    // The last answer alone, as Insights' page keeps it until it's a chat: these two go with SavedAnswer
+    // then (JsonAnswer.kt), and the key they keep it under stays, to be removed above.
+
+    /** The last answer, as it changes; null before the first, or once it's cleared. */
+    val lastAnswer: Flow<SavedAnswer?> = dataStore.data
+        .map { prefs ->
+            // One kept by an older version may have no sentence: as good as none.
+            prefs[InsightsLastAnswer]?.let { decode(SavedAnswer.serializer(), it) }?.takeIf { it.lines.isNotEmpty() }
+        }
+        .distinctUntilChanged()
+
     /** Keeps [answer] as the last one. */
     suspend fun saveAnswer(answer: SavedAnswer) {
         dataStore.edit { it[InsightsLastAnswer] = Format.encodeToString(SavedAnswer.serializer(), answer) }
     }
 
     /**
-     * Forgets the key, the model and the last answer, as Delete everything does, and the
-     * Keystore's key with them.
+     * Forgets the key, the model and the chat, as Delete everything does, and the Keystore's key with
+     * them.
      */
     suspend fun clear() {
         dataStore.edit {
             it.remove(InsightsKey)
             it.remove(InsightsKeyIv)
             it.remove(InsightsModel)
+            it.remove(InsightsChat)
             it.remove(InsightsLastAnswer)
         }
         withContext(dispatchers.io) { cipher.forget() }
@@ -116,9 +155,9 @@ class InsightsSettings @Inject constructor(
         null
     }
 
-    // An answer kept by an older version, which doesn't read or has no sentence, is as good as none.
-    private fun decode(json: String): SavedAnswer? = try {
-        Format.decodeFromString(SavedAnswer.serializer(), json).takeIf { it.lines.isNotEmpty() }
+    // What was kept, null when it doesn't read.
+    private fun <T> decode(serializer: KSerializer<T>, json: String): T? = try {
+        Format.decodeFromString(serializer, json)
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {
@@ -127,7 +166,7 @@ class InsightsSettings @Inject constructor(
 
     companion object {
         /** The model asked until another is chosen. */
-        const val DefaultModel = "~anthropic/claude-opus-latest"
+        const val DefaultModel = "mistralai/mistral-5-flash"
 
         /**
          * A model's short name, as Insights and Settings show it: its id's last part, "fast-model"

@@ -22,7 +22,10 @@ object DatastoreKeys {
     /** The OpenRouter model Insights asks, when one other than the default was chosen. */
     val InsightsModel: Preferences.Key<String> = stringPreferencesKey("insights_model")
 
-    /** The last answer, as Insights shows it, in JSON. */
+    /** Insights' chat, its questions and their answers, in JSON. */
+    val InsightsChat: Preferences.Key<String> = stringPreferencesKey("insights_chat")
+
+    /** The last answer, alone, as it was kept before the chat was: a chat kept or cleared takes its place. */
     val InsightsLastAnswer: Preferences.Key<String> = stringPreferencesKey("insights_last_answer")
 
     // The backups' own (BackupSettings). Android lets this phone alone into the folder, so a backup

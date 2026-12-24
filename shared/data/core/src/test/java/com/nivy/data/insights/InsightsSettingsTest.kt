@@ -1,5 +1,7 @@
 package com.nivy.data.insights
 
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.data.datastore.DatastoreKeys
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
@@ -7,12 +9,12 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.descriptors.elementNames
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Test
-import java.time.YearMonth
+import java.time.LocalDate
 
 class InsightsSettingsTest {
     private val dataStore = InMemoryPreferencesDataStore()
@@ -77,7 +79,7 @@ class InsightsSettingsTest {
 
     @Test
     fun `the model is the default until another is chosen, and again once it's cleared`() = runTest {
-        settings.model.first() shouldBe "~anthropic/claude-opus-latest"
+        settings.model.first() shouldBe InsightsSettings.DefaultModel
 
         // when
         settings.setModel(" acme/fast-model ")
@@ -94,126 +96,132 @@ class InsightsSettingsTest {
 
     @Test
     fun `a model's short name is its id's last part`() {
-        InsightsSettings.shortName("~anthropic/claude-opus-latest") shouldBe "claude-opus-latest"
+        InsightsSettings.shortName("~acme/strong-model-latest") shouldBe "strong-model-latest"
         InsightsSettings.shortName("acme/fast-model") shouldBe "fast-model"
         InsightsSettings.shortName("fast-model") shouldBe "fast-model"
     }
 
     @Test
-    fun `the last answer is kept as it was shown`() = runTest {
+    fun `a chat is kept whole, every field of it, and read back as it was`() = runTest {
         // when
-        settings.saveAnswer(Answer)
+        settings.saveChat(Chat)
 
         // then
-        settings.lastAnswer.first() shouldBe Answer
+        settings.chat.first() shouldBe Chat
+        // Nothing of the chat above is as it is by default, which wouldn't be written, nor missed.
+        val kept = dataStore.data.first()[DatastoreKeys.InsightsChat].orEmpty()
+        listOf(
+            SavedChat.serializer(),
+            SavedTurn.serializer(),
+            SavedSet.serializer(),
+            SavedTotals.serializer(),
+            SavedFigure.serializer(),
+            SavedScene.serializer(),
+            SavedPanel.serializer(),
+            SavedLink.serializer(),
+            SavedStops.serializer(),
+        ).flatMap { it.descriptor.elementNames }.filter { "\"$it\":" !in kept } shouldBe emptyList()
     }
 
     @Test
-    fun `an answer with panels is kept and read back as it was`() = runTest {
-        // when
-        settings.saveAnswer(WithPanels)
+    fun `the last chat kept takes the place of the one before, and of the last answer kept before there was one`() =
+        runTest {
+            // given
+            keep(DatastoreKeys.InsightsLastAnswer, """{"lines":["Spending was highest in November"]}""")
+            settings.saveChat(Chat)
 
-        // then
-        settings.lastAnswer.first() shouldBe WithPanels
-    }
+            // when
+            val longer = Chat.copy(turns = Chat.turns + Chat.turns.last().copy(askedAt = 1_797_433_900_000L))
+            settings.saveChat(longer)
+
+            // then
+            settings.chat.first() shouldBe longer
+            dataStore.data.first().asMap().keys shouldBe setOf(DatastoreKeys.InsightsChat)
+        }
 
     @Test
-    fun `an answer's currency and its buckets cut short or still running are kept as they were`() = runTest {
+    fun `a chat cleared is gone, and the last answer kept before there was one`() = runTest {
         // given
-        val answer = WithPanels.copy(
-            currency = "EUR",
-            panels = listOf(
-                WithPanels.panels.first().copy(
-                    buckets = listOf(
-                        SavedBucket("2026-07", "July", finished = true, whole = false),
-                        SavedBucket("2026-12", "December", finished = false, whole = false),
+        settings.chat.first() shouldBe null
+        settings.saveChat(Chat)
+        keep(DatastoreKeys.InsightsLastAnswer, """{"lines":["Spending was highest in November"]}""")
+
+        // when
+        settings.clearChat()
+
+        // then
+        settings.chat.first() shouldBe null
+        dataStore.data.first().asMap() shouldBe emptyMap()
+    }
+
+    @Test
+    fun `a chat kept by a later version reads with what this version knows of it`() = runTest {
+        // given: a kind of panel, and fields of the chat, of a turn, of a scene and of a panel this version
+        // doesn't know
+        keep(
+            DatastoreKeys.InsightsChat,
+            """
+            {"name": "Shopping", "turns": [{"question": "Where does it go?", "period": "Last 12 months",
+            "askedAt": 1797433500000, "model": "acme/fast-model", "pinned": true,
+            "scenes": [{"answers": 1797433500000, "parts": [{"id": "root", "component": "Answer"}], "shown": 2,
+            "panels": {"n1": {"kind": "heatmap", "title": "Spending by day", "finding": "Most on Saturdays",
+            "notes": [], "shading": "days"}}}]}]}
+            """,
+        )
+
+        // then
+        settings.chat.first() shouldBe SavedChat(
+            turns = listOf(
+                SavedTurn(
+                    question = "Where does it go?",
+                    period = "Last 12 months",
+                    askedAt = 1_797_433_500_000L,
+                    model = "acme/fast-model",
+                    scenes = listOf(
+                        SavedScene(
+                            answers = 1_797_433_500_000L,
+                            parts = listOf(part("root", "Answer")),
+                            panels = mapOf(
+                                "n1" to SavedPanel(
+                                    kind = "heatmap",
+                                    title = "Spending by day",
+                                    finding = "Most on Saturdays",
+                                    notes = emptyList(),
+                                ),
+                            ),
+                        ),
                     ),
                 ),
             ),
         )
-
-        // when
-        settings.saveAnswer(answer)
-
-        // then
-        settings.lastAnswer.first() shouldBe answer
     }
 
     @Test
-    fun `a split keeps what earlier months went over, where it counts them`() = runTest {
-        // given: [WithPanels]'s split, kept without them, counting September's and October's
-        val panel = WithPanels.panels.first { it.split != null }
-        val split = checkNotNull(panel.split)
-        val over = SavedOver(
-            amount = amount(100.0, "100.00\u00A0EUR"),
-            first = YearMonth.of(2026, 9),
-            last = YearMonth.of(2026, 10),
-        )
-        val answer = WithPanels.copy(
-            panels = listOf(panel.copy(split = split.copy(now = split.now.copy(over = over)))),
-        )
-
-        // when
-        settings.saveAnswer(answer)
-
-        // then
-        settings.lastAnswer.first() shouldBe answer
-    }
-
-    @Test
-    fun `an answer kept by a later version reads with what this version knows of it`() = runTest {
-        // given: a kind, and fields of the answer and of a panel, this version doesn't know
-        val later = """
-            {"lines": ["Spending was highest in November, at 2,042.66\u00A0EUR"], "question": null,
-            "period": "Last 12 months", "grouping": "Month", "askedAt": 1797433500000,
-            "model": "~anthropic/claude-opus-latest", "tone": "short",
-            "panels": [{"kind": "heatmap", "title": "Spending by day", "finding": "Most on Saturdays",
-            "notes": [], "shading": "days"}]}
-        """
-        dataStore.updateData { prefs ->
-            prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = later }
-        }
-
-        // then
-        settings.lastAnswer.first() shouldBe Answer.copy(
-            panels = listOf(
-                SavedPanel(
-                    kind = "heatmap",
-                    title = "Spending by day",
-                    finding = "Most on Saturdays",
-                    notes = emptyList(),
-                ),
-            ),
-        )
-    }
-
-    @Test
-    fun `an answer kept without a sentence, or in a form that no longer reads, is none`() = runTest {
-        // given: one the versions that answered with facts kept, one of a version that showed panels
-        // without a sentence, and others that never read
+    fun `a chat that doesn't read is none`() = runTest {
         listOf(
-            """{"facts":[{"text":"Spending was highest in November","notes":["In all"]}],"question":null,""" +
-                """"period":"Last 12 months","grouping":"Month","askedAt":1797433500000,"model":"acme/fast-model"}""",
-            """{"lines":[],"leftOut":true,"question":null,"period":"Last 12 months","grouping":"Month",""" +
-                """"askedAt":1797433500000,"model":"acme/fast-model"}""",
-            """{"lines":3}""",
-            "Spending was highest in November",
+            """{"turns":3}""",
+            """{"turns":[{"question":"Where does it go?"}]}""",
+            """{"turns":[],"cost":"a little"}""",
+            """{"turns":[{"question":null,"period":"July","askedAt":1,"model":"acme/fast-model",""" +
+                """"totals":{"id":"a","grouping":"Day","currency":"EUR","today":"2026-02-30"}}]}""",
+            """{"turns":[{"question":null""",
+            "Where does it go?",
+            "",
         ).forEach { kept ->
-            dataStore.updateData { prefs ->
-                prefs.toMutablePreferences().apply { this[DatastoreKeys.InsightsLastAnswer] = kept }
-            }
+            keep(DatastoreKeys.InsightsChat, kept)
 
             // then
-            settings.lastAnswer.first() shouldBe null
+            settings.chat.first() shouldBe null
         }
     }
 
     @Test
-    fun `clearing forgets the key, the model and the last answer`() = runTest {
+    fun `clearing forgets the key, the model and the chat, and the last answer kept before there was one`() = runTest {
         // given
         settings.saveKey("sk-or-v1-secret")
         settings.setModel("acme/fast-model")
-        settings.saveAnswer(Answer)
+        settings.saveChat(Chat)
+        keep(DatastoreKeys.InsightsLastAnswer, """{"lines":["Spending was highest in November"]}""")
 
         // when
         settings.clear()
@@ -222,126 +230,83 @@ class InsightsSettingsTest {
         dataStore.data.first().asMap() shouldBe emptyMap()
         settings.keyAdded.first() shouldBe false
         settings.model.first() shouldBe InsightsSettings.DefaultModel
-        settings.lastAnswer.first() shouldBe null
+        settings.chat.first() shouldBe null
         cipher.forgotten shouldBe 1
     }
 
+    // Keeps [text] under [key], as another version of the app may have.
+    private suspend fun keep(key: Preferences.Key<String>, text: String) {
+        dataStore.edit { it[key] = text }
+    }
+
     private companion object {
-        val Answer = SavedAnswer(
-            lines = listOf("Spending was highest in November, at 2,042.66\u00A0EUR"),
-            question = null,
-            period = "Last 12 months",
-            grouping = "Month",
-            askedAt = 1_797_433_500_000L,
-            model = "~anthropic/claude-opus-latest",
-        )
+        fun part(id: String, component: String): JsonObject = buildJsonObject {
+            put("id", id)
+            put("component", component)
+        }
 
-        private val Spent = SavedValue(573.16, SavedMeasure.Amount, "573.16\u00A0EUR")
-
-        private fun amount(value: Double, written: String) = SavedValue(value, SavedMeasure.Amount, written)
-
-        // [Answer] with a panel of each shape: buckets and series, figures with a trend, the split as
-        // asked, budgets, a goal, categories in their colors, a kind with a month and a change, and one
-        // of Nivy's own, with all it shows.
-        val WithPanels = Answer.copy(
-            panels = listOf(
-                SavedPanel(
-                    kind = "bars",
-                    title = "Shopping by month",
-                    finding = "Shopping was highest in November, at 425.00\u00A0EUR",
-                    notes = listOf("270.44\u00A0EUR a month on average"),
-                    buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
-                    series = listOf(SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0))),
-                    highlight = 1,
+        // Two questions, the second from where a slider of the first one's answer was, its answer in a scene
+        // of its own and one of the first answer's that it changed.
+        val Chat = SavedChat(
+            turns = listOf(
+                SavedTurn(
+                    question = null,
+                    period = "This month",
+                    askedAt = 1_797_433_500_000L,
+                    model = "acme/fast-model",
                 ),
-                SavedPanel(
-                    kind = "tiles",
-                    title = "This month",
-                    finding = "573.16\u00A0EUR spent by choice",
-                    notes = emptyList(),
-                    items = listOf(
-                        SavedItem("Spent", Spent, note = "By choice", trend = listOf(null, 1_232.66, 573.16)),
-                        SavedItem("Weekends", SavedValue(0.4123, SavedMeasure.Share, "41.2%"), note = ""),
-                        SavedItem("Purchases", SavedValue(62.0, SavedMeasure.Count, "62"), note = ""),
-                    ),
-                ),
-                SavedPanel(
-                    kind = "split",
-                    title = "Your salary split",
-                    finding = "Setting aside 40% leaves 440.00\u00A0EUR of spending money",
-                    notes = emptyList(),
-                    split = SavedSplit(
-                        now = SavedSplitParts(
-                            salary = amount(2_400.0, "2,400.00\u00A0EUR"),
-                            bills = amount(900.0, "900.00\u00A0EUR"),
-                            investments = amount(100.0, "100.00\u00A0EUR"),
-                            setAside = amount(240.0, "240.00\u00A0EUR"),
-                            spendingMoney = amount(1_160.0, "1,160.00\u00A0EUR"),
-                            left = amount(586.84, "586.84\u00A0EUR"),
+                SavedTurn(
+                    question = "What if it was 120?",
+                    period = "Last 12 months",
+                    askedAt = 1_797_433_700_000L,
+                    model = "acme/fast-model",
+                    set = listOf(SavedSet("shopping", "Shopping a month", 120.0)),
+                    totals = SavedTotals(
+                        id = "9f86d081",
+                        grouping = "Month",
+                        currency = "EUR",
+                        today = LocalDate.of(2026, 12, 16),
+                        figures = mapOf(
+                            "saved.avg" to SavedFigure(value = 620.4, measure = SavedMeasure.Amount),
+                            "2026-11" to SavedFigure(text = "November 2026"),
                         ),
-                        asked = SavedSplitParts(
-                            salary = amount(2_400.0, "2,400.00\u00A0EUR"),
-                            bills = amount(900.0, "900.00\u00A0EUR"),
-                            investments = amount(100.0, "100.00\u00A0EUR"),
-                            setAside = amount(960.0, "960.00\u00A0EUR"),
-                            spendingMoney = amount(440.0, "440.00\u00A0EUR"),
-                            left = amount(-133.16, "-133.16\u00A0EUR"),
-                        ),
+                        names = listOf("Car 2"),
                     ),
-                    rate = 0.4,
-                ),
-                SavedPanel(
-                    kind = "budgets",
-                    title = "Budgets",
-                    finding = "Groceries went over in 3 of 4 months",
-                    notes = emptyList(),
-                    budgets = listOf(
-                        SavedBudget(
-                            name = "Groceries",
-                            spent = amount(1_686.7, "1,686.70\u00A0EUR"),
-                            limit = amount(1_577.42, "1,577.42\u00A0EUR"),
+                    scenes = listOf(
+                        SavedScene(
+                            answers = 1_797_433_700_000L,
+                            parts = listOf(part("root", "Answer"), part("n1", "NivyPanel"), part("l1", "Link")),
+                            panels = mapOf("n1" to SplitWithOver, "n2" to CutShort) +
+                                PanelsOfEachShape.mapIndexed { i, panel -> "p$i" to panel },
+                            links = mapOf(
+                                "l1" to SavedLink(
+                                    title = "Shopping",
+                                    period = "November",
+                                    from = LocalDate.of(2026, 11, 1),
+                                    to = LocalDate.of(2026, 11, 30),
+                                    category = "5b0f3a5e-6c53-4f0f-8d8a-0d7f5a3f9c11",
+                                ),
+                                "l2" to SavedLink(
+                                    title = "Spending",
+                                    period = "Last 12 months",
+                                    from = LocalDate.of(2026, 1, 1),
+                                    to = LocalDate.of(2026, 12, 16),
+                                    everyCategory = true,
+                                ),
+                            ),
+                        ),
+                        SavedScene(
+                            answers = 1_797_433_500_000L,
+                            parts = listOf(part("root", "Answer"), part("s1", "Slider")),
+                            changed = listOf("s1"),
+                            start = mapOf("set/shopping" to 300.0),
+                            data = mapOf("set/shopping" to 120.0),
+                            stops = mapOf("set/shopping" to SavedStops(least = 0.0, most = 600.0, step = 20.0)),
                         ),
                     ),
-                ),
-                SavedPanel(
-                    kind = "progress",
-                    title = "Spending money",
-                    finding = "586.84\u00A0EUR of it is left",
-                    notes = emptyList(),
-                    items = listOf(SavedItem("Spent", Spent, note = "")),
-                    against = amount(1_160.0, "1,160.00\u00A0EUR"),
-                ),
-                SavedPanel(
-                    kind = "stackedBars",
-                    title = "Where it goes",
-                    finding = "Groceries were 1,686.70\u00A0EUR in all",
-                    notes = emptyList(),
-                    buckets = listOf(SavedBucket("2026-10", "October"), SavedBucket("2026-11", "November")),
-                    series = listOf(
-                        SavedSeries("Shopping", SavedMeasure.Amount, listOf(281.0, 425.0), color = -9_868_084),
-                        SavedSeries("Groceries", SavedMeasure.Amount, listOf(402.1, 377.8), color = -13_594_260),
-                    ),
-                ),
-                SavedPanel(
-                    kind = "spendingLeft",
-                    title = "",
-                    finding = "",
-                    notes = emptyList(),
-                    data = buildJsonObject {
-                        put("left", 520.8)
-                        put("currency", "EUR")
-                        put("days", buildJsonArray { listOf(740.0, 702.5, 520.8).forEach { add(it) } })
-                    },
-                ),
-                SavedPanel(
-                    kind = "pace",
-                    title = "November's pace",
-                    finding = "Spending ran ahead of October's",
-                    notes = emptyList(),
-                    month = "2026-11",
-                    change = amount(150.0, "150.00\u00A0EUR"),
                 ),
             ),
+            cost = 0.0028,
         )
     }
 }

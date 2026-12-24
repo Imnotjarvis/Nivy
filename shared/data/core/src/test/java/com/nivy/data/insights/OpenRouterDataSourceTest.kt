@@ -1,9 +1,8 @@
 package com.nivy.data.insights
 
+import io.kotest.assertions.withClue
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldEndWith
-import io.kotest.matchers.string.shouldStartWith
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -46,7 +45,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 
-/** Against answers as OpenRouter streams them, served by Ktor's mock engine: nothing goes out. */
+/** Against answers as OpenRouter gives them, served by Ktor's mock engine: nothing goes out. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OpenRouterDataSourceTest {
     private val requests = mutableListOf<HttpRequestData>()
@@ -62,9 +61,12 @@ class OpenRouterDataSourceTest {
     private val source = OpenRouterDataSource(client)
 
     @Test
-    fun `the totals and the question go to the chosen model with the key, for an answer as it's written`() = runTest {
+    fun `a chat goes to the chosen model with the key, for an answer as it's written`() = runTest {
+        // given
+        val chat = AskedChat(Payload, setOf(PanelKind.Finding), AskedQuestion("Why?"))
+
         // when
-        asking(key = "sk-or-v1-secret", question = "Why?").last()
+        asking(key = "sk-or-v1-secret", chat = chat).last()
 
         // then
         val request = requests.single()
@@ -72,13 +74,14 @@ class OpenRouterDataSourceTest {
         request.url.toString() shouldBe "https://openrouter.ai/api/v1/chat/completions"
         request.headers[HttpHeaders.Authorization] shouldBe "Bearer sk-or-v1-secret"
         val body = body()
+        body.keys shouldBe setOf("model", "messages", "provider", "max_tokens", "reasoning", "stream")
         body["model"]?.jsonPrimitive?.content shouldBe "acme/fast-model"
         body["max_tokens"]?.jsonPrimitive?.int shouldBe 16_000
         body.getValue("reasoning").jsonObject["max_tokens"]?.jsonPrimitive?.int shouldBe 3_200
         body["stream"]?.jsonPrimitive?.boolean shouldBe true
-        val messages = body.getValue("messages").jsonArray.map { it.jsonObject }
-        messages.map { it["role"]?.jsonPrimitive?.content } shouldBe listOf("system", "user")
-        messages[1]["content"]?.jsonPrimitive?.content shouldBe "$Payload\n\nThe person asks: Why?"
+        body.getValue("messages").jsonArray.map { it.jsonObject }.map { message ->
+            ChatMessage(message.text("role"), message.text("content"))
+        } shouldBe messagesOf(chat)
         val provider = body.getValue("provider").jsonObject
         provider["zdr"]?.jsonPrimitive?.boolean shouldBe true
         provider["data_collection"]?.jsonPrimitive?.content shouldBe "deny"
@@ -86,41 +89,7 @@ class OpenRouterDataSourceTest {
     }
 
     @Test
-    fun `the request holds the answer to its schema, with the rules and the names of the kinds offered only`() =
-        runTest {
-            // when
-            asking(kinds = linkedSetOf(PanelKind.Split, PanelKind.Finding, PanelKind.Progress)).last()
-
-            // then
-            val body = body()
-            val system = body.getValue("messages").jsonArray[0].jsonObject["content"]?.jsonPrimitive?.content.orEmpty()
-            system shouldStartWith "$SystemPrompt\n\nPanels\n"
-            system.substringAfter("\nThe kinds:\n").lines().map { it.substringBefore(":") } shouldBe
-                listOf("- finding", "- split", "- progress")
-            val format = body.getValue("response_format").jsonObject
-            format["type"]?.jsonPrimitive?.content shouldBe "json_schema"
-            val schema = format.getValue("json_schema").jsonObject
-            schema["name"]?.jsonPrimitive?.content shouldBe "nivy_insights"
-            schema["strict"]?.jsonPrimitive?.boolean shouldBe true
-            val panel = schema.getValue("schema").jsonObject.getValue("properties").jsonObject
-                .getValue("panels").jsonObject.getValue("items").jsonObject.getValue("properties").jsonObject
-            panel.getValue("kind").jsonObject.getValue("enum").jsonArray.map { it.jsonPrimitive.content } shouldBe
-                listOf("finding", "split", "progress")
-        }
-
-    @Test
-    fun `without a question, the model is asked for an overview`() = runTest {
-        // when
-        asking(question = " ").last()
-
-        // then
-        val user = body().getValue("messages").jsonArray[1].jsonObject["content"]?.jsonPrimitive?.content.orEmpty()
-        user shouldStartWith Payload
-        user shouldEndWith "give an overview of what stands out in these totals."
-    }
-
-    @Test
-    fun `the answer comes as the model writes it, all of it so far each time, then that it's done`() = runTest {
+    fun `the answer comes as it's written, all of it so far each time, then that it's done and its cost`() = runTest {
         // given: the model thinks first, comments keep the connection open, and the usage comes last
         answer = {
             respondStream(
@@ -131,7 +100,7 @@ class OpenRouterDataSourceTest {
                     chunk("""was {spending.total}"""") +
                     chunk(""","role":"answer"}],"panels":[]}""") +
                     data("""{"choices":[{"delta":{"content":""},"finish_reason":"stop"}]}""") +
-                    data("""{"choices":[],"usage":{"completion_tokens":21}}""") +
+                    data("""{"choices":[],"usage":{"completion_tokens":21,"cost":0.001592325}}""") +
                     Done,
             )
         }
@@ -141,8 +110,49 @@ class OpenRouterDataSourceTest {
             OpenRouterAnswer("""{"answer":[{"text":"Spending """, ended = null),
             OpenRouterAnswer("""{"answer":[{"text":"Spending was {spending.total}"""", ended = null),
             OpenRouterAnswer(Written, ended = null),
-            OpenRouterAnswer(Written, OpenRouterEnd.Done),
+            OpenRouterAnswer(Written, OpenRouterEnd.Done, cost = 0.001592325),
         )
+    }
+
+    @Test
+    fun `what an answer cost is told however its chunk comes, and not when none does`() = runTest {
+        mapOf(
+            """{"usage":{"cost":0.0028}}""" to 0.0028,
+            """{"choices":null,"usage":{"cost":0.0028}}""" to 0.0028,
+            """{"choices":[{"delta":{"content":""},"finish_reason":"stop"}],"usage":{"cost":0}}""" to 0.0,
+            """{"choices":[],"usage":{"completion_tokens":21}}""" to null,
+            """{"choices":[],"usage":{"cost":null}}""" to null,
+            """{"choices":[],"usage":{"cost":"free"}}""" to null,
+            """{"choices":[],"usage":{"cost":-1}}""" to null,
+            """{"choices":[],"usage":null}""" to null,
+        ).forEach { (last, cost) ->
+            // given
+            answer = { respondStream(chunk(Written) + data(last) + Done) }
+
+            // then
+            withClue(last) {
+                asking().toList() shouldBe
+                    listOf(OpenRouterAnswer(Written, ended = null), OpenRouterAnswer(Written, OpenRouterEnd.Done, cost))
+            }
+        }
+    }
+
+    @Test
+    fun `an answer that ran out of room says so, with all that came and its cost`() = runTest {
+        // given
+        val outOfRoom = data("""{"choices":[{"delta":{"content":" was"},"finish_reason":"length"}]}""")
+        val cost = data("""{"choices":[],"usage":{"cost":0.02}}""")
+        answer = { respondStream(chunk("Spending") + outOfRoom + cost + Done) }
+
+        // then
+        asking().toList() shouldBe listOf(
+            OpenRouterAnswer("Spending", ended = null),
+            OpenRouterAnswer("Spending was", ended = null),
+            OpenRouterAnswer("Spending was", OpenRouterEnd.OutOfRoom, cost = 0.02),
+        )
+        // and when the thinking took all of it, or the stream closes there
+        answer = { respondStream(data("""{"choices":[{"delta":{"content":""},"finish_reason":"length"}]}""")) }
+        asking().toList() shouldBe listOf(OpenRouterAnswer("", OpenRouterEnd.OutOfRoom))
     }
 
     @Test
@@ -171,11 +181,18 @@ class OpenRouterDataSourceTest {
             // given
             requests.clear()
             answer = { request ->
-                if ("reasoning" in bodyOf(request)) respondError(refusal) else respondStream(chunk(Written) + Done)
+                if ("reasoning" in bodyOf(request)) {
+                    respondError(refusal)
+                } else {
+                    respondStream(chunk(Written) + Charged + Done)
+                }
             }
 
             // then
-            asking().last() shouldBe OpenRouterAnswer(Written, OpenRouterEnd.Done)
+            asking().toList() shouldBe listOf(
+                OpenRouterAnswer(Written, ended = null),
+                OpenRouterAnswer(Written, OpenRouterEnd.Done, cost = 0.0028),
+            )
             val (first, second) = requests.map { bodyOf(it) }
             second shouldBe JsonObject(first - "reasoning")
         }
@@ -284,6 +301,23 @@ class OpenRouterDataSourceTest {
     }
 
     @Test
+    fun `an answer that breaks off once its cost has come still tells it`() = runTest {
+        // given
+        val stream = ByteChannel(autoFlush = true)
+        val answers = mutableListOf<OpenRouterAnswer>()
+        launch { askingOver(stream).collect { answers += it } }
+        stream.writeStringUtf8(chunk("Spending") + Charged)
+        runCurrent()
+
+        // when
+        stream.close(IOException("Connection reset"))
+        runCurrent()
+
+        // then
+        answers.last() shouldBe OpenRouterAnswer("Spending", OpenRouterEnd.Failed, cost = 0.0028)
+    }
+
+    @Test
     fun `an answer still being written after 5 minutes is a timeout, with what came of it`() = runTest {
         // given
         val stream = ByteChannel(autoFlush = true)
@@ -300,17 +334,72 @@ class OpenRouterDataSourceTest {
     }
 
     @Test
+    fun `a key with a character no key has is refused before anything is sent`() = runTest {
+        listOf("sk-or-v1\n-secret", "sk-or-v1-\u00E9", "sk\u200B").forEach { key ->
+            asking(key = key).toList() shouldBe listOf(OpenRouterAnswer("", OpenRouterEnd.KeyRefused))
+            source.spentThisMonth(key) shouldBe null
+        }
+        requests shouldBe emptyList()
+    }
+
+    @Test
+    fun `what the key was charged this month is asked with it alone`() = runTest {
+        // given
+        answer = { respond("""{"data":{"label":"sk-or-v1-sec","usage":3.1,"usage_daily":0,"usage_monthly":0.1234}}""") }
+
+        // when
+        val spent = source.spentThisMonth("sk-or-v1-secret")
+
+        // then
+        spent shouldBe 0.1234
+        val request = requests.single()
+        request.method shouldBe HttpMethod.Get
+        request.url.toString() shouldBe "https://openrouter.ai/api/v1/key"
+        request.headers[HttpHeaders.Authorization] shouldBe "Bearer sk-or-v1-secret"
+        request.body.toByteArray().size shouldBe 0
+    }
+
+    @Test
+    fun `nothing charged this month is a figure too, not a missing one`() = runTest {
+        // given
+        answer = { respond("""{"data":{"usage_monthly":0}}""") }
+
+        // then
+        source.spentThisMonth("sk") shouldBe 0.0
+    }
+
+    @Test
+    fun `without an answer about the key there's no figure for the month`() = runTest {
+        listOf<suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData>(
+            { throw UnknownHostException("openrouter.ai") },
+            { throw SocketTimeoutException("Read timed out") },
+            { throw IOException("Connection reset") },
+            { respondError(HttpStatusCode.Unauthorized, """{"error":{"code":401,"message":"No"}}""") },
+            { respondError(HttpStatusCode.BadGateway) },
+            { respond("""{"data":{"usage":3.1}}""") },
+            { respond("""{"data":{"usage_monthly":"some"}}""") },
+            { respond("""{"data":null}""") },
+            { respond("<html>Sign in to this network</html>") },
+            { respond("") },
+        ).forEach { reply ->
+            // given
+            answer = reply
+
+            // then
+            source.spentThisMonth("sk") shouldBe null
+        }
+    }
+
+    @Test
     fun `nothing is logged, neither the key nor what's sent or answered`() {
         client.pluginOrNull(Logging).shouldBeNull()
     }
 
     private fun asking(
         key: String = "sk",
-        question: String? = null,
-        kinds: Set<PanelKind> = setOf(PanelKind.Finding),
+        chat: AskedChat = AskedChat(Payload, setOf(PanelKind.Finding), AskedQuestion(question = null)),
         from: OpenRouterDataSource = source,
-    ): Flow<OpenRouterAnswer> =
-        from.ask(key = key, model = "acme/fast-model", payload = Payload, question = question, kinds = kinds)
+    ): Flow<OpenRouterAnswer> = from.ask(key = key, model = "acme/fast-model", chat = chat)
 
     // Asks with a clock that's the test's, and gets [stream], which the test writes, for an answer.
     private fun TestScope.askingOver(stream: ByteReadChannel): Flow<OpenRouterAnswer> {
@@ -327,6 +416,8 @@ class OpenRouterDataSourceTest {
     private suspend fun bodyOf(request: HttpRequestData): JsonObject =
         Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
 
+    private fun JsonObject.text(key: String): String = getValue(key).jsonPrimitive.content
+
     private fun MockRequestHandleScope.respondStream(events: String) = respond(events, HttpStatusCode.OK, EventStream)
 
     // An event of the stream with more of the answer, [content], and one with any [json].
@@ -341,7 +432,8 @@ class OpenRouterDataSourceTest {
         // An answer as a model writes it.
         const val Written = """{"answer":[{"text":"Spending was {spending.total}","role":"answer"}],"panels":[]}"""
 
-        // The event that ends a stream.
+        // The event that says what the answer cost, and the one that ends a stream.
+        const val Charged = "data: {\"choices\":[],\"usage\":{\"cost\":0.0028}}\n\n"
         const val Done = "data: [DONE]\n\n"
 
         val EventStream = headersOf(HttpHeaders.ContentType, "text/event-stream")

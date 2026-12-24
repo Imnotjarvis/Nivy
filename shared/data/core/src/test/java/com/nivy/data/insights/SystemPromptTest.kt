@@ -1,31 +1,39 @@
 package com.nivy.data.insights
 
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 
 class SystemPromptTest {
     @Test
     fun `the answer has to answer, rest on the payload's figures, and advise only where it's asked to`() {
-        SystemPrompt shouldContain "- Answer what the person asks, straight away and in your own words"
-        SystemPrompt shouldContain "- Every sentence has to follow from the payload's figures"
-        SystemPrompt shouldContain "- Each sentence makes sense without the others, as the app may leave one out"
-        SystemPrompt shouldContain "- Judge only against the person's own figures"
-        SystemPrompt shouldContain "- Say what the person could do only when they ask what to do"
-        SystemPrompt shouldContain "- Without a question, and in panels always, state facts and never advise"
+        AnswerRules shouldContain "- Answer what the person asks, straight away and in your own words"
+        AnswerRules shouldContain "- Every sentence has to follow from the payload's figures"
+        AnswerRules shouldContain "- Each sentence makes sense without the others, as the app may leave one out"
+        AnswerRules shouldContain "- Judge only against the person's own figures"
+        AnswerRules shouldContain "- Say what the person could do only when they ask what to do"
+        AnswerRules shouldContain "- Without a question, and in panels always, state facts and never advise"
         // and each role a sentence can have is explained
-        AnswerRole.entries.forEach { SystemPrompt shouldContain "\n  \"${it.key}\": " }
+        AnswerRole.entries.forEach { AnswerRules shouldContain "\n  \"${it.key}\": " }
     }
 
     @Test
-    fun `the rules for the answer come first, then those for panels`() {
+    fun `it goes from the totals to the parts of an answer, then to Nivy's own panels`() {
         // when
         val prompt = systemPrompt(ModelsKinds)
 
         // then
-        prompt shouldStartWith "$SystemPrompt\n\nPanels\n- After the answer, return the panels that show it"
+        prompt shouldStartWith "You answer questions for Nivy, a money manager, from a JSON payload of one person's " +
+            "totals. Each answer is a few sentences and what shows them, made of the parts below.\n\n$AnswerRules\n\n"
+        sections(prompt).map { it.first() } shouldBe listOf(
+            "The payload", "Numbers", "The answer", "The chat", "What you write", "How it should look", "The parts",
+            "NivyPanel's panels",
+        )
         prompt shouldContain "A value is exactly one placeholder, {id}, {calc:...}, {calcPct:...} or " +
             "{calcCount:...}, and nothing else. It stands for an amount, a share or a count, never for a text."
         kindsIn(prompt) shouldBe listOf(
@@ -33,6 +41,86 @@ class SystemPromptTest {
             "pairedBars", "savedBars", "rateLine", "stackedBars", "budgetTrack", "addedUp",
         )
         prompt shouldNotContain NivysOwn
+        // Nothing of the one JSON object an answer was before.
+        listOf("schema", "Every panel has every field", "null for rate").forEach { prompt shouldNotContain it }
+    }
+
+    @Test
+    fun `a question goes on from those before it, and from where the sliders are`() {
+        section("The chat") shouldBe listOf(
+            "- The person asks one question after another about the same totals. A question may lean on the ones " +
+                """before it ("and in October?", "what if it was 300?"): read it with them, and answer only what's """ +
+                "new. The first sentence says what the new thing does, as whether what they save still covers the " +
+                "trip, with the figure that decides it, never again what an earlier answer said.",
+            """- "Set now" under a question is what the person's sliders are set to: {set.shopping} is that """ +
+                "amount. Go on from it, not from what an earlier answer had.",
+            "- A number the person typed in any question of the chat counts as typed.",
+        )
+    }
+
+    @Test
+    fun `an answer is written as messages, a JSON object a line, in the shapes the app reads`() {
+        // when
+        val rules = section("What you write")
+
+        // then
+        rules.filter { it.startsWith("{") }.map { it.replace(", ...]", "]") }.map(Json::parseToJsonElement)
+            .map { (it.jsonObject - "version").keys.single() } shouldBe
+            listOf("createSurface", "updateDataModel", "updateComponents")
+        rules.first() shouldStartWith "- A2UI messages, version v0.9, one JSON object a line, nothing around them: " +
+            "createSurface with surfaceId a1 for the first answer, a2 for the second and so on, and catalogId " +
+            "nivy/insights/1;"
+        rules.single { it.startsWith("- When the question changes what a panel of an earlier") } shouldContain
+            "change that panel rather than write it again: after your own answer's words, one more updateComponents " +
+            "with the earlier answer's surfaceId and only the parts that change, whole, under their old ids."
+        rules.last() shouldContain "{set.NAME} is what a Slider bound to /set/NAME is set to, an amount"
+    }
+
+    @Test
+    fun `how an answer should look is what the trials settled on`() {
+        section("How it should look").map { it.removePrefix("- ") }.zip(
+            listOf(
+                "Start from what the question asks, and take the part made for it: where money went, Flow, or Hundred",
+                "Most answers have a panel: leave it out only when the answer is one figure",
+                "Whether something can be bought is settled by the balance: the first sentence says what's left of it",
+                "When the question puts an amount aside for something, count that amount alone",
+                "One panel shows one idea, with one chart. One panel is enough for most questions",
+                "Pick out one thing at most, the one the answer's first sentence is about",
+                "Parts come to their whole: name what's left over as one more part, The rest",
+                "The words on the page answer; the finding says what the chart shows. Never the same thing twice",
+                "Before you call anything the highest, the lowest, the first, the only or every one, go through",
+                "Words in a panel with a Slider have to stay true wherever it's set.",
+                "Labels in Flow and Bridge are 12 characters at most, titles 2 to 5 words",
+                "You choose what's shown and in what order. Nivy chooses colours, sizes and type",
+            ),
+        ).forEach { (rule, start) -> rule shouldStartWith start }
+        section("How it should look") shouldHaveSize 12
+    }
+
+    @Test
+    fun `each part has a line with its properties, those it needs first`() {
+        section("The parts").map { line -> partIn(line) to propertiesIn(line) } shouldBe listOf(
+            "Answer" to listOf("children"),
+            "Sentence" to listOf("text", "role"),
+            "Panel" to listOf("title", "children", "legend?", "finding?", "note?"),
+            "Figures" to listOf("items"),
+            "Flow" to listOf("whole", "parts"),
+            "Bridge" to listOf("from", "changes", "to"),
+            "Course" to listOf("adds", "months", "now?", "tried?", "once?"),
+            "Hundred" to listOf("whole", "parts"),
+            "Compare" to listOf("before", "after", "rows"),
+            "Slider" to listOf("label", "value", "most"),
+            "Choice" to listOf("options", "value"),
+            "Link" to listOf("label", "opens"),
+            "NivyPanel" to listOf("panel"),
+        )
+    }
+
+    @Test
+    fun `a link opens the expenses of a category or all of them, of the period or of a bucket of it`() {
+        section("The parts").single { partIn(it) == "Link" } shouldContain
+            "its context {screen: category|spending, id, bucket}: id a category's, as c.1, only for category; " +
+            "bucket a bucket's key, left out for the whole period"
     }
 
     @Test
@@ -100,6 +188,32 @@ class SystemPromptTest {
             "out ({calc:split.salary*0.1}); never a change in income."
         prompt shouldContain """against: the floor as the person typed it ({calc:3000}), or "" for zero; """ +
             """change: the price they typed ({calc:1400}), or ""."""
+    }
+
+    // The lines under the prompt's [title], without it.
+    private fun section(title: String): List<String> =
+        sections(systemPrompt(ModelsKinds)).single { it.first() == title }.drop(1)
+
+    // The prompt's sections, each a title and its lines, after the line that says what it's for.
+    private fun sections(prompt: String): List<List<String>> = prompt.split("\n\n").drop(1).map { it.lines() }
+
+    private fun partIn(line: String): String = line.removePrefix("- ").substringBefore(" {")
+
+    // The properties of a part itself, in the order they're listed: not those of what's in them.
+    private fun propertiesIn(line: String): List<String> {
+        val properties = mutableListOf<String>()
+        var depth = 0
+        var name = ""
+        for (char in line.removePrefix("- ${partIn(line)} ")) {
+            when (char) {
+                '{', '[', '(' -> depth++
+                '}', ']', ')' -> depth--
+                ':' -> if (depth == 1) properties += name.trim()
+            }
+            if (depth == 0) break
+            name = if (depth == 1 && char !in "{,)]}") name + char else ""
+        }
+        return properties
     }
 
     // The keys of the kinds the prompt lists for the model to fill, in its order.
