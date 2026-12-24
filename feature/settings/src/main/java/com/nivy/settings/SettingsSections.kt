@@ -36,7 +36,7 @@ import java.time.Instant
 
 // Settings' sections, top to bottom, each a title and a panel of rows.
 
-/** The base currency and its rates, how months and dates go, and how transfers count. */
+/** The base currency and its rates, how months, dates and numbers go, and how transfers count. */
 @Composable
 internal fun MoneyAndDatesSection(
     state: SettingsState,
@@ -44,6 +44,7 @@ internal fun MoneyAndDatesSection(
     onChooseCurrency: () -> Unit,
     onChooseStartDay: () -> Unit,
     onChooseDateFormat: () -> Unit,
+    onChooseNumberFormat: () -> Unit,
 ) {
     val nav = navigation()
     Column {
@@ -75,6 +76,13 @@ internal fun MoneyAndDatesSection(
             value = state.dateFormat.example(),
             piece = PanelPiece.Middle,
             onClick = onChooseDateFormat,
+        )
+        SettingRow(
+            icon = R.drawable.ic_number_format,
+            name = stringResource(R.string.number_format),
+            value = state.numberFormat.label(),
+            piece = PanelPiece.Middle,
+            onClick = onChooseNumberFormat,
         )
         SettingSwitchRow(
             icon = R.drawable.ic_transfer,

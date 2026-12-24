@@ -802,6 +802,7 @@
     <string name="exporting_data_description">Please wait, exporting data</string>
     <string name="month_starts_on">Month starts on</string>
     <string name="date_format">Date format</string>
+    <string name="number_format">Number format</string>
     <string name="colors">Colors</string>
     <string name="colors_description">Buttons, choices, charts and budgets</string>
     <string name="colors_from_wallpaper">Changes with your wallpaper</string>
@@ -834,7 +835,7 @@
     <string name="compact_categories">Compact categories</string>
     <string name="compact_categories_description">Leaves out each category\'s income and expenses</string>
     <string name="compact_transactions">Compact transactions</string>
-    <string name="compact_transactions_description">Fits about 1.5 times as many on the screen</string>
+    <string name="compact_transactions_description">Fits about 50% more on the screen</string>
     <string name="account_colors_on_transactions">Account colors on transactions</string>
     <string name="account_colors_on_transactions_description">Colors each transaction\'s account chip</string>
     <string name="total_above_accounts">Total above accounts</string>

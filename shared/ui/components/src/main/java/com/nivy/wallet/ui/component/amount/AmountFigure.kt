@@ -64,7 +64,7 @@ fun AmountFigure(
         if (emptyAmount != null && typed.isEmpty) {
             Figure(AnnotatedString(emptyAmount), emptyAmount, caretAt = 0.takeIf { typing }, textAlign, Gray)
         } else {
-            // With nothing typed it's 0, as the phone writes it.
+            // With nothing typed it's 0, as the app writes it.
             val number = if (hidden) HiddenAmount else typed.withBreaks().ifEmpty { formatInt(0) }
             val inOne = !typed.isSum && unit.isNotEmpty()
             Figure(

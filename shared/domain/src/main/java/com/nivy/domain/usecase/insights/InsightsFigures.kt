@@ -322,7 +322,7 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
         val averaged = "Months with spending of $months, which balance.monthlySpending is the average of"
         count("balance.monthsAveraged", averaged, runway.over)
         val covered = "Months balance.now lasts at balance.monthlySpending, as the Balance screen counts it"
-        text("balance.monthsCovered", covered, monthsText(runway.months))
+        put("balance.monthsCovered", Figure(covered, FigureValue.Tenths(runway.months)))
     }
 
     private companion object {
@@ -337,8 +337,8 @@ internal class PayloadFigures(private val payload: InsightsPayload) {
     }
 }
 
-/** A number of months to their tenth: "4.7". */
-fun monthsText(months: Double): String = String.format(Locale.ENGLISH, "%.1f", months)
+/** A number to its tenth as it's sent, "4.7": with a dot, whatever the app writes its numbers with. */
+internal fun tenthsText(value: Double): String = String.format(Locale.ENGLISH, "%.1f", value)
 
 // Which accounts a budget counts, as Budgets counts them: the expenses of every account, in the
 // balance or not, or of those the budget is set to.

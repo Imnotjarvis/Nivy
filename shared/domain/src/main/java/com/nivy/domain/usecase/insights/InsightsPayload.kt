@@ -470,6 +470,9 @@ sealed interface FigureValue {
     /** A count, written whole. */
     data class Count(val value: Double) : FigureValue
 
+    /** A number to its tenth, 4.7, sent as text and written with the app's separator. */
+    data class Tenths(val value: Double) : FigureValue
+
     /** Words, written as they are. */
     data class Text(val value: String) : FigureValue
 }
@@ -516,6 +519,7 @@ private fun Figure.toJson(): JsonObject = buildJsonObject {
         is FigureValue.Amount -> put("amount", number(value.value, 2))
         is FigureValue.Share -> put("share", number(value.value, ShareDecimals))
         is FigureValue.Count -> put("count", number(value.value, CountDecimals))
+        is FigureValue.Tenths -> put("text", tenthsText(value.value))
         is FigureValue.Text -> put("text", value.value)
     }
 }

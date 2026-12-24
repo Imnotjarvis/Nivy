@@ -160,6 +160,15 @@ androidComponents {
     }
 }
 
+// NumbersWrittenOneWayTest reads the code and the texts of every module: a change to a text alone, which
+// the tests' classes don't have, runs it again too, rather than take its last result from the cache.
+tasks.withType<Test>().configureEach {
+    val main = rootProject.subprojects.map { module ->
+        fileTree(module.file("src/main")) { include("**/*.kt", "res/values*/*.xml") }
+    }
+    inputs.files(main).withPropertyName("everyModulesMain").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 dependencies {
     implementation(projects.feature.balance)
     implementation(projects.feature.budgets)

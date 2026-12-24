@@ -1,8 +1,11 @@
 package com.nivy.exchangerates.modal
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.exchangerates.RatesEvent
 import com.nivy.exchangerates.data.RateUi
 import com.nivy.exchangerates.data.SavedRate
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Before
@@ -20,6 +23,7 @@ class RateSheetTest {
 
     @After
     fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
         Locale.setDefault(phoneLanguage)
     }
 
@@ -59,6 +63,29 @@ class RateSheetTest {
 
         // then
         saved shouldBe RatesEvent.UpdateRate(rate, newRate = 27318.44120035)
+    }
+
+    @Test
+    fun `so is one written in the format chosen, though the phone's language has another`() {
+        // given: written "27.318,44" on the phone in English, and "27,318.44" on the others
+        val rate = RateUi("EUR", "USD", 27318.44120035)
+        val phones = listOf("en-US" to NumberDisplayFormat.COMMA) +
+            listOf("it-IT", "de-DE", "sv-SE", "ar-EG").map { it to NumberDisplayFormat.POINT }
+
+        phones.forEach { (language, format) ->
+            Locale.setDefault(Locale.forLanguageTag(language))
+            AppNumberFormat.chosen = format
+
+            withClue("$format on a phone in $language") {
+                // when
+                val kept = sheet(SavedRate(rate, byHand = false)).save(27318.44)
+                val typed = sheet(SavedRate(rate, byHand = false)).save(27318.45)
+
+                // then
+                kept shouldBe RatesEvent.UpdateRate(rate, newRate = 27318.44120035)
+                typed shouldBe RatesEvent.UpdateRate(rate, newRate = 27318.45)
+            }
+        }
     }
 
     @Test

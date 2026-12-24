@@ -493,6 +493,7 @@
     "transfers_as_inc_exp": "true",
     "start_date_of_month": "27",
     "date_format": "ISO",
+    "number_format": "COMMA",
     "minimal_colors": "true",
     "color_palette": "OCEAN",
     "color_strength": "STRONG",

@@ -2,6 +2,7 @@ package com.nivy.widget.balance
 
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.resource.TestResourceProvider
 import com.nivy.base.time.TimeProvider
@@ -52,6 +53,7 @@ class WalletBalanceWidgetNumbersTest {
                 expense = 80.5,
                 period = "Nov 15 - Dec 14",
                 hideAmounts = false,
+                numberFormat = NumberDisplayFormat.PHONE,
                 theme = Theme.AUTO,
                 palette = ColorPalette.NIVY,
                 minimalColors = false,
@@ -101,7 +103,7 @@ class WalletBalanceWidgetNumbersTest {
     }
 
     @Test
-    fun `the widget takes its theme, its colors and whether its amounts are hidden from the settings`() = runTest {
+    fun `the widget takes its theme, its colors, its number format and Hide amounts from the settings`() = runTest {
         // given
         val numbers = numbers(
             today = November20,
@@ -110,6 +112,7 @@ class WalletBalanceWidgetNumbersTest {
             palette = ColorPalette.PINK,
             minimal = true,
             hidden = true,
+            numbersIn = NumberDisplayFormat.COMMA,
             locked = true,
         )
 
@@ -119,6 +122,7 @@ class WalletBalanceWidgetNumbersTest {
         // then
         shown.appLocked shouldBe true
         shown.hideAmounts shouldBe true
+        shown.numberFormat shouldBe NumberDisplayFormat.COMMA
         shown.theme shouldBe Theme.DARK
         shown.palette shouldBe ColorPalette.PINK
         shown.minimalColors shouldBe true
@@ -166,6 +170,7 @@ class WalletBalanceWidgetNumbersTest {
         palette: ColorPalette = ColorPalette.NIVY,
         minimal: Boolean = false,
         hidden: Boolean = false,
+        numbersIn: NumberDisplayFormat = NumberDisplayFormat.Default,
         locked: Boolean = false,
     ) = WalletBalanceWidgetNumbers(
         appPreferences = mockk<AppPreferences> {
@@ -177,6 +182,7 @@ class WalletBalanceWidgetNumbersTest {
             every { colorPalette } returns flowOf(palette)
             every { minimalColors } returns flowOf(minimal)
             every { hideAmounts } returns flowOf(hidden)
+            every { numberFormat } returns flowOf(numbersIn)
             every { dateFormat } returns flowOf(format)
         },
         currencyRepository = mockk<CurrencyRepository> {

@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.component.amount
 
+import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -17,6 +19,7 @@ class TypedAmountTest {
 
     @After
     fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
         Locale.setDefault(phoneLanguage)
     }
 
@@ -362,6 +365,135 @@ class TypedAmountTest {
     }
 
     @Test
+    fun `an amount is typed in the format chosen, though the phone's language has another`() {
+        onOtherPhones {
+            // when: what each key makes of it
+            val texts = "9876543210.12".runningFold(typed("")) { amount, key -> amount.press("$key") }.drop(1)
+
+            // then
+            texts.map { it.text } shouldBe listOf(
+                "9", "98", "987", "9,876", "98,765", "987,654", "9,876,543", "98,765,432", "987,654,321",
+                "9,876,543,210", "9,876,543,210.", "9,876,543,210.1", "9,876,543,210.12",
+            ).map { it.asChosen() }
+            texts.last().entered shouldBe 9_876_543_210.12
+            // A third decimal isn't taken, nor a second separator.
+            texts.last().press("5").entered shouldBe 9_876_543_210.12
+            typed("1234.5.").text shouldBe "1,234.5".asChosen()
+        }
+    }
+
+    @Test
+    fun `a sum is typed in the format chosen, and entered as the exact number it comes to`() {
+        onOtherPhones {
+            // when
+            val sum = typed("1234.5+2×3.25−10÷4")
+            val large = typed("1234567.89+1234.56")
+
+            // then
+            sum.text shouldBe "1,234.5+2×3.25−10÷4".asChosen()
+            sum.comesTo shouldBe "1,238.50".asChosen()
+            sum.entered shouldBe 1_238.5
+            large.comesTo shouldBe "1,235,802.45".asChosen()
+            large.entered shouldBe 1_235_802.45
+            // A number left on its separator loses it with the sign after it.
+            typed("12.+0.5").text shouldBe "12+0.5".asChosen()
+            typed("12.+0.5").entered shouldBe 12.5
+        }
+    }
+
+    @Test
+    fun `an amount opened and entered as it is stays the same number in the format chosen`() {
+        onOtherPhones {
+            // when
+            val opened = TypedAmount.of(1_234.56, Euros)
+
+            // then
+            opened.text shouldBe "1,234.56".asChosen()
+            opened.entered shouldBe 1_234.56
+            opened.press("+0.44").entered shouldBe 1_235.0
+            opened.press(".5").text shouldBe "0.5".asChosen()
+            opened.press("+<<").entered shouldBe 1_234.5
+            TypedAmount.of(1_234_567.89, Euros).entered shouldBe 1_234_567.89
+        }
+    }
+
+    @Test
+    fun `backspace takes back an amount digit by digit in the format chosen`() {
+        onOtherPhones {
+            // when
+            val left = "<<<<<<".runningFold(typed("1234.56")) { amount, key -> amount.press("$key") }
+
+            // then
+            left.map { it.text } shouldBe
+                listOf("1,234.56", "1,234.5", "1,234.", "1,234", "123", "12", "1").map { it.asChosen() }
+            left.map { it.entered } shouldBe listOf(1_234.56, 1_234.5, 1_234.0, 1_234.0, 123.0, 12.0, 1.0)
+        }
+    }
+
+    @Test
+    fun `plus or minus turns an amount in the format chosen`() {
+        onOtherPhones {
+            // when
+            val turned = typed("1234.5±", Balance)
+
+            // then: a plain minus, whatever the phone's language has
+            turned.text shouldBe "-1,234.5".asChosen()
+            turned.entered shouldBe -1_234.5
+            turned.press("6").entered shouldBe -1_234.56
+            turned.press("±").entered shouldBe 1_234.5
+            TypedAmount.of(-1_234.56, Balance).entered shouldBe -1_234.56
+            typed("1000.25+234.25±", Balance).text shouldBe "-1,234.50".asChosen()
+        }
+    }
+
+    @Test
+    fun `crypto keeps its nine decimals in the format chosen`() {
+        onOtherPhones {
+            // given
+            val bitcoin = AmountRules("BTC")
+
+            // then
+            typed("1234.123456789", bitcoin).text shouldBe "1,234.123456789".asChosen()
+            typed("1234.123456789", bitcoin).entered shouldBe 1_234.123456789
+            TypedAmount.of(1_234.000000001, bitcoin).entered shouldBe 1_234.000000001
+            typed("1000÷3", bitcoin).comesTo shouldBe "333.333333333".asChosen()
+            typed("1000÷3", bitcoin).entered shouldBe 333.333333333
+        }
+    }
+
+    @Test
+    fun `a rate and a whole number are typed in the format chosen too`() {
+        onOtherPhones {
+            // given
+            val rate = AmountRules(currency = "", decimals = 12)
+            val payments = AmountRules(currency = "", decimals = 0)
+
+            // then
+            listOf(1.0853, 27_318.44120035, 0.000000000001).forEach { TypedAmount.of(it, rate).entered shouldBe it }
+            TypedAmount.of(27_318.44120035, rate).text shouldBe "27,318.44120035".asChosen()
+            TypedAmount.of(1.0853, rate).press("×2").comesTo shouldBe "2.1706".asChosen()
+            TypedAmount.of(1.0853, rate).press("×2").entered shouldBe 2.1706
+            typed("1.0853", rate).entered shouldBe 1.0853
+            typed("1200", payments).text shouldBe "1,200".asChosen()
+            typed("1200", payments).entered shouldBe 1_200.0
+            typed("100×12", payments).entered shouldBe 1_200.0
+        }
+    }
+
+    @Test
+    fun `an amount opened and entered as it is stays the same number in every language and format`() {
+        // given
+        val rate = AmountRules(currency = "", decimals = 12)
+
+        inEveryLanguage {
+            listOf(0.01, 1_234.56, 1_234_567.89).forEach { TypedAmount.of(it, Euros).entered shouldBe it }
+            TypedAmount.of(1_234.000000001, AmountRules("BTC")).entered shouldBe 1_234.000000001
+            TypedAmount.of(1_234.0853, rate).entered shouldBe 1_234.0853
+            TypedAmount.of(1_234.0853, rate).press("×2").entered shouldBe 2_468.1706
+        }
+    }
+
+    @Test
     fun `a sum is typed, taken back and worked out in every language`() {
         inEveryLanguage {
             typed("1234.5+0.25×2").entered shouldBe 1_235.0
@@ -387,9 +519,30 @@ class TypedAmountTest {
         }
     }
 
+    // In each number format of the app: the phone's, and those that can be chosen instead.
     private fun inEveryLanguage(check: () -> Unit) = Locale.getAvailableLocales().forEach { locale ->
-        Locale.setDefault(locale)
-        withClue("In $locale") { check() }
+        NumberDisplayFormat.entries.forEach { format -> onPhone(locale, format, check) }
+    }
+
+    // With the format that the phone's language doesn't have: a comma on one in English, a point on the others.
+    private fun onOtherPhones(check: () -> Unit) {
+        onPhone(Locale.US, NumberDisplayFormat.COMMA, check)
+        listOf("it-IT", "de-DE", "sv-SE", "ar-EG").forEach { language ->
+            onPhone(Locale.forLanguageTag(language), NumberDisplayFormat.POINT, check)
+        }
+    }
+
+    private fun onPhone(language: Locale, format: NumberDisplayFormat, check: () -> Unit) {
+        Locale.setDefault(language)
+        AppNumberFormat.chosen = format
+        withClue("$format on a phone in $language") { check() }
+    }
+
+    // This text, written with a decimal point, in the format chosen.
+    private fun String.asChosen(): String = if (AppNumberFormat.chosen == NumberDisplayFormat.COMMA) {
+        map { mapOf(',' to '.', '.' to ',')[it] ?: it }.joinToString("")
+    } else {
+        this
     }
 
     private fun typed(keys: String, rules: AmountRules = Euros) = TypedAmount.of(null, rules).press(keys)

@@ -38,7 +38,7 @@ import com.nivy.wallet.ui.component.PanelNote
 import com.nivy.wallet.ui.component.approxAmount
 import com.nivy.wallet.ui.component.likelihood
 import com.nivy.wallet.utils.AmountPrivacy
-import java.text.NumberFormat
+import com.nivy.wallet.utils.formatInt
 
 /** How the months ahead are looked at: one of them [picked] or none, and the [target], null where it starts. */
 @Stable
@@ -212,7 +212,7 @@ private fun UnderChart(
 @Composable
 @ReadOnlyComposable
 internal fun simulationsText(runs: Int): String =
-    stringResource(R.string.trends_ahead_runs, NumberFormat.getIntegerInstance().format(runs))
+    stringResource(R.string.trends_ahead_runs, formatInt(runs.toLong()))
 
 /**
  * Round amounts under the front one of the ridges of [curves], where they fall along its floor, drawn
