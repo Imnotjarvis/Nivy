@@ -1,0 +1,107 @@
+package com.nivy.insights.scene.draw
+
+import com.nivy.data.insights.SavedTurn
+import com.nivy.insights.scene.ScenePart
+import com.nivy.insights.scene.andAsked
+import com.nivy.insights.scene.answered
+import com.nivy.insights.scene.children
+import com.nivy.insights.scene.first
+import com.nivy.insights.scene.moved
+import com.nivy.insights.scene.ofParts
+import com.nivy.insights.scene.part
+import com.nivy.insights.scene.scene
+import com.nivy.wallet.utils.AmountPrivacy
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.util.Locale
+
+/** A scene as the page shows it, with the app's amounts shown and hidden. */
+class ShownSceneTest {
+    @Before
+    fun setUp() {
+        // Amounts as the app writes them in English.
+        Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun showAmounts() {
+        AmountPrivacy.hidden = false
+    }
+
+    @Test
+    fun `with amounts shown it's as it is`() {
+        val chat = sampleChats().last()
+        val given = givenBy(chat.last(), chat)
+
+        chat.scene.asShown(given) shouldBe chat.scene
+        given.shown("And with a 1,200 trip in March?") shouldBe "And with a 1,200 trip in March?"
+    }
+
+    @Test
+    fun `an amount typed in a question is hidden in it, and in every answer after it, with a currency or without`() =
+        runTest {
+            // given: what the model repeats of the question, in its sentence, a title and a line's name
+            val panel = part("p1", "Panel", """"title":"The 3,000 car",${children("k1")}""")
+            val course = part(
+                "k1",
+                "Course",
+                """"adds":"Left of 3,000","months":12,"tried":{"label":"At 3k","eachMonth":"{calc:250}"}""",
+            )
+            val later = answered(emptyList(), sentence = "3,000 is a lot with {saved.avg} saved a month")
+            val chat = emptyList<SavedTurn>()
+                .andAsked("Can I buy a 3,000 car in 12 months at 250?", answered(listOf("p1"), panel, course))
+                .andAsked("And later?", later)
+            AmountPrivacy.hidden = true
+
+            // when
+            val first = chat.take(1)
+            val shown = first.scene.asShown(givenBy(first.last(), first))
+
+            // then
+            givenBy(first.last(), first).shown(checkNotNull(first.last().question)) shouldBe
+                "Can I buy a **** car in 12 months at ****?"
+            shown.ofParts.single().title shouldBe "The **** car"
+            shown.first<ScenePart.Course>().run {
+                adds shouldBe "Left of ****"
+                tried?.label shouldBe "At ****"
+                // the line itself stays, as the chart keeps its shape
+                tried?.eachMonth shouldBe 250.0
+            }
+            chat.scene.asShown(givenBy(chat.last(), chat)).sentences shouldContainExactly
+                listOf("**** is a lot with ****\u00A0EUR saved a month")
+        }
+
+    @Test
+    fun `where a slider was as the question was asked is hidden too, however small`() = runTest {
+        // given: shopping moved to 80, then a question about it
+        val moved = sampleChats()[2].moved("shopping", 80.0)
+        val repeated = answered(emptyList(), sentence = "Shopping at 80 is under the {c.3.avg} of now")
+        val chat = moved.andAsked("And then?", repeated)
+        chat.scene.sentences shouldContainExactly listOf("Shopping at 80 is under the 270.44\u00A0EUR of now")
+        AmountPrivacy.hidden = true
+
+        // when
+        val shown = chat.scene.asShown(givenBy(chat.last(), chat))
+
+        // then
+        shown.sentences shouldContainExactly listOf("Shopping at **** is under the ****\u00A0EUR of now")
+    }
+
+    @Test
+    fun `a slider's amount is hidden as it's written, and stays where it is`() {
+        // given
+        val chat = sampleChats()[2]
+        AmountPrivacy.hidden = true
+
+        // when
+        val slider = chat.scene.asShown(givenBy(chat.last(), chat)).first<ScenePart.Slider>()
+
+        // then
+        slider.value.written shouldBe "****\u00A0EUR"
+        slider.value.value shouldBe 200.0
+    }
+}

@@ -1583,6 +1583,32 @@
     <string name="insights_what_if_less">Spending %1$s less a month</string>
     <!-- How much it can cost is of one purchase: "One purchase, December 2026" -->
     <string name="insights_one_purchase">One purchase, %1$s</string>
+    <!-- An answer's panel of what took an amount from one month's to the next's: "Steps start at October's
+         1,729.56 EUR". The first is a few words of the answer's, a month's name most of the time. -->
+    <string name="insights_steps_start_at">Steps start at %1$s\'s %2$s</string>
+    <!-- What adds up over the months ahead: "Saved by December 2027", over the amount, then under it how
+         much more or less that is than with nothing changed -->
+    <string name="insights_adds_up_by">%1$s by %2$s</string>
+    <string name="insights_more_than_no_change">%1$s more than with no change</string>
+    <string name="insights_less_than_no_change">%1$s less than with no change</string>
+    <string name="insights_same_as_no_change">The same as with no change</string>
+    <!-- The same chart for TalkBack: "As now: 8,123.28 EUR by December 2027. Trip: -1,200.00 EUR in March
+         2027" -->
+    <string name="insights_line_comes_to">%1$s: %2$s by %3$s</string>
+    <string name="insights_once_in">%1$s: %2$s in %3$s</string>
+    <!-- How many of each hundred of an amount went on something: "37 of every 100 EUR", the currency's code
+         last -->
+    <string name="insights_of_every_hundred">%1$d of every 100\u00A0%2$s</string>
+    <string name="insights_under_one_of_hundred">Under 1 of every 100\u00A0%1$s</string>
+    <!-- How amounts moved between two times, the second one's name in the legend: "More in November" -->
+    <string name="insights_more_in">More in %1$s</string>
+    <string name="insights_less_in">Less in %1$s</string>
+    <string name="insights_the_same">The same</string>
+    <!-- Its bars for TalkBack: "October 281.00 EUR, November 425.00 EUR" -->
+    <string name="insights_was_and_is">%1$s %2$s, %3$s %4$s</string>
+    <!-- Where an amount went, for TalkBack: "Income 2,400.00 EUR splits into Spent 2,042.66 EUR, Saved
+         357.34 EUR" -->
+    <string name="insights_flow_splits">%1$s splits into %2$s</string>
     <!-- Settings' Insights: the OpenRouter key, the model it asks and what the key was charged -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>
