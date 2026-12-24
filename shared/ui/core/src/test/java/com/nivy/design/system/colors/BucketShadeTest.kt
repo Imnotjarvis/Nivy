@@ -1,7 +1,5 @@
 package com.nivy.design.system.colors
 
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import com.nivy.base.model.ColorPalette
@@ -190,6 +188,6 @@ class BucketShadeTest {
         )
 
         fun wallpaper(light: Long, dark: Long): AppColors =
-            wallpaperColors(lightColorScheme(primary = Color(light)), darkColorScheme(primary = Color(dark)))
+            NivyColors.copy(accent = ThemeTones(Color(light), Color(dark)))
     }
 }

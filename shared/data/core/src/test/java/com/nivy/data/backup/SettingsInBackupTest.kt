@@ -113,6 +113,13 @@ class SettingsInBackupTest {
     }
 
     @Test
+    fun `a backup made with Sunset, which came down to its accent, brings Pink`() = runTest {
+        SettingsInBackup(here).restore(mapOf("color_palette" to "SUNSET"))
+
+        here.colorPalette.first() shouldBe ColorPalette.PINK
+    }
+
+    @Test
     fun `the lock is never taken from a backup, nor how long it waits while it's on`() = runTest {
         // given
         here.setAppLockEnabled(true)

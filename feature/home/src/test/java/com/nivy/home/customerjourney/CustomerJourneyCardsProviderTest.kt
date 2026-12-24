@@ -1,13 +1,17 @@
 package com.nivy.home.customerjourney
 
+import com.nivy.base.model.ColorPalette
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.colors.colors
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Test
 
 class CustomerJourneyCardsProviderTest {
@@ -21,6 +25,11 @@ class CustomerJourneyCardsProviderTest {
         plannedPaymentRuleRepository = plannedPayments,
         appPreferences = appPreferences,
     )
+
+    @After
+    fun tearDown() {
+        ColorMode.palette = ColorPalette.NIVY
+    }
 
     @Test
     fun `a wallet with no transaction is asked for its balance, and nothing else`() = runTest {
@@ -54,6 +63,22 @@ class CustomerJourneyCardsProviderTest {
         provider.dismissCard(CustomerJourneyCardsProvider.didYouKnowExpensesPieChart())
 
         coVerify(exactly = 1) { appPreferences.setCardDismissed("expenses_pie_chart") }
+    }
+
+    @Test
+    fun `a card already loaded is in the accent chosen since`() = runTest {
+        // given
+        cardsFor(transactions = 3, plannedPayments = 1)
+        val card = provider.loadCards().single()
+        ColorMode.palette = ColorPalette.NIVY
+        val before = card.background()
+
+        // when
+        ColorMode.palette = ColorPalette.PINK
+
+        // then
+        before shouldBe ColorPalette.NIVY.colors().accent.light
+        card.background() shouldBe ColorPalette.PINK.colors().accent.light
     }
 
     private suspend fun cardsFor(transactions: Long, plannedPayments: Long): List<String> {

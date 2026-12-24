@@ -23,7 +23,7 @@ class WalletBalanceWidgetStateTest {
             period = "Nov 15 - Dec 14",
             hideAmounts = true,
             theme = Theme.DARK,
-            palette = ColorPalette.SUNSET,
+            palette = ColorPalette.PINK,
             minimalColors = true,
         )
 
@@ -41,6 +41,15 @@ class WalletBalanceWidgetStateTest {
 
         // then
         kept.shown().theme shouldBe Theme.DARK
+    }
+
+    @Test
+    fun `a widget kept in Sunset, which came down to its accent, is drawn in Pink`() {
+        // given: drawn before the app was updated, and not since
+        val kept = mutablePreferencesOf(stringPreferencesKey(PrefsKey.PALETTE) to "SUNSET")
+
+        // then
+        kept.shown().palette shouldBe ColorPalette.PINK
     }
 
     @Test

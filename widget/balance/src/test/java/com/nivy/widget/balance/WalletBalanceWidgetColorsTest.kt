@@ -73,10 +73,10 @@ class WalletBalanceWidgetColorsTest {
 
     @Test
     fun `the transfer button takes the accent of the palette the settings choose`() {
-        val sunset = ColorPalette.SUNSET.colors()
+        val pink = ColorPalette.PINK.colors()
 
-        widgetColors(Theme.LIGHT, sunset, minimal = false).day.accent shouldBe sunset.accent.light
-        widgetColors(Theme.DARK, sunset, minimal = false).day.accent shouldBe sunset.accent.dark
+        widgetColors(Theme.LIGHT, pink, minimal = false).day.accent shouldBe pink.accent.light
+        widgetColors(Theme.DARK, pink, minimal = false).day.accent shouldBe pink.accent.dark
     }
 
     private companion object {

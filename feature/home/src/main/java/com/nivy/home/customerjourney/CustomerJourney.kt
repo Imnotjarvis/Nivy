@@ -74,11 +74,12 @@ private fun CustomerJourneyCard(
     modifier: Modifier = Modifier,
     onCTA: () -> Unit,
 ) {
+    val background = cardData.background()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .background(cardData.background, MaterialTheme.shapes.large)
+            .background(background, MaterialTheme.shapes.large)
             .clip(MaterialTheme.shapes.large)
             .clickable {
                 onCTA()
@@ -95,7 +96,7 @@ private fun CustomerJourneyCard(
                     .padding(start = 24.dp, end = 16.dp),
                 text = stringResource(cardData.title),
                 style = MaterialTheme.typography.titleLarge.copy(
-                    color = readableOn(cardData.background),
+                    color = readableOn(background),
                     fontWeight = FontWeight.ExtraBold
                 )
             )
@@ -109,7 +110,7 @@ private fun CustomerJourneyCard(
                         .padding(8.dp), // enlarge click area
                     icon = R.drawable.ic_dismiss,
                     size = IconSize.Large,
-                    tint = cardData.background.dynamicContrast(),
+                    tint = background.dynamicContrast(),
                     contentDescription = stringResource(R.string.dismiss),
                 )
 
@@ -125,7 +126,7 @@ private fun CustomerJourneyCard(
                 .padding(start = 24.dp, end = 32.dp),
             text = stringResource(cardData.description),
             style = MaterialTheme.typography.bodyLarge.copy(
-                color = readableOn(cardData.background),
+                color = readableOn(background),
                 fontWeight = FontWeight.Medium
             )
         )
@@ -139,13 +140,13 @@ private fun CustomerJourneyCard(
                 .testTag("cta_prompt_${cardData.id}"),
             text = stringResource(cardData.cta),
             iconStart = cardData.ctaIcon,
-            iconTint = cardData.background,
+            iconTint = background,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = cardData.background,
+                color = background,
                 fontWeight = FontWeight.Bold
             ),
             padding = 8.dp,
-            backgroundColor = readableOn(cardData.background)
+            backgroundColor = readableOn(background)
         ) {
             onCTA()
         }

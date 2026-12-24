@@ -723,6 +723,16 @@ One that looks smaller than those around it gives way to another drawing, as
   grey under the name. At the row's end, the neutral round button (`CircleButton`, 48 dp) with the
   calendar opens the picker, as a tap on the date does. The picker's own date, at its top, is 24 sp,
   so that its year fits at any text size.
+- **The accent:** the one color of the app's own that the Colors setting changes, from Nivy's to one
+  of a few others, or the wallpaper's, offered only where Android gives it. Each choice shows the
+  one color it gives, two a row, the tick in its place once chosen. Minimal is one of the choices,
+  not a switch beside them, and has no accent. A color that means something is the same whatever the
+  accent: the green of money in and the red of a warning (`IncomeExpenseColors.kt`), the orange of
+  what's upcoming, a tag's blue (`MeaningColors.kt`). Nivy's own accents don't look like any of them,
+  so a payment to come never looks like an action; the wallpaper's is the phone's, and can. What
+  outlives its drawing keeps where a color comes from, not the color, as the accent can change while
+  the app is open: the balance widget names the wallpaper's, so the launcher draws a new one without
+  the app.
 - **Money's colors:** one meaning a color. An amount is in the text's color, with its minus sign
   when it's money out; green is only for money in, orange only for what's upcoming, red only for
   what's over a limit or below zero, short or overdue; green and red stay so in minimal colors. An
@@ -731,7 +741,7 @@ One that looks smaller than those around it gives way to another drawing, as
   text's color; an adverse one is red, with words that say so. A level, like the simulator's
   pressure, is a word in the text's color, never a traffic light, and progress, like a loan paid
   back, is in the accent at every level.
-- **Buckets:** Budgets' four buckets are shades of the palette's accent (`BucketShade`), each 3:1 or
+- **Buckets:** Budgets' four buckets are shades of the accent (`BucketShade`), each 3:1 or
   more against the panel. Spending money is the accent and Bills the shade farthest from it in
   lightness, so fixed and flexible spending on Balance and Trends, which take Bills' and Spending
   money's shades, differ by lightness; Set aside, the lighter, and Investments, the darker, go
@@ -892,8 +902,8 @@ uses becomes `internal`.
   for a picture that keeps its pixels, `PhoneWindow` gives a page the phone's bars and its keyboard,
   `PanelsFrame` puts panels in it as an answer has them, `PageTapTest` taps a page and its sheets by
   what they read, `HiddenAmountsTest` finds the amounts still read on a page and its sheets while the
-  app hides them, and `FingerTest` moves a finger over a page, for what the page does and what the
-  phone clicks or ticks meanwhile.
+  app hides them, `onWallpaper` gives the phone a picture for wallpaper, and `FingerTest` moves a
+  finger over a page, for what the page does and what the phone clicks or ticks meanwhile.
 - Screenshot tests (Paparazzi) cover light, dark and minimal colors. After a UI change, record
   their reference images on CI (Actions > Build > Run workflow > `record-screenshots`, on your
   branch). The run's `screenshots` artifact holds the changes as a patch: apply it at the

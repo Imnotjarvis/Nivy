@@ -19,6 +19,7 @@ data class CustomerJourneyCardModel(
 
     val hasDismiss: Boolean = true,
 
-    val background: Color,
+    // Read as the card is drawn: the cards last as long as the app, and the accent can change meanwhile.
+    val background: () -> Color,
     val onAction: (Navigation, MainScreenState, RootScreen) -> Unit
 )

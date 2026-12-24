@@ -107,7 +107,7 @@ internal fun AppearanceSection(
         SettingRow(
             icon = R.drawable.ic_palette,
             name = stringResource(R.string.colors),
-            value = if (ColorMode.minimal) stringResource(R.string.colors_minimal) else ColorMode.palette.label(),
+            value = colorsValue(),
             piece = PanelPiece.Middle,
             onClick = onChooseColors,
         )

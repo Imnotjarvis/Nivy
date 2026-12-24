@@ -20,8 +20,8 @@ class ColorModeTest {
     }
 
     @Test
-    fun `the app's own colors are drawn as their palette has them`() {
-        Green shouldBe NivyColors.second.light
+    fun `outside minimal colors the app's own colors are drawn as they are`() {
+        Green shouldBe GreenTones.light
         Nivy shouldBe NivyColors.accent.light
     }
 

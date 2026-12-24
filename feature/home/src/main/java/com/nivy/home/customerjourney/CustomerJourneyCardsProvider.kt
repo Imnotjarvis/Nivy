@@ -51,7 +51,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       description = R.string.adjust_initial_balance_description,
       cta = R.string.to_accounts,
       ctaIcon = R.drawable.ic_accounts,
-      background = Nivy,
+      background = { Nivy },
       hasDismiss = false,
       onAction = { _, mainScreenState, _ ->
         mainScreenState.selectTab(MainTab.ACCOUNTS)
@@ -67,7 +67,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       description = R.string.create_first_planned_payment_description,
       cta = R.string.add_planned_payment,
       ctaIcon = R.drawable.ic_planned_payments,
-      background = Orange,
+      background = { Orange },
       hasDismiss = true,
       onAction = { navigation, _, _ ->
         navigation.navigateTo(
@@ -89,7 +89,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       cta = R.string.add_widget,
       ctaIcon = R.drawable.ic_plus,
       // A tip, an action, in the accent: green means money in.
-      background = Nivy,
+      background = { Nivy },
       hasDismiss = true,
       onAction = { _, _, nivyActivity ->
         nivyActivity.pinWidget(AddTransactionWidgetCompact::class.java)
@@ -106,7 +106,7 @@ class CustomerJourneyCardsProvider @Inject constructor(
       cta = R.string.expenses_piechart,
       ctaIcon = R.drawable.home_more_menu_reports,
       // A tip, an action, in the accent: red means over or below zero.
-      background = Nivy,
+      background = { Nivy },
       hasDismiss = true,
       onAction = { navigation, _, _ ->
         navigation.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE))

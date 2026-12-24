@@ -41,10 +41,10 @@ val CardDark = Color(0xFF1D1D20)
 
 /**
  * The hues as they are. Account and category colors are stored as ARGB ints picked from these
- * values, so a value must never change. For what's saved, the color pickers and what keeps its
- * color whatever the palette (Home's income and expenses, warnings); the app's own colors draw
- * with the hues below, which come from the palette chosen and turn grey in minimal colors (see
- * [AppColors] and [ColorMode]).
+ * values, so a value must never change. For what's saved and the color pickers; the app's own
+ * colors draw with the hues below: the accent, which comes from the palette chosen (see
+ * [AppColors]), and the colors that mean the same whatever it is (see MeaningColors.kt). In minimal
+ * colors all of them are the text color (see [ColorMode]).
  */
 object Palette {
     // Hues (Nivy is the brand color)
@@ -88,16 +88,16 @@ object Palette {
     val RedDark = Color(0xFF801919)
 }
 
-// The hues as drawn: the palette's, named after Nivy's own.
+// The hues as drawn: the accent chosen, named after Nivy's own, and the colors that mean the same
+// whatever it is (see MeaningColors.kt).
 val Nivy: Color get() = appColors.accent.tone.shown()
-val Blue: Color get() = appColors.fourth.tone.shown()
-val Green: Color get() = appColors.second.tone.shown()
-val Orange: Color get() = appColors.third.tone.shown()
+val Green: Color get() = GreenTones.tone.shown()
+val Orange: Color get() = OrangeTones.tone.shown()
 val Red: Color get() = Palette.Red.shown()
 val NivyLight: Color get() = appColors.accentLight.shown()
-val GreenLight: Color get() = appColors.secondLight.shown()
-val OrangeLight: Color get() = appColors.thirdLight.shown()
+val GreenLight: Color get() = GreenTint.shown()
+val OrangeLight: Color get() = OrangeTint.shown()
 val RedLight: Color get() = Palette.RedLight.shown()
 val NivyDark: Color get() = appColors.accentDark.shown()
-val GreenDark: Color get() = appColors.secondDark.shown()
-val OrangeDark: Color get() = appColors.thirdDark.shown()
+val GreenDark: Color get() = GreenShade.shown()
+val OrangeDark: Color get() = OrangeShade.shown()
