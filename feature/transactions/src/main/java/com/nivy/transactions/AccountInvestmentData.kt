@@ -38,7 +38,6 @@ class AccountInvestmentData @Inject constructor(
         balance: Double,
         gain: Double?,
         cash: Double?,
-        valuesExpanded: Boolean,
     ): InvestmentData {
         val transactions = accountTransactionsUseCase.transactions(
             accountId = account.id.value,
@@ -63,7 +62,6 @@ class AccountInvestmentData @Inject constructor(
                 it is Transfer && it.toAccount == account.id && it.fromAccount != account.id
             },
             values = values.toImmutableList(),
-            valuesExpanded = valuesExpanded,
         )
     }
 

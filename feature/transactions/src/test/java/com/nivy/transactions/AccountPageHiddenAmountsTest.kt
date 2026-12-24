@@ -72,7 +72,6 @@ class AccountPageHiddenAmountsTest : HiddenAmountsTest() {
                     cash = 150.0,
                     transfersIn = 3,
                     values = persistentListOf(ValueEntry(Worth, invested = 7_000.0)),
-                    valuesExpanded = true,
                     chart = persistentListOf(
                         ValuePoint(Month.monthsList()[9], value = 7_350.0, invested = 7_000.0),
                         ValuePoint(Month.monthsList()[10], value = 7_820.0, invested = 7_000.0),

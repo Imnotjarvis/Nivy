@@ -359,6 +359,13 @@ One that looks smaller than those around it gives way to another drawing, as
   end, floating over the page (`MainActionBar`); only Insights' is in its question's box, an arrow
   up, as in any chat, which TalkBack reads as "Get insights", or Try again. Where it sits at the
   foot with a sheet's ×, the two stand apart, with no line drawn through them.
+- **Opening in one piece:** a page that reads what it shows draws nothing, or only its title, until all
+  of it is read, then all of it at once. Read and drawn a part at a time, what comes late pushes down
+  what's already there. Its view model writes it as one value (`PageContent`). One that serves every page
+  of a kind keeps each open page's apart (`OpenPage`): one just opened never shows another's, or what it
+  showed when it was last open. Back finds a page as it was left from the first frame; read again, it
+  changes at once, or in place to a month picked meanwhile. An editor is there to type in before its item
+  is read (`EditorReading`).
 - **Changes in place:** another month, another range or the same money split another way takes the
   place of what's shown where it is: one picture turns into the other in 200 ms
   (`rememberChangeInPlace`, `InPlace`), with no slide and nothing blank between, so that all that's

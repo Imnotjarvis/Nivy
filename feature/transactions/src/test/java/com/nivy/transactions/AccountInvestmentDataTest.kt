@@ -209,7 +209,6 @@ class AccountInvestmentDataTest {
         balance = 7_820.0,
         gain = 820.0,
         cash = null,
-        valuesExpanded = false,
     ).chart
 
     private fun point(month: Int, value: Double, invested: Double) =

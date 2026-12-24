@@ -1,7 +1,5 @@
 package com.nivy.transactions
 
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
 import com.nivy.base.model.AccountType
 import com.nivy.base.model.TransactionType
 import com.nivy.base.resource.ResourceProvider
@@ -27,18 +25,13 @@ import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.previewTransaction
-import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkAll
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.test.runTest
-import org.junit.After
-import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -97,45 +90,35 @@ class CategoryPeriodLoaderTest {
         resourceProvider = mockk<ResourceProvider> { every { getString(any()) } returns "Account transfers" },
     )
 
-    @Before
-    fun setUp() {
-        mockkStatic("com.nivy.wallet.utils.MVVMExtKt")
-        coEvery { ioThread<Any?>(any()) } coAnswers { firstArg<suspend () -> Any?>().invoke() }
-    }
-
-    @After
-    fun tearDown() {
-        unmockkAll()
-    }
+    // The page before its category's part is read.
+    private val page = PageContent(
+        period = TimePeriod(month = Month.fromMonthValue(11), year = 2026),
+        baseCurrency = "EUR",
+        accounts = persistentListOf(bank, cash),
+    )
 
     @Test
     fun `a category's page for one account lists and totals only that account's due payments`() = runTest {
-        // given
-        val state = newState()
-
         // when
-        loader.initForCategory(state, food, accountFilterList = listOf(bank.id.value))
+        val content = loader.forCategory(page, food, accountFilterList = listOf(bank.id.value))
 
         // then
-        state.upcoming.value shouldBe listOf(bankUpcoming)
-        state.upcomingExpenses.doubleValue shouldBe 40.0
-        state.overdue.value shouldBe listOf(bankOverdue)
-        state.overdueExpenses.doubleValue shouldBe 60.0
+        content.upcoming.transactions shouldBe listOf(bankUpcoming)
+        content.upcoming.expenses shouldBe 40.0
+        content.overdue.transactions shouldBe listOf(bankOverdue)
+        content.overdue.expenses shouldBe 60.0
     }
 
     @Test
     fun `a category's page for every account lists all its due payments`() = runTest {
-        // given
-        val state = newState()
-
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList())
+        val content = loader.forCategory(page, food, accountFilterList = emptyList())
 
         // then
-        state.upcoming.value shouldBe listOf(bankUpcoming, cashUpcoming)
-        state.upcomingExpenses.doubleValue shouldBe 55.0
-        state.overdue.value shouldBe listOf(bankOverdue, cashOverdue)
-        state.overdueExpenses.doubleValue shouldBe 65.0
+        content.upcoming.transactions shouldBe listOf(bankUpcoming, cashUpcoming)
+        content.upcoming.expenses shouldBe 55.0
+        content.overdue.transactions shouldBe listOf(bankOverdue, cashOverdue)
+        content.overdue.expenses shouldBe 65.0
     }
 
     @Test
@@ -155,35 +138,27 @@ class CategoryPeriodLoaderTest {
         coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
         coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
             listOf(into, outOf, elsewhere)
-        val state = newState()
 
         // when
-        loader.initForCategory(state, pageCategory = null, accountFilterList = listOf(bank.id.value))
+        val content = loader.forCategory(page, pageCategory = null, accountFilterList = listOf(bank.id.value))
 
         // then
-        state.upcoming.value shouldBe listOf(into, outOf)
+        content.upcoming.transactions shouldBe listOf(into, outOf)
     }
 
     @Test
-    fun `a payment moved from overdue to upcoming is never in both, while their totals are added up`() = runTest {
+    fun `a payment moved from overdue to upcoming is in upcoming alone`() = runTest {
         // given: the page lists it as overdue, and it's due on the 20th now
-        val state = newState()
-        loader.initForCategory(state, food, accountFilterList = emptyList())
+        val left = loader.forCategory(page, food, accountFilterList = emptyList())
         val moved = bankOverdue.copy(time = bankUpcoming.time)
         coEvery { transactionRepository.findAllDueToBetweenByCategory(any(), any(), any()) } returns listOf(moved)
-        val inBoth = mutableListOf<TransactionId>()
-        coEvery { amounts.total(any(), any()) } answers {
-            inBoth += state.upcoming.value.map { it.id }.intersect(state.overdue.value.map { it.id }.toSet())
-            0.0
-        }
 
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList())
+        val content = loader.forCategory(left, food, accountFilterList = emptyList())
 
         // then
-        inBoth shouldBe emptyList()
-        state.upcoming.value shouldBe listOf(moved)
-        state.overdue.value shouldBe emptyList()
+        content.upcoming.transactions shouldBe listOf(moved)
+        content.overdue.transactions shouldBe emptyList()
     }
 
     @Test
@@ -194,13 +169,12 @@ class CategoryPeriodLoaderTest {
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } answers {
             if (secondArg<Instant>() < Instant.parse("2026-11-01T00:00:00Z")) before else now
         }
-        val state = newState()
 
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList())
+        val content = loader.forCategory(page, food, accountFilterList = emptyList())
 
         // then
-        val chart = state.chart.value!!
+        val chart = content.chart!!
         chart.expenses!!.size shouldBe 15
         chart.expenses.last() shouldBe 50.0
         chart.before!!.addedUp.last() shouldBe 65.0
@@ -213,15 +187,14 @@ class CategoryPeriodLoaderTest {
         // given: it's November 15
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
             listOf(spent(20.0, "2026-11-02T10:00:00Z"))
-        val state = newState()
 
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList())
+        val content = loader.forCategory(page, food, accountFilterList = emptyList())
 
         // then: November once, and October once for the chart's month before
         coVerify(exactly = 2) { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) }
-        state.expenses.doubleValue shouldBe 20.0
-        state.income.doubleValue shouldBe 0.0
+        content.expenses shouldBe 20.0
+        content.income shouldBe 0.0
     }
 
     @Test
@@ -230,13 +203,12 @@ class CategoryPeriodLoaderTest {
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z")).also { stored = it }
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
             listOf(spent(8.0, "2026-10-05T10:00:00Z"))
-        val state = newState()
 
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList(), given = given)
+        val content = loader.forCategory(page, food, accountFilterList = emptyList(), given = given)
 
         // then
-        val chart = state.chart.value!!
+        val chart = content.chart!!
         chart.expenses!!.last() shouldBe 12.0
         chart.before!!.bySameDay shouldBe 8.0
     }
@@ -250,20 +222,19 @@ class CategoryPeriodLoaderTest {
         // The category has others in the month, which the chart didn't count.
         coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
             listOf(spent(500.0, "2026-11-07T10:00:00Z"))
-        val state = newState()
 
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList(), given = listOf(lunch, dinner))
+        val content = loader.forCategory(page, food, accountFilterList = emptyList(), given = listOf(lunch, dinner))
 
         // then
-        state.expenses.doubleValue shouldBe 30.0
+        content.expenses shouldBe 30.0
 
         // when: the other one goes too
         stored = emptyList()
-        loader.initForCategory(state, food, accountFilterList = emptyList(), given = listOf(lunch, dinner))
+        val emptied = loader.forCategory(page, food, accountFilterList = emptyList(), given = listOf(lunch, dinner))
 
         // then
-        state.expenses.doubleValue shouldBe 0.0
+        emptied.expenses shouldBe 0.0
     }
 
     @Test
@@ -275,16 +246,15 @@ class CategoryPeriodLoaderTest {
                 listOf(bankUpcoming, leftOutDue)
             coEvery { transactionRepository.findAllByCategoryAndBetween(food.id.value, any(), any()) } returns
                 listOf(spent(20.0, "2026-11-02T10:00:00Z"), spent(10_000.0, "2026-11-03T10:00:00Z").leftOut())
-            val state = newState()
 
             // when
-            loader.initForCategory(state, food, accountFilterList = emptyList())
+            val content = loader.forCategory(page, food, accountFilterList = emptyList())
 
             // then
-            state.expenses.doubleValue shouldBe 20.0
-            state.chart.value!!.expenses!!.last() shouldBe 20.0
-            state.upcoming.value shouldBe listOf(bankUpcoming, leftOutDue)
-            state.upcomingExpenses.doubleValue shouldBe 340.0
+            content.expenses shouldBe 20.0
+            content.chart!!.expenses!!.last() shouldBe 20.0
+            content.upcoming.transactions shouldBe listOf(bankUpcoming, leftOutDue)
+            content.upcoming.expenses shouldBe 340.0
         }
 
     @Test
@@ -292,14 +262,13 @@ class CategoryPeriodLoaderTest {
         // given
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z"), spent(10_000.0, "2026-11-06T10:00:00Z").leftOut())
         stored = given
-        val state = newState()
 
         // when
-        loader.initForCategory(state, food, accountFilterList = emptyList(), given = given)
+        val content = loader.forCategory(page, food, accountFilterList = emptyList(), given = given)
 
         // then
-        state.expenses.doubleValue shouldBe 12.0
-        state.chart.value!!.expenses!!.last() shouldBe 12.0
+        content.expenses shouldBe 12.0
+        content.chart!!.expenses!!.last() shouldBe 12.0
     }
 
     @Test
@@ -309,71 +278,49 @@ class CategoryPeriodLoaderTest {
             listOf(spent(20.0, "2026-11-02T10:00:00Z"))
         coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
             listOf(bankUpcoming, bankOverdue)
-        val state = newState()
 
         // when
-        loader.initForCategory(state, pageCategory = null, accountFilterList = emptyList())
+        val content = loader.forCategory(page, pageCategory = null, accountFilterList = emptyList())
 
         // then: November once, and October once for the chart's month before; what's upcoming, then overdue
         coVerify(exactly = 2) {
             transactionRepository.findAllUnspecifiedAndBetween(any(), any())
             transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any())
         }
-        state.expenses.doubleValue shouldBe 20.0
-        state.upcoming.value shouldBe listOf(bankUpcoming)
-        state.upcomingExpenses.doubleValue shouldBe 40.0
-        state.overdue.value shouldBe listOf(bankOverdue)
-        state.overdueExpenses.doubleValue shouldBe 60.0
+        content.expenses shouldBe 20.0
+        content.upcoming.transactions shouldBe listOf(bankUpcoming)
+        content.upcoming.expenses shouldBe 40.0
+        content.overdue.transactions shouldBe listOf(bankOverdue)
+        content.overdue.expenses shouldBe 60.0
     }
 
     @Test
-    fun `a pie chart's slices without a category list what's due without one, never another page's`() = runTest {
-        // given: the page of a category, with its bills due, then two slices of a pie chart
+    fun `a pie chart's slice without a category lists what's due without one, and its transfers nothing`() = runTest {
+        // given
         coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
         coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
             listOf(cashUpcoming)
         val given = listOf(spent(12.0, "2026-11-05T10:00:00Z").copy(category = null)).also { stored = it }
-        val state = newState()
-        loader.initForCategory(state, food, accountFilterList = emptyList())
 
         // when
-        loader.initForCategory(state, pageCategory = null, accountFilterList = emptyList(), given = given)
+        val content = loader.forCategory(page, pageCategory = null, accountFilterList = emptyList(), given = given)
 
         // then
-        state.expenses.doubleValue shouldBe 12.0
-        state.upcoming.value shouldBe listOf(cashUpcoming)
-        state.overdue.value shouldBe emptyList()
+        content.expenses shouldBe 12.0
+        content.upcoming.transactions shouldBe listOf(cashUpcoming)
+        content.overdue.transactions shouldBe emptyList()
 
         // when
-        loader.initForAccountTransfersCategory(state, accountFilterList = emptyList(), transactions = given)
+        val transfers = loader.forAccountTransfers(page, accountFilterList = emptyList(), transactions = given)
 
         // then
-        state.upcoming.value shouldBe emptyList()
-        state.upcomingExpenses.doubleValue shouldBe 0.0
+        transfers.upcoming shouldBe Due()
+        transfers.overdue shouldBe Due()
     }
 
     private fun Expense.leftOut(): Expense = copy(metadata = metadata.copy(leftOut = true))
 
     private fun spent(amount: Double, time: String) = expense(bank, amount, time).copy(settled = true)
-
-    private fun newState() = CategoryLoadState(
-        period = mutableStateOf(TimePeriod(month = Month.fromMonthValue(11), year = 2026)),
-        baseCurrency = mutableStateOf("EUR"),
-        accounts = mutableStateOf(persistentListOf(bank, cash)),
-        category = mutableStateOf(null),
-        initWithTransactions = mutableStateOf(false),
-        balance = mutableDoubleStateOf(0.0),
-        income = mutableDoubleStateOf(0.0),
-        expenses = mutableDoubleStateOf(0.0),
-        history = mutableStateOf(persistentListOf()),
-        upcoming = mutableStateOf(persistentListOf()),
-        upcomingIncome = mutableDoubleStateOf(0.0),
-        upcomingExpenses = mutableDoubleStateOf(0.0),
-        overdue = mutableStateOf(persistentListOf()),
-        overdueIncome = mutableDoubleStateOf(0.0),
-        overdueExpenses = mutableDoubleStateOf(0.0),
-        chart = mutableStateOf(null),
-    )
 
     private fun expense(account: Account, amount: Double, due: String) = Expense(
         id = TransactionId(UUID.randomUUID()),

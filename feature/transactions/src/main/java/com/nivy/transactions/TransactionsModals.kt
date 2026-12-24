@@ -23,7 +23,6 @@ import com.nivy.wallet.ui.theme.wallet.PeriodSelector
 import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 
 internal fun LazyListScope.choosePeriodModal(
-    screen: TransactionsScreen,
     period: TimePeriod,
     initWithTransactions: Boolean,
     itemColor: Color,
@@ -36,8 +35,8 @@ internal fun LazyListScope.choosePeriodModal(
             PeriodSelector(
                 modifier = Modifier.padding(top = 16.dp),
                 period = period,
-                onPreviousMonth = { if (!initWithTransactions) onEvent(TransactionsEvent.PreviousMonth(screen)) },
-                onNextMonth = { if (!initWithTransactions) onEvent(TransactionsEvent.NextMonth(screen)) },
+                onPreviousMonth = { if (!initWithTransactions) onEvent(TransactionsEvent.PreviousMonth) },
+                onNextMonth = { if (!initWithTransactions) onEvent(TransactionsEvent.NextMonth) },
                 onShowChoosePeriodModal = {
                     if (!initWithTransactions) {
                         onEvent(TransactionsEvent.OnChoosePeriodModalData(ChoosePeriodModalData(period = period)))
@@ -46,7 +45,7 @@ internal fun LazyListScope.choosePeriodModal(
                 onThisMonth = if (initWithTransactions) {
                     null
                 } else {
-                    backToThisMonth(period) { onEvent(TransactionsEvent.SetPeriod(screen, it)) }
+                    backToThisMonth(period) { onEvent(TransactionsEvent.SetPeriod(it)) }
                 },
             )
         }
@@ -109,7 +108,7 @@ internal fun BoxWithConstraintsScope.DeleteModals(
         description = stringResource(R.string.confirm_skip_all_description),
         dismiss = { onEvent(TransactionsEvent.SetSkipAllModalVisible(false)) },
     ) {
-        onEvent(TransactionsEvent.SkipTransactions(screen, overdue))
+        onEvent(TransactionsEvent.SkipTransactions(overdue))
         onEvent(TransactionsEvent.SetSkipAllModalVisible(false))
     }
 }

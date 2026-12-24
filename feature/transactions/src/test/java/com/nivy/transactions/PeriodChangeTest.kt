@@ -50,8 +50,8 @@ import kotlin.math.abs
  * isn't, until the new month's content is all there; then the figures in the header's cards, a
  * category's under its name and the chart turn into the new ones where they are, and the history's
  * rows fade out and in where they are, in step with them. An account's balance stays as it is. The
- * same month's content changes at once. Content left from another month or another page, which the
- * state says isn't whole, is replaced at once, its rows too. Measured on frames 20 ms apart, the
+ * same month's content changes at once. Before the page's first whole content, nothing shows, and it comes
+ * at once. Measured on frames 20 ms apart, the
  * state changing once the first frame is drawn, another month's content coming a tenth of a second
  * after its name, on a day none of the months is in, so that the × stays in the month's switcher.
  */
@@ -230,7 +230,7 @@ class PeriodChangeTest {
     }
 
     @Test
-    fun `another month's content, left from before, is replaced at once`() {
+    fun `another month's content, left from before, doesn't show, and the month's comes at once`() {
         // given
         val left = Earlier.copy(period = PageSample.November, contentPeriod = null)
         val rest = atRest(PageSample.State)
@@ -239,40 +239,12 @@ class PeriodChangeTest {
         animate(from = left, to = PageSample.State)
 
         // then
-        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
-        assertTrue("the content changes", change > 0)
-        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
-    }
-
-    @Test
-    fun `another page's rows don't fade as this page's arrive`() {
-        // given
-        val other = PageSample.State.copy(history = OtherHistory)
-        val rest = atRest(other)
-
-        // when
-        animate(to = PageSample.State.copy(contentPeriod = null), then = other)
-
-        // then
-        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
-        assertTrue("the rows change", change > 0)
-        val moving = frames.drop(change).indexOfFirst { !it.same(rest, 0 until rest.height) }
-        assertTrue("${moving * FrameMillis} ms after the rows arrive, the page isn't as at rest", moving < 0)
-    }
-
-    @Test
-    fun `another page's chart goes at once`() {
-        // given
-        val other = PageSample.State.copy(history = OtherHistory, periodChart = null)
-        val rest = atRest(other)
-
-        // when
-        animate(to = PageSample.State.copy(contentPeriod = null), then = other)
-
-        // then
-        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
-        assertTrue("the page changes", change > 0)
-        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+        val first = frames.first()
+        val plain = (0 until first.height).all { y -> first.row(y).all { it == first.getRGB(0, 0) } }
+        assertTrue("nothing left shows", plain)
+        val change = frames.indexOfFirst { !it.same(first, 0 until it.height) }
+        assertTrue("the content comes", change > 0)
+        assertTrue("the frame it comes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
     @Test

@@ -16,8 +16,8 @@ import kotlinx.collections.immutable.persistentListOf
 @Immutable
 data class TransactionsState(
     val period: TimePeriod,
-    // The period whose content the state holds in full, or null while another month's content is on
-    // its way, the state then a mix of two.
+    // The period whose content the state holds, or null when that isn't the page's: while another
+    // month's is on its way, and before the page's first.
     val contentPeriod: TimePeriod?,
     val baseCurrency: String,
     val currency: String,
@@ -52,6 +52,7 @@ data class TransactionsState(
     val compactTransactions: Boolean = false,
     // An investment account's money in, gain and values; null for other accounts and categories.
     val investment: InvestmentData? = null,
+    val valuesExpanded: Boolean = true,
     // The period's money in and out added up, under its switcher; null while nothing moved in it.
     val periodChart: PeriodChart? = null,
     val periodChartExpanded: Boolean = true,
@@ -75,7 +76,6 @@ data class InvestmentData(
     val cash: Double?,
     val transfersIn: Int,
     val values: ImmutableList<ValueEntry>,
-    val valuesExpanded: Boolean,
     val chart: ImmutableList<ValuePoint> = persistentListOf(),
 )
 

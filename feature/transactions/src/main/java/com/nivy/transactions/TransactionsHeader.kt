@@ -49,8 +49,7 @@ import com.nivy.design.system.colors.onTint
 @Composable
 internal fun Header(
     screen: TransactionsScreen,
-    state: TransactionsState,
-    // The month's figures in the cards, and a category's under its name, which change with it.
+    // The figures in the cards, and a category's under its name, are the month's, and change with it.
     month: ChangingContent<TransactionsState>,
     itemColor: Color,
     pickedColor: Color,
@@ -59,6 +58,7 @@ internal fun Header(
     onBalanceClick: () -> Unit,
     onUpdateValue: (() -> Unit)?,
 ) {
+    val state = month.shown
     val account = state.account
     val category = state.category
     val currency = state.currency
@@ -101,10 +101,10 @@ internal fun Header(
         if (account == null) {
             InPlace(month) {
                 PageFigure(
-                    balance = month.shown.balance,
+                    balance = state.balance,
                     currency = currency,
                     textColor = contrastColor,
-                    prefix = category?.let { balancePrefix(month.shown.income, month.shown.expenses) },
+                    prefix = category?.let { balancePrefix(state.income, state.expenses) },
                     onClick = onBalanceClick,
                 )
             }
@@ -187,10 +187,10 @@ internal fun Header(
             }
             InPlace(month) {
                 IncomeExpensesCards(
-                    history = month.shown.history,
+                    history = state.history,
                     currency = currency,
-                    income = month.shown.income,
-                    expenses = month.shown.expenses,
+                    income = state.income,
+                    expenses = state.expenses,
 
                     hasAddButtons = true,
 
