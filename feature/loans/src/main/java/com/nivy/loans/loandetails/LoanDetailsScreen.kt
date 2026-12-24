@@ -23,7 +23,6 @@ import com.nivy.loans.loandetails.events.LoanModalEvent
 import com.nivy.loans.loandetails.events.LoanRecordModalEvent
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.ui.R
-import com.nivy.design.system.colors.Gray
 import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.modal.DeleteModal
 import com.nivy.loans.LoanModal
@@ -51,8 +50,10 @@ internal fun BoxWithConstraintsScope.UI(
     state: LoanDetailsScreenState,
     onEventHandler: (LoanDetailsScreenEvent) -> Unit = {}
 ) {
+    // Nothing before all of the loan is read: the page comes in one piece.
+    val loan = state.loan ?: return
     // The page in a tint of the loan's color, stronger on dark themes.
-    val itemColor = (state.loan?.color?.value?.toComposeColor() ?: Gray)
+    val itemColor = loan.color.value.toComposeColor()
         .headerTintOver(MaterialTheme.colorScheme.surface)
 
     Column(
@@ -71,28 +72,26 @@ internal fun BoxWithConstraintsScope.UI(
         ) {
             item(key = "header") {
                 Spacer(Modifier.fillMaxWidth().background(itemColor).statusBarsPadding())
-                if (state.loan != null) {
-                    Header(
-                        loan = state.loan,
-                        baseCurrency = state.baseCurrency,
-                        progress = state.progress,
-                        itemColor = itemColor,
-                        selectedLoanAccount = state.selectedLoanAccount,
-                        onDeleteLoan = {
-                            onEventHandler.invoke(
-                                DeleteLoanModalEvent.OnDismissDeleteLoan(
-                                    isDeleteModalVisible = true
-                                )
+                Header(
+                    loan = loan,
+                    baseCurrency = state.baseCurrency,
+                    progress = state.progress,
+                    itemColor = itemColor,
+                    selectedLoanAccount = state.selectedLoanAccount,
+                    onDeleteLoan = {
+                        onEventHandler.invoke(
+                            DeleteLoanModalEvent.OnDismissDeleteLoan(
+                                isDeleteModalVisible = true
                             )
-                        },
-                        onEditLoan = {
-                            onEventHandler.invoke(LoanDetailsScreenEvent.OnEditLoanClick)
-                        },
-                        onAddRecord = {
-                            onEventHandler.invoke(LoanDetailsScreenEvent.OnAddRecord)
-                        }
-                    )
-                }
+                        )
+                    },
+                    onEditLoan = {
+                        onEventHandler.invoke(LoanDetailsScreenEvent.OnEditLoanClick)
+                    },
+                    onAddRecord = {
+                        onEventHandler.invoke(LoanDetailsScreenEvent.OnAddRecord)
+                    }
+                )
             }
 
             item(key = "corners") {
@@ -106,21 +105,19 @@ internal fun BoxWithConstraintsScope.UI(
                 )
             }
 
-            if (state.loan != null) {
-                loanRecords(
-                    loan = state.loan,
-                    displayLoanRecords = state.displayLoanRecords,
-                    loanCurrency = state.baseCurrency,
-                    loanAccount = state.selectedLoanAccount,
-                    onClick = { displayLoanRecord ->
-                        onEventHandler.invoke(
-                            LoanRecordModalEvent.OnClickLoanRecord(
-                                displayLoanRecord
-                            )
+            loanRecords(
+                loan = loan,
+                displayLoanRecords = state.displayLoanRecords,
+                loanCurrency = state.baseCurrency,
+                loanAccount = state.selectedLoanAccount,
+                onClick = { displayLoanRecord ->
+                    onEventHandler.invoke(
+                        LoanRecordModalEvent.OnClickLoanRecord(
+                            displayLoanRecord
                         )
-                    }
-                )
-            }
+                    )
+                }
+            )
 
             item(key = "end") {
                 Spacer(

@@ -48,6 +48,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -73,15 +74,11 @@ class LoanDetailsViewModel @Inject constructor(
     private val userWrites: UserWrites,
 ) : ComposeViewModel<LoanDetailsScreenState, LoanDetailsScreenEvent>() {
 
-    private val baseCurrency = mutableStateOf("")
-    private val loan = mutableStateOf<Loan?>(null)
-    private val displayLoanRecords =
-        mutableStateOf<ImmutableList<DisplayLoanRecord>>(persistentListOf())
-    private val progress = mutableStateOf(LoanProgress.None)
+    // Written whole, once all of it is read. One view model serves every loan's page: it's left from the
+    // last one that showed until the next one's is there.
+    private val content = mutableStateOf<LoanContent?>(null)
     private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
-    private val selectedLoanAccount = mutableStateOf<Account?>(null)
-    private val createLoanTransaction = mutableStateOf(false)
-    private var defaultCurrencyCode = ""
+    private var loading: Job? = null
     private val loanModalData = mutableStateOf<LoanModalData?>(null)
     private val loanRecordModalData = mutableStateOf<LoanRecordModalData?>(null)
     private val waitModalVisible = mutableStateOf(false)
@@ -92,16 +89,17 @@ class LoanDetailsViewModel @Inject constructor(
     @Composable
     override fun uiState(): LoanDetailsScreenState {
         LaunchedEffect(LocalOutsideChanges.current) {
-            start()
+            load()
         }
 
+        val content = shown()
         return LoanDetailsScreenState(
-            baseCurrency = baseCurrency.value,
-            loan = loan.value,
-            displayLoanRecords = displayLoanRecords.value,
-            progress = progress.value,
+            baseCurrency = content?.currency.orEmpty(),
+            loan = content?.loan,
+            displayLoanRecords = content?.records ?: persistentListOf(),
+            progress = content?.progress ?: LoanProgress.None,
             accounts = accounts.value,
-            selectedLoanAccount = selectedLoanAccount.value,
+            selectedLoanAccount = content?.account,
             loanModalData = loanModalData.value,
             loanRecordModalData = loanRecordModalData.value,
             waitModalVisible = waitModalVisible.value,
@@ -109,6 +107,10 @@ class LoanDetailsViewModel @Inject constructor(
             dateTime = dateTime.value
         )
     }
+
+    // What the open page shows; null until all of it is read. Opened again, it's another screen, and only
+    // Back to it finds it as it was left.
+    private fun shown(): LoanContent? = content.value?.takeIf { it.screen === screen }
 
     override fun onEvent(event: LoanDetailsScreenEvent) {
         when (event) {
@@ -124,7 +126,7 @@ class LoanDetailsViewModel @Inject constructor(
             is LoanRecordModalEvent.OnClickLoanRecord -> {
                 loanRecordModalData.value = LoanRecordModalData(
                     loanRecord = event.displayLoanRecord.loanRecord,
-                    loanType = loan.value?.type ?: LoanType.BORROW,
+                    loanType = shown()?.loan?.type ?: LoanType.BORROW,
                     baseCurrency = event.displayLoanRecord.loanRecordCurrencyCode,
                     selectedAccount = event.displayLoanRecord.account,
                     createLoanRecordTransaction = event.displayLoanRecord.loanRecordTransaction,
@@ -197,21 +199,23 @@ class LoanDetailsViewModel @Inject constructor(
     private fun handleLoanDetailsScreenEvents(event: LoanDetailsScreenEvent) {
         when (event) {
             LoanDetailsScreenEvent.OnEditLoanClick -> {
+                val content = shown() ?: return
                 loanModalData.value = LoanModalData(
-                    loan = loan.value,
-                    baseCurrency = baseCurrency.value,
+                    loan = content.loan,
+                    baseCurrency = content.currency,
                     autoFocusKeyboard = false,
-                    selectedAccount = selectedLoanAccount.value,
-                    createLoanTransaction = createLoanTransaction.value
+                    selectedAccount = content.account,
+                    createLoanTransaction = content.hasTransaction
                 )
             }
 
             LoanDetailsScreenEvent.OnAddRecord -> {
+                val content = shown() ?: return
                 loanRecordModalData.value = LoanRecordModalData(
                     loanRecord = null,
-                    loanType = loan.value?.type ?: LoanType.BORROW,
-                    baseCurrency = baseCurrency.value,
-                    selectedAccount = selectedLoanAccount.value
+                    loanType = content.loan.type,
+                    baseCurrency = content.currency,
+                    selectedAccount = content.account
                 )
             }
 
@@ -223,71 +227,50 @@ class LoanDetailsViewModel @Inject constructor(
         }
     }
 
-    private fun start() {
-        load(loanId = screen.loanId)
-    }
-
-    private fun load(loanId: UUID) {
-        viewModelScope.launch {
+    // Reads the open page's loan: after a change to another, saved as this one opened, too.
+    private fun load() {
+        loading?.cancel()
+        val screen = screen
+        loading = viewModelScope.launch {
             dateTime.value = timeProvider.utcNow()
 
-            defaultCurrencyCode = withContext(dispatchers.io) {
-                currencyRepository.getBaseCurrency().code
-            }.also {
-                baseCurrency.value = it
-            }
-
-            accounts.value = accountRepository.findAll().toImmutableList()
-
-            loan.value = loanRepository.findById(LoanId(loanId))
-
-            loan.value?.let { loan ->
-                selectedLoanAccount.value = accounts.value.find {
-                    loan.account == it.id
-                }
-
-                selectedLoanAccount.value?.let { acc ->
-                    baseCurrency.value = acc.asset.code
-                }
-            }
-
-            withContext(dispatchers.default) {
-                displayLoanRecords.value =
-                    loanRepository.findRecordsByLoanId(LoanId(loanId)).map {
-                        val trans = withContext(dispatchers.io) {
-                            transactionRepository.findLoanRecordTransaction(
-                                it.id.value
-                            )
-                        }
-
-                        val account = findAccount(
-                            accounts = accounts.value,
-                            accountId = it.account?.value,
-                        )
-
-                        DisplayLoanRecord(
-                            it,
-                            account = account,
-                            loanRecordTransaction = trans != null,
-                            loanRecordCurrencyCode = account?.asset?.code ?: defaultCurrencyCode,
-                            loanCurrencyCode = selectedLoanAccount.value?.asset?.code
-                                ?: defaultCurrencyCode
-                        )
-                    }.toImmutableList()
-            }
-
-            progress.value = withContext(dispatchers.default) {
-                loan.value?.progress(displayLoanRecords.value.map { it.loanRecord }) ?: LoanProgress.None
-            }
-
-            createLoanTransaction.value =
-                transactionRepository.findLoanTransaction(loanId = loanId) != null
+            val all = accountRepository.findAll().toImmutableList()
+            accounts.value = all
+            content.value = withContext(dispatchers.io) { read(screen, all) }
         }
+    }
+
+    // All that [screen]'s page shows; null when its loan is gone.
+    private suspend fun read(screen: LoanDetailsScreen, accounts: List<Account>): LoanContent? {
+        val id = LoanId(screen.loanId)
+        val loan = loanRepository.findById(id) ?: return null
+        val baseCurrency = currencyRepository.getBaseCurrency().code
+        val loanAccount = accounts.find { it.id == loan.account }
+        val currency = loanAccount?.asset?.code ?: baseCurrency
+        val records = loanRepository.findRecordsByLoanId(id).map { record ->
+            val account = accounts.find { it.id == record.account }
+            DisplayLoanRecord(
+                loanRecord = record,
+                account = account,
+                loanRecordTransaction = transactionRepository.findLoanRecordTransaction(record.id.value) != null,
+                loanRecordCurrencyCode = account?.asset?.code ?: baseCurrency,
+                loanCurrencyCode = currency,
+            )
+        }.toImmutableList()
+        return LoanContent(
+            screen = screen,
+            loan = loan,
+            account = loanAccount,
+            currency = currency,
+            records = records,
+            progress = loan.progress(records.map { it.loanRecord }),
+            hasTransaction = transactionRepository.findLoanTransaction(loanId = id.value) != null,
+        )
     }
 
     fun editLoan(loan: Loan, createLoanTransaction: Boolean = false) {
         viewModelScope.launch {
-            val oldAccount = this@LoanDetailsViewModel.loan.value?.account
+            val oldAccount = shown()?.loan?.account
             // When a record can't be converted to the new account's currency, the loan stays as it was.
             val saved = try {
                 userWrites.save(R.string.msg_change_not_saved) {
@@ -297,14 +280,14 @@ class LoanDetailsViewModel @Inject constructor(
                 userWrites.refuse(R.string.msg_no_loan_exchange_rate)
                 false
             }
-            if (saved) load(loanId = loan.id.value)
+            if (saved) load()
             // Shown while an account change recalculates the records; nothing else hides it.
             waitModalVisible.value = false
         }
     }
 
     private fun deleteLoan() {
-        val loan = loan.value ?: return
+        val loan = shown()?.loan ?: return
         viewModelScope.launch {
             val deleted = userWrites.run(R.string.msg_change_not_saved) { loanTransactionsUseCase.deleteLoan(loan.id) }
             if (deleted) nav.back()
@@ -312,7 +295,7 @@ class LoanDetailsViewModel @Inject constructor(
     }
 
     private fun createLoanRecord(data: CreateLoanRecordData) {
-        val loan = loan.value ?: return
+        val loan = shown()?.loan ?: return
         viewModelScope.launch {
             val record = either {
                 LoanRecord(
@@ -345,12 +328,12 @@ class LoanDetailsViewModel @Inject constructor(
                     createTransaction = data.createLoanRecordTransaction,
                 )
             }
-            if (saved) load(loanId = loan.id.value)
+            if (saved) load()
         }
     }
 
     private fun editLoanRecord(editLoanRecordData: EditLoanRecordData) {
-        val loan = loan.value ?: return
+        val loan = shown()?.loan ?: return
         viewModelScope.launch {
             val record = try {
                 editLoanRecordData.newLoanRecord.copy(
@@ -372,19 +355,19 @@ class LoanDetailsViewModel @Inject constructor(
                     createTransaction = editLoanRecordData.createLoanRecordTransaction,
                 )
             }
-            if (saved) load(loanId = loan.id.value)
+            if (saved) load()
         }
     }
 
     private fun deleteLoanRecord(loanRecord: LoanRecord) {
-        val loanId = loan.value?.id ?: return
+        val pageCurrency = shown()?.currency ?: return
         // As its dialog shows the amount.
-        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: baseCurrency.value)
+        val currency = AssetCode.unsafe(loanRecordModalData.value?.baseCurrency ?: pageCurrency)
         viewModelScope.launch {
             val deleted = userWrites.run(R.string.msg_change_not_saved) {
                 deleteWithUndo.loanPayment(loanRecord.id, currency)
             }
-            if (deleted) load(loanId = loanId.value)
+            if (deleted) load()
         }
     }
 
@@ -423,15 +406,19 @@ class LoanDetailsViewModel @Inject constructor(
             }
         }
     }
-
-    private fun findAccount(
-        accounts: List<Account>,
-        accountId: UUID?,
-    ): Account? {
-        return accountId?.let { uuid ->
-            accounts.find { acc ->
-                acc.id.value == uuid
-            }
-        }
-    }
 }
+
+/**
+ * What a loan's page, opened as [screen], shows, read in full before any of it does: a part that came later
+ * would move what's already drawn under it. The [records] are the payments, newest first, and
+ * [hasTransaction] is whether the loan's own money is among the account's transactions.
+ */
+private data class LoanContent(
+    val screen: LoanDetailsScreen,
+    val loan: Loan,
+    val account: Account?,
+    val currency: String,
+    val records: ImmutableList<DisplayLoanRecord>,
+    val progress: LoanProgress,
+    val hasTransaction: Boolean,
+)
