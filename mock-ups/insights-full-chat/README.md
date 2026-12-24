@@ -158,8 +158,9 @@ replies. Six reviewers each ranked one round's five answers to every question, w
   answer is. Under the last answer it's quieter, but off the screen until it's scrolled to. Clear starts it again.
 - The month's cost is a row in Settings, with the key.
 - OpenRouter says what each answer cost in the reply's last lines, which the app reads past today, so the chat's
-  is their sum. An answer that breaks off may not say, and only the month's counts it. The month's is asked of OpenRouter with the key alone: all the key was charged, by whichever app,
-  from the 1st in UTC. Nothing more of the person's is sent for either.
+  is their sum. An answer that breaks off may not say, and only the month's counts it.
+- The month's is asked of OpenRouter with the key alone: all the key was charged, by whichever app, from the 1st in
+  UTC. Nothing more of the person's is sent for either.
 - Each earlier question and its reply add some 4% to what's sent, so Clear is for a fresh start, not for the cost.
 
 Today's page doesn't send the questions before, but it opens with the last answer, and nothing on it clears it. The
