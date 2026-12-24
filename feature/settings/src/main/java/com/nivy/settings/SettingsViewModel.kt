@@ -39,6 +39,7 @@ import com.nivy.ui.time.DateFormatState
 import com.nivy.wallet.ThemeState
 import com.nivy.wallet.domain.usecase.StartDayOfMonthUseCase
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.getISOFormattedDateTime
 import com.nivy.wallet.utils.ioThread
 import com.nivy.wallet.utils.uiThread
@@ -108,6 +109,7 @@ class SettingsViewModel @Inject constructor(
             treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense.value,
             startDateOfMonth = startDateOfMonth.intValue,
             dateFormat = dateFormatState.format,
+            numberFormat = AppNumberFormat.chosen,
             progressState = progressState.value,
             featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
             loaded = loaded,
@@ -192,6 +194,9 @@ class SettingsViewModel @Inject constructor(
 
             // Saved; the root view model updates the format the app's dates use.
             is SettingsEvent.SetDateFormat -> viewModelScope.launch { appPreferences.setDateFormat(event.format) }
+
+            // Saved; the root view model updates the format the app's numbers use, typed ones too.
+            is SettingsEvent.SetNumberFormat -> viewModelScope.launch { appPreferences.setNumberFormat(event.format) }
 
             // Saved; the root view model updates the radius the app's shapes use.
             is SettingsEvent.SetCornerRadius -> viewModelScope.launch { appPreferences.setCornerRadius(event.dp) }

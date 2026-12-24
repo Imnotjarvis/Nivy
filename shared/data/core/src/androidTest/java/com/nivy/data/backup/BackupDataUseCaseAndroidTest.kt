@@ -14,6 +14,7 @@ import com.nivy.data.DataObserver
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.db.NivyRoomDatabase
 import com.nivy.data.file.FileSystem
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.AppSettings
@@ -150,6 +151,7 @@ class BackupDataUseCaseAndroidTest {
         // The file is from before Hide amounts: its balance and its income were hidden.
         appPreferences.hideAmounts.first() shouldBe true
         appPreferences.transfersAsIncomeExpense() shouldBe true
+        appPreferences.numberFormat.first() shouldBe NumberDisplayFormat.COMMA
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         appPreferences.salary() shouldBe 2_000.0
         appPreferences.setAsideShare() shouldBe 0.075

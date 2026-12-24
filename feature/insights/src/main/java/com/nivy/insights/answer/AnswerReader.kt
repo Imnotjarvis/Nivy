@@ -44,10 +44,11 @@ internal fun holdsSentences(json: JsonObject): Boolean = sentencesIn(json).isNot
 
 /**
  * One line of the answer, a sentence of it or a panel's words, as the page shows it: its placeholders
- * written by the phone, its emoji and exclamation marks taken out, and no period at its end. Null when
- * it's left out: for a placeholder the phone can't write, a number typed outside a placeholder that
- * the [writer] doesn't allow, a word of [advice] where none was asked for, nothing left to show, or
- * more than [MaxChars] of it, or [MaxTyped] as the model typed it.
+ * written by the phone, a number in its words with the phone's separators, its emoji and exclamation
+ * marks taken out, and no period at its end. Null when it's left out: for a placeholder the phone can't
+ * write, a number typed outside a placeholder that the [writer] doesn't allow, a word of [advice] where
+ * none was asked for, nothing left to show, or more than [MaxChars] of it, or [MaxTyped] as the model
+ * typed it.
  */
 internal fun line(text: String, writer: PlaceholderWriter, advice: Boolean = false): String? =
     text.takeIf { it.length <= MaxTyped }
@@ -87,11 +88,12 @@ private fun List<Piece>.passes(writer: PlaceholderWriter, advice: Boolean): Bool
     return writer.allows(words) && (advice || !Advice.containsMatchIn(words))
 }
 
-// The pieces with their placeholders written; null when one can't be.
+// The pieces with their placeholders written, and their words' numbers in the phone's separators; null when
+// a placeholder can't be written.
 private fun write(pieces: List<Piece>, writer: PlaceholderWriter): String? {
     val written = pieces.map { piece ->
         when (piece) {
-            is Piece.Words -> piece.text
+            is Piece.Words -> writer.respelledIn(piece.text)
             is Piece.Placeholder -> writer.write(piece.inside) ?: return null
         }
     }

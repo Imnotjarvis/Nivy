@@ -1,6 +1,7 @@
 package com.nivy.insights.answer
 
 import com.nivy.insights.amountsHidden
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -14,6 +15,7 @@ class TypedAmountsTest {
     @After
     fun tearDown() {
         Locale.setDefault(phoneLanguage)
+        AppNumberFormat.phoneLanguage = Locale::getDefault
     }
 
     @Test
@@ -51,6 +53,8 @@ class TypedAmountsTest {
     fun `it can be in the phone's own digits`() {
         "Can I spend \u0665\u066C\u0660\u0660\u0660 a month, or \u0665\u0660 EGP?".hidden(currency = "EGP") shouldBe
             "Can I spend **** a month, or **** EGP?"
+        // Kashmiri sets thousands apart with the Arabic comma
+        "Can I spend 5\u060C000 a month?".hidden(currency = "INR") shouldBe "Can I spend **** a month?"
     }
 
     @Test
@@ -104,9 +108,7 @@ class TypedAmountsTest {
         // given a typed amount that's the end of another
         val typed = TypedAmounts("Can I spend 500 more a month?", "EUR")
 
-        Locale.getAvailableLocales().forEach { language ->
-            Locale.setDefault(language)
-
+        inEveryLanguage { language ->
             listOf(500.0, 45_500.0, 1_234_500.0).forEach { amount ->
                 // when
                 val written = savedAmount(amount, "EUR").written
@@ -115,6 +117,31 @@ class TypedAmountsTest {
                 // then
                 withClue("$language: $written") { shown shouldBe "It leaves ****\u00A0EUR a month" }
             }
+        }
+    }
+
+    @Test
+    fun `an amount an answer's words repeat is hidden in whichever language's separators it's written`() {
+        // given
+        val question = "Can I spend 5000 a month, or 1234.50?"
+
+        inEveryLanguage { language ->
+            // when
+            val written = TypedNumbers(question).respelledIn("Yes, 5,000 or 1,234.5 leaves 7 months")
+
+            // then
+            withClue("$language: $written") {
+                TypedAmounts(question, "EUR").hiddenIn(written) shouldBe "Yes, **** or **** leaves 7 months"
+            }
+        }
+    }
+
+    // On a phone in each language, the app in it too or in English.
+    private fun inEveryLanguage(test: (String) -> Unit) = Locale.getAvailableLocales().forEach { language ->
+        AppNumberFormat.phoneLanguage = { language }
+        listOf(language, Locale.US).forEach { app ->
+            Locale.setDefault(app)
+            test("$language, the app in $app")
         }
     }
 

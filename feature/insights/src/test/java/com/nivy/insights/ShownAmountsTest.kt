@@ -1,5 +1,6 @@
 package com.nivy.insights
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedValue
 import com.nivy.insights.answer.count
@@ -7,6 +8,7 @@ import com.nivy.insights.answer.eur
 import com.nivy.insights.answer.savedAmount
 import com.nivy.insights.answer.share
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -14,7 +16,10 @@ import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 
-/** What an answer's words and values read while the app hides amounts: each amount gone, all else as it was. */
+/**
+ * What an answer's words and values read as they're drawn: the values in the number format chosen, and
+ * while the app hides amounts each amount gone, all else as it was.
+ */
 class ShownAmountsTest {
     private val phoneLanguage = Locale.getDefault()
 
@@ -27,6 +32,8 @@ class ShownAmountsTest {
     fun tearDown() {
         Locale.setDefault(phoneLanguage)
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+        AppNumberFormat.phoneLanguage = Locale::getDefault
     }
 
     @Test
@@ -86,10 +93,12 @@ class ShownAmountsTest {
     }
 
     @Test
-    fun `an amount the phone writes is hidden whichever language it's in`() {
-        Locale.getAvailableLocales().forEach { language ->
+    fun `an amount the phone writes is hidden whichever language it's in, the app in it or in English`() {
+        val languages = Locale.getAvailableLocales()
+        (languages.map { it to it } + languages.map { it to Locale.US }).forEach { (language, app) ->
             // given
-            Locale.setDefault(language)
+            AppNumberFormat.phoneLanguage = { language }
+            Locale.setDefault(app)
 
             listOf(1_234_567.89, -1_234.5, 0.07).forEach { amount ->
                 // when
@@ -97,7 +106,7 @@ class ShownAmountsTest {
                 val sign = written.takeWhile { !it.isDigit() && !it.isSurrogate() }
 
                 // then
-                withClue("$language: $written") {
+                withClue("$language, the app in $app: $written") {
                     "In 2026 $written, 3 times".amountsHidden("EUR") shouldBe "In 2026 $sign****\u00A0EUR, 3 times"
                     "In 2026 $written, 3 times".amountsHidden("") shouldBe "In 2026 $sign****\u00A0EUR, 3 times"
                 }
@@ -130,6 +139,37 @@ class ShownAmountsTest {
         eur(960.0, "960.00").asShown("EUR") shouldBe eur(960.0, "****")
         share(0.412, "41.2%").asShown("EUR") shouldBe share(0.412, "41.2%")
         count(301.0, "301").asShown("EUR") shouldBe count(301.0, "301")
+    }
+
+    @Test
+    fun `a value is written in the format chosen as it's drawn, whichever it was kept in`() {
+        // given: the 7.87 kept as worked out, and as a count is, whole
+        fun kept(amount: String, percent: String, times: String) = listOf(
+            eur(-1_234.5, amount),
+            share(0.412, percent),
+            count(7.87, times),
+            count(7.87, "8"),
+            count(1_301.0, "1301"),
+        )
+        val point = kept(amount = "-1,234.50", percent = "41.2%", times = "7.9")
+        val comma = kept(amount = "-1.234,50", percent = "41,2%", times = "7,9")
+
+        listOf(NumberDisplayFormat.POINT to point, NumberDisplayFormat.COMMA to comma).forEach { (format, shown) ->
+            // when
+            AppNumberFormat.chosen = format
+
+            // then
+            (point + comma).map { it.asShown("EUR") } shouldBe shown + shown
+            // an answer without its currency keeps the code it was written with
+            (point + comma).map { it.asShown("") } shouldBe shown + shown
+        }
+
+        // when
+        AmountPrivacy.hidden = true
+
+        // then
+        point.map { it.asShown("EUR") } shouldBe listOf(eur(-1_234.5, "-****")) + comma.drop(1)
+        point.map { it.inFull("EUR") } shouldBe comma
     }
 
     @Test

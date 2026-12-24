@@ -15,6 +15,7 @@ import com.nivy.wallet.ui.component.amount.AmountKey
 import com.nivy.wallet.ui.component.amount.AmountRules
 import com.nivy.wallet.ui.component.amount.TypedAmount
 import com.nivy.wallet.ui.theme.modal.hiddenInForm
+import com.nivy.wallet.utils.AppNumberFormat
 
 /**
  * An editor's amount, typed right in its page ([EditorPage]): whether the number keys are up, and what
@@ -123,5 +124,7 @@ fun rememberAmountTyping(
     val edited = rememberUpdatedState(EditedAmount(amount, currency, emptyAmount))
     val changed = rememberUpdatedState(onAmountChange)
     val given = rememberSaveable { mutableStateOf<Double?>(null) }
-    return remember { AmountTyping(edited, changed, startsOpen, given) }
+    // Another number format starts it again, as a rotation does: what's typed is text, and 1234.5 read with
+    // a decimal comma would be given as 1.2345.
+    return remember(AppNumberFormat.chosen) { AmountTyping(edited, changed, startsOpen, given) }
 }

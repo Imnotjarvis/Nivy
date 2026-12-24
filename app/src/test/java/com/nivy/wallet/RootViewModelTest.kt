@@ -10,6 +10,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.threading.DispatchersProvider
 import com.nivy.data.preferences.AppPreferences
@@ -22,6 +23,9 @@ import com.nivy.navigation.Navigation
 import com.nivy.navigation.SettingsScreen
 import com.nivy.ui.R
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
+import com.nivy.wallet.utils.amountToDoubleOrNull
+import com.nivy.wallet.utils.formatGrouped
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -64,6 +68,7 @@ class RootViewModelTest {
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
     private val hideAmountsSetting = MutableStateFlow(false)
+    private val numberFormatSetting = MutableStateFlow(NumberDisplayFormat.PHONE)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { theme } returns themeSetting
         every { appLockEnabled } returns appLockSetting
@@ -75,6 +80,7 @@ class RootViewModelTest {
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
         every { hideAmounts } returns hideAmountsSetting
+        every { numberFormat } returns numberFormatSetting
         coEvery { isAppLockEnabled() } answers { appLockSetting.value }
         coEvery { isOnboardingCompleted() } returns true
         coEvery { settings() } returns null
@@ -104,6 +110,7 @@ class RootViewModelTest {
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     private fun viewModel() = RootViewModel(
@@ -202,6 +209,27 @@ class RootViewModelTest {
     }
 
     @Test
+    fun `numbers are written and read as chosen in the settings, as it changes`() = runTest(dispatcher) {
+        // given
+        startedViewModel()
+        AppNumberFormat.chosen shouldBe NumberDisplayFormat.PHONE
+
+        // when
+        numberFormatSetting.value = NumberDisplayFormat.COMMA
+
+        // then
+        1_234.56.formatGrouped(2) shouldBe "1.234,56"
+        "1.234,56".amountToDoubleOrNull() shouldBe 1_234.56
+
+        // when
+        numberFormatSetting.value = NumberDisplayFormat.POINT
+
+        // then
+        1_234.56.formatGrouped(2) shouldBe "1,234.56"
+        "1,234.56".amountToDoubleOrNull() shouldBe 1_234.56
+    }
+
+    @Test
     fun `the first screen waits until the app knows its colors`() = runTest(dispatcher) {
         // given: a phone in minimal colors, Pink before them, that takes a while to read its settings
         every { appPreferences.colorPalette } returns flow {
@@ -249,6 +277,28 @@ class RootViewModelTest {
         // then
         nav.currentScreen shouldBe MainScreen
         AmountPrivacy.hidden shouldBe true
+    }
+
+    @Test
+    fun `the first screen waits until the app knows how to read a number typed on it`() = runTest(dispatcher) {
+        // given: a phone with the decimal comma chosen, that takes a while to read its settings
+        every { appPreferences.numberFormat } returns flow {
+            delay(1_000)
+            emit(NumberDisplayFormat.COMMA)
+        }
+
+        // when
+        startedViewModel()
+
+        // then
+        nav.currentScreen shouldBe null
+
+        // when
+        advanceTimeBy(1_001)
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        AppNumberFormat.chosen shouldBe NumberDisplayFormat.COMMA
     }
 
     @Test

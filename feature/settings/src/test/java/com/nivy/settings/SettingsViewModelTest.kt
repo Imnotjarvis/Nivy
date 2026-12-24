@@ -12,6 +12,7 @@ import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.data.backup.BackupDataUseCase
@@ -38,6 +39,7 @@ import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ThemeState
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -174,6 +176,7 @@ class SettingsViewModelTest {
         runBlocking { viewModel.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
         Dispatchers.resetMain()
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
     }
 
     @Test
@@ -293,6 +296,23 @@ class SettingsViewModelTest {
 
         // then
         coVerify { appPreferences.setTheme(Theme.DARK) }
+    }
+
+    @Test
+    fun `choosing a number format saves it`() {
+        viewModel.onEvent(SettingsEvent.SetNumberFormat(NumberDisplayFormat.COMMA))
+
+        coVerify { appPreferences.setNumberFormat(NumberDisplayFormat.COMMA) }
+    }
+
+    @Test
+    fun `Settings shows the number format the app writes with`() {
+        // given: as the app starts, and as it changes, the root view model sets it
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+
+        // then
+        viewModel.runTest { numberFormat shouldBe NumberDisplayFormat.POINT }
     }
 
     @Test

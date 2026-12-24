@@ -2,14 +2,18 @@ package com.nivy.exchangerates
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.exchangerates.data.RateUi
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Test
+import java.util.Locale
 
 /**
  * What the page's sheets send: a rate changed, entered as it opened or given back to the market, and
@@ -17,6 +21,11 @@ import org.junit.Test
  */
 class RateSheetsTapTest : PageTapTest() {
     private val sent = mutableListOf<RatesEvent>()
+
+    @After
+    fun writeNumbersAsThePhone() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+    }
 
     @Test
     fun `a rate set by hand can go back to the market rate, which closes its sheet`() {
@@ -63,6 +72,41 @@ class RateSheetsTapTest : PageTapTest() {
         // then
         sum shouldContainAll listOf("0.84124×2", "= 1.68248 GBP")
         sent shouldBe listOf(RatesEvent.UpdateRate(Pound, newRate = 1.68248))
+    }
+
+    @Test
+    fun `with a decimal comma chosen on a phone in English, a rate is kept, summed and typed as it reads`() {
+        // given
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // when
+        onThePage(tap("GBP"), tap(Enter))
+        onThePage(tap("GBP"), tap("×"), tap("2"))
+        val sum = words
+        onThePage(tap("GBP"), tap("×"), tap("2"), tap(Enter))
+        onThePage(tap("GBP"), *keys("1234,5678"))
+        val typed = words
+        onThePage(tap("GBP"), *keys("1234,5678"), tap(Enter))
+
+        // then
+        sum shouldContainAll listOf("0,84124×2", "= 1,68248 GBP")
+        typed shouldContain "1.234,5678 GBP"
+        sent.map { (it as RatesEvent.UpdateRate).newRate } shouldBe listOf(0.84123775, 1.68248, 1_234.5678)
+    }
+
+    @Test
+    fun `with a decimal point chosen on a phone in Italian, a rate is kept, summed and typed as it reads`() {
+        // given
+        Locale.setDefault(Locale.ITALY)
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+
+        // when
+        onThePage(tap("GBP"), tap(Enter))
+        onThePage(tap("GBP"), tap("×"), tap("2"), tap(Enter))
+        onThePage(tap("GBP"), *keys("1234.5678"), tap(Enter))
+
+        // then
+        sent.map { (it as RatesEvent.UpdateRate).newRate } shouldBe listOf(0.84123775, 1.68248, 1_234.5678)
     }
 
     @Test

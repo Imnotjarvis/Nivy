@@ -10,6 +10,7 @@ import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.monthName
 import com.nivy.wallet.ui.component.monthYear
 import com.nivy.wallet.utils.formatAmount
+import com.nivy.wallet.utils.formatDecimals
 import com.nivy.wallet.utils.unbroken
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -34,7 +35,7 @@ internal fun sharePercent(share: Double): String =
     if (share.isFinite()) "${(share * Hundred).roundToInt()}%" else "∞"
 
 /** A yearly rate as a percent, to two decimals: "6.45%". */
-internal fun ratePercent(rate: Double): String = "%.2f%%".format(rate * Hundred)
+internal fun ratePercent(rate: Double): String = "${(rate * Hundred).formatDecimals(2)}%"
 
 /**
  * Whether this amount and [other], both of [currency], are written the same: compared as numbers, each to

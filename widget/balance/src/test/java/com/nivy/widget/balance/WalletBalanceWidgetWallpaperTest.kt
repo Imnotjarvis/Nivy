@@ -16,6 +16,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.NightMode
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.Black
 import com.nivy.design.system.colors.colors
@@ -128,6 +129,7 @@ class WalletBalanceWidgetWallpaperTest {
             expense = 10.0,
             period = "December",
             hideAmounts = false,
+            numberFormat = NumberDisplayFormat.PHONE,
             theme = Theme.AUTO,
             palette = ColorPalette.WALLPAPER,
             minimalColors = false,

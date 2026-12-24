@@ -2,6 +2,7 @@ package com.nivy.importdata.csv.domain
 
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.model.AccountType
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.backup.RowProblem
@@ -33,13 +34,17 @@ import com.nivy.importdata.csv.NoColumn
 import com.nivy.importdata.csv.OptionalFields
 import com.nivy.importdata.csv.TransferFields
 import com.nivy.importdata.csv.TrnTypeMetadata
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Test
 import java.time.Instant
+import java.util.Locale
 import java.util.UUID
 
 class CSVImporterV2Test {
@@ -82,6 +87,14 @@ class CSVImporterV2Test {
         timeConverter = TestTimeConverter(),
         transaction = transaction,
     )
+
+    private val phoneLanguage = Locale.getDefault()
+
+    @After
+    fun writeNumbersAsThePhone() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+        Locale.setDefault(phoneLanguage)
+    }
 
     @Test
     fun `a transfer between two currencies with no To Amount is skipped and listed, not taken one for one`() =
@@ -177,42 +190,80 @@ class CSVImporterV2Test {
     fun `a file of Nivy's own comes back whole, its transfers too`() = runTest {
         // given: a transfer has 0.00 under Amount there, and what left in a column of its own
         val transactions = listOf(
-            Expense(
-                id = TransactionId(UUID.randomUUID()),
-                title = NotBlankTrimmedString.unsafe("Coffee, \"to go\""),
-                description = null,
-                category = null,
-                time = Instant.parse("2026-10-05T13:07:09Z"),
-                settled = true,
-                metadata = NoMetadata,
-                value = euros(1.5),
-                account = bank.id,
-            ),
+            coffee(euros(1.5)),
             transfer(euros(1_250.0), savings, euros(1_250.0)),
             transfer(euros(100.0), dollars, PositiveValue(PositiveDouble.unsafe(108.5), dollars.asset)),
         )
-        val file = ExportCsvUseCase(
-            accountRepository = accountRepository,
-            categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
-            transactionRepository = mockk(),
-            dispatchers = TestDispatchersProvider,
-            fileSystem = mockk(),
-            timeConverter = TestTimeConverter(),
-        ).exportCsv { transactions }
 
         // when
-        val result = import(ReadCsvUseCase().readCsv(file), toAmount = "Receive Amount")
+        val result = import(ReadCsvUseCase().readCsv(exported(transactions)), toAmount = "Receive Amount")
 
         // then
         result.failedRows shouldBe emptyList()
-        saved.zip(transactions) { imported, exported ->
-            when (imported) {
-                is Expense -> imported.copy(id = exported.id)
-                is Income -> imported.copy(id = exported.id)
-                is Transfer -> imported.copy(id = exported.id)
-            }
-        } shouldBe transactions
+        saved.withIdsOf(transactions) shouldBe transactions
     }
+
+    @Test
+    fun `it comes back whole whatever number format it's exported in and imported in`() = runTest {
+        // given
+        val transactions = listOf(
+            coffee(euros(1_234_567.89)),
+            coffee(euros(0.5)),
+            transfer(euros(1_250.25), dollars, PositiveValue(PositiveDouble.unsafe(1_357.9), dollars.asset)),
+        )
+        val phones = listOf("en-US", "it-IT", "de-DE", "sv-SE", "ar-EG")
+        val formats = phones.flatMap { language -> NumberDisplayFormat.entries.map { language to it } }
+        fun choose(format: Pair<String, NumberDisplayFormat>) {
+            Locale.setDefault(Locale.forLanguageTag(format.first))
+            AppNumberFormat.chosen = format.second
+        }
+
+        // when it's exported on one phone and imported on another, each in a format of its own
+        formats.zip(formats.reversed()).forEach { (exportedIn, importedIn) ->
+            choose(exportedIn)
+            val file = exported(transactions)
+            choose(importedIn)
+            saved.clear()
+            val result = import(ReadCsvUseCase().readCsv(file), toAmount = "Receive Amount")
+
+            // then
+            withClue("Exported in $exportedIn, imported in $importedIn") {
+                result.failedRows shouldBe emptyList()
+                saved.withIdsOf(transactions) shouldBe transactions
+            }
+        }
+    }
+
+    /** The file Nivy writes of [transactions]. */
+    private suspend fun exported(transactions: List<Transaction>): String = ExportCsvUseCase(
+        accountRepository = accountRepository,
+        categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
+        transactionRepository = mockk(),
+        dispatchers = TestDispatchersProvider,
+        fileSystem = mockk(),
+        timeConverter = TestTimeConverter(),
+    ).exportCsv { transactions }
+
+    /** These, imported, with the ids of the [exported] ones, which the file doesn't have. */
+    private fun List<Transaction>.withIdsOf(exported: List<Transaction>) = zip(exported) { imported, original ->
+        when (imported) {
+            is Expense -> imported.copy(id = original.id)
+            is Income -> imported.copy(id = original.id)
+            is Transfer -> imported.copy(id = original.id)
+        }
+    }
+
+    private fun coffee(value: PositiveValue) = Expense(
+        id = TransactionId(UUID.randomUUID()),
+        title = NotBlankTrimmedString.unsafe("Coffee, \"to go\""),
+        description = null,
+        category = null,
+        time = Instant.parse("2026-10-05T13:07:09Z"),
+        settled = true,
+        metadata = NoMetadata,
+        value = value,
+        account = bank.id,
+    )
 
     private fun transfer(sent: PositiveValue, to: Account, received: PositiveValue) = Transfer(
         id = TransactionId(UUID.randomUUID()),
