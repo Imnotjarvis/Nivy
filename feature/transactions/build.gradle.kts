@@ -14,5 +14,6 @@ dependencies {
     implementation(projects.shared.ui.navigation)
     implementation(projects.shared.ui.components)
 
+    testImplementation(projects.shared.data.coreTesting)
     testImplementation(projects.shared.ui.testing)
 }

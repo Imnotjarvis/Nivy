@@ -75,9 +75,9 @@ One that looks smaller than those around it gives way to another drawing, as
   (`DueTransactionsUseCase.settle`).
 - **What a repeating plan has planned:** its payments up to the date it remembers (`plannedUntil`).
   One gone from before then was paid, skipped, deleted or moved to another day, which leaves no trace
-  of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped or deleted from its
-  page, one is the same to its plan (`DueTransactionsUseCase`): the next is planned after it, and a
-  plan with nothing left to pay, as one paid once, goes.
+  of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,
+  or gone with an account it was moved to, one is the same to its plan (`DueTransactionsUseCase`): the
+  next is planned after it, and a plan with nothing left to pay, as one paid once, goes.
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many
