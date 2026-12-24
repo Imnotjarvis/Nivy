@@ -15,6 +15,12 @@ exceptions:
 The rules are in the root `build.gradle.kts`, checked by `./gradlew :assertModuleGraph`, and
 allow only these two links.
 
+`shared:payment-reader`, which reads the notifications of the banks and wallets the person chose,
+depends on no other module; the rest gets it through `shared:domain`. It runs in a process of its
+own, `:reader`, which the app's manifest keeps offline, and hands over the payment alone, never a
+notification's title or text (`Handover`). `StaysOfflineTest`, and `PaymentReaderProcessTest` in
+`app`, hold it to that.
+
 ## Where code goes
 
 - **Data access:** repositories in `shared:data:core` (`com.nivy.data.repository`), over Room's
@@ -36,6 +42,9 @@ an update would lose it: the app ID (`com.ivy.wallet.offline`), the database, Da
 preferences file names, the add-transaction intent action, and the six classes the system finds by
 class name (`RootActivity`, `PaymentTileService`, the three widget receivers and
 `TransactionReminderWorker`). The manifest writes those classes' names in full.
+
+`com.nivy.paymentreader.PaymentListener` is Nivy's own, and stays too: Android keeps the access to
+notifications a person gave under that name, so another name or package would lose it.
 
 ## The app icon
 

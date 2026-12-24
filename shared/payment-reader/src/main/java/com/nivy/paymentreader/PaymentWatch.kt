@@ -33,8 +33,11 @@ internal interface Shade {
     /** What Android writes in place of a text it hides, or null where it never does. */
     fun hiddenText(): String?
 
-    /** Asks for no more notifications, until the main process asks for them again. */
+    /** Asks for no more notifications: Android ends the reader until it's asked for them again. */
     fun stopListening()
+
+    /** Asks for the notifications again, which Android sends to a new reader. */
+    fun listenAgain()
 }
 
 /** Nivy's main process, as the reader asks it. It may not answer: null, or false. */
@@ -63,13 +66,23 @@ internal class PaymentWatch(
     // None until the main process answers. What's posted meanwhile is read from the shade then.
     private var apps: Map<String, String?> = emptyMap()
 
+    /** Whether it asked Android for no more notifications, as no app is chosen. */
+    @Volatile
+    var stopped = false
+        private set
+
     /** Asks which apps are chosen, then reads what they still have in the shade. */
     fun askApps(tries: Int = 0) {
         val answer = main.apps()
         apps = answer.orEmpty()
         when {
             answer == null -> later(Waits.getOrElse(tries) { Waits.last() }) { askApps(tries + 1) }
-            answer.isEmpty() -> shade.stopListening()
+            answer.isEmpty() -> {
+                stopped = true
+                shade.stopListening()
+            }
+            // Turned on again before Android ended it: it doesn't hear any more.
+            stopped -> shade.listenAgain()
             else -> {
                 main.listening()
                 readShade()
@@ -77,8 +90,8 @@ internal class PaymentWatch(
         }
     }
 
-    /** The main process asks whether it's listening: without knowing the apps, it isn't yet. */
-    fun ping() = if (apps.isEmpty()) askApps() else main.listening()
+    /** The main process asks whether it's listening: it isn't without knowing the apps, or once stopped. */
+    fun ping() = if (stopped || apps.isEmpty()) askApps() else main.listening()
 
     /** Drops what isn't a chosen app's before looking at anything else of it. */
     fun posted(notification: Posted) {

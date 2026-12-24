@@ -29,8 +29,8 @@ sealed interface Reading {
     /**
      * Money that moved: [cents] of [currency], an ISO code or the symbol shown when it's ambiguous,
      * like "$"; [way] is null when nothing says which way it went. [merchant] is the shop or the
-     * person, [card] the card's last four digits. A payment abroad can come with what the bank
-     * makes of it, [counterpart]: "50 $ (47,10 €)".
+     * person, null then too, [card] the card's last four digits. A payment abroad can come with
+     * what the bank makes of it, [counterpart]: "50 $ (47,10 €)".
      */
     data class Money(
         val way: MoneyWay?,
@@ -89,8 +89,7 @@ object PaymentNotificationReader {
         val amount = amountIn(all) ?: return Reading.Ignored(withoutAmount(all))
         val money = money(notification, title, all, amount)
         val sentence = all.substring(sentenceAround(all, amount))
-        val notMoney = notMoney(all, sentence, shop = money.merchant.takeIf { money.way != null })
-        return notMoney?.let(Reading::Ignored) ?: money
+        return notMoney(all, sentence, shop = money.merchant)?.let(Reading::Ignored) ?: money
     }
 
     /**
@@ -120,14 +119,18 @@ object PaymentNotificationReader {
                 ?: MoneyWay.Spent.takeIf { card != null || PaidWith.matchesAt(all, amount.end) }
             else -> wayOf(all, title, sentence, amount)
         }
-        val named = shop ?: merchantIn(all, sentence, amount, way)
-        val titled = titleMerchant(title, notification.appName)
+        // With nothing that says which way the money went, a name could be any words of the text.
+        val merchant = way?.let {
+            val named = shop ?: merchantIn(all, sentence, amount, way)
+            val titled = titleMerchant(title, notification.appName)
+            // A name cut short, "da NEGOZIO DI...", can be whole in the title.
+            titled?.takeIf { named != null && it.startsWith(named, ignoreCase = true) } ?: named ?: titled
+        }
         return Reading.Money(
             way = way,
             cents = amount.cents,
             currency = amount.currency,
-            // A name cut short, "da NEGOZIO DI...", can be whole in the title.
-            merchant = titled?.takeIf { named != null && it.startsWith(named, ignoreCase = true) } ?: named ?: titled,
+            merchant = merchant,
             card = card,
             counterpart = counterpart(all, amount),
         )
@@ -257,13 +260,13 @@ object PaymentNotificationReader {
 
     // After a word that names them, past the amount in its sentence or right after it; else in a
     // later sentence about the same money, else before the amount.
-    private fun merchantIn(all: String, sentence: IntRange, amount: Amount, way: MoneyWay?): String? {
+    private fun merchantIn(all: String, sentence: IntRange, amount: Amount, way: MoneyWay): String? {
         val before = all.substring(sentence.first, amount.start)
         val after = all.substring(amount.end, sentence.last + 1)
         val weak = LeadIns.getValue(way)
         // PayPal's title can end with the amount, and the text go on with the name: "da Mario Rossi".
         val later = SentenceEnd.split(all.substring(sentence.last + 1)).map(String::trim)
-            .filter { way != null && (WaySigns.getValue(way).containsMatchIn(it) || weak.matchesAt(it, 0)) }
+            .filter { WaySigns.getValue(way).containsMatchIn(it) || weak.matchesAt(it, 0) }
         return named(after, ShopLeadIn)
             ?: AfterAmount.matchAt(after, 0)?.let { merchantFrom(after.substring(it.range.last + 1)) }
             ?: named(after, weak)

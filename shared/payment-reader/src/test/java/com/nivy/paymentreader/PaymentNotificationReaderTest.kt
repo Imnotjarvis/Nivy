@@ -128,6 +128,9 @@ class PaymentNotificationReaderTest {
         bank("Bank", "Hai pagato 2 € presso ATM Milano") to money(Spent, 200, "ATM Milano"),
         // An amount and a card, but nothing says which way: not a payment until a person says so.
         bank("Fineco", "Carta *1234: 12,50 EUR") to money(way = null, cents = 1250, merchant = null, card = "1234"),
+        // Its title could be a shop's name, or any words: it isn't passed on for one.
+        bank("Bank", "Per te, Marco", "Il tuo preventivo da 120 € è pronto")
+            to money(way = null, cents = 12_000, merchant = null),
     )
 
     @Test

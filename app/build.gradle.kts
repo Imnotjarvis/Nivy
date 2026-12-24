@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HostTestBuilder
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -137,6 +139,24 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
         lintConfig = rootProject.file("lint.xml")
+    }
+}
+
+// The unit tests are given the manifest that's installed, with what every module adds to it
+// (PaymentReaderProcessTest).
+class MergedManifest(
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    val file: Provider<RegularFile>,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-DmergedManifest=${file.get().asFile}")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.configureTestTask {
+            it.jvmArgumentProviders += MergedManifest(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
     }
 }
 

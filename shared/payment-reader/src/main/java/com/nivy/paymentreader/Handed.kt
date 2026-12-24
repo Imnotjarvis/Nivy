@@ -15,11 +15,12 @@ sealed interface Handed {
     /** A hash of Android's key for it, to know it again when the app updates it. */
     val keyMark: Int
 
-    /** Money that moved, whichever way. Its [textMark] tells a repeat, see the function of that name. */
+    /** Money that moved, whichever way. */
     data class Payment(
         override val app: String,
         override val time: Instant,
         override val keyMark: Int,
+        /** 16 bits of a hash of its title and text, to know the same words again. */
         val textMark: Int,
         val money: Reading.Money,
     ) : Handed
@@ -43,7 +44,7 @@ internal fun textMark(notification: NotificationText): Int {
     return ByteBuffer.wrap(hash).char.code
 }
 
-/** Whether each part is one the reader hands over: it sends nothing else, and nothing else is taken in. */
+/** Whether each part is one the reader writes: nothing else is sent, nor taken in. */
 internal fun Handed.isValid(): Boolean = app.isNotBlank() && !time.isBefore(Instant.EPOCH) && when (this) {
     is Handed.NotAdded -> why.told
     is Handed.Payment -> textMark in TextMarkRange && money.isValid()
@@ -52,7 +53,7 @@ internal fun Handed.isValid(): Boolean = app.isNotBlank() && !time.isBefore(Inst
 private fun Reading.Money.isValid(): Boolean =
     listOfNotNull(Counted(cents, currency), counterpart).all { it.cents in CentsRange && isCurrency(it.currency) } &&
         (merchant == null || isShop(merchant)) &&
-        (card == null || card.length == CardLength && card.all(Char::isDigit))
+        (card == null || card.length == CardLength && card.all { it in '0'..'9' })
 
 private fun isCurrency(currency: String) =
     currency in CurrencySymbols || currency.length == CodeLength && currency.all { it in 'A'..'Z' }

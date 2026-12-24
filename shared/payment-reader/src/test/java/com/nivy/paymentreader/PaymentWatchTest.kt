@@ -58,6 +58,22 @@ class PaymentWatchTest {
     }
 
     @Test
+    fun `turned on again as it stops, it says nothing and asks Android to be connected again`() {
+        phone.shown = listOf(notification())
+        main.apps = emptyMap()
+        watch.askApps()
+        phone.askedAgain shouldBe 0
+
+        main.apps = mapOf(Bank to "Bank")
+        watch.askApps()
+        watch.ping()
+
+        phone.askedAgain shouldBe 2
+        main.listened shouldBe 0
+        main.handed.shouldBeEmpty()
+    }
+
+    @Test
     fun `no answer isn't no apps - it asks again, later and later, and reads nothing meanwhile`() {
         phone.shown = listOf(notification())
         main.apps = null
@@ -188,7 +204,7 @@ class PaymentWatchTest {
         again.keyMark shouldNotBe first.keyMark
         other.textMark shouldNotBe first.textMark
         other.keyMark shouldBe first.keyMark
-        // The first 4 digits of the text's SHA-256, worked out apart: `printf ... | sha256sum`.
+        // Worked out apart, the first 4 hex digits: printf '\nHai pagato 12,50 € presso CONAD' | sha256sum
         first.textMark shouldBe TextMark
     }
 
@@ -262,6 +278,7 @@ class PaymentWatchTest {
         var shown = emptyList<Posted>()
         val asked = mutableListOf<String>()
         var stopped = false
+        var askedAgain = 0
 
         override fun keys() = shown.map { it.key }
         override fun posted(keys: List<String>): List<Posted> {
@@ -271,6 +288,9 @@ class PaymentWatchTest {
         override fun hiddenText() = hiddenText
         override fun stopListening() {
             stopped = true
+        }
+        override fun listenAgain() {
+            askedAgain++
         }
     }
 

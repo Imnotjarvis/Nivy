@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fails if Firebase / Google Play / GitHub API / CI / JitPack wiring is still in the build.
 # What the app goes online for, exchange rates, consumer prices and Insights, is in shared:data:core,
-# so network access (INTERNET permission, Ktor) may only appear there.
+# so network access (INTERNET permission, Ktor) may only appear there. The app's manifest names the
+# permission too, to deny it to the process that reads notifications: that line alone is let through.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
@@ -45,7 +46,7 @@ check  "github-api" 'api\.github\.com'
 check  "jitpack"    'jitpack|detekt-explicit|ivy[.-]explicit|IvyExplicit'
 check  "ci-wiring"  'ci-actions|wrapperUpgrade|wrapper-upgrade'
 check  "network-boundary" 'android\.permission\.INTERNET|^\s*(api|implementation)\(libs\.bundles\.ktor|import io\.ktor\.' \
-    '^(shared/data/core/|[^:]*/src/(test|androidTest)/)'
+    '^(shared/data/core/|[^:]*/src/(test|androidTest)/|app/src/main/AndroidManifest\.xml:[0-9]+: *<deny-permission android:name="android\.permission\.INTERNET" />$)'
 absent "removed-paths" app/google-services.json ci-actions fastlane Gemfile Gemfile.lock \
     feature/contributors feature/releases feature/attributions \
     buildSrc/src/main/kotlin/ivy.script.gradle.kts

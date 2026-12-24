@@ -64,11 +64,11 @@ class HandoverTest {
     )
 
     @Test
-    fun `why it wasn't added is one of those told, or nothing is read`() = refused(
-        notAdded,
-        "why" to null, "why" to "Lost", "why" to "", "why" to 1L,
-        *NotPayment.entries.filterNot { it.told }.map { "why" to it.name }.toTypedArray(),
-    )
+    fun `why it wasn't added is one of those told, or nothing is read`() {
+        val untold = NotPayment.entries.filterNot { it.told }.map { it.name }
+
+        refused(notAdded, *(untold + listOf(null, "Lost", "", 1L)).map { "why" to it }.toTypedArray())
+    }
 
     @Test
     fun `the reader writes only the parts of a payment, never a text`() {
@@ -76,7 +76,7 @@ class HandoverTest {
 
         bundle(values).putHanded(payment, test = false)
 
-        values.keys.shouldContainExactly(
+        values.keys.toList().shouldContainExactly(
             "app", "time", "keyMark", "test", "textMark",
             "cents", "currency", "way", "shop", "card", "otherCents", "otherCurrency",
         )

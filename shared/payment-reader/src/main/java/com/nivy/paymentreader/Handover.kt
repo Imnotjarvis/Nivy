@@ -13,10 +13,10 @@ object Handover {
     /** Asks which apps are chosen. The answer is [putApps]'s, without any while the feature is off. */
     const val Apps = "apps"
 
-    /** Hands over a [Handed], written with [putHanded]. */
+    /** Hands over a [Handed]: [handed] reads it, [isTest] whether it's from [TestTag]'s notification. */
     const val Hand = "hand"
 
-    /** Says that a chosen app posted a notification, and only when: [time]. */
+    /** Says that a chosen app posted a notification, and only when: [time] reads it. */
     const val Heard = "heard"
 
     /** Says that the reader is listening: once it knows the chosen apps, and after a [pingUri]. */
@@ -52,7 +52,7 @@ fun Bundle.time(): Instant? = getLong(TimeKey, -1).takeIf { it >= 0 }?.let(Insta
 /** Whether what's handed over comes from Nivy's own notification, posted to try the reader out. */
 fun Bundle.isTest(): Boolean = getBoolean(TestKey)
 
-fun Bundle.putHanded(handed: Handed, test: Boolean) {
+internal fun Bundle.putHanded(handed: Handed, test: Boolean) {
     putString(AppKey, handed.app)
     putTime(handed.time)
     putLong(KeyMarkKey, handed.keyMark.toLong())

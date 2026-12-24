@@ -36,9 +36,6 @@ class PaymentListener : NotificationListenerService() {
     }
     private val observers = mutableListOf<ContentObserver>()
 
-    @Volatile
-    private var askedToStop = false
-
     override fun onCreate() {
         super.onCreate()
         thread.start()
@@ -50,7 +47,7 @@ class PaymentListener : NotificationListenerService() {
         handler.post { watch.askApps() }
     }
 
-    override fun onNotificationPosted(notification: StatusBarNotification, ranking: RankingMap) {
+    override fun onNotificationPosted(notification: StatusBarNotification, ranking: RankingMap?) {
         handler.post { watch.posted(PhonePosted(notification, ranking)) }
     }
 
@@ -58,7 +55,7 @@ class PaymentListener : NotificationListenerService() {
     override fun onListenerDisconnected() {
         observers.forEach(contentResolver::unregisterContentObserver)
         observers.clear()
-        if (!askedToStop) requestRebind(ComponentName(this, PaymentListener::class.java))
+        if (!watch.stopped) connectAgain()
     }
 
     override fun onDestroy() {
@@ -66,6 +63,8 @@ class PaymentListener : NotificationListenerService() {
         // What was already posted is still read.
         thread.quitSafely()
     }
+
+    private fun connectAgain() = requestRebind(ComponentName(this, PaymentListener::class.java))
 
     private fun observe(uri: Uri, changed: () -> Unit) {
         val observer = object : ContentObserver(handler) {
@@ -83,6 +82,7 @@ class PaymentListener : NotificationListenerService() {
     }
 
     private inner class PhoneShade : Shade {
+        // Android has no ranking to give before it's connected, or when it couldn't pass it on.
         override fun keys(): List<String> = currentRanking?.orderedKeys.orEmpty().toList()
 
         override fun posted(keys: List<String>): List<Posted> {
@@ -102,15 +102,16 @@ class PaymentListener : NotificationListenerService() {
         }
 
         override fun stopListening() {
-            askedToStop = true
             ifConnected { requestUnbind() }
         }
+
+        override fun listenAgain() = connectAgain()
     }
 }
 
 private class PhonePosted(
     private val notification: StatusBarNotification,
-    private val ranking: NotificationListenerService.RankingMap,
+    private val ranking: NotificationListenerService.RankingMap?,
 ) : Posted {
     private val extras get() = notification.notification.extras
 
@@ -130,9 +131,14 @@ private class PhonePosted(
 
     private fun text(name: String): String? = extras.getCharSequence(name)?.toString()
 
+    // The manifest asks for none, which Android 11 doesn't know of. Nor does it tell a listener: there
+    // it's one by its style.
     private fun isConversation(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return extras.getString(Notification.EXTRA_TEMPLATE) == Notification.MessagingStyle::class.java.name
+        }
         val its = NotificationListenerService.Ranking()
-        return ranking.getRanking(key, its) && its.isConversation
+        return ranking?.getRanking(key, its) == true && its.isConversation
     }
 }
 

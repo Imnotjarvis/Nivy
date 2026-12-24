@@ -202,12 +202,11 @@ internal val WaySigns = linkedMapOf(
 internal val ShopLeadIn = leadIns("presso", "c/o", "at", "@", "(?:a|in) favore di", "da parte di", "per:")
 
 // The other words before a shop, or a person, by which way the money went.
-internal val LeadIns: Map<MoneyWay?, Regex> = mapOf(
+internal val LeadIns: Map<MoneyWay, Regex> = mapOf(
     MoneyWay.Spent to leadIns("da", "a", "su", "to", "by"),
     MoneyWay.Received to leadIns("da", "from", "by"),
     MoneyWay.Sent to leadIns("a", "to"),
     MoneyWay.Cash to leadIns("da"),
-    null to leadIns("da"),
 )
 
 // The words that take a name before them, unless what follows is how it was paid: "su conto 1234",

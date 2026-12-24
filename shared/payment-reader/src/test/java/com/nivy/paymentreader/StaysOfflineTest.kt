@@ -9,8 +9,8 @@ import java.util.zip.ZipFile
 
 /**
  * What reads notifications can't send or keep them: none of the module's compiled classes names a
- * way online, out of the app or onto the disk. Its only way out is the content provider that
- * [PaymentListener] calls.
+ * way online, out of the app or onto the disk. Its only way out is the content provider it calls,
+ * Nivy's own.
  */
 class StaysOfflineTest {
 
@@ -42,13 +42,14 @@ class StaysOfflineTest {
         val WaysOut = listOf(
             // Online.
             "java/net/", "javax/net/", "java/nio/channels/", """android/net/(?!Uri\b)""", "android/webkit/",
-            "io/ktor/", "okhttp3/", "android/app/DownloadManager", "android/bluetooth/",
+            "io/ktor/", "okhttp3/", "android/app/DownloadManager", "android/system/", "android/bluetooth/",
             "android/telephony/",
             // To another app, or to a program.
-            "android/content/Intent", "android/content/Clip", "java/lang/ProcessBuilder", """java/lang/Runtime\b""",
+            "android/content/Intent", "android/content/Clip", "android/content/ContentValues",
+            "java/lang/ProcessBuilder", """java/lang/Runtime\b""",
             // Onto the disk, or into a log.
-            "java/io/File", "java/nio/file/", "android/content/SharedPreferences", "android/database/sqlite/",
-            "androidx/", "android/util/Log", "java/util/logging/", "timber/",
+            "java/io/", "java/nio/file/", "android/os/ParcelFileDescriptor", "android/content/SharedPreferences",
+            "android/database/sqlite/", "androidx/", "android/util/Log", "java/util/logging/", "timber/",
             // Whatever the code doesn't name.
             "java/lang/reflect/", "java/lang/ClassLoader", """\bforName\b""", "dalvik/system/",
         ).joinToString("|").toRegex()
