@@ -90,11 +90,12 @@ class UndoMessagePaparazziTest(
     )
 
     @Test
-    fun `snapshot what was deleted off a loan, an investment and the simulator`() = snapshotMessages(
+    fun `snapshot what was deleted off a loan, an investment and the simulator, a chat cleared`() = snapshotMessages(
         Undoable.DeletedLoanPayment(CarPayment, Eur),
         Undoable.DeletedAccountValue(FundsWorth, Eur),
         Undoable.DeletedSimulation(newCar),
         Undoable.DeletedSimulationItem(solarPanels),
+        Undoable.ClearedChat,
     )
 
     // One under the other, each as over the foot of a page of its own.

@@ -102,6 +102,8 @@
     <string name="undo_deleted_loan_payment">Deleted the payment of %1$s, %2$s</string>
     <!-- "Deleted the value of Nov 1, 10,250.00 EUR": what an investment was worth that day -->
     <string name="undo_deleted_value">Deleted the value of %1$s, %2$s</string>
+    <!-- Insights' chat -->
+    <string name="undo_cleared_chat">Chat cleared</string>
     <string name="no_quick_adds">No quick adds</string>
     <string name="no_quick_adds_description">Add one for what you enter often\nOne tap in the + menu adds it</string>
     <string name="pay">Pay</string>

@@ -50,6 +50,9 @@ sealed interface Undoable {
 
     /** What an investment account was worth on a day deleted, in its [currency]. */
     data class DeletedAccountValue(val value: AccountValue, val currency: AssetCode) : Undoable
+
+    /** Insights' chat cleared, its questions and their answers. */
+    data object ClearedChat : Undoable
 }
 
 /** What was [done], while it can still be taken back. */
