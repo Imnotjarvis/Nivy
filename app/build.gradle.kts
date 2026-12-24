@@ -92,7 +92,8 @@ android {
 
             signingConfig = signingConfigs.getByName("debug")
 
-            applicationIdSuffix = ".debug"
+            // An app of its own, beside Nivy, which a phone updates only with Nivy's own key.
+            applicationIdSuffix = ".test"
             resValue("string", "app_name", "Nivy Debug")
         }
 
@@ -106,6 +107,7 @@ android {
             isDebuggable = false
             isDefault = false
 
+            // CI signs it again with Nivy's own key (scripts/signApk.sh).
             signingConfig = signingConfigs.getByName("debug")
 
             applicationIdSuffix = ".debug"
@@ -167,6 +169,37 @@ tasks.withType<Test>().configureEach {
         fileTree(module.file("src/main")) { include("**/*.kt", "res/values*/*.xml") }
     }
     inputs.files(main).withPropertyName("everyModulesMain").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+// The launcher's shortcuts, with the app's own ID written in: Android reads them with its own
+// resources, so it can't be a string of the app's.
+@CacheableTask
+abstract class LauncherShortcuts : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val shortcuts: RegularFileProperty
+
+    @get:Input
+    abstract val applicationId: Property<String>
+
+    @get:OutputDirectory
+    abstract val resources: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val written = shortcuts.get().asFile.readText().replace("\${applicationId}", applicationId.get())
+        resources.file("xml/shortcuts.xml").get().asFile.apply { parentFile.mkdirs() }.writeText(written)
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val task = tasks.register<LauncherShortcuts>("${variant.name}LauncherShortcuts") {
+            shortcuts = layout.projectDirectory.file("src/main/shortcuts/shortcuts.xml")
+            applicationId = variant.applicationId
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(task, LauncherShortcuts::resources)
+    }
 }
 
 dependencies {

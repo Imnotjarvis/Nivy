@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The debug build installs over the demo build (both are com.ivy.wallet.offline.debug): its
-         icon is graphite, so the phone shows which one it has. -->
+    <!-- The debug build installs beside Nivy, as an app of its own: its icon is graphite, to tell
+         the two apart. -->
     <color name="ic_launcher_background">#617689</color>
 </resources>
