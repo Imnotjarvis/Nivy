@@ -1,8 +1,10 @@
 package com.nivy.insights
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
@@ -49,6 +51,9 @@ import javax.inject.Inject
  * writes it ([Answering]), and once it's whole the chat is kept with it ([KeptChat]), to show and go on from
  * the next time the page opens, until it's cleared.
  *
+ * It lives as long as the page is open, also while one that a link opens covers it: a question under way goes
+ * on, and the page is back as it was left.
+ *
  * @property lent the panels the screens lend, which the page draws those of an answer with.
  */
 @Stable
@@ -69,11 +74,15 @@ class InsightsViewModel @Inject constructor(
     private var toSend by mutableStateOf<ToSend?>(null)
     private var question by mutableStateOf("")
     private var before by mutableStateOf<List<SavedTurn>>(emptyList())
+    private var earlier by mutableIntStateOf(0)
     private var shows by mutableStateOf<InsightsShows>(InsightsShows.Opening)
     private var cost by mutableStateOf<Double?>(null)
     private var model by mutableStateOf(InsightsSettings.DefaultModel)
     private var choosePeriod by mutableStateOf<ChoosePeriodModalData?>(null)
     private var showingSent by mutableStateOf(false)
+
+    /** How far the page is scrolled: at its last question as it opens, and where it was left as it's back. */
+    internal val scroll = ScrollState(AtLastQuestion)
 
     // The base currency and the day months start on, read once the page starts.
     private val setup = CompletableDeferred<Setup>()
@@ -99,6 +108,7 @@ class InsightsViewModel @Inject constructor(
         totals = toSend?.totals,
         question = question,
         before = before,
+        earlier = earlier,
         shows = shows,
         cost = cost,
         model = model,
@@ -106,9 +116,12 @@ class InsightsViewModel @Inject constructor(
         showingSent = showingSent,
     )
 
-    /** Reads what the page needs, the chat kept from before, and the payload of the period. */
+    /**
+     * Reads what the page needs, the chat kept from before, and the payload of the period. A page that's back
+     * from under another only [reads again][readAgain] what may have changed meanwhile.
+     */
     fun start() {
-        if (opening != null) return
+        if (opening != null) return readAgain()
         build()
         opening = viewModelScope.launch {
             val chat = kept.read()
@@ -139,6 +152,7 @@ class InsightsViewModel @Inject constructor(
             is InsightsEvent.ChangeQuestion -> question = event.question.take(MaxQuestion)
             is InsightsEvent.GetInsights -> ask(event.periodWords)
             is InsightsEvent.SetInAnswer -> set(event)
+            InsightsEvent.ShowEarlier -> earlier = (earlier - TurnsAtOnce).coerceAtLeast(0)
             InsightsEvent.Clear -> clear()
             InsightsEvent.Dismiss -> {
                 choosePeriod = null
@@ -179,9 +193,13 @@ class InsightsViewModel @Inject constructor(
         val last = chat?.turns?.lastOrNull()
         if (last == null || shows != InsightsShows.NothingAsked) return
         before = chat.turns.dropLast(1)
+        earlier = earlierThanShown()
         shows = InsightsShows.Answer(last)
         cost = chat.cost
     }
+
+    // How many turns a chat that's [before] its last question leaves off the page as it comes onto it.
+    private fun earlierThanShown() = (before.size + 1 - TurnsAtOnce).coerceAtLeast(0)
 
     // Asks once the chat kept is read, which the question goes on from: it is, but for the page's first moment.
     private fun ask(periodWords: String) {
@@ -265,6 +283,7 @@ class InsightsViewModel @Inject constructor(
         val was = onPage()
         kept.clear(was.copy(shows = was.shows.cutOff(), question = was.question.ifBlank { was.shows.goneFromBox() }))
         before = emptyList()
+        earlier = 0
         shows = InsightsShows.NothingAsked
         cost = null
     }
@@ -273,6 +292,7 @@ class InsightsViewModel @Inject constructor(
     private fun putBack(was: ChatOnPage) {
         if (shows.asked) return
         before = was.before
+        earlier = earlierThanShown()
         shows = was.shows
         cost = was.cost
         if (question.isBlank()) question = was.question
@@ -291,6 +311,9 @@ class InsightsViewModel @Inject constructor(
 
         /** The longest question. */
         const val MaxQuestion = 500
+
+        /** How many turns the page shows as it opens, the last ones, and how many more each time it's at its top. */
+        const val TurnsAtOnce = 10
     }
 }
 

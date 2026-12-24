@@ -47,26 +47,13 @@ class RememberScrollPositionTest {
         showPage(covered = { false }) { it.value shouldBe 0 }
     }
 
-    @Test
-    fun `a page that starts elsewhere than at its top is there each time it's opened, but where it was left`() {
-        var covered = false
-        showPage(covered = { covered }, start = 200) {
-            it.value shouldBe 200
-            it.scrolledTo(100)
-            covered = true
-        }
-
-        showPage(covered = { false }, start = 200) { it.value shouldBe 300 }
-        showPage(covered = { false }, start = 200) { it.value shouldBe 200 }
-    }
-
     // Shows [screen]'s list while [block] runs, then leaves it.
     private fun show(screen: Page, block: (LazyListState) -> Unit) =
         shown({ rememberScrollPositionListState(key = "page_list", screen = screen) }, block)
 
     // Shows a page that isn't a list while [block] runs, then leaves it.
-    private fun showPage(covered: () -> Boolean, start: Int = 0, block: (ScrollState) -> Unit) =
-        shown({ rememberPageScrollState(key = "page", start = start, covered = covered) }, block)
+    private fun showPage(covered: () -> Boolean, block: (ScrollState) -> Unit) =
+        shown({ rememberPageScrollState(key = "page", covered = covered) }, block)
 
     // Without a layout there's nothing to scroll: a scroll as far as asked.
     private fun ScrollState.scrolledTo(value: Int) = Snapshot.withMutableSnapshot { dispatchRawDelta(value.toFloat()) }

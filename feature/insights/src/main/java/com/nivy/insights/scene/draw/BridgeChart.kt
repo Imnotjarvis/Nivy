@@ -58,7 +58,7 @@ internal fun BridgeChart(bridge: Bridge, currency: String) {
             if (fit) StepColumns(steps, currency, bridge.said(steps, currency)) else StepRows(steps, currency)
         }
         Spacer(Modifier.height(12.dp))
-        ContextNote(stringResource(R.string.insights_steps_start_at, bridge.from.label, bridge.from.value.written))
+        ContextNote(stringResource(R.string.insights_steps_start_from, bridge.from.label, bridge.from.value.written))
     }
 }
 

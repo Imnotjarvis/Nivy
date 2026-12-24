@@ -31,12 +31,10 @@ import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.design.utils.uncoveredNavigationBar
 import com.nivy.insights.scene.draw.asFigure
-import com.nivy.navigation.InsightsScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.PageLoadEffect
 import com.nivy.ui.R
-import com.nivy.ui.rememberPageScrollState
 import com.nivy.ui.time.LocalTimeConverter
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.PageFoot
@@ -49,7 +47,6 @@ import com.nivy.wallet.ui.theme.wallet.backToThisMonth
 @Composable
 fun BoxWithConstraintsScope.InsightsScreen(foot: PageFoot) {
     val viewModel: InsightsViewModel = screenScopedViewModel()
-    val nav = navigation()
     PageLoadEffect { opening ->
         if (opening) viewModel.start() else viewModel.readAgain()
     }
@@ -58,12 +55,7 @@ fun BoxWithConstraintsScope.InsightsScreen(foot: PageFoot) {
         lent = viewModel.lent,
         onEvent = viewModel::onEvent,
         foot = foot,
-        // Back from the transactions a link opens, the page is where it was left; opened anew, at its last question.
-        scroll = rememberPageScrollState(
-            key = "insights",
-            covered = { nav.isOpen(InsightsScreen) },
-            start = AtLastQuestion,
-        ),
+        scroll = viewModel.scroll,
     )
 }
 
@@ -105,7 +97,7 @@ internal fun InsightsPage(
     val converter = LocalTimeConverter.current
     val periodWords = periodWords(state.period)
     // Once a question is sent from here, what comes of it moves; the chat the page opens with doesn't, nor one
-    // that's back once its Clear is undone.
+    // that's back once its Clear is undone, nor what came of it while another page covered this one.
     var sentHere by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
@@ -134,6 +126,7 @@ internal fun InsightsPage(
         Conversation(
             modifier = Modifier.weight(1f),
             before = state.before,
+            earlier = state.earlier,
             shows = state.shows,
             sentHere = sentHere,
             // Taken as true until the totals are put together: most who ask have a split.
@@ -141,6 +134,7 @@ internal fun InsightsPage(
             lent = lent,
             onSuggestion = { onEvent(InsightsEvent.ChangeQuestion(it)) },
             onSet = onEvent,
+            onEarlier = { onEvent(InsightsEvent.ShowEarlier) },
             onOpen = { nav.navigateTo(it.asFigure(expenses, converter)) },
             scroll = scroll,
         )

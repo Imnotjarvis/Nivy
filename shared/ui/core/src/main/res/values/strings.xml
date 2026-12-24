@@ -1597,9 +1597,10 @@
     <string name="insights_what_if_less">Spending %1$s less a month</string>
     <!-- How much it can cost is of one purchase: "One purchase, December 2026" -->
     <string name="insights_one_purchase">One purchase, %1$s</string>
-    <!-- An answer's panel of what took an amount from one month's to the next's: "Steps start at October's
-         1,729.56 EUR". The first is a few words of the answer's, a month's name most of the time. -->
-    <string name="insights_steps_start_at">Steps start at %1$s\'s %2$s</string>
+    <!-- An answer's panel of what took an amount from one month's to the next's: "Steps start from
+         October, 1,729.56 EUR". The first is a few words of the answer's: a month's name most of the time, or
+         a range of days, "Oct 25 - Nov 24", where months start on another day than the 1st. -->
+    <string name="insights_steps_start_from">Steps start from %1$s, %2$s</string>
     <!-- What adds up over the months ahead: "Saved by December 2027", over the amount, then under it how
          much more or less that is than with nothing changed -->
     <string name="insights_adds_up_by">%1$s by %2$s</string>

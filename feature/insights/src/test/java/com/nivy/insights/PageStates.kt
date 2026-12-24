@@ -12,6 +12,7 @@ import com.nivy.wallet.data.model.TimePeriod
 internal fun pageState(
     shows: InsightsShows = InsightsShows.NothingAsked,
     before: List<SavedTurn> = emptyList(),
+    earlier: Int = 0,
     question: String = "",
     cost: Double? = null,
     payload: InsightsPayload = InsightsSample.Payload,
@@ -23,6 +24,7 @@ internal fun pageState(
     totals = payload.totalsId(),
     question = question,
     before = before,
+    earlier = earlier,
     shows = shows,
     cost = cost,
     model = InsightsSettings.DefaultModel,

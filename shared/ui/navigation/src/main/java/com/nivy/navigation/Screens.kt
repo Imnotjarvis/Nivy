@@ -136,7 +136,11 @@ data class FigureScreen(
     override val isLegacy get() = false
 }
 
-/** Insights: a period's totals sent to a model through OpenRouter, and what it finds in them. */
+/**
+ * Insights: a period's totals sent to a model through OpenRouter, and what it finds in them. A link in an
+ * answer opens another page over it, while the next answer may still be on its way.
+ */
 data object InsightsScreen : Screen {
     override val isLegacy get() = false
+    override val keptWhileCovered get() = true
 }

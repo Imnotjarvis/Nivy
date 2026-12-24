@@ -48,12 +48,12 @@ class WhatsSentTest : PageTapTest() {
             SentGroup(
                 title = "This chat",
                 lines = listOf(WithAnswers),
-                rows = SampleQuestions.take(3).map { SentRow(it, "Last 12 months", wraps = true) },
+                rows = SampleQuestions.take(3).map { SentRow(it, "Last 12 months") },
             ),
             SentGroup(
                 title = "Sliders",
                 lines = listOf("Where they are in the last answer"),
-                rows = listOf(SentRow("Shopping a month", "120.00\u00A0EUR", wraps = true)),
+                rows = listOf(SentRow("Shopping a month", "120.00\u00A0EUR")),
             ),
         )
     }
@@ -70,7 +70,7 @@ class WhatsSentTest : PageTapTest() {
         // then
         val questions = groups(asked).first()
         questions.rows[3] shouldBe
-            SentRow(SampleQuestions[3], "Last 12 months", "Shopping a month at 120.00\u00A0EUR", wraps = true)
+            SentRow(SampleQuestions[3], "Last 12 months", "Shopping a month at 120.00\u00A0EUR")
         questions.rows[4].title shouldBe "Overview"
     }
 

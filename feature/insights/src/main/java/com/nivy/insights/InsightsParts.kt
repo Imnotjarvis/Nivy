@@ -11,7 +11,11 @@ import com.nivy.ui.time.LocalTimeProvider
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.model.TimePeriod
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.Month
+import java.time.format.TextStyle
+import java.util.Locale
 
 // The words Insights' page says things in: its period, a total's unit, what went wrong, when it was asked.
 
@@ -58,6 +62,22 @@ internal fun InsightsFailure.words(): Pair<Int, Int> = when (this) {
     InsightsFailure.NothingPassed -> R.string.insights_no_answer to R.string.insights_no_answer_text
     InsightsFailure.NoKey -> R.string.insights_no_key to R.string.insights_no_key_text
 }
+
+/**
+ * Words as they are after others: "Shopping a month" as "shopping a month". A name in capitals stays one, and a
+ * month's or a weekday's keeps its first, "November shopping".
+ */
+internal fun String.withinWords(): String {
+    val first = takeWhile(Char::isLetter)
+    val isName = getOrNull(1)?.isUpperCase() == true || first in CalendarNames || first.removeSuffix("s") in CalendarNames
+    return if (isName) this else replaceFirstChar { it.lowercase() }
+}
+
+// The months and the weekdays as an answer writes them, in English: "November", "Nov", "Saturday" and "Sat".
+private val CalendarNames: Set<String> = listOf(TextStyle.FULL, TextStyle.SHORT).flatMap { style ->
+    Month.entries.map { it.getDisplayName(style, Locale.ENGLISH) } +
+        DayOfWeek.entries.map { it.getDisplayName(style, Locale.ENGLISH) }
+}.toSet()
 
 /** "Dec 17 at 3:05 PM": the day as the settings' date format writes it, the time as the phone's clock does. */
 @Composable

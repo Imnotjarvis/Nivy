@@ -4,9 +4,11 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -14,6 +16,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 private val LocalNavigation = compositionLocalOf<Navigation> { error("No LocalNavigation") }
 
@@ -22,29 +25,37 @@ fun NavigationRoot(
     navigation: Navigation,
     navGraph: @Composable (screen: Screen?) -> Unit
 ) {
+    val kept = LocalViewModelStoreOwner.current?.let { activity -> viewModel(activity) { KeptPages() } }
+    if (kept != null) {
+        // A page left while another covers it, as going home does, isn't composed to say so itself.
+        LaunchedEffect(navigation, kept) {
+            snapshotFlow { navigation.openPages }.collect(kept::clearLeft)
+        }
+    }
     CompositionLocalProvider(
         LocalNavigation provides navigation,
     ) {
-        AnimatedScreens(navigation) { screen ->
-            if (screen == null || screen.isLegacy) {
+        AnimatedScreens(navigation) { page ->
+            val screen = page.screen
+            when {
                 // Legacy screens keep their view models in the activity's store, for its lifetime.
-                navGraph(screen)
-            } else {
-                ScreenScope(screen) { navGraph(screen) }
+                screen == null || screen.isLegacy -> navGraph(screen)
+                screen.keptWhileCovered -> KeptScope(page, navigation, kept) { navGraph(screen) }
+                else -> ScreenScope(screen) { navGraph(screen) }
             }
         }
     }
 }
 
 /**
- * A ViewModelStore of the screen's own, cleared when the screen is left: [screenScopedViewModel]
+ * A ViewModelStore of the screen's own, cleared when it's left or covered: [screenScopedViewModel]
  * reads it through [LocalViewModelStoreOwner]. The activity's store, where RootActivity's and the
  * legacy screens' view models live, is never touched.
  */
 @Composable
 private fun ScreenScope(screen: Screen, content: @Composable () -> Unit) {
-    val activity = requireNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner provided" }
-    val owner = remember(screen) { ScreenViewModelStoreOwner(activity) }
+    val activity = requireNotNull(LocalViewModelStoreOwner.current) { NoOwner }
+    val owner = remember(screen) { ScreenViewModelStoreOwner(activity, ViewModelStore()) }
     DisposableEffect(owner) {
         onDispose { owner.viewModelStore.clear() }
     }
@@ -53,11 +64,31 @@ private fun ScreenScope(screen: Screen, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * As [ScreenScope], for a screen whose view models live on while another covers it
+ * ([Screen.keptWhileCovered]): the store is the [page]'s among those [kept], which clears it once the page
+ * is left.
+ */
+@Composable
+private fun KeptScope(page: Page, navigation: Navigation, kept: KeptPages?, content: @Composable () -> Unit) {
+    val activity = requireNotNull(LocalViewModelStoreOwner.current) { NoOwner }
+    val pages = requireNotNull(kept) { NoOwner }
+    val owner = remember(page, pages) { ScreenViewModelStoreOwner(activity, pages.storeOf(page)) }
+    DisposableEffect(page, pages) {
+        pages.comes(page)
+        onDispose { pages.goes(page, navigation.openPages) }
+    }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+        content()
+    }
+}
+
+private const val NoOwner = "No ViewModelStoreOwner provided"
+
 private class ScreenViewModelStoreOwner(
     private val activity: ViewModelStoreOwner,
+    override val viewModelStore: ViewModelStore,
 ) : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
-    override val viewModelStore = ViewModelStore()
-
     // The activity's factory (Hilt's) and saved state build the screen's view models.
     override val defaultViewModelProviderFactory: ViewModelProvider.Factory
         get() = (activity as HasDefaultViewModelProviderFactory).defaultViewModelProviderFactory
@@ -74,7 +105,8 @@ fun navigation(): Navigation {
 
 /**
  * Provides a [ViewModel] instance scoped to the screen's life: when the user leaves the screen,
- * its view models are destroyed. Legacy screens have no scope of their own, so there it is the
+ * its view models are destroyed, and so they are when another screen covers it, unless it's one that
+ * [keeps them][Screen.keptWhileCovered]. Legacy screens have no scope of their own, so there it is the
  * activity's view model.
  */
 @Composable

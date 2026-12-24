@@ -1,5 +1,6 @@
 package com.nivy.insights.scene
 
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.PanelKind
 import com.nivy.data.insights.SavedSet
 import com.nivy.data.insights.SavedTurn
@@ -35,7 +36,7 @@ internal fun asked(
     question: String?,
     before: List<SavedTurn> = emptyList(),
     set: List<SavedSet> = before.lastOrNull()?.let { sceneOf(it, before).set }.orEmpty(),
-) = SavedTurn(question, "Last 12 months", askedAt = before.size + 1L, "a model", set)
+) = SavedTurn(question, "Last 12 months", askedAt = before.size + 1L, InsightsSettings.DefaultModel, set)
 
 /** What reads the reply to the turn [asked], after those [before], over the [payload]. */
 internal fun readingOf(

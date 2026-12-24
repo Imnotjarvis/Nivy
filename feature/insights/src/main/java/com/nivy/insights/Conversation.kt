@@ -27,8 +27,13 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -75,6 +80,7 @@ import com.nivy.insights.scene.draw.asShown
 import com.nivy.insights.scene.draw.givenBy
 import com.nivy.insights.scene.sceneOf
 import com.nivy.ui.R
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import kotlin.math.ceil
 
@@ -90,17 +96,21 @@ private val FadeHeight = 24.dp
  * them on the salary's split if it [hasSplit]. The last one takes all the room there is, or more, so that a
  * question sent from this page ([sentHere]) comes to its top, those before it scrolled away, and the answer is
  * written in the room under it. A chat the page opens with, or gets back, is there from its first frame, unless
- * [scroll] says where the page was left. What's set in an answer goes to [onSet], and a link's tap to [onOpen].
+ * [scroll] says where the page was left. The oldest turns, so many as are [earlier], are left off the page until
+ * it's scrolled to its top, which [onEarlier] hears: those it brings come over what's read, which stays where it
+ * is. What's set in an answer goes to [onSet], and a link's tap to [onOpen].
  */
 @Composable
 internal fun Conversation(
     before: List<SavedTurn>,
+    earlier: Int,
     shows: InsightsShows,
     sentHere: Boolean,
     hasSplit: Boolean,
     lent: LentPanels,
     onSuggestion: (String) -> Unit,
     onSet: (InsightsEvent.SetInAnswer) -> Unit,
+    onEarlier: () -> Unit,
     onOpen: (SavedLink) -> Unit,
     scroll: ScrollState,
     modifier: Modifier = Modifier,
@@ -115,6 +125,15 @@ internal fun Conversation(
             // Once it's laid out under those before it.
             withFrameNanos {}
             scroll.animateScrollTo(place.top, appearTween())
+        }
+    }
+    val currentOnEarlier by rememberUpdatedState(onEarlier)
+    LaunchedEffect(scroll, earlier) {
+        if (earlier > 0) {
+            // Once those that came last are laid out, which takes the page off its top.
+            withFrameNanos {}
+            snapshotFlow { scroll.value }.first { it == 0 }
+            currentOnEarlier()
         }
     }
     BoxWithConstraints(
@@ -133,12 +152,13 @@ internal fun Conversation(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .opensAtLast(place),
+                    .keepsPlace(place, earlier)
+                    .verticalScroll(scroll),
             ) {
                 // One list, so that an answer stays as it is once another question follows it.
                 val turns = before + listOfNotNull(last?.turn)
-                turns.forEachIndexed { i, turn ->
+                for (i in earlier..turns.lastIndex) {
+                    val turn = turns[i]
                     val isLast = last != null && i == turns.lastIndex
                     key(turn.askedAt) {
                         Exchange(
@@ -190,15 +210,20 @@ private class LastPlace(private val scroll: ScrollState) {
     var top = 0
         private set
 
-    // The chat laid out [tall]: the last question is what's at its foot. Scrolled there before it's drawn.
-    fun laidOut(tall: Int) {
-        top = tall - height
-        if (!toShow) return
-        toShow = false
-        Snapshot.withoutReadObservation {
-            scroll.dispatchRawDelta(-scroll.value.toFloat())
-            scroll.dispatchRawDelta(top.toFloat())
+    // How many turns weren't on the page as it was last laid out.
+    private var earlier = 0
+
+    // The chat laid out in a [page] so tall, but for the [earlier] turns: the last question is what's at its
+    // foot. Before it's drawn, it's scrolled there, or by as much as turns that weren't there came over it.
+    fun laidOut(page: Int, earlier: Int) = Snapshot.withoutReadObservation {
+        val was = top
+        top = scroll.maxValue + page - height
+        when {
+            toShow -> scroll.dispatchRawDelta((top - scroll.value).toFloat())
+            earlier < this.earlier -> scroll.dispatchRawDelta((top - was).toFloat())
         }
+        toShow = false
+        this.earlier = earlier
     }
 }
 
@@ -212,10 +237,10 @@ private fun Modifier.last(place: LastPlace): Modifier = layout { measurable, con
     layout(placed.width, placed.height) { placed.place(0, 0) }
 }
 
-// The whole chat, in the page it's scrolled in.
-private fun Modifier.opensAtLast(place: LastPlace): Modifier = layout { measurable, constraints ->
+// The page the chat is scrolled in, around what scrolls it, which knows by then how far that can go.
+private fun Modifier.keepsPlace(place: LastPlace, earlier: Int): Modifier = layout { measurable, constraints ->
     val placed = measurable.measure(constraints)
-    place.laidOut(placed.height)
+    place.laidOut(placed.height, earlier)
     layout(placed.width, placed.height) { placed.place(0, 0) }
 }
 
@@ -297,7 +322,7 @@ private fun Suggestion(question: String, onClick: () -> Unit) {
  * while the app hides them: the question in its bubble, the answer's words on the page, its first sentence, the
  * answer itself, in bold, then its panels, those a screen lends drawn by [lent], and under them Nivy's mark with
  * the model that gave it, or what it's doing. Sent from this page ([sentHere]), each part comes in as it's
- * there. The [first one][isFirst] is under the header, any other where the page fades out over it once it's
+ * there, and so does what's still written once the page is back from under another. The [first one][isFirst] is under the header, any other where the page fades out over it once it's
  * scrolled to. Only under the [last one][isLast], with others over it, it says that it goes on from them.
  */
 @Composable
@@ -314,16 +339,17 @@ private fun Exchange(
 ) {
     val turn = shown.turn
     val scene = shown.scene.asShown(shown.given)
-    // As it's first here: what was on the page already stays still.
-    val moves = remember { sentHere }
+    // What's there as it's first here stays still, unless it's the question just sent.
+    var moves by remember { mutableStateOf(sentHere && isLast) }
+    LaunchedEffect(Unit) { if (progress.underway) moves = true }
     Column(modifier.padding(top = topGap(isFirst), bottom = FadeHeight)) {
         ComingIn(moves) { Question(turn, shown.given) }
         Spacer(Modifier.height(24.dp))
         scene.sentences.forEachIndexed { i, sentence ->
-            ComingIn(moves) {
+            ComingIn(moves) { comes ->
                 if (i > 0) Spacer(Modifier.height(12.dp))
                 // TalkBack reads the answer itself as it comes; the rest is there to go through.
-                Sentence(sentence, isAnswer = i == 0, readAsItComes = i == 0 && isLast && moves)
+                Sentence(sentence, isAnswer = i == 0, readAsItComes = i == 0 && isLast && comes)
             }
         }
         ScenePanels(
@@ -344,21 +370,23 @@ private fun Exchange(
 // Over what's asked: under the header as every page has it, and clear of the fade once it's scrolled to.
 private fun topGap(isFirst: Boolean): Dp = if (isFirst) 16.dp else FadeHeight
 
-// Rises a little into its place as it fades in, once, as a page does, if it [moves].
+// Rises a little into its place as it fades in, once, as a page does, if it [moves] as it's first here, which
+// [content] is told.
 @Composable
-private fun ComingIn(moves: Boolean, content: @Composable ColumnScope.() -> Unit) {
+private fun ComingIn(moves: Boolean, content: @Composable ColumnScope.(comes: Boolean) -> Unit) {
+    val comes = remember { moves }
     // Not from 0: TalkBack takes that for hidden, and wouldn't read what it reads as it comes.
-    val come = remember { Animatable(if (moves) 0.01f else 1f) }
+    val come = remember { Animatable(if (comes) 0.01f else 1f) }
     LaunchedEffect(Unit) { come.animateTo(1f, appearTween()) }
     Column(
-        modifier = Modifier.thenIf(moves) {
+        modifier = Modifier.thenIf(comes) {
             // Read as it's drawn, so that coming in doesn't recompose it.
             graphicsLayer {
                 alpha = come.value
                 translationY = (1f - come.value) * 12.dp.toPx()
             }
         },
-        content = content,
+        content = { content(comes) },
     )
 }
 
@@ -406,10 +434,6 @@ private fun wentWith(asked: SavedTurn, given: GivenAmounts): String {
         else -> asked.period
     }
 }
-
-// Words as they are after others: "Shopping a month" as "shopping a month". A name in capitals stays one.
-private fun String.withinWords(): String =
-    if (getOrNull(1)?.isUpperCase() == true) this else replaceFirstChar { it.lowercase() }
 
 /** A small grey line of the page's, on more than one where it has no room, all at the end. */
 @Composable

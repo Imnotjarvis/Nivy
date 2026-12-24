@@ -52,16 +52,12 @@ import java.time.LocalDate
 @Immutable
 internal data class SentGroup(val title: String, val lines: List<String>, val rows: List<SentRow>)
 
-/**
- * A row of What's sent: what it is, its value as the phone shows it, and a grey [note]. A title that [wraps],
- * as a question does, is whole, however long.
- */
+/** A row of What's sent: what it is, its value as the phone shows it, and a grey [note]. None of it is cut. */
 @Immutable
 internal data class SentRow(
     val title: String,
     val value: String,
     val note: String? = null,
-    val wraps: Boolean = false,
 )
 
 /**
@@ -162,7 +158,7 @@ private fun Group(group: SentGroup, top: Dp = 32.dp) {
     }
     if (group.lines.isNotEmpty()) Spacer(Modifier.height(12.dp))
     InfoRows(group.rows, Modifier.padding(horizontal = 16.dp)) { row ->
-        InfoRow(title = row.title, value = row.value, note = row.note, wrapsTitle = row.wraps)
+        InfoRow(title = row.title, value = row.value, note = row.note, wholeNote = true, wrapsTitle = true)
     }
 }
 

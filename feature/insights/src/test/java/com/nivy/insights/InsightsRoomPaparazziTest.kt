@@ -42,7 +42,7 @@ class InsightsRoomPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
     private fun page(state: InsightsState, phone: DeviceConfig, keyboard: Dp = 0.dp, cleared: Boolean = false) {
         paparazzi.unsafeUpdateConfig(deviceConfig = phone)
         snapshot(PaparazziTheme.Light) {
-            PhoneWindow(keyboard = keyboard) {
+            PhoneWindow(keyboard = keyboard, navigationBar = NavigationBar) {
                 NivyPreview(timeProvider = FixedTimeProvider(InsightsSample.Now)) {
                     val foot = remember { PageFoot() }
                     InsightsUi(state = state, lent = lentBy(), onEvent = {}, foot = foot)
@@ -58,6 +58,9 @@ class InsightsRoomPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
     }
 
     private companion object {
+        // Three buttons', as the pictures have it drawn.
+        val NavigationBar = 48.dp
+
         val chat = runBlocking { sampleChat(3) }.today()
 
         val Broken = pageState(

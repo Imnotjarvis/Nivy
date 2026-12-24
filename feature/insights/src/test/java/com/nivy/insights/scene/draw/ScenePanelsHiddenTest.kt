@@ -25,7 +25,7 @@ class ScenePanelsHiddenTest : HiddenAmountsTest() {
             "With the cap and the trip: ****\u00A0EUR by December 2027. As now: ****\u00A0EUR by December 2027. " +
                 "Trip: -****\u00A0EUR in March 2027",
             // and in words
-            "Steps start at October's ****\u00A0EUR",
+            "Steps start from October, ****\u00A0EUR",
             "**** EUR less than with no change",
             "Shopping at ****\u00A0EUR",
             "****\u00A0EUR in October",

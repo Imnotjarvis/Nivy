@@ -47,13 +47,12 @@ fun rememberScrollPositionListState(key: String, params: String = ""): LazyListS
 
 /**
  * How far a page that isn't a list is scrolled. A page [covered] by one opened from it, as it says
- * when it stops showing, comes back to where it was left; left for good, it starts at its top, or
- * at its [start].
+ * when it stops showing, comes back to where it was left; left for good, it starts at its top.
  * @param key value for comparing screen
  */
 @Composable
-fun rememberPageScrollState(key: String, start: Int = 0, covered: () -> Boolean): ScrollState {
-    val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(coveredPages[key] ?: start) }
+fun rememberPageScrollState(key: String, covered: () -> Boolean): ScrollState {
+    val scrollState = rememberSaveable(saver = ScrollState.Saver) { ScrollState(coveredPages[key] ?: 0) }
     val stillThere by rememberUpdatedState(covered)
     DisposableEffect(key) {
         onDispose { if (stillThere()) coveredPages[key] = scrollState.value else coveredPages.remove(key) }

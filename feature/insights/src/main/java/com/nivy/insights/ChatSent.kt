@@ -36,7 +36,6 @@ internal fun chatGroups(goesAlong: GoesAlong): List<SentGroup> {
                 } else {
                     slidersAt(turn, given)
                 },
-                wraps = true,
             )
         },
     )
@@ -45,7 +44,7 @@ internal fun chatGroups(goesAlong: GoesAlong): List<SentGroup> {
         title = stringResource(R.string.insights_sliders_sent),
         lines = listOf(stringResource(R.string.insights_sliders_sent_line)),
         rows = goesAlong.set.map { slider ->
-            SentRow(given.shown(slider.label), shownAmount(slider.amount, given.currency), wraps = true)
+            SentRow(given.shown(slider.label), shownAmount(slider.amount, given.currency))
         },
     )
     return listOfNotNull(questions, sliders.takeIf { it.rows.isNotEmpty() })

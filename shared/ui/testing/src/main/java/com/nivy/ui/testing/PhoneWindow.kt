@@ -28,13 +28,14 @@ val NarrowPhone = phoneAt2x(width = 720, height = 1_480)
 val LargeTextPhone = NarrowPhone.copy(fontScale = 2f)
 
 /**
- * A phone's window around a test's [preview], with its bars, and its [keyboard] while that's open. A field
- * that's typed in asks for the phone's own keyboard, which the tests' renderer can crash starting: here the
+ * A phone's window around a test's [preview], with its bars, and its [keyboard] while that's open. The
+ * [navigationBar] is a finger's, 24 dp; a picture that has one of three buttons drawn over it gives that one's
+ * height, or what stands over the bar is drawn under it. A field that's typed in asks for the phone's own keyboard, which the tests' renderer can crash starting: here the
  * asking ends.
  */
 @Composable
-fun PhoneWindow(keyboard: Dp = 0.dp, preview: @Composable () -> Unit) {
-    WithNavigationBar(height = 24.dp, statusBar = 40.dp, keyboard = keyboard) {
+fun PhoneWindow(keyboard: Dp = 0.dp, navigationBar: Dp = 24.dp, preview: @Composable () -> Unit) {
+    WithNavigationBar(height = navigationBar, statusBar = 40.dp, keyboard = keyboard) {
         InterceptPlatformTextInput(interceptor = { _, _ -> awaitCancellation() }) {
             CompositionLocalProvider(
                 LocalSoftwareKeyboardController provides NoKeyboard,

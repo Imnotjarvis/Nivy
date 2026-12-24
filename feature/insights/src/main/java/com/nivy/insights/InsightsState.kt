@@ -10,8 +10,9 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
  * Insights' page: the [period] whose totals are sent, its own and not the app's, the [payload] of it once
  * it's put together, with what says which [totals] those are, as a [SavedTurn] names the ones it was asked
  * over, the [question] being typed, and over it the chat: the turns [before] the last question, their
- * answers whole, the oldest first, what the page [shows] of that one, and what the chat [cost] so far in US
- * dollars, null until some of it is known. [model] is the OpenRouter model's whole id. [choosePeriod] and
+ * answers whole, the oldest first, so many of which are [earlier] than those on the page until it's scrolled to
+ * its top, what the page [shows] of the last one, and what the chat [cost] so far in US dollars, null until some
+ * of it is known. [model] is the OpenRouter model's whole id. [choosePeriod] and
  * [showingSent] are the sheets open.
  */
 @Immutable
@@ -21,6 +22,7 @@ data class InsightsState(
     val totals: String?,
     val question: String,
     val before: List<SavedTurn>,
+    val earlier: Int,
     val shows: InsightsShows,
     val cost: Double?,
     val model: String,
@@ -78,8 +80,10 @@ internal fun wholeTurns(before: List<SavedTurn>, shows: InsightsShows): List<Sav
 internal val InsightsShows.asked: Boolean get() = this is InsightsShows.Answer || this is InsightsShows.Failed
 
 /** Whether an answer is on its way: nothing else is asked until it's there. */
-internal val InsightsShows.underway: Boolean
-    get() = this is InsightsShows.Answer && (progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing)
+internal val InsightsShows.underway: Boolean get() = this is InsightsShows.Answer && progress.underway
+
+/** Whether more of an answer is to come. */
+internal val AnswerProgress.underway: Boolean get() = this == AnswerProgress.Waiting || this == AnswerProgress.Writing
 
 /** Whether the last question got no answer, or only part of it, so it can be tried again. */
 internal val InsightsShows.fellShort: Boolean
@@ -132,6 +136,9 @@ sealed interface InsightsEvent {
      * [scene].
      */
     data class SetInAnswer(val turn: Long, val scene: Int, val path: String, val value: Double) : InsightsEvent
+
+    /** Shows more of the turns from before those on the page, as it's scrolled to its top. */
+    data object ShowEarlier : InsightsEvent
 
     /** Clears the chat, to be undone while the message about it shows. */
     data object Clear : InsightsEvent
