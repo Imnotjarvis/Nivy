@@ -1,5 +1,6 @@
 package com.nivy.wallet.ui.component
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 import com.nivy.design.system.colors.ColorMode
+import com.nivy.design.system.motion.appearTween
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -33,11 +36,19 @@ internal data class PieSlice(val color: Color, val amount: Double)
 
 /**
  * A donut of [slices], clockwise from the top, around a hole that shows the panel it's on. With one
- * [picked], by its index, the others fade; a tap on a slice reports its index, and a tap elsewhere null.
+ * [picked], by its index, the others fade, in 200 ms; a tap on a slice reports its index, and a tap
+ * elsewhere null.
  */
 @Composable
 internal fun PieChart(slices: ImmutableList<PieSlice>, picked: Int?, onTap: (Int?) -> Unit) {
     val arcs = remember(slices) { arcs(slices) }
+    // Read as they're drawn.
+    val shown = slices.indices.map { index ->
+        key(index) {
+            val whole = picked == null || index == picked
+            animateFloatAsState(if (whole) 1f else FadedAlpha, appearTween(), label = "slice")
+        }
+    }
     val currentOnTap by rememberUpdatedState(onTap)
     val gapColor = MaterialTheme.colorScheme.surfaceVariant
     Canvas(
@@ -59,7 +70,7 @@ internal fun PieChart(slices: ImmutableList<PieSlice>, picked: Int?, onTap: (Int
         arcs.forEachIndexed { index, arc ->
             drawArc(
                 color = arc.color,
-                alpha = if (picked == null || index == picked) 1f else FadedAlpha,
+                alpha = shown[index].value,
                 startAngle = (arc.start - QuarterTurn).toFloat(),
                 sweepAngle = arc.sweep.toFloat(),
                 useCenter = false,

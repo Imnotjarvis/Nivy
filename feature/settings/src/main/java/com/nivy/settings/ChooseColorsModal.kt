@@ -1,7 +1,6 @@
 package com.nivy.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -36,14 +35,15 @@ import com.nivy.base.model.ColorPalette
 import com.nivy.design.system.colors.Black
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.colors
-import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
-import com.nivy.wallet.ui.theme.components.NivyIcon
+import com.nivy.wallet.ui.theme.components.ChoiceTick
+import com.nivy.wallet.ui.theme.components.choiceColor
+import com.nivy.wallet.ui.theme.components.choiceFrame
+import com.nivy.wallet.ui.theme.components.chosenShare
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 
@@ -159,13 +159,14 @@ private fun Option(
     onClick: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
-    val content = if (selected) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
+    val share = chosenShare(selected)
+    val content = choiceColor(share)
     Row(
         modifier = Modifier
             .padding(horizontal = 24.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(shape)
-            .then(if (selected) Modifier.background(Nivy, shape) else Modifier.border(SoftOutline, shape))
+            .choiceFrame(share, SoftOutline, shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(start = 4.dp, top = 12.dp, end = 16.dp, bottom = 12.dp)
             .testTag(tag),
@@ -176,13 +177,7 @@ private fun Option(
                 // The tick's room, of no height: the tick is centered on the name and the rows
                 // stay as tall.
                 Box(Modifier.width(32.dp).height(0.dp), contentAlignment = Alignment.Center) {
-                    if (selected) {
-                        NivyIcon(
-                            modifier = Modifier.wrapContentHeight(unbounded = true),
-                            icon = R.drawable.ic_check,
-                            tint = content,
-                        )
-                    }
+                    ChoiceTick(share, content, Modifier.wrapContentHeight(unbounded = true))
                 }
                 Text(
                     text = name,
@@ -193,14 +188,14 @@ private fun Option(
                 Text(
                     modifier = Modifier.padding(start = 32.dp),
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall.copy(color = if (selected) content else Gray),
+                    style = MaterialTheme.typography.bodySmall.copy(color = choiceColor(share, off = Gray)),
                 )
             }
         }
         // The patch, drawn 6 dp out around the swatches, outside their room: the rows stay as tall.
-        val well = MaterialTheme.colorScheme.surface
+        val well = MaterialTheme.colorScheme.surface.copy(alpha = share)
         Row(
-            modifier = Modifier.thenIf(selected) {
+            modifier = Modifier.thenIf(share > 0f) {
                 drawBehind {
                     val inset = 6.dp.toPx()
                     val wellSize = Size(size.width + 2 * inset, size.height + 2 * inset)

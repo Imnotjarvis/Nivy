@@ -285,7 +285,8 @@ fun Color.onTint(tint: Color): Color {
     return shade
 }
 
-private fun contrastOf(a: Color, b: Color): Double = contrastOf(a.luminance().toDouble(), b.luminance().toDouble())
+/** The WCAG contrast ratio of two colors, from 1:1 for two alike to 21:1 for black and white. */
+fun contrastOf(a: Color, b: Color): Double = contrastOf(a.luminance().toDouble(), b.luminance().toDouble())
 
 /**
  * The WCAG contrast ratio of two colors whose relative luminances are [a] and [b]: the lighter's

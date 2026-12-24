@@ -309,7 +309,12 @@ One that looks smaller than those around it gives way to another drawing, as
   (`readableOn`); one not chosen is outlined. A choice of words alone, like a tag or All time, is a
   `ChoiceChip`. An option holding a picture keeps the picture on its own colors, beside or under its
   name on the accent; an icon, a month or a unit in a grid takes the accent without a tick, as
-  there's no room for one.
+  there's no room for one. Another chosen, the change is seen on its way: a track's fill
+  (`SegmentedTrack`) glides from one to the other, each label in the color that reads on it only
+  where it is, and turns without a stop where a third is picked meanwhile; a choice that lies alone
+  takes its fill, and its tick's room, as the one before gives them up, in 200 ms, what's on it in
+  whichever of its two colors reads on the fill so far (`chosenShare`, `choiceFrame`, `choiceColor`,
+  `ChoiceTick`).
 - **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
@@ -325,7 +330,8 @@ One that looks smaller than those around it gives way to another drawing, as
   saying each whole. A month that can't be picked is its name alone, in grey.
 - **Sliders:** one slider everywhere, `NivySlider`: a round thumb on a thin track, in the accent up
   to the thumb, over what its two ends stand for, in grey. What it's set to is said in words over
-  it, never by where the thumb is alone, and TalkBack reads the same words.
+  it, never by where the thumb is alone, and TalkBack reads the same words. The thumb glides from
+  stop to stop, and on a track without stops it's where the finger is.
 - **Fields:** a field isn't a choice, so it's never filled with the accent; at most the accent
   outlines it while it's typed in. Until then it's filled with grey, or has the soft outline, as a
   search bar has. Only the box of Insights' question stands out from its page, with the pill bar's
@@ -402,7 +408,9 @@ One that looks smaller than those around it gives way to another drawing, as
   it, which starts anew each time it opens (`dialogOpening`). Its × and its main action sit at its
   foot, clear of the navigation bar, on the sheet's color, and × leaves things as they were. A choice
   a sheet's row opens, as the buckets' Carry over month, unfolds in place under the row, the sheet
-  scrolling to show it, never as a second sheet over it.
+  scrolling to show it, never as a second sheet over it. What a choice in it swaps for something
+  taller or shorter, as a planned payment's One time for Multiple times, fades from one to the other
+  as the sheet goes to its new height (`SwapInPlace`), rather than jump there.
 - **Coming, going and Back:** a page, a sheet or a `MenuPanel` menu comes in 200 ms and goes in 150
   (`appearTween`, `leaveTween`). While Back is held, a page or a sheet draws back with the finger
   (`BackPreview`) and shows what's behind it, dimmed: a page shrinks to 90% over the one it was opened
@@ -656,17 +664,18 @@ One that looks smaller than those around it gives way to another drawing, as
   color, two of which can come out alike: from the largest, which stands most off the panel, on to
   the smallest, at 3:1 (`partGreys`), its dot the same. Two slices that are greys, or of the same
   color, have a gap in the panel's color between them. A part picked on the donut is chosen on its
-  row (the accent, a tick in the dot's place) and comes first; the other rows stay plain rather than
-  outlined, as they're the donut's key first. "Show all" under the donut lets go of the pick, and so
-  does a tap in the donut's hole. Rows that open something are 48 dp tall, so all of a row answers a
-  tap. A long name goes on onto more lines, the dot beside its first, never cut. The title says how
-  they split it ("Where it went", "Where it came from"; by account, "Paid from", "Paid into") and
-  the legend counts them ("4 categories"). The finding is the part that took the most and its share
-  ("Groceries took the most, 41.6%"), left out when it's the only one or another took as much. Under
-  it, in grey, Expenses and Income say how a month compares with the one before: a finished one with
-  all of it ("86.00 EUR more than in October"), the one running with the same days of it ("86.00 EUR
-  more than by Oct 9"). Budgets' Where it went is one bar split into its parts, over a row for
-  each with a dot in its color; in minimal colors each keeps its own grey as a mark (`asMark`).
+  row (the accent, a tick in the dot's place) and comes first, gliding there as the other slices
+  fade; the other rows stay plain rather than outlined, as they're the donut's key first. "Show all"
+  under the donut lets go of the pick, and so does a tap in the donut's hole. Rows that open
+  something are 48 dp tall, so all of a row answers a tap. A long name goes on onto more lines, the
+  dot beside its first, never cut. The title says how they split it ("Where it went", "Where it came
+  from"; by account, "Paid from", "Paid into") and the legend counts them ("4 categories"). The
+  finding is the part that took the most and its share ("Groceries took the most, 41.6%"), left out
+  when it's the only one or another took as much. Under it, in grey, Expenses and Income say how a
+  month compares with the one before: a finished one with all of it ("86.00 EUR more than in
+  October"), the one running with the same days of it ("86.00 EUR more than by Oct 9"). Budgets'
+  Where it went is one bar split into its parts, over a row for each with a dot in its color; in
+  minimal colors each keeps its own grey as a mark (`asMark`).
 - **Type sizes:** a page's title is 24 sp (`headlineSmall`, ExtraBold), and so is a name typed as a
   title (`NivyTitleTextField`). A page's figure is 32 sp, `BalanceRow`'s own size, and whole: Home's
   balance isn't shortened. A figure that follows from it, like Balance's after planned payments, is

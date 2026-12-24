@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -28,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.nivy.data.model.SimulationItemId
 import com.nivy.design.system.colors.Nivy
-import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.readableTint
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.simulator.UnderFloor
 import com.nivy.wallet.domain.pure.simulator.WhatIf
@@ -41,6 +40,9 @@ import com.nivy.wallet.ui.component.wholeAmount
 import com.nivy.wallet.ui.edit.core.ChipFrame
 import com.nivy.wallet.ui.edit.core.ChipIcon
 import com.nivy.wallet.ui.edit.core.ChipStyle
+import com.nivy.wallet.ui.theme.components.ChoiceRoom
+import com.nivy.wallet.ui.theme.components.choiceColor
+import com.nivy.wallet.ui.theme.components.chosenShare
 import com.nivy.wallet.utils.formatAmount
 import com.nivy.wallet.utils.unbroken
 
@@ -73,18 +75,21 @@ internal fun ItemChips(
     ) {
         items.forEach { item ->
             val set = item.item.id == explored
-            val content = if (set) readableTint(Nivy, White) else MaterialTheme.colorScheme.onSurface
-            ChipFrame(filled = set, fill = Nivy, onPanel = true) {
+            val share = chosenShare(set)
+            val content = choiceColor(share)
+            ChipFrame(filled = true, fill = lerp(MaterialTheme.colorScheme.surface, Nivy, share)) {
                 Row(
                     modifier = Modifier
                         .fillMaxHeight()
                         .selectable(selected = set, role = Role.RadioButton) { onExplore(item.item.id) }
-                        .padding(start = if (set) 12.dp else 16.dp, end = 16.dp),
+                        .padding(end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (set) {
-                        ChipIcon(icon = R.drawable.ic_check, color = content)
-                        Spacer(Modifier.width(8.dp))
+                    ChoiceRoom(share, start = 12.dp, bare = 16.dp) {
+                        Row {
+                            ChipIcon(icon = R.drawable.ic_check, color = content)
+                            Spacer(Modifier.width(8.dp))
+                        }
                     }
                     Text(
                         text = item.item.title.value,
