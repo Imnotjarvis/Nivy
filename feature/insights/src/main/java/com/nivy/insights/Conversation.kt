@@ -3,7 +3,6 @@ package com.nivy.insights
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,6 +64,7 @@ import com.nivy.design.system.colors.headerTintOver
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.thenIf
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.ui.R
@@ -201,7 +201,7 @@ private fun Suggestion(question: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(PillShape)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         text = question,

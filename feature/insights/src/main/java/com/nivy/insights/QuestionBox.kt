@@ -1,7 +1,6 @@
 package com.nivy.insights
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +39,7 @@ import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.nestedShape
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ClearIcon
@@ -95,7 +95,7 @@ internal fun QuestionBox(
             .fillMaxWidth()
             .shadow(MessageElevation, shape)
             .background(colors.surface, shape)
-            .border(FloatingBlockEdge, if (typing) Nivy else colors.surfaceVariant, shape),
+            .outline(FloatingBlockEdge, if (typing) Nivy else colors.surfaceVariant, shape),
     ) {
         QuestionField(
             // The first to give way where the keyboard and larger text leave little room: it scrolls.

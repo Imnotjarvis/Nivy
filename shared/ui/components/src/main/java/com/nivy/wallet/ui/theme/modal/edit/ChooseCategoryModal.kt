@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.theme.modal.edit
 
 import com.nivy.design.system.colors.tinted
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -41,6 +40,7 @@ import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.design.utils.thenIf
@@ -220,7 +220,7 @@ private fun CategoryRow(
     val frame = when {
         selected -> Modifier.background(Nivy, PillShape)
         takenByEnter -> Modifier.background(MaterialTheme.colorScheme.surfaceVariant, PillShape)
-        else -> Modifier.border(SoftOutline, PillShape)
+        else -> Modifier.outline(SoftOutline, PillShape)
     }
 
     Row(

@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.edit.core
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.wallet.ui.theme.components.NivyIcon
 
 /**
@@ -53,7 +53,7 @@ fun ChipFrame(
         modifier = when {
             filled -> pill.background(fill, PillShape)
             onPanel -> pill.background(MaterialTheme.colorScheme.surface, PillShape)
-            else -> pill.border(SoftOutline, PillShape)
+            else -> pill.outline(SoftOutline, PillShape)
         },
         verticalAlignment = Alignment.CenterVertically,
         content = content,

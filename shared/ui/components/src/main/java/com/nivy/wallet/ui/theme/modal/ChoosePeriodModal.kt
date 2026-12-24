@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.modal
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.IntervalType
+import com.nivy.design.system.shapes.outline
 import com.nivy.domain.RootScreen
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
@@ -266,7 +266,7 @@ private fun IntervalFromToDate(
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .clip(PillShape)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable {
                 (context as RootScreen).pickDate(
                     // Up to the other end's own day, for a range of that day alone.

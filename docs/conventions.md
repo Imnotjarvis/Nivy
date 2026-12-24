@@ -288,14 +288,19 @@ One that looks smaller than those around it gives way to another drawing, as
   which minimal colors don't have; an editor's amount, its one figure, has no line under it, and a
   tap on it brings up the number keys. A control that would do nothing, like search's × with nothing
   typed, isn't shown.
-- **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads. A
-  block close inside another one's corners, 8 dp in like a switch's selected half, the + in the pill
-  bar or what's in the box of Insights' question, takes `nestedShape(inset)`: the radius less the
-  gap, so the corners stay concentric. Further in, like a card's chips and buttons, it keeps the
-  whole radius: less a wider gap, its corners would come out nearly square. Where the corners are
-  too round for its arrow to follow, 48 dp across, the last row of Insights' box is further in: as
-  far from their curve as from the sides. The home screen widgets take the radius too, from Android
-  12 (`WidgetCornerRadius`); before, their backgrounds keep 16 dp.
+- **Corners:** one radius, the corner radius setting (`AppCornerRadius`), which every shape reads,
+  on one curve, an iPhone's (`smoothCorners`): a side starts to bend a little before a quarter
+  circle would, so a square block goes through a rounded square to a circle as its corners grow. A
+  pill's ends stay half circles. A new shape comes from `NivyShapes.kt` or `smoothCorners`, never
+  from a `RoundedCornerShape` or a `drawRoundRect` on the app's radius; a chart's marks, a few dp
+  across, where the two are the same to the eye, are drawn as they come. A block close inside another
+  one's corners, 8 dp in like a switch's selected half, the + in the pill bar or what's in the box
+  of Insights' question, takes `nestedShape(inset)`: the radius less the gap, so the corners stay
+  concentric. Further in, like a card's chips and buttons, it keeps the whole radius: less a wider
+  gap, its corners would come out nearly square. Where the corners are too round for its arrow to
+  follow, 48 dp across, the last row of Insights' box is further in: as far from their curve as from
+  the sides. The home screen widgets take the radius too, from Android 12 (`WidgetCornerRadius`), on
+  quarter circles, all Android draws there; before, their backgrounds keep 16 dp.
 - **Outlines:** one, `SoftOutline`, 2 dp in the panels' color, around whatever can be tapped and
   isn't filled: a button, a chip, a choice that isn't chosen, a search bar, the month bar. It's
   faint on purpose: the words or the icon in it say what it is, and only what's chosen stands out.
@@ -304,7 +309,8 @@ One that looks smaller than those around it gives way to another drawing, as
   outlined in that color, as Budgets' Add a budget is. A stronger line is only for what can't be
   told without one: a box not ticked, a switch that's off, today in the calendar, a chart's marks,
   and, in the accent, a field while it's typed in or what it opens is open. The number keys have
-  none.
+  none. They're drawn with `Modifier.outline`, not Compose's `border`, which makes a bitmap of the
+  whole block each time it draws the app's corners.
 - **Chosen:** a chosen item is filled with the accent and has a tick, its content readable on it
   (`readableOn`); one not chosen is outlined. A choice of words alone, like a tag or All time, is a
   `ChoiceChip`. An option holding a picture keeps the picture on its own colors, beside or under its

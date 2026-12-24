@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.data.model.Account
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import kotlinx.coroutines.flow.first
 
@@ -149,7 +149,7 @@ private fun AddAccount(
     Row(
         modifier = Modifier
             .clip(PillShape)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable(onClick = onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically

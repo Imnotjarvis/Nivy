@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import com.nivy.design.system.shapes.PillShape
@@ -13,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.readableTint
@@ -45,7 +45,7 @@ fun CircleButton(
         modifier = modifier
             .clip(PillShape)
             .background(backgroundColor, PillShape)
-            .border(2.dp, borderColor, PillShape)
+            .outline(2.dp, borderColor, PillShape)
             .clickable(onClick = onClick) // enlarge click area
             .padding(clickAreaPadding),
         icon = icon,

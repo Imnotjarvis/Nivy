@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.DraggableState
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -22,10 +21,12 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.system.shapes.smoothCorners
 import com.nivy.design.utils.thenIf
 
 /**
@@ -130,13 +131,13 @@ fun Modifier.swipeBack(swipe: SwipeBack, dragAnywhere: Boolean): Modifier =
         }
         .graphicsLayer {
             translationY = swipe.offsetPx
-            val radius = swipe.cornerPx(density = this)
-            shape = RoundedCornerShape(topStart = radius, topEnd = radius)
-            clip = radius > 0f
+            val radius = swipe.corner(density = this)
+            shape = smoothCorners(topStart = radius, topEnd = radius)
+            clip = radius > 0.dp
         }
 
 /** Its top corners' radius, as far as it's down. */
-internal fun SwipeBack.cornerPx(density: Density): Float =
-    minOf(offsetPx, with(density) { AppCornerRadius.value.toPx() })
+internal fun SwipeBack.corner(density: Density): Dp =
+    minOf(with(density) { offsetPx.toDp() }, AppCornerRadius.value)
 
 private val SwipeBackDistance = 80.dp

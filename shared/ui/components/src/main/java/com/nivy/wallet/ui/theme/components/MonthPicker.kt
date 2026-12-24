@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.components
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.domain.pure.chart.ChartStep
@@ -92,7 +92,7 @@ private fun YearLine(year: Int, onEarlier: (() -> Unit)?, onLater: (() -> Unit)?
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
-            .border(SoftOutline, PillShape),
+            .outline(SoftOutline, PillShape),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.width(8.dp))

@@ -15,8 +15,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
@@ -31,6 +33,7 @@ import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.minimalTone
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.system.shapes.smoothCorners
 import com.nivy.wallet.domain.pure.forecast.Band
 import com.nivy.wallet.ui.component.ChartPointRing
 import com.nivy.wallet.ui.component.LikelyBandAlpha
@@ -161,12 +164,8 @@ private fun DrawScope.bubble(texts: List<TextLayoutResult>, x: Float, color: Col
     val paddingX = maxOf(BubblePaddingX.toPx(), radius / 2)
     val width = texts.maxOf { it.size.width } + 2 * paddingX
     val left = (x - width / 2).coerceIn(0f, (size.width - width).coerceAtLeast(0f))
-    drawRoundRect(
-        color,
-        topLeft = Offset(left, 0f),
-        size = Size(width, height),
-        cornerRadius = CornerRadius(radius)
-    )
+    val block = smoothCorners(AppCornerRadius.value).createOutline(Size(width, height), layoutDirection, this)
+    translate(left) { drawOutline(block, color) }
     var top = paddingY
     texts.forEach { text ->
         drawText(text, topLeft = Offset(left + paddingX, top))

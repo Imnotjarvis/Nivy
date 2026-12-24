@@ -11,7 +11,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.rememberDeferredTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -24,8 +23,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -40,6 +39,8 @@ import com.nivy.design.system.motion.CoveredDimAlpha
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.leaveTween
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.system.shapes.cornerReach
+import com.nivy.design.system.shapes.smoothCorners
 import com.nivy.design.utils.LocalPageHasStatusBar
 import com.nivy.design.utils.blockTouches
 import com.nivy.design.utils.thenIf
@@ -208,7 +209,7 @@ private fun Modifier.shrinksBack(preview: BackPreview) = graphicsLayer {
     scaleX = scale
     scaleY = scale
     translationX = preview.side * back * (size.width * (1f - HeldBackScale) / 2 - HeldBackMargin.toPx())
-    shape = RoundedCornerShape(AppCornerRadius.value * back)
+    shape = smoothCorners(AppCornerRadius.value * back)
     clip = back > 0f
 }
 
@@ -219,10 +220,10 @@ private fun Modifier.pageEdge(color: Color, preview: BackPreview, swipe: SwipeBa
     val back = preview.progress
     if (back == 0f && swipe.offsetPx == 0f) return@drawWithContent
     val line = PageEdge.toPx()
-    val radius = if (back > 0f) AppCornerRadius.value.toPx() * back else swipe.cornerPx(density = this)
-    clipRect(bottom = if (back > 0f) size.height else maxOf(radius, line)) {
+    val radius = if (back > 0f) AppCornerRadius.value * back else swipe.corner(density = this)
+    clipRect(bottom = if (back > 0f) size.height else maxOf(cornerReach(radius).toPx(), line)) {
         // Its outer half is outside the page, which is clipped to its corners.
-        drawRoundRect(color, cornerRadius = CornerRadius(radius), style = Stroke(line * 2))
+        drawOutline(smoothCorners(radius).createOutline(size, layoutDirection, this), color, style = Stroke(line * 2))
     }
 }
 

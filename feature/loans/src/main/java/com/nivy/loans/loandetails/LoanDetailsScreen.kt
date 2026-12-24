@@ -32,6 +32,7 @@ import com.nivy.design.system.colors.toComposeColor
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeTop
+import com.nivy.design.utils.roundedTop
 
 @Composable
 fun BoxWithConstraintsScope.LoanDetailsScreen(screen: LoanDetailsScreen) {
@@ -101,7 +102,7 @@ internal fun BoxWithConstraintsScope.UI(
                         .height(AppCornerRadius.value)
                         .fillMaxWidth()
                         .background(itemColor)
-                        .background(MaterialTheme.colorScheme.surface, ShapeTop)
+                        .roundedTop(MaterialTheme.colorScheme.surface)
                 )
             }
 

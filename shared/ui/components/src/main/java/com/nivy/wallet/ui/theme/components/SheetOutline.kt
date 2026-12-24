@@ -7,8 +7,8 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeTop
+import com.nivy.design.system.shapes.cornerReach
 
 /**
  * A sheet's outline, over it, along its top and round its corners only: the sheet runs from
@@ -18,7 +18,7 @@ import com.nivy.design.system.shapes.ShapeTop
  */
 internal fun Modifier.topOutline(color: Color) = drawWithContent {
     drawContent()
-    clipRect(bottom = maxOf(AppCornerRadius.value.toPx(), SheetOutline.toPx())) {
+    clipRect(bottom = maxOf(cornerReach().toPx(), SheetOutline.toPx())) {
         drawOutline(
             outline = ShapeTop.createOutline(size, layoutDirection, this),
             color = color,

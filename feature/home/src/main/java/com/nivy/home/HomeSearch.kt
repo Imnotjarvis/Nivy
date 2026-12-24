@@ -2,7 +2,6 @@ package com.nivy.home
 
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import kotlin.math.roundToInt
@@ -157,7 +157,7 @@ private fun SearchButton(
             .height(SearchBarHeight)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable {
                 onClick()
             },
