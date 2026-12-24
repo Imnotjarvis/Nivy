@@ -13,12 +13,14 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.copy
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
+import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.mapper.PlannedPaymentRuleMapper
 import com.nivy.domain.UndoOffers
 import com.nivy.domain.usecase.HomeNumbers
 import com.nivy.domain.usecase.HomeNumbers.Companion.Today
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
+import com.nivy.domain.usecase.deleting.DeleteWithUndoUseCase
 import io.mockk.coEvery
 import io.mockk.mockk
 import java.time.Instant
@@ -59,6 +61,7 @@ abstract class PlanTest {
         tagRepository = home.tags,
     )
     private val undoOffers = UndoOffers(mockk(relaxed = true))
+    private val preferences = mockk<AppPreferences> { coEvery { declinedAutomaticPayments() } returns emptySet() }
     private val due = DueTransactionsUseCase(
         transactionRepository = home.transactions,
         plannedPaymentRuleRepository = rules,
@@ -68,9 +71,25 @@ abstract class PlanTest {
         plannedPaymentsGenerator = generator,
         creditCardChargeUseCase = mockk<CreditCardChargeUseCase> { coEvery { dated(any()) } answers { firstArg() } },
         exchangeUseCase = home.exchange,
-        appPreferences = mockk(),
+        appPreferences = preferences,
         timeProvider = phone,
         timeConverter = HomeNumbers.timeConverter,
+        databaseTransaction = databaseTransaction,
+        undoOffers = undoOffers,
+    )
+    private val deleteWithUndo = DeleteWithUndoUseCase(
+        transactionRepository = home.transactions,
+        tagRepository = home.tags,
+        plannedPaymentRuleRepository = rules,
+        dueTransactionsUseCase = due,
+        quickAddRepository = mockk(),
+        budgetRepository = mockk(),
+        loanRepository = mockk(),
+        loanTransactionsUseCase = mockk(),
+        simulationRepository = mockk(),
+        accountRepository = home.accounts,
+        accountValueRepository = mockk(),
+        appPreferences = preferences,
         databaseTransaction = databaseTransaction,
         undoOffers = undoOffers,
     )
@@ -134,7 +153,10 @@ abstract class PlanTest {
     protected suspend fun PlannedPaymentRule.skip(date: String) = due.skip(listOf(payment(date)))
 
     /** Deletes the payment due on [date] from its page. */
-    protected suspend fun PlannedPaymentRule.delete(date: String) = home.transactions.deleteById(payment(date).id)
+    protected suspend fun PlannedPaymentRule.delete(date: String) = deleteWithUndo.transaction(payment(date).id)
+
+    /** Deletes the payment due on [date] as an older version did: none is planned after it. */
+    protected suspend fun PlannedPaymentRule.loses(date: String) = home.transactions.deleteById(payment(date).id)
 
     /** Moves the payment due on [date] to another day, on its page, which sets noon of it. */
     protected suspend fun PlannedPaymentRule.move(date: String, to: String) =

@@ -57,6 +57,32 @@ class EndingPlanTest : PlanTest() {
     }
 
     @Test
+    fun `the only payment left deleted from its page ends the plan, and Undo brings both back`() = runTest {
+        // given: a payment made once, and a course down to its last one
+        val dentist = plan(from = "2026-11-20", to = null, every = null)
+        val course = plan(from = "2026-11-01", to = "2026-12-15")
+        course.pay("2026-11-01")
+
+        listOf(dentist to "2026-11-20", course to "2026-12-01").forEach { (plan, last) ->
+            val kept = plan.kept()
+
+            // when
+            plan.delete(last)
+
+            // then
+            plan.unpaid() shouldBe emptyList()
+            plan.kept() shouldBe null
+
+            // when
+            undo()
+
+            // then
+            plan.unpaid() shouldBe listOf(at(last))
+            plan.kept() shouldBe kept
+        }
+    }
+
+    @Test
     fun `paid in a time zone that keeps its clocks as they are, the last one skipped stays gone`() = runTest {
         // given: July 1, planned in Madrid for noon, is an hour later on that day by Dubai's count
         zone = ZoneId.of("Europe/Madrid")

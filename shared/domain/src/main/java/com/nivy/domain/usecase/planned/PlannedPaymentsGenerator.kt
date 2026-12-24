@@ -163,11 +163,12 @@ class PlannedPaymentsGenerator @Inject constructor(
 
     /**
      * Adds occurrences after the last one planned, so that up to [GeneratedInstancesLimit] stay
-     * unpaid, up to its end date. Nothing is deleted or re-created, so it is safe after paying or
-     * skipping: an occurrence planned once doesn't come back, though one skipped, or moved to another
-     * day, leaves no trace of itself. The rule remembers the last one ([PlannedPaymentRule.plannedUntil]);
-     * one from before it did takes the latest of its payments, and those [handledUpTo]. A rule left with
-     * nothing to pay, all of it paid or skipped up to its end, has ended.
+     * unpaid, up to its end date. Nothing is deleted or re-created, so it is safe after paying,
+     * skipping or deleting: an occurrence planned once doesn't come back, though one skipped, deleted
+     * or moved to another day leaves no trace of itself. The rule remembers the last one
+     * ([PlannedPaymentRule.plannedUntil]); one from before it did takes the latest of its payments, and
+     * those [handledUpTo]. A rule left with nothing to pay, all of it paid, skipped or deleted up to its
+     * end, has ended.
      * @return the occurrences it added
      */
     suspend fun topUp(rule: PlannedPaymentRule, handledUpTo: Instant): List<Transaction> {

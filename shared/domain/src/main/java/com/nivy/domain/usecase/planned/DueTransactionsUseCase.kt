@@ -82,20 +82,26 @@ class DueTransactionsUseCase @Inject constructor(
 
     /** Deletes the due [transactions] without paying them, and offers to bring them back. */
     suspend fun skip(transactions: List<Transaction>) {
-        val handled = databaseTransaction.run {
-            val due = stillDue(transactions)
-            // Deleted, a transaction takes its tags' links with it.
-            val tags = tagRepository.findByAssociatedId(due.map { AssociationId(it.id.value) })
-            val lastOfRule = due.groupBy { it.metadata.recurringRuleId }.mapValues { (_, all) -> all.maxOf { it.time } }
-            due.map { transaction ->
-                val id = AssociationId(transaction.id.value)
-                transactionRepository.deleteById(transaction.id)
-                afterHandled(transaction, handledUpTo = lastOfRule.getValue(transaction.metadata.recurringRuleId))
-                    .copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
-            }
-        }
+        val handled = databaseTransaction.run { delete(stillDue(transactions)) }
         if (handled.isEmpty()) return
         undoOffers.offer(Undoable.Skipped(handled.map { it.due })) { takeBack(handled) }
+    }
+
+    /**
+     * Deletes the [due] transactions, skipped or deleted from their page, which is the same to the rules
+     * that planned them: each goes on after them, or ends with its last one.
+     * @return what to take back, in one database transaction with what else the caller does
+     */
+    internal suspend fun delete(due: List<Transaction>): List<Handled> = databaseTransaction.run {
+        // Deleted, a transaction takes its tags' links with it.
+        val tags = tagRepository.findByAssociatedId(due.map { AssociationId(it.id.value) })
+        val lastOfRule = due.groupBy { it.metadata.recurringRuleId }.mapValues { (_, all) -> all.maxOf { it.time } }
+        due.map { transaction ->
+            val id = AssociationId(transaction.id.value)
+            transactionRepository.deleteById(transaction.id)
+            afterHandled(transaction, handledUpTo = lastOfRule.getValue(transaction.metadata.recurringRuleId))
+                .copy(tags = tags[id].orEmpty().map { TagAssociation(it.id, id) })
+        }
     }
 
     // Those of [transactions] neither paid nor skipped since the page read them: a second tap, before
@@ -140,7 +146,7 @@ class DueTransactionsUseCase @Inject constructor(
     }
 
     /**
-     * Once a transaction is paid or skipped, a one-time rule has nothing left to plan, and a
+     * Once a transaction is paid, skipped or deleted, a one-time rule has nothing left to plan, and a
      * recurring one gets more occurrences so that it keeps going, after those [handledUpTo].
      */
     private suspend fun afterHandled(transaction: Transaction, handledUpTo: Instant): Handled {
@@ -172,7 +178,7 @@ class DueTransactionsUseCase @Inject constructor(
     internal data class Settled(val paid: Transaction, val handled: Handled)
 
     /**
-     * A transaction that was [due], paid or skipped, and what that changed: its [rule] as it was,
+     * A transaction that was [due], paid, skipped or deleted, and what that changed: its [rule] as it was,
      * the occurrences [planned] after it, and the [tags] it lost. An automatic one deleted before the
      * app added it [addsItself] still, once it's back.
      */

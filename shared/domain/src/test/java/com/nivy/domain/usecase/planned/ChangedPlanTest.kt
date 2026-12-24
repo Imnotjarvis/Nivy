@@ -147,11 +147,11 @@ class ChangedPlanTest : PlanTest() {
 
     @Test
     fun `a plan that ends as it's changed brings back nothing skipped or deleted at the next change`() = runTest {
-        // given: nothing left to pay, December's deleted
+        // given: nothing left to pay, December's deleted in a version that didn't end the plan
         val course = plan(from = "2026-10-01", to = "2026-12-15")
         course.pay("2026-10-01")
         course.skip("2026-11-01")
-        course.delete("2026-12-01")
+        course.loses("2026-12-01")
 
         // when: it ends with the first change, its editor still open
         course.edited()

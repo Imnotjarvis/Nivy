@@ -47,9 +47,9 @@ class PlannedPaymentDatesUseCase @Inject constructor(
     /**
      * The next date of a plan with no payment planned ahead. PlannedPaymentsGenerator plans up to 72
      * of them, within three years: a daily plan left unpaid for longer has only overdue ones, and one
-     * whose next payment was deleted may have none. That's its first date [from] a day on, after the
-     * last one planned, or its last payment, paid or not; null once it has ended, or without one to
-     * follow.
+     * whose only payment went with the account it was moved to, or was deleted from its page in an older
+     * version, has none. That's its first date [from] a day on, after the last one planned, or its last
+     * payment, paid or not; null once it has ended, or without one to follow.
      */
     private suspend fun nextBySchedule(plan: PlannedPaymentRule, from: Instant): Instant? {
         val interval = plan.interval ?: return null
