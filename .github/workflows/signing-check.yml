@@ -1,0 +1,15 @@
+# Here for one run: GitHub must refuse the signing environment to any branch but main.
+name: Signing check
+on:
+  push:
+    branches: ['claude/project-thread-mlruy5']
+permissions: {}
+jobs:
+  refused:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    environment:
+      name: signing
+      deployment: false
+    steps:
+      - run: echo "This branch got the signing environment"
