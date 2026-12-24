@@ -3,6 +3,7 @@ package com.nivy.widget.balance
 import android.annotation.SuppressLint
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.glance.GlanceTheme
 import androidx.glance.unit.ColorProvider
@@ -89,6 +90,7 @@ internal fun WidgetColors.provider(tone: (WidgetTones) -> Color): ColorProvider 
  * time it draws the widget, so that a new wallpaper changes them without the app.
  */
 @Composable
+@ReadOnlyComposable
 @SuppressLint("RestrictedApi") // Glance has no other way to name one of Android's colors.
 internal fun ColorPalette.wallpaperAccent(theme: Theme, minimal: Boolean): ColorProvider? = when {
     this != ColorPalette.WALLPAPER || minimal || Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> null
