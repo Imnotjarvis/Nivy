@@ -100,8 +100,9 @@ private fun NotAddedRow(payment: NotAddedPayment, piece: PanelPiece, onAdd: () -
 /** "25.00 EUR at Mario Rossi", or what's known of it. */
 @Composable
 private fun NotAddedPayment.what(): String? {
-    val amount = if (amount != null && currency != null) keptAmount(amount, currency) else null
-    return if (amount != null && shop != null) stringResource(R.string.payments_amount_at, amount, shop) else amount ?: shop
+    if (amount == null || currency == null) return shop
+    val kept = keptAmount(amount, currency)
+    return if (shop == null) kept else stringResource(R.string.payments_amount_at, kept, shop)
 }
 
 @Composable

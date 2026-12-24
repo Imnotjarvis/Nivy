@@ -19,7 +19,7 @@ import java.time.LocalTime
 @ReadOnlyComposable
 internal fun momentText(moment: Instant): String {
     val local = local(moment)
-    return stringResource(R.string.payments_time, dayName(local.toLocalDate()), clock(local.toLocalTime()))
+    return stringResource(R.string.payments_time, dayName(local.toLocalDate()).unbroken(), clock(local.toLocalTime()))
 }
 
 /** When one of the chosen apps last posted a notification, in a sentence; null: none has yet. */

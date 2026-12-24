@@ -1806,8 +1806,6 @@
     <string name="payments_your_apps">Your apps</string>
     <string name="payments_your_apps_note">The account each one pays from</string>
     <string name="payments_card">Card ending %1$s</string>
-    <!-- Its account was deleted -->
-    <string name="payments_choose_account">Choose</string>
     <string name="payments_change_apps">Change apps</string>
     <!-- The last 30 days, and "Today at 9:41 PM" -->
     <string name="payments_time">%1$s at %2$s</string>

@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,10 +26,11 @@ import com.nivy.wallet.ui.theme.components.BarRoom
 import com.nivy.wallet.ui.theme.components.EmptyState
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
+import com.nivy.wallet.ui.theme.modal.dialogData
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 
-/** Every app on the phone, those the search finds, to pick one that isn't on the page. A tap closes it. */
+/** Every app on the phone, or those the search finds, to pick one that isn't on the page. A tap closes it. */
 @Composable
 internal fun BoxWithConstraintsScope.PhoneAppsSheet(
     visible: Boolean,
@@ -39,6 +39,9 @@ internal fun BoxWithConstraintsScope.PhoneAppsSheet(
     dismiss: () -> Unit,
     onChoose: (PaymentAppsEvent.Choose) -> Unit,
 ) {
+    // What's picked shows on the page: the sheet closes as it was.
+    val ticked = dialogData(chosen, visible)
+
     NivyModal(
         visible = visible,
         dismiss = dismiss,
@@ -47,9 +50,6 @@ internal fun BoxWithConstraintsScope.PhoneAppsSheet(
         includeActionsRowPadding = false,
         scrollState = null,
     ) {
-        val view = LocalView.current
-        LaunchedEffect(Unit) { hideKeyboard(view) }
-
         // While the keyboard is open the list takes the title's room.
         val typing = isKeyboardVisible()
         if (!typing) {
@@ -70,6 +70,7 @@ internal fun BoxWithConstraintsScope.PhoneAppsSheet(
         Spacer(Modifier.height(12.dp))
 
         val query = search.text.trim()
+        val view = LocalView.current
         val found = remember(apps, query) { apps.filter { it.name.contains(query, ignoreCase = true) } }
         LazyColumn(
             modifier = Modifier.weight(1f),
@@ -80,7 +81,7 @@ internal fun BoxWithConstraintsScope.PhoneAppsSheet(
             items(found, key = { it.packageName }) { app ->
                 AppRow(
                     app = app,
-                    chosen = app.packageName in chosen,
+                    chosen = app.packageName in ticked,
                     onChoose = {
                         hideKeyboard(view)
                         dismiss()

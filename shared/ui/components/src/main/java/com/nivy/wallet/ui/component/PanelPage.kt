@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,11 +63,7 @@ fun PanelPage(
 ) {
     // Measured, so that the list's end stays clear of it in any text size.
     var footHeight by remember { mutableIntStateOf(0) }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .navigationBarsPadding()
-    ) {
+    Box(modifier.fillMaxSize()) {
         Column {
             PageHeader(
                 modifier = Modifier.statusBarsPadding(),
@@ -73,12 +72,18 @@ fun PanelPage(
                 end = end,
             )
 
+            // The list goes on under the foot or the navigation bar, and ends clear of it.
+            val endRoom = if (foot != null) {
+                densityScope { footHeight.toDp() } + 8.dp
+            } else {
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + PageEnd
+            }
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
                     // The note close under the title; a panel or a section's title brings its own room.
                     top = if (note != null) 8.dp else 0.dp,
-                    bottom = if (foot != null) densityScope { footHeight.toDp() } + 8.dp else PageEnd,
+                    bottom = endRoom,
                 ),
             ) {
                 if (note != null) item { PageNote(note) }
@@ -98,6 +103,7 @@ fun PanelPage(
                         // The list fades out over the button, or over the note, never behind it.
                         endY = if (footNote != null) 16.dp else 32.dp,
                     )
+                    .navigationBarsPadding()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -148,8 +154,8 @@ fun PageAction(
 
 /** The room over a page's first panel, as every page's has, where no section's title gives it. */
 @Composable
-fun PanelGap() {
-    Spacer(Modifier.height(16.dp))
+fun PanelGap(modifier: Modifier = Modifier) {
+    Spacer(modifier.height(16.dp))
 }
 
 /** A section's title over its panel, as Settings has them, with a grey [note] on what it holds. */

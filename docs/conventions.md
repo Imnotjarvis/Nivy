@@ -661,8 +661,13 @@ One that looks smaller than those around it gives way to another drawing, as
   currency first, of all those Nivy knows but the base, then opens the same keypad. A transfer's
   rate opens on it too, from its editor's page, and can always go back to the market's
   (`RateHeader`).
-- **Imports:** every page of an import is an `ImportPage`: a header that stays, in onboarding with
-  Skip at its end, panels, and the main action at the foot, as wide as the panels. What
+- **Pages of panels:** an import's pages and those of the payments from notifications are
+  `PanelPage`s: a header that stays, a grey note under it where there's something to say of the whole
+  page, panels of `PanelRow`s, or of `SettingRow`s where they're settings, and the main action, if
+  there's one, at the foot, as wide as the panels. What it still waits for is said over it ("Pick at
+  least one").
+- **Imports:** every page of an import is an `ImportPage`: a `PanelPage`, in onboarding with Skip at
+  its header's end. What
   to import from is a row each of one panel, and so are the steps to a file, each with its number. A
   CSV file's page has the file's first rows, then a row a field, in a panel each for the columns
   Nivy needs, those a file can have, and transfers': the field over what its column reads as, in
@@ -686,6 +691,11 @@ One that looks smaller than those around it gives way to another drawing, as
   instead, and what to do, in the text's color, as the weekly backup's does when it can't get to its
   folder. Deleting everything is a panel of its own under Your data's, away from what's tapped more
   often, in the text's color, behind two confirmations: no red, and no Danger zone.
+- **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
+  leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
+  can't listen, the switch's line says why in the text's color, and the row under it does something
+  about it. A payment that wasn't added has why as its name, what's known of it in grey, and "Add it"
+  at its end, except where nothing was paid.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
   which way the money went, one over the other where both names don't fit on a line. A compact row

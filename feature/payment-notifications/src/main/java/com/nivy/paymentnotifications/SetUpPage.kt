@@ -83,7 +83,7 @@ private fun SetUpRow(
     )
 
     SetUpRow.GreySwitch -> SettingRow(
-        icon = R.drawable.ic_question_mark,
+        icon = R.drawable.ic_toggle,
         name = stringResource(R.string.payments_grey_switch),
         description = stringResource(R.string.payments_grey_switch_note),
         piece = piece,
@@ -160,11 +160,14 @@ private fun tryItText(tryIt: TryIt?): String = when (tryIt) {
 /** How many payments were added and how many weren't; a tap opens them. */
 @Composable
 private fun LastDaysRow(page: PaymentsPage.SetUp, onClick: () -> Unit) {
-    val nothing = page.added == 0 && page.notAdded == 0
     PanelRow(
         name = stringResource(R.string.payments_list),
         note = if (page.notAdded == 0) null else stringResource(R.string.payments_not_added, count(page.notAdded)),
-        value = stringResource(if (nothing) R.string.payments_none else R.string.payments_added, count(page.added)),
+        value = if (page.added == 0 && page.notAdded == 0) {
+            stringResource(R.string.payments_none)
+        } else {
+            stringResource(R.string.payments_added, count(page.added))
+        },
         piece = PanelPiece.Alone,
         onClick = onClick,
     )
@@ -172,8 +175,8 @@ private fun LastDaysRow(page: PaymentsPage.SetUp, onClick: () -> Unit) {
 
 /** What each app, or each card seen in a wallet, pays from, and the way to other apps. */
 private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onChoose: (SourceId) -> Unit) {
-    // The last, without a source, changes the apps.
-    panel(page.sources + null, key = { it?.source ?: ChangeApps }) { row, piece ->
+    // The last, without a source, changes the apps. A key is kept in a Bundle, so a source's is its text.
+    panel(page.sources + null, key = { it?.source?.toString() ?: ChangeApps }) { row, piece ->
         if (row == null) {
             PanelRow(
                 name = stringResource(R.string.payments_change_apps),
@@ -184,7 +187,7 @@ private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onC
             PanelRow(
                 name = row.app,
                 note = row.card?.let { stringResource(R.string.payments_card, it) },
-                value = row.paysFrom ?: stringResource(R.string.payments_choose_account),
+                value = row.paysFrom ?: stringResource(R.string.choose),
                 piece = piece,
                 onClick = { onChoose(row.source) },
             )

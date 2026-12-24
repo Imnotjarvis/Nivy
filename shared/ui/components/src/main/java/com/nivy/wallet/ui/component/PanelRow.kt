@@ -144,8 +144,9 @@ fun RowName(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun RowValue(text: String, color: Color) {
+fun RowValue(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
+        modifier = modifier,
         text = text,
         textAlign = TextAlign.End,
         style = MaterialTheme.typography.numberBodyLarge.copy(color = color, fontWeight = FontWeight.Bold),

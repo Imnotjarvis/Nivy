@@ -1,7 +1,7 @@
 package com.nivy.paymentnotifications
 
 /**
- * The package names of wallets, and of the banks and cards common in Italy, that post a notification for a
+ * The package names of wallets, and of the banks and cards common in Italy, whose apps can tell about a
  * payment: those on the phone are offered first. "Another app" is for any that's missing.
  */
 internal val KnownBanks: Set<String> = setOf(
@@ -22,9 +22,7 @@ internal val KnownBanks: Set<String> = setOf(
     "com.intesasanpaolo.isybank.mobile", // isybank
     "com.unicredit", // UniCredit
     "eu.unicredit.internet.buddybank", // buddy UniCredit
-    "com.posteitaliane.spim", // Poste Italiane
-    "posteitaliane.posteapp.apppostepay", // Postepay
-    "posteitaliane.posteapp.appbpol", // BancoPosta
+    "com.posteitaliane.spim", // Poste Italiane, for BancoPosta and Postepay too
     "com.lynxspa.bancopopolare", // Banco BPM
     "com.opentecheng.android.webank", // Webank
     "it.gruppobper.ams.android.bper", // BPER
@@ -32,7 +30,6 @@ internal val KnownBanks: Set<String> = setOf(
     "it.bnl.apps.enterprise.hellobank", // Hello bank!
     "it.caitalia.apphub", // Crédit Agricole Italia
     "it.ing.banking", // ING
-    "it.ingdirect.app", // ING, its app before
     "com.fineco.it", // Fineco
     "com.mediolanum.android.fullbanca", // Mediolanum
     "com.sella.BancaSella", // Sella
