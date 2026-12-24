@@ -20,6 +20,7 @@ import com.nivy.design.system.colors.ColorMode
 import com.nivy.domain.features.Features
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.readOnly
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.MainScreen
@@ -179,6 +180,11 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            // Numbers are written, and read as they're typed, in the format chosen in the settings.
+            appPreferences.numberFormat.collect { AppNumberFormat.chosen = it }
+        }
+
+        viewModelScope.launch {
             // The bottom bar is pill-shaped or classic, as chosen in the settings.
             appPreferences.bottomBarStyle.collect { AppBottomBar.style = it }
         }
@@ -193,6 +199,9 @@ class RootViewModel @Inject constructor(
                 features.allFeatures.forEach { it.isEnabled(appContext) }
                 // So are the amounts to hide: the first screen would show them for a moment.
                 AmountPrivacy.hidden = appPreferences.hideAmounts.first()
+                // And the number format: an amount typed as soon as the app opens has to be read back
+                // as it was written, or it would be saved wrong.
+                AppNumberFormat.chosen = appPreferences.numberFormat.first()
                 // And the colors: it would open in Nivy's purple.
                 ColorMode.palette = appPreferences.colorPalette.first()
                 ColorMode.minimal = appPreferences.minimalColors.first()

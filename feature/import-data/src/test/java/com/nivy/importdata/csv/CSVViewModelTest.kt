@@ -6,6 +6,7 @@ import arrow.core.left
 import arrow.core.right
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.TransactionType
 import com.nivy.data.backup.ImportResult
 import com.nivy.data.file.FileSystem
@@ -15,6 +16,8 @@ import com.nivy.navigation.Navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
 import com.nivy.ui.testing.runComposeTest
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
@@ -81,6 +84,7 @@ class CSVViewModelTest {
 
     @After
     fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
         Dispatchers.resetMain()
     }
 
@@ -122,6 +126,29 @@ class CSVViewModelTest {
             // then
             columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
             important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
+        }
+    }
+
+    @Test
+    fun `a file is split and its amounts read the same whatever number format is chosen`() {
+        // given
+        val byCommas = "Date,Amount,Type,Account\n01/11/2026 10:00,\"1,234.50\",Expense,Bank\n"
+        val bySemicolons = "Date;Amount;Type;Account\n01/11/2026 10:00;1.234,50;Expense;Bank\n"
+
+        NumberDisplayFormat.entries.forEach { format ->
+            AppNumberFormat.chosen = format
+            listOf(byCommas, bySemicolons).forEach { text ->
+                file = text
+
+                // when
+                csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
+                    // then
+                    withClue("$format, $text") {
+                        columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
+                        important?.amountStatus shouldBe MappingStatus(listOf(1_234.5), success = true)
+                    }
+                }
+            }
         }
     }
 

@@ -1,6 +1,8 @@
 package com.nivy.wallet.ui.component
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.shouldBe
 import org.junit.After
 import org.junit.Before
@@ -19,6 +21,7 @@ class StatsAmountsTest {
     @After
     fun restore() {
         AmountPrivacy.hidden = false
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
         Locale.setDefault(locale)
     }
 
@@ -39,5 +42,38 @@ class StatsAmountsTest {
         AmountPrivacy.hidden = true
 
         listOf(5.0, 1_000.0, 12.5).map(::wholeOrCents) shouldBe listOf("5", "1,000", "12.50")
+    }
+
+    @Test
+    fun `they have the separators chosen, whatever the phone's language`() {
+        // given
+        val amounts = listOf(8_449.6, -1_234_567.0)
+        val edges = listOf(1_000.0, 1_250.5)
+
+        // when: a comma on a phone in English
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // then
+        amounts.map(::wholeAmount) shouldBe listOf("8.450", "-1.234.567")
+        amounts.map(::approxAmount) shouldBe listOf("8.450", "-1.234.570")
+        edges.map(::wholeOrCents) shouldBe listOf("1.000", "1.250,50")
+
+        // when: a point on phones in other languages
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+
+        // then
+        listOf("it-IT", "sv-SE", "ar-EG").forEach { language ->
+            Locale.setDefault(Locale.forLanguageTag(language))
+            amounts.map(::wholeAmount) shouldBe listOf("8,450", "-1,234,567")
+            amounts.map(::approxAmount) shouldBe listOf("8,450", "-1,234,570")
+            edges.map(::wholeOrCents) shouldBe listOf("1,000", "1,250.50")
+        }
+    }
+
+    @Test
+    fun `an amount that rounds to nothing has no minus`() {
+        wholeAmount(-0.4) shouldBe "0"
+        approxAmount(-0.4) shouldBe "0"
+        wholeOrCents(-0.004) shouldBe "0.00"
     }
 }

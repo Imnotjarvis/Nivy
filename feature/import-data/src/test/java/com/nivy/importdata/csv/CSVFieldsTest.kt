@@ -1,16 +1,26 @@
 package com.nivy.importdata.csv
 
+import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 
 /** What the CSV page tells of a file: samples of what's read, what's still missing, the columns to choose from. */
 class CSVFieldsTest {
+    private val phoneLanguage = Locale.getDefault()
 
     @Before
     fun setUp() {
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+        Locale.setDefault(phoneLanguage)
     }
 
     @Test
@@ -42,6 +52,26 @@ class CSVFieldsTest {
         amountText(2_400.0) shouldBe "2,400.00"
         amountText(4.125) shouldBe "4.125"
         amountText(0.000_034_512) shouldBe "0.000034512"
+    }
+
+    @Test
+    fun `an amount is written in the format chosen, whatever the phone's language`() {
+        // when: a comma on a phone in English
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // then
+        amountText(2_400.0) shouldBe "2.400,00"
+        amountText(0.000_034_512) shouldBe "0,000034512"
+
+        // when: a point on phones in other languages
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+
+        // then
+        listOf("it-IT", "de-DE", "sv-SE", "ar-EG").forEach { language ->
+            Locale.setDefault(Locale.forLanguageTag(language))
+            amountText(2_400.0) shouldBe "2,400.00"
+            amountText(4.125) shouldBe "4.125"
+        }
     }
 
     @Test

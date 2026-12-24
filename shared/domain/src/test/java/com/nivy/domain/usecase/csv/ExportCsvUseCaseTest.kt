@@ -2,6 +2,7 @@ package com.nivy.domain.usecase.csv
 
 import arrow.core.Some
 import com.nivy.base.TestDispatchersProvider
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.file.FileSystem
 import com.nivy.data.model.PositiveValue
@@ -13,6 +14,8 @@ import com.nivy.data.model.testing.income
 import com.nivy.data.repository.AccountRepository
 import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.TransactionRepository
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldStartWith
 import io.kotest.property.Arb
@@ -22,8 +25,10 @@ import com.opencsv.CSVReaderBuilder
 import com.opencsv.RFC4180ParserBuilder
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Test
 import java.io.StringReader
+import java.util.Locale
 
 class ExportCsvUseCaseTest {
 
@@ -39,6 +44,14 @@ class ExportCsvUseCaseTest {
         fileSystem = mockk<FileSystem>(),
         timeConverter = TestTimeConverter()
     )
+
+    private val defaultLocale = Locale.getDefault()
+
+    @After
+    fun restoreNumberFormat() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+        Locale.setDefault(defaultLocale)
+    }
 
     @Test
     fun `text that a spreadsheet would run as a formula is exported as text`() = runTest {
@@ -115,6 +128,31 @@ class ExportCsvUseCaseTest {
         val amountColumn = NivyCsvRow.Columns.indexOf("Amount")
         ReadCsvUseCase().readCsv(csv, skipLines = 1).map { it[amountColumn] } shouldBe
             listOf("0.00042", "1,234.50")
+    }
+
+    @Test
+    fun `the file is the same whatever number format is chosen, and whatever the phone's language`() = runTest {
+        // given
+        val transactions = listOf(1_234_567.89 to "EUR", 0.1 to "EUR", 0.00042 to "BTC").map { (amount, code) ->
+            Arb.income().next().copy(value = PositiveValue(PositiveDouble.unsafe(amount), AssetCode.unsafe(code)))
+        }
+        coEvery { accountRepository.findAll() } returns emptyList()
+        Locale.setDefault(Locale.US)
+        val file = useCase.exportCsv { transactions }
+        val amountColumn = NivyCsvRow.Columns.indexOf("Amount")
+        ReadCsvUseCase().readCsv(file, skipLines = 1).map { it[amountColumn] } shouldBe
+            listOf("1,234,567.89", "0.10", "0.00042")
+
+        for (language in listOf("en-US", "it-IT", "ar-EG")) {
+            for (format in NumberDisplayFormat.entries) {
+                // when
+                Locale.setDefault(Locale.forLanguageTag(language))
+                AppNumberFormat.chosen = format
+
+                // then
+                withClue("$format on a phone in $language") { useCase.exportCsv { transactions } shouldBe file }
+            }
+        }
     }
 
     /** The cells as another program reads them, without the guard's apostrophe being taken off. */

@@ -163,7 +163,8 @@ One that looks smaller than those around it gives way to another drawing, as
   + - * / and brackets, never an evaluator of code) and writes it as the app writes numbers, an
   amount with `keptAmount`, on a line with its code. A number in a sentence's words is allowed only
   when the question holds it, however it was typed (`TypedNumbers`: "5,000", "5.000", "5k" and "five
-  thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28").
+  thousand" are one), or as part of a name or a date in the payload ("Car 2", "Nov 28"). One spelled
+  otherwise than the person typed it has the app's separators.
 - **As it's written:** the answer comes as a stream. The page waits for the first sentence that
   passes, then shows each sentence and each panel once it's whole (`answerSoFar`), never half of
   one, read by the rules the whole answer is read by. The question leaves its box as it's sent, for
@@ -199,7 +200,8 @@ One that looks smaller than those around it gives way to another drawing, as
   formulas and all, and a note that doesn't pass is dropped alone. Each value is one placeholder. A
   split with a share asked holds no words of the model's, whatever it wrote, as Nivy writes all of
   them. An answer keeps 10 panels at most, and one `finding` at most. A saved panel keeps its names
-  and its values as written, never an id, so it reads the same after categories change rank.
+  and its values, never an id, so it reads the same after categories change rank. Its words stay as
+  they were written; its values are written as they're drawn, in the number format chosen by then.
 - **Panels Nivy fills:** a screen lends its own (`ScreenPanels`, in `shared:ui:components`, bound
   into Hilt's set): Trends, the Balance page, What if, Budgets and the account page. Each says,
   before the model is asked, which of its panels have something to show (`ReadyPanel`), and only
@@ -457,6 +459,16 @@ One that looks smaller than those around it gives way to another drawing, as
   or a sentence both have the text's weight. A small label over an amount is in regular weight and
   the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
   "Active balance" over Home's, Accounts' and Balance's, "Net worth" over Trends'.
+- **Number format:** one setting, "Number format", for every number the app writes, or reads as it's
+  typed: "Like my phone", as it starts, "1.234,56" or "1,234.56", the thousands set apart to match.
+  "Like my phone" goes by the phone's first language, not by the one Android words the app in, which
+  is English on any phone that lists it (`AppNumberFormat`). The number keys write a number and read
+  it back, so one written with other separators than it's read with would be saved wrong: every
+  number goes through the functions in `AmountFormatting.kt`, or `numberFormat` for a pattern of its
+  own, and `NumbersWrittenOneWayTest`, in `app`, finds one that doesn't. The balance widget reads the
+  setting itself, as it does Hide amounts. Amounts stored, backed up, exported or sent to a model are
+  never written this way: those are plain numbers, with a dot. Only the words of Insights' last answer,
+  its sentences and its panels', are kept as they were written, until the next question.
 - **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app and in the
   balance widget; the eye beside Home's balance does the same (`AmountPrivacy`). An amount reads
   `****`, with its sign and its code: "-**** EUR". What isn't an amount stays: colors, percentages,

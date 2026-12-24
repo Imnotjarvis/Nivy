@@ -15,7 +15,8 @@ import com.nivy.wallet.ui.theme.modal.NivyModal
 /**
  * A dialog to choose one of [options], each a [ChoiceRow] showing its [label] in [style]: the
  * [selected] one is filled with the accent and has a tick before its label; the others are outlined.
- * Choosing one closes it. [tag] names each row for the UI tests.
+ * Choosing one closes it. [tag] names each row for the UI tests. One whose name alone doesn't say what
+ * it does has a [sample] of it, in grey at the row's end.
  */
 @Composable
 internal fun <T> BoxWithConstraintsScope.ChooseOptionModal(
@@ -28,6 +29,7 @@ internal fun <T> BoxWithConstraintsScope.ChooseOptionModal(
     tag: (T) -> String,
     dismiss: () -> Unit,
     onSelect: (T) -> Unit,
+    sample: (T) -> String? = { null },
 ) {
     NivyModal(
         visible = visible,
@@ -46,6 +48,7 @@ internal fun <T> BoxWithConstraintsScope.ChooseOptionModal(
                 text = label(option),
                 chosen = option == selected,
                 style = style,
+                sample = sample(option),
             ) {
                 onSelect(option)
                 dismiss()

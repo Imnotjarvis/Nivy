@@ -44,6 +44,7 @@ import com.nivy.wallet.ui.theme.modal.ModalPositiveButton
 import com.nivy.wallet.ui.theme.modal.ModalTitle
 import com.nivy.wallet.ui.theme.modal.NivyModal
 import com.nivy.wallet.ui.theme.modal.dialogOpening
+import com.nivy.wallet.utils.AppNumberFormat
 import java.util.UUID
 
 /**
@@ -75,8 +76,9 @@ fun BoxWithConstraintsScope.AmountModal(
     onAmountChanged: (Double) -> Unit,
 ) {
     val rules = AmountRules(currency, decimalCountMax, canBeBelowZero, asText)
-    // Each time it opens, and on a new id while it's open, it starts from the amount it's given.
-    var typed by remember(dialogOpening(visible, id)) {
+    // Each time it opens, and on a new id while it's open, it starts from the amount it's given. On another
+    // number format too: what's typed is text, and 1234.5 read with a decimal comma would be entered as 1.2345.
+    var typed by remember(dialogOpening(visible, id), AppNumberFormat.chosen) {
         mutableStateOf(TypedAmount.of(initialAmount, rules))
     }
 

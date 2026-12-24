@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.data.NivyCurrency
@@ -16,10 +17,12 @@ import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import com.nivy.wallet.ui.theme.modal.edit.ChooseCategoryModal
 import com.nivy.wallet.ui.theme.modal.edit.DescriptionModal
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Test
 import java.util.UUID
 
@@ -41,6 +44,11 @@ class DialogsClosingTapTest : PageTapTest() {
     private val close = { open = false }
     private val openAgain = { open = true }
     private val look = { seen = words }
+
+    @After
+    fun writeNumbersAsThePhone() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+    }
 
     @Test
     fun `the category picker keeps what its search found, and opens again on every category`() {
@@ -93,6 +101,20 @@ class DialogsClosingTapTest : PageTapTest() {
 
         // then
         words shouldContainAll listOf("7+5", "= 12.00 USD")
+    }
+
+    @Test
+    fun `the amount pad starts again on another number format, which would read what's typed as another amount`() {
+        // given
+        val chooseComma = { AppNumberFormat.chosen = NumberDisplayFormat.COMMA }
+
+        // when
+        on({ AmountPad() }, *keys("1234.5"), chooseComma, look, tap("Enter"))
+
+        // then
+        amount shouldBe 50.0
+        open shouldBe false
+        seen shouldContain "50,00 EUR"
     }
 
     @Test

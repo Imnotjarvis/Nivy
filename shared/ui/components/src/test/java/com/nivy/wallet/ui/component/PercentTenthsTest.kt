@@ -1,5 +1,7 @@
 package com.nivy.wallet.ui.component
 
+import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import org.junit.After
@@ -23,6 +25,7 @@ class PercentTenthsTest {
 
     @After
     fun restore() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
         Locale.setDefault(locale)
     }
 
@@ -88,5 +91,15 @@ class PercentTenthsTest {
         Locale.setDefault(Locale.ITALY)
 
         percentTenths(333) shouldBe "33,3%"
+    }
+
+    @Test
+    fun `the decimal mark is the one chosen, whatever the phone's language`() {
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+        percentTenths(333) shouldBe "33,3%"
+
+        Locale.setDefault(Locale.ITALY)
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+        percentTenths(333) shouldBe "33.3%"
     }
 }

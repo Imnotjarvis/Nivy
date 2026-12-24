@@ -4,6 +4,7 @@ import android.content.Context
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.di.KotlinxSerializationModule
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.data.db.dao.fake.FakeAccountDao
@@ -261,6 +262,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
         // The file is from before Hide amounts: its balance and its income were hidden.
         preferences.hideAmounts.first() shouldBe true
         preferences.transfersAsIncomeExpense() shouldBe true
+        preferences.numberFormat.first() shouldBe NumberDisplayFormat.COMMA
         // The buckets: the salary, and the buffer amount set aside as a share of it.
         preferences.salary() shouldBe 2_000.0
         preferences.setAsideShare() shouldBe 0.075

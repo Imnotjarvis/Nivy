@@ -8,6 +8,7 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.InMemoryPreferencesDataStore
 import io.kotest.assertions.withClue
@@ -68,6 +69,7 @@ class SettingsInBackupTest {
         restored.pieChartByAccount() shouldBe true
         restored.periodChartExpanded() shouldBe false
         restored.dateFormat.first() shouldBe DateDisplayFormat.ISO
+        restored.numberFormat.first() shouldBe NumberDisplayFormat.POINT
         restored.colorPalette.first() shouldBe ColorPalette.OCEAN
         restored.colorStrength.first() shouldBe ColorStrength.STRONG
         restored.bottomBarStyle.first() shouldBe BottomBarStyle.CLASSIC
@@ -212,6 +214,7 @@ class SettingsInBackupTest {
         setPieChartByAccount(true)
         setPeriodChartExpanded(false)
         setDateFormat(DateDisplayFormat.ISO)
+        setNumberFormat(NumberDisplayFormat.POINT)
         setColorPalette(ColorPalette.OCEAN)
         setColorStrength(ColorStrength.STRONG)
         setBottomBarStyle(BottomBarStyle.CLASSIC)

@@ -1,16 +1,29 @@
 package com.nivy.search.usecase
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.model.PositiveValue
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.wallet.utils.AmountPrivacy
+import com.nivy.wallet.utils.AppNumberFormat
 import com.nivy.wallet.utils.amountAndCode
+import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Test
 import java.util.Locale
 
 class SearchedAmountTest {
+    private val phoneLanguage = Locale.getDefault()
+
+    @After
+    fun restore() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+        AppNumberFormat.phoneLanguage = Locale::getDefault
+        Locale.setDefault(phoneLanguage)
+    }
+
     @Test
     fun `an amount is found by its digits, as far as they're typed`() {
         val amounts = listOf(2.4, 24.0, 24.05, 24.5, 24.59, 24.99, 25.0, 240.0, 1_024.5)
@@ -47,22 +60,56 @@ class SearchedAmountTest {
     }
 
     @Test
-    fun `an amount is found as its row writes it, whatever the phone's language`() {
+    fun `an amount is found as its row writes it, whatever the phone's language and the format chosen`() {
         val amounts = listOf(24.5, 1_800.75, 13.125, 1_234_567.89)
-        val default = Locale.getDefault()
 
-        val missed = try {
-            Locale.getAvailableLocales().flatMap { locale ->
-                Locale.setDefault(locale)
+        val missed = Locale.getAvailableLocales().flatMap { locale ->
+            Locale.setDefault(locale)
+            NumberDisplayFormat.entries.flatMap { format ->
+                AppNumberFormat.chosen = format
                 amounts.map { amountAndCode(it, "EUR") to it }
                     .filterNot { (written, amount) -> SearchedAmount.from(written)?.isIn(value(amount)) == true }
-                    .map { (written, _) -> "$locale: $written" }
+                    .map { (written, _) -> "$format, $locale: $written" }
             }
-        } finally {
-            Locale.setDefault(default)
         }
 
         missed shouldBe emptyList()
+    }
+
+    @Test
+    fun `an amount is found as its row writes it, whatever the phone's language with the app in English`() {
+        // given: as on a phone that lists English after its own language
+        Locale.setDefault(Locale.US)
+
+        val missed = Locale.getAvailableLocales().filterNot { language ->
+            AppNumberFormat.phoneLanguage = { language }
+            SearchedAmount.from(amountAndCode(1_234_567.89, "EUR"))?.isIn(value(1_234_567.89)) == true
+        }
+
+        missed shouldBe emptyList()
+    }
+
+    @Test
+    fun `an amount is found by its digits whichever format is chosen, with a point or a comma`() {
+        val amounts = listOf(24.0, 24.5, 24.59, 1_800.0, 1_800.5)
+        val phones = listOf("en-US", "it-IT", "de-DE", "sv-SE", "ar-EG")
+
+        phones.forEach { language ->
+            Locale.setDefault(Locale.forLanguageTag(language))
+            NumberDisplayFormat.entries.forEach { format ->
+                AppNumberFormat.chosen = format
+                withClue("$format on a phone in $language") {
+                    listOf("24.5", "24,5").forEach { it.findsOf(amounts) shouldContainExactly listOf(24.5, 24.59) }
+                    listOf("24.50", "24,50").forEach { it.findsOf(amounts) shouldContainExactly listOf(24.5) }
+                    listOf("1800", "1,800", "1.800").forEach {
+                        it.findsOf(amounts) shouldContainExactly listOf(1_800.0, 1_800.5)
+                    }
+                    listOf("1800.5", "1.800,5", "1,800.50").forEach {
+                        it.findsOf(amounts) shouldContainExactly listOf(1_800.5)
+                    }
+                }
+            }
+        }
     }
 
     @Test

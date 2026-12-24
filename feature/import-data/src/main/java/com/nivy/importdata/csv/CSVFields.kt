@@ -14,8 +14,9 @@ import com.nivy.importdata.csvimport.flow.BetweenValues
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
+import com.nivy.wallet.utils.AppNumberFormat
+import com.nivy.wallet.utils.numberFormat
 import com.nivy.wallet.utils.unbroken
-import java.text.DecimalFormat
 import java.time.LocalDateTime
 
 /** The CSV page's sections, in its order: a panel each, of the fields that can come from a column. */
@@ -147,7 +148,7 @@ internal fun MappedField.sample(): String {
         TransactionType.TRANSFER to stringResource(R.string.transfer),
     )
     // Not a read-only composable: the lambda would be remembered in the caller's place, not here.
-    return remember(this, formatter, types) {
+    return remember(this, formatter, types, AppNumberFormat.chosen) {
         samplesOf(
             values = status.sampleValues,
             count = if (field == CSVField.Date) DatesShown else ValuesShown,
@@ -173,7 +174,7 @@ private const val DatesShown = 2
 private val DateWritten = TimeFormatter.Style.DateOnly(includeWeekDay = false, withYear = true)
 
 /** [amount] as the app groups it, with two decimals or, as a coin's can have, up to nine. */
-internal fun amountText(amount: Double): String = DecimalFormat("#,##0.00#######").format(amount)
+internal fun amountText(amount: Double): String = numberFormat("#,##0.00#######").format(amount)
 
 /** A column of the file to choose: its place, its name in the first row and the first value in it. */
 internal data class FileColumn(val index: Int, val name: String, val sample: String?)
