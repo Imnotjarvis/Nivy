@@ -20,6 +20,8 @@ data class PieChartStatisticState(
     // Each category with something in it, largest first, and each account in the same way.
     val categoryAmounts: ImmutableList<CategoryAmount>,
     val accountAmounts: ImmutableList<AccountAmount> = persistentListOf(),
+    // The accounts the total counts, which a category's page opened from this one keeps to: none when it's
+    // all of them.
     val accountIdFilterList: ImmutableList<UUID>,
     // Whether the page is of the transactions it was given, whose period can't change: no month's bar.
     val showCloseButtonOnly: Boolean,

@@ -66,10 +66,24 @@ class OneBudgetTapTest : PageTapTest() {
         nav.currentScreen shouldBe TransactionsScreen(
             categoryId = Groceries.id.value,
             unspecifiedCategory = false,
-            accountIdFilterList = listOf(Card.id.value),
+            // The budget counts every account, and so does the month before, which that page compares it with.
+            accountIdFilterList = emptyList(),
             transactions = groceries,
             budgetPage = BudgetPage(foodBudget(), state.content.shouldNotBeNull().range),
         )
+    }
+
+    @Test
+    fun `a category of a budget with accounts of its own counts those, whichever paid in the period`() {
+        // given: groceries paid with the card alone this month
+        val state = loadedPage(budget = foodBudget().copy(accounts = listOf(Card.id, Cash.id)))
+
+        // when
+        show(state, tap("67.3%"))
+
+        // then
+        val opened = nav.currentScreen as TransactionsScreen
+        opened.accountIdFilterList shouldBe listOf(Card.id.value, Cash.id.value)
     }
 
     @Test

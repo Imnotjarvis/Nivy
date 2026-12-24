@@ -74,7 +74,8 @@ class PieChartUseCase @Inject constructor(
         existingTransactions: List<Transaction>? = null,
         monthBefore: MonthBefore? = null,
     ): PieChartData = withContext(dispatchers.io) {
-        val accountsUsed = usableAccounts(accountIdFilterList, given = existingTransactions != null)
+        val allAccounts = accountRepository.findAll()
+        val accountsUsed = usableAccounts(allAccounts, accountIdFilterList, given = existingTransactions != null)
         // The month before is read alongside the shown one, so that it adds next to nothing to the wait.
         val earlier = monthBefore?.let { async { transactionsIn(it.whole, accountsUsed) } }
         val transactions = existingTransactions ?: transactionsIn(range, accountsUsed)
@@ -126,6 +127,9 @@ class PieChartUseCase @Inject constructor(
                 accountsUsed = accountsUsed,
             ).toImmutableList(),
             accountsCovered = accountsUsed.size,
+            accountIdFilterList = accountIdFilterList.ifEmpty {
+                if (accountsUsed.size < allAccounts.size) accountsUsed.map { it.id.value } else emptyList()
+            }.toImmutableList(),
             leftOut = leftOut.toDouble(),
             change = monthBefore?.let { before ->
                 changeFrom(before, now = transactions, then = earlier?.await().orEmpty(), baseCurrency) { counted ->
@@ -169,13 +173,14 @@ class PieChartUseCase @Inject constructor(
     // The accounts the page covers: the filtered ones, or all accounts included in the balance. Where it's
     // [given] its transactions, all there are: the total counts them whatever account they're of, and so
     // do its parts.
-    private suspend fun usableAccounts(accountIdFilterList: List<UUID>, given: Boolean): List<Account> {
-        val allAccounts = accountRepository.findAll()
-        return when {
-            accountIdFilterList.isNotEmpty() -> allAccounts.filter { accountIdFilterList.contains(it.id.value) }
-            given -> allAccounts
-            else -> filterExcluded(allAccounts)
-        }
+    private fun usableAccounts(
+        allAccounts: List<Account>,
+        accountIdFilterList: List<UUID>,
+        given: Boolean,
+    ): List<Account> = when {
+        accountIdFilterList.isNotEmpty() -> allAccounts.filter { accountIdFilterList.contains(it.id.value) }
+        given -> allAccounts
+        else -> filterExcluded(allAccounts)
     }
 
     // Each category's total of the page's type, largest first; categories with nothing are left out.
@@ -306,6 +311,9 @@ data class PieChartData(
     val accountAmounts: ImmutableList<AccountAmount> = persistentListOf(),
     // How many accounts the page covers: it splits by account only where there's more than one.
     val accountsCovered: Int = 0,
+    // The accounts the total counts, which a category's page opened from it keeps to: none when it's all of
+    // them.
+    val accountIdFilterList: ImmutableList<UUID> = persistentListOf(),
     // What the total leaves out: its type's transactions left out of the statistics, transfers too
     // when they count as income and expenses, in the base currency.
     val leftOut: Double = 0.0,

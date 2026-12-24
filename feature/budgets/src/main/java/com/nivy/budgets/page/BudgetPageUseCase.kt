@@ -65,7 +65,6 @@ class BudgetPageUseCase @Inject constructor(
             parts = budgetRangeUseCase.ofBudget(budget, span, transactions, rates, startDayOfMonth),
             categories = byCategory(expenses, categories, rates).toImmutableList(),
             accounts = byAccount(expenses, accounts, rates).toImmutableList(),
-            paidFrom = expenses.map { it.account.value }.distinct().toImmutableList(),
             history = transactionsWithDateDividersUseCase.withDateDividers(baseCurrency.code, expenses)
                 .toImmutableList(),
             baseData = AppBaseData(

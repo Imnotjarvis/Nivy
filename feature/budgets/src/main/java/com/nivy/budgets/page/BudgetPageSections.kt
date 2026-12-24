@@ -134,7 +134,8 @@ internal fun Shares(
                         TransactionsScreen(
                             categoryId = category?.id?.value,
                             unspecifiedCategory = category == null,
-                            accountIdFilterList = content.paidFrom,
+                            // The budget's, not those that paid: the month before may have used others.
+                            accountIdFilterList = budget.accounts.map { it.value },
                             transactions = expenses,
                             budgetPage = page,
                         )
