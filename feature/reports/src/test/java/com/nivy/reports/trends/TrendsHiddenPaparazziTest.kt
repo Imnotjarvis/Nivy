@@ -50,6 +50,6 @@ class TrendsHiddenPaparazziTest : PaparazziScreenshotTest() {
 
     private companion object {
         // How far down the page is scrolled: to the panel's title.
-        val MonthsAhead = 720.dp
+        val MonthsAhead = 744.dp
     }
 }

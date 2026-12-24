@@ -1,7 +1,6 @@
 package com.nivy.reports.trends
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -19,15 +16,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LocalPinnableContainer
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationId
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.colors.expenseRed
-import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.motion.ChangingContent
 import com.nivy.design.system.motion.InPlace
 import com.nivy.domain.usecase.simulator.SimulationSummary
@@ -42,7 +35,6 @@ import com.nivy.wallet.ui.component.dayLabel
 import com.nivy.wallet.ui.component.evenly
 import com.nivy.wallet.ui.component.percent
 import com.nivy.wallet.ui.component.weekdayName
-import com.nivy.wallet.ui.theme.components.BalanceRow
 import com.nivy.wallet.utils.format
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -233,77 +225,6 @@ private fun KeptWhileChanging(change: ChangingContent<*>) {
     }
 }
 
-/** The net worth now, and how it moved over the range: of how much, when it started above nothing. */
-@Composable
-internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
-    val months = detail.months
-    val first = months.first().netWorth
-    val change = months.last().netWorth - first
-    val phrase = rangePhrase(detail.range, months.first().period)
-    val page = MaterialTheme.colorScheme.background
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = stringResource(R.string.net_worth),
-        style = MaterialTheme.typography.bodyMedium.copy(color = Gray, fontWeight = FontWeight.Bold),
-    )
-    Spacer(Modifier.height(4.dp))
-    BalanceRow(
-        modifier = Modifier
-            .padding(horizontal = 24.dp)
-            .testTag("trends_net_worth"),
-        currency = currency,
-        balance = months.last().netWorth,
-    )
-    Spacer(Modifier.height(4.dp))
-    Text(
-        modifier = Modifier.padding(horizontal = 24.dp),
-        text = netWorthChange(first, change, currency, phrase),
-        style = MaterialTheme.typography.bodyMedium.copy(
-            color = if (change >= 0) incomeGreen(page) else expenseRed(page),
-            fontWeight = FontWeight.Bold,
-        ),
-    )
-    detail.adjustedNetWorth?.let { adjusted ->
-        // In the euros of the range's first month, where the change above is in each month's own.
-        val adjustedChange = adjusted.last() - adjusted.first()
-        Text(
-            modifier = Modifier.padding(horizontal = 24.dp),
-            text = if (adjusted.first() > 0) {
-                stringResource(
-                    R.string.trends_adjusted_change,
-                    signed(adjustedChange, currency),
-                    currency,
-                    signedPercent(adjustedChange / adjusted.first())
-                )
-            } else {
-                stringResource(R.string.trends_adjusted_change_amount, signed(adjustedChange, currency), currency)
-            },
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = if (adjustedChange >= 0) incomeGreen(page) else expenseRed(page),
-            ),
-        )
-    }
-}
-
-/**
- * The net worth's [change] since the [first] of a range's months, the range said by its [phrase]: how
- * much, and of how much, when it started above nothing.
- */
-@Composable
-@ReadOnlyComposable
-internal fun netWorthChange(first: Double, change: Double, currency: String, phrase: String): String =
-    if (first > 0) {
-        stringResource(
-            R.string.trends_change,
-            signed(change, currency),
-            currency,
-            phrase,
-            signedPercent(change / first)
-        )
-    } else {
-        stringResource(R.string.trends_change_amount, signed(change, currency), currency, phrase)
-    }
-
 // ---- Parts
 
 // Legend dots, a few to a row.
@@ -335,7 +256,7 @@ internal fun monthAxis(periods: List<TimePeriod>): List<Pair<Float, String>> {
             val januaries = periods.indices.filter { periods[it].month?.monthValue == 1 }
             val first = 0.takeIf { januaries.none { january -> january < LabelRoom } }
             (listOfNotNull(first) + januaries).map { index ->
-                (index + Half) / periods.size to "${names[index].take(ShortName)} ${periods[index].year ?: ""}".trim()
+                (index + Half) / periods.size to shortMonthYear(periods[index])
             }
         }
     }
@@ -383,6 +304,12 @@ internal fun monthInYear(period: TimePeriod): String {
 @ReadOnlyComposable
 internal fun monthYear(period: TimePeriod): String =
     stringResource(R.string.trends_month_year, monthName(period), period.year ?: 0)
+
+/** The [period]'s month short, with its year: "Jul 2025". */
+@Composable
+@ReadOnlyComposable
+internal fun shortMonthYear(period: TimePeriod): String =
+    "${monthName(period).take(ShortName)} ${period.year ?: ""}".trim()
 
 @Composable
 @ReadOnlyComposable

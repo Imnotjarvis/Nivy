@@ -309,10 +309,10 @@ private const val HeaderBottom = 68.0
 
 // How far down, in dp, the page is scrolled to what each account holds, and to the share of the income saved,
 // which starts this far down the screen then; and until the screen's top cuts its panel.
-private const val Accounts = 1_560
-private const val SavingsRate = 2_000
+private const val Accounts = 1_584
+private const val SavingsRate = 2_024
 private const val RateTop = 396.0
-private const val RateAtTop = 2_480
+private const val RateAtTop = 2_504
 
 // A change is on its way this long after it starts, and over by then.
 private const val MidwayMillis = 100
