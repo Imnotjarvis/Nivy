@@ -83,7 +83,7 @@ class TrendsAheadKeptTest : FingerTest() {
         const val NonePicked = "Tap a month to see it whole"
 
         // In dp: how far down the page the panel's title is, and the front ridge over what's to tap.
-        const val MonthsAhead = 744
+        const val MonthsAhead = 756
         const val OverNotes = 80
 
         // The phone's 2 pixels a dp.

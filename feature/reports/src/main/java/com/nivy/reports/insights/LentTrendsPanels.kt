@@ -1,30 +1,23 @@
 package com.nivy.reports.insights
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nivy.reports.trends.AccountsArea
-import com.nivy.reports.trends.ActualKey
-import com.nivy.reports.trends.AdjustedKey
-import com.nivy.reports.trends.ForecastKey
+import com.nivy.reports.trends.LabelsWithRoom
 import com.nivy.reports.trends.LegendsInRow
+import com.nivy.reports.trends.MonthLabels
 import com.nivy.reports.trends.NetWorthChart
+import com.nivy.reports.trends.NetWorthLegend
 import com.nivy.reports.trends.RidgesAxis
 import com.nivy.reports.trends.RidgesChart
 import com.nivy.reports.trends.ShortMonth
@@ -41,7 +34,6 @@ import com.nivy.reports.trends.signedPercent
 import com.nivy.reports.trends.simulationsText
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
@@ -66,16 +58,7 @@ internal fun LentNetWorth(shown: NetWorthShown) {
     val months = remember(shown) { shown.from.periods(shown.worth.size + shown.ahead.size) }
     ChartPanel(
         title = netWorthTitle(shown.range, months.first()),
-        legend = {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ActualKey()
-                if (shown.ahead.isNotEmpty()) ForecastKey()
-                if (shown.adjusted != null) AdjustedKey()
-            }
-        },
+        legend = { NetWorthLegend(forecast = shown.ahead.isNotEmpty(), adjusted = shown.adjusted != null) },
     ) {
         NetWorthChart(
             values = shown.worth,
@@ -83,7 +66,7 @@ internal fun LentNetWorth(shown: NetWorthShown) {
             outlook = shown.ahead,
             adjusted = shown.adjusted,
         )
-        MonthLabels(months)
+        MonthLabels(monthAxis(months), months.size)
         Spacer(Modifier.height(12.dp))
         val end = shown.ahead.lastOrNull()
         if (end == null) {
@@ -148,7 +131,7 @@ internal fun LentAccounts(shown: AccountsShown) {
         legend = { if (sides.owed.isNotEmpty()) LegendText(sidesText(sides, count - 1, shown.currency)) },
     ) {
         AccountsArea(sides, selected = null)
-        MonthLabels(remember(shown) { shown.from.periods(count) })
+        MonthLabels(monthAxis(remember(shown) { shown.from.periods(count) }), count)
         Spacer(Modifier.height(12.dp))
         Keys(accountKeys(sides))
         shown.most?.let { (name, amount) ->
@@ -175,7 +158,7 @@ internal fun LentOutlook(shown: OutlookShown) {
             targetLabel = stringResource(R.string.trends_ahead_amount, approxAmount(shown.target), currency),
         )
         Spacer(Modifier.height(4.dp))
-        RidgesAxis(curves) { LabelsWithRoom(it, LabelsGap) }
+        RidgesAxis(curves) { LabelsWithRoom(it) }
         Spacer(Modifier.height(12.dp))
         PanelNote(
             stringResource(
@@ -197,46 +180,6 @@ internal fun LentOutlook(shown: OutlookShown) {
     }
 }
 
-// The labels Trends has under a chart of [months], none marked.
-@Composable
-private fun MonthLabels(months: List<TimePeriod>) {
-    val labels = monthAxis(months)
-    LabelsWithRoom(labels, gap = if (labels.size == months.size) NamesGap else LabelsGap)
-}
-
-// The [labels] under a chart, each at its place across it: every one or, where they don't all have room,
-// a [gap] between them, as in large text or over many years, every other one, or fewer ([withRoom]).
-@Composable
-private fun LabelsWithRoom(labels: List<Pair<Float, String>>, gap: TextUnit) {
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal)
-    val widths = labels.map { (_, text) -> measurer.measure(text, style).size.width }
-    val room = with(LocalDensity.current) { gap.roundToPx() }
-    BoxWithConstraints {
-        AxisLabels(labels.slice(withRoom(labels.map { it.first }, widths, constraints.maxWidth, room)))
-    }
-}
-
-/**
- * Which labels under a chart [width] wide to show, by index: the last, and before it every one, every
- * other one, every third, and so on, the most that have room, a [gap] apart or more. The first is left
- * out on its own where only it has no room, as a first month's beside a January near it. Each is
- * centered on its one of [places] across the chart, from 0 to 1, as wide as its one of [widths], and
- * kept inside the chart, as [AxisLabels] draws it.
- */
-internal fun withRoom(places: List<Float>, widths: List<Int>, width: Int, gap: Int): List<Int> {
-    val lefts = places.zip(widths) { place, label ->
-        (place * width - label / 2f).coerceIn(0f, (width - label).coerceAtLeast(0).toFloat())
-    }
-    return (1..places.size).asSequence()
-        .map { every -> (places.lastIndex downTo 0 step every).reversed().toList() }
-        .flatMap { shown -> sequenceOf(shown, shown - 0) }
-        .firstOrNull { shown ->
-            shown.zipWithNext().all { (one, next) -> lefts[one] + widths[one] + gap <= lefts[next] }
-        }
-        .orEmpty()
-}
-
 // Legend dots, as many to a row as Trends has: one with no room left, as a long name's, starts another.
 @Composable
 private fun Keys(items: List<Pair<Color, String>>) {
@@ -252,9 +195,3 @@ private fun Keys(items: List<Pair<Color, String>>) {
 
 // This month and those after it, [count] in all, as the trends have their periods.
 private fun YearMonth.periods(count: Int): List<TimePeriod> = (0L until count).map { plusMonths(it).period() }
-
-// The least between two labels side by side, in the text's own unit, so that it grows with it: more than
-// the space inside one, as in "Jan 2026"; and less between the months' short names, which read apart as
-// near as they are on a narrow phone.
-private val LabelsGap = 8.sp
-private val NamesGap = 2.sp
