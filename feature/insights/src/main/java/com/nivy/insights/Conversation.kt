@@ -76,7 +76,7 @@ import kotlin.math.roundToInt
 // answer on the page under it.
 
 /** How far the page fades out as it goes under the header, and over the question's box. */
-private val FadeHeight = 24.dp
+internal val FadeHeight = 24.dp
 
 /**
  * The questions asked since the page opened, after the one kept from before, each with its answer: those
@@ -141,7 +141,7 @@ internal fun Conversation(
 
 // The page fades out into its color, [page], under the header once it's scrolled, and over the question's
 // box while there's more under it.
-private fun Modifier.fadedEnds(scroll: ScrollState, page: Color): Modifier = drawWithCache {
+internal fun Modifier.fadedEnds(scroll: ScrollState, page: Color): Modifier = drawWithCache {
     // Shorter where the keyboard and larger text leave the page next to no room.
     val height = minOf(FadeHeight.toPx(), size.height / 2)
     val area = Size(size.width, height)
@@ -251,11 +251,11 @@ private fun Exchange(
 }
 
 // Over what's asked: under the header as every page has it, and clear of the fade once it's scrolled to.
-private fun topGap(isFirst: Boolean): Dp = if (isFirst) 16.dp else FadeHeight
+internal fun topGap(isFirst: Boolean): Dp = if (isFirst) 16.dp else FadeHeight
 
 // Rises a little into its place as it fades in, once, as a page does, if it [moves].
 @Composable
-private fun ComingIn(moves: Boolean, content: @Composable ColumnScope.() -> Unit) {
+internal fun ComingIn(moves: Boolean, content: @Composable ColumnScope.() -> Unit) {
     // Not from 0: TalkBack takes that for hidden, and wouldn't read what it reads as it comes.
     val come = remember { Animatable(if (moves) 0.01f else 1f) }
     LaunchedEffect(Unit) { come.animateTo(1f, appearTween()) }
@@ -275,7 +275,7 @@ private fun ComingIn(moves: Boolean, content: @Composable ColumnScope.() -> Unit
 // and under it, in grey, the period it was asked of, with how its totals go once they're put together. An
 // overview, asked for without a question, says so in its place.
 @Composable
-private fun ColumnScope.Question(asked: SavedAnswer) {
+internal fun ColumnScope.Question(asked: SavedAnswer) {
     val grouping = InsightsGrouping.entries.find { it.key == asked.grouping }
     GreyLine(askedWords(Instant.ofEpochMilli(asked.askedAt)), Modifier.align(Alignment.CenterHorizontally))
     Spacer(Modifier.height(12.dp))
@@ -307,7 +307,7 @@ private fun ColumnScope.Question(asked: SavedAnswer) {
 }
 
 @Composable
-private fun GreyLine(text: String, modifier: Modifier = Modifier) {
+internal fun GreyLine(text: String, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier,
         text = text,
@@ -331,7 +331,7 @@ private fun AsWideAsItsLines(text: String, style: TextStyle, modifier: Modifier 
 
 // A sentence of the answer on the page: the one that [answers][isAnswer] in bold, what it rests on after it.
 @Composable
-private fun Sentence(text: String, isAnswer: Boolean, readAsItComes: Boolean) {
+internal fun Sentence(text: String, isAnswer: Boolean, readAsItComes: Boolean) {
     val typography = MaterialTheme.typography
     Text(
         modifier = Modifier
@@ -405,7 +405,7 @@ private fun Failure(failure: InsightsFailure, isFirst: Boolean, modifier: Modifi
 
 // What Nivy says of a question itself: its mark at the page text's edge, and [words] beside it.
 @Composable
-private fun FromNivy(
+internal fun FromNivy(
     working: Boolean,
     color: Color,
     modifier: Modifier = Modifier,

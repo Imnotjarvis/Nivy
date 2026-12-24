@@ -44,9 +44,13 @@ internal fun pieces(line: String): List<Piece>? {
  * amount with its currency's code after it, a share as a percent to its tenth, a count whole, words
  * as they are; a calc as an amount, a calcPct as a share and a calcCount as a count, to its tenth where
  * it isn't whole, each only when its formula works out to one. The plain numbers it may hold are the
- * [TypedNumbers] of the [question].
+ * [TypedNumbers] of the [question]. What a panel's slider is [set] to is a value too, by an id of its own.
  */
-internal class PlaceholderWriter(private val payload: InsightsPayload, question: String?) {
+internal class PlaceholderWriter(
+    private val payload: InsightsPayload,
+    question: String?,
+    private val set: (String) -> FigureValue? = { null },
+) {
     private val typed = TypedNumbers(question)
 
     // The names and dates in the payload with a number in them, the longest first.
@@ -90,7 +94,7 @@ internal class PlaceholderWriter(private val payload: InsightsPayload, question:
         if (isFormula(inside)) null else (payload.lookup(inside.trim()) as? FigureValue.Text)?.value
 
     // A figure's value and what it measures, for a formula to work with; words are none.
-    private fun quantity(id: String): Quantity? = when (val value = payload.lookup(id)) {
+    private fun quantity(id: String): Quantity? = when (val value = payload.lookup(id) ?: set(id)) {
         is FigureValue.Amount -> Quantity(value.value, Measure.Amount)
         is FigureValue.Share -> Quantity(value.value, Measure.Share)
         is FigureValue.Count -> Quantity(value.value, Measure.Count)

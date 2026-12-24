@@ -85,6 +85,7 @@ internal fun QuestionBox(
     onThisMonth: (() -> Unit)?,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: String = stringResource(R.string.insights_question_hint),
 ) {
     var typing by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.extraLarge
@@ -104,6 +105,7 @@ internal fun QuestionBox(
                 .onFocusChanged { typing = it.hasFocus },
             question = question,
             side = inset + 8.dp,
+            hint = hint,
             onChange = onChange,
         )
         FlowRow(
@@ -146,7 +148,13 @@ internal fun QuestionBox(
 // Its words are [side] in from the box's sides.
 @Suppress("DEPRECATION")
 @Composable
-private fun QuestionField(question: String, side: Dp, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun QuestionField(
+    question: String,
+    side: Dp,
+    hint: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var field by remember { mutableStateOf(selectEndTextFieldValue(question)) }
     if (field.text != question) field = selectEndTextFieldValue(question)
     BasicTextField(
@@ -164,7 +172,7 @@ private fun QuestionField(question: String, side: Dp, onChange: (String) -> Unit
             Box(Modifier.padding(start = side, top = 16.dp, end = side, bottom = 12.dp)) {
                 if (question.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.insights_question_hint),
+                        text = hint,
                         style = MaterialTheme.typography.bodyLarge.copy(color = Gray),
                     )
                 }
