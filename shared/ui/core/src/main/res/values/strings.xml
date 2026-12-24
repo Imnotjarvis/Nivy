@@ -1583,7 +1583,7 @@
     <string name="insights_what_if_less">Spending %1$s less a month</string>
     <!-- How much it can cost is of one purchase: "One purchase, December 2026" -->
     <string name="insights_one_purchase">One purchase, %1$s</string>
-    <!-- Settings' Insights: the OpenRouter key and the model it asks -->
+    <!-- Settings' Insights: the OpenRouter key, the model it asks and what the key was charged -->
     <string name="insights_openrouter_key">OpenRouter key</string>
     <string name="insights_key_description">Insights shows in quick access once it\'s added</string>
     <string name="insights_key_added">Added</string>
@@ -1596,6 +1596,8 @@
     <string name="insights_key_not_kept">The key couldn\'t be kept on this phone</string>
     <string name="insights_model">Model</string>
     <string name="insights_model_hint">An OpenRouter model id</string>
+    <string name="insights_spent_month">Spent this month</string>
+    <string name="insights_spent_month_description">All this key was charged, as OpenRouter counts it</string>
 
     <!-- Content descriptions for icon-only controls, read by screen readers. -->
     <string name="back">Back</string>

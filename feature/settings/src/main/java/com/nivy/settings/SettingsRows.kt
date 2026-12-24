@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
@@ -43,7 +44,8 @@ internal fun SettingsSectionTitle(text: String) {
 
 /**
  * A setting that opens something: a dialog to choose it, or a page. Its [value], if it shows one,
- * at the end in the text's color, whole: a name too long for the rest of the row wraps.
+ * at the end in the text's color, whole: a name too long for the rest of the row wraps. Without an
+ * [onClick] it's only something to know: a tap does nothing, and TalkBack reads it as one text.
  */
 @Composable
 internal fun SettingRow(
@@ -53,7 +55,7 @@ internal fun SettingRow(
     modifier: Modifier = Modifier,
     description: String? = null,
     value: String? = null,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
 ) {
     SettingRowLayout(
         icon = icon,
@@ -61,7 +63,13 @@ internal fun SettingRow(
         description = description,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(role = Role.Button, onClick = onClick),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.semantics(mergeDescendants = true) {}
+                }
+            ),
     ) {
         if (value != null) {
             Spacer(Modifier.width(16.dp))

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import arrow.core.left
 import arrow.core.right
 import com.nivy.base.SaveHaptics
+import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
@@ -117,13 +118,11 @@ class SettingsViewModelTest {
         every { allFeatures } returns flags
     }
 
-    // An OpenRouter key kept, and the model asked.
-    private val insightsKey = MutableStateFlow(false)
-    private val insightsModel = MutableStateFlow(InsightsSettings.DefaultModel)
-    private val insightsSettings = mockk<InsightsSettings>(relaxUnitFun = true) {
-        every { keyAdded } returns insightsKey
-        every { model } returns insightsModel
-        coEvery { saveKey(any()) } returns true
+    // No OpenRouter key kept: SettingsInsightsTest is about Insights' settings.
+    private val insightsSettings = mockk<InsightsSettings> {
+        every { keyAdded } returns flowOf(false)
+        every { model } returns flowOf(InsightsSettings.DefaultModel)
+        coEvery { key() } returns null
     }
 
     // The weekly backup, while it's on, and when the last backup was saved.
@@ -163,6 +162,8 @@ class SettingsViewModelTest {
             saveHaptics = saveHaptics,
             features = features,
             insightsSettings = insightsSettings,
+            openRouter = mockk(),
+            dispatchers = TestDispatchersProvider,
             context = context,
         )
     }
@@ -500,82 +501,6 @@ class SettingsViewModelTest {
 
     private fun pickingFolder(folder: Uri) = mockk<RootScreen>(relaxed = true) {
         every { openFolder(any()) } answers { firstArg<(Uri) -> Unit>().invoke(folder) }
-    }
-
-    @Test
-    fun `without a key, Insights shows none added, and the default model`() {
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
-
-        viewModel.runTest {
-            insightsKeyAdded shouldBe false
-            insightsModel shouldBe InsightsSettings.DefaultModel
-        }
-    }
-
-    @Test
-    fun `with a key kept, Insights shows it added, and the model chosen`() {
-        // given
-        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
-        insightsKey.value = true
-        insightsModel.value = "acme/fast-model"
-
-        // then
-        viewModel.runTest {
-            insightsKeyAdded shouldBe true
-            insightsModel shouldBe "acme/fast-model"
-        }
-    }
-
-    @Test
-    fun `a key pasted is kept, and nothing says it failed`() {
-        // when
-        viewModel.onEvent(SettingsEvent.SaveInsightsKey("sk-or-test"))
-
-        // then
-        coVerify { insightsSettings.saveKey("sk-or-test") }
-        coVerify(exactly = 0) { toaster.show(any<Int>(), any()) }
-        verify(exactly = 1) { saveHaptics.ended(saved = true) }
-    }
-
-    @Test
-    fun `a blank key isn't kept`() {
-        // when
-        viewModel.onEvent(SettingsEvent.SaveInsightsKey("   "))
-
-        // then
-        coVerify(exactly = 0) { insightsSettings.saveKey(any()) }
-    }
-
-    @Test
-    fun `a key the phone can't keep says so`() {
-        // given
-        coEvery { insightsSettings.saveKey(any()) } returns false
-
-        // when
-        viewModel.onEvent(SettingsEvent.SaveInsightsKey("sk-or-test"))
-
-        // then
-        coVerify { toaster.show(R.string.insights_key_not_kept, any()) }
-        verify(exactly = 1) { saveHaptics.ended(saved = false) }
-    }
-
-    @Test
-    fun `removing the key forgets it`() {
-        // when
-        viewModel.onEvent(SettingsEvent.RemoveInsightsKey)
-
-        // then
-        coVerify { insightsSettings.removeKey() }
-    }
-
-    @Test
-    fun `a model chosen is asked from then on`() {
-        // when
-        viewModel.onEvent(SettingsEvent.SetInsightsModel("acme/other-model"))
-
-        // then
-        coVerify { insightsSettings.setModel("acme/other-model") }
-        verify(exactly = 1) { saveHaptics.ended(saved = true) }
     }
 
     // Each value once for as long as it stayed.

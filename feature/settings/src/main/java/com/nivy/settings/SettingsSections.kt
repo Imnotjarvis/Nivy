@@ -29,6 +29,7 @@ import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.rootScreen
 import com.nivy.wallet.ui.component.transaction.PanelPiece
+import com.nivy.wallet.utils.costInDollars
 import java.time.Instant
 
 // Settings' sections, top to bottom, each a title and a panel of rows.
@@ -195,12 +196,14 @@ internal fun PrivacySection(
 
 /**
  * Insights' OpenRouter key, said only to be there or not, never shown, and the model it asks, by
- * its short name. Each opens its sheet.
+ * its short name, each of which opens its sheet; then, once a key is added, what it was charged this
+ * month ([spent]), for all it's used for, by the app or not.
  */
 @Composable
 internal fun InsightsSection(
     keyAdded: Boolean,
     model: String,
+    spent: InsightsSpent,
     onChooseKey: () -> Unit,
     onChooseModel: () -> Unit,
 ) {
@@ -218,9 +221,24 @@ internal fun InsightsSection(
             icon = R.drawable.ic_bot,
             name = stringResource(R.string.insights_model),
             value = InsightsSettings.shortName(model),
-            piece = Last,
+            piece = if (spent == InsightsSpent.NoKey) Last else PanelPiece.Middle,
             onClick = onChooseModel,
         )
+        if (spent != InsightsSpent.NoKey) {
+            SettingRow(
+                icon = R.drawable.ic_coins,
+                name = stringResource(R.string.insights_spent_month),
+                description = stringResource(
+                    if (spent == InsightsSpent.NotReached) {
+                        R.string.insights_unreachable
+                    } else {
+                        R.string.insights_spent_month_description
+                    }
+                ),
+                value = (spent as? InsightsSpent.Known)?.let { costInDollars(it.dollars) },
+                piece = Last,
+            )
+        }
     }
 }
 

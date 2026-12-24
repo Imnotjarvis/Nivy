@@ -95,4 +95,26 @@ class AmountFormattingTest {
             .map(::shortenAmount) shouldBe listOf("100k", "125.50k", "999.99k", "1m", "1m", "1m", "1.25m", "2m")
         shortenAmount(-999_999.0) shouldBe "-1m"
     }
+
+    @Test
+    fun `a cost has 2 decimals from ten cents on, 3 below, and is never on two lines`() {
+        Locale.setDefault(Locale.US)
+
+        mapOf(
+            0.0 to "0.00",
+            0.0000001 to "under 0.001",
+            0.00099 to "under 0.001",
+            0.001 to "0.001",
+            0.0028 to "0.003",
+            0.0994 to "0.099",
+            // To 3 decimals it would be 0.100.
+            0.0996 to "0.10",
+            0.1 to "0.10",
+            0.1234 to "0.12",
+            1.5 to "1.50",
+            1_234.5 to "1,234.50",
+        ).forEach { (dollars, written) ->
+            withClue(dollars) { costInDollars(dollars) shouldBe "$written USD".replace(' ', '\u00A0') }
+        }
+    }
 }

@@ -15,10 +15,12 @@ import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.Theme
+import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.backup.BackupDataUseCase
 import com.nivy.data.backup.BackupSettings
 import com.nivy.data.insights.InsightsSettings
+import com.nivy.data.insights.OpenRouterDataSource
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
@@ -47,8 +49,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
 
@@ -74,6 +78,8 @@ class SettingsViewModel @Inject constructor(
     private val saveHaptics: SaveHaptics,
     private val features: Features,
     private val insightsSettings: InsightsSettings,
+    private val openRouter: OpenRouterDataSource,
+    private val dispatchers: DispatchersProvider,
     @ApplicationContext
     private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
@@ -87,15 +93,21 @@ class SettingsViewModel @Inject constructor(
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
 
+    // What Insights' key was charged this month, as last told, and the asking for it.
+    private val insightsSpent = mutableStateOf<InsightsSpent>(InsightsSpent.Asked)
+    private var askingSpent: Job? = null
+
     @Composable
     override fun uiState(): SettingsState {
         // The view model is the same one each time Settings shows, still holding what it showed last:
         // its values are this showing's once they're read again.
         var loaded by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
+            askInsightsSpent()
             onStart()
             loaded = true
         }
+        val keyAdded by insightsSettings.keyAdded.collectAsState(initial = false)
 
         return SettingsState(
             currencyCode = currencyCode.value,
@@ -111,8 +123,9 @@ class SettingsViewModel @Inject constructor(
             progressState = progressState.value,
             featuresOn = SettingFeature.entries.filter { it.across(it.flag.asEnabledState()) }.toImmutableSet(),
             loaded = loaded,
-            insightsKeyAdded = insightsSettings.keyAdded.collectAsState(initial = false).value,
+            insightsKeyAdded = keyAdded,
             insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
+            insightsSpent = if (keyAdded) insightsSpent.value else InsightsSpent.NoKey,
             weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
         )
@@ -218,7 +231,10 @@ class SettingsViewModel @Inject constructor(
 
             is SettingsEvent.SaveInsightsKey -> saveInsightsKey(event.key)
             // Gone, Insights leaves quick access, which reads whether a key is kept.
-            SettingsEvent.RemoveInsightsKey -> viewModelScope.launch { insightsSettings.removeKey() }
+            SettingsEvent.RemoveInsightsKey -> viewModelScope.launch {
+                forgetInsightsSpent()
+                insightsSettings.removeKey()
+            }
             is SettingsEvent.SetInsightsModel -> viewModelScope.launch {
                 insightsSettings.setModel(event.id)
                 saveHaptics.ended(saved = true)
@@ -232,10 +248,29 @@ class SettingsViewModel @Inject constructor(
     private fun saveInsightsKey(key: String) {
         if (key.isBlank()) return
         viewModelScope.launch {
+            // First, so that what the key before was charged is never shown for this one.
+            forgetInsightsSpent()
             val kept = insightsSettings.saveKey(key)
             saveHaptics.ended(saved = kept)
             if (!kept) toaster.show(R.string.insights_key_not_kept)
+            askInsightsSpent()
         }
+    }
+
+    // Asks OpenRouter what the key kept was charged this month. What it said last stays until it answers.
+    private fun askInsightsSpent() {
+        askingSpent?.cancel()
+        if (insightsSpent.value !is InsightsSpent.Known) insightsSpent.value = InsightsSpent.Asked
+        askingSpent = viewModelScope.launch {
+            val key = insightsSettings.key() ?: return@launch
+            val dollars = withContext(dispatchers.io) { openRouter.spentThisMonth(key) }
+            insightsSpent.value = dollars?.let(InsightsSpent::Known) ?: InsightsSpent.NotReached
+        }
+    }
+
+    private fun forgetInsightsSpent() {
+        askingSpent?.cancel()
+        insightsSpent.value = InsightsSpent.Asked
     }
 
     private fun setCurrency(newCurrency: String) {

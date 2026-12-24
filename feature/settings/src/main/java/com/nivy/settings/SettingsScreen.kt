@@ -118,6 +118,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
             InsightsSection(
                 keyAdded = state.insightsKeyAdded,
                 model = state.insightsModel,
+                spent = state.insightsSpent,
                 onChooseKey = { insightsKeyVisible = true },
                 onChooseModel = { insightsModelVisible = true },
             )
