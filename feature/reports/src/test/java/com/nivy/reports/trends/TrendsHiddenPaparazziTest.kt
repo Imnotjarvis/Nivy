@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -31,7 +31,7 @@ class TrendsHiddenPaparazziTest : PaparazziScreenshotTest() {
     @Test
     fun `snapshot the months ahead with their amounts hidden`() = hidden {
         val scrolled = with(LocalDensity.current) { MonthsAhead.roundToPx() }
-        TrendsUi(state = TrendsSample.State, onEvent = {}, scrollState = rememberScrollState(scrolled))
+        TrendsUi(state = TrendsSample.State, onEvent = {}, listState = rememberLazyListState(0, scrolled))
     }
 
     @Test

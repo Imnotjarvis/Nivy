@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.typography.numberHeadlineLarge
 import com.nivy.wallet.ui.theme.wallet.figureAndCode
 import com.nivy.wallet.utils.shortenAmount
@@ -27,7 +29,8 @@ import com.nivy.wallet.utils.shortenAmount
 /**
  * The header of a page led by a total, which stays as the page scrolls: its [title], and, once the big
  * total has scrolled away ([folded]), that total in its place, after a grey [label] that says what it
- * is: "Expenses 1.23m EUR". [end] is the page's own round buttons.
+ * is: "Expenses 1.23m EUR". It changes with the page's, as [change] does. [end] is the page's own round
+ * buttons.
  */
 @Composable
 fun TotalPageHeader(
@@ -36,6 +39,7 @@ fun TotalPageHeader(
     label: String,
     currency: String,
     amount: Double,
+    change: ChangingContent<*>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     end: @Composable RowScope.() -> Unit = {},
@@ -51,23 +55,25 @@ fun TotalPageHeader(
         onBack = onBack,
         folded = folded,
         foldedTitle = {
-            Row {
-                // The label whole, as wide as it takes: the amount gets the room left.
-                Text(
-                    text = label,
-                    modifier = Modifier.alignByBaseline(),
-                    maxLines = 1,
-                    softWrap = false,
-                    style = MaterialTheme.typography.bodyLarge.copy(color = Gray, fontWeight = FontWeight.Normal),
-                )
-                Spacer(Modifier.width(8.dp))
-                FittingBalanceMini(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .alignByBaseline(),
-                    currency = currency,
-                    amount = amount,
-                )
+            InPlace(change) {
+                Row {
+                    // The label whole, as wide as it takes: the amount gets the room left.
+                    Text(
+                        text = label,
+                        modifier = Modifier.alignByBaseline(),
+                        maxLines = 1,
+                        softWrap = false,
+                        style = MaterialTheme.typography.bodyLarge.copy(color = Gray, fontWeight = FontWeight.Normal),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FittingBalanceMini(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .alignByBaseline(),
+                        currency = currency,
+                        amount = amount,
+                    )
+                }
             }
         },
         end = end,

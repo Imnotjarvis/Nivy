@@ -1,5 +1,7 @@
 package com.nivy.reports.trends
 
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,11 +13,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
 import kotlinx.collections.immutable.toImmutableList
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -23,11 +28,11 @@ import java.awt.image.BufferedImage
 
 /**
  * Another range picked, the Trends tab keeps what it shows under the range's selector whole while
- * the state's detail is still the old range's, until the new range's trends are loaded; then it
- * changes by a fade through, sliding the way the selector's fill went: a longer range comes in from
- * the end, a shorter one from the start. Another detail of the same range, a month marked and the
- * first trends change at once. Measured on frames 20 ms apart, the state changing once the first
- * frame is drawn.
+ * the state's detail is still the old range's, until the new range's trends are loaded; then they
+ * turn into the new ones where they are, at the page's top and further down it alike, the title and
+ * Reports staying. What's the same in both never changes on the way. Another detail of the same
+ * range, a month marked and the first trends change at once. Measured on frames 20 ms apart, the
+ * state changing once the first frame is drawn.
  */
 class TrendsRangeChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -52,33 +57,81 @@ class TrendsRangeChangeTest {
     }
 
     @Test
-    fun `a longer range comes in from the end`() {
+    fun `a longer range's trends take the place of those shown`() = turnsInPlace(from = SixMonths, to = Year)
+
+    @Test
+    fun `a shorter range's trends take the place of those shown`() = turnsInPlace(from = Year, to = SixMonths)
+
+    @Test
+    fun `so do those further down the page`() {
+        turnsInPlace(from = Year, to = SixMonths, scrolled = Accounts)
+        turnsInPlace(from = SixMonths, to = Year, scrolled = Accounts)
+    }
+
+    @Test
+    fun `what only one of the ranges has comes and goes in place`() {
+        turnsWithOrWithoutRate(from = SixMonths, to = NoIncome)
+        turnsWithOrWithoutRate(from = NoIncome, to = SixMonths)
+    }
+
+    @Test
+    fun `at the top of the screen it goes in place too, with what's under it`() {
+        // given: the savings rate cut by the screen's top, where what comes after it takes its place
+        val rest = atRest(NoIncome, scrolled = RateAtTop)
+
+        // when
+        animate(from = SixMonths, to = NoIncome, scrolled = RateAtTop)
+
+        // then
+        frames.assertGoesInStep(rest, rows = 0 until rest.height)
+    }
+
+    @Test
+    fun `a range picked as another comes in goes on from there`() {
         // given
         val rest = atRest(Year)
 
-        // when
-        animate(from = SixMonths, to = Year)
+        // when: back to the range it was, 100 ms after another is picked
+        animate(to = SixMonths, then = Year)
 
         // then
-        val (start, atRest) = changing(rest)
-        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
+        val old = frames.first()
+        val rows = old.belowSelector()
+        val shown = frames.drop(1).map { it.differing(old, rows) }
+        assertTrue("the other range comes in", shown.max() > 0)
+        val steps = shown.zipWithNext { before, after -> after - before }
+        assertTrue("it never jumps: $shown", steps.max() < shown.max() / 2)
+        assertTrue("it ends as it was", frames.last().same(rest, rows))
     }
 
     @Test
-    fun `a shorter range comes from the start`() {
+    fun `scrolled away as another range comes in, and back, the page is that range's`() {
         // given
         val rest = atRest(SixMonths)
+        val list = LazyListState()
 
-        // when
-        animate(to = SixMonths)
+        // when: to its end and back, 100 ms each
+        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
+            Tab(list) {
+                var state by remember { mutableStateOf(Year) }
+                LaunchedEffect(Unit) {
+                    withFrameNanos {}
+                    state = SixMonths
+                    repeat(OvertakenMillis / FrameMillis) { withFrameNanos {} }
+                    list.requestScrollToItem(list.layoutInfo.totalItemsCount - 1)
+                    repeat(OvertakenMillis / FrameMillis) { withFrameNanos {} }
+                    list.requestScrollToItem(0)
+                }
+                state
+            }
+        }
 
         // then
-        val (start, atRest) = changing(rest)
-        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        assertTrue("it's drawn as at rest", frames.last().same(rest, 0 until rest.height))
     }
 
     @Test
-    fun `the same range's trends change where they are`() {
+    fun `the same range's trends change at once`() {
         // given
         val months = Year.detail!!.months
         val last = months.last()
@@ -115,51 +168,85 @@ class TrendsRangeChangeTest {
         assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
-    // What a range change has in common, checked against [rest]: the content under the selector fades
-    // out and the new range's comes in to its place. Returns where the first rows under the selector
-    // that change start on their middle row, 100 ms in and at rest.
-    private fun changing(rest: BufferedImage): Pair<Int, Int> {
-        val old = frames.first()
-        val page = rest.getRGB(0, rest.height - 1)
-        val part = old.belowSelector().filter { y -> !old.same(rest, y..y) }.runs().first()
-        val change = frames.indexOfFirst { !it.same(old, part) }
-        assertTrue("the content changes", change > 0)
-        val fading = frames.after(change, 40).ink(part, page) / old.ink(part, page)
-        assertTrue("40 ms in, the old range's content is fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 100)
-        val coming = arriving.ink(part, page) / rest.ink(part, page)
-        assertTrue("100 ms in, the new range's content is coming in: %.2f".format(coming), coming in Partly)
-        val done = frames.after(change, 360)
-        assertTrue("360 ms in, the new range is drawn as at rest", done.same(rest, 0 until rest.height))
-        val middle = (part.first + part.last) / 2
-        return arriving.start(middle, page) to rest.start(middle, page)
+    // From [from] to another range's [to], the page [scrolled] down, in dp: what's under the selector turns
+    // into it where it is, what's over it staying.
+    private fun turnsInPlace(from: TrendsState, to: TrendsState, scrolled: Int = 0) {
+        // given
+        val rest = atRest(to, scrolled)
+
+        // when
+        animate(from, to, scrolled = scrolled)
+
+        // then
+        val below = if (scrolled == 0) frames.first().belowSelector() else 0 until rest.height
+        if (scrolled == 0) assertTrue("the title stays as it was", frames.firstChange(0 until px(HeaderBottom)) < 0)
+        frames.assertTurnsInPlace(rest, rows = below)
+        frames.clear()
     }
 
-    // [from], then [to], once the first frame is drawn.
-    private fun animate(from: TrendsState = Year, to: TrendsState) {
+    // From [from] to [to], one with the share of the income saved and one without: the panels over it turn in
+    // place; from it on, where one block comes over another, all of it goes from the old to the new in step.
+    private fun turnsWithOrWithoutRate(from: TrendsState, to: TrendsState) {
+        // given
+        val rest = atRest(to, scrolled = SavingsRate)
+
+        // when
+        animate(from, to, scrolled = SavingsRate)
+
+        // then
+        val over = 0 until px(RateTop)
+        val rows = over.last + 1 until rest.height
+        frames.assertTurnsInPlace(rest, rows = over)
+        frames.assertGoesInStep(rest, rows)
+        assertEquals("it changes with the panels over it", frames.firstChange(over), frames.firstChange(rows))
+        frames.clear()
+    }
+
+    // Checks that these frames go from the first to [rest] on [rows], where one block comes over another:
+    // nothing goes at once, and from there it only comes nearer.
+    private fun List<BufferedImage>.assertGoesInStep(rest: BufferedImage, rows: IntRange) {
+        val old = first()
+        val change = firstChange(rows)
+        val jump = this[change].furthest(old, rows)
+        assertTrue("nothing goes at once: a pixel changes by $jump at first", jump < Jump)
+        val left = drop(change).map { it.differing(rest, rows).toDouble() / old.differing(rest, rows) }
+        assertTrue("it only comes nearer: $left", left.zipWithNext().all { (before, after) -> after <= before })
+        assertTrue("100 ms in, it's on its way: $left", left[MidwayMillis / FrameMillis - 1] in Partly)
+        assertTrue("300 ms in, it's drawn as at rest", this[change - 1 + MostMillis / FrameMillis].same(rest, rows))
+    }
+
+    // [from], then [to], once the first frame is drawn, then [then], 100 ms after, the page [scrolled]
+    // down, in dp.
+    private fun animate(from: TrendsState = Year, to: TrendsState, then: TrendsState = to, scrolled: Int = 0) {
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
-            Tab {
+            Tab(scrolled) {
                 var state by remember { mutableStateOf(from) }
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
                     state = to
+                    repeat(OvertakenMillis / FrameMillis) { withFrameNanos {} }
+                    state = then
                 }
                 state
             }
         }
     }
 
-    // [state] drawn as it rests, the frames taken so far dropped.
-    private fun atRest(state: TrendsState): BufferedImage {
-        paparazzi.snapshot { Tab { state } }
+    // [state] drawn as it rests, the page [scrolled] down, in dp, the frames taken so far dropped.
+    private fun atRest(state: TrendsState, scrolled: Int = 0): BufferedImage {
+        paparazzi.snapshot { Tab(scrolled) { state } }
         return frames.removeAt(frames.lastIndex).also { frames.clear() }
     }
 
     @Composable
-    private fun Tab(state: @Composable () -> TrendsState) {
+    private fun Tab(scrolled: Int, state: @Composable () -> TrendsState) =
+        Tab(rememberLazyListState(0, px(scrolled.toDouble())), state)
+
+    @Composable
+    private fun Tab(list: LazyListState, state: @Composable () -> TrendsState) {
         NivyPreview(theme = Theme.LIGHT, timeProvider = TrendsSample.November9) {
             tray = MaterialTheme.colorScheme.surfaceVariant.toArgb()
-            TrendsUi(state = state(), onEvent = {})
+            TrendsUi(state = state(), onEvent = {}, listState = list)
         }
     }
 
@@ -170,12 +257,15 @@ class TrendsRangeChangeTest {
         return rows.runs().first().last + 1 until height
     }
 
-    // The most ink among [rows]: the color furthest from the [page]'s.
-    private fun BufferedImage.ink(rows: IntRange, page: Int): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
+    // How far these [rows] are from [other]'s, over the pixels that differ by more than rounding.
+    private fun BufferedImage.differing(other: BufferedImage, rows: IntRange): Int = rows.sumOf { y ->
+        (0 until width).sumOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)).takeIf { it > Rounding } ?: 0 }
+    }
 
-    // Where something is first drawn on [row], from the screen's start.
-    private fun BufferedImage.start(row: Int, page: Int): Int = (0 until width).first { x -> getRGB(x, row) != page }
+    // How far the pixel of these [rows] furthest from its color in [other] is from it.
+    private fun BufferedImage.furthest(other: BufferedImage, rows: IntRange): Int = rows.maxOf { y ->
+        (0 until width).maxOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)) }
+    }
 
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
@@ -183,10 +273,6 @@ class TrendsRangeChangeTest {
         return getRGB(0, rows.first, width, height, null, 0, width)
             .contentEquals(other.getRGB(0, rows.first, width, height, null, 0, width))
     }
-
-    // The frame [millis] after the one at [index].
-    private fun List<BufferedImage>.after(index: Int, millis: Int) =
-        this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
 
     private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }
@@ -196,22 +282,23 @@ private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
 private const val Duration = 800L
 
+// How long after a range is picked another is, before the first is all in.
+private const val OvertakenMillis = 100
+
 // The sample's year, July marked; and its last six months as the 6 months' range has them.
 private val Year = TrendsSample.State
-private val SixMonths = Year.copy(range = TrendsRange.SixMonths, detail = Year.detail!!.last(TrendsRange.SixMonths))
+private val SixMonths = Year.over(TrendsRange.SixMonths)
 
-// The detail's last months, as many as [range] has, with what's drawn month by month.
-private fun TrendsDetail.last(range: TrendsRange): TrendsDetail {
-    val count = requireNotNull(range.months)
-    return copy(
-        range = range,
-        months = months.takeLast(count).toImmutableList(),
-        accounts = accounts.map { it.copy(values = it.values.takeLast(count).toImmutableList()) }.toImmutableList(),
-        categories = categories.map { it.copy(values = it.values.takeLast(count).toImmutableList()) }
-            .toImmutableList(),
-        adjustedNetWorth = adjustedNetWorth?.takeLast(count)?.toImmutableList(),
-    )
-}
+// Three months without income, whose savings rate there's none of.
+private val NoIncome = SixMonths.copy(
+    range = TrendsRange.ThreeMonths,
+    detail = SixMonths.detail!!.let { detail ->
+        detail.copy(
+            range = TrendsRange.ThreeMonths,
+            months = detail.months.map { it.copy(income = 0.0) }.toImmutableList(),
+        )
+    },
+)
 
 // What the net worth is up by, loaded again; another month marked.
 private const val Raise = 100.0
@@ -220,5 +307,21 @@ private const val Marked = 3
 // Where the header ends, in dp: below it, the selector's track is the first thing drawn.
 private const val HeaderBottom = 68.0
 
-// How much of the ink counts as part of it.
+// How far down, in dp, the page is scrolled to what each account holds, and to the share of the income saved,
+// which starts this far down the screen then; and until the screen's top cuts its panel.
+private const val Accounts = 1_560
+private const val SavingsRate = 2_000
+private const val RateTop = 396.0
+private const val RateAtTop = 2_480
+
+// A change is on its way this long after it starts, and over by then.
+private const val MidwayMillis = 100
+private const val MostMillis = 300
 private val Partly = 0.05..0.95
+
+// What a pixel's channels together change by as what's drawn there goes at once: a text's on its panel is
+// near three times this.
+private const val Jump = 250
+
+// How far a color made of two shares can be from them, its channels together.
+private const val Rounding = 6

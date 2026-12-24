@@ -3,9 +3,9 @@ package com.nivy.balance
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -32,7 +32,8 @@ import com.nivy.balance.detail.MonthSections
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.BalanceScreen
 import com.nivy.navigation.Screen
@@ -75,14 +76,10 @@ internal fun BoxWithConstraintsScope.UI(
     var choosePeriodModal: ChoosePeriodModalData? by remember { mutableStateOf(null) }
 
     // What the screen shows of a month is the last state whose month was whole: while another month's
-    // content is on its way, the one before stays, then fades through to it, sliding the way time
-    // goes. The same month loading again changes where it is. A whole state's period is its content's.
+    // content is on its way, the one before stays, then turns into it where it is. The same month
+    // loading again changes at once. A whole state's period is its content's.
     val whole = rememberLastWhole(state) { state.contentPeriod != null }
-    val month = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.contentPeriod },
-        slide = { from, to -> to.period.directionFrom(from.period) },
-    )
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
 
     // The balances, then the month in detail under them: the screen scrolls.
     Column(
@@ -116,12 +113,13 @@ internal fun BoxWithConstraintsScope.UI(
             currentBalance = state.currentBalance,
         )
 
-        MonthContent(
-            state = month.shown,
-            modifier = month.modifier,
-            onPick = { onEvent(BalanceEvent.OnPick(it)) },
-            onOpen = nav::navigateTo,
-        )
+        InPlace(month) {
+            MonthContent(
+                state = month.shown,
+                onPick = { onEvent(BalanceEvent.OnPick(it)) },
+                onOpen = nav::navigateTo,
+            )
+        }
 
         Spacer(Modifier.height(PageEnd))
     }
@@ -156,34 +154,31 @@ private fun ActiveBalance(
 // payments, and the month in detail. How it moved comes and goes with the month and moves what's
 // under it, so all of it is here: nothing else on the screen moves when the month changes.
 @Composable
-private fun MonthContent(
+private fun ColumnScope.MonthContent(
     state: BalanceState,
     onPick: (LocalDate) -> Unit,
     onOpen: (Screen) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        SinceStart(currency = state.baseCurrencyCode, detail = state.detail)
+    SinceStart(currency = state.baseCurrencyCode, detail = state.detail)
 
-        Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(24.dp))
 
-        BalanceAfterPlannedPayments(
+    BalanceAfterPlannedPayments(
+        currency = state.baseCurrencyCode,
+        plannedPaymentsAmount = state.plannedPaymentsAmount,
+        balanceAfterPlannedPayments = state.balanceAfterPlannedPayments,
+        plannedBy = state.plannedBy,
+    )
+
+    state.detail?.let { detail ->
+        MonthSections(
+            detail = detail,
             currency = state.baseCurrencyCode,
-            plannedPaymentsAmount = state.plannedPaymentsAmount,
-            balanceAfterPlannedPayments = state.balanceAfterPlannedPayments,
-            plannedBy = state.plannedBy,
+            period = state.period,
+            picked = state.picked,
+            onPick = onPick,
+            onOpen = onOpen,
         )
-
-        state.detail?.let { detail ->
-            MonthSections(
-                detail = detail,
-                currency = state.baseCurrencyCode,
-                period = state.period,
-                picked = state.picked,
-                onPick = onPick,
-                onOpen = onOpen,
-            )
-        }
     }
 }
 

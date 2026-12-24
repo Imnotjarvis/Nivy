@@ -46,9 +46,9 @@ import kotlinx.collections.immutable.toImmutableList
  * header takes the figure in, the figure goes, by [figureAlpha]: the rest scrolls under the header.
  */
 @Composable
-internal fun BudgetSpent(content: BudgetPageContent, modifier: Modifier = Modifier, figureAlpha: Float = 1f) {
+internal fun BudgetSpent(content: BudgetPageContent, figureAlpha: Float = 1f) {
     val currency = content.baseData.baseCurrency
-    Column(modifier.padding(top = 24.dp)) {
+    Column(Modifier.padding(top = 24.dp)) {
         Text(
             modifier = Modifier
                 .padding(horizontal = 24.dp)

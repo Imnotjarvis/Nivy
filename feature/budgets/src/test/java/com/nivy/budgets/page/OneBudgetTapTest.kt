@@ -3,6 +3,11 @@ package com.nivy.budgets.page
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import com.nivy.budgets.BudgetModalData
 import com.nivy.navigation.BudgetPage
 import com.nivy.navigation.Navigation
@@ -12,6 +17,7 @@ import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.ui.component.Breakdown
 import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -23,6 +29,7 @@ import org.junit.Test
  */
 class OneBudgetTapTest : PageTapTest() {
     private lateinit var nav: Navigation
+    private lateinit var root: RootForTest
     private var shown by mutableStateOf(BudgetPageState(period = month(11)))
     private val events = mutableListOf<BudgetPageEvent>()
 
@@ -131,12 +138,37 @@ class OneBudgetTapTest : PageTapTest() {
         read.none { "44.40 EUR left" in it && "81.60 EUR left" in it } shouldBe true
     }
 
+    @Test
+    fun `TalkBack stays on the toggle as another month's content comes`() {
+        // given: both months paid from two accounts
+        val expenses = PaidFromTwo + spent("2026-10-17", 130.0, EatingOut, "Dinner", account = Cash)
+        val october = loadedPage(expenses, period = month(10))
+        val atEachStep = mutableListOf<Int>()
+
+        // when
+        show(
+            loadedPage(expenses),
+            { atEachStep += idOf("Accounts") },
+            { shown = october },
+            { atEachStep += idOf("Accounts") },
+        )
+
+        // then: it keeps to what it's on by its id
+        words shouldContain "85.60 EUR over"
+        atEachStep.toSet() shouldHaveSize 1
+    }
+
+    // What TalkBack knows the one that reads [text] by.
+    private fun idOf(text: String): Int = root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
+        .single { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } }.id
+
     // The page as [state], all of it in view, its events done as the view model does them.
     private fun show(state: BudgetPageState, vararg steps: () -> Unit) {
         shown = state
         tapThrough(*steps, phone = phoneAt2x(height = 3600)) {
             OnNovember12 {
                 nav = navigation()
+                root = LocalView.current as RootForTest
                 UI(
                     state = shown,
                     onEvent = { event ->

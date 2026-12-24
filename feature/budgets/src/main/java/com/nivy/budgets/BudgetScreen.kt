@@ -16,7 +16,8 @@ import com.nivy.navigation.BudgetPageScreen
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.colors.deleteRed
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.data.model.Budget
 import androidx.compose.ui.graphics.Color
@@ -32,6 +33,7 @@ import androidx.compose.foundation.clickable
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -102,18 +104,12 @@ internal fun BoxWithConstraintsScope.UI(
     var bucketsSheet by remember { mutableStateOf<UUID?>(null) }
 
     // What the tab shows of a month is the last state whose month was whole: while another month's
-    // content is on its way, the one before stays, then fades through to it, sliding the way time
-    // goes. The same month loading again changes where it is. A whole state's period is its content's.
-    // With none whole yet, as on the first load, or back from a budget's page that went to another
-    // month, the tab shows the latest: it fills in as it loads.
+    // content is on its way, the one before stays, then turns into it where it is. The same month
+    // loading again changes at once, but for its bars, which glide. A whole state's period is its
+    // content's. With none whole yet, as on the first load, or back from a budget's page that went to
+    // another month, the tab shows the latest: it fills in as it loads.
     val whole = rememberLastWhole(state) { state.contentPeriod != null || it.contentPeriod == null }
-    val month = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.contentPeriod },
-        slide = { from, to ->
-            if (from.period != null && to.period != null) to.period.directionFrom(from.period) else 0
-        },
-    )
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
 
     Column(
         modifier = modifier
@@ -150,12 +146,10 @@ internal fun BoxWithConstraintsScope.UI(
 
         Spacer(Modifier.height(24.dp))
 
-        // A new block for each month shown: a month the fade through brings comes with its bars at
-        // their lengths, and the same month loading again keeps its bars, which glide.
-        key(month.shown.contentPeriod) {
+        // Composed anew for each month, so another one comes with its bars at their lengths.
+        InPlace(month) {
             MonthContent(
                 state = month.shown,
-                modifier = month.modifier,
                 onEvent = onEvent,
                 onBuckets = { bucketsSheet = UUID.randomUUID() },
                 onDelete = { onEvent(BudgetScreenEvent.OnDeleteBudget(it)) },
@@ -226,74 +220,71 @@ internal fun BoxWithConstraintsScope.UI(
 // sections, without the budgets' panel. With no budget and no salary, the way to set up the buckets
 // is the tab's one empty state, with the way to add a budget in it.
 @Composable
-private fun MonthContent(
+private fun ColumnScope.MonthContent(
     state: BudgetScreenState,
     onEvent: (BudgetScreenEvent) -> Unit,
     onBuckets: () -> Unit,
     onDelete: (Budget) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val nav = navigation()
-    Column(modifier = modifier.fillMaxWidth()) {
-        val split = state.split
-        val range = state.range
-        val onAddBudget = { onEvent(BudgetScreenEvent.OnNewBudget) }.takeIf { state.budgets.isEmpty() }
-        when {
-            range != null -> RangeSections(
-                range = range,
-                currency = state.baseCurrency,
-                salaryFromIncome = state.salaryFromIncome,
-                onSetUp = onBuckets,
-                onBudget = { budget -> nav.navigateTo(BudgetPageScreen(budget)) },
-                onAddBudget = onAddBudget,
-            )
-            split == null -> Unit
-            split.salary > 0 || split.fromIncome -> BucketsSections(
-                split = split,
-                currency = state.baseCurrency,
-                budgets = state.budgets.isNotEmpty(),
-                carry = carryLines(split, state.carrySince, state.carried),
-                splitShown = splitShown(split, state.earlierSalary, state.setAsideShare),
-                onChange = onBuckets,
-            )
-            else -> SetUpBucketsPanel(onSetUp = onBuckets, onAddBudget = onAddBudget)
-        }
+    val split = state.split
+    val range = state.range
+    val onAddBudget = { onEvent(BudgetScreenEvent.OnNewBudget) }.takeIf { state.budgets.isEmpty() }
+    when {
+        range != null -> RangeSections(
+            range = range,
+            currency = state.baseCurrency,
+            salaryFromIncome = state.salaryFromIncome,
+            onSetUp = onBuckets,
+            onBudget = { budget -> nav.navigateTo(BudgetPageScreen(budget)) },
+            onAddBudget = onAddBudget,
+        )
+        split == null -> Unit
+        split.salary > 0 || split.fromIncome -> BucketsSections(
+            split = split,
+            currency = state.baseCurrency,
+            budgets = state.budgets.isNotEmpty(),
+            carry = carryLines(split, state.carrySince, state.carried),
+            splitShown = splitShown(split, state.earlierSalary, state.setAsideShare),
+            onChange = onBuckets,
+        )
+        else -> SetUpBucketsPanel(onSetUp = onBuckets, onAddBudget = onAddBudget)
+    }
 
-        // A month's budgets only: over a range they're in its sections.
-        val budgets = if (state.period != null && state.period.month == null) persistentListOf() else state.budgets
-        if (budgets.isEmpty()) return@Column
-        // 24 dp under a panel above; right under the buckets' "From spending money", which heads it,
-        // or the month's bar, which keeps its own gap.
-        val panelAbove = range == null && split != null &&
-            (showsWhereItWent(split) || !(split.salary > 0 || split.fromIncome))
-        if (panelAbove) Spacer(Modifier.height(24.dp))
-        ChartPanel(title = stringResource(R.string.budgets), legend = {}) {
-            budgets.forEachIndexed { index, item ->
-                // Each budget its own, so that its bar keeps its length when a budget above it goes or
-                // the order changes, and doesn't glide from another's.
-                key(item.budget.id) {
-                    if (index > 0) Spacer(Modifier.height(16.dp))
+    // A month's budgets only: over a range they're in its sections.
+    val budgets = if (state.period != null && state.period.month == null) persistentListOf() else state.budgets
+    if (budgets.isEmpty()) return
+    // 24 dp under a panel above; right under the buckets' "From spending money", which heads it,
+    // or the month's bar, which keeps its own gap.
+    val panelAbove = range == null && split != null &&
+        (showsWhereItWent(split) || !(split.salary > 0 || split.fromIncome))
+    if (panelAbove) Spacer(Modifier.height(24.dp))
+    ChartPanel(title = stringResource(R.string.budgets), legend = {}) {
+        budgets.forEachIndexed { index, item ->
+            // Each budget its own, so that its bar keeps its length when a budget above it goes or
+            // the order changes, and doesn't glide from another's.
+            key(item.budget.id) {
+                if (index > 0) Spacer(Modifier.height(16.dp))
 
-                    BudgetItem(
-                        displayBudget = item,
-                        baseCurrency = state.baseCurrency,
-                        onEdit = {
-                            onEvent(
-                                BudgetScreenEvent.OnBudgetModalData(
-                                    BudgetModalData(
-                                        budget = item.budget,
-                                        baseCurrency = state.baseCurrency,
-                                        categories = state.categories,
-                                        accounts = state.accounts.pickable(item.budget.accounts),
-                                        autoFocusKeyboard = false
-                                    )
+                BudgetItem(
+                    displayBudget = item,
+                    baseCurrency = state.baseCurrency,
+                    onEdit = {
+                        onEvent(
+                            BudgetScreenEvent.OnBudgetModalData(
+                                BudgetModalData(
+                                    budget = item.budget,
+                                    baseCurrency = state.baseCurrency,
+                                    categories = state.categories,
+                                    accounts = state.accounts.pickable(item.budget.accounts),
+                                    autoFocusKeyboard = false
                                 )
                             )
-                        },
-                        onDelete = { onDelete(item.budget) },
-                    ) {
-                        nav.navigateTo(BudgetPageScreen(item.budget))
-                    }
+                        )
+                    },
+                    onDelete = { onDelete(item.budget) },
+                ) {
+                    nav.navigateTo(BudgetPageScreen(item.budget))
                 }
             }
         }

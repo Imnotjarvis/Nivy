@@ -14,15 +14,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.budgets.BudgetModal
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.BudgetPageScreen
 import com.nivy.navigation.navigation
@@ -32,6 +33,7 @@ import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
 import com.nivy.wallet.ui.component.BreakdownToggle
 import com.nivy.wallet.ui.component.PickedPart
+import com.nivy.wallet.ui.component.transaction.RowsMotion
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.wallet.ui.theme.components.CircleButtonFilled
 import com.nivy.wallet.ui.theme.components.TotalPageHeader
@@ -77,31 +79,24 @@ internal fun BoxWithConstraintsScope.UI(
         animationSpec = springBounce(),
         label = "percent expanded",
     )
-    // Another month's content, and the other split's rows, take the place of those shown by a fade
-    // through, a month's sliding the way time goes. Both follow the last state whose content was there, so
-    // on a month change they run in step; the same month loading again changes where it is. The first
-    // content takes its place at once.
+    // Another month's content, and the other split's rows, take the place of those shown where they are.
+    // Both follow the last state whose content was there, so on a month change they run in step; the same
+    // month loading again changes at once. The first content takes its place at once.
     val whole = rememberLastWhole(state) { state.content != null }
-    val month = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.content?.period },
-        slide = { from, to -> to.period.directionFrom(from.period) },
-    )
-    val split = rememberFadeThrough(
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.content?.period })
+    val split = rememberChangeInPlace(
         target = whole,
         contentKey = { it.content?.run { period to splitBy(it.breakdown) } },
-        slide = { from, to -> to.period.directionFrom(from.period) },
     )
     // The part picked on the chart: another month or split starts with none.
     var picked by remember(split.shown.content?.period, split.shown.breakdown) { mutableStateOf<PickedPart?>(null) }
-    // The toggle stays where it is as the month changes, and comes or goes with the rows it splits.
-    val toggle = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.content?.splitsByAccount },
-    )
     val shown = month.shown.content
     val noTransactions = stringResource(R.string.no_transactions)
     val nothingSpent = shown?.let { stringResource(R.string.budget_no_expenses, periodName(it)) }.orEmpty()
+    // The expenses hold still until the first content has been drawn, as it takes its place at once. From
+    // then on they move, whatever is on its way: a lazy list fades a row out by how it moved the last time
+    // it was drawn.
+    val rowsMove = isDrawn(shown != null)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -115,6 +110,7 @@ internal fun BoxWithConstraintsScope.UI(
                 label = stringResource(R.string.month_spent),
                 currency = shown?.baseData?.baseCurrency.orEmpty(),
                 amount = shown?.spent ?: 0.0,
+                change = month,
                 onBack = { nav.back() },
                 end = {
                     CircleButtonFilled(
@@ -142,50 +138,51 @@ internal fun BoxWithConstraintsScope.UI(
         if (shown == null) return@LazyColumn
 
         item(key = "spent") {
-            // A new block for each period: one the fade through brings comes with its bar at its length.
-            key(shown.period) {
-                BudgetSpent(shown, month.modifier, figureAlpha = percentExpanded)
+            InPlace(month) {
+                BudgetSpent(shown, figureAlpha = percentExpanded)
             }
         }
 
         // With one month alone there's nothing to compare.
         val showsParts = shown.parts.parts.size > 1
-        if (showsParts) {
-            item(key = "parts") {
-                MonthByMonthPanel(
-                    parts = shown.parts,
-                    ofMonth = shown.period.month != null,
-                    currency = shown.baseData.baseCurrency,
-                    modifier = month.modifier.padding(top = 24.dp),
-                )
-            }
-        }
-
-        val splits = toggle.shown.content?.splitsByAccount == true
-        if (splits) {
-            item(key = "breakdown") {
-                BreakdownToggle(state.breakdown, toggle.modifier.padding(top = 24.dp)) {
-                    onEvent(BudgetPageEvent.OnBreakdown(it))
+        item(key = "parts") {
+            InPlace(month) {
+                if (showsParts) {
+                    MonthByMonthPanel(
+                        parts = shown.parts,
+                        ofMonth = shown.period.month != null,
+                        currency = shown.baseData.baseCurrency,
+                        modifier = Modifier.padding(top = 24.dp),
+                    )
                 }
             }
         }
 
-        // Nothing spent, nothing to split.
-        if (split.shown.content?.categories?.isNotEmpty() == true) {
-            item(key = "shares") {
-                // 16 dp from the panel over it, 24 from the toggle or the budget's own bar.
-                val room = if (showsParts && !splits) 16.dp else 24.dp
-                Shares(
-                    state = split.shown,
-                    picked = picked,
-                    onPick = { picked = it },
-                    open = nav::navigateTo,
-                    modifier = split.modifier.padding(top = room),
-                )
+        item(key = "breakdown") {
+            BreakdownToggle(state.breakdown, there = shown.splitsByAccount, month) {
+                onEvent(BudgetPageEvent.OnBreakdown(it))
             }
         }
 
-        // A day's date keeps 24 dp from what's over it by itself.
+        item(key = "shares") {
+            InPlace(split) {
+                // Nothing spent, nothing to split.
+                if (shown.categories.isNotEmpty()) {
+                    // 16 dp from the panel over it, 24 from the toggle or the budget's own bar.
+                    val room = if (showsParts && !shown.splitsByAccount) 16.dp else 24.dp
+                    Shares(
+                        state = split.shown,
+                        picked = picked,
+                        onPick = { picked = it },
+                        open = nav::navigateTo,
+                        modifier = Modifier.padding(top = room),
+                    )
+                }
+            }
+        }
+
+        // In step with the shares over them, which another split can make taller too. A day's date keeps 24 dp
+        // from what's over it by itself.
         transactions(
             baseData = shown.baseData,
             upcoming = null,
@@ -198,9 +195,12 @@ internal fun BoxWithConstraintsScope.UI(
             setUpcomingExpanded = {},
             setOverdueExpanded = {},
             compact = state.compactTransactions,
-            // Another month's rows come with the fade through, holding still from when it's picked.
-            animated = state.content != null && !month.changing,
-            itemModifier = month.modifier,
+            motion = when {
+                !rowsMove -> RowsMotion.Still
+                split.changing -> RowsMotion.InPlace
+                else -> RowsMotion.Each
+            },
+            change = split,
         )
     }
 
@@ -219,6 +219,17 @@ internal fun BoxWithConstraintsScope.UI(
     ) {
         onEvent(BudgetPageEvent.OnSetPeriod(it))
     }
+}
+
+// Whether the page has been drawn with its [content] there.
+@Composable
+private fun isDrawn(content: Boolean): Boolean {
+    var drawn by remember { mutableStateOf(false) }
+    LaunchedEffect(content) {
+        withFrameNanos {}
+        drawn = content
+    }
+    return drawn
 }
 
 // Where the total's item is in the list: after the header and the month's bar.

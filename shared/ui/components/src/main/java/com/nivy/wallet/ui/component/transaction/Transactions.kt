@@ -31,8 +31,22 @@ import com.nivy.wallet.ui.theme.components.NivyButton
 import com.nivy.wallet.ui.theme.components.PageEnd
 import androidx.compose.material3.MaterialTheme
 import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.appearTween
 import java.util.UUID
+
+/** How a list's transactions move as what they are changes. */
+enum class RowsMotion {
+    /** They don't, for content that takes its place at once. */
+    Still,
+
+    /** Each comes and goes where it is, and one that stays changes place with what's around it. */
+    InPlace,
+
+    /** Each fades in and out, and the others slide to their new places. */
+    Each,
+}
 
 /**
  * A list's transactions: what's upcoming and what's overdue, each a panel under its header, which
@@ -62,11 +76,9 @@ fun LazyListScope.transactions(
     // The page's own account and category, on its page.
     pageAccountId: UUID? = null,
     pageCategoryId: UUID? = null,
-    // Items fade in, fade out and slide to their new places; false for a list whose content a fade
-    // through is changing as a whole.
-    animated: Boolean = true,
-    // Every item's, on what it draws: to change what the list shows as one, with what's around it.
-    itemModifier: Modifier = Modifier,
+    motion: RowsMotion = RowsMotion.Each,
+    // What the list is of, where it changes in place: what's in both contents changes with it.
+    change: ChangingContent<*>? = null,
 ) {
     val rows = Rows(
         baseData = baseData,
@@ -75,8 +87,8 @@ fun LazyListScope.transactions(
         pageCategoryId = pageCategoryId,
         onPayOrGet = onPayOrGet,
         onSkip = onSkipTransaction,
-        animated = animated,
-        modifier = itemModifier,
+        motion = motion,
+        change = change,
     )
 
     upcomingSection(
@@ -100,7 +112,7 @@ fun LazyListScope.transactions(
 
     if (upcoming?.trns.isNullOrEmpty() && overdue?.trns.isNullOrEmpty() && history.isEmpty()) {
         item(key = "empty_state") {
-            Animated(animated, itemModifier) {
+            Moving(rows) {
                 EmptyState(
                     icon = R.drawable.ic_notransactions_l,
                     title = emptyStateTitle,
@@ -111,7 +123,7 @@ fun LazyListScope.transactions(
     }
 
     item(key = "last_item_spacer") {
-        Animated(animated, itemModifier) {
+        Moving(rows) {
             Spacer(Modifier.height(lastItemSpacer))
         }
     }
@@ -125,8 +137,8 @@ private class Rows(
     val pageCategoryId: UUID?,
     val onPayOrGet: (Transaction) -> Unit,
     val onSkip: (Transaction) -> Unit,
-    val animated: Boolean,
-    val modifier: Modifier,
+    val motion: RowsMotion,
+    val change: ChangingContent<*>?,
 )
 
 private fun LazyListScope.upcomingSection(
@@ -140,7 +152,7 @@ private fun LazyListScope.upcomingSection(
         item(
             key = "upcoming_section"
         ) {
-            Animated(rows.animated, rows.modifier) {
+            Moving(rows) {
                 Spacer(Modifier.height(SectionsApart))
                 DueSectionHeader(
                     expanded = upcoming.expanded,
@@ -175,7 +187,7 @@ private fun LazyListScope.overdueSection(
         item(
             key = "overdue_section"
         ) {
-            Animated(rows.animated, rows.modifier) {
+            Moving(rows) {
                 Spacer(Modifier.height(SectionsApart))
                 DueSectionHeader(
                     expanded = overdue.expanded,
@@ -192,7 +204,7 @@ private fun LazyListScope.overdueSection(
 
         if (overdue.expanded) {
             item(key = "overdue_skip_all") {
-                Animated(rows.animated, rows.modifier) {
+                Moving(rows) {
                     // On the section's panel, under its header, in from its sides as the rows' content
                     // is, on the page's color as each row's Skip is.
                     Box(
@@ -234,7 +246,7 @@ private fun LazyListScope.trnItems(
         key = { _, transaction -> transaction.id.value }
     ) { index, transaction ->
         val nav = navigation()
-        Animated(rows.animated, rows.modifier) {
+        Moving(rows) {
             TransactionCard(
                 baseData = rows.baseData,
 
@@ -270,7 +282,7 @@ private fun LazyListScope.historySection(
                 }
             }
         ) { index, item ->
-            Animated(rows.animated, rows.modifier) {
+            Moving(rows) {
                 when (item) {
                     is TransactionHistoryEntry -> {
                         val nav = navigation()
@@ -319,23 +331,31 @@ private fun LazyListScope.historySection(
 }
 
 /**
- * [content], drawn with [modifier]. When [animated], its item fades in as it's added, fades out as
- * it's removed and slides to its new place when what's above it changes: rows come and go softly,
- * and what's around them follows. Switching [animated] keeps [content] as it is.
+ * An item's [content], moving as [rows] do. Another [RowsMotion] keeps [content] as it is.
  *
- * In a column, as the list lays out an item's own children: a section's or a day's header is a
- * spacer then its row, and in a box the row would cover its spacer, losing the room above it.
+ * Where the list changes in place to other content, an item in both, as a section's header or a payment
+ * still overdue, changes with it, its place too. One that comes with that content fades in as a part of the
+ * change.
+ *
+ * In a column, as the list lays out an item's own children: a day's header is a spacer then its row,
+ * and in a box the row would cover its spacer, losing the room above it.
  */
 @Composable
-private fun LazyItemScope.Animated(animated: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Column(
-        if (animated) {
-            modifier.animateItem(fadeInSpec = appearTween(), placementSpec = appearTween(), fadeOutSpec = appearTween())
-        } else {
-            modifier
-        }
-    ) {
-        content()
+private fun LazyItemScope.Moving(rows: Rows, content: @Composable () -> Unit) {
+    val each = rows.motion == RowsMotion.Each
+    val moving = if (rows.motion == RowsMotion.Still) {
+        Modifier
+    } else {
+        Modifier.animateItem(
+            fadeInSpec = if (each || rows.change == null) appearTween() else null,
+            placementSpec = if (each) appearTween() else null,
+            fadeOutSpec = appearTween(),
+        )
+    }
+    if (rows.change == null) {
+        Column(moving) { content() }
+    } else {
+        InPlace(rows.change, moving) { content() }
     }
 }
 

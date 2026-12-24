@@ -9,7 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
 import com.nivy.wallet.NivyPreview
@@ -22,15 +24,13 @@ import org.junit.Rule
 import org.junit.Test
 import java.awt.image.BufferedImage
 import java.time.LocalDateTime
-import kotlin.math.abs
 
 /**
  * Another month picked, the Budget tab keeps what it shows of the old one whole while the state
- * says it isn't, until the new month's content is all there; then the budgets change by a fade
- * through, sliding the way time goes: a later month comes in from the end, an
- * earlier one from the start. The same month's content changes where it is, and the first month
- * shows as it loads. Measured on frames 20 ms apart, the state changing once the first frame is
- * drawn.
+ * says it isn't, until the new month's content is all there; then the old month turns into the new
+ * one where it is, later or earlier: what's the same in both never changes on the way. The same
+ * month's content changes at once, its bars gliding, and the first month shows as it loads. Measured
+ * on frames 20 ms apart, the state changing once the first frame is drawn.
  */
 class BudgetMonthChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -59,32 +59,14 @@ class BudgetMonthChangeTest {
     }
 
     @Test
-    fun `a later month fades through from the end`() {
-        // given
-        val label = labelRows()
-        val rest = atRest(Later)
-
-        // when
-        animate(to = Later)
-
-        // then
-        val (start, atRest) = changing(rest, label)
-        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
-    }
+    fun `a later month takes the place of the one shown`() = takesTheMonthsPlace(Later)
 
     @Test
-    fun `an earlier month comes from the start`() {
-        // given
-        val label = labelRows()
-        val rest = atRest(Earlier)
+    fun `an earlier month takes its place the same way`() = takesTheMonthsPlace(Earlier)
 
-        // when
-        animate(to = Earlier)
-
-        // then
-        val (start, atRest) = changing(rest, label)
-        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
-    }
+    @Test
+    fun `a month with buckets over its budgets takes the place of one without`() =
+        takesTheMonthsPlace(Later.copy(split = SampleSplit))
 
     @Test
     fun `a new month's bars come in at their lengths`() {
@@ -99,15 +81,18 @@ class BudgetMonthChangeTest {
         val old = frames.first()
         val page = rest.getRGB(0, rest.height - 1)
         val bar = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val change = frames.indexOfFirst { !it.same(old, bar) }
+        val change = frames.firstChange(bar)
         assertTrue("the bars change", change > 0)
         val row = (bar.first + bar.last) / 2
-        val arriving = frames.after(change, 100).fillLength(row, page)
-        val atRest = rest.fillLength(row, page)
-        assertTrue(
-            "100 ms in, the bar's fill is as long as at rest: $arriving px, $atRest px at rest",
-            abs(arriving - atRest) <= Subpixel,
-        )
+        // Where the new month's fill goes on past the old one's.
+        val more = old.fillEnd(row, page) + Subpixel until rest.fillEnd(row, page) - Subpixel
+        val arriving = frames.after(change, 100)
+        val color = arriving.getRGB(more.first, row)
+        val evenly = more.all { x -> colorDistance(arriving.getRGB(x, row), color) <= Blending }
+        assertTrue("100 ms in, all of it is as far in, from $more px", evenly)
+        val still = colorDistance(color, old.getRGB(more.first, row))
+        val left = colorDistance(color, rest.getRGB(more.first, row))
+        assertTrue("100 ms in, it's on its way: $still from the old color, $left left", minOf(still, left) > Blending)
     }
 
     @Test
@@ -123,7 +108,7 @@ class BudgetMonthChangeTest {
         val old = frames.first()
         val change = frames.indexOfFirst { !it.same(old, 0 until it.height) }
         assertTrue("the content changes", change > 0)
-        // What doesn't change stays as it is at every frame: the month doesn't fade through. The bars
+        // What doesn't change stays as it is at every frame: the month isn't another one. The bars
         // glide to what's spent now, as bars do.
         val still = (0 until rest.height).filter { y -> old.same(rest, y..y) }.runs()
         assertTrue("what doesn't change stays as it is", frames.all { frame -> still.all { frame.same(old, it) } })
@@ -159,31 +144,25 @@ class BudgetMonthChangeTest {
         assertTrue("the frame they show in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
-    // What a month change has in common, checked against [rest], [label] the month's dates and
-    // selector: the bars fade out and the new month comes in to its place. Returns where the first
-    // bar that changes starts on its middle row, 100 ms in and at rest.
-    private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
-        val old = frames.first()
-        val page = rest.getRGB(0, rest.height - 1)
-        val bar = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val change = frames.indexOfFirst { !it.same(old, bar) }
-        assertTrue("the bars change", change > 0)
-        val fading = frames.after(change, 40).ink(bar, page) / old.ink(bar, page)
-        assertTrue("40 ms in, the old month's bars are fading: %.2f".format(fading), fading in Partly)
-        val arriving = frames.after(change, 100)
-        val coming = arriving.ink(bar, page) / rest.ink(bar, page)
-        assertTrue("100 ms in, the new month's bars are coming in: %.2f".format(coming), coming in Partly)
-        val done = frames.after(change, 360)
-        assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
-        val middle = (bar.first + bar.last) / 2
-        return arriving.start(middle, page) to rest.start(middle, page)
+    // November turns into [month] where it is, under the month's selector, whose dates change at once.
+    private fun takesTheMonthsPlace(month: BudgetScreenState) {
+        // given
+        val label = labelRows(month.period)
+        val rest = atRest(month)
+
+        // when
+        animate(to = month)
+
+        // then
+        assertTrue("the header stays as it was", frames.firstChange(0 until label.first) < 0)
+        frames.assertTurnsInPlace(rest, rows = label.last + 1 until rest.height)
     }
 
     // The rows of the month's dates and selector, found where November's tab and the same tab under
-    // December differ.
-    private fun labelRows(): IntRange {
+    // [period] differ.
+    private fun labelRows(period: TimePeriod? = Later.period): IntRange {
         val before = atRest(November)
-        val after = atRest(November.copy(period = Later.period, contentPeriod = Later.period))
+        val after = atRest(November.copy(period = period, contentPeriod = period))
         val rows = (0 until before.height).filter { y -> !before.same(after, y..y) }
         assertTrue("the label changes", rows.isNotEmpty())
         return rows.first()..rows.last()
@@ -216,22 +195,15 @@ class BudgetMonthChangeTest {
         }
     }
 
-    // The most ink among [rows]: the color furthest from the [page]'s.
-    private fun BufferedImage.ink(rows: IntRange, page: Int): Double =
-        rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-
-    // How long the fill of the bar that [row] crosses the middle of is, from where the bar starts in
-    // its panel: past the panel's edge, the first color that isn't the panel's.
-    private fun BufferedImage.fillLength(row: Int, page: Int): Int {
-        val panelStart = start(row, page) + PanelEdge
+    // Where the fill of the bar that [row] crosses the middle of ends: past its panel's edge, the bar
+    // starts at the first color that isn't the panel's, and its fill goes on to the next one.
+    private fun BufferedImage.fillEnd(row: Int, page: Int): Int {
+        val panelStart = (0 until width).first { x -> getRGB(x, row) != page } + PanelEdge
         val panel = getRGB(panelStart, row)
-        val start = (panelStart until width).first { x -> colorDistance(getRGB(x, row), panel) > Blending }
-        val fill = getRGB(start + FillProbe, row)
-        return (start + FillProbe until width).first { x -> colorDistance(getRGB(x, row), fill) > Blending } - start
+        val probe = (panelStart until width).first { x -> colorDistance(getRGB(x, row), panel) > Blending } + FillProbe
+        val fill = getRGB(probe, row)
+        return (probe until width).first { x -> colorDistance(getRGB(x, row), fill) > Blending }
     }
-
-    // Where something is first drawn on [row], from the screen's start.
-    private fun BufferedImage.start(row: Int, page: Int): Int = (0 until width).first { x -> getRGB(x, row) != page }
 
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
@@ -282,11 +254,8 @@ private val Nothing = November.copy(
 private const val PanelEdge = 14
 
 // How far into a bar its fill is sampled, past its rounded corner, in px; how far a color may be
-// from it to count as the fill, blended at its edge; and how far, in px, the slide may shift its
-// start and end apart.
+// from it to count as the fill, blended at its edge; and how far from the fill's end, in px, a color
+// surely isn't blended.
 private const val FillProbe = 60
 private const val Blending = 6
 private const val Subpixel = 2
-
-// How much of the ink counts as part of it.
-private val Partly = 0.05..0.95

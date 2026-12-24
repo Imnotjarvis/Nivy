@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.clickableNoIndication
@@ -128,8 +130,13 @@ private fun HeaderRow(
     }
 }
 
+/**
+ * The active balance, with the eye that hides every amount, over the month's totals and what they come to,
+ * which change in place with the [month]. The balance is today's whichever month shows, so it stays.
+ */
 @Composable
 fun CashFlowInfo(
+    month: ChangingContent<*>,
     currency: String,
     balance: Double,
     monthlyIncome: Double,
@@ -185,21 +192,23 @@ fun CashFlowInfo(
         Spacer(modifier = Modifier.height(24.dp))
 
         val nav = navigation()
-        IncomeExpensesTotals(
-            currency = currency,
-            income = monthlyIncome,
-            expenses = monthlyExpenses.absoluteValue,
-            onIncomeClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME)) },
-            onExpensesClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE)) },
-            figuresModifier = Modifier.graphicsLayer { alpha = statsShown.value },
-        )
+        InPlace(month) {
+            IncomeExpensesTotals(
+                currency = currency,
+                income = monthlyIncome,
+                expenses = monthlyExpenses.absoluteValue,
+                onIncomeClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.INCOME)) },
+                onExpensesClick = { nav.navigateTo(PieChartStatisticScreen(type = TransactionType.EXPENSE)) },
+                figuresModifier = Modifier.graphicsLayer { alpha = statsShown.value },
+            )
 
-        MonthLines(
-            cashflow = monthlyIncome - monthlyExpenses,
-            leftADay = leftADay,
-            currency = currency,
-            modifier = Modifier.graphicsLayer { alpha = statsShown.value },
-        )
+            MonthLines(
+                cashflow = monthlyIncome - monthlyExpenses,
+                leftADay = leftADay,
+                currency = currency,
+                modifier = Modifier.graphicsLayer { alpha = statsShown.value },
+            )
+        }
     }
 }
 

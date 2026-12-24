@@ -178,7 +178,7 @@ class TransactionsRowMotionTest {
                         onPayOrGet = {},
                         setUpcomingExpanded = {},
                         setOverdueExpanded = {},
-                        animated = animated,
+                        motion = if (animated) RowsMotion.Each else RowsMotion.Still,
                     )
                 }
             }

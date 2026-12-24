@@ -9,15 +9,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.design.system.colors.Palette
 import com.nivy.navigation.NivyMaterial3Preview
-import com.nivy.ui.testing.PxPerDp
+import com.nivy.ui.testing.assertTurnsInPlace
 import com.nivy.ui.testing.colorDistance
+import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.ui.testing.runs
+import com.nivy.ui.testing.sameRow
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
@@ -27,6 +34,7 @@ import com.nivy.wallet.ui.previewCategory
 import com.nivy.wallet.ui.previewTransaction
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,12 +48,12 @@ import kotlin.math.abs
 /**
  * Another month picked, the page keeps what it shows of the old one whole while the state says it
  * isn't, until the new month's content is all there; then the figures in the header's cards, a
- * category's under its name, the chart and the history change by a fade through, sliding the way
- * time goes: a later month comes in from the end, an earlier one from the start. An account's balance
- * stays as it is. The same month's content changes where it is. Content left from another month or
- * another page, which the state says isn't whole, is replaced at once, its rows too. Measured on
- * frames 20 ms apart, the state changing once the first frame is drawn, on a day none of the months
- * is in, so that the × stays in the month's switcher.
+ * category's under its name and the chart turn into the new ones where they are, and the history's
+ * rows fade out and in where they are, in step with them. An account's balance stays as it is. The
+ * same month's content changes at once. Content left from another month or another page, which the
+ * state says isn't whole, is replaced at once, its rows too. Measured on frames 20 ms apart, the
+ * state changing once the first frame is drawn, another month's content coming a tenth of a second
+ * after its name, on a day none of the months is in, so that the × stays in the month's switcher.
  */
 class PeriodChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -76,104 +84,132 @@ class PeriodChangeTest {
     }
 
     @Test
-    fun `a later month fades through from the end`() {
+    fun `another month takes the place of the one shown`() {
         // given
         val label = labelRows()
         val balance = rowsChangedBy(PageSample.State.copy(balance = 1_024.0))
         val rest = atRest(Later)
 
-        // when
+        // when: it has no chart, so its history comes where the chart was
         animate(to = Later)
 
         // then
-        val (start, atRest) = changing(rest, label)
-        assertTrue("100 ms in, the new content lies toward the end: $start px, $atRest px at rest", start > atRest)
-        assertTrue("the account's balance stays as it is", frames.all { it.same(frames.first(), balance) })
+        assertTrue("the account's balance stays as it is", frames.firstChange(balance) < 0)
+        val figures = 0 until label.first
+        frames.assertTurnsInPlace(rest, rows = figures)
+        frames.assertRowsFadeInPlace(rest, rows = label.last + 1 until rest.height, beside = figures)
+        assertTrue("it ends as at rest", frames.last().same(rest, 0 until rest.height))
+    }
+
+    @Test
+    fun `a month's chart takes the place of the one shown`() {
+        // given
+        val label = labelRows()
+        val from = PageSample.State.copy(periodChartExpanded = true)
+        val to = Earlier.copy(periodChartExpanded = true)
+        val history = rowsChangedBy(from.copy(history = Earlier.history), from)
+        val rest = atRest(to)
+
+        // when
+        animate(from, to)
+
+        // then
+        val figures = 0 until label.first
+        frames.assertTurnsInPlace(rest, rows = figures + (label.last + 1 until history.first))
+        frames.assertRowsFadeInPlace(rest, rows = history.first until rest.height, beside = figures)
+    }
+
+    @Test
+    fun `the chart comes in step with the figures next to a month without one`() {
+        // given
+        val label = labelRows()
+        val history = rowsChangedBy(PageSample.State.copy(history = OtherHistory))
+        val rest = atRest(PageSample.State)
+
+        // when
+        animate(from = Later, to = PageSample.State)
+
+        // then
+        val chart = label.last + 1 until history.first
+        frames.assertRowsFadeInPlace(rest, rows = chart, beside = 0 until label.first)
+    }
+
+    @Test
+    fun `a month that comes as the chart folds takes the place of the one shown`() {
+        // given
+        val label = labelRows()
+        val rest = atRest(Later)
+
+        // when: the chart folded as the month loads, which it does in less time than the fold takes
+        animate(from = PageSample.State.copy(periodChartExpanded = true), to = Later)
+
+        // then
+        val figures = 0 until label.first
+        val list = label.last + 1 until rest.height
+        val change = frames.firstChange(figures)
+        assertTrue("the chart is folding as the month comes", frames.firstChange(list) < change)
+        frames.drop(change - 1).assertRowsFadeInPlace(rest, rows = list, beside = figures)
+    }
+
+    @Test
+    fun `a payment overdue in both months goes where it is to its place`() {
+        // given: it's under the chart in the one, and at the list's top in the other
+        val label = labelRows()
+        val from = PageSample.State.copy(periodChartExpanded = true).withOverdue()
+        val to = Later.copy(periodChartExpanded = true).withOverdue()
+        val rest = atRest(to)
+
+        // when
+        animate(from, to)
+
+        // then
+        frames.assertRowsFadeInPlace(rest, rows = label.last + 1 until rest.height, beside = 0 until label.first)
     }
 
     @Test
     fun `a category's figure changes with its month`() {
         // given
         val label = labelRows(CategoryNovember)
+        val figure = rowsChangedBy(CategoryNovember.copy(balance = CategoryDecember.balance), from = CategoryNovember)
         val rest = atRest(CategoryDecember)
 
         // when
         animate(from = CategoryNovember, to = CategoryDecember)
 
         // then
-        val old = frames.first()
-        val figure = (0 until label.first).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val change = frames.indexOfFirst { !it.same(old, figure) }
-        assertTrue("the figure changes", change > 0)
-        val fading = frames.after(change, 40).headerInk(figure) / old.headerInk(figure)
-        assertTrue("40 ms in, the figure is fading: %.2f".format(fading), fading in Partly)
-        val done = frames.after(change, 360)
-        assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
+        frames.assertTurnsInPlace(rest, rows = figure)
+        frames.assertTurnsInPlace(rest, rows = 0 until label.first)
+        assertTrue("it ends as at rest", frames.last().same(rest, 0 until rest.height))
     }
 
     @Test
-    fun `an earlier month comes from the start`() {
+    fun `the month's switcher keeps its place for TalkBack`() {
         // given
-        val label = labelRows()
-        val rest = atRest(Earlier)
+        val parts = mutableMapOf<String, Int>()
 
         // when
-        animate(to = Earlier)
+        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
+            val root = LocalView.current as RootForTest
+            Page {
+                val state = changing(from = PageSample.State, to = Later)
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        withFrameNanos {}
+                        root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false).forEach { node ->
+                            node.config.getOrNull(SemanticsProperties.Text)?.let { parts[it.first().text] = node.id }
+                        }
+                    }
+                }
+                state
+            }
+        }
 
-        // then
-        val (start, atRest) = changing(rest, label)
-        assertTrue("100 ms in, the new content lies toward the start: $start px, $atRest px at rest", start < atRest)
+        // then: a part made anew is another to TalkBack, which loses its place
+        assertEquals(parts.getValue("Nov 2026"), parts.getValue("Dec 2026"))
     }
 
     @Test
-    fun `the new month's history is as visible as its figures`() {
-        // given
-        val label = labelRows()
-        val rest = atRest(Later)
-
-        // when
-        animate(to = Later)
-
-        // then
-        val old = frames.first()
-        val figures = (0 until label.first).filter { y -> !old.same(rest, y..y) }
-        val change = frames.indexOfFirst { frame -> figures.any { y -> !frame.same(old, y..y) } }
-        assertTrue("the figures change", change > 0)
-        // The new month's last rows that changed: below them, the old month's history may run on
-        // over what's now the empty page.
-        val row = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) && rest.drawsOn(y) }
-            .runs().last()
-        val arriving = frames.after(change, 100)
-        val coming = arriving.figureInk(figures) / rest.figureInk(figures)
-        val rowComing = arriving.ink(row) / rest.ink(row)
-        assertTrue(
-            "100 ms in, the history's row is as visible as the figures: %.2f, %.2f".format(rowComing, coming),
-            abs(rowComing - coming) < Alike,
-        )
-    }
-
-    @Test
-    fun `a row removed after a month change fades out`() {
-        // given
-        val more = Later.copy(history = (Later.history + Bus).toImmutableList())
-        val settled = atRest(more)
-        val rest = atRest(Later)
-        val row = (0 until rest.height).filter { y -> !settled.same(rest, y..y) }.runs().last()
-
-        // when
-        animate(to = more, then = Later)
-
-        // then
-        val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
-            .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
-        assertTrue("the row is removed", change > 0)
-        val removing = frames.after(change, 80)
-        val shown = removing.ink(row) / settled.ink(row)
-        assertTrue("80 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
-    }
-
-    @Test
-    fun `the same month's content changes where it is`() {
+    fun `the same month's content changes at once`() {
         // given
         val new = PageSample.State.copy(history = MoreHistory)
         val rest = atRest(new)
@@ -187,7 +223,7 @@ class PeriodChangeTest {
         val change = frames.indexOfFirst { !it.same(old, 0 until it.height) }
         assertTrue("the content changes", change > 0)
         // The day's total, there before and after, is the new one at once, and what's above it stays
-        // as it is: the month doesn't fade through. The row added fades in, as rows do.
+        // as it is: one month isn't turning into another. The row added fades in, as rows do.
         assertTrue("the day's total changes in one frame", frames[change].same(rest, changed.runs().first()))
         assertTrue("what doesn't change stays as it is", frames.all { it.same(old, 0 until changed.first()) })
         assertTrue("300 ms in, the page is drawn as at rest", frames.after(change, 300).same(rest, 0 until rest.height))
@@ -225,46 +261,119 @@ class PeriodChangeTest {
     }
 
     @Test
+    fun `another page's chart goes at once`() {
+        // given
+        val other = PageSample.State.copy(history = OtherHistory, periodChart = null)
+        val rest = atRest(other)
+
+        // when
+        animate(to = PageSample.State.copy(contentPeriod = null), then = other)
+
+        // then
+        val change = frames.indexOfFirst { !it.same(frames.first(), 0 until it.height) }
+        assertTrue("the page changes", change > 0)
+        assertTrue("the frame it changes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
+    @Test
     fun `back on the same page, a row gone still fades out`() {
         // given
         val more = PageSample.State.copy(history = (PageSample.State.history + EarlyBus).toImmutableList())
-        val settled = atRest(more)
-        val rest = atRest(PageSample.State)
-        val row = (0 until rest.height).filter { y -> !settled.same(rest, y..y) }.runs().last()
 
-        // when
-        animate(to = more, then = PageSample.State)
+        // when, then
+        assertRowFadesOut(from = PageSample.State, with = more, without = PageSample.State)
+    }
 
-        // then
+    @Test
+    fun `a row removed after a month change fades out`() {
+        // given
+        val more = Later.copy(history = (Later.history + Bus).toImmutableList())
+
+        // when, then
+        assertRowFadesOut(from = PageSample.State, with = more, without = Later)
+    }
+
+    @Test
+    fun `a row removed after a month came as the chart folded fades out`() {
+        // given: the chart folded as the month loads, which it does in less time than the fold takes
+        val open = Earlier.copy(periodChartExpanded = true)
+        val more = PageSample.State.copy(history = (PageSample.State.history + EarlyBus).toImmutableList())
+
+        // when, then
+        assertRowFadesOut(from = open, with = more, without = PageSample.State)
+    }
+
+    // Goes from a page to the one [with] a row, then, once that has settled, to the same [without] it.
+    private fun assertRowFadesOut(from: TransactionsState, with: TransactionsState, without: TransactionsState) {
+        val settled = atRest(with)
+        val rest = atRest(without)
+        val row = (0 until rest.height).filter { y -> !settled.sameRow(rest, y) }.runs().last()
+        animate(from, to = with, then = without)
         val change = frames.indexOfFirst { it.same(settled, 0 until it.height) }
-            .let { at -> at + frames.drop(at).indexOfFirst { !it.same(settled, row) } }
+            .let { at -> at + frames.drop(at).firstChange(row) }
         assertTrue("the row is removed", change > 0)
         val removing = frames.after(change, 80)
         val shown = removing.ink(row) / settled.ink(row)
         assertTrue("80 ms in, the row is fading out: %.2f".format(shown), shown in Partly)
     }
 
-    // What a month change has in common, checked against [rest], [label] the switcher's label: the
-    // figures in the cards fade out, the new month comes in to its place. Returns where the new
-    // content starts on its first row that changed, 100 ms in and at rest.
-    private fun changing(rest: BufferedImage, label: IntRange): Pair<Int, Int> {
-        val old = frames.first()
-        val figures = (0 until label.first).filter { y -> !old.same(rest, y..y) }
-        val change = frames.indexOfFirst { frame -> figures.any { y -> !frame.same(old, y..y) } }
-        assertTrue("the figures change", change > 0)
-        val fading = frames.after(change, 40).figureInk(figures) / old.figureInk(figures)
-        assertTrue("40 ms in, the figures are fading: %.2f".format(fading), fading in Partly)
-        val content = (label.last + 1 until rest.height).filter { y -> !old.same(rest, y..y) }.runs().first()
-        val arriving = frames.after(change, 100)
-        val coming = arriving.ink(content) / rest.ink(content)
-        assertTrue("100 ms in, the new content is coming in: %.2f".format(coming), coming in Partly)
-        val done = frames.after(change, 360)
-        assertTrue("360 ms in, the new month is drawn as at rest", done.same(rest, 0 until rest.height))
-        // The middle one of them the new month draws on: where the old month's content was, the new
-        // one's may leave the page empty.
-        val row = content.filter { y -> rest.drawsOn(y) }.let { it[it.size / 2] }
-        return arriving.start(row) to rest.start(row)
+    // Checks that the list's [rows] turn into [rest]'s where they are, one month's fading out over the page
+    // as the other's fade in over it, so that no color is drawn but between theirs and the page's. A tenth of
+    // a second in they've come as far as what changes [beside] them, no frame taking them most of the way, and
+    // within 300 ms they're as at rest.
+    private fun List<BufferedImage>.assertRowsFadeInPlace(rest: BufferedImage, rows: IntRange, beside: IntRange) {
+        val old = first()
+        val change = firstChange(rows)
+        assertTrue("the rows change", change > 0)
+        val astray = subList(change, change + 300 / FrameMillis).map { it.astray(old, rest, rows) }
+        val edges = rows.count() * rest.width / EdgePixelsIn
+        assertTrue("pixels drawn where neither month has them: $astray", astray.all { it <= edges })
+        val steps = subList(change - 1, change + 300 / FrameMillis).map { it.come(old, rest, rows) }
+        assertTrue("they never jump: $steps", steps.zipWithNext().all { (before, after) -> after - before < Jump })
+        val midway = after(change, 100)
+        val come = midway.come(old, rest, rows)
+        assertTrue("100 ms in, the rows are on their way: %.2f".format(come), come in Partly)
+        val others = midway.come(old, rest, beside)
+        assertTrue("they're as far as what's beside them: %.2f, %.2f".format(come, others), abs(come - others) < Alike)
+        val left = rows.firstOrNull { y -> !after(change, 300).sameRow(rest, y) }
+        assertTrue("300 ms in, the rows are drawn as at rest, but for row $left", left == null)
     }
+
+    // How many pixels of [rows] have a color that isn't between [old]'s, [rest]'s and the page's.
+    private fun BufferedImage.astray(old: BufferedImage, rest: BufferedImage, rows: IntRange): Int =
+        rows.sumOf { y ->
+            val from = old.row(y)
+            val to = rest.row(y)
+            val pixels = row(y)
+            pixels.indices.count { x -> pixels[x] != to[x] && pixels[x].astray(from[x], to[x], page) }
+        }
+
+    // Whether this color is out of the way between three others, in any of its channels.
+    private fun Int.astray(a: Int, b: Int, c: Int): Boolean = Channels.any { shift ->
+        fun Int.channel() = this shr shift and 0xFF
+        channel() < minOf(a.channel(), b.channel(), c.channel()) - Rounding ||
+            channel() > maxOf(a.channel(), b.channel(), c.channel()) + Rounding
+    }
+
+    // How far [rows] have come from [old] to [rest], of the whole way, over the pixels where one of the two
+    // months has nothing on the page.
+    private fun BufferedImage.come(old: BufferedImage, rest: BufferedImage, rows: IntRange): Double {
+        var come = 0L
+        var way = 0L
+        rows.forEach { y ->
+            val from = old.row(y)
+            val to = rest.row(y)
+            row(y).forEachIndexed { x, pixel ->
+                if (from[x] != to[x] && (from[x] == page || to[x] == page)) {
+                    come += colorDistance(pixel, from[x])
+                    way += colorDistance(to[x], from[x])
+                }
+            }
+        }
+        return come.toDouble() / way
+    }
+
+    private fun BufferedImage.row(y: Int): IntArray = getRGB(0, y, width, 1, null, 0, width)
 
     // The rows of the month's switcher where its label is, found where [november]'s page and the
     // same page under December's or October's switcher differ: between them, all the rows a month's
@@ -289,22 +398,35 @@ class PeriodChangeTest {
     private fun animate(
         from: TransactionsState = PageSample.State,
         to: TransactionsState,
-        then: TransactionsState? = null,
+        then: TransactionsState = to,
     ) {
-        paparazzi.gif(start = 0, end = Duration, fps = Fps) {
-            Page {
-                var state by remember { mutableStateOf(from) }
-                LaunchedEffect(Unit) {
-                    withFrameNanos {}
-                    state = to
-                    if (then != null) {
-                        repeat(SettleMillis / FrameMillis) { withFrameNanos {} }
-                        state = then
-                    }
-                }
-                state
+        paparazzi.gif(start = 0, end = Duration, fps = Fps) { Page { changing(from, to, then) } }
+    }
+
+    // [from] on the first frame, then [to] and, once that has settled, [then]: another month's name first,
+    // the content of the one before still there, as it loads, its chart open or folded as [to]'s.
+    @Composable
+    private fun changing(
+        from: TransactionsState,
+        to: TransactionsState,
+        then: TransactionsState = to,
+    ): TransactionsState {
+        var state by remember { mutableStateOf(from) }
+        LaunchedEffect(Unit) {
+            withFrameNanos {}
+            if (to.period != from.period) {
+                state = from.copy(
+                    period = to.period,
+                    contentPeriod = null,
+                    periodChartExpanded = to.periodChartExpanded,
+                )
+                repeat(LoadMillis / FrameMillis) { withFrameNanos {} }
             }
+            state = to
+            repeat(SettleMillis / FrameMillis) { withFrameNanos {} }
+            state = then
         }
+        return state
     }
 
     // [state] drawn as it rests, the frames taken so far dropped.
@@ -323,27 +445,9 @@ class PeriodChangeTest {
         }
     }
 
-    // The most ink in the income card on [rows]: the color furthest from the card's own.
-    private fun BufferedImage.figureInk(rows: List<Int>): Double = rows.maxOf { y ->
-        val card = getRGB(px(CardStart), y)
-        (px(CardStart) until px(CardEnd)).maxOf { x -> colorDistance(getRGB(x, y), card) }
-    }.toDouble()
-
-    // The most ink in the header on [rows]: the color furthest from the header's own, at its start.
-    private fun BufferedImage.headerInk(rows: IntRange): Double = rows.maxOf { y ->
-        val header = getRGB(px(HeaderStart), y)
-        (0 until width).maxOf { x -> colorDistance(getRGB(x, y), header) }
-    }.toDouble()
-
     // The most ink among [rows]: the color furthest from the page's.
     private fun BufferedImage.ink(rows: Iterable<Int>): Double =
         rows.maxOf { y -> (0 until width).maxOf { x -> colorDistance(getRGB(x, y), page) } }.toDouble()
-
-    // Where something is first drawn on [row], from the screen's start.
-    private fun BufferedImage.start(row: Int): Int = (0 until width).first { x -> getRGB(x, row) != page }
-
-    // Whether anything is drawn on [row].
-    private fun BufferedImage.drawsOn(row: Int): Boolean = (0 until width).any { x -> getRGB(x, row) != page }
 
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
@@ -355,8 +459,6 @@ class PeriodChangeTest {
     // The frame [millis] after the one at [index].
     private fun List<BufferedImage>.after(index: Int, millis: Int) =
         this[(index - 1 + millis / FrameMillis).coerceAtMost(lastIndex)]
-
-    private fun px(dp: Double) = (dp * PxPerDp).toInt()
 }
 
 // A day of 2024: none of the months the tests show is this month.
@@ -365,9 +467,11 @@ private val Elsewhen = FixedTimeProvider(LocalDateTime.of(2024, 1, 24, 12, 0))
 // 20 ms a frame, over most of a second.
 private const val Fps = 50
 private const val FrameMillis = 1000 / Fps
-private const val Duration = 800L
+private const val Duration = 900L
 
-// How long a month change is given to settle, in ms: it's done in about a fifth of a second.
+// How long another month's content takes to come, and a month change is given to settle, in ms: it's done in
+// about a fifth of a second.
+private const val LoadMillis = 100
 private const val SettleMillis = 500
 
 // The months either side of the sample's, with their own figures and history: December's ahead of
@@ -449,6 +553,22 @@ private val EarlyBus = TransactionHistoryEntry(
     )
 )
 
+// The month with a payment overdue since November's 20th.
+private fun TransactionsState.withOverdue() = copy(
+    overdue = persistentListOf(
+        previewTransaction(
+            type = TransactionType.EXPENSE,
+            account = PageSample.Bank,
+            amount = 9.99,
+            time = Instant.parse("2026-11-20T12:00:00Z"),
+            settled = false,
+            title = "Music",
+            id = UUID(0, 8),
+        )
+    ),
+    overdueExpenses = 9.99,
+)
+
 // Another page's November: a taxi on the 20th.
 private val OtherHistory = persistentListOf(
     TransactionHistoryDateDivider(LocalDate.of(2026, 11, 20), income = 0.0, expenses = 18.0),
@@ -498,16 +618,17 @@ private val CategoryDecember = Later.copy(
     balance = 82.5,
 )
 
-// Where the header's own color is looked for, in dp from the screen's start: before its text.
-private const val HeaderStart = 8.0
-
-// Where the income card's figures are looked for, in dp from the screen's start: the card starts
-// 16 dp in, its figures 40 dp in, and it ends before the screen's middle.
-private const val CardStart = 24.0
-private const val CardEnd = 190.0
-
 // How much of the ink counts as part of it.
 private val Partly = 0.05..0.95
+
+// How much of the way is more than a frame takes at the change's fastest.
+private const val Jump = 0.35
+
+// A pixel's channels, how far a color made of two shares can be off in one of them, in its levels, and how
+// many pixels there are to each on a curve's edge, which a layer smooths a little differently.
+private val Channels = listOf(16, 8, 0)
+private const val Rounding = 4
+private const val EdgePixelsIn = 20_000
 
 // How far apart two parts' shares of their ink can be and still be as visible.
 private const val Alike = 0.1

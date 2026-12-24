@@ -16,14 +16,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.design.system.colors.Gray
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.SimulatorScreen
 import com.nivy.navigation.navigation
@@ -39,7 +40,6 @@ import com.nivy.wallet.ui.theme.components.DeleteButton
 import com.nivy.wallet.ui.theme.components.NivyOutlinedButton
 import com.nivy.wallet.ui.theme.components.PageEnd
 import com.nivy.wallet.ui.theme.components.PageHeader
-import kotlin.math.sign
 
 @Composable
 fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
@@ -66,19 +66,14 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
 ) {
     val nav = navigation()
     // What the page shows under the range's selector is the last state that was whole: while another
-    // range's projection is on its way, the one before stays, then fades through to it, sliding the
-    // way the selector's fill went. The same range's projection changes where it is. A whole state's
-    // projection, if it has one, is its range's. Without a projection the page follows the latest.
+    // range's projection is on its way, the one before stays, then turns into it where it is. The same
+    // range's projection changes at once. A whole state's projection, if it has one, is its range's.
+    // Without a projection the page follows the latest.
     val whole = rememberLastWhole(state) { state.projection == null || state.projection.range == state.range }
-    val range = rememberFadeThrough(
-        target = whole,
-        contentKey = { it.projection?.range },
-        slide = { from, to ->
-            val old = from.projection?.range
-            val new = to.projection?.range
-            if (old != null && new != null) new.compareTo(old).sign else 0
-        },
-    )
+    val range = rememberChangeInPlace(target = whole, contentKey = { it.projection?.range })
+    // How far the chips of the expenses to explore are scrolled: kept over their panel, which is built
+    // anew for another range, and let go with it.
+    val chips = key(whole.room == null) { rememberScrollState() }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -109,7 +104,9 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
             Spacer(Modifier.height(12.dp))
         }
         RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
-        SimulatorContent(state = range.shown, modifier = range.modifier, onEvent = onEvent)
+        // The items are the same over any range, but they turn with the rest, as what's over them can be
+        // taller over one than over another. Built anew, not moved: a moved switch would stop halfway.
+        InPlace(range) { SimulatorContent(range.shown, chips, onEvent) }
         Spacer(Modifier.height(PageEnd))
     }
 
@@ -126,14 +123,15 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
 
 // What lies under the range's selector, as one block: the money pressure, a usual month, the
 // simulation's items, the months one by one, the savings and how much an expense can cost, each
-// financing's numbers and the button that goes ahead with them.
+// financing's numbers and the button that goes ahead with them. [chips] is how far the chips of the
+// expenses to explore are scrolled.
 @Composable
 private fun SimulatorContent(
     state: SimulatorState,
+    chips: ScrollState,
     onEvent: (SimulatorEvent) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         val ahead = state.ahead
         val projection = state.projection
         val simulation = state.simulation
@@ -206,7 +204,7 @@ private fun SimulatorContent(
                 guide = paidOffGuide(state, projection),
                 currency = currency,
             )
-            ExploredRoom(state, onEvent, Modifier.padding(top = 16.dp))
+            ExploredRoom(state, onEvent, chips, Modifier.padding(top = 16.dp))
         }
 
         state.items.filter { it.item.on }.forEach { plan ->

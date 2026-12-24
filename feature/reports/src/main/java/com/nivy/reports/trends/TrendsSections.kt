@@ -1,5 +1,6 @@
 package com.nivy.reports.trends
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -8,13 +9,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -24,6 +28,8 @@ import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.expenseRed
 import com.nivy.design.system.colors.incomeGreen
+import com.nivy.design.system.motion.ChangingContent
+import com.nivy.design.system.motion.InPlace
 import com.nivy.domain.usecase.simulator.SimulationSummary
 import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
@@ -43,81 +49,187 @@ import java.time.format.TextStyle
 import kotlin.math.abs
 
 /**
- * The trends under the net worth: the net worth, with the saved [simulations] once read, money in
- * and out, spending, habits and records, a group each. Tapping or dragging across a chart picks
- * the month every chart marks; an underlined amount opens the transactions it counts, [onOpen].
+ * What the blocks of the page's list draw: a range's [detail], its months' labels under the charts, [axis],
+ * and the range in words, [phrase], with the month marked, [selected], on each chart. [range] is how
+ * another range's take their place; [aheadLook] outlives it.
  */
-@Composable
-internal fun ColumnScope.TrendsSections(
-    detail: TrendsDetail,
-    selected: Int,
-    currency: String,
-    simulations: List<SimulationSummary>?,
-    onSelect: (Int) -> Unit,
+internal class TrendsBlocks(
+    val range: ChangingContent<*>,
+    val detail: TrendsDetail,
+    val selected: Int,
+    val currency: String,
+    val simulations: List<SimulationSummary>?,
+    val axis: List<Pair<Float, String>>,
+    val phrase: String,
+    val aheadLook: AheadLook,
+    val onSelect: (Int) -> Unit,
+) {
+    val months get() = detail.months
+}
+
+/**
+ * The trends under the range's selector: the net worth now, then the net worth, with the saved
+ * simulations once read, money in and out, spending, habits and records, a group each. Tapping or
+ * dragging across a chart picks the month every chart marks; an underlined amount opens the
+ * transactions it counts, [onOpen].
+ */
+internal fun LazyListScope.trendsSections(
+    blocks: TrendsBlocks,
     onOpenSimulator: (SimulationId?) -> Unit,
     onOpen: (FigureScreen) -> Unit,
 ) {
-    val months = detail.months
-    val axis = monthAxis(months.map { it.period })
-    val phrase = rangePhrase(detail.range, months.first().period)
+    block(blocks, "summary") {
+        Spacer(Modifier.height(24.dp))
+        NetWorthSummary(blocks.detail, blocks.currency)
+    }
+    netWorth(blocks, onOpenSimulator)
+    moneyInAndOut(blocks, onOpen)
+    spending(blocks, onOpen)
+    habitsAndRecords(blocks)
+}
 
-    GroupTitle(stringResource(R.string.net_worth))
-    NetWorthPanel(detail, selected, currency, onSelect)
-    detail.outlook?.takeIf { it.spread.isNotEmpty() }?.let { outlook ->
-        val ahead = ahead(months.last().period, outlook.spread.size)
-        if (ahead.size == outlook.spread.size) {
-            Spacer(Modifier.height(16.dp))
-            AheadPanel(outlook, ahead, currency)
+private fun LazyListScope.netWorth(blocks: TrendsBlocks, onOpenSimulator: (SimulationId?) -> Unit) {
+    val detail = blocks.detail
+    title(blocks, R.string.net_worth)
+    block(blocks, "net_worth") {
+        NetWorthPanel(detail, blocks.selected, blocks.currency, blocks.onSelect)
+    }
+    block(blocks, "ahead") {
+        detail.outlook?.takeIf { it.spread.isNotEmpty() }?.let { outlook ->
+            val ahead = ahead(blocks.months.last().period, outlook.spread.size)
+            if (ahead.size == outlook.spread.size) {
+                Spacer(Modifier.height(16.dp))
+                AheadPanel(outlook, ahead, blocks.currency, blocks.aheadLook)
+            }
         }
     }
-    if (simulations != null) {
-        Spacer(Modifier.height(16.dp))
-        WhatIfPanel(simulations, currency, onOpenSimulator)
+    block(blocks, "what_if") {
+        if (blocks.simulations != null) {
+            Spacer(Modifier.height(16.dp))
+            WhatIfPanel(blocks.simulations, blocks.currency, onOpenSimulator)
+        }
     }
-    if ((detail.accounts.isNotEmpty() || detail.owed.isNotEmpty()) && months.size > 1) {
-        Spacer(Modifier.height(16.dp))
-        AccountsPanel(detail.accounts, detail.owed, axis, selected, currency, onSelect)
+    block(blocks, "accounts") {
+        if ((detail.accounts.isNotEmpty() || detail.owed.isNotEmpty()) && blocks.months.size > 1) {
+            Spacer(Modifier.height(16.dp))
+            AccountsPanel(
+                accounts = detail.accounts,
+                owed = detail.owed,
+                axis = blocks.axis,
+                selected = blocks.selected,
+                currency = blocks.currency,
+                onSelect = blocks.onSelect,
+            )
+        }
     }
+}
 
-    GroupTitle(stringResource(R.string.trends_money_in_and_out))
-    IncomeExpensesPanel(months, axis, selected, currency, onSelect, onOpen)
-    Spacer(Modifier.height(16.dp))
-    SavedPanel(months, axis, selected, currency, onSelect)
-    if (months.any { it.savingsRate != null }) {
-        Spacer(Modifier.height(16.dp))
-        SavingsRatePanel(months, axis, selected, onSelect)
+private fun LazyListScope.moneyInAndOut(blocks: TrendsBlocks, onOpen: (FigureScreen) -> Unit) {
+    val months = blocks.months
+    title(blocks, R.string.trends_money_in_and_out)
+    block(blocks, "income_expenses") {
+        IncomeExpensesPanel(months, blocks.axis, blocks.selected, blocks.currency, blocks.onSelect, onOpen)
     }
+    block(blocks, "saved") {
+        Spacer(Modifier.height(16.dp))
+        SavedPanel(months, blocks.axis, blocks.selected, blocks.currency, blocks.onSelect)
+    }
+    block(blocks, "savings_rate") {
+        if (months.any { it.savingsRate != null }) {
+            Spacer(Modifier.height(16.dp))
+            SavingsRatePanel(months, blocks.axis, blocks.selected, blocks.onSelect)
+        }
+    }
+}
 
-    GroupTitle(stringResource(R.string.trends_spending))
-    if (detail.categories.isNotEmpty()) {
-        CategoriesPanel(detail.categories, axis, selected, months[selected].period, currency, onSelect, onOpen)
-        Spacer(Modifier.height(16.dp))
+private fun LazyListScope.spending(blocks: TrendsBlocks, onOpen: (FigureScreen) -> Unit) {
+    val detail = blocks.detail
+    title(blocks, R.string.trends_spending)
+    block(blocks, "categories") {
+        if (detail.categories.isNotEmpty()) {
+            CategoriesPanel(
+                categories = detail.categories,
+                axis = blocks.axis,
+                selected = blocks.selected,
+                month = blocks.months[blocks.selected].period,
+                currency = blocks.currency,
+                onSelect = blocks.onSelect,
+                onOpen = onOpen,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
     }
-    if (detail.changes.isNotEmpty()) {
-        ChangesPanel(detail.changes, months.last().period, currency, onOpen)
-        Spacer(Modifier.height(16.dp))
+    block(blocks, "changes") {
+        if (detail.changes.isNotEmpty()) {
+            ChangesPanel(detail.changes, blocks.months.last().period, blocks.currency, onOpen)
+            Spacer(Modifier.height(16.dp))
+        }
     }
-    if (detail.shifts.isNotEmpty()) {
-        ShiftsPanel(remember(detail.shifts) { detail.shifts.map { it.row() } }, currency)
-        Spacer(Modifier.height(16.dp))
+    block(blocks, "shifts") {
+        if (detail.shifts.isNotEmpty()) {
+            ShiftsPanel(remember(detail.shifts) { detail.shifts.map { it.row() } }, blocks.currency)
+            Spacer(Modifier.height(16.dp))
+        }
     }
-    FixedFlexiblePanel(months, axis, selected, phrase, onSelect)
+    block(blocks, "fixed_flexible") {
+        FixedFlexiblePanel(blocks.months, blocks.axis, blocks.selected, blocks.phrase, blocks.onSelect)
+    }
+}
 
-    GroupTitle(stringResource(R.string.trends_habits))
-    StatTiles(habitStats(months, detail.habits, currency, phrase))
-    detail.punchCard?.let { cells ->
-        Spacer(Modifier.height(16.dp))
-        WhenPanel(cells, currency)
+private fun LazyListScope.habitsAndRecords(blocks: TrendsBlocks) {
+    val detail = blocks.detail
+    title(blocks, R.string.trends_habits)
+    block(blocks, "habits") {
+        StatTiles(habitStats(blocks.months, detail.habits, blocks.currency, blocks.phrase))
     }
-    detail.calendar?.let { calendar ->
-        Spacer(Modifier.height(16.dp))
-        CalendarPanel(calendar, currency)
+    block(blocks, "when") {
+        detail.punchCard?.let { cells ->
+            Spacer(Modifier.height(16.dp))
+            WhenPanel(cells, blocks.currency)
+        }
     }
+    block(blocks, "calendar") {
+        detail.calendar?.let { calendar ->
+            Spacer(Modifier.height(16.dp))
+            CalendarPanel(calendar, blocks.currency)
+        }
+    }
+    block(blocks, "records") {
+        val records = recordStats(detail.records, blocks.currency)
+        if (records.isNotEmpty()) {
+            GroupTitle(stringResource(R.string.trends_records))
+            StatTiles(records)
+        }
+    }
+}
 
-    val records = recordStats(detail.records, currency)
-    if (records.isNotEmpty()) {
-        GroupTitle(stringResource(R.string.trends_records))
-        StatTiles(records)
+// A group's title. It says the same for every range, but it's where what's over it ends.
+private fun LazyListScope.title(blocks: TrendsBlocks, @StringRes text: Int) =
+    block(blocks, key = "title_$text", contentType = "title") { GroupTitle(stringResource(text)) }
+
+// A block of the page, an item of its list: another range's takes its place where it is. One that some
+// ranges have nothing for is there for them too, empty, so that it comes and goes in step with the rest.
+// Built anew, a chart lets go of a finger dragging across it just then. No two but the titles are built
+// alike, so what's left of one as it scrolls away isn't kept for another.
+private fun LazyListScope.block(
+    blocks: TrendsBlocks,
+    key: String,
+    contentType: String = key,
+    content: @Composable ColumnScope.() -> Unit,
+) = item(key = key, contentType = contentType) {
+    KeptWhileChanging(blocks.range)
+    InPlace(blocks.range, content = content)
+}
+
+// Keeps the item in the list until [change] is at rest, also where another range leaves it no place on the
+// screen, as one the screen's top cuts that has gone empty: its old picture still turns into what comes there.
+@Composable
+private fun KeptWhileChanging(change: ChangingContent<*>) {
+    if (!change.changing) return
+    val item = LocalPinnableContainer.current
+    DisposableEffect(item) {
+        val pinned = item?.pin()
+        onDispose { pinned?.release() }
     }
 }
 

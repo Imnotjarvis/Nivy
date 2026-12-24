@@ -14,11 +14,13 @@ import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.ConsumerPrices
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.simulator.SimulationSummary
+import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.simulator.Pressure
 import com.nivy.wallet.domain.pure.spending.Flow
 import com.nivy.wallet.ui.previewCategory
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.DayOfWeek
@@ -27,6 +29,9 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.UUID
 import kotlin.random.Random
+
+/** A phone as tall as all of Trends, which builds only what's on screen. */
+internal val WholePage = phoneAt2x(height = 12_000)
 
 /**
  * Trends on Monday, November 9th, 2026, for the screenshots: a year of a made-up person's money,
@@ -252,3 +257,21 @@ internal object TrendsSample {
         orderNum = n.toDouble(),
     )
 }
+
+/** The last of these trends' months, as many as [range] has, with what's drawn month by month. */
+internal fun TrendsState.over(range: TrendsRange): TrendsState {
+    val count = requireNotNull(range.months)
+    val detail = requireNotNull(detail)
+    return copy(
+        range = range,
+        detail = detail.copy(
+            range = range,
+            months = detail.months.last(count),
+            accounts = detail.accounts.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
+            categories = detail.categories.map { it.copy(values = it.values.last(count)) }.toImmutableList(),
+            adjustedNetWorth = detail.adjustedNetWorth?.last(count),
+        ),
+    )
+}
+
+private fun <T> List<T>.last(count: Int): ImmutableList<T> = takeLast(count).toImmutableList()

@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,7 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.motion.rememberFadeThrough
+import com.nivy.design.system.motion.InPlace
+import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.domain.pure.forecast.Band
@@ -37,30 +40,40 @@ import com.nivy.wallet.ui.component.likelihood
 import com.nivy.wallet.utils.AmountPrivacy
 import java.text.NumberFormat
 
-/**
- * The net worth's months ahead, as the [outlook]'s runs spread over the [ahead] months, a month
- * picked or none and the target where it was left, kept through a rotation.
- */
+/** How the months ahead are looked at: one of them [picked] or none, and the [target], null where it starts. */
+@Stable
+internal class AheadLook(picked: MutableState<Int?>, target: MutableState<Double?>) {
+    var picked by picked
+    var target by target
+}
+
+/** An [AheadLook] with no month picked and the target where it starts, kept through a rotation. */
 @Composable
-internal fun AheadPanel(outlook: NetWorthOutlook, ahead: List<TimePeriod>, currency: String) {
-    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
-    var target by rememberSaveable { mutableStateOf<Double?>(null) }
+internal fun rememberAheadLook(): AheadLook {
+    val picked = rememberSaveable { mutableStateOf<Int?>(null) }
+    val target = rememberSaveable { mutableStateOf<Double?>(null) }
+    return remember { AheadLook(picked, target) }
+}
+
+/** The net worth's months ahead, as the [outlook]'s runs spread over the [ahead] months, seen as [look] says. */
+@Composable
+internal fun AheadPanel(outlook: NetWorthOutlook, ahead: List<TimePeriod>, currency: String, look: AheadLook) {
     AheadPanel(
         outlook = outlook,
         ahead = ahead,
         currency = currency,
-        picked = picked?.takeIf { it in outlook.spread.indices },
-        target = target ?: defaultTarget(outlook.months.first().likely),
-        onPick = { picked = it },
-        onTarget = { target = it },
+        picked = look.picked?.takeIf { it in outlook.spread.indices },
+        target = look.target ?: defaultTarget(outlook.months.first().likely),
+        onPick = { look.picked = it },
+        onTarget = { look.target = it },
     )
 }
 
 /**
  * The [outlook]'s runs over the [ahead] months: as ridges, one behind the other, with none
  * [picked]; the [picked] month face on, its low, middle and high marked. Both show how many runs
- * end under the [target]. A month tapped, or a tap back, goes to [onPick], a fade through from one
- * view to the other; the target dragged goes to [onTarget]. The panel is as tall in both views.
+ * end under the [target]. A month tapped, or a tap back, goes to [onPick], one view turning into the
+ * other where it is; the target dragged goes to [onTarget]. The panel is as tall in both views.
  */
 @Composable
 internal fun AheadPanel(
@@ -74,7 +87,7 @@ internal fun AheadPanel(
 ) {
     val spread = outlook.spread
     // The ridges have a key of their own: a null key would be no content yet, replaced at once.
-    val view = rememberFadeThrough(target = picked, contentKey = { it ?: RidgesKey })
+    val view = rememberChangeInPlace(target = picked, contentKey = { it ?: RidgesKey })
     val nearest = outlook.months.first().likely
     val targetLabel = stringResource(R.string.trends_ahead_amount, approxAmount(target), currency)
     val runs = simulationsText(ForecastRuns)
@@ -82,9 +95,11 @@ internal fun AheadPanel(
     ChartPanel(
         title = stringResource(R.string.trends_ahead_title),
         legend = {
-            when (val shown = view.shown) {
-                null -> LegendText(runs, view.modifier)
-                else -> MonthReading(ahead[shown], view.modifier)
+            InPlace(view) {
+                when (val shown = view.shown) {
+                    null -> LegendText(runs)
+                    else -> MonthReading(ahead[shown])
+                }
             }
         },
         // The runs' count is the wider legend: where it can't be beside the title, a month picked
@@ -100,7 +115,7 @@ internal fun AheadPanel(
                     UnderChart(each, outlook, ahead, curves, currency, target)
                 }
             }
-            Column(Modifier.matchParentSize().then(view.modifier)) {
+            InPlace(view, Modifier.matchParentSize()) {
                 val shown = view.shown
                 if (shown == null) {
                     RidgesChart(
@@ -239,9 +254,8 @@ private fun FaceAxis(month: MonthSpread, band: Band) {
 
 // The picked month, short, and its year, in the legend's place: the legend's type in the text's color.
 @Composable
-private fun MonthReading(month: TimePeriod, modifier: Modifier = Modifier) {
+private fun MonthReading(month: TimePeriod) {
     Text(
-        modifier = modifier,
         text = stringResource(R.string.trends_month_year, monthName(month).take(ShortMonth), month.year ?: 0),
         maxLines = 1,
         style = MaterialTheme.typography.labelMedium.copy(
@@ -257,5 +271,5 @@ private const val AxisAmounts = 4
 /** A month's name in three letters, beside its ridge. */
 internal const val ShortMonth = 3
 
-// The ridges' key in the fade through, no month's index.
+// The ridges' key as the view changes, no month's index.
 private const val RidgesKey = -1
