@@ -17,9 +17,6 @@ import kotlin.math.abs
 internal class TypedNumbers(texts: List<String>) {
     private val typed = texts.flatMap { numbersIn(it, InDigitsOrWords) }
 
-    /** Those in one [question], or none in none. */
-    constructor(question: String?) : this(listOfNotNull(question))
-
     /** Whether the person typed every number in [words]. */
     fun holdAllOf(words: String): Boolean = numbersIn(words, InDigits).all { number ->
         typed.any { it.text == number.text || it.values.any(number.values::contains) }

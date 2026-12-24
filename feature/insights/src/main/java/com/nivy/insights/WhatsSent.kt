@@ -10,11 +10,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.data.insights.SavedTurn
 import com.nivy.design.system.colors.Gray
 import com.nivy.domain.usecase.insights.AccountCounts
 import com.nivy.domain.usecase.insights.Balance
@@ -50,32 +52,47 @@ import java.time.LocalDate
 @Immutable
 internal data class SentGroup(val title: String, val lines: List<String>, val rows: List<SentRow>)
 
-/** A row of What's sent: what it is, its value as the phone shows it, and a grey [note]. */
+/**
+ * A row of What's sent: what it is, its value as the phone shows it, and a grey [note]. A title that [wraps],
+ * as a question does, is whole, however long.
+ */
 @Immutable
-internal data class SentRow(val title: String, val value: String, val note: String? = null)
+internal data class SentRow(
+    val title: String,
+    val value: String,
+    val note: String? = null,
+    val wraps: Boolean = false,
+)
 
-/** What's sent, a sheet with only its × at the foot, listing the [payload] Get insights sends. */
+/**
+ * What's sent, a sheet with only its × at the foot, listing the [payload] Get insights sends, and what goes
+ * along of the [chat], its turns with their answers whole, by which [totals] the payload's are.
+ */
 @Composable
 internal fun BoxScope.WhatsSentSheet(
     visible: Boolean,
     payload: InsightsPayload?,
+    totals: String?,
+    chat: List<SavedTurn>,
     periodWords: String,
     dismiss: () -> Unit,
 ) {
     NivyModal(visible = visible && payload != null, dismiss = dismiss, primaryAction = {}) {
-        if (payload != null) WhatsSent(payload, periodWords)
+        if (payload != null && totals != null) {
+            WhatsSent(payload, periodWords, remember(chat, totals) { GoesAlong(chat, totals) })
+        }
     }
 }
 
 /**
  * What the [payload] holds, as it goes: the period, a total a day, a month or a year, in the base
  * currency, while the app hides amounts, that they're hidden here and go as they are, that nothing is
- * named, which accounts the totals count, and what had no exchange rate, when anything hadn't; then the
- * period's groups, and today's after a line that says they're the same whatever the period. A group is
- * left out where it has nothing.
+ * named, which accounts the totals count, and what had no exchange rate, when anything hadn't; then what
+ * [goesAlong] of the chat, the period's groups, and today's after a line that says they're the same whatever
+ * the period. A group is left out where it has nothing.
  */
 @Composable
-internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String) {
+internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String, goesAlong: GoesAlong) {
     Spacer(Modifier.height(32.dp))
     ModalTitle(text = stringResource(R.string.insights_whats_sent))
     Spacer(Modifier.height(8.dp))
@@ -90,7 +107,7 @@ internal fun ColumnScope.WhatsSent(payload: InsightsPayload, periodWords: String
         if (i > 0) Spacer(Modifier.height(4.dp))
         SheetLine(line)
     }
-    periodGroups(payload).forEach { Group(it) }
+    (chatGroups(goesAlong) + periodGroups(payload)).forEach { Group(it) }
     // Today's groups, led by a line that says so, its title close under it.
     Spacer(Modifier.height(32.dp))
     SheetLine(stringResource(R.string.insights_as_of_today))
@@ -145,7 +162,7 @@ private fun Group(group: SentGroup, top: Dp = 32.dp) {
     }
     if (group.lines.isNotEmpty()) Spacer(Modifier.height(12.dp))
     InfoRows(group.rows, Modifier.padding(horizontal = 16.dp)) { row ->
-        InfoRow(title = row.title, value = row.value, note = row.note)
+        InfoRow(title = row.title, value = row.value, note = row.note, wrapsTitle = row.wraps)
     }
 }
 

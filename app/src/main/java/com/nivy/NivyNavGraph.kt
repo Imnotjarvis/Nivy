@@ -74,14 +74,15 @@ fun BoxWithConstraintsScope.NivyNavGraph(
         -> Page(screen)
         else -> {
             val foot = remember { PageFoot() }
-            Page(screen)
+            Page(screen, foot)
             undoMessage(foot)
         }
     }
 }
 
+// The page of a [screen], with what it has of its own at its [foot], where it has anything.
 @Composable
-private fun BoxWithConstraintsScope.Page(screen: Screen?) {
+private fun BoxWithConstraintsScope.Page(screen: Screen?, foot: PageFoot = remember { PageFoot() }) {
     when (screen) {
         // The main screen takes the message itself, above.
         null, is MainScreen -> Unit
@@ -106,6 +107,6 @@ private fun BoxWithConstraintsScope.Page(screen: Screen?) {
         is SearchScreen -> SearchScreen()
         is CSVScreen -> CSVScreen(screen = screen)
         is SimulatorScreen -> SimulatorScreen(screen = screen)
-        is InsightsScreen -> InsightsScreen()
+        is InsightsScreen -> InsightsScreen(foot = foot)
     }
 }

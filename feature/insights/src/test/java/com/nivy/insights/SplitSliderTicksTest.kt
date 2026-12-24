@@ -2,6 +2,7 @@ package com.nivy.insights
 
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import com.nivy.ui.testing.FingerTest
+import com.nivy.insights.answer.nivys
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.shouldBe
 import org.junit.Test
@@ -11,7 +12,7 @@ class SplitSliderTicksTest : FingerTest() {
     @Test
     fun `each share the slider stops at ticks`() {
         // given: a stop every 5%, from 0% to 50%
-        val panel = InsightsSample.Answer.panels.first { it.split != null }
+        val panel = InsightsSample.Answer.nivys.first { it.split != null }
 
         // when: from 40% to 0%
         touch({

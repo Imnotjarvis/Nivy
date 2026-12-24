@@ -28,7 +28,8 @@ class TotalsTest {
         return KeptTotals(Json.decodeFromString(Json.encodeToString(SavedTotals.serializer(), saved)))
     }
 
-    private fun Totals.write(inside: String) = PlaceholderWriter(this, TypedNumbers("Is 300 enough?")).write(inside)
+    private fun Totals.write(inside: String) =
+        PlaceholderWriter(this, TypedNumbers(listOf("Is 300 enough?"))).write(inside)
 
     @Test
     fun `what's kept of a figure is its value and what it measures, or its words`() {
@@ -82,7 +83,7 @@ class TotalsTest {
         // the dates in the sample are names too, the longest first
         names shouldBe listOf("Lidl 24", "Nov 28", "Nov 17", "Dec 31", "Dec 28")
         KeptTotals(kept).numberedNames shouldBe names
-        PlaceholderWriter(KeptTotals(kept), TypedNumbers(null)).run {
+        PlaceholderWriter(KeptTotals(kept), TypedNumbers(emptyList())).run {
             allows("Lidl 24 was the most") shouldBe true
             allows("Lidl 25 was the most") shouldBe false
         }

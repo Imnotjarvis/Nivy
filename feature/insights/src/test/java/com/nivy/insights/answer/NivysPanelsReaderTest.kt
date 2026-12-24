@@ -29,7 +29,7 @@ class NivysPanelsReaderTest {
     }
 
     private fun read(vararg panels: JsonObject, question: String? = null): List<SavedPanel> =
-        readPanels(answerWith(*panels), payload, question, offered = PanelKind.entries.toSet())
+        readPanels(panels.toList(), payload, question, offered = PanelKind.entries.toSet())
 
     // What a What if tries, as it's read from [change], asked with the [question]; null left out.
     private fun change(change: String, question: String? = null): SavedValue? =
@@ -75,16 +75,13 @@ class NivysPanelsReaderTest {
 
     @Test
     fun `a field of another type on one is ignored where it's not one it uses, and leaves it out where it is`() {
-        val content = """
-            {"panels": [
-              {"kind": "shift", "title": 3, "finding": null, "notes": "A note", "series": "c.1", "rate": "0.4"},
-              {"kind": "pace", "month": 11},
-              {"kind": "room", "change": 250},
-              {"kind": "punchCard"}
-            ]}
-        """
-        val json = Json.parseToJsonElement(content).jsonObject
-        readPanels(json, payload, question = "What about 250?", offered = PanelKind.entries.toSet()) shouldBe
+        val panels = listOf(
+            """{"kind": "shift", "title": 3, "finding": null, "notes": "A note", "series": "c.1", "rate": "0.4"}""",
+            """{"kind": "pace", "month": 11}""",
+            """{"kind": "room", "change": 250}""",
+            """{"kind": "punchCard"}""",
+        ).map { Json.parseToJsonElement(it).jsonObject }
+        read(*panels.toTypedArray(), question = "What about 250?") shouldBe
             listOf(nivys("shift"), nivys("punchCard"))
     }
 
@@ -218,7 +215,7 @@ class NivysPanelsReaderTest {
 
         // then
         val written = "The balance is 8,450.00\u00A0EUR, of 10,000.00\u00A0EUR"
-        readAnswer(answerOf(listOf(sentence(balance))), payload, question) shouldBe listOf(written)
+        readSentences(replyOf(listOf(sentence(balance))), payload, question) shouldBe listOf(written)
         read(progress, question = question).single().run {
             finding shouldBe written
             against shouldBe eur(10_000.0, "10,000.00")
@@ -227,8 +224,8 @@ class NivysPanelsReaderTest {
 
     @Test
     fun `one that isn't offered is left out, as no screen has it ready`() {
-        val content = answerWith(panel("line"), panel("calendar"))
-        readPanels(content, payload, question = null, offered = ModelsKinds + PanelKind.Calendar) shouldBe
+        val panels = listOf(panel("line"), panel("calendar"))
+        readPanels(panels, payload, question = null, offered = ModelsKinds + PanelKind.Calendar) shouldBe
             listOf(nivys("calendar"))
     }
 

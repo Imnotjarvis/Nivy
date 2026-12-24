@@ -1,6 +1,5 @@
 package com.nivy.insights.answer
 
-import com.nivy.data.insights.PanelSlot
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedSeries
 import com.nivy.data.insights.SavedValue
@@ -14,9 +13,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.YearMonth
-
-/** Most panels an answer shows. */
-internal const val MaxPanels = 10
 
 /**
  * A panel as the model wrote it, its placeholders not written yet. Each of its [fields] is read as
@@ -37,31 +33,10 @@ internal class RawPanel(private val fields: JsonObject) {
     val month: String get() = fields.text("month")
     val rate: Double? get() = fields.number("rate")
     val change: String get() = fields.text("change")
-
-    /** Whether it fills [slot]: a list with something in it, a string with more than spaces, a rate. */
-    fun fills(slot: PanelSlot): Boolean = when (slot) {
-        PanelSlot.Series -> series.isNotEmpty()
-        PanelSlot.Items -> items.isNotEmpty()
-        PanelSlot.Highlight -> highlight.isNotBlank()
-        PanelSlot.Against -> against.isNotBlank()
-        PanelSlot.Month -> month.isNotBlank()
-        PanelSlot.Rate -> rate != null
-        PanelSlot.Change -> change.isNotBlank()
-    }
 }
 
 /** A figure of a panel as the model wrote it: its [label], its [value], a placeholder, and its [note]. */
 internal data class RawItem(val label: String, val value: String, val note: String)
-
-/**
- * The panels of the model's answer, [json], as it wrote them: the first [MaxPanels] of its list of
- * panels, whatever they hold; the rest are left out. None when it has no such list.
- */
-internal fun panelsIn(json: JsonObject): List<JsonElement> =
-    (json["panels"] as? JsonArray).orEmpty().take(MaxPanels)
-
-/** The panel this is, as the model wrote it; [leftOut] when it isn't an object. */
-internal fun JsonElement.rawPanel(): RawPanel = RawPanel(this as? JsonObject ?: leftOut())
 
 /** [read] of the string, trimmed, when there's more than spaces in it; null when there isn't. */
 internal inline fun <T : Any> String.ifFilled(read: (String) -> T): T? =
@@ -79,9 +54,6 @@ internal class PanelSlots(
     totals: Totals = SentTotals(payload),
 ) {
     private val writer = PlaceholderWriter(totals, typed)
-
-    /** Over the [payload] that was sent with the [question]. */
-    constructor(payload: InsightsPayload, question: String?) : this(payload, TypedNumbers(question))
 
     /**
      * [text], a title, a finding, a note or a label, as the page shows it, by [line]'s rules; null when

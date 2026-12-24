@@ -1,0 +1,93 @@
+package com.nivy.insights
+
+import com.nivy.data.insights.AskedChat
+import com.nivy.data.insights.AskedOverOthers
+import com.nivy.data.insights.AskedQuestion
+import com.nivy.data.insights.PanelKind
+import com.nivy.data.insights.SavedSet
+import com.nivy.data.insights.SavedTurn
+import com.nivy.insights.answer.sentences
+import com.nivy.insights.scene.SampleQuestions
+import com.nivy.insights.scene.asked
+import com.nivy.insights.scene.moved
+import com.nivy.insights.scene.sampleChat
+import com.nivy.insights.scene.surfacesOf
+import com.nivy.insights.scene.totalsId
+import com.nivy.insights.scene.writtenAgain
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+
+/** What of a chat goes with its next question. */
+class GoesAlongTest {
+    private val chat: List<SavedTurn> = runBlocking { sampleChat(3) }
+    private val totals = InsightsSample.Payload.totalsId()
+
+    @Test
+    fun `of an empty chat nothing goes`() {
+        GoesAlong(emptyList(), totals).run {
+            answered.shouldBeEmpty()
+            overOthers.shouldBeEmpty()
+            set.shouldBeEmpty()
+            asking(asked("Is 300 enough?"), "{}", setOf(PanelKind.Bars)) shouldBe
+                AskedChat("{}", setOf(PanelKind.Bars), AskedQuestion("Is 300 enough?"))
+        }
+    }
+
+    @Test
+    fun `each question over the same totals goes with where the sliders were then, and its answer as it was written`() {
+        // given: the third's cap moved to 120, and a fourth asked with it
+        val moved = chat.moved("shopping", 120.0)
+        val cap = listOf(SavedSet("shopping", "Shopping a month", 120.0))
+        val all = moved + chat[1].copy(askedAt = 4, question = "And then?", set = cap)
+
+        // when
+        val sent = GoesAlong(all, totals).asking(asked(null, all), "{}", emptySet())
+
+        // then
+        val surfaces = surfacesOf(all, totals)
+        sent.asked shouldBe AskedQuestion(null)
+        sent.before.map { it.asked } shouldBe
+            SampleQuestions.take(3).map { AskedQuestion(it) } + AskedQuestion("And then?", cap)
+        sent.before.map { it.reply } shouldBe surfaces.keys.map { writtenAgain(it, surfaces) }
+        sent.overOthers.shouldBeEmpty()
+    }
+
+    @Test
+    fun `where the sliders are is the last answer's alone`() {
+        val cap = listOf(SavedSet("shopping", "Shopping a month", 200.0))
+        GoesAlong(chat, totals).set shouldBe cap
+        GoesAlong(chat + chat[0].copy(askedAt = 4), totals).set.shouldBeEmpty()
+        slidersIn(chat) shouldBe cap
+    }
+
+    @Test
+    fun `those over other totals go in the words of their answers, where the page has their sliders`() {
+        // given: the third asked over other totals, its cap moved
+        val other = chat[2].copy(totals = chat[2].totals?.copy(id = "another"), period = "October")
+        val all = (chat.take(2) + other).moved("shopping", 120.0)
+        val goesAlong = GoesAlong(all, totals)
+
+        // then
+        goesAlong.answered shouldBe all.take(2)
+        goesAlong.overOthers shouldBe all.drop(2)
+        val sent = goesAlong.asking(asked("And in October?", all), "{}", emptySet())
+        sent.before.map { it.asked.question } shouldBe SampleQuestions.take(2)
+        sent.overOthers shouldBe listOf(AskedOverOthers(SampleQuestions[2], "October", all[2].sentences))
+        // over the other totals it's the other way round
+        GoesAlong(all, "another").run { answered shouldBe all.drop(2) }
+    }
+
+    @Test
+    fun `of more than 20 over the same totals only the last go, and the rest don't go in words either`() {
+        // given
+        val many = List(22) { chat[0].copy(askedAt = it + 1L) }
+        val goesAlong = GoesAlong(many, totals)
+
+        // then
+        goesAlong.answered shouldBe many.takeLast(AskedChat.MostBefore)
+        goesAlong.overOthers.shouldBeEmpty()
+        goesAlong.asking(asked(null, many), "{}", emptySet()).before.size shouldBe 20
+    }
+}

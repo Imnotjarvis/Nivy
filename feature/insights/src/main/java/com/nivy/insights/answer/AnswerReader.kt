@@ -1,11 +1,6 @@
 package com.nivy.insights.answer
 
 import com.nivy.data.insights.AnswerRole
-import com.nivy.domain.usecase.insights.InsightsPayload
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 
 /** Most sentences an answer shows. */
 internal const val MaxLines = 5
@@ -18,19 +13,6 @@ internal const val MaxChars = 200
 
 /** The longest a text or a value may be as the model typed it, formulas and all: no longer one is read. */
 internal const val MaxTyped = 600
-
-/**
- * The sentences of the model's answer, [json], as the page shows them, [MaxLines] at most: those that
- * pass, the answer itself first, wherever the model wrote it, or, without one, what it says is missing,
- * then the rest as they come. So where the answer itself doesn't pass, the first sentence that does
- * leads; with none that does, there's no answer. A sentence passes when it's a [line] of the page's,
- * each number written by the phone from the [payload], and rests on the totals; one of advice only
- * where the person asked a [question].
- */
-internal fun readAnswer(json: JsonObject, payload: InsightsPayload, question: String?): List<String> {
-    val writer = PlaceholderWriter(payload, question)
-    return sentencesIn(json).leadFirst().mapNotNull { it.shown(writer, advice = question != null) }.take(MaxLines)
-}
 
 /** A sentence as the model wrote it, its [text]'s placeholders not written yet, and what it's for, its [role]. */
 internal data class Sentence(val text: String, val role: AnswerRole)
@@ -54,9 +36,6 @@ internal fun List<Sentence>.leadFirst(): List<Sentence> {
 internal fun Sentence.shown(writer: PlaceholderWriter, advice: Boolean): String? =
     line(text, writer, advice)?.takeIf { restsOnTotals(writer) }
 
-/** Whether the model wrote a sentence in its answer, [json], whether or not it passes. */
-internal fun holdsSentences(json: JsonObject): Boolean = sentencesIn(json).isNotEmpty()
-
 /**
  * One line of the answer, a sentence of it or a panel's words, as the page shows it: its placeholders
  * written by the phone, its emoji and exclamation marks taken out, and no period at its end. Null when
@@ -73,13 +52,6 @@ internal fun line(text: String, writer: PlaceholderWriter, advice: Boolean = fal
         ?.let { write(it, writer) }
         ?.tidy()
         ?.takeIf { it.length in 1..MaxChars }
-
-// The sentences in [json], in its order. Whatever else the JSON holds is ignored.
-private fun sentencesIn(json: JsonObject): List<Sentence> =
-    (json["answer"] as? JsonArray).orEmpty().mapNotNull { element ->
-        val sentence = element as? JsonObject
-        sentence?.get("text")?.string()?.let { Sentence(it, roleOf(sentence["role"]?.string())) }
-    }
 
 // Whether the sentence rests on what was sent or asked: it holds something of it as a placeholder, a
 // figure, a name, a date, or a formula of the question's own numbers, unless it says what's missing; and
@@ -128,8 +100,6 @@ private fun List<Piece>.withoutFinalPeriod(): List<Piece> = when (val last = las
 private fun String.tidy(): String = replace(Spaces, " ").replace(SpaceBeforeMark, "$1").trim()
 
 private fun Int.isEmoji(): Boolean = EmojiRanges.any { this in it }
-
-private fun JsonElement.string(): String? = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 // Words of advice, whole, in any case: an overview and a panel state facts, and never tell what to do.
 private val Advice = Regex(

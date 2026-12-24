@@ -77,12 +77,9 @@ class ShownAmountsTest {
     }
 
     @Test
-    fun `an answer without its currency hides what any code follows, and nothing else`() {
-        "Rent was 750.00\u00A0EUR of 1\u202F234,56\u00A0USDT".amountsHidden("") shouldBe
-            "Rent was ****\u00A0EUR of ****\u00A0USDT"
-        "On Nov 28 it made up 41.2%, over 5\u00A0finished months, 301 purchases and 12\u00A0ATMs".let { text ->
-            text.amountsHidden("") shouldBe text
-        }
+    fun `until there's a currency, a question's words stay, as none of its numbers is the phone's`() {
+        val question = "How long until I've 301 purchases, 5 - 3 = 2, over 5\u00A0finished months?"
+        question.amountsHidden("") shouldBe question
     }
 
     @Test
@@ -99,7 +96,6 @@ class ShownAmountsTest {
                 // then
                 withClue("$language: $written") {
                     "In 2026 $written, 3 times".amountsHidden("EUR") shouldBe "In 2026 $sign****\u00A0EUR, 3 times"
-                    "In 2026 $written, 3 times".amountsHidden("") shouldBe "In 2026 $sign****\u00A0EUR, 3 times"
                 }
             }
         }
@@ -133,12 +129,10 @@ class ShownAmountsTest {
     }
 
     @Test
-    fun `an amount of an answer without its currency is hidden with the code it was written with, or none`() {
+    fun `an amount is hidden with the code it was written with, or the answer's`() {
         AmountPrivacy.hidden = true
 
-        eur(960.0, "960.00").asShown("") shouldBe eur(960.0, "****")
-        // a share the slider works out has no code to write
-        savedAmount(960.0, "").asShown("").written shouldBe "****\u00A0"
+        eur(960.0, "960.00").asShown("CHF") shouldBe eur(960.0, "****")
         SavedValue(960.0, SavedMeasure.Amount, "960.00 EUR").asShown("EUR").written shouldBe "****\u00A0EUR"
     }
 

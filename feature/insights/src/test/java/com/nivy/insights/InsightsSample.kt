@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.nivy.data.insights.AnswerRole
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedTurn
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.design.system.colors.Palette
 import com.nivy.domain.usecase.insights.AccountCounts
@@ -30,14 +30,13 @@ import com.nivy.domain.usecase.insights.ShiftFigures
 import com.nivy.domain.usecase.insights.ShiftMonths
 import com.nivy.domain.usecase.insights.Shifts
 import com.nivy.domain.usecase.insights.SoFar
-import com.nivy.insights.answer.answerOf
 import com.nivy.insights.answer.item
-import com.nivy.insights.answer.offeredKinds
 import com.nivy.insights.answer.panel
-import com.nivy.insights.answer.readAnswer
-import com.nivy.insights.answer.readPanels
+import com.nivy.insights.answer.replyOf
 import com.nivy.insights.answer.sentence
+import com.nivy.insights.scene.readingOf
 import com.nivy.wallet.domain.pure.spending.runway
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -204,13 +203,16 @@ object InsightsSample {
     const val Question = "What if I set aside 40% of my salary?"
 
     /**
-     * The answer to [Question], as the page keeps it: sentences and panels as a model writes them, each
-     * number a placeholder, read as the page reads an answer, so each figure is the one [Payload]
+     * The answer to [Question], as the page keeps it: a reply as a model writes it, its panels Nivy's own, each
+     * number a placeholder, read as the page reads any, so each figure is the one [Payload]
      * works out to: what 40% would leave short, what that rests on, the salary split with 40% set
      * aside, its words left to Nivy, as the prompt asks, and what's saved a month against 40% of the
      * salary. `SampleAnswersTest` checks them against figures worked out by hand.
      */
-    val Answer: SavedAnswer get() = answered(Question, answerOf(AnswerSentences, AnswerPanels))
+    val Answer: SavedTurn get() = answered(Question, replyOf(AnswerSentences, AnswerPanels))
+
+    /** [Answer] as far as its first [sentences], as the model writes on. */
+    fun answerSoFar(sentences: Int): SavedTurn = answered(Question, replyOf(AnswerSentences.take(sentences)))
 
     /** The question [SpendingAnswer] answers. */
     const val SpendingQuestion = "Why did spending rise in November?"
@@ -220,7 +222,7 @@ object InsightsSample {
      * month, what changed, where November's spending went, purchases by choice in tiles, the budgets in
      * November, and the biggest purchase, a finding on its own.
      */
-    val SpendingAnswer: SavedAnswer get() = answered(SpendingQuestion, answerOf(SpendingSentences, SpendingPanels))
+    val SpendingAnswer: SavedTurn get() = answered(SpendingQuestion, replyOf(SpendingSentences, SpendingPanels))
 
     /** The question [MonthsAnswer] answers. */
     const val MonthsQuestion = "How did this year go?"
@@ -230,19 +232,19 @@ object InsightsSample {
      * drawn over the months from their own figures, income beside spending, what was saved, the share of
      * it, fixed and flexible spending, groceries against their budget, and income and spending added up.
      */
-    val MonthsAnswer: SavedAnswer get() = answered(MonthsQuestion, answerOf(MonthsSentences, MonthsPanels))
+    val MonthsAnswer: SavedTurn get() = answered(MonthsQuestion, replyOf(MonthsSentences, MonthsPanels))
 
-    // The answer to a [question], as the page keeps it: the [json] a model writes, read over [Payload].
-    private fun answered(question: String, json: JsonObject) = SavedAnswer(
-        lines = readAnswer(json, Payload, question),
+    /** A [question] as the page asks it at [Now], with nothing of its answer yet; null for an overview. */
+    fun asked(question: String?) = SavedTurn(
         question = question,
         period = "Last 12 months",
-        grouping = InsightsGrouping.Month.key,
         askedAt = Now.toInstant(ZoneOffset.UTC).toEpochMilli(),
         model = InsightsSettings.DefaultModel,
-        panels = readPanels(json, Payload, question, offeredKinds(Payload)),
-        currency = Payload.currency,
     )
+
+    // The answer to a [question], as the page keeps it: the [reply] a model writes, read over [Payload].
+    private fun answered(question: String, reply: String): SavedTurn =
+        runBlocking { checkNotNull(readingOf(asked(question)).read(reply, over = true).turn) }
 
     // The answers' sentences, as a model writes them: the answer itself, then what it rests on.
     private val AnswerSentences: List<JsonObject>

@@ -1,5 +1,10 @@
 package com.nivy.insights
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -10,21 +15,34 @@ import com.nivy.data.insights.OpenRouterEnd
 import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
+import com.nivy.domain.UndoOffers
+import com.nivy.domain.Undoable
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
+import com.nivy.insights.answer.replyWith
+import com.nivy.insights.scene.replyAt
+import com.nivy.navigation.FigureScreen
+import com.nivy.navigation.InsightsScreen
+import com.nivy.navigation.MainScreen
+import com.nivy.navigation.Navigation
+import com.nivy.navigation.NavigationRoot
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainAll
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -34,6 +52,17 @@ import org.junit.Test
 /** What the page reads once something on it is tapped, or a question typed and sent, with the view model behind it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AskingTapTest : PageTapTest() {
+    private val undoOffers = UndoOffers(mockk(relaxUnitFun = true))
+    private val navigation = Navigation().apply {
+        navigateTo(MainScreen)
+        navigateTo(InsightsScreen)
+    }
+
+    // Whose view models a page opened has its own beside: nothing here asks for any.
+    private val activity = object : ViewModelStoreOwner {
+        override val viewModelStore = ViewModelStore()
+    }
+
     @Before
     fun setMain() {
         Dispatchers.setMain(Dispatchers.Unconfined)
@@ -105,6 +134,61 @@ class AskingTapTest : PageTapTest() {
         words shouldNotContain "Last 12 months"
     }
 
+    @Test
+    fun `an answer that came can be asked further about, or cleared for the page to start anew`() {
+        // when
+        asking(answered())
+
+        // then
+        words shouldContainAll listOf(InsightsSample.Question, "Clear", "Ask a follow-up")
+
+        // when
+        onPage(answered(), type(InsightsSample.Question, field = 0), tapNamed("Get insights"), tap("Clear"))
+
+        // then
+        words shouldContainAll listOf(Hint, "Ask about your money")
+        words shouldNotContain "Clear"
+        undoOffers.current.value?.done shouldBe Undoable.ClearedChat
+    }
+
+    @Test
+    fun `a chat back after its Clear is as it was, with nothing to wait for`() {
+        // when
+        onPage(
+            answered(),
+            type(InsightsSample.Question, field = 0),
+            tapNamed("Get insights"),
+            tap("Clear"),
+            { CoroutineScope(Dispatchers.Unconfined).launch { undoOffers.accept(undoOffers.current.value!!) } },
+        )
+
+        // then
+        words shouldContainAll listOf(InsightsSample.Question, "Clear", "Ask a follow-up")
+    }
+
+    @Test
+    fun `a link in an answer opens the transactions behind it`() {
+        // given: the sample chat's first answer
+        val reply = OpenRouterAnswer(replyAt("chat/1-where-it-went"), OpenRouterEnd.Done)
+
+        // when
+        onPage(
+            flowOf(reply),
+            type("Where did November's money go?", field = 0),
+            tapNamed("Get insights"),
+            tap("November's shopping"),
+        )
+
+        // then
+        val opened = navigation.currentScreen.shouldBeInstanceOf<FigureScreen>()
+        opened.title shouldBe "Shopping"
+        opened.period shouldBe "November"
+    }
+
+    // OpenRouter answers whole.
+    private fun answered(): Flow<OpenRouterAnswer> =
+        flowOf(OpenRouterAnswer(replyWith(), OpenRouterEnd.Done))
+
     // Types the sample's question and sends it, for OpenRouter to answer with [answer].
     private fun asking(answer: Flow<OpenRouterAnswer>) =
         onPage(answer, type(InsightsSample.Question, field = 0), tapNamed("Get insights"))
@@ -117,19 +201,19 @@ class AskingTapTest : PageTapTest() {
 
     // Does [steps] in turn on the page, for OpenRouter to answer with [answer] what they send.
     private fun onPage(answer: Flow<OpenRouterAnswer>, vararg steps: () -> Unit) {
+        val settings = mockk<InsightsSettings>(relaxUnitFun = true) {
+            every { model } returns flowOf("acme/fast-model")
+            every { chat } returns flowOf(null)
+            coEvery { key() } returns "sk-or-test"
+        }
         val viewModel = InsightsViewModel(
             payloadUseCase = mockk<InsightsPayloadUseCase> {
                 coEvery { period(any(), any()) } returns InsightsSample.Period
                 coEvery { payload(any(), any(), any(), any()) } returns InsightsSample.Payload
             },
-            settings = mockk<InsightsSettings> {
-                every { model } returns flowOf("acme/fast-model")
-                every { lastAnswer } returns flowOf(null)
-                coEvery { key() } returns "sk-or-test"
-            },
-            openRouter = mockk<OpenRouterDataSource> {
-                every { ask(any(), any(), any(), any(), any()) } returns answer
-            },
+            settings = settings,
+            kept = KeptChat(settings, undoOffers, CoroutineScope(Dispatchers.Unconfined)),
+            openRouter = mockk<OpenRouterDataSource> { every { ask(any(), any(), any()) } returns answer },
             currencyRepository = mockk<CurrencyRepository> { coEvery { getBaseCurrency() } returns AssetCode.EUR },
             appPreferences = mockk<AppPreferences> { coEvery { startDayOfMonth() } returns 1 },
             timeProvider = Time,
@@ -140,7 +224,15 @@ class AskingTapTest : PageTapTest() {
         viewModel.start()
         tapThrough(*steps) {
             NivyPreview(timeProvider = Time) {
-                InsightsUi(state = viewModel.uiState(), lent = viewModel.lent, onEvent = viewModel::onEvent)
+                CompositionLocalProvider(LocalViewModelStoreOwner provides activity) {
+                    NavigationRoot(navigation) { screen ->
+                        BoxWithConstraints {
+                            if (screen == InsightsScreen) {
+                                InsightsUi(viewModel.uiState(), viewModel.lent, onEvent = viewModel::onEvent)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

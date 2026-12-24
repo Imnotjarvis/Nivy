@@ -9,7 +9,6 @@ import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPeriod
 import com.nivy.domain.usecase.insights.insightsBuckets
-import com.nivy.insights.answer.answerWith
 import com.nivy.insights.answer.offeredKinds
 import com.nivy.insights.answer.panel
 import com.nivy.insights.answer.readPanels
@@ -104,7 +103,7 @@ object YearSample {
         get() = read(Payload, OverTheYear) + read(InsightsSample.Payload, ByCategory) + read(December, InDecember)
 
     private fun read(payload: InsightsPayload, panels: List<JsonObject>): List<SavedPanel> =
-        readPanels(answerWith(*panels.toTypedArray()), payload, question = null, offered = offeredKinds(payload))
+        readPanels(panels, payload, question = null, offered = offeredKinds(payload))
 
     private val OverTheYear: List<JsonObject>
         get() = listOf(

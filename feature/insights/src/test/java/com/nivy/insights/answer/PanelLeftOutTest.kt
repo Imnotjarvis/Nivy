@@ -32,7 +32,7 @@ class PanelLeftOutTest {
         question: String? = null,
         offered: Set<PanelKind> = ModelsKinds,
         over: InsightsPayload = payload,
-    ): List<SavedPanel> = readPanels(answerWith(*panels), over, question, offered)
+    ): List<SavedPanel> = readPanels(panels.toList(), over, question, offered)
 
     // Rows of rent with one figure of [value].
     private fun rows(value: String) =
@@ -51,39 +51,33 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `panels after the first 10 are left out`() {
-        val eleventh = panel("finding", finding = "Spending peaked in {2026-11}")
-        read(*Array(10) { RentRows }, eleventh) shouldBe List(10) { Rent }
-    }
-
-    @Test
-    fun `of the findings, only the first that passes is kept`() {
-        val peaked = panel("finding", finding = "Spending peaked in {2026-11}")
-        val advice = panel("finding", finding = "You should spend less than {c.3.avg}")
-        val keptPeaked = SavedPanel("finding", "", "Spending peaked in November", emptyList())
-        val rent = panel("finding", finding = "Rent was {c.1.avg} a month")
-        read(peaked, RentRows, rent) shouldBe listOf(keptPeaked, Rent)
-        read(advice, RentRows, peaked, peaked) shouldBe listOf(Rent, keptPeaked)
-    }
-
-    @Test
-    fun `a panel that fills a slot its kind doesn't use is left out`() {
+    fun `what a panel fills that its kind doesn't use isn't read, whatever is in it`() {
         val rent = listOf(item("Rent", "{c.1.avg}"))
         val finding = "Rent was {c.1.avg} a month"
         val parts = listOf(item("Rent", "{c.1.total}"), item("Groceries", "{c.2.total}"))
         val whole = "{spending.total}"
-        read(
-            panel("finding", finding = finding, items = rent),
-            panel("rows", title = "Rent", finding = finding, items = rent, series = listOf("c.1")),
-            panel("rows", title = "Rent", finding = finding, items = rent, highlight = "{c.1.avg}"),
-            panel("tiles", title = "Rent", finding = finding, items = rent, against = "{spending.avg}"),
-            panel("split", title = "Your split", finding = finding, items = listOf(item("Salary", "{split.salary}"))),
-            panel("progress", title = "Rent", finding = finding, items = rent, against = whole, month = "2026-11"),
-            panel("shares", title = "Shares", finding = finding, items = parts, against = whole, change = "{c.1.avg}"),
-            panel("budgets", title = "Budgets", finding = finding, series = listOf("budget.1"), rate = 0.4),
-            RentRows,
-            question = InsightsSample.Question,
-        ) shouldBe listOf(Rent)
+        val used = listOf(
+            panel("finding", finding = finding),
+            panel("rows", title = "Rent", finding = finding, items = rent),
+            panel("tiles", title = "Rent", finding = finding, items = rent),
+            panel("split", title = "Your split", finding = finding),
+            panel("progress", title = "Rent", finding = finding, items = rent, against = whole),
+            panel("shares", title = "Shares", finding = finding, items = parts, against = whole),
+            panel("budgets", title = "Budgets", finding = finding, series = listOf("budget.1")),
+        )
+        val filled = listOf(
+            panel("finding", finding = finding, items = rent, month = "2026-11", change = "{c.1.avg}"),
+            panel("rows", title = "Rent", finding = finding, items = rent, series = listOf("c.99"), highlight = "Rent"),
+            panel("tiles", title = "Rent", finding = finding, items = rent, against = "{c.99.avg}"),
+            panel("split", title = "Your split", finding = finding, items = listOf(item("", "{split.salary}"))),
+            panel("progress", title = "Rent", finding = finding, items = rent, against = whole, month = "November"),
+            panel("shares", title = "Shares", finding = finding, items = parts, against = whole, change = "150"),
+            panel("budgets", title = "Budgets", finding = finding, series = listOf("budget.1"), rate = 0.9),
+        )
+
+        // then
+        read(*used.toTypedArray()).size shouldBe used.size
+        read(*filled.toTypedArray()) shouldBe read(*used.toTypedArray())
     }
 
     @Test
@@ -257,28 +251,24 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `a month is a real one, not after today's, and no kind the model fills has one`() {
-        val slots = PanelSlots(payload, question = null)
+    fun `a month is a real one, not after today's`() {
+        val slots = PanelSlots(payload, Nothing)
         slots.month("2026-12") shouldBe "2026-12"
         slots.month("2025-01") shouldBe "2025-01"
         listOf("2026-13", "2026-00", "2027-01", "2026-1", "2026-11-28", "November", "").forEach {
             slots.month(it).shouldBeNull()
         }
         // On Dec 17, with months that start on the 25th, this month started on Nov 25.
-        PanelSlots(payload.copy(monthStartDay = 25), question = null).month("2026-12").shouldBeNull()
-        val peaked = panel("finding", finding = "Spending peaked in {2026-11}", month = "2026-11")
-        read(peaked, RentRows) shouldBe listOf(Rent)
+        PanelSlots(payload.copy(monthStartDay = 25), Nothing).month("2026-12").shouldBeNull()
     }
 
     @Test
-    fun `a change is one amount, and no kind the model fills has one`() {
-        val slots = PanelSlots(payload, question = null)
+    fun `a change is one amount`() {
+        val slots = PanelSlots(payload, Nothing)
         slots.amount("{c.1.avg}") shouldBe eur(750.0, "750.00")
         listOf("{split.setAsideShare}", "{habits.purchases}", "150", "{c.1.avg} a month").forEach {
             slots.amount(it).shouldBeNull()
         }
-        read(panel("finding", finding = "Rent was {c.1.avg} a month", change = "{c.1.avg}"), RentRows) shouldBe
-            listOf(Rent)
     }
 
     @Test
@@ -290,7 +280,7 @@ class PanelLeftOutTest {
         read(split(1.5), RentRows, question = "What if I set aside 150%?") shouldBe listOf(Rent)
         read(split(0.4), RentRows) shouldBe listOf(Rent)
         read(split(0.4), question = "And 40 of it?").single().rate shouldBe 0.4
-        PanelSlots(payload, "What if all of it, 100%?").rate(1.0) shouldBe 1.0
+        PanelSlots(payload, TypedNumbers(listOf("What if all of it, 100%?"))).rate(1.0) shouldBe 1.0
     }
 
     @Test
@@ -391,26 +381,9 @@ class PanelLeftOutTest {
     }
 
     @Test
-    fun `an answer without a list of panels has none`() {
-        listOf(
-            "{}",
-            """{"answer":[]}""",
-            """{"panels":{}}""",
-            """{"panels":"bars"}""",
-            """{"panels":null}""",
-        ).forEach { content ->
-            readPanels(json(content), payload, question = null, offered = ModelsKinds) shouldBe emptyList()
-        }
-    }
-
-    @Test
-    fun `a panel that isn't an object, or with a field of another type, is left out`() {
+    fun `a panel with a field of another type is left out`() {
         val finding = """"finding": "Rent was {c.1.avg} a month""""
         listOf(
-            "\"rows\"",
-            "3",
-            "null",
-            "[]",
             """{"kind": "finding", $finding, "title": 3}""",
             """{"kind": "finding", $finding, "notes": "A note"}""",
             """{"kind": "finding", $finding, "notes": [1]}""",
@@ -424,21 +397,19 @@ class PanelLeftOutTest {
             """{"kind": "bars", "title": "Rent", $finding, "series": ["c.1", null]}""",
             """{"kind": "bars", "title": "Rent", $finding, "series": ["c.1"], "highlight": 4}""",
         ).forEach { malformed ->
-            val content = json("""{"panels": [$malformed, $RentRows]}""")
-            readPanels(content, payload, InsightsSample.Question, ModelsKinds) shouldBe listOf(Rent)
+            read(json(malformed), RentRows, question = InsightsSample.Question) shouldBe listOf(Rent)
         }
     }
 
     @Test
     fun `a field missing reads as empty, and one the reader doesn't know is ignored`() {
-        val content = """
-            {"panels": [
-              {"kind": "finding", "finding": "Rent was {c.1.avg} a month", "mood": "calm"},
-              {"kind": "rows", "title": "Rent", "finding": "Rent was {c.1.avg} a month",
-               "items": [{"label": "Rent", "value": "{c.1.avg}", "color": "red"}]}
-            ]}
-        """
-        readPanels(json(content), payload, question = null, offered = ModelsKinds) shouldBe listOf(
+        read(
+            json("""{"kind": "finding", "finding": "Rent was {c.1.avg} a month", "mood": "calm"}"""),
+            json(
+                """{"kind": "rows", "title": "Rent", "finding": "Rent was {c.1.avg} a month",
+                "items": [{"label": "Rent", "value": "{c.1.avg}", "color": "red"}]}""",
+            ),
+        ) shouldBe listOf(
             SavedPanel("finding", "", "Rent was 750.00\u00A0EUR a month", emptyList()),
             Rent,
         )
@@ -447,6 +418,9 @@ class PanelLeftOutTest {
     private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 
     private companion object {
+        // A question with no number in it, or none asked.
+        val Nothing = TypedNumbers(emptyList())
+
         // Rows of rent, as a model writes them and as they're kept.
         val RentRows = panel(
             "rows",

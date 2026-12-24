@@ -1,6 +1,5 @@
 package com.nivy.insights.answer
 
-import com.nivy.data.insights.SavedAnswer
 import com.nivy.data.insights.SavedBudget
 import com.nivy.data.insights.SavedItem
 import com.nivy.data.insights.SavedOver
@@ -12,6 +11,7 @@ import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.insights.InsightsSample
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Before
@@ -26,7 +26,7 @@ import java.util.Locale
 class PanelReaderTest {
     private val payload = InsightsSample.Payload
 
-    // Saved answers as the settings keep them.
+    // Panels as the settings keep them.
     private val format = Json { ignoreUnknownKeys = true }
 
     @Before
@@ -39,7 +39,7 @@ class PanelReaderTest {
         vararg panels: JsonObject,
         question: String? = null,
         payload: InsightsPayload = this.payload,
-    ): List<SavedPanel> = readPanels(answerWith(*panels), payload, question, ModelsKinds)
+    ): List<SavedPanel> = readPanels(panels.toList(), payload, question, ModelsKinds)
 
     @Test
     fun `a finding is its words alone, and may go without a title`() {
@@ -157,8 +157,8 @@ class PanelReaderTest {
         )
 
         // when
-        val overTwo = readPanels(answerWith(tiles), cut, null, ModelsKinds).single()
-        val withNone = readPanels(answerWith(tiles), noneInSeptember, null, ModelsKinds).single()
+        val overTwo = readPanels(listOf(tiles), cut, null, ModelsKinds).single()
+        val withNone = readPanels(listOf(tiles), noneInSeptember, null, ModelsKinds).single()
 
         // then
         overTwo.items.map { it.trend } shouldBe listOf(null, null)
@@ -225,7 +225,7 @@ class PanelReaderTest {
         )
 
         // when
-        val panels = readPanels(answerWith(saved, figures), lessIncome, null, ModelsKinds)
+        val panels = readPanels(listOf(saved, figures), lessIncome, null, ModelsKinds)
 
         // then
         panels shouldBe emptyList()
@@ -250,8 +250,8 @@ class PanelReaderTest {
         )
 
         // then
-        readPanels(answerWith(bars), one, null, ModelsKinds) shouldBe emptyList()
-        readPanels(answerWith(bars), two, null, ModelsKinds).single().series.single().values shouldBe
+        readPanels(listOf(bars), one, null, ModelsKinds) shouldBe emptyList()
+        readPanels(listOf(bars), two, null, ModelsKinds).single().series.single().values shouldBe
             listOf(null, null, null, 14.2, 16.5, null)
     }
 
@@ -544,18 +544,18 @@ class PanelReaderTest {
             panel("rows", title = "Rent", finding = "It was {c.1.avg}", items = listOf(item("Rent", "{c.1.avg}"))),
             panel("bars", title = "Shopping", finding = "Shopping peaked in {2026-11}", series = listOf("c.3")),
         )
-        val withPanels = answerWith(*panels)
 
         // then
-        readPanels(withPanels, payload, question = null, offered = emptySet()) shouldBe emptyList()
-        readAnswer(withPanels, payload, question = null) shouldBe listOf("Rent was 750.00\u00A0EUR a month")
-        readAnswer(withPanels, payload, question = null) shouldBe readAnswer(answerWith(), payload, question = null)
+        readPanels(panels.toList(), payload, question = null, offered = emptySet()) shouldBe emptyList()
+        val sentences = listOf("Rent was 750.00\u00A0EUR a month")
+        readSentences(replyWith(*panels), payload, question = null) shouldBe sentences
+        readSentences(replyWith(), payload, question = null) shouldBe sentences
     }
 
     @Test
     fun `a panel kept reads the same once categories change rank, as it holds no id`() {
-        // given: the answer, read over the sample and kept as the page keeps it
-        val content = answerWith(
+        // given: panels read over the sample, and kept as the page keeps them
+        val written = listOf(
             panel(
                 "shares",
                 title = "Where spending went",
@@ -565,9 +565,8 @@ class PanelReaderTest {
             ),
             panel("bars", title = "By month", finding = "It was {c.1.2026-11} in {2026-11}", series = listOf("c.1")),
         )
-        val panels = readPanels(content, payload, question = null, offered = ModelsKinds)
-        val saved = InsightsSample.Answer.copy(panels = panels)
-        val kept = format.encodeToString(SavedAnswer.serializer(), saved)
+        val saved = readPanels(written, payload, question = null, offered = ModelsKinds)
+        val kept = format.encodeToString(ListSerializer(SavedPanel.serializer()), saved)
 
         // when: the categories are ranked otherwise, as in a later request
         val reranked = payload.copy(
@@ -577,18 +576,18 @@ class PanelReaderTest {
                 CategorySpending("c.3", "Rent", listOf(750.0, 750.0, 750.0, 750.0, 750.0, 750.0)),
             ),
         )
-        val readAgain = readPanels(content, reranked, null, ModelsKinds)
-        val reopened = format.decodeFromString(SavedAnswer.serializer(), kept)
+        val readAgain = readPanels(written, reranked, null, ModelsKinds)
+        val reopened = format.decodeFromString(ListSerializer(SavedPanel.serializer()), kept)
 
         // then: read again, the same ids name another category, with its figures
         readAgain.map { panel -> panel.series.map { it.name } } shouldBe listOf(emptyList(), listOf("Groceries"))
         readAgain[0].items.map { it.value } shouldBe listOf(eur(1_686.7, "1,686.70"), eur(1_261.75, "1,261.75"))
-        // and the answer kept names the first category it was read with, with its figures
+        // and the panels kept name the first category it was read with, with its figures
         kept shouldNotContain "c.1"
         reopened shouldBe saved
-        reopened.panels[0].finding shouldBe "The first category was 45.4% of spending"
-        reopened.panels[0].items.map { it.value } shouldBe listOf(eur(4_500.0, "4,500.00"), eur(1_686.7, "1,686.70"))
-        reopened.panels[1].series shouldBe listOf(amounts("Rent", 750.0, 750.0, 750.0, 750.0, 750.0, 750.0))
-        reopened.panels[1].finding shouldBe "It was 750.00\u00A0EUR in November"
+        reopened[0].finding shouldBe "The first category was 45.4% of spending"
+        reopened[0].items.map { it.value } shouldBe listOf(eur(4_500.0, "4,500.00"), eur(1_686.7, "1,686.70"))
+        reopened[1].series shouldBe listOf(amounts("Rent", 750.0, 750.0, 750.0, 750.0, 750.0, 750.0))
+        reopened[1].finding shouldBe "It was 750.00\u00A0EUR in November"
     }
 }

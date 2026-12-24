@@ -15,34 +15,16 @@ import com.nivy.domain.usecase.insights.BudgetFigures
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.SalarySplit
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
- * The panels of the model's answer, [json], the one [readAnswer] reads, that pass, in order: each of
- * a kind [offered], its words held to a [line]'s rules, without advice, and its data checked against the
- * [payload] that was sent with the [question], never another, and kept as it shows, worked out and
- * written, without an id. A split with a rate keeps none of the model's words, as Nivy writes them.
- * Of a kind Nivy fills only the month and the amounts the model gives for it are read, and kept:
- * its words and what it shows are those of the screen that lends it. A panel that doesn't pass is
- * left out, and the rest are read on; of the findings, only the first that passes is kept. None when
- * the answer has no panels to read. It never throws.
- */
-internal fun readPanels(
-    json: JsonObject,
-    payload: InsightsPayload,
-    question: String?,
-    offered: Set<PanelKind>,
-): List<SavedPanel> {
-    val reader = PanelReader(payload, PanelSlots(payload, question), offered)
-    val panels = panelsIn(json).mapNotNull(reader::read)
-    val finding = panels.indexOfFirst { it.kind == PanelKind.Finding.key }
-    return panels.filterIndexed { index, panel -> index == finding || panel.kind != PanelKind.Finding.key }
-}
-
-/**
- * The one [panel] an answer writes on its own, read as [readPanels] reads each of its panels, its words and
- * values by the [slots]; null when it doesn't pass. It never throws.
+ * The one [panel] of Nivy's own an answer asks for, when it passes: of a kind [offered], its words and values by
+ * the [slots], held to a [line]'s rules, without advice, and its data checked against the [payload] that was
+ * sent, never another, and kept as it shows, worked out and written, without an id. What it fills that its kind
+ * doesn't use isn't read, as models fill others too. A split with a rate keeps none of the model's words, as
+ * Nivy writes them. Of a kind Nivy fills only the month and the amounts the model gives for it are read, and
+ * kept: its words and what it shows are those of the screen that lends it. Null when it doesn't pass. It never
+ * throws.
  */
 internal fun readPanel(
     panel: JsonObject,
@@ -51,7 +33,7 @@ internal fun readPanel(
     offered: Set<PanelKind>,
 ): SavedPanel? = PanelReader(payload, slots, offered).read(panel)
 
-/** What leaves a panel out: its reading stops there, and the answer's next panel is read. */
+/** What leaves a panel out: its reading stops there. */
 internal class LeftOut : Exception("A panel the phone leaves out")
 
 /** Leaves out the panel being read. */
@@ -65,9 +47,9 @@ private class PanelReader(
 ) {
     private val overBuckets = BucketPanelReader(payload, slots)
 
-    fun read(element: JsonElement): SavedPanel? = try {
-        val raw = element.rawPanel()
-        val kind = PanelKind.of(raw.kind)?.takeIf { it in offered } ?: leftOut()
+    fun read(panel: JsonObject): SavedPanel? = try {
+        val kind = PanelKind.of(RawPanel(panel).kind)?.takeIf { it in offered } ?: leftOut()
+        val raw = RawPanel(panel.usedBy(kind))
         when (kind.filledBy) {
             PanelFiller.Model -> filledByModel(kind, raw)
             PanelFiller.Nivy -> filledByNivy(kind, raw)
@@ -76,27 +58,21 @@ private class PanelReader(
         null
     }
 
-    // A kind Nivy fills: the month and the amounts the model gives where the kind takes them, null
-    // where it left them empty. Whatever else it wrote, words or a slot the kind doesn't use, isn't
-    // read: there's nothing for it to say there.
-    private fun filledByNivy(kind: PanelKind, raw: RawPanel): SavedPanel {
-        fun <T : Any> given(slot: PanelSlot, text: () -> String, read: (String) -> T?): T? =
-            if (slot in kind.slots) text().ifFilled { read(it) ?: leftOut() } else null
-        return SavedPanel(
-            kind = kind.key,
-            title = "",
-            finding = "",
-            notes = emptyList(),
-            against = given(PanelSlot.Against, raw::against, slots::amount),
-            month = given(PanelSlot.Month, raw::month, slots::month),
-            change = given(PanelSlot.Change, raw::change, slots::amount),
-        )
-    }
+    // A kind Nivy fills: the month and the amounts the model gives where the kind takes them, null where
+    // it left them empty. Whatever words it wrote aren't read: there's nothing for it to say there.
+    private fun filledByNivy(kind: PanelKind, raw: RawPanel) = SavedPanel(
+        kind = kind.key,
+        title = "",
+        finding = "",
+        notes = emptyList(),
+        against = raw.against.ifFilled { slots.amount(it) ?: leftOut() },
+        month = raw.month.ifFilled { slots.month(it) ?: leftOut() },
+        change = raw.change.ifFilled { slots.amount(it) ?: leftOut() },
+    )
 
     // A kind the model fills: its words and every slot it fills, against the [payload], then held to its
     // own kind's rules: how many figures or series, of what measure, and what's picked out.
     private fun filledByModel(kind: PanelKind, raw: RawPanel): SavedPanel {
-        if (PanelSlot.entries.any { it !in kind.slots && raw.fills(it) }) leftOut()
         // A split with a rate holds none of the model's words, whatever it wrote, even words that
         // wouldn't pass: Nivy writes them all, for each share the person tries on it.
         val nivysWords = kind == PanelKind.Split && raw.rate != null
@@ -223,6 +199,10 @@ private class PanelReader(
 
     private fun value(text: String): SavedValue = slots.value(text) ?: leftOut()
 }
+
+// This panel without the slots its [kind] doesn't use.
+private fun JsonObject.usedBy(kind: PanelKind): JsonObject =
+    JsonObject(this - PanelSlot.entries.filter { it !in kind.slots }.map { it.name.lowercase() }.toSet())
 
 /** The fewest bars a bars panel draws: buckets with a value, or figures. */
 internal const val MinBars = 2

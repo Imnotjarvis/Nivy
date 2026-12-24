@@ -1,7 +1,6 @@
 package com.nivy.insights.scene
 
 import com.nivy.data.insights.PanelKind
-import com.nivy.data.insights.PanelSlot
 import com.nivy.data.insights.SavedPanel
 import com.nivy.data.insights.SavedScene
 import com.nivy.data.insights.SavedTotals
@@ -129,7 +128,7 @@ internal class SceneReading(
 
     // One of Nivy's own panels, as the answer keeps it, one a screen lends with what it shows as of now.
     private suspend fun nivys(part: JsonObject): SavedPanel? {
-        val panel = (part["panel"] as? JsonObject)?.let { readPanel(it.used(), sent, slots, offered) } ?: return null
+        val panel = (part["panel"] as? JsonObject)?.let { readPanel(it, sent, slots, offered) } ?: return null
         if (panel !in filled) filled[panel] = lent.filled(panel, ready)
         return filled[panel]
     }
@@ -139,12 +138,6 @@ internal class SceneReading(
 internal fun InsightsPayload.totalsId(): String = MessageDigest.getInstance("SHA-256")
     .digest(toJson().toByteArray())
     .joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) }
-
-// The fields of a panel that its kind uses. Models fill others too, and one of them would leave the panel out.
-private fun JsonObject.used(): JsonObject {
-    val kind = PanelKind.of(string("kind").orEmpty()) ?: return this
-    return JsonObject(this - PanelSlot.entries.filter { it !in kind.slots }.map { it.name.lowercase() }.toSet())
-}
 
 // What tells a panel from another of its turn: what a screen's shows, that it's a finding alone, of which a scene,
 // by its place, [scene], has one, or all there is in it.

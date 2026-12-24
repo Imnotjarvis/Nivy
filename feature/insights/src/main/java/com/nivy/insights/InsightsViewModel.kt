@@ -13,13 +13,17 @@ import com.nivy.base.time.TimeProvider
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.OpenRouterDataSource
 import com.nivy.data.insights.PanelKind
-import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedChat
+import com.nivy.data.insights.SavedTurn
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.domain.usecase.insights.InsightsGrouping
 import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.InsightsPayloadUseCase
 import com.nivy.insights.answer.offeredKinds
+import com.nivy.insights.scene.SceneReading
+import com.nivy.insights.scene.totalsId
+import com.nivy.insights.scene.with
 import com.nivy.ui.ComposeViewModel
 import com.nivy.wallet.data.model.LastNTimeRange
 import com.nivy.wallet.data.model.TimePeriod
@@ -28,21 +32,22 @@ import com.nivy.wallet.ui.theme.modal.ChoosePeriodModalData
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
- * Insights' page. Its period is its own, the last 12 months at first, and the app's shared one
+ * Insights' page, a chat. Its period is its own, the last 12 months at first, and the app's shared one
  * never changes with it. The payload of the period is put together as the period changes, and
  * What's sent lists that same object, which Get insights sends, offering the panel kinds it has the
- * data for ([offeredKinds]) and those the screens have something to show in ([lent]). The question
- * leaves its box as it's sent, and is back in it when there's no answer, or only part of one. The
- * answer shows as the model writes it ([AnswerReading]), and is kept once it's whole, to show the next
- * time the page opens; while the page is open the whole ones before it stay over it, though each
- * question goes on its own, without them.
+ * data for ([offeredKinds]) and those the screens have something to show in ([lent]). The turns before go
+ * with each question ([GoesAlong]), and where the last answer's sliders are. The question leaves its box as
+ * it's sent, and is back in it when there's no answer, or only part of one. The answer shows as the model
+ * writes it ([Answering]), and once it's whole the chat is kept with it ([KeptChat]), to show and go on from
+ * the next time the page opens, until it's cleared.
  *
  * @property lent the panels the screens lend, which the page draws those of an answer with.
  */
@@ -51,6 +56,7 @@ import javax.inject.Inject
 class InsightsViewModel @Inject constructor(
     private val payloadUseCase: InsightsPayloadUseCase,
     private val settings: InsightsSettings,
+    private val kept: KeptChat,
     private val openRouter: OpenRouterDataSource,
     private val currencyRepository: CurrencyRepository,
     private val appPreferences: AppPreferences,
@@ -60,10 +66,11 @@ class InsightsViewModel @Inject constructor(
     val lent: LentPanels,
 ) : ComposeViewModel<InsightsState, InsightsEvent>() {
     private var period by mutableStateOf(DefaultPeriod)
-    private var payload by mutableStateOf<InsightsPayload?>(null)
+    private var toSend by mutableStateOf<ToSend?>(null)
     private var question by mutableStateOf("")
-    private var before by mutableStateOf<List<SavedAnswer>>(emptyList())
+    private var before by mutableStateOf<List<SavedTurn>>(emptyList())
     private var shows by mutableStateOf<InsightsShows>(InsightsShows.Opening)
+    private var cost by mutableStateOf<Double?>(null)
     private var model by mutableStateOf(InsightsSettings.DefaultModel)
     private var choosePeriod by mutableStateOf<ChoosePeriodModalData?>(null)
     private var showingSent by mutableStateOf(false)
@@ -72,41 +79,56 @@ class InsightsViewModel @Inject constructor(
     private val setup = CompletableDeferred<Setup>()
 
     // The payload of the period shown, on its way or put together.
-    private var building: Deferred<InsightsPayload>? = null
+    private var building: Deferred<ToSend>? = null
     private var builds = 0
-    private var started = false
+
+    // The chat kept from before, being read as the page opens; null until the page starts.
+    private var opening: Job? = null
+
+    // The last question, until its answer is there.
+    private var asking: Job? = null
+
+    // What the person set in the last answer, by its scene and where in it: set again each time more of the
+    // answer comes, as it's read from the model's words anew.
+    private val setInLast = mutableMapOf<Pair<Int, String>, Double>()
 
     @Composable
     override fun uiState(): InsightsState = InsightsState(
         period = period,
-        payload = payload,
+        payload = toSend?.payload,
+        totals = toSend?.totals,
         question = question,
         before = before,
         shows = shows,
+        cost = cost,
         model = model,
         choosePeriod = choosePeriod,
         showingSent = showingSent,
     )
 
-    /** Reads what the page needs, the answer kept from before, and the payload of the period. */
+    /** Reads what the page needs, the chat kept from before, and the payload of the period. */
     fun start() {
-        if (started) return
-        started = true
+        if (opening != null) return
         build()
+        opening = viewModelScope.launch {
+            val chat = kept.read()
+            if (shows == InsightsShows.Opening) shows = InsightsShows.NothingAsked
+            show(chat)
+        }
         viewModelScope.launch {
             setup.complete(Setup(currencyRepository.getBaseCurrency().code, appPreferences.startDayOfMonth()))
-            // The answer kept from before, unless a question was asked since the page opened.
-            val kept = settings.lastAnswer.first()
-            if (shows == InsightsShows.Opening) {
-                shows = if (kept != null) InsightsShows.Answer(kept) else InsightsShows.NothingAsked
-            }
         }
         viewModelScope.launch { settings.model.collect { model = it } }
+        viewModelScope.launch { kept.undone.collect(::putBack) }
     }
 
-    /** Puts what's sent together again, as what it's of has changed: an answer shown stays. */
+    /**
+     * Puts what's sent together again, as what it's of has changed, and shows the chat kept if there's none on
+     * the page, as it may be back: one on the page stays.
+     */
     fun readAgain() {
         build()
+        if (shows == InsightsShows.NothingAsked) viewModelScope.launch { show(kept.read()) }
     }
 
     override fun onEvent(event: InsightsEvent) {
@@ -116,6 +138,8 @@ class InsightsViewModel @Inject constructor(
             InsightsEvent.ShowSent -> showingSent = true
             is InsightsEvent.ChangeQuestion -> question = event.question.take(MaxQuestion)
             is InsightsEvent.GetInsights -> ask(event.periodWords)
+            is InsightsEvent.SetInAnswer -> set(event)
+            InsightsEvent.Clear -> clear()
             InsightsEvent.Dismiss -> {
                 choosePeriod = null
                 showingSent = false
@@ -131,11 +155,13 @@ class InsightsViewModel @Inject constructor(
 
     // Puts the payload of the period shown together. One on its way for a period left keeps going,
     // as a question may be waiting for it, but the page shows only the last one asked for.
-    private fun build(): Deferred<InsightsPayload> {
+    private fun build(): Deferred<ToSend> {
         val chosen = period
         val build = ++builds
         return viewModelScope.async {
-            payloadOf(chosen, setup.await()).also { if (build == builds) payload = it }
+            val payload = payloadOf(chosen, setup.await())
+            ToSend(payload, withContext(dispatchers.default) { payload.totalsId() })
+                .also { if (build == builds) toSend = it }
         }.also { building = it }
     }
 
@@ -148,49 +174,114 @@ class InsightsViewModel @Inject constructor(
         return payloadUseCase.payload(days, InsightsGrouping.of(days.days), setup.startDayOfMonth, setup.currency)
     }
 
-    // Sends the payload What's sent lists, and the question, and shows what comes back as it comes.
+    // Shows a [chat] kept, whole, unless something was asked meanwhile.
+    private fun show(chat: SavedChat?) {
+        val last = chat?.turns?.lastOrNull()
+        if (last == null || shows != InsightsShows.NothingAsked) return
+        before = chat.turns.dropLast(1)
+        shows = InsightsShows.Answer(last)
+        cost = chat.cost
+    }
+
+    // Asks once the chat kept is read, which the question goes on from: it is, but for the page's first moment.
     private fun ask(periodWords: String) {
-        if (shows.underway) return
-        val asked = SavedAnswer(
-            lines = emptyList(),
-            question = question.trim().takeIf { it.isNotEmpty() },
-            period = periodWords,
-            // Known once the payload is.
-            grouping = "",
-            askedAt = timeProvider.utcNow().toEpochMilli(),
-            model = model,
-        )
-        question = ""
-        // A whole answer stays over the new question; one that broke off, or never came, gives way to it.
-        (shows as? InsightsShows.Answer)?.takeIf { it.progress == AnswerProgress.Whole }
-            ?.let { before = before + it.answer }
-        shows = InsightsShows.Answer(asked, AnswerProgress.Waiting)
+        if (asking?.isActive == true) return
         val payload = building ?: build()
-        viewModelScope.launch {
-            val sent = payload.await()
-            answer(sent, asked.copy(grouping = sent.grouping.key, currency = sent.currency))
+        asking = viewModelScope.launch {
+            opening?.join()
+            ask(periodWords, payload)
         }
     }
 
-    private suspend fun answer(sent: InsightsPayload, asked: SavedAnswer) {
+    // Sends the payload What's sent lists, the question and what goes along, and shows what comes back as it comes.
+    private suspend fun ask(periodWords: String, payload: Deferred<ToSend>) {
+        kept.startedAnew()
+        // A whole answer stays over the new question; one that broke off, or never came, gives way to it.
+        val chat = wholeTurns(before, shows)
+        val asked = SavedTurn(
+            question = question.trim().takeIf { it.isNotEmpty() },
+            period = periodWords,
+            askedAt = later(),
+            model = model,
+            set = slidersIn(chat),
+        )
+        question = ""
+        setInLast.clear()
+        before = chat
         shows = InsightsShows.Answer(asked, AnswerProgress.Waiting)
+        val sent = payload.await()
         val key = settings.key()
-        if (key == null) {
-            shows = InsightsShows.Failed(InsightsFailure.NoKey)
-        } else {
-            val ready = lent.ready(sent.panelsAsked())
-            val models = offeredKinds(sent)
-            val offered = PanelKind.entries.filterTo(LinkedHashSet()) { it in models || it in ready }
-            AnswerReading(asked, sent, offered, lent, ready)
-                .shown(openRouter.ask(key, asked.model, sent.toJson(), asked.question, offered))
-                .flowOn(dispatchers.default)
-                .collect { shows = it }
-        }
+        if (key == null) shows = InsightsShows.Failed(InsightsFailure.NoKey) else answer(key, asked, chat, sent)
         // The question is back in its box to be tried again, unless another was typed meanwhile.
         if (shows.fellShort && question.isBlank()) question = asked.question.orEmpty()
-        (shows as? InsightsShows.Answer)?.takeIf { it.progress == AnswerProgress.Whole }
-            ?.let { settings.saveAnswer(it.answer) }
     }
+
+    private suspend fun answer(key: String, asked: SavedTurn, chat: List<SavedTurn>, sent: ToSend) {
+        val ready = lent.ready(sent.payload.panelsAsked())
+        val models = offeredKinds(sent.payload)
+        val offered = PanelKind.entries.filterTo(LinkedHashSet()) { it in models || it in ready }
+        val question = withContext(dispatchers.default) {
+            GoesAlong(chat, sent.totals).asking(asked, sent.payload.toJson(), offered)
+        }
+        Answering(asked) { SceneReading(asked, chat, sent.payload, offered, lent, ready) }
+            .shown(openRouter.ask(key, asked.model, question))
+            .flowOn(dispatchers.default)
+            .collect(::showNow)
+    }
+
+    // Shows what there is of the answer [now], as the person set it. What it cost counts whatever came of it.
+    private fun showNow(now: AnswerNow) {
+        val answer = now.shows as? InsightsShows.Answer
+        shows = answer?.copy(
+            turn = setInLast.entries.fold(answer.turn) { turn, (at, value) -> turn.with(at.first, at.second, value) },
+        ) ?: now.shows
+        now.cost?.let { cost = (cost ?: 0.0) + it }
+        if (now.cost != null || answer?.progress == AnswerProgress.Whole) keep()
+    }
+
+    // When a question is asked: now, or just after the last one, as it also says which turn is which.
+    private fun later(): Long {
+        val last = (shows as? InsightsShows.Answer)?.turn ?: before.lastOrNull()
+        return maxOf(timeProvider.utcNow().toEpochMilli(), last?.askedAt?.plus(1) ?: 0)
+    }
+
+    private fun set(event: InsightsEvent.SetInAnswer) {
+        fun SavedTurn.withIt() = if (askedAt == event.turn) with(event.scene, event.path, event.value) else this
+        before = before.map { it.withIt() }
+        (shows as? InsightsShows.Answer)?.let { last ->
+            if (last.turn.askedAt == event.turn) setInLast[event.scene to event.path] = event.value
+            shows = last.copy(turn = last.turn.withIt())
+        }
+        keep(soon = true)
+    }
+
+    // Keeps the chat, but for an answer that isn't whole: with none that is there's nothing to keep.
+    private fun keep(soon: Boolean = false) {
+        onPage().kept()?.let { kept.keep(it, soon) }
+    }
+
+    private fun clear() {
+        asking?.cancel()
+        val was = onPage()
+        kept.clear(was.copy(shows = was.shows.cutOff(), question = was.question.ifBlank { was.shows.goneFromBox() }))
+        before = emptyList()
+        shows = InsightsShows.NothingAsked
+        cost = null
+    }
+
+    // Puts a chat cleared back as it [was], unless something has been asked since.
+    private fun putBack(was: ChatOnPage) {
+        if (shows.asked) return
+        before = was.before
+        shows = was.shows
+        cost = was.cost
+        if (question.isBlank()) question = was.question
+    }
+
+    private fun onPage() = ChatOnPage(before, shows, question, cost)
+
+    // The payload of a period, and what says which totals it has ([totalsId]).
+    private class ToSend(val payload: InsightsPayload, val totals: String)
 
     private data class Setup(val currency: String, val startDayOfMonth: Int)
 
@@ -202,6 +293,14 @@ class InsightsViewModel @Inject constructor(
         const val MaxQuestion = 500
     }
 }
+
+// What the page shows once an answer that was on its way isn't any more: what came of it.
+private fun InsightsShows.cutOff(): InsightsShows =
+    if (this is InsightsShows.Answer && underway) copy(progress = AnswerProgress.Stopped) else this
+
+// The question whose answer is on its way, which left its box as it was sent; empty without one.
+private fun InsightsShows.goneFromBox(): String =
+    (this as? InsightsShows.Answer)?.takeIf { it.underway }?.turn?.question.orEmpty()
 
 // What the screens' panels are worked out for: the days the payload's totals are of, none after
 // today, with its months and in its currency.

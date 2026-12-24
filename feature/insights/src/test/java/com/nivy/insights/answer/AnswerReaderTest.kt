@@ -2,12 +2,14 @@ package com.nivy.insights.answer
 
 import com.nivy.data.insights.AnswerRole
 import com.nivy.insights.InsightsSample
+import com.nivy.insights.scene.made
+import com.nivy.insights.scene.part
+import com.nivy.insights.scene.root
+import com.nivy.insights.scene.written
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import org.junit.Before
 import org.junit.Test
 import java.util.Locale
@@ -23,7 +25,7 @@ class AnswerReaderTest {
     }
 
     private fun read(vararg sentences: JsonObject, question: String? = null): List<String> =
-        readAnswer(answerOf(sentences.toList()), payload, question)
+        readSentences(replyOf(sentences.toList()), payload, question)
 
     // The lines of reasons alone, each of one of the [texts].
     private fun lines(vararg texts: String, question: String? = null): List<String> =
@@ -220,8 +222,8 @@ class AnswerReaderTest {
     @Test
     fun `a figure below zero is written with its minus`() {
         val overspent = payload.copy(split = payload.split?.copy(spent = 1_240.0, left = -80.0))
-        val left = answerOf(listOf(sentence("{split.left} of the spending money is left")))
-        readAnswer(left, overspent, question = null) shouldBe
+        val left = replyOf(listOf(sentence("{split.left} of the spending money is left")))
+        readSentences(left, overspent, question = null) shouldBe
             listOf("-80.00\u00A0EUR of the spending money is left")
     }
 
@@ -264,7 +266,7 @@ class AnswerReaderTest {
         )
 
         // then
-        readAnswer(answerOf(sentences), payload.copy(categories = categories), question = null) shouldBe listOf(
+        readSentences(replyOf(sentences), payload.copy(categories = categories), question = null) shouldBe listOf(
             "Car 2 took 270.44\u00A0EUR a month",
             "The biggest purchase was on Nov 28, 289.00\u00A0EUR",
         )
@@ -351,20 +353,31 @@ class AnswerReaderTest {
     }
 
     @Test
-    fun `what else the answer holds is ignored, and a role the schema doesn't have counts as a reason`() {
-        val rent = "Rent was 750.00\u00A0EUR a month"
-        listOf(
-            """{"summary":"Hi","answer":[{"text":"Rent was {c.1.avg} a month","role":"reason","mood":"good"}]}""",
-            """{"answer":[{"text":"Rent was {c.1.avg} a month","role":"aside"}]}""",
-            """{"answer":[{"text":"Rent was {c.1.avg} a month"},{"text":3,"role":"reason"},{},"Rent"]}""",
-        ).forEach { readAnswer(json(it), payload, question = null) shouldBe listOf(rent) }
+    fun `what else a sentence holds is ignored, and a role the model wasn't given counts as a reason`() {
+        // given: a sentence that isn't words, and one without any
+        val rent = """"text":"Rent was {c.1.avg} a month""""
+        val reply = listOf(
+            made("a1"),
+            written(
+                "a1",
+                root("s1", "s2", "s3", "s4", "s5"),
+                part("s1", "Sentence", """$rent,"role":"reason","mood":"good""""),
+                part("s2", "Sentence", """$rent,"role":"aside""""),
+                part("s3", "Sentence", rent),
+                part("s4", "Sentence", """"text":3,"role":"reason""""),
+                part("s5", "Sentence"),
+            ),
+        ).joinToString("\n")
+
+        // then
+        readSentences(reply, payload, question = null) shouldBe List(3) { "Rent was 750.00\u00A0EUR a month" }
     }
 
     @Test
-    fun `an answer without a list of sentences has none`() {
-        listOf("{}", """{"answer":{}}""", """{"answer":"Rent"}""", """{"answer":null}""", """{"answer":[]}""")
-            .forEach { readAnswer(json(it), payload, question = null).shouldBeEmpty() }
+    fun `a reply without a sentence has none, whatever else is in it`() {
+        val items = listOf(item("Rent", "{c.1.avg}"))
+        val rent = panel("rows", title = "Rent", finding = "It was {c.1.avg}", items = items)
+        listOf("", "Rent was high", "{}", made("a1"), replyOf(emptyList()), replyOf(emptyList(), listOf(rent)))
+            .forEach { readSentences(it, payload, question = null).shouldBeEmpty() }
     }
-
-    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
 }

@@ -1,5 +1,6 @@
 package com.nivy.insights.scene
 
+import com.nivy.data.insights.AskedChat.Companion.MostBefore
 import com.nivy.data.insights.SavedScene
 import com.nivy.data.insights.SavedTurn
 import kotlinx.serialization.json.JsonArray
@@ -13,18 +14,15 @@ import kotlinx.serialization.json.putJsonObject
 // The answers of a chat as they go with its next question: which do, and each written again as a model writes
 // one, so that the model sees its own answers, and can change a panel of one.
 
-/** How many earlier questions go with one, at most: the last ones. */
-private const val MostTurns = 20
-
 /**
  * The turns of [before], a chat's, the oldest first, whose answers go with a question over the [totals], by their
  * [SavedTurn.totals]' id, and so are the ones its answer can change: those over the same ones, the last
- * [MostTurns], by the surface each has in that request: "a1", "a2" and on. The question's own answer is the
+ * [MostBefore], by the surface each has in that request: "a1", "a2" and on. The question's own answer is the
  * next. The reader and the sender both go by this.
  */
 internal fun surfacesOf(before: List<SavedTurn>, totals: String): Map<String, SavedTurn> =
     before.filter { it.totals?.id == totals && it.scenes.isNotEmpty() }
-        .takeLast(MostTurns)
+        .takeLast(MostBefore)
         .mapIndexed { index, turn -> "a${index + 1}" to turn }
         .toMap()
 

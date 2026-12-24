@@ -3,7 +3,6 @@ package com.nivy.insights.answer
 import com.nivy.data.insights.SavedMeasure
 import com.nivy.data.insights.SavedValue
 import com.nivy.domain.usecase.insights.FigureValue
-import com.nivy.domain.usecase.insights.InsightsPayload
 import com.nivy.domain.usecase.insights.cents
 import com.nivy.domain.usecase.insights.monthsText
 import com.nivy.wallet.ui.component.percentTenths
@@ -57,9 +56,6 @@ internal fun placeholderIn(text: String): String? = text.takeIf { it.length <= M
  * the person [typed].
  */
 internal class PlaceholderWriter(private val totals: Totals, private val typed: TypedNumbers) {
-    /** Over the [payload] that was sent with the [question]. */
-    constructor(payload: InsightsPayload, question: String?) : this(SentTotals(payload), TypedNumbers(question))
-
     /**
      * Whether every number in [words], what the model wrote around its placeholders, is one it was
      * given: typed by the person, or part of a name or a date in the totals ("Car 2", "Nov 28").

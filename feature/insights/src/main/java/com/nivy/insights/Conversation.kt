@@ -23,12 +23,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +41,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -57,7 +57,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.ColorStrength
 import com.nivy.data.insights.InsightsSettings
-import com.nivy.data.insights.SavedAnswer
+import com.nivy.data.insights.SavedLink
+import com.nivy.data.insights.SavedTurn
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.colors.headerTintOver
@@ -67,10 +68,15 @@ import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.thenIf
 import com.nivy.domain.usecase.insights.InsightsGrouping
+import com.nivy.insights.scene.Scene
+import com.nivy.insights.scene.draw.GivenAmounts
+import com.nivy.insights.scene.draw.ScenePanels
+import com.nivy.insights.scene.draw.asShown
+import com.nivy.insights.scene.draw.givenBy
+import com.nivy.insights.scene.sceneOf
 import com.nivy.ui.R
 import java.time.Instant
 import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 // What was asked in Insights and what came of it, as a chat: each question in a bubble at the end, its
 // answer on the page under it.
@@ -79,64 +85,138 @@ import kotlin.math.roundToInt
 private val FadeHeight = 24.dp
 
 /**
- * The questions asked since the page opened, after the one kept from before, each with its answer: those
- * [before], then what the page [shows], which with nothing asked yet is the greeting, a tap on one of
- * whose questions hands it to [onSuggestion], one of them on the salary's split if it [hasSplit]. The
- * last one takes all the room there is, or more, so that a question sent from this page ([sentHere])
- * comes to its top, those before it scrolled away, and the answer is written in the room under it.
+ * The chat, each question with its answer: those [before] the last one, then what the page [shows] of that,
+ * which with nothing asked is the greeting, a tap on one of whose questions hands it to [onSuggestion], one of
+ * them on the salary's split if it [hasSplit]. The last one takes all the room there is, or more, so that a
+ * question sent from this page ([sentHere]) comes to its top, those before it scrolled away, and the answer is
+ * written in the room under it. A chat the page opens with, or gets back, is there from its first frame, unless
+ * [scroll] says where the page was left. What's set in an answer goes to [onSet], and a link's tap to [onOpen].
  */
 @Composable
 internal fun Conversation(
-    before: List<SavedAnswer>,
+    before: List<SavedTurn>,
     shows: InsightsShows,
     sentHere: Boolean,
     hasSplit: Boolean,
     lent: LentPanels,
     onSuggestion: (String) -> Unit,
+    onSet: (InsightsEvent.SetInAnswer) -> Unit,
+    onOpen: (SavedLink) -> Unit,
+    scroll: ScrollState,
     modifier: Modifier = Modifier,
 ) {
-    val scroll = rememberScrollState()
+    val greets = shows == InsightsShows.NothingAsked
+    val greeting = rememberScrollState()
     val last = shows as? InsightsShows.Answer
-    var lastTop by remember { mutableIntStateOf(0) }
-    LaunchedEffect(last?.answer?.askedAt) {
+    val place = remember(scroll) { LastPlace(scroll) }
+    SideEffect { if (greets) place.toShow = true }
+    LaunchedEffect(last?.turn?.askedAt) {
         if (sentHere && last != null) {
             // Once it's laid out under those before it.
             withFrameNanos {}
-            scroll.animateScrollTo(lastTop, appearTween())
+            scroll.animateScrollTo(place.top, appearTween())
         }
     }
-    BoxWithConstraints(modifier.fadedEnds(scroll, MaterialTheme.colorScheme.background)) {
-        val lastOne = Modifier
-            .heightIn(min = maxHeight)
-            .onPlaced { lastTop = it.positionInParent().y.roundToInt() }
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll),
-        ) {
-            // One list, so that an answer stays as it is, its slider too, once another question follows it.
-            val answers = before + listOfNotNull(last?.answer)
-            answers.forEachIndexed { i, answer ->
-                val isLast = last != null && i == answers.lastIndex
-                key(answer.askedAt) {
-                    Exchange(
-                        modifier = if (isLast) lastOne else Modifier,
-                        kept = answer,
-                        progress = if (isLast) last.progress else AnswerProgress.Whole,
-                        isFirst = i == 0,
-                        isLast = isLast,
-                        sentHere = sentHere,
-                        lent = lent,
-                    )
+    BoxWithConstraints(
+        modifier.fadedEnds(if (greets) greeting else scroll, MaterialTheme.colorScheme.background),
+    ) {
+        val whole = Modifier.heightIn(min = maxHeight)
+        if (greets) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(greeting),
+            ) {
+                Greeting(hasSplit, onSuggestion, whole)
+            }
+        } else if (shows != InsightsShows.Opening) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .opensAtLast(place),
+            ) {
+                // One list, so that an answer stays as it is once another question follows it.
+                val turns = before + listOfNotNull(last?.turn)
+                turns.forEachIndexed { i, turn ->
+                    val isLast = last != null && i == turns.lastIndex
+                    key(turn.askedAt) {
+                        Exchange(
+                            modifier = if (isLast) Modifier.last(place).then(whole) else Modifier,
+                            shown = rememberShown(turn, turns.take(i)),
+                            progress = if (isLast) last.progress else AnswerProgress.Whole,
+                            isFirst = i == 0,
+                            isLast = isLast,
+                            sentHere = sentHere,
+                            lent = lent,
+                            onSet = onSet,
+                            onOpen = onOpen,
+                        )
+                    }
+                }
+                if (shows is InsightsShows.Failed) {
+                    Failure(shows.failure, isFirst = before.isEmpty(), Modifier.last(place).then(whole))
                 }
             }
-            when (shows) {
-                InsightsShows.NothingAsked -> Greeting(hasSplit, onSuggestion, lastOne)
-                is InsightsShows.Failed -> Failure(shows.failure, isFirst = before.isEmpty(), lastOne)
-                InsightsShows.Opening, is InsightsShows.Answer -> Unit
-            }
         }
     }
+}
+
+/**
+ * A [turn] as it's drawn: its [scene], and what the person has [given] by it, whose amounts the page hides with
+ * its own.
+ */
+@Immutable
+private class ShownTurn(val turn: SavedTurn, val scene: Scene, val given: GivenAmounts)
+
+// What the page shows of a [turn] that comes after those [before] it: worked out again only as it changes itself,
+// as when one of its sliders moves, since of those before it only what was asked counts, and what went with that.
+@Composable
+private fun rememberShown(turn: SavedTurn, before: List<SavedTurn>): ShownTurn {
+    val asked = before.map { it.question to it.set }
+    return remember(turn, asked) {
+        val chat = before + turn
+        ShownTurn(turn, sceneOf(turn, chat), givenBy(turn, chat))
+    }
+}
+
+/**
+ * Where the last question of a chat, with its answer, is in the page that's scrolled by [scroll], as it's laid
+ * out: its [top], and whether that's still [to be shown][toShow], as a chat the page didn't see asked comes.
+ */
+private class LastPlace(private val scroll: ScrollState) {
+    var toShow = scroll.value == AtLastQuestion
+    var height = 0
+    var top = 0
+        private set
+
+    // The chat laid out [tall]: the last question is what's at its foot. Scrolled there before it's drawn.
+    fun laidOut(tall: Int) {
+        top = tall - height
+        if (!toShow) return
+        toShow = false
+        Snapshot.withoutReadObservation {
+            scroll.dispatchRawDelta(-scroll.value.toFloat())
+            scroll.dispatchRawDelta(top.toFloat())
+        }
+    }
+}
+
+/** Where a page that opens at its last question is scrolled, until it's laid out and there's a place for it. */
+internal const val AtLastQuestion = Int.MAX_VALUE
+
+// The last question with its answer.
+private fun Modifier.last(place: LastPlace): Modifier = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints)
+    place.height = placed.height
+    layout(placed.width, placed.height) { placed.place(0, 0) }
+}
+
+// The whole chat, in the page it's scrolled in.
+private fun Modifier.opensAtLast(place: LastPlace): Modifier = layout { measurable, constraints ->
+    val placed = measurable.measure(constraints)
+    place.laidOut(placed.height)
+    layout(placed.width, placed.height) { placed.place(0, 0) }
 }
 
 // The page fades out into its color, [page], under the header once it's scrolled, and over the question's
@@ -213,40 +293,51 @@ private fun Suggestion(question: String, onClick: () -> Unit) {
 }
 
 /**
- * A question and as much of its answer as there is, by its [progress], as it was [kept], but for its
- * amounts while the app hides them: the question in its bubble, the answer's words on the page, its first
- * sentence, the answer itself, in bold, then its panels, those a screen lends drawn by [lent], and under
- * them Nivy's mark with the model that gave it, or what it's doing. Sent from this page ([sentHere]),
- * each part comes in as it's there. The [first one][isFirst] is under the header, any other where the
- * page fades out over it once it's scrolled to. Only under the [last one][isLast] it says that a
- * question is asked on its own, without those before it.
+ * A question and as much of its answer as there is, by its [progress], as it's [shown], but for its amounts
+ * while the app hides them: the question in its bubble, the answer's words on the page, its first sentence, the
+ * answer itself, in bold, then its panels, those a screen lends drawn by [lent], and under them Nivy's mark with
+ * the model that gave it, or what it's doing. Sent from this page ([sentHere]), each part comes in as it's
+ * there. The [first one][isFirst] is under the header, any other where the page fades out over it once it's
+ * scrolled to. Only under the [last one][isLast], with others over it, it says that it goes on from them.
  */
 @Composable
 private fun Exchange(
-    kept: SavedAnswer,
+    shown: ShownTurn,
     progress: AnswerProgress,
     isFirst: Boolean,
     isLast: Boolean,
     sentHere: Boolean,
     lent: LentPanels,
+    onSet: (InsightsEvent.SetInAnswer) -> Unit,
+    onOpen: (SavedLink) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val answer = kept.typedAmountsHidden()
+    val turn = shown.turn
+    val scene = shown.scene.asShown(shown.given)
     // As it's first here: what was on the page already stays still.
     val moves = remember { sentHere }
     Column(modifier.padding(top = topGap(isFirst), bottom = FadeHeight)) {
-        ComingIn(moves) { Question(answer) }
+        ComingIn(moves) { Question(turn, shown.given) }
         Spacer(Modifier.height(24.dp))
-        answer.lines.forEachIndexed { i, line ->
+        scene.sentences.forEachIndexed { i, sentence ->
             ComingIn(moves) {
                 if (i > 0) Spacer(Modifier.height(12.dp))
                 // TalkBack reads the answer itself as it comes; the rest is there to go through.
-                Sentence(line.asShown(answer.currency), isAnswer = i == 0, readAsItComes = i == 0 && isLast && moves)
+                Sentence(sentence, isAnswer = i == 0, readAsItComes = i == 0 && isLast && moves)
             }
         }
-        AnswerPanels(answer.panels, answer.currency, lent, around = { panel -> ComingIn(moves) { panel() } })
-        if (answer.lines.isNotEmpty()) Spacer(Modifier.height(24.dp))
-        ComingIn(moves) { Status(answer.model, progress, isLast, readAsItChanges = isLast && moves) }
+        ScenePanels(
+            scene = scene,
+            currency = shown.given.currency,
+            lent = lent,
+            onSet = { at, path, value -> onSet(InsightsEvent.SetInAnswer(turn.askedAt, at, path, value)) },
+            onOpen = onOpen,
+            around = { panel -> ComingIn(moves) { panel() } },
+        )
+        if (scene.sentences.isNotEmpty()) Spacer(Modifier.height(24.dp))
+        ComingIn(moves) {
+            Status(turn.model, progress, goesOn = isLast && !isFirst, readAsItChanges = isLast && moves)
+        }
     }
 }
 
@@ -272,11 +363,10 @@ private fun ComingIn(moves: Boolean, content: @Composable ColumnScope.() -> Unit
 }
 
 // When it was asked, then the question at the page's end, in a tint of the accent, as what the person did,
-// and under it, in grey, the period it was asked of, with how its totals go once they're put together. An
-// overview, asked for without a question, says so in its place.
+// and under it, in grey, what went with it ([wentWith]). An overview, asked for without a question, says so in
+// its place. The amounts [given] in it are hidden while the app hides its own.
 @Composable
-private fun ColumnScope.Question(asked: SavedAnswer) {
-    val grouping = InsightsGrouping.entries.find { it.key == asked.grouping }
+private fun ColumnScope.Question(asked: SavedTurn, given: GivenAmounts) {
     GreyLine(askedWords(Instant.ofEpochMilli(asked.askedAt)), Modifier.align(Alignment.CenterHorizontally))
     Spacer(Modifier.height(12.dp))
     Column(
@@ -294,20 +384,36 @@ private fun ColumnScope.Question(asked: SavedAnswer) {
                 .padding(horizontal = 16.dp, vertical = 12.dp)
                 // As one with its words, or TalkBack finds a heading that reads nothing.
                 .semantics(mergeDescendants = true) { heading() },
-            text = asked.question ?: stringResource(R.string.insights_overview),
+            text = asked.question?.let(given::shown) ?: stringResource(R.string.insights_overview),
             style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         )
         Spacer(Modifier.height(8.dp))
-        GreyLine(
-            modifier = Modifier.padding(end = 8.dp),
-            text = grouping?.let { stringResource(R.string.insights_period_and_total, asked.period, unitWord(it)) }
-                ?: asked.period,
-        )
+        GreyLine(modifier = Modifier.padding(end = 8.dp), text = wentWith(asked, given))
     }
 }
 
+// What went with a question: the period, with where the sliders of the answer before were ("Last 12 months,
+// shopping a month at 120.00 EUR"), or, without any, how the period's totals go, once they're put together.
 @Composable
-private fun GreyLine(text: String, modifier: Modifier = Modifier) {
+@ReadOnlyComposable
+private fun wentWith(asked: SavedTurn, given: GivenAmounts): String {
+    val grouping = InsightsGrouping.entries.find { it.key == asked.totals?.grouping }
+    return when {
+        asked.set.isNotEmpty() -> asked.set.fold(asked.period) { all, set ->
+            stringResource(R.string.buckets_list_more, all, setAt(set, given).withinWords())
+        }
+        grouping != null -> stringResource(R.string.insights_period_and_total, asked.period, unitWord(grouping))
+        else -> asked.period
+    }
+}
+
+// Words as they are after others: "Shopping a month" as "shopping a month". A name in capitals stays one.
+private fun String.withinWords(): String =
+    if (getOrNull(1)?.isUpperCase() == true) this else replaceFirstChar { it.lowercase() }
+
+/** A small grey line of the page's, on more than one where it has no room, all at the end. */
+@Composable
+internal fun GreyLine(text: String, modifier: Modifier = Modifier) {
     Text(
         modifier = modifier,
         text = text,
@@ -344,10 +450,10 @@ private fun Sentence(text: String, isAnswer: Boolean, readAsItComes: Boolean) {
 }
 
 // Nivy's mark with, beside it, the model that's asked, by its short name, and what it's doing until it's
-// done, or that it broke off, the mark then in grey; under the last answer, that each question is asked on
-// its own. TalkBack reads it as it changes, for one sent from this page ([readAsItChanges]).
+// done, or that it broke off, the mark then in grey; under a whole answer that [goesOn] from those over it,
+// that it does. TalkBack reads it as it changes, for one sent from this page ([readAsItChanges]).
 @Composable
-private fun Status(model: String, progress: AnswerProgress, isLast: Boolean, readAsItChanges: Boolean) {
+private fun Status(model: String, progress: AnswerProgress, goesOn: Boolean, readAsItChanges: Boolean) {
     val name = InsightsSettings.shortName(model)
     val writtenBy = stringResource(R.string.insights_on_openrouter, name)
     val (text, under) = when (progress) {
@@ -356,7 +462,7 @@ private fun Status(model: String, progress: AnswerProgress, isLast: Boolean, rea
         AnswerProgress.Writing -> stringResource(R.string.insights_writing, name) to null
         AnswerProgress.Stopped -> stringResource(R.string.insights_stopped) to writtenBy
         AnswerProgress.Whole ->
-            writtenBy to if (isLast) stringResource(R.string.insights_on_its_own) else null
+            writtenBy to if (goesOn) stringResource(R.string.insights_goes_on) else null
     }
     FromNivy(
         working = progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing,

@@ -1408,6 +1408,10 @@
     <string name="insights_unit_year">year</string>
     <string name="insights_whats_sent">What\'s sent</string>
     <string name="insights_question_hint">Ask, or send for an overview</string>
+    <string name="insights_follow_up_hint">Ask a follow-up</string>
+    <!-- Over what it has cost so far, by the arrow that sends: "0.003 USD"; and over its questions in What's
+         sent -->
+    <string name="insights_this_chat">This chat</string>
     <string name="insights_get">Get insights</string>
     <string name="insights_try_again">Try again</string>
     <string name="insights_greeting">Ask about your money</string>
@@ -1438,7 +1442,10 @@
     <string name="insights_period_and_total">%1$s, a\u00A0total\u00A0a\u00A0%2$s</string>
     <string name="insights_asked">%1$s at %2$s</string>
     <string name="insights_on_openrouter">%1$s on OpenRouter</string>
-    <string name="insights_on_its_own">Each question is asked on its own</string>
+    <string name="insights_goes_on">Goes on from what\'s asked above</string>
+    <!-- Where a slider of the answer before was as a question was asked, by its label: "Shopping a month at
+         120.00 EUR" -->
+    <string name="insights_set_at">%1$s at %2$s</string>
     <string name="insights_overview">Overview</string>
     <string name="insights_writing">%1$s is still writing</string>
     <string name="insights_stopped">The answer stopped partway</string>
@@ -1446,6 +1453,13 @@
     <string name="insights_sent_line">%1$s, a total a %2$s, in %3$s</string>
     <string name="insights_sent_hidden">Amounts are hidden here, and sent as they are</string>
     <string name="insights_sent_nothing_named">No titles, notes or tags, and no account or loan names</string>
+    <!-- The chat's questions that go with the next one. One asked over other totals, as of another period,
+         goes with the sentences of its answer, without its panels -->
+    <string name="insights_chat_sent">Earlier questions go too, each with its answer</string>
+    <string name="insights_chat_sent_in_words">Over other totals, only the words of the answer go</string>
+    <string name="insights_over_other_totals">Over other totals</string>
+    <string name="insights_sliders_sent">Sliders</string>
+    <string name="insights_sliders_sent_line">Where they are in the last answer</string>
     <string name="insights_spending_by">Spending by %1$s</string>
     <string name="insights_income_by">Income by %1$s</string>
     <string name="insights_not_finished">Not finished yet</string>
