@@ -37,7 +37,9 @@ class FakeCreditCardDao : CreditCardDao, WriteCreditCardDao {
         items.removeIf { it.id == id }
     }
 
-    override suspend fun deleteAllByAccountId(accountId: UUID) {
+    override suspend fun unlinkPaymentSourcesOfAccount(accountId: UUID) = Unit
+
+    override suspend fun deleteCreditCardRowsOfAccount(accountId: UUID) {
         items.removeIf { it.accountId == accountId }
     }
 

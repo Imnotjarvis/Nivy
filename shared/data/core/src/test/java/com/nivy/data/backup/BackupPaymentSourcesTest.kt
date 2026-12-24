@@ -73,6 +73,23 @@ class BackupPaymentSourcesTest : BackupTestSetup {
     }
 
     @Test
+    fun `an app chosen here too takes the backup's account, and the others here stay`() = runTest {
+        // given
+        val here = account("Cash")
+        accounts.save(here)
+        val wallets = app("com.example.wallet", here)
+        sources.saveMany(listOf(app("com.example.bank", here), wallets))
+        val inBackup = account("Bank")
+        val bank = app("com.example.bank", inBackup)
+
+        // when
+        wallet.importJson(backup(accounts = listOf(inBackup), paymentSources = listOf(bank)))
+
+        // then
+        sources.findAll() shouldContainExactlyInAnyOrder listOf(bank, wallets)
+    }
+
+    @Test
     fun `a backup doesn't say that payments are read, nor when the last one was heard`() = runTest {
         // given
         preferences.setPaymentsFromNotifications(true)

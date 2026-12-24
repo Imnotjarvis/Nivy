@@ -1,9 +1,7 @@
 package com.nivy.reports.trends
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -26,7 +23,6 @@ import com.nivy.navigation.FigureScreen
 import com.nivy.ui.R
 import com.nivy.wallet.domain.pure.spending.FigureKind
 import com.nivy.wallet.ui.component.AmountLink
-import com.nivy.wallet.ui.component.AxisLabels
 import com.nivy.wallet.ui.component.ChartPanel
 import com.nivy.wallet.ui.component.ContextNote
 import com.nivy.wallet.ui.component.LegendDot
@@ -61,22 +57,9 @@ internal fun NetWorthPanel(
     val adjusted = detail.adjustedNetWorth
     ChartPanel(
         title = overTitle(detail.range, months.first().period),
-        legend = {
-            // Under the others, as beside them it doesn't fit on smaller phones.
-            Column(horizontalAlignment = Alignment.End) {
-                Row {
-                    ActualKey()
-                    if (outlook != null) {
-                        Spacer(Modifier.width(12.dp))
-                        ForecastKey()
-                    }
-                }
-                if (adjusted != null) {
-                    Spacer(Modifier.height(4.dp))
-                    AdjustedKey()
-                }
-            }
-        },
+        legend = { NetWorthLegend(forecast = outlook != null, adjusted = adjusted != null) },
+        // Over any range, or a longer title, "Since September 2023", would push it under.
+        legendUnder = true,
     ) {
         NetWorthChart(
             values = months.map { it.netWorth },
@@ -108,7 +91,7 @@ internal fun NetWorthPanel(
         val ahead = ahead(months.last().period, outlook?.months?.size ?: 0)
         val periods = months.map { it.period } + ahead
         val axis = monthAxis(periods)
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == periods.size })
+        MonthLabels(axis, periods.size, selected)
         if (outlook != null) {
             val end = outlook.months.lastOrNull()
             if (end != null && ahead.isNotEmpty()) {
@@ -161,22 +144,28 @@ internal fun NetWorthPanel(
     }
 }
 
-/** The legend's key to the net worth's line. */
+/**
+ * The keys to the net worth's line and, with them, to the months ahead as likely and to the line adjusted
+ * for inflation: side by side, or on more lines where they don't fit on one, as in larger text.
+ */
 @Composable
-internal fun ActualKey() {
-    LegendDot(color = Nivy, label = stringResource(R.string.trends_actual), mark = LegendMark.Line)
-}
-
-/** The legend's key to the months ahead as likely. */
-@Composable
-internal fun ForecastKey() {
-    LegendDot(color = Nivy, label = stringResource(R.string.trends_likely), mark = LegendMark.Dotted)
-}
-
-/** The legend's key to the net worth adjusted for inflation. */
-@Composable
-internal fun AdjustedKey() {
-    LegendDot(color = AdjustedColor, label = stringResource(R.string.trends_adjusted), mark = LegendMark.Line)
+internal fun NetWorthLegend(forecast: Boolean, adjusted: Boolean) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LegendDot(color = Nivy, label = stringResource(R.string.trends_actual), mark = LegendMark.Line)
+        if (forecast) {
+            LegendDot(color = Nivy, label = stringResource(R.string.trends_likely), mark = LegendMark.Dotted)
+        }
+        if (adjusted) {
+            LegendDot(
+                color = AdjustedColor,
+                label = stringResource(R.string.trends_adjusted),
+                mark = LegendMark.Line,
+            )
+        }
+    }
 }
 
 /**
@@ -211,7 +200,7 @@ internal fun AccountsPanel(
     ) {
         AccountsArea(sides, selected, onSelect)
         val count = (accounts + owed).first().values.size
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == count })
+        MonthLabels(axis, count, selected)
         Spacer(Modifier.height(12.dp))
         LegendRows(accountKeys(sides))
     }
@@ -283,7 +272,7 @@ internal fun IncomeExpensesPanel(
         },
     ) {
         PairedBars(months.map { it.income }, months.map { it.expense }, selected, onSelect = onSelect)
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
+        MonthLabels(axis, months.size, selected)
         Spacer(Modifier.height(12.dp))
         val chosen = months[selected]
         PanelNote(
@@ -329,7 +318,7 @@ internal fun SavedPanel(
         legend = { LegendText(stringResource(R.string.month_average_short, amountAndCode(average, currency))) },
     ) {
         SavedBars(months.map { it.saved }, average, selected, onSelect = onSelect)
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
+        MonthLabels(axis, months.size, selected)
     }
 }
 
@@ -346,6 +335,6 @@ internal fun SavingsRatePanel(
         legend = { average?.let { LegendText(stringResource(R.string.month_average_short, percent(it))) } },
     ) {
         RateLine(months.map { it.savingsRate }, average, selected, onSelect = onSelect)
-        AxisLabels(axis, selectedIndex = selected.takeIf { axis.size == months.size })
+        MonthLabels(axis, months.size, selected)
     }
 }

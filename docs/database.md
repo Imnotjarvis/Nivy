@@ -36,8 +36,8 @@ only the payment is kept.
   since leaves its row, which then reads as undone.
 - `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
   account it pays from, or that account's credit card. It's in backups. A deleted credit card leaves
-  it on the account (`WriteCreditCardDao.deleteById`). A deleted account leaves it as it is: the app
-  stays chosen, and its page asks for another account.
+  it on the account (`WriteCreditCardDao`). A deleted account leaves it too, but for its credit card:
+  the app stays chosen, and its page asks for another account.
 
 ## Data migrations
 

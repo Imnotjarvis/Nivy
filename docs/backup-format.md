@@ -26,9 +26,9 @@ milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime
 A backup never carries Insights' OpenRouter key, the model it asks or its last answer: they stay
 on the phone they were set on (`BackupLeavesOutInsightsTest`).
 
-Nor does it carry the payments read from notifications (`payment_notifications`), whether they're read,
-or when one was last heard (`BackupPaymentSourcesTest`): a restored phone reads none until a person turns
-it on there, and an import never does.
+Nor does it carry the payments read from notifications (`payment_notifications`), whether Nivy reads
+them, or when it last heard one (`BackupPaymentSourcesTest`): a phone reads none until a person turns it
+on there, which an import never does.
 
 ## The weekly backup
 
@@ -57,8 +57,8 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   same currency) is merged into it.
 - An account without a currency takes the backup's base currency.
 - A tag's link to a transaction the backup doesn't hold is left out.
-- An app or a card that payments are read for is left out when its account is in neither the backup nor
-  the app.
+- An app or a card that payments are read for takes the backup's account, and is left out when that
+  account is in neither the backup nor the app.
 - A backup from before credit cards had their own table gets one card per credit-card account, as
   the database migration does (`LegacyCreditCards.kt`).
 - A repeating planned payment keeps the later of the last dates it has planned (`plannedUntil`), the
