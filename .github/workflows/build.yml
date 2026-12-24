@@ -37,7 +37,7 @@
 #   record-screenshots    re-records the screenshot tests' reference images and uploads the
 #                         changes as a patch ("screenshots" artifact) to apply and push
 #
-# Artifacts are kept for 3 days; an older APK can be rebuilt with a manual run on its commit.
+# Artifacts are kept for 3 days.
 #
 # The APK to install: the demo build, R8-minified and not debuggable, which its job also installs
 # on an emulator and takes through onboarding to Home. The latest run on main has the newest. The
@@ -379,7 +379,9 @@ jobs:
         timeout-minutes: 20
         uses: $/.github/actions/emulator
         with:
-          script: timeout -k 10s 5m scripts/smokeTestApks.sh app/build/outputs/apk/demo/app-demo.apk
+          script: |
+            timeout -k 10s 5m scripts/smokeTestApks.sh app/build/outputs/apk/demo/app-demo.apk
+            timeout -k 10s 3m scripts/testSignedUpdate.sh app/build/outputs/apk/demo/app-demo.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -393,9 +395,9 @@ jobs:
   # password are secrets of the "signing" environment, and GitHub gives those to runs on main only:
   # that rule is in the repository's settings, so a branch's copy of this file can't change it. The
   # job runs as little as it can: no Gradle, no cache, only GitHub's own actions, one script and the
-  # tools on GitHub's image. Whoever changes this job on main can take the key: read a change to it
-  # well. The signature says that an APK comes from here, not that its code is good: the other jobs
-  # check that.
+  # tools on GitHub's image. Whoever gets a change into main can take the key: read one well when it
+  # touches this job or scripts/signApk.sh, or adds a job that names the environment. The signature
+  # says that an APK comes from here, not that its code is good: the other jobs check that.
   sign:
     needs: demo
     if: github.ref == 'refs/heads/main'
@@ -604,7 +606,7 @@ jobs:
         with:
           # The instrumented tests run even when the smoke test fails, whose result comes last.
           script: |
-            PACKAGE=com.ivy.wallet.offline.test timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk; echo $? > build/smoke-exit-code
+            timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk; echo $? > build/smoke-exit-code
             ./gradlew :shared:data:core:connectedDebugAndroidTest :shared:domain:connectedDebugAndroidTest --continue; echo $? > build/device-tests-exit-code
             scripts/checkInstrumentedTestsRan.sh shared/data/core shared/domain
             exit "$(( $(cat build/smoke-exit-code) | $(cat build/device-tests-exit-code) ))"

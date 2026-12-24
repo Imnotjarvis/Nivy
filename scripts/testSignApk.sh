@@ -49,11 +49,12 @@ for api in 28 30 32 33 36; do
         sed -n 's/^.*certificate SHA-256 digest: //p')
     [ "$found" = "$want" ] || fail "On API $api it's signed by $found."
 done
-# The signers in the order they took over: the old key first, which keeps nothing but the data.
+# The signers in the order they took over: the old key first, which vouches for the data and the
+# permission on the phone, and for nothing else.
 "$apksigner" lineage --in "$tmp/signed.apk" --print-certs > "$tmp/lineage"
 [ "$(grep -c 'certificate SHA-256 digest' "$tmp/lineage")" = 2 ] || fail "$(cat "$tmp/lineage")"
 kept=$(sed -n '/Signer #1/,/Signer #2/p' "$tmp/lineage" | grep 'capability.*: true' || true)
-[[ "$kept" == *"nstalled data"* && $(wc -l <<< "$kept") = 1 ]] || fail "The old key keeps: $kept"
+[[ "$kept" == *"nstalled data"*"ermission"* && $(wc -l <<< "$kept") = 2 ]] || fail "The old key keeps: $kept"
 
 sign "$(base64 "$tmp/right.p12")"$'\r\n' $'Password1\n' "${certificate,,}" ||
     fail "Didn't sign with what a paste brings along."

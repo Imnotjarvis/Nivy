@@ -36,12 +36,13 @@ keytool -list -keystore "$work/key.p12" -storetype PKCS12 -alias nivy -storepass
     fail "SIGNING_KEY or SIGNING_PASSWORD is incomplete, or they don't belong together."
 new=(--ks "$work/key.p12" --ks-key-alias nivy --ks-pass env:SIGNING_PASSWORD)
 
-# The old key's password is as public as the key. All it keeps is what's already on the phone:
-# Nivy's data goes on to the new key, and the old one can't come back (rollback). The file comes out
-# the same each time, so it isn't kept.
+# The old key's password is as public as the key. It vouches for what's already on the phone: Nivy's
+# data, and the permission Nivy declares (androidx's, for broadcasts between its own parts), without
+# which Android refuses the update as another app declaring it again. It can't come back (rollback).
+# The file comes out the same each time, so it isn't kept.
 "$apksigner" rotate --out "$work/lineage" \
     --old-signer --ks "$old_key" --ks-key-alias debug --ks-pass 'pass:IVY7834!DEbug' \
-    --set-installed-data true --set-shared-uid false --set-permission false \
+    --set-installed-data true --set-shared-uid false --set-permission true \
     --set-rollback false --set-auth false \
     --new-signer "${new[@]}"
 
