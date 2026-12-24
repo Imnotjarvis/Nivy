@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.security.GeneralSecurityException
@@ -46,7 +45,7 @@ class InsightsSettings @Inject constructor(
      */
     val chat: Flow<SavedChat?> = dataStore.data.map { it[InsightsChat] }
         .distinctUntilChanged()
-        .map { kept -> kept?.let { decode(SavedChat.serializer(), it) } }
+        .map { kept -> kept?.let(::chatIn) }
         .flowOn(dispatchers.default)
 
     /**
@@ -117,22 +116,6 @@ class InsightsSettings @Inject constructor(
         }
     }
 
-    // The last answer alone, as Insights' page keeps it until it's a chat: these two go with SavedAnswer
-    // then (JsonAnswer.kt), and the key they keep it under stays, to be removed above.
-
-    /** The last answer, as it changes; null before the first, or once it's cleared. */
-    val lastAnswer: Flow<SavedAnswer?> = dataStore.data
-        .map { prefs ->
-            // One kept by an older version may have no sentence: as good as none.
-            prefs[InsightsLastAnswer]?.let { decode(SavedAnswer.serializer(), it) }?.takeIf { it.lines.isNotEmpty() }
-        }
-        .distinctUntilChanged()
-
-    /** Keeps [answer] as the last one. */
-    suspend fun saveAnswer(answer: SavedAnswer) {
-        dataStore.edit { it[InsightsLastAnswer] = Format.encodeToString(SavedAnswer.serializer(), answer) }
-    }
-
     /**
      * Forgets the key, the model and the chat, as Delete everything does, and the Keystore's key with
      * them.
@@ -155,9 +138,9 @@ class InsightsSettings @Inject constructor(
         null
     }
 
-    // What was kept, null when it doesn't read.
-    private fun <T> decode(serializer: KSerializer<T>, json: String): T? = try {
-        Format.decodeFromString(serializer, json)
+    // The chat as it was kept, null when it doesn't read.
+    private fun chatIn(json: String): SavedChat? = try {
+        Format.decodeFromString(SavedChat.serializer(), json)
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {

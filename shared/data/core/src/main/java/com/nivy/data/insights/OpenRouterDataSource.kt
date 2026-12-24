@@ -58,20 +58,15 @@ class OpenRouterDataSource internal constructor(private val client: HttpClient) 
      * last how it [ended][OpenRouterAnswer.ended] and what it [cost][OpenRouterAnswer.cost]. It asks each
      * time it's collected.
      */
-    fun ask(key: String, model: String, chat: AskedChat): Flow<OpenRouterAnswer> =
-        written(chatRequest(model, messagesOf(chat)), key)
-
-    /**
-     * As [ask] for a chat, but for one [question] on its own, or none for an overview, over the [payload],
-     * the totals in JSON, offering the panel [kinds]; the answer is JSON (JsonAnswer.kt).
-     */
-    fun ask(
-        key: String,
-        model: String,
-        payload: String,
-        question: String?,
-        kinds: Set<PanelKind>,
-    ): Flow<OpenRouterAnswer> = written(jsonAnswerRequest(model, payload, question, kinds), key)
+    fun ask(key: String, model: String, chat: AskedChat): Flow<OpenRouterAnswer> = flow {
+        val request = chatRequest(model, messagesOf(chat))
+        val written = Written()
+        if (key.canBeSent()) {
+            emitAll(answerTo(request, key, written).catch { e -> emit(written.ended(endOf(e) ?: throw e)) })
+        } else {
+            emit(written.ended(OpenRouterEnd.KeyRefused))
+        }
+    }
 
     /**
      * What [key] was charged this month in US dollars, for all it was used for, as OpenRouter counts it;
@@ -83,16 +78,6 @@ class OpenRouterDataSource internal constructor(private val client: HttpClient) 
             val response = client.get(KeyUrl) { header(HttpHeaders.Authorization, "Bearer $key") }
             emit(if (response.status.isSuccess()) spentIn(response.bodyAsText()) else null)
         }.catch { e -> if (endOf(e) != null) emit(null) else throw e }.single()
-    }
-
-    // The answer to [request] as it's written, and how it ended, whatever ended it.
-    private fun written(request: ChatRequest, key: String): Flow<OpenRouterAnswer> = flow {
-        val written = Written()
-        if (key.canBeSent()) {
-            emitAll(answerTo(request, key, written).catch { e -> emit(written.ended(endOf(e) ?: throw e)) })
-        } else {
-            emit(written.ended(OpenRouterEnd.KeyRefused))
-        }
     }
 
     // The answer to [request], kept in [written]. Not every model takes a limit on its thinking, and
@@ -162,8 +147,8 @@ internal fun openRouterClient(engine: HttpClientEngine): HttpClient = HttpClient
     }
 }
 
-/** The request that sends [model] these [messages], its answer sent as it's written. */
-internal fun chatRequest(model: String, messages: List<ChatMessage>) = ChatRequest(
+// The request that sends [model] these [messages], its answer sent as it's written.
+private fun chatRequest(model: String, messages: List<ChatMessage>) = ChatRequest(
     model = model,
     messages = messages,
     // Only providers that keep no data and don't train on it, and that take all that's asked.
@@ -304,8 +289,6 @@ internal data class ChatRequest(
     @SerialName("max_tokens") val maxTokens: Int,
     val reasoning: Reasoning?,
     val stream: Boolean,
-    // Only of a question on its own (JsonAnswer.kt).
-    @SerialName("response_format") val responseFormat: ResponseFormat? = null,
 )
 
 @Serializable

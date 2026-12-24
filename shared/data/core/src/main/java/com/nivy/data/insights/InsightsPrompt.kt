@@ -109,8 +109,8 @@ private const val PartsRules = """The parts
     "- NivyPanel {panel: object (One panel, as the panels' rules have it)}: One of the panels Nivy already draws, " +
     "whole: its title, chart and finding. For what happened over the months, and the budgets."
 
-/** What's in a panel of a kind the model fills, then the heading of the kinds' lines. */
-internal const val PanelRules = """- title: what the panel shows, in a few words ("Spending by month"). finding: one sentence on what it shows ("Spending was highest in {2026-11}, at {spending.2026-11}"). notes: up to 2 short grey lines, each a fact of its own. All three take placeholders as the answer does.
+// What's in a panel of a kind the model fills, then the heading of the kinds' lines.
+private const val PanelRules = """- title: what the panel shows, in a few words ("Spending by month"). finding: one sentence on what it shows ("Spending was highest in {2026-11}, at {spending.2026-11}"). notes: up to 2 short grey lines, each a fact of its own. All three take placeholders as the answer does.
 - items: each a label, a note and a value. A label is a few words or a bucket's name ({2026-11}); a note is a short grey line, or "". A value is exactly one placeholder, {id}, {calc:...}, {calcPct:...} or {calcCount:...}, and nothing else. It stands for an amount, a share or a count, never for a text.
 - highlight: a bucket's key (2026-11) or, among items, one item's value written exactly as in that item.
 - Show each finding with the kind that shows it best and, where two fit, one not used yet. A finding panel only for what no chart shows, once at most.
@@ -127,11 +127,9 @@ private const val NivysPanelsPrompt = """The kinds Nivy fills
 - Return one when what it shows helps answer the question, or adds to an overview, with its kind and only the fields its line names: its title and finding stay "" and its notes [].
 The kinds:"""
 
-/**
- * The [rules] of the panels the model fills, with a line for each of their [kinds] offered, in the catalog's order,
- * then those Nivy fills, under rules of their own.
- */
-internal fun kindsPrompt(rules: String, kinds: Set<PanelKind>): String {
+// The [rules] of the panels the model fills, with a line for each of their [kinds] offered, in the catalog's order,
+// then those Nivy fills, under rules of their own.
+private fun kindsPrompt(rules: String, kinds: Set<PanelKind>): String {
     val (models, nivys) = PanelKind.entries.filter { it in kinds }.partition { it.filledBy == PanelFiller.Model }
     val sections = listOf(rules to models, NivysPanelsPrompt to nivys).filter { it.second.isNotEmpty() }
     return sections.joinToString("\n") { (rules, offered) ->
