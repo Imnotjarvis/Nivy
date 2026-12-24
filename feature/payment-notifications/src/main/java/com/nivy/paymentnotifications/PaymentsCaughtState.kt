@@ -18,7 +18,11 @@ data class CaughtPage(
     val added: ImmutableList<AddedPayment>,
 )
 
-/** @property amount what it was, in [currency], where the notification said so. */
+/**
+ * @property amount what it was, in [currency], where the notification said so: a code, or a sign that
+ * several share.
+ * @property shop who it was with, as [party] says.
+ */
 @Immutable
 data class NotAddedPayment(
     val id: UUID,
@@ -28,7 +32,15 @@ data class NotAddedPayment(
     val amount: Double? = null,
     val currency: String? = null,
     val shop: String? = null,
+    val party: Party = Party.Shop,
 )
+
+/** Who a payment was with, and how that's said after its [amount]. */
+enum class Party(@param:StringRes val amount: Int) {
+    Shop(R.string.payments_amount_at),
+    Sender(R.string.payments_amount_from),
+    Receiver(R.string.payments_amount_to),
+}
 
 /**
  * @property otherApp the second app that told of the same payment, as a wallet and its bank do.

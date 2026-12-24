@@ -8,4 +8,18 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
+
+    <application>
+        <!-- The reader's process hands payments over here, to the app's own process, by the address that
+             Handover.authority gives. It's never turned off: the reader can't start without it. -->
+        <provider
+            android:name="com.nivy.paymentnotifications.PaymentHandover"
+            android:authorities="${applicationId}.payments"
+            android:exported="false"
+            android:grantUriPermissions="false" />
+
+        <receiver
+            android:name="com.nivy.paymentnotifications.UndoPaymentReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

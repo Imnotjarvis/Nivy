@@ -34,14 +34,36 @@ class PaymentsCaughtTapTest : PaymentsTapTest() {
     @Test
     fun `it says what's known of one, then its app and its time`() {
         // when
-        onPage(state = page(PaymentsSample.NoAmount.copy(amount = 25.0, currency = "EUR", shop = "Mario Rossi")))
-        words shouldContain "25.00\u00A0EUR at Mario Rossi\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
+        onPage(state = page(PaymentsSample.NoAmount.copy(amount = 25.0, currency = "EUR", shop = "Esselunga")))
+        words shouldContain "25.00\u00A0EUR at Esselunga\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
 
         onPage(state = page(PaymentsSample.NoAmount.copy(amount = 25.0, currency = "EUR")))
         words shouldContain "25.00\u00A0EUR\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
 
         onPage(state = page(PaymentsSample.NoAmount.copy(why = WhyNotAdded.Hidden)))
         words shouldContain "Your phone took it for a security code\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
+    }
+
+    @Test
+    fun `money received is from who sent it, and money sent is to who got it`() {
+        // given
+        val withPerson = PaymentsSample.NoAmount.copy(amount = 25.0, currency = "EUR", shop = "Mario Rossi")
+
+        // then
+        onPage(state = page(withPerson.copy(why = WhyNotAdded.MoneyIn, party = Party.Sender)))
+        words shouldContain "25.00\u00A0EUR from Mario Rossi\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
+
+        onPage(state = page(withPerson.copy(why = WhyNotAdded.SentToPerson, party = Party.Receiver)))
+        words shouldContain "25.00\u00A0EUR to Mario Rossi\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
+    }
+
+    @Test
+    fun `an amount in a sign that several currencies share shows as the notification said`() {
+        // when
+        onPage(state = page(PaymentsSample.NoAmount.copy(amount = 50.0, currency = "$", shop = "Apple")))
+
+        // then
+        words shouldContain "50.00\u00A0$ at Apple\nPostepay\nDec\u00A022 at 6:20\u00A0PM"
     }
 
     @Test

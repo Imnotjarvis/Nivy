@@ -21,9 +21,11 @@ import com.nivy.ui.testing.runTest
 import com.nivy.wallet.ui.edit.core.CardCharge
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
+import io.mockk.just
 import io.mockk.verify
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
@@ -133,6 +135,76 @@ class EditTransactionViewModelTest : EditTransactionViewModelFixture() {
         expense.title?.value shouldBe "Metro"
         expense.metadata.creditCard shouldBe visa.id
     }
+
+    @Test
+    fun `a notification's payment saves at its time, and the notification is then that transaction`() {
+        // when
+        viewModel.start(paymentOf(notification))
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(12.5))
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        val expense = saved().shouldBeInstanceOf<Expense>()
+        expense.time shouldBe Instant.parse("2026-11-08T18:20:00Z")
+        coVerifyOrder {
+            transactionRepo.save(expense)
+            paymentNotificationActions.addedAs(notification, expense.id)
+            nav.back()
+        }
+        coVerify(exactly = 1) { paymentNotificationActions.addedAs(any(), any()) }
+    }
+
+    @Test
+    fun `a notification's payment that can't be kept as that transaction stays open, to be saved again as it`() {
+        // given
+        coEvery { paymentNotificationActions.addedAs(any(), any()) } throws SQLiteException("disk is full")
+        viewModel.start(paymentOf(notification))
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(12.5))
+
+        // when
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        coVerify { toaster.show(R.string.msg_transaction_not_saved, any()) }
+        verify(exactly = 0) { nav.back() }
+
+        // when
+        coEvery { paymentNotificationActions.addedAs(any(), any()) } just Runs
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        val saves = mutableListOf<Transaction>()
+        coVerify(exactly = 2) { transactionRepo.save(capture(saves)) }
+        saves.distinctBy { it.id }.size shouldBe 1
+        verify(exactly = 1) { nav.back() }
+    }
+
+    @Test
+    fun `a transaction that isn't a notification's payment says nothing of one`() {
+        // given: the editor's view model is the activity's, the last one opened was one
+        viewModel.start(paymentOf(notification))
+
+        // when
+        viewModel.start(newTransaction(TransactionType.EXPENSE, wallet))
+        viewModel.onEvent(EditTransactionViewEvent.OnAmountChanged(25.0))
+        viewModel.onEvent(EditTransactionViewEvent.Save(closeScreen = true))
+
+        // then
+        saved().time shouldBe FixedTime.utcNow()
+        coVerify(exactly = 0) { paymentNotificationActions.addedAs(any(), any()) }
+    }
+
+    private val notification = UUID.randomUUID()
+
+    // As the notification without an amount fills it in.
+    private fun paymentOf(notification: UUID) = EditTransactionScreen(
+        initialTransactionId = null,
+        type = TransactionType.EXPENSE,
+        accountId = bank.id.value,
+        title = "Trenitalia",
+        time = Instant.parse("2026-11-08T18:20:00Z"),
+        paymentNotificationId = notification,
+    )
 
     @Test
     fun `a transfer to another currency filled in with its amount receives it converted`() {

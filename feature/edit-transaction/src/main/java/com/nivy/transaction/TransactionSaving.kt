@@ -6,8 +6,10 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
+import com.nivy.data.model.TransactionId
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
+import com.nivy.domain.notification.PaymentNotificationActions
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
@@ -30,6 +32,7 @@ class TransactionSaving @Inject constructor(
     private val loanTransactionsUseCase: LoanTransactionsUseCase,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val dueTransactionsUseCase: DueTransactionsUseCase,
+    private val paymentNotificationActions: PaymentNotificationActions,
     private val dispatchers: DispatchersProvider,
     private val timeProvider: TimeProvider,
     private val databaseTransaction: DatabaseTransaction,
@@ -107,10 +110,12 @@ class TransactionSaving @Inject constructor(
 
     /**
      * Saves [draft] on its card's charge date, after its loan, which [loanUpdating] is told about,
-     * then runs [linkTags], in one database transaction; false when it isn't a valid transaction.
+     * then runs [linkTags], in one database transaction; false when it isn't a valid transaction. A new
+     * one that's the payment of the notification [paymentNotificationId] is then kept as such.
      */
     internal suspend fun save(
         draft: TransactionDraft,
+        paymentNotificationId: UUID?,
         linkTags: suspend () -> Unit,
         loanUpdating: (Boolean) -> Unit,
     ): Boolean {
@@ -127,6 +132,8 @@ class TransactionSaving @Inject constructor(
             transactionRepo.save(creditCardChargeUseCase.dated(transaction))
             linkTags()
         }
+        // Failed, the save has too: made again, it's the same transaction.
+        paymentNotificationId?.let { paymentNotificationActions.addedAs(it, TransactionId(draft.id)) }
         return true
     }
 

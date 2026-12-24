@@ -2,6 +2,8 @@ package com.nivy.paymentnotifications
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -9,6 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import com.nivy.data.model.Account
+import com.nivy.data.model.CreditCard
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.PaymentAppsScreen
 import com.nivy.navigation.PaymentsCaughtScreen
@@ -33,12 +37,16 @@ import com.nivy.wallet.utils.keptAmount
  * 30 days, and what each app pays from.
  */
 @Composable
-internal fun BoxWithConstraintsScope.SetUp(page: PaymentsPage.SetUp, onEvent: (PaymentNotificationsEvent) -> Unit) {
+internal fun BoxWithConstraintsScope.SetUp(
+    page: PaymentsPage.SetUp,
+    listState: LazyListState = rememberLazyListState(),
+    onEvent: (PaymentNotificationsEvent) -> Unit,
+) {
     val nav = navigation()
     // The source whose account is being chosen.
     var choosing by remember { mutableStateOf<SourceId?>(null) }
 
-    PanelPage(title = stringResource(R.string.payments_title)) {
+    PanelPage(title = stringResource(R.string.payments_title), listState = listState) {
         item { PanelGap() }
         panel(page.rows(), key = { it }) { row, piece -> SetUpRow(row, page, piece, onEvent) }
 
@@ -195,7 +203,10 @@ private fun LazyListScope.sources(page: PaymentsPage.SetUp, nav: Navigation, onC
     }
 }
 
-/** The sheet the account [source] pays from is chosen on, and over it the dialog that makes a new one. */
+/**
+ * The sheet the account [source] pays from is chosen on, and over it the dialog that makes a new one. The
+ * account shown can be a guess: a tap on it says that it's right, so it's a choice too.
+ */
 @Composable
 private fun BoxWithConstraintsScope.AccountOf(
     page: PaymentsPage.SetUp,
@@ -204,6 +215,9 @@ private fun BoxWithConstraintsScope.AccountOf(
     dismiss: () -> Unit,
 ) {
     val row = page.sources.find { it.source == source }
+    fun choose(account: Account, card: CreditCard?) {
+        if (row != null) onEvent(PaymentNotificationsEvent.ChooseAccount(row.source, account, card))
+    }
     var newAccount by remember { mutableStateOf<AccountModalData?>(null) }
 
     AccountSheet(
@@ -212,9 +226,8 @@ private fun BoxWithConstraintsScope.AccountOf(
         accounts = page.accounts,
         account = row?.account,
         creditCard = row?.creditCard,
-        onChoose = { account, card ->
-            if (row != null) onEvent(PaymentNotificationsEvent.ChooseAccount(row.source, account, card))
-        },
+        onChoose = ::choose,
+        onKeep = { row?.account?.let { choose(it, row.creditCard) } },
         onAddAccount = {
             newAccount = AccountModalData(account = null, baseCurrency = page.baseCurrency, balance = 0.0)
         },

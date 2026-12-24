@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +60,7 @@ fun PanelPage(
     hasBack: Boolean = true,
     footNote: String? = null,
     foot: (@Composable ColumnScope.() -> Unit)? = null,
+    listState: LazyListState = rememberLazyListState(),
     end: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
@@ -80,6 +83,7 @@ fun PanelPage(
             }
             LazyColumn(
                 modifier = Modifier.weight(1f),
+                state = listState,
                 contentPadding = PaddingValues(
                     // The note close under the title; a panel or a section's title brings its own room.
                     top = if (note != null) 8.dp else 0.dp,

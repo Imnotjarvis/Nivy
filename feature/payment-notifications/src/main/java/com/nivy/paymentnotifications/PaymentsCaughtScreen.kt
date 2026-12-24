@@ -7,9 +7,11 @@ import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
 import com.nivy.navigation.EditTransactionScreen
 import com.nivy.navigation.Navigation
+import com.nivy.navigation.PaymentsCaughtScreen
 import com.nivy.navigation.navigation
 import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.R
+import com.nivy.ui.rememberPageListState
 import com.nivy.wallet.ui.component.PanelPage
 import com.nivy.wallet.ui.component.PanelRow
 import com.nivy.wallet.ui.component.PanelSectionTitle
@@ -29,6 +31,8 @@ fun BoxWithConstraintsScope.PaymentsCaughtScreen() {
 @Composable
 internal fun PaymentsCaughtUI(state: PaymentsCaughtState, onEvent: (PaymentsCaughtEvent) -> Unit) {
     val nav = navigation()
+    // Back from the editor, the page is where it was left.
+    val listState = rememberPageListState(key = "payments_caught", covered = { nav.isOpen(PaymentsCaughtScreen) })
     val page = state.page
     if (page == null) {
         PanelPage(title = stringResource(R.string.payments_last_days)) {}
@@ -38,6 +42,7 @@ internal fun PaymentsCaughtUI(state: PaymentsCaughtState, onEvent: (PaymentsCaug
     PanelPage(
         title = stringResource(R.string.payments_last_days),
         note = stringResource(R.string.payments_title),
+        listState = listState,
     ) {
         if (page.notAdded.isEmpty() && page.added.isEmpty()) {
             item {
@@ -97,12 +102,12 @@ private fun NotAddedRow(payment: NotAddedPayment, piece: PanelPiece, onAdd: () -
     )
 }
 
-/** "25.00 EUR at Mario Rossi", or what's known of it. */
+/** "25.00 EUR at Esselunga", "25.00 EUR from Mario Rossi", or what's known of it. */
 @Composable
 private fun NotAddedPayment.what(): String? {
     if (amount == null || currency == null) return shop
     val kept = keptAmount(amount, currency)
-    return if (shop == null) kept else stringResource(R.string.payments_amount_at, kept, shop)
+    return if (shop == null) kept else stringResource(party.amount, kept, shop)
 }
 
 @Composable

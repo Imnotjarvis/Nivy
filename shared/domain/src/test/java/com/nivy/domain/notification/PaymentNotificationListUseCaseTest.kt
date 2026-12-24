@@ -6,6 +6,7 @@ import com.nivy.domain.notification.PaymentsFixture.Companion.RevolutApp
 import com.nivy.domain.notification.PaymentsFixture.Companion.Wallet
 import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.model.getFromValue
+import com.nivy.paymentreader.MoneyWay
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
@@ -44,6 +45,7 @@ class PaymentNotificationListUseCaseTest {
                 amount = 57.0,
                 currency = "EUR",
                 shop = "Marco",
+                way = MoneyWay.Received,
             )
         )
     }

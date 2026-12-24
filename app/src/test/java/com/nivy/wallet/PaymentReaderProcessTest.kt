@@ -1,5 +1,6 @@
 package com.nivy.wallet
 
+import com.nivy.paymentreader.Handover
 import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -15,13 +16,12 @@ import javax.xml.parsers.DocumentBuilderFactory
  * manifest that's installed, with what every module and library adds to it.
  */
 class PaymentReaderProcessTest {
-    private val application = DocumentBuilderFactory.newInstance()
+    private val manifest = DocumentBuilderFactory.newInstance()
         .apply { isNamespaceAware = true }
         .newDocumentBuilder()
         .parse(File(System.getProperty("mergedManifest").shouldNotBeNull()))
         .documentElement
-        .children("application")
-        .single()
+    private val application = manifest.children("application").single()
     private val components = ComponentTags.flatMap { application.children(it) }
     private val processes = application.children("processes").single().children("process")
 
@@ -52,6 +52,26 @@ class PaymentReaderProcessTest {
     fun `only Android can connect to the reader`() {
         reader.android("exported") shouldBe "false"
         reader.android("permission") shouldBe "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+    }
+
+    @Test
+    fun `the reader finds the app's own process where it hands payments over, and nobody else does`() {
+        // It fails to start without it, so it's never off.
+        val handover = application.children("provider")
+            .single { it.android("authorities") == Handover.authority(manifest.getAttribute("package")) }
+
+        handover.android("name") shouldBe "com.nivy.paymentnotifications.PaymentHandover"
+        handover.android("process") shouldBe null
+        handover.android("enabled") shouldBe null
+        handover.android("exported") shouldBe "false"
+        handover.android("grantUriPermissions") shouldBe "false"
+    }
+
+    @Test
+    fun `only Nivy's own notification takes a payment back`() {
+        application.children("receiver")
+            .single { it.android("name") == "com.nivy.paymentnotifications.UndoPaymentReceiver" }
+            .android("exported") shouldBe "false"
     }
 
     private fun Element.children(tag: String): List<Element> =

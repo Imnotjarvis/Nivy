@@ -27,6 +27,7 @@ import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
@@ -71,9 +72,19 @@ class SettingsViewModelTest {
 
     // Whether amounts are hidden, as the settings keep it.
     private val hidden = MutableStateFlow(false)
+
+    // Whether payments are added from notifications.
+    private val addsPayments = MutableStateFlow(false)
     private val appPreferences = mockk<AppPreferences>(relaxed = true) {
         every { hideAmounts } returns hidden
         coEvery { setHideAmounts(any()) } answers { hidden.value = firstArg() }
+        every { paymentsFromNotifications } returns addsPayments
+    }
+
+    // The reader of notifications, on a phone that can have it and with Android's access to them.
+    private val paymentReader = mockk<PaymentReader> {
+        every { available } returns true
+        every { allowed() } returns true
     }
     private val syncExchangeRates = mockk<SyncExchangeRatesUseCase> {
         coEvery { sync(any()) } returns Unit.right()
@@ -165,6 +176,7 @@ class SettingsViewModelTest {
             saveHaptics = saveHaptics,
             features = features,
             insightsSettings = insightsSettings,
+            paymentReader = paymentReader,
             context = context,
         )
     }
@@ -219,6 +231,40 @@ class SettingsViewModelTest {
 
         coVerify(timeout = Timeout) { toaster.show(R.string.msg_change_not_saved, any()) }
         verify(exactly = 0) { nav.navigateTo(any()) }
+    }
+
+    @Test
+    fun `payments from notifications are off until they're turned on, and stopped without Android's access`() {
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        val shown = { viewModel.onShown() }
+        payments(shown) shouldBe PaymentsFromNotifications.Off
+
+        // Turned on, on their own page.
+        payments(shown, { addsPayments.value = true }) shouldBe PaymentsFromNotifications.On
+
+        // Taken back on Android's page, and given again.
+        every { paymentReader.allowed() } returns false
+        payments(shown) shouldBe PaymentsFromNotifications.Stopped
+        every { paymentReader.allowed() } returns true
+        payments(shown) shouldBe PaymentsFromNotifications.On
+    }
+
+    @Test
+    fun `a phone that can't have payments from notifications leaves them out`() {
+        every { appPreferences.appLockDelay } returns flowOf(AppLockDelay.Default)
+        every { paymentReader.available } returns false
+        addsPayments.value = true
+
+        payments({ viewModel.onShown() }) shouldBe null
+    }
+
+    // What the row says after [steps].
+    private fun payments(vararg steps: () -> Unit): PaymentsFromNotifications? {
+        var said: PaymentsFromNotifications? = null
+        runComposeTest({ viewModel.uiState() }, actions = { steps.forEach { it() } }) {
+            said = paymentsFromNotifications
+        }
+        return said
     }
 
     @Test

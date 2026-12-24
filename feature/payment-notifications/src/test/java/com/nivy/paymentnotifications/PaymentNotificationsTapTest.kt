@@ -112,6 +112,16 @@ class PaymentNotificationsTapTest : PaymentsTapTest() {
     }
 
     @Test
+    fun `the account shown can be a guess, so a tap on it is sent as well`() {
+        // when
+        onPage(tap("Card ending 0932"), tap("Charged on day\u00A05"))
+
+        // then
+        sent shouldBe listOf(ChooseAccount(SourceId.Card("0932"), PaymentsSample.Checking, PaymentsSample.Card))
+        words shouldNotContain AddAccount
+    }
+
+    @Test
     fun `a card in a wallet can pay from a credit card`() {
         // when
         onPage(tap("Card ending 4417"), tap("Charged on day\u00A05"))

@@ -94,11 +94,14 @@ internal object PaymentsSample {
     val EveryReason = CaughtPage(
         notAdded = WhyNotAdded.entries.map { why ->
             val payment = notAdded(why, "Intesa Sanpaolo Mobile", "2026-12-23T18:20:00Z")
+            val withPerson = payment.copy(amount = 25.0, currency = "EUR", shop = "Mario Rossi")
             when (why) {
                 WhyNotAdded.NoAmount, WhyNotAdded.Hidden -> payment
                 WhyNotAdded.Cash -> payment.copy(amount = 100.0, currency = "EUR")
                 WhyNotAdded.OtherCurrency -> payment.copy(amount = 42.0, currency = "CHF", shop = "Coop Lugano")
-                else -> payment.copy(amount = 25.0, currency = "EUR", shop = "Mario Rossi")
+                WhyNotAdded.MoneyIn -> withPerson.copy(party = Party.Sender)
+                WhyNotAdded.SentToPerson -> withPerson.copy(party = Party.Receiver)
+                else -> withPerson
             }
         }.toImmutableList(),
         added = persistentListOf(),

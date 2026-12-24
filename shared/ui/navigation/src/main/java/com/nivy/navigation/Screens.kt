@@ -26,10 +26,14 @@ data class EditTransactionScreen(
     val categoryId: UUID? = null,
     // A new transfer's destination: the money comes from another account.
     val toAccountId: UUID? = null,
-    // A new transaction filled in from a quick add.
+    // A new transaction filled in from a quick add, or from a notification's payment.
     val title: String? = null,
     val amount: Double? = null,
     val creditCardId: UUID? = null,
+    // When a new one was, if not now.
+    val time: Instant? = null,
+    // The notification whose payment a new one is, once it's saved.
+    val paymentNotificationId: UUID? = null,
 ) : Screen
 
 data class TransactionsScreen(

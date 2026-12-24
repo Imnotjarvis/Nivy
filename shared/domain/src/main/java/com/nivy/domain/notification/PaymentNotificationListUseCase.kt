@@ -3,6 +3,7 @@ package com.nivy.domain.notification
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.model.Transaction
 import com.nivy.data.repository.PaymentNotificationRepository
+import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.fromCents
 import java.time.Instant
 import java.util.UUID
@@ -32,6 +33,8 @@ data class NotAddedFromNotification(
     val amount: Double?,
     val currency: String?,
     val shop: String?,
+    /** Which way the money went, where it's clear: the [shop] can be who sent it, or who it went to. */
+    val way: MoneyWay? = null,
 )
 
 /** What came of the last 30 days' notifications, the newest first. */
@@ -72,5 +75,6 @@ class PaymentNotificationListUseCase @Inject constructor(
         amount = row.cents?.fromCents(),
         currency = row.currency,
         shop = row.merchant,
+        way = row.money()?.way,
     )
 }

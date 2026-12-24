@@ -19,7 +19,9 @@ allow only these two links.
 depends on no other module; the rest gets it through `shared:domain`. It runs in a process of its
 own, `:reader`, which the app's manifest keeps offline, and hands over the payment alone, never a
 notification's title or text (`Handover`). `StaysOfflineTest`, and `PaymentReaderProcessTest` in
-`app`, hold it to that.
+`app`, hold it to that. The main process takes it in at `PaymentHandover`, which can be the first
+thing that starts it: whatever that call uses reads the settings itself, as nothing a screen sets is
+set then.
 
 ## Where code goes
 
@@ -405,10 +407,11 @@ One that looks smaller than those around it gives way to another drawing, as
   it (`SaveClicks`), as the page that saved may be gone by then.
 - **Undo:** a tap that takes something off a page, or adds it, without asking first says what it did
   in a message with Undo, over whatever page is on screen: Skip, Pay, Get and Transfer, a quick add,
-  the automatic payments added as the app opens, and Delete of one thing (`DeleteWithUndoUseCase`):
-  a transaction, a planned payment, a quick add, a budget, a loan's payment, an investment's value,
-  a simulation or one of its items. The use case that does it offers it (`UndoOffers`), with what
-  puts everything back as it was, and the app's root shows it (`UndoViewModel`, `UndoMessage`), one
+  "Add it" for a payment from a notification, the automatic payments added as the app opens, and
+  Delete of one thing (`DeleteWithUndoUseCase`): a transaction, a planned payment, a quick add, a
+  budget, a loan's payment, an investment's value, a simulation or one of its items. The use case
+  that does it offers it (`UndoOffers`), or its view model for "Add it", with what puts everything
+  back as it was, and the app's root shows it (`UndoViewModel`, `UndoMessage`), one
   at a time, the latest. It says what, how much and, for a payment that doesn't count today, the day
   it does: "Paid Rent, 650.00 EUR, on Nov 1". It stays 5 seconds, 8 for what the app added by
   itself, and goes with the person from page to page, but not into an editor. It sits above the
@@ -479,24 +482,25 @@ One that looks smaller than those around it gives way to another drawing, as
   is English on any phone that lists it (`AppNumberFormat`). The number keys write a number and read
   it back, so one written with other separators than it's read with would be saved wrong: every
   number goes through the functions in `AmountFormatting.kt`, or `numberFormat` for a pattern of its
-  own, and `NumbersWrittenOneWayTest`, in `app`, finds one that doesn't. The balance widget reads the
-  setting itself, as it does Hide amounts. Amounts stored, backed up, exported or sent to a model are
-  never written this way: those are plain numbers, with a dot. Only the words of Insights' last answer,
-  its sentences and its panels', are kept as they were written, until the next question.
-- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app and in the
-  balance widget; the eye beside Home's balance does the same (`AmountPrivacy`). An amount reads
-  `****`, with its sign and its code: "-**** EUR". What isn't an amount stays: colors, percentages,
-  counts, a chart's shape, exchange rates, and the fixed sizes purchases are sorted by ("under 15
-  EUR"). An amount written on a chart is left out, its room kept, so that the chart stays as it is.
-  What's being typed shows, on the number keys and in its form; the amount a form opened with stays
-  hidden until another is typed (`hiddenInForm`), as does one worked out from it, which would tell
-  it, and a tap shows it on the number keys. A text kept with an amount in it, as a question asked
-  in Insights and its answer are, keeps the real one and is masked where it's drawn. An import shows
-  what the picked file holds, its amounts too, so that how it's read can be checked. The shared
-  formatters do all this, while the page is composed: an amount written ahead, in a view model or in
-  `remember`, wouldn't follow the switch, and one compared or searched by its text would be the same
-  as any other. `formatAlways` writes one that's never hidden, for what's typed, kept, compared or
-  searched.
+  own, and `NumbersWrittenOneWayTest`, in `app`, finds one that doesn't. The balance widget and the
+  notification of a payment added read the setting themselves, as they do Hide amounts. Amounts
+  stored, backed up, exported or sent to a model are never written this way: those are plain
+  numbers, with a dot. Only the words of Insights' last answer, its sentences and its panels', are
+  kept as they were written, until the next question.
+- **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app, in the
+  balance widget and in the notification of a payment added; the eye beside Home's balance does the
+  same (`AmountPrivacy`). An amount reads `****`, with its sign and its code: "-**** EUR". What
+  isn't an amount stays: colors, percentages, counts, a chart's shape, exchange rates, and the fixed
+  sizes purchases are sorted by ("under 15 EUR"). An amount written on a chart is left out, its room
+  kept, so that the chart stays as it is. What's being typed shows, on the number keys and in its
+  form; the amount a form opened with stays hidden until another is typed (`hiddenInForm`), as does
+  one worked out from it, which would tell it, and a tap shows it on the number keys. A text kept
+  with an amount in it, as a question asked in Insights and its answer are, keeps the real one and
+  is masked where it's drawn. An import shows what the picked file holds, its amounts too, so that
+  how it's read can be checked. The shared formatters do all this, while the page is composed: an
+  amount written ahead, in a view model or in `remember`, wouldn't follow the switch, and one
+  compared or searched by its text would be the same as any other. `formatAlways` writes one that's
+  never hidden, for what's typed, kept, compared or searched.
 - **One name for a total:** "Active balance" is what the accounts in the balance hold: Home's figure,
   the Balance page it opens, the widget, Accounts' total and what Insights sends. "Net worth" is
   every account's, on Accounts and Trends. Neither has another name, nor goes by the other's.
@@ -711,8 +715,15 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Payments from notifications:** before any app is chosen, the page says what Nivy reads and what
   leaves the phone, and leads to the apps. After that its first panel says how it's going: while it
   can't listen, the switch's line says why in the text's color, and the row under it does something
-  about it. A payment that wasn't added has why as its name, what's known of it in grey, and "Add it"
-  at its end, except where nothing was paid.
+  about it. What Android allows can change on its own pages: it's read again each time the page is
+  back at the front. The account of an app or a card is a guess until one is picked, the one shown
+  too. A payment that wasn't added has why as its name, what's known of it in grey ("25.00 EUR at
+  Esselunga", but "from Mario Rossi" for money received and "to" for money sent), and "Add it" at its
+  end, except where nothing was paid.
+- **The notification of a payment added:** silent, one a payment, with Undo: "12.50 EUR at
+  Esselunga" over "Added to Intesa Sanpaolo", or "Payment at Esselunga" while amounts are hidden or
+  Nivy has its lock on. It shows on the unlocked phone alone, never on the lock screen, on a watch or
+  in a car (`PaymentsOnPhone`), and goes with its payment, once the app is left if it's undone there.
 - **The page you're on:** on an account's or a category's page, a row leaves out that account's or
   category's chip, which every row there would repeat; a transfer keeps its two accounts, which say
   which way the money went, one over the other where both names don't fit on a line. A compact row
@@ -924,6 +935,8 @@ uses becomes `internal`.
   where a button adds, saves or pays, as the phone clicks for it, and through
   `UserWrites.run(message) { }` for the rest: when the database refuses, they show the message, and
   the screen stays as it was. `UserWrites.refuse(message)` says why a save isn't tried.
+- Nothing of a payment read from a notification is ever logged, nor the message of a failure on its
+  way in, which can hold it: `orLogged` logs only its kind and where it was.
 
 ## Checks
 

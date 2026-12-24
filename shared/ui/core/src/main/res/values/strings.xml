@@ -1799,6 +1799,9 @@
     <string name="payments_try_not_heard">It didn\'t arrive</string>
     <string name="payments_try_no_permission">Allow notifications first</string>
     <string name="payments_try_shop">Test Shop</string>
+    <!-- Its notification. The text has to read as a bank's: "You paid 1.00 EUR at Test Shop" -->
+    <string name="payments_try_title">Made-up payment</string>
+    <string name="payments_try_text">You paid %1$s at %2$s</string>
     <string name="payments_last_days">Last 30 days</string>
     <string name="payments_list">Payments</string>
     <string name="payments_added">%1$s added</string>
@@ -1808,11 +1811,20 @@
     <string name="payments_your_apps_note">The account each one pays from</string>
     <string name="payments_card">Card ending %1$s</string>
     <string name="payments_change_apps">Change apps</string>
+    <!-- The notifications of the payments added, as the phone's settings list them -->
+    <string name="payments_channel">Payments added</string>
+    <string name="payments_channel_note">A silent notification for each payment Nivy adds</string>
+    <!-- One of them: "Payment at Esselunga" while amounts are hidden, over "Added to Intesa Sanpaolo" -->
+    <string name="payments_payment_at">Payment at %1$s</string>
+    <string name="payments_payment_added">Payment added</string>
+    <string name="payments_added_to">Added to %1$s</string>
     <!-- The last 30 days, and "Today at 9:41 PM" -->
     <string name="payments_time">%1$s at %2$s</string>
     <string name="payments_not_added_note">Nivy keeps the app, the time and why, not the text</string>
-    <!-- "25.00 EUR at Mario Rossi" -->
+    <!-- "25.00 EUR at Esselunga", or from who sent it, or to who received it -->
     <string name="payments_amount_at">%1$s at %2$s</string>
+    <string name="payments_amount_from">%1$s from %2$s</string>
+    <string name="payments_amount_to">%1$s to %2$s</string>
     <string name="payments_add_it">Add it</string>
     <!-- An added one whose shop wasn't in the notification -->
     <string name="payments_payment">Payment</string>
