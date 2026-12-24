@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -68,13 +69,17 @@ import kotlin.math.floor
  * A track of options, one per label, the [selected] one filled with the brand color; [onSelect]
  * gets the index of the one tapped. Another picked, the fill glides there in about 250 ms, and each
  * label takes the color that reads on the fill where the fill is, and only there. One picked on the way
- * turns it without a stop. The caller gives the room at its sides with [modifier].
+ * turns it without a stop. The caller gives the room at its sides with [modifier]. The track is [track]:
+ * the panels' color, or on a panel the page's. The options are side by side, or [stacked] one under the
+ * other, for where a word of a label would have no room beside the others.
  */
 @Composable
 fun SegmentedTrack(
     labels: List<String>,
     selected: Int,
     modifier: Modifier = Modifier,
+    track: Color = MaterialTheme.colorScheme.surfaceVariant,
+    stacked: Boolean = false,
     onSelect: (Int) -> Unit,
 ) {
     // Where each option is in the track, as laid out: the fill goes from one to the other, either
@@ -99,42 +104,49 @@ fun SegmentedTrack(
             drawOutline(shape.createOutline(fill, layoutDirection, this), color, blendMode = blendMode)
         }
     }
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraLarge)
-            .selectableGroup()
-            // Read as it's drawn: the glide doesn't recompose the track.
-            .drawBehind { drawFill(Nivy) }
-            // The labels on their own, to be colored again where the fill passes under them.
-            .graphicsLayer {
-                compositingStrategy = if (gliding) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-            }
-            .drawWithContent {
-                drawContent()
-                if (gliding) drawFill(onFill, BlendMode.SrcAtop)
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.width(8.dp))
-        labels.forEachIndexed { index, label ->
-            if (index > 0) Spacer(Modifier.width(8.dp))
-            SegmentedOption(
-                label = label,
-                selected = index == selected,
-                color = if (index == selected && !gliding) onFill else Gray,
-                shape = shape,
-                modifier = Modifier.onPlaced { options[index] = it.boundsInParent() },
-            ) { onSelect(index) }
+    val drawn = modifier
+        .fillMaxWidth()
+        .background(track, MaterialTheme.shapes.extraLarge)
+        .selectableGroup()
+        // Read as it's drawn: the glide doesn't recompose the track.
+        .drawBehind { drawFill(Nivy) }
+        // The labels on their own, to be colored again where the fill passes under them.
+        .graphicsLayer {
+            compositingStrategy = if (gliding) CompositingStrategy.Offscreen else CompositingStrategy.Auto
         }
-        Spacer(Modifier.width(8.dp))
+        .drawWithContent {
+            drawContent()
+            if (gliding) drawFill(onFill, BlendMode.SrcAtop)
+        }
+    val option: @Composable (index: Int, modifier: Modifier) -> Unit = { index, room ->
+        SegmentedOption(
+            label = labels[index],
+            selected = index == selected,
+            color = if (index == selected && !gliding) onFill else Gray,
+            shape = shape,
+            modifier = room.onPlaced { options[index] = it.boundsInParent() },
+        ) { onSelect(index) }
+    }
+    if (stacked) {
+        Column(drawn) {
+            labels.indices.forEach { option(it, Modifier.padding(horizontal = 8.dp).fillMaxWidth()) }
+        }
+    } else {
+        Row(drawn, verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.width(8.dp))
+            labels.indices.forEach { index ->
+                if (index > 0) Spacer(Modifier.width(8.dp))
+                option(index, Modifier.weight(1f))
+            }
+            Spacer(Modifier.width(8.dp))
+        }
     }
 }
 
 // One option of SegmentedTrack: its label in [color], tappable within [shape]. The track draws the fill
 // behind it, and, as it glides, the label's part on it.
 @Composable
-private fun RowScope.SegmentedOption(
+private fun SegmentedOption(
     label: String,
     selected: Boolean,
     color: Color,
@@ -144,7 +156,6 @@ private fun RowScope.SegmentedOption(
 ) {
     Text(
         modifier = modifier
-            .weight(1f)
             .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             // Outside the fill, and inside it, around the label.
