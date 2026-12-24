@@ -29,6 +29,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireGraphicsContext
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.launch
 import kotlin.math.round
@@ -160,6 +161,10 @@ private data class InPlaceElement(val turns: Turns) : ModifierNodeElement<InPlac
     override fun create() = InPlaceNode(turns)
 
     override fun update(node: InPlaceNode) = node.follow(turns)
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "inPlace"
+    }
 }
 
 // One content's picture: [layer], drawn as it was once the content is gone. One in a part that came as the

@@ -342,20 +342,21 @@ private fun LazyListScope.historySection(
  */
 @Composable
 private fun LazyItemScope.Moving(rows: Rows, content: @Composable () -> Unit) {
-    if (rows.change == null) {
-        Column(moving(rows.motion, fadesIn = true)) { content() }
+    val each = rows.motion == RowsMotion.Each
+    val moving = if (rows.motion == RowsMotion.Still) {
+        Modifier
     } else {
-        InPlace(rows.change, moving(rows.motion, fadesIn = rows.motion == RowsMotion.Each)) { content() }
+        Modifier.animateItem(
+            fadeInSpec = if (each || rows.change == null) appearTween() else null,
+            placementSpec = if (each) appearTween() else null,
+            fadeOutSpec = appearTween(),
+        )
     }
-}
-
-private fun LazyItemScope.moving(motion: RowsMotion, fadesIn: Boolean): Modifier = when (motion) {
-    RowsMotion.Still -> Modifier
-    RowsMotion.InPlace, RowsMotion.Each -> Modifier.animateItem(
-        fadeInSpec = if (fadesIn) appearTween() else null,
-        placementSpec = if (motion == RowsMotion.Each) appearTween() else null,
-        fadeOutSpec = appearTween(),
-    )
+    if (rows.change == null) {
+        Column(moving) { content() }
+    } else {
+        InPlace(rows.change, moving) { content() }
+    }
 }
 
 private fun onTransactionClick(
