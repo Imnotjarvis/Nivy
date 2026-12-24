@@ -17,6 +17,8 @@ import com.nivy.data.db.dao.read.CreditCardDao
 import com.nivy.data.db.dao.read.ExchangeRatesDao
 import com.nivy.data.db.dao.read.LoanDao
 import com.nivy.data.db.dao.read.LoanRecordDao
+import com.nivy.data.db.dao.read.PaymentNotificationDao
+import com.nivy.data.db.dao.read.PaymentSourceDao
 import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
 import com.nivy.data.db.dao.read.QuickAddDao
 import com.nivy.data.db.dao.read.SimulationDao
@@ -31,6 +33,8 @@ import com.nivy.data.db.dao.write.WriteCreditCardDao
 import com.nivy.data.db.dao.write.WriteExchangeRatesDao
 import com.nivy.data.db.dao.write.WriteLoanDao
 import com.nivy.data.db.dao.write.WriteLoanRecordDao
+import com.nivy.data.db.dao.write.WritePaymentNotificationDao
+import com.nivy.data.db.dao.write.WritePaymentSourceDao
 import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
 import com.nivy.data.db.dao.write.WriteQuickAddDao
 import com.nivy.data.db.dao.write.WriteSimulationDao
@@ -45,6 +49,8 @@ import com.nivy.data.db.entity.CreditCardEntity
 import com.nivy.data.db.entity.ExchangeRateEntity
 import com.nivy.data.db.entity.LoanEntity
 import com.nivy.data.db.entity.LoanRecordEntity
+import com.nivy.data.db.entity.PaymentNotificationEntity
+import com.nivy.data.db.entity.PaymentSourceEntity
 import com.nivy.data.db.entity.PlannedPaymentRuleEntity
 import com.nivy.data.db.entity.QuickAddEntity
 import com.nivy.data.db.entity.SimulationEntity
@@ -63,6 +69,7 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         LoanEntity::class, LoanRecordEntity::class, TagEntity::class, TagAssociationEntity::class,
         CreditCardEntity::class, AccountValueEntity::class, QuickAddEntity::class,
         SimulationEntity::class, SimulationItemEntity::class,
+        PaymentNotificationEntity::class, PaymentSourceEntity::class,
     ],
     autoMigrations = [
         // 133: indices on transactions (TransactionEntity).
@@ -79,7 +86,7 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 138, to = 139),
         // 140: the payment notifications read, and the apps and cards their money comes from.
         AutoMigration(from = 139, to = 140),
-        // 141: those two tables go again; payment notifications wait on their own branch.
+        // 141: those two tables go again, until 146: they kept the notifications' text.
         AutoMigration(from = 140, to = 141, spec = NivyRoomDatabase.DropPaymentNotifications::class),
         // 142: simulations, the expenses and incomes tried on the months ahead.
         AutoMigration(from = 141, to = 142),
@@ -89,8 +96,10 @@ import com.nivy.data.db.migration.Migration135to136_CreditCards
         AutoMigration(from = 143, to = 144),
         // 145: the last date each repeating plan has planned a payment for.
         AutoMigration(from = 144, to = 145, spec = NivyRoomDatabase.PlannedUntil::class),
+        // 146: the payments read from notifications, without their text, and the apps and cards they're paid from.
+        AutoMigration(from = 145, to = 146),
     ],
-    version = 145,
+    version = 146,
     exportSchema = true
 )
 @TypeConverters(RoomTypeConverters::class)
@@ -109,6 +118,8 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val accountValueDao: AccountValueDao
     abstract val quickAddDao: QuickAddDao
     abstract val simulationDao: SimulationDao
+    abstract val paymentNotificationDao: PaymentNotificationDao
+    abstract val paymentSourceDao: PaymentSourceDao
 
     abstract val writeAccountDao: WriteAccountDao
     abstract val writeTransactionDao: WriteTransactionDao
@@ -124,6 +135,8 @@ abstract class NivyRoomDatabase : RoomDatabase() {
     abstract val writeAccountValueDao: WriteAccountValueDao
     abstract val writeQuickAddDao: WriteQuickAddDao
     abstract val writeSimulationDao: WriteSimulationDao
+    abstract val writePaymentNotificationDao: WritePaymentNotificationDao
+    abstract val writePaymentSourceDao: WritePaymentSourceDao
 
     companion object {
         const val DB_NAME = "ivywallet.db"

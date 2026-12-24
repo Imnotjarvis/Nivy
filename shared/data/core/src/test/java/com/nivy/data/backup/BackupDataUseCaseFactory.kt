@@ -11,6 +11,7 @@ import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
+import com.nivy.data.db.dao.fake.FakePaymentSourceDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeQuickAddDao
 import com.nivy.data.db.dao.fake.FakeSimulationDao
@@ -43,6 +44,7 @@ internal fun BackupTestSetup.newBackupDataUseCase(
     exchangeRatesDao: FakeExchangeRatesDao = FakeExchangeRatesDao(),
     quickAddDao: FakeQuickAddDao = FakeQuickAddDao(),
     simulationDao: FakeSimulationDao = FakeSimulationDao(),
+    paymentSourceDao: FakePaymentSourceDao = FakePaymentSourceDao(),
     fileSystem: FileSystem = mockk(relaxed = true),
     json: Json = this.json,
 ): BackupDataUseCase {
@@ -78,8 +80,13 @@ internal fun BackupTestSetup.newBackupDataUseCase(
         accountValueWriter = accountValueDao,
         exchangeRatesDao = exchangeRatesDao,
         exchangeRatesWriter = exchangeRatesDao,
-        quickAddDao = quickAddDao,
-        quickAddWriter = quickAddDao,
+        transactionSources = TransactionSourcesInBackup(
+            quickAddDao = quickAddDao,
+            quickAddWriter = quickAddDao,
+            paymentSourceDao = paymentSourceDao,
+            paymentSourceWriter = paymentSourceDao,
+            accountDao = accountDao,
+        ),
         simulationDao = simulationDao,
         simulationWriter = simulationDao,
         transaction = FakeDatabaseTransaction(),

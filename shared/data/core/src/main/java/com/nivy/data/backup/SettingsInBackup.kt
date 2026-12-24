@@ -17,6 +17,8 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
     private val settings = with(preferences) {
         listOf(
             flag("show_notifications", ::showNotifications, ::setShowNotifications),
+            // Whether payments are read from notifications is never in a backup: only a person turns it on.
+            flag("tell_payments", ::tellPayments, ::setTellPayments),
             flag(HideAmounts, { hideAmounts.first() }, ::setHideAmounts),
             flag("transfers_as_inc_exp", ::transfersAsIncomeExpense, ::setTransfersAsIncomeExpense),
             flag("minimal_colors", { minimalColors.first() }, ::setMinimalColors),

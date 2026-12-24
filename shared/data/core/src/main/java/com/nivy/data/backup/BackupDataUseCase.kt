@@ -17,7 +17,6 @@ import com.nivy.data.db.dao.read.ExchangeRatesDao
 import com.nivy.data.db.dao.read.LoanDao
 import com.nivy.data.db.dao.read.LoanRecordDao
 import com.nivy.data.db.dao.read.PlannedPaymentRuleDao
-import com.nivy.data.db.dao.read.QuickAddDao
 import com.nivy.data.db.dao.read.SimulationDao
 import com.nivy.data.db.dao.read.TagAssociationDao
 import com.nivy.data.db.dao.read.TagDao
@@ -31,7 +30,6 @@ import com.nivy.data.db.dao.write.WriteExchangeRatesDao
 import com.nivy.data.db.dao.write.WriteLoanDao
 import com.nivy.data.db.dao.write.WriteLoanRecordDao
 import com.nivy.data.db.dao.write.WritePlannedPaymentRuleDao
-import com.nivy.data.db.dao.write.WriteQuickAddDao
 import com.nivy.data.db.dao.write.WriteSimulationDao
 import com.nivy.data.db.dao.write.WriteTagAssociationDao
 import com.nivy.data.db.dao.write.WriteTagDao
@@ -102,8 +100,7 @@ class BackupDataUseCase @Inject constructor(
     private val accountValueWriter: WriteAccountValueDao,
     private val exchangeRatesDao: ExchangeRatesDao,
     private val exchangeRatesWriter: WriteExchangeRatesDao,
-    private val quickAddDao: QuickAddDao,
-    private val quickAddWriter: WriteQuickAddDao,
+    private val transactionSources: TransactionSourcesInBackup,
     private val simulationDao: SimulationDao,
     private val simulationWriter: WriteSimulationDao,
     private val transaction: DatabaseTransaction,
@@ -160,7 +157,8 @@ class BackupDataUseCase @Inject constructor(
             val creditCards = async { creditCardDao.findAll() }
             val accountValues = async { accountValueDao.findAll() }
             val exchangeRates = async { exchangeRatesDao.findAllManuallyOverridden() }
-            val quickAdds = async { quickAddDao.findAll() }
+            val quickAdds = async { transactionSources.quickAdds() }
+            val paymentSources = async { transactionSources.paymentSources() }
             val simulations = async { simulationDao.findAll() }
             val simulationItems = async { simulationDao.findAllItems() }
 
@@ -182,6 +180,7 @@ class BackupDataUseCase @Inject constructor(
                 quickAdds = quickAdds.await(),
                 simulations = simulations.await(),
                 simulationItems = simulationItems.await(),
+                paymentSources = paymentSources.await(),
             )
 
             json.encodeToString(completeData)
@@ -352,7 +351,7 @@ class BackupDataUseCase @Inject constructor(
             creditCardWriter.saveMany(completeData.creditCards)
             accountValueWriter.saveMany(completeData.accountValues)
             exchangeRatesWriter.saveMany(completeData.exchangeRates)
-            quickAddWriter.saveMany(completeData.quickAdds)
+            transactionSources.restore(completeData)
             simulationWriter.saveMany(completeData.simulations)
             simulationWriter.saveItems(completeData.simulationItems)
             // Backups from before deleting an account kept its transfers still carry the ones

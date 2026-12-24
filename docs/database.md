@@ -1,7 +1,7 @@
 # The database
 
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
-(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 145. Versions up to 130 come
+(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 146. Versions up to 130 come
 from Ivy Wallet; Nivy's own start at 131.
 
 The oldest database the migrations upgrade is version 130, the one Nivy's first release had: Nivy
@@ -25,6 +25,19 @@ is installed as an app of its own, so it never opens a database of Ivy Wallet's.
 
 The app's database is opened with every migration (`addMigrations(*NivyRoomDatabase.migrations())`),
 so a missing one fails the instrumented tests rather than wiping anyone's data.
+
+## Payments from notifications
+
+Two tables hold them. Neither has a column for a notification's title or text, nor may one be added:
+only the payment is kept.
+
+- `payment_notifications` is this phone's log: each payment read, whether it was added and why not, and
+  the transaction it added. It's kept 30 days at most and is never in a backup. A transaction deleted
+  since leaves its row, which then reads as undone.
+- `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
+  account it pays from, or that account's credit card. It's in backups. A deleted credit card leaves
+  it on the account (`WriteCreditCardDao.deleteById`). A deleted account leaves it as it is: the app
+  stays chosen, and its page asks for another account.
 
 ## Data migrations
 

@@ -15,16 +15,20 @@ empty, so a backup from an older version imports, and an older version can impor
 
 | Key | Holds |
 |---|---|
-| `accounts`, `categories`, `transactions`, `budgets`, `loans`, `loanRecords`, `plannedPaymentRules`, `tags`, `tagAssociations`, `creditCards`, `accountValues`, `quickAdds`, `simulations`, `simulationItems` | The database's rows, field for field (the entities' `@SerialName`s). |
+| `accounts`, `categories`, `transactions`, `budgets`, `loans`, `loanRecords`, `plannedPaymentRules`, `tags`, `tagAssociations`, `creditCards`, `accountValues`, `quickAdds`, `simulations`, `simulationItems`, `paymentSources` | The database's rows, field for field (the entities' `@SerialName`s). `paymentSources` are the apps chosen for payments from notifications and the cards seen in them, with the account each pays from. |
 | `exchangeRates` | The exchange rates entered by hand (`manualOverride`). Downloaded ones aren't kept: they're downloaded again. |
 | `settings` | One entry: `theme` (`LIGHT`, `DARK` or `AUTO`, the phone's; `AMOLED_DARK`, from when there were two dark themes, is read as `DARK`), `currency` (the base currency), `bufferAmount` (what's set aside of each month's salary; the savings goal, before the buckets) and `name`, which older versions need: empty, as the app no longer keeps one. |
-| `sharedPrefs` | Every other setting as a string, under the name the app keeps it under (`SettingsInBackup.kt`): what's hidden, the first day of the month, the date format, the colors, the bar, the corners (`phone` while they follow the phone's), the categories' order, the reminder, the app lock, and the automatic payments taken back, by id. The buckets' are `buckets_salary`, `buckets_salary_from_income`, `buckets_carry_since` (`2026-06`; none while nothing carries over) and, when what's set aside is a share of the salary, `buckets_set_aside_share` (0 to 1). |
+| `sharedPrefs` | Every other setting as a string, under the name the app keeps it under (`SettingsInBackup.kt`): what's hidden, the first day of the month, the date format, the colors, the bar, the corners (`phone` while they follow the phone's), the categories' order, the reminder, whether a payment added from a notification is told (`tell_payments`), the app lock, and the automatic payments taken back, by id. The buckets' are `buckets_salary`, `buckets_salary_from_income`, `buckets_carry_since` (`2026-06`; none while nothing carries over) and, when what's set aside is a share of the salary, `buckets_set_aside_share` (0 to 1). |
 
 In the rows, IDs are UUID strings and times (`Instant` and `LocalDateTime` alike) are epoch
 milliseconds. Tags keep Ivy Wallet's key names, `creationTime` and `lastSyncTime`.
 
 A backup never carries Insights' OpenRouter key, the model it asks or its last answer: they stay
 on the phone they were set on (`BackupLeavesOutInsightsTest`).
+
+Nor does it carry the payments read from notifications (`payment_notifications`), whether they're read,
+or when one was last heard (`BackupPaymentSourcesTest`): a restored phone reads none until a person turns
+it on there, and an import never does.
 
 ## The weekly backup
 
@@ -53,6 +57,8 @@ deleted. Nivy gets into that folder alone, without a storage permission.
   same currency) is merged into it.
 - An account without a currency takes the backup's base currency.
 - A tag's link to a transaction the backup doesn't hold is left out.
+- An app or a card that payments are read for is left out when its account is in neither the backup nor
+  the app.
 - A backup from before credit cards had their own table gets one card per credit-card account, as
   the database migration does (`LegacyCreditCards.kt`).
 - A repeating planned payment keeps the later of the last dates it has planned (`plannedUntil`), the

@@ -360,6 +360,21 @@
       "id": "5b5b5b5b-0000-4000-8000-000000000003"
     }
   ],
+  "paymentSources": [
+    {
+      "kind": "app",
+      "id": "com.example.bank",
+      "name": "Bank",
+      "accountId": "aaaaaaaa-0000-4000-8000-000000000001"
+    },
+    {
+      "kind": "card",
+      "id": "1501",
+      "name": null,
+      "accountId": "aaaaaaaa-0000-4000-8000-000000000003",
+      "creditCardId": "c0c0c0c0-0000-4000-8000-000000000001"
+    }
+  ],
   "budgets": [
     {
       "name": "Food",
@@ -472,6 +487,7 @@
   ],
   "sharedPrefs": {
     "show_notifications": "false",
+    "tell_payments": "false",
     "hide_current_balance": "true",
     "hide_income": "true",
     "transfers_as_inc_exp": "true",

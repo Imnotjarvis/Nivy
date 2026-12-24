@@ -14,6 +14,7 @@ import com.nivy.data.db.dao.fake.FakeCreditCardDao
 import com.nivy.data.db.dao.fake.FakeExchangeRatesDao
 import com.nivy.data.db.dao.fake.FakeLoanDao
 import com.nivy.data.db.dao.fake.FakeLoanRecordDao
+import com.nivy.data.db.dao.fake.FakePaymentSourceDao
 import com.nivy.data.db.dao.fake.FakePlannedPaymentDao
 import com.nivy.data.db.dao.fake.FakeQuickAddDao
 import com.nivy.data.db.dao.fake.FakeSimulationDao
@@ -213,6 +214,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
         private val exchangeRates = FakeExchangeRatesDao()
         private val quickAdds = FakeQuickAddDao()
         private val simulations = FakeSimulationDao()
+        private val paymentSources = FakePaymentSourceDao()
         val preferences = AppPreferences(InMemoryPreferencesDataStore())
         val backup = newBackupDataUseCase(
             accountDao = accounts,
@@ -230,6 +232,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
             exchangeRatesDao = exchangeRates,
             quickAddDao = quickAdds,
             simulationDao = simulations,
+            paymentSourceDao = paymentSources,
         )
 
         suspend fun tables() = NivyCompleteData(
@@ -248,6 +251,7 @@ class BackupDataUseCaseTest : BackupTestSetup {
             quickAdds = quickAdds.findAll(),
             simulations = simulations.findAll(),
             simulationItems = simulations.findAllItems(),
+            paymentSources = paymentSources.findAll(),
         ).tables()
 
         suspend fun balance(account: String) =
@@ -923,6 +927,7 @@ private fun NivyCompleteData.tables() = NivyCompleteData(
     quickAdds = quickAdds.sortedBy { it.id },
     simulations = simulations.sortedBy { it.id },
     simulationItems = simulationItems.sortedBy { it.id },
+    paymentSources = paymentSources.sortedBy { "${it.kind} ${it.id}" },
 )
 
 /**
