@@ -73,6 +73,7 @@ private fun insetIn(radius: Dp): Dp =
  * [periodWords], with a × back to this month while [onThisMonth] isn't null, and at the end the arrow
  * that sends it, which can't be tapped while an answer is on its way ([underway]), or Try again after
  * one that never came or broke off ([again]). The edge takes the accent while the question is typed.
+ * [spent], when there's any, is what the chat has cost so far, two short lines in grey by the arrow.
  */
 @Composable
 internal fun QuestionBox(
@@ -86,6 +87,7 @@ internal fun QuestionBox(
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
     hint: String = stringResource(R.string.insights_question_hint),
+    spent: String? = null,
 ) {
     var typing by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.extraLarge
@@ -117,7 +119,12 @@ internal fun QuestionBox(
         ) {
             PeriodChip(periodWords, onChoosePeriod, onThisMonth)
             // At the end, also on a line of its own, where larger text leaves it no room beside the period.
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (spent != null) GreyLine(spent)
                 if (again) {
                     NivyButton(
                         // Never narrower than its words on one line: it goes on a line of its own first.

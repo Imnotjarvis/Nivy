@@ -7,6 +7,8 @@ import androidx.a2ui.compose.ui.A2uiComponent
 import androidx.a2ui.compose.ui.asReadinessEvaluator
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,17 +23,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nivy.data.insights.InsightsSettings
 import com.nivy.data.insights.SavedAnswer
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.colors.Nivy
+import com.nivy.design.system.shapes.PillShape
 import com.nivy.insights.AnswerProgress
 import com.nivy.insights.FadeHeight
 import com.nivy.insights.FromNivy
@@ -60,9 +67,17 @@ internal class FullChatState(
     val typed: String = "",
     /** How far the page is scrolled, in pixels; null for a page as tall as its chat. */
     val scroll: Int? = null,
+    /** What the chat has cost so far, as "0.003 USD", and where it's written; null for not at all. */
+    val spent: String? = null,
+    val spentAt: SpentAt = SpentAt.Box,
+    /** The button that starts over by its word, Clear, rather than by a +. */
+    val clearInWords: Boolean = false,
     /** Told where the last question is on the page, which the page scrolls to once it's sent. */
     val onLastTop: (Int) -> Unit = {},
 )
+
+/** Where the page says what the chat has cost: in the question's box, or under its last answer. */
+internal enum class SpentAt { Box, Answer }
 
 /**
  * Insights as a chat of several turns: the page of today's (InsightsPage), its header, bubbles, words and
@@ -79,7 +94,9 @@ internal fun FullChatPage(session: ChatSession, state: FullChatState, lent: Lent
             .padding(bottom = 8.dp + bottomInset),
     ) {
         PageHeader(title = stringResource(R.string.insights), onBack = {}) {
-            if (state.turns.isNotEmpty()) {
+            if (state.turns.isNotEmpty() && state.clearInWords) {
+                ClearButton(onClick = {})
+            } else if (state.turns.isNotEmpty()) {
                 CircleButtonFilled(icon = R.drawable.ic_plus, contentDescription = "New chat", onClick = {})
             }
             CircleButtonFilled(
@@ -103,6 +120,7 @@ internal fun FullChatPage(session: ChatSession, state: FullChatState, lent: Lent
                         isFirst = index == 0,
                         isLast = isLast,
                         lent = lent,
+                        spent = state.spent.takeIf { isLast && state.spentAt == SpentAt.Answer },
                         modifier = if (isLast) last else Modifier,
                     )
                 }
@@ -119,6 +137,7 @@ internal fun FullChatPage(session: ChatSession, state: FullChatState, lent: Lent
             onThisMonth = {},
             onSend = {},
             hint = if (state.turns.isEmpty()) stringResource(R.string.insights_question_hint) else "Ask a follow-up",
+            spent = state.spent?.takeIf { state.spentAt == SpentAt.Box }?.let { "This chat\n$it" },
         )
     }
 }
@@ -131,6 +150,7 @@ private fun TurnOnPage(
     isFirst: Boolean,
     isLast: Boolean,
     lent: LentPanels,
+    spent: String?,
     modifier: Modifier = Modifier,
 ) {
     val turn = shown.turn
@@ -168,7 +188,7 @@ private fun TurnOnPage(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Status(session.model, shown.progress, goesOn = isLast && index > 0)
+        Status(session.model, shown.progress, goesOn = isLast && index > 0, spent)
     }
 }
 
@@ -189,7 +209,7 @@ private fun asked(turn: Turn, index: Int, session: ChatSession) = SavedAnswer(
 )
 
 @Composable
-private fun Status(model: String, progress: AnswerProgress, goesOn: Boolean) {
+private fun Status(model: String, progress: AnswerProgress, goesOn: Boolean, spent: String?) {
     val name = InsightsSettings.shortName(model)
     val working = progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing
     FromNivy(working = working, color = Nivy) {
@@ -202,10 +222,38 @@ private fun Status(model: String, progress: AnswerProgress, goesOn: Boolean) {
             },
             style = style,
         )
-        if (goesOn && !working) {
-            Spacer(Modifier.height(4.dp))
-            Text("Goes on from what's asked above", style = style)
+        val under = when {
+            working -> null
+            spent != null -> "This chat so far: $spent"
+            goesOn -> "Goes on from what's asked above"
+            else -> null
         }
+        if (under != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(under, style = style)
+        }
+    }
+}
+
+// As tall as the header's round buttons, and in their grey.
+@Composable
+private fun ClearButton(onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(PillShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "Clear",
+            style = MaterialTheme.typography.bodyMedium.copy(
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+            ),
+        )
     }
 }
 

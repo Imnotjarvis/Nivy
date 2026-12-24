@@ -50,6 +50,23 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
         FixedLaptop("openrouter-fixed/c", CheapModel, *LaptopQuestions),
         FixedFood("openrouter-fixed/d", CheapModel, FoodQuestions.first()),
         FixedBike("openrouter-fixed/e", CheapModel, "I want a 2,400 bike, how long if I put away 200 a month?"),
+
+        // Another cheap model at its four thinking levels, beside the first, all with the guidelines as they are
+        // now. The answer on food without thinking can't be read: it closes one brace too many.
+        DeepNoneYear("openrouter-deepseek/none/b", DeepModel, YearQuestions.first()),
+        DeepNoneLaptop("openrouter-deepseek/none/c", DeepModel, *LaptopQuestions),
+        DeepLowYear("openrouter-deepseek/low/b", DeepModel, YearQuestions.first()),
+        DeepLowLaptop("openrouter-deepseek/low/c", DeepModel, *LaptopQuestions),
+        DeepLowFood("openrouter-deepseek/low/d", DeepModel, FoodQuestions.first()),
+        DeepHighYear("openrouter-deepseek/high/b", DeepModel, YearQuestions.first()),
+        DeepHighLaptop("openrouter-deepseek/high/c", DeepModel, *LaptopQuestions),
+        DeepHighFood("openrouter-deepseek/high/d", DeepModel, FoodQuestions.first()),
+        DeepMaxYear("openrouter-deepseek/max/b", DeepModel, YearQuestions.first()),
+        DeepMaxLaptop("openrouter-deepseek/max/c", DeepModel, *LaptopQuestions),
+        DeepMaxFood("openrouter-deepseek/max/d", DeepModel, FoodQuestions.first()),
+        FinalYear("openrouter-final/b", CheapModel, YearQuestions.first()),
+        FinalLaptop("openrouter-final/c", CheapModel, *LaptopQuestions),
+        FinalFood("openrouter-final/d", CheapModel, FoodQuestions.first()),
     }
 
     @Test
@@ -85,8 +102,9 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
 
 private const val CheapModel = "mistralai/mistral-5-flash"
 private const val StrongModel = "google/gemini-helium"
+private const val DeepModel = "deepseek/deepseek-flash-latest"
 
-private val Heights = mapOf(CheapModel to 2_680, StrongModel to 3_900)
+private val Heights = mapOf(CheapModel to 2_680, StrongModel to 3_900, DeepModel to 3_400)
 
 private val YearQuestions = arrayOf("How did this year go?", "Which of my spending changed the most since October?")
 
