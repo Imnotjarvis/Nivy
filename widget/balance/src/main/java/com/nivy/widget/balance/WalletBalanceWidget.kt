@@ -19,6 +19,7 @@ import com.nivy.base.DefaultCornerRadiusDp
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
+import com.nivy.design.system.colors.colors
 import com.nivy.domain.AppStarter
 import com.nivy.wallet.domain.data.NivyCurrency
 import com.nivy.wallet.utils.formatAlways
@@ -88,8 +89,7 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     period = this[stringPreferencesKey(PrefsKey.PERIOD)].orEmpty(),
     hideAmounts = hidesAmounts(),
     theme = Theme.stored(this[stringPreferencesKey(PrefsKey.THEME)]) ?: Theme.AUTO,
-    palette = ColorPalette.entries.find { it.name == this[stringPreferencesKey(PrefsKey.PALETTE)] }
-        ?: ColorPalette.NIVY,
+    palette = ColorPalette.stored(this[stringPreferencesKey(PrefsKey.PALETTE)]) ?: ColorPalette.NIVY,
     minimalColors = this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] ?: false,
 )
 
@@ -105,12 +105,12 @@ class WalletBalanceWidget(
     override val sizeMode = SizeMode.Responsive(WidgetFit.sizes)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent { Kept(context) }
+        provideContent { Kept() }
     }
 
     /** The widget as the worker last kept it. */
     @Composable
-    internal fun Kept(context: Context) {
+    internal fun Kept() {
         val prefs = currentState<Preferences>()
         val shown = prefs.shown()
         // The app's corner radius, from Android 12; until the worker has read it, its default.
@@ -123,7 +123,8 @@ class WalletBalanceWidget(
             period = shown.period,
             income = widgetFigure(shown.income, shown.currency, hidden = shown.hideAmounts),
             expense = widgetFigure(shown.expense, shown.currency, hidden = shown.hideAmounts),
-            colors = widgetColors(shown.theme, shown.palette.colorsFor(context), shown.minimalColors),
+            colors = widgetColors(shown.theme, shown.palette.colors(), shown.minimalColors)
+                .copy(wallpaper = shown.palette.wallpaperAccent(shown.theme, shown.minimalColors)),
             cornerRadius = cornerRadius.dp,
             // Activity actions, so a tap opens the app directly instead of going through a
             // broadcast receiver.

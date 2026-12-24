@@ -1,10 +1,11 @@
 package com.nivy.widget.balance
 
-import android.content.Context
+import android.annotation.SuppressLint
 import android.os.Build
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.glance.GlanceTheme
 import androidx.glance.unit.ColorProvider
 import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.Theme
@@ -14,10 +15,8 @@ import com.nivy.design.system.colors.CardDark
 import com.nivy.design.system.colors.MediumWhite
 import com.nivy.design.system.colors.TrueBlack
 import com.nivy.design.system.colors.White
-import com.nivy.design.system.colors.colors
 import com.nivy.design.system.colors.gray
 import com.nivy.design.system.colors.incomeGreen
-import com.nivy.design.system.colors.wallpaperColors
 import androidx.glance.color.ColorProvider as dayNight
 
 /**
@@ -35,8 +34,18 @@ internal data class WidgetTones(
     val accent: Color,
 )
 
-/** The widget's colors by day and by night, as the phone is set: the same both ways but in the AUTO theme. */
-internal data class WidgetColors(val day: WidgetTones, val night: WidgetTones)
+/**
+ * The widget's colors by day and by night, as the phone is set: the same both ways but in the AUTO
+ * theme. The [wallpaper]'s accent, where it's the one chosen, takes the place of theirs.
+ */
+internal data class WidgetColors(
+    val day: WidgetTones,
+    val night: WidgetTones,
+    val wallpaper: ColorProvider? = null,
+) {
+    /** The accent, for Glance to draw. */
+    val accent: ColorProvider get() = wallpaper ?: provider(WidgetTones::accent)
+}
 
 /**
  * The widget's colors in the app's [theme], from its [palette]'s accent, as the app's screens draw
@@ -76,12 +85,17 @@ internal fun WidgetColors.provider(tone: (WidgetTones) -> Color): ColorProvider 
     dayNight(day = tone(day), night = tone(night))
 
 /**
- * The palette's colors, the wallpaper's read from the phone: the app's screens read them as they
- * draw, and a process started for the widget alone has drawn none. Before Android 12, Nivy's.
+ * The wallpaper's accent in the app's [theme], from Android 12; null in other palettes and in
+ * [minimal] colors. The tones wallpaperColors reads, but by name: the launcher looks them up each
+ * time it draws the widget, so that a new wallpaper changes them without the app.
  */
-internal fun ColorPalette.colorsFor(context: Context): AppColors =
-    if (this == ColorPalette.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        wallpaperColors(dynamicLightColorScheme(context), dynamicDarkColorScheme(context))
-    } else {
-        colors()
-    }
+@Composable
+@ReadOnlyComposable
+@SuppressLint("RestrictedApi") // Glance has no other way to name one of Android's colors.
+internal fun ColorPalette.wallpaperAccent(theme: Theme, minimal: Boolean): ColorProvider? = when {
+    this != ColorPalette.WALLPAPER || minimal || Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> null
+    theme == Theme.LIGHT -> ColorProvider(android.R.color.system_accent1_600)
+    theme == Theme.DARK -> ColorProvider(android.R.color.system_accent1_200)
+    // Glance's own: the first by day, the second by night.
+    else -> GlanceTheme.colors.primary
+}

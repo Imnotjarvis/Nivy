@@ -76,9 +76,9 @@ class AppPreferences @Inject constructor(
     val minimalColors: Flow<Boolean> = dataStore.data.map { it[MinimalColors] ?: false }.distinctUntilChanged()
     suspend fun setMinimalColors(minimal: Boolean) = set(MinimalColors, minimal)
 
-    /** The palette of the app's own colors (see ColorMode), as it changes: Nivy's until another is chosen. */
+    /** The palette the accent comes from (see ColorMode), as it changes: Nivy's until another is chosen. */
     val colorPalette: Flow<ColorPalette> = dataStore.data.map { prefs ->
-        ColorPalette.entries.find { it.name == prefs[ColorPaletteName] } ?: ColorPalette.NIVY
+        ColorPalette.stored(prefs[ColorPaletteName]) ?: ColorPalette.NIVY
     }.distinctUntilChanged()
     suspend fun setColorPalette(palette: ColorPalette) = set(ColorPaletteName, palette.name)
 

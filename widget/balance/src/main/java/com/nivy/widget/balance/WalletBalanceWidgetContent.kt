@@ -282,7 +282,7 @@ private fun Buttons(
         )
         ActionButton(
             glyph = R.drawable.ic_transfer,
-            glyphColor = colors.provider(WidgetTones::accent),
+            glyphColor = colors.accent,
             label = resources.getString(R.string.add_transfer),
             colors = colors,
             onClick = actions.onTransferClick,

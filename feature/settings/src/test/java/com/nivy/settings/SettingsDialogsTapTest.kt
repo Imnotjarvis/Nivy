@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import com.nivy.base.model.ColorPalette
+import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.wallet.NivyPreview
@@ -27,6 +29,7 @@ class SettingsDialogsTapTest : PageTapTest() {
     @After
     fun putSettingBack() {
         AppCornerRadius.setting = null
+        ColorMode.palette = ColorPalette.NIVY
     }
 
     @Test
@@ -66,6 +69,39 @@ class SettingsDialogsTapTest : PageTapTest() {
         words shouldNotContain "Round"
     }
 
+    @Test
+    fun `a color chosen is sent and closes the dialog, Minimal as an accent does`() {
+        // when
+        on({ ColorsDialog() }, tap("Pink"), openAgain, tap("Minimal"))
+
+        // then
+        saved shouldBe listOf("PINK", "minimal colors")
+        words shouldNotContain "Minimal"
+    }
+
+    @Test
+    fun `Amber is only offered to who has it`() {
+        on({ ColorsDialog() })
+        words shouldNotContain "Amber"
+
+        ColorMode.palette = ColorPalette.AMBER
+        on({ ColorsDialog() })
+        words shouldContain "Amber"
+    }
+
+    @Test
+    fun `another color chosen, Amber stays until the dialog's gone`() {
+        // given
+        ColorMode.palette = ColorPalette.AMBER
+
+        // when
+        on({ ColorsDialog() }, tap("Pink"), openAgain)
+
+        // then
+        lastOf("Colors") shouldContain "Amber"
+        words shouldNotContain "Amber"
+    }
+
     @Composable
     private fun BoxWithConstraintsScope.KeySheet() = InsightsKeyModal(
         visible = open,
@@ -81,6 +117,17 @@ class SettingsDialogsTapTest : PageTapTest() {
     @Composable
     private fun BoxWithConstraintsScope.ModelSheet() =
         InsightsModelModal(visible = open, model = "the/model", dismiss = close, onSave = {})
+
+    @Composable
+    private fun BoxWithConstraintsScope.ColorsDialog() = ChooseColorsModal(
+        visible = open,
+        dismiss = close,
+        onChoosePalette = {
+            saved += it.name
+            ColorMode.palette = it
+        },
+        onChooseMinimal = { saved += "minimal colors" },
+    )
 
     @Composable
     private fun BoxWithConstraintsScope.RadiusDialog() =

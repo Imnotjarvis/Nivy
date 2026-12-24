@@ -358,9 +358,9 @@ class SettingsViewModelTest {
 
     @Test
     fun `choosing a palette saves it, and leaves minimal colors`() {
-        viewModel.onEvent(SettingsEvent.SetColorPalette(ColorPalette.SUNSET))
+        viewModel.onEvent(SettingsEvent.SetColorPalette(ColorPalette.PINK))
 
-        coVerify { appPreferences.setColorPalette(ColorPalette.SUNSET) }
+        coVerify { appPreferences.setColorPalette(ColorPalette.PINK) }
         coVerify { appPreferences.setMinimalColors(false) }
     }
 

@@ -10,7 +10,7 @@ import org.junit.After
 import org.junit.Test
 
 /**
- * The palettes' colors as drawn, and the contrast every palette keeps (WCAG 2): 4.5:1 for text,
+ * The accent as drawn, and the contrast it keeps in every palette (WCAG 2): 4.5:1 for text on it,
  * 3:1 for lines, marks and the edges of what's filled.
  */
 class AppColorsTest {
@@ -23,27 +23,24 @@ class AppColorsTest {
     }
 
     @Test
-    fun `the app's own colors come from the palette chosen`() {
+    fun `the accent comes from the palette chosen`() {
         ColorMode.palette = ColorPalette.OCEAN
 
         Nivy shouldBe OceanColors.accent.light
-        Green shouldBe OceanColors.second.light
         NivyLight shouldBe OceanColors.accentLight
 
         ColorMode.dark = true
 
-        Orange shouldBe OceanColors.third.dark
-        Blue shouldBe OceanColors.fourth.dark
+        Nivy shouldBe OceanColors.accent.dark
+        NivyDark shouldBe OceanColors.accentDark
     }
 
     @Test
-    fun `in minimal colors they are the text color, whatever the palette`() {
-        ColorMode.palette = ColorPalette.SUNSET
+    fun `in minimal colors it is the text color, whatever the palette`() {
+        ColorMode.palette = ColorPalette.PINK
         ColorMode.minimal = true
 
         Nivy shouldBe Black
-        Blue shouldBe Black
-        upcomingOrange(White) shouldBe Black
     }
 
     @Test
@@ -51,10 +48,12 @@ class AppColorsTest {
         ColorMode.palette = ColorPalette.WALLPAPER
 
         Nivy shouldBe NivyColors.accent.light
+        ColorPalette.WALLPAPER.drawn shouldBe ColorPalette.NIVY
 
-        ColorMode.wallpaper = SunsetColors
+        ColorMode.wallpaper = PinkColors
 
-        Nivy shouldBe SunsetColors.accent.light
+        Nivy shouldBe PinkColors.accent.light
+        ColorPalette.WALLPAPER.drawn shouldBe ColorPalette.WALLPAPER
     }
 
     @Test
@@ -74,7 +73,7 @@ class AppColorsTest {
         drawing.start()
         try {
             drawing.observeReads(palette, onValueChangedForScope = { redrawn = true }) { Nivy }
-            ColorMode.wallpaper = SunsetColors
+            ColorMode.wallpaper = PinkColors
             Snapshot.sendApplyNotifications()
         } finally {
             drawing.stop()
@@ -83,23 +82,19 @@ class AppColorsTest {
     }
 
     @Test
-    fun `content on the accent and the second color reads at 4,5 to 1, in every palette`() = everyPalette {
-        for (fill in listOf(Nivy, Green)) {
-            contrast(readableOn(fill), fill) shouldBeGreaterThanOrEqual TextContrast
-        }
+    fun `content on the accent reads at 4,5 to 1, in every palette`() = everyPalette {
+        contrast(readableOn(Nivy), Nivy) shouldBeGreaterThanOrEqual TextContrast
     }
 
     @Test
-    fun `the accent and second color stand 3 to 1 on the light cards and page, and the dark page`() = everyPalette {
+    fun `the accent stands 3 to 1 on the light cards and page, and the dark page`() = everyPalette {
         val backgrounds = if (ColorMode.dark) {
             listOf(Black, TrueBlack)
         } else {
             listOf(MediumWhite, BackgroundLight)
         }
-        for (fill in listOf(Nivy, Green)) {
-            for (background in backgrounds) {
-                contrast(fill, background) shouldBeGreaterThanOrEqual MarkContrast
-            }
+        for (background in backgrounds) {
+            contrast(Nivy, background) shouldBeGreaterThanOrEqual MarkContrast
         }
     }
 
@@ -111,29 +106,6 @@ class AppColorsTest {
             for (card in listOf(MediumBlack, CardDark)) {
                 contrast(Nivy, card) shouldBeGreaterThanOrEqual WhiteTextLimitOnDarkCards
             }
-        }
-    }
-
-    @Test
-    fun `chart lines and marks stand 3 to 1 on their theme's cards, in every palette`() = everyPalette {
-        val cards = if (ColorMode.dark) listOf(MediumBlack, CardDark) else listOf(MediumWhite)
-        for (mark in listOf(Orange, Blue)) {
-            for (card in cards) {
-                contrast(mark, card) shouldBeGreaterThanOrEqual MarkContrast
-            }
-        }
-    }
-
-    @Test
-    fun `payments to come and tags read at 4,5 to 1, in every palette`() = everyPalette {
-        val backgrounds = if (ColorMode.dark) {
-            listOf(Black, MediumBlack, TrueBlack, CardDark)
-        } else {
-            listOf(White, MediumWhite, BackgroundLight)
-        }
-        for (background in backgrounds) {
-            contrast(upcomingOrange(background), background) shouldBeGreaterThanOrEqual TextContrast
-            contrast(tagBlue(background), background) shouldBeGreaterThanOrEqual TextContrast
         }
     }
 

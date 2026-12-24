@@ -1,5 +1,6 @@
 package com.nivy.data.backup
 
+import com.nivy.base.model.ColorPalette
 import com.nivy.data.preferences.AppPreferences
 import com.nivy.data.preferences.HideAmountsNamesBefore
 import kotlinx.coroutines.flow.Flow
@@ -21,10 +22,10 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
             flag("minimal_colors", { minimalColors.first() }, ::setMinimalColors),
             flag("pie_chart_by_account", ::pieChartByAccount, ::setPieChartByAccount),
             flag("period_chart_expanded", ::periodChartExpanded, ::setPeriodChartExpanded),
-            choice("date_format", dateFormat, ::setDateFormat),
-            choice("color_palette", colorPalette, ::setColorPalette),
-            choice("color_strength", colorStrength, ::setColorStrength),
-            choice("bottom_bar_style", bottomBarStyle, ::setBottomBarStyle),
+            choice("date_format", dateFormat, set = ::setDateFormat),
+            choice("color_palette", colorPalette, ColorPalette::stored, ::setColorPalette),
+            choice("color_strength", colorStrength, set = ::setColorStrength),
+            choice("bottom_bar_style", bottomBarStyle, set = ::setBottomBarStyle),
             number("start_date_of_month", 1..LastStartDay, ::startDayOfMonth, ::setStartDayOfMonth),
             number("categorySortOrder", 0..Int.MAX_VALUE, { categorySortOrder(default = 0) }, ::setCategorySortOrder),
             Setting("corner_radius", { cornerRadius.first()?.toString() ?: LikeThePhone }) { text ->
@@ -68,8 +69,9 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
     private inline fun <reified T : Enum<T>> choice(
         name: String,
         current: Flow<T>,
+        noinline stored: (String) -> T? = { text -> enumEntries<T>().find { it.name == text } },
         noinline set: suspend (T) -> Unit,
-    ) = Setting(name, { current.first().name }) { text -> enumEntries<T>().find { it.name == text }?.let { set(it) } }
+    ) = Setting(name, { current.first().name }) { text -> stored(text)?.let { set(it) } }
 
     private companion object {
         const val HideAmounts = "hide_amounts"

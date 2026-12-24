@@ -60,6 +60,7 @@ class RootViewModelTest {
     private val appLockSetting = MutableStateFlow(true)
     private val lockDelaySetting = MutableStateFlow(AppLockDelay.ONE_MINUTE)
     private val paletteSetting = MutableStateFlow(ColorPalette.NIVY)
+    private val minimalSetting = MutableStateFlow(false)
     private val strengthSetting = MutableStateFlow(ColorStrength.SOFT)
     private val barStyleSetting = MutableStateFlow(BottomBarStyle.PILL)
     private val hideAmountsSetting = MutableStateFlow(false)
@@ -69,7 +70,7 @@ class RootViewModelTest {
         every { appLockDelay } returns lockDelaySetting
         every { dateFormat } returns emptyFlow()
         every { cornerRadius } returns emptyFlow()
-        every { minimalColors } returns emptyFlow()
+        every { minimalColors } returns minimalSetting
         every { colorPalette } returns paletteSetting
         every { colorStrength } returns strengthSetting
         every { bottomBarStyle } returns barStyleSetting
@@ -99,6 +100,7 @@ class RootViewModelTest {
     fun tearDown() {
         Dispatchers.resetMain()
         ColorMode.palette = ColorPalette.NIVY
+        ColorMode.minimal = false
         ColorMode.strength = ColorStrength.SOFT
         AppBottomBar.style = BottomBarStyle.PILL
         AmountPrivacy.hidden = false
@@ -150,10 +152,10 @@ class RootViewModelTest {
         startedViewModel()
 
         // when
-        paletteSetting.value = ColorPalette.SUNSET
+        paletteSetting.value = ColorPalette.PINK
 
         // then
-        ColorMode.palette shouldBe ColorPalette.SUNSET
+        ColorMode.palette shouldBe ColorPalette.PINK
     }
 
     @Test
@@ -197,6 +199,34 @@ class RootViewModelTest {
 
         // then
         AmountPrivacy.hidden shouldBe false
+    }
+
+    @Test
+    fun `the first screen waits until the app knows its colors`() = runTest(dispatcher) {
+        // given: a phone in minimal colors, Pink before them, that takes a while to read its settings
+        every { appPreferences.colorPalette } returns flow {
+            delay(1_000)
+            emit(ColorPalette.PINK)
+        }
+        every { appPreferences.minimalColors } returns flow {
+            delay(1_000)
+            emit(true)
+        }
+
+        // when
+        startedViewModel()
+        advanceTimeBy(1_001)
+
+        // then
+        nav.currentScreen shouldBe null
+
+        // when
+        advanceTimeBy(1_000)
+
+        // then
+        nav.currentScreen shouldBe MainScreen
+        ColorMode.palette shouldBe ColorPalette.PINK
+        ColorMode.minimal shouldBe true
     }
 
     @Test
