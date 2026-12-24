@@ -39,10 +39,15 @@ class CSVViewModelTest {
 
     private val uri = mockk<Uri>()
     private var file = BankExport
+    private var writtenIn = Charsets.UTF_8
     private var unreadable = false
     private val fileSystem = mockk<FileSystem> {
         every { read(uri, any()) } answers {
-            if (unreadable) FileSystem.Failure.IO(IOException()).left() else file.right()
+            if (unreadable) {
+                FileSystem.Failure.IO(IOException()).left()
+            } else {
+                String(file.toByteArray(writtenIn), charset = secondArg()).right()
+            }
         }
     }
     private val imported = ImportResult(
@@ -118,6 +123,67 @@ class CSVViewModelTest {
             columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account"))
             important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
         }
+    }
+
+    @Test
+    fun `a file Nivy exported is read, its dates too`() {
+        // given: written in UTF-16, as FileSystem writes it
+        writtenIn = Charsets.UTF_16
+        file = "Date,Title,Category,Account,Amount,Currency,Type\n" +
+            "2026-11-01T10:00:00,\"Coffee, \"\"to go\"\"\",Food,Bank,12.50,EUR,EXPENSE\n"
+
+        // when
+        csv(
+            CSVEvent.FilePicked(uri),
+            CSVEvent.MapDate(0, "Date"),
+            CSVEvent.MapAccount(3, "Account"),
+            CSVEvent.MapAmount(4, "Amount"),
+            CSVEvent.MapType(6, "Type"),
+        ) {
+            // then
+            columns?.values?.first() shouldBe "Date"
+            csv?.get(1)?.values?.get(1) shouldBe "Coffee, \"to go\""
+            important?.dateStatus shouldBe MappingStatus(listOf(LocalDateTime.of(2026, 11, 1, 10, 0)), success = true)
+            continueEnabled shouldBe true
+        }
+    }
+
+    @Test
+    fun `a file split by semicolons is read with them, though a quote never closes when it's split by commas`() {
+        // given: a note that ends in a line break
+        file = "Date;Amount;Type;Account;Title\n01/11/2026 10:00;12,50;Expense;Bank;\"Groceries\n\"\n"
+
+        // when
+        csv(CSVEvent.FilePicked(uri)) {
+            // then
+            csv?.get(1) shouldBe CSVRow(listOf("01/11/2026 10:00", "12,50", "Expense", "Bank", "Groceries"))
+        }
+    }
+
+    @Test
+    fun `an empty character in a title leaves the file as it is`() {
+        // given: a file in UTF-8, as another app wrote it
+        file = "Date,Amount,Type,Account,Title\n01/11/2026 10:00,12.50,Expense,Bank,Cof\u0000fee\n"
+
+        // when
+        csv(CSVEvent.FilePicked(uri), CSVEvent.MapAmount(1, "Amount")) {
+            // then
+            columns shouldBe CSVRow(listOf("Date", "Amount", "Type", "Account", "Title"))
+            important?.amountStatus shouldBe MappingStatus(listOf(12.5), success = true)
+        }
+    }
+
+    @Test
+    fun `a file with a quote that never closes shows nothing, and says so`() {
+        // given
+        file = "Date,Amount,Type,Account\n01/11/2026 10:00,12.50,Expense,\"Bank\n"
+
+        // when
+        csv(CSVEvent.FilePicked(uri)) {
+            // then
+            csv shouldBe null
+        }
+        coVerify { toaster.show(R.string.csv_file_not_read, any()) }
     }
 
     @Test

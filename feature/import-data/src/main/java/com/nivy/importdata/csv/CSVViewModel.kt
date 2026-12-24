@@ -32,13 +32,16 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.nio.charset.Charset
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
 // A CSV that splits into fewer columns than this was read with the wrong separator: it's read again
 // with semicolons, which spreadsheets use where decimals are written with a comma ("12,50").
 private const val MinColumns = 3
+
+// Read as UTF-8, a UTF-16 file has one beside each comma, in any language.
+private const val EmptyCharacter = '\u0000'
 
 private const val Percent = 100
 
@@ -353,39 +356,37 @@ class CSVViewModel @Inject constructor(
     private suspend fun handleFilePicked(event: CSVEvent.FilePicked): Unit =
         withContext(dispatchers.io) {
             resetMappings()
-            importCSV(uri = event.uri, semicolons = false)
-            if (columns?.values?.size?.let { it < MinColumns } == true) {
-                importCSV(uri = event.uri, semicolons = true)
-            }
-            csv = csv?.map { row ->
+            val rows = readText(event.uri)?.let(::rowsOf)
+            columns = rows?.first()
+            csv = rows?.map { row ->
                 row.copy(values = row.values.map { it.trim() })
             }?.toImmutableList()
             if (csv == null) toaster.show(R.string.csv_file_not_read)
         }
 
-    private fun importCSV(uri: Uri, semicolons: Boolean) {
-        csv = processFile(uri, semicolons = semicolons)?.toImmutableList()
-        columns = csv?.firstOrNull()
+    // The file's text, in UTF-8, or in UTF-16, as Nivy's own export and some spreadsheets write it. Read
+    // as UTF-8, that one doesn't fail: its first line, the columns' names, tells it.
+    private fun readText(uri: Uri): String? {
+        val text = fileReader.read(uri, Charsets.UTF_8).getOrNull() ?: return null
+        val isUtf16 = EmptyCharacter in text.substringBefore('\n')
+        return if (isUtf16) fileReader.read(uri, Charsets.UTF_16).getOrNull() else text
     }
 
-    private fun processFile(
-        uri: Uri,
-        semicolons: Boolean = false,
-        charset: Charset = Charsets.UTF_8
-    ): List<CSVRow>? {
-        return try {
-            fileReader.read(uri, charset).getOrNull()
-                ?.let { parseCSV(it, semicolons) }
-                ?.takeIf { it.isNotEmpty() }
-        } catch (ignored: Exception) {
-            // Whatever the user's file makes the reader throw, a UTF-8 read gets a second try as
-            // UTF-16, and that one failing means there's no file to show.
-            if (charset != Charsets.UTF_16) processFile(uri, semicolons, charset = Charsets.UTF_16) else null
-        }
+    // The rows of the file's [text], split by commas, or by semicolons where those split it better.
+    private fun rowsOf(text: String): List<CSVRow>? {
+        val byCommas = parseCSV(text, separator = ',')
+        return byCommas?.takeIf(::hasColumns) ?: parseCSV(text, separator = ';')?.takeIf(::hasColumns) ?: byCommas
     }
 
-    private fun parseCSV(csv: String, semicolons: Boolean): List<CSVRow> =
-        readCsv.readCsv(csv, separator = if (semicolons) ';' else ',').map(::CSVRow)
+    private fun hasColumns(rows: List<CSVRow>) = rows.first().values.size >= MinColumns
+
+    // The rows of the file's [text], or null where it has none.
+    private fun parseCSV(text: String, separator: Char): List<CSVRow>? = try {
+        readCsv.readCsv(text, separator = separator).map(::CSVRow).takeIf { it.isNotEmpty() }
+    } catch (ignored: IOException) {
+        // Split by this separator, a quote never closes.
+        null
+    }
     // endregion
 
     // An import that fails, like on a database error, imports nothing (it's one transaction): it
