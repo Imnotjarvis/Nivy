@@ -45,7 +45,7 @@ fun BoxWithConstraintsScope.BottomBarMenu(
             .zIndex(MenuZIndex)
             .navigationBarsPadding()
             .statusBarsPadding()
-            .padding(start = margin, top = MenuTopMargin, end = margin, bottom = BarHeight)
+            .padding(start = margin, top = MenuTopMargin, end = margin, bottom = AppBottomBar.style.barHeight)
             .then(modifier),
         content = content,
     )

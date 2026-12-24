@@ -50,8 +50,7 @@ import com.nivy.wallet.ui.theme.components.MenuRow
 import com.nivy.wallet.ui.theme.components.TabsBottomBar
 import kotlinx.collections.immutable.ImmutableList
 
-// The add menu is open while [expanded]; the + and the menu share its animation. The bar and its +
-// slide down off the screen as [hiddenFraction] has them.
+// The add menu is open while [expanded]; the + and the menu share its animation.
 @Composable
 internal fun BoxWithConstraintsScope.BottomBar(
     tab: MainTab,
@@ -65,8 +64,6 @@ internal fun BoxWithConstraintsScope.BottomBar(
     onAddPlannedPayment: () -> Unit,
 
     quickAdds: QuickAddsMenu,
-
-    hiddenFraction: () -> Float = { 0f },
 ) {
     // Registered as the menu opens, after the pages' own, so that back closes it first.
     if (expanded) BackHandler { setExpanded(false) }
@@ -80,10 +77,7 @@ internal fun BoxWithConstraintsScope.BottomBar(
     )
     val shown by remember { derivedStateOf { appeared.value > 0f } }
 
-    TabsBottomBar(
-        hiddenFraction = hiddenFraction,
-        tabs = { MainBottomBarTabs(tab, selectTab = selectTab) },
-    )
+    TabsBottomBar(tabs = { MainBottomBarTabs(tab, selectTab = selectTab) })
 
     if (shown) {
         PageDim(shown = { appeared.value }, open = expanded, modifier = Modifier.zIndex(100f)) {
@@ -141,7 +135,6 @@ internal fun BoxWithConstraintsScope.BottomBar(
     val fabSign by animateColorAsState(readableTint(fabColor, White), fade, label = "add_sign")
     BottomBarFab(
         iconRotation = { 45f * appeared.value },
-        hiddenFraction = hiddenFraction,
         modifier = Modifier.testTag("fab_add"),
         backgroundColor = fabFill,
         contentColor = fabSign,

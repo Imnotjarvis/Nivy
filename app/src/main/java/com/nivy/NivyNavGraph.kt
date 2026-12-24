@@ -54,13 +54,12 @@ import com.nivy.transactions.figure.FigureScreen
 
 /**
  * The page of [screen], and over it [undoMessage], what was just done with Undo: on every page but
- * the editors, whose foot holds their own buttons, and the onboarding. The main screen moves it with
- * its bar.
+ * the editors, whose foot holds their own buttons, and the onboarding. The main screen takes it itself.
  */
 @Composable
 fun BoxWithConstraintsScope.NivyNavGraph(
     screen: Screen?,
-    undoMessage: @Composable BoxWithConstraintsScope.(hiddenFraction: () -> Float) -> Unit,
+    undoMessage: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
     when (screen) {
         is MainScreen -> MainScreen(
@@ -72,7 +71,7 @@ fun BoxWithConstraintsScope.NivyNavGraph(
         -> Page(screen)
         else -> {
             Page(screen)
-            undoMessage { 0f }
+            undoMessage()
         }
     }
 }

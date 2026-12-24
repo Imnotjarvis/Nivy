@@ -34,7 +34,7 @@ import kotlin.math.roundToInt
 
 /**
  * On the classic bar, the main screen's tabs, their icons alone, mirror the + at its other end: the
- * first one's middle is as far from the screen's start, 48 dp, as the +'s is from its end, and the
+ * first one's middle is as far from the screen's start, 40 dp, as the +'s is from its end, and the
  * tabs' middles are evenly spaced from there to the +'s, the + as the next one. Each tab can be
  * tapped across all of its share: as wide as the spacing, as tall as the bar. Its color alone shows
  * the current tab: no mark. On a phone 411 dp wide and on one 320 dp wide, left to right and right
@@ -74,7 +74,7 @@ class ClassicTabsLayoutTest(
     }
 
     @Test
-    fun `the first tab's middle is 48 dp in, as far as the +'s is from the end`() {
+    fun `the first tab's middle is 40 dp in, as far as the +'s is from the end`() {
         // when
         render { SampleBottomBar() }
 
@@ -155,13 +155,13 @@ class ClassicTabsLayoutTest(
 // The main screen's tabs, start to end, by the tags their names give them.
 private val MainTabs = listOf("home", "accounts", "budgets", "trends")
 
-// In dp: the first tab's middle, the +'s from the end, 16 dp from it and half its 64 dp; the bar's
+// In dp: the first tab's middle, the +'s from the end, 16 dp from it and half its 48 dp; the bar's
 // height, under its hairline; how far down it the icons, 24 dp in its middle, start and end, with
 // room for the pop.
-private const val FirstMiddle = 48.0
-private const val BarHeight = 80.0
-private const val IconsTop = 24.0
-private const val IconsBottom = 56.0
+private const val FirstMiddle = 40.0
+private const val BarHeight = 64.0
+private const val IconsTop = 16.0
+private const val IconsBottom = 48.0
 
 // Channels' sum away from Home's color that's still it; how far a measure can be off, in dp.
 private const val Near = 40

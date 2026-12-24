@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 
 /**
  * The classic bar's [tabs], their icons alone, across its row, not by its weights, mirroring the +:
- * the first one's middle as far from the row's start as the +'s is from its end, 48 dp, and the
+ * the first one's middle as far from the row's start as the +'s is from its end, 40 dp, and the
  * tabs' middles evenly spaced from there to the +'s, the + as the next one, however many tabs there
  * are. Each tab is as wide as that spacing and as tall as the bar, all of it there to tap. The tabs
  * are the row's, as on the other bars, and run from its end in a right-to-left layout.

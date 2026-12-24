@@ -25,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -33,9 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.motion.appearTween
-import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.nestedShape
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.rememberInteractionSource
@@ -43,8 +40,10 @@ import com.nivy.design.utils.rememberInteractionSource
 // The message over the bottom bar, in a file of its own: TabsBottomBar.kt holds the bar, its tabs
 // and its +, BottomBarMenu.kt the menu its + opens.
 
-// Above the bar, or the keyboard, the message.
-private val BarGap = 12.dp
+// How far over the phone's navigation bar the message is, the same on every page: above the bar in either
+// style, and clear of a page's main action, which grows with large text. Then how far over the keyboard.
+private val AboveBar = 92.dp
+private val AboveKeyboard = 12.dp
 
 // Its shadow, which the menus' panels and the box of Insights' question have too.
 val MessageElevation = 8.dp
@@ -55,9 +54,7 @@ val MessageElevation = 8.dp
  * what scrolls under it. A page without the bar has it in the same place, clear of its main action,
  * and with the keyboard open it's a little above the keyboard. It's as tall as its [text] needs: a
  * long name goes on more lines. It fades in as it turns [visible], TalkBack reading it out, and out
- * after; while it shows, taps on it don't reach what's behind. As [hiddenFraction] hides the bar, it
- * slides down with it, as far, keeping its gap, but not into the navigation bar, where Undo would be
- * under the system's buttons: there it stops.
+ * after; while it shows, taps on it don't reach what's behind.
  */
 @Composable
 fun BoxWithConstraintsScope.BottomBarMessage(
@@ -66,7 +63,6 @@ fun BoxWithConstraintsScope.BottomBarMessage(
     action: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    hiddenFraction: () -> Float = { 0f },
 ) {
     val shown by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -75,24 +71,14 @@ fun BoxWithConstraintsScope.BottomBarMessage(
     )
     if (!visible && shown == 0f) return
     val shape = MaterialTheme.shapes.medium
-    // Above the bar's top edge: the classic bar's is its hairline.
-    val barHeight = when (AppBottomBar.style) {
-        BottomBarStyle.PILL -> BarHeight
-        BottomBarStyle.CLASSIC -> BarHeight + ClassicHairline
-    }
-    val distance = hidingDistance()
-    val lowest = distance - WindowInsets.navigationBars.getBottom(LocalDensity.current)
     Row(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .zIndex(MenuZIndex)
-            .graphicsLayer {
-                alpha = shown
-                translationY = minOf(distance * hiddenFraction(), lowest)
-            }
+            .graphicsLayer { alpha = shown }
             .windowInsetsPadding(
-                WindowInsets.navigationBars.add(WindowInsets(bottom = barHeight + BarGap))
-                    .union(WindowInsets.ime.add(WindowInsets(bottom = BarGap)))
+                WindowInsets.navigationBars.add(WindowInsets(bottom = AboveBar))
+                    .union(WindowInsets.ime.add(WindowInsets(bottom = AboveKeyboard)))
             )
             .padding(horizontal = BlockMargin)
             .fillMaxWidth()

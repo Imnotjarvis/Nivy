@@ -31,8 +31,7 @@ import java.time.Instant
 
 /**
  * What was just [done], with Undo, over the page while it can be taken back; null hides it. A
- * transaction goes by its title, or else its category's name, found in [categories]. It moves with
- * the bottom bar as [hiddenFraction] hides it.
+ * transaction goes by its title, or else its category's name, found in [categories].
  */
 @Composable
 fun BoxWithConstraintsScope.UndoMessage(
@@ -40,7 +39,6 @@ fun BoxWithConstraintsScope.UndoMessage(
     categories: ImmutableList<Category>,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
-    hiddenFraction: () -> Float = { 0f },
 ) {
     val text = done?.text(categories)
     // Always there, hidden while there's nothing to take back, so that it fades in; it reads as
@@ -53,7 +51,6 @@ fun BoxWithConstraintsScope.UndoMessage(
         text = shown.orEmpty(),
         action = stringResource(R.string.undo),
         onAction = onUndo,
-        hiddenFraction = hiddenFraction,
     )
 }
 

@@ -36,7 +36,8 @@ import kotlin.math.sqrt
 /**
  * The pill's 46 dp + sits 6.5 dp inside its top, bottom and end. Its corners follow the pill's,
  * less the inset, down to 4 dp. Its 62 by 59 dp slot takes taps. On the classic bar the + is
- * 64 dp, 16 dp from the screen's end and 8 dp from its bottom, with the settings' corner radius.
+ * 48 dp, 16 dp from the screen's end and 8 dp from its bottom, with the settings' corner radius, or a
+ * circle where that's more than half its size.
  * Both stay in place as the add menu opens, over the dim, only turning into an x. Measured on
  * the dark theme, where
  * the x's grey stands well apart from the dimmed bar around it, on the +'s outline, each row's
@@ -52,7 +53,7 @@ class AddButtonLayoutTest {
     enum class Radius(val setting: Dp, val pill: Dp, val classic: Dp) {
         Small(8.dp, 4.dp, 8.dp),
         Phone(16.dp, 9.5.dp, 16.dp),
-        Round(32.dp, 23.dp, 32.dp),
+        Round(32.dp, 23.dp, 24.dp),
     }
 
     private var root: RootForTest? = null
@@ -215,7 +216,7 @@ class AddButtonLayoutTest {
 
     private fun plusOf(style: BottomBarStyle) = when (style) {
         BottomBarStyle.PILL -> Plus(size = 46, end = PhonePillMargin + 6.5, bottom = 10.5)
-        BottomBarStyle.CLASSIC -> Plus(size = 64, end = 16.0, bottom = 8.0)
+        BottomBarStyle.CLASSIC -> Plus(size = 48, end = 16.0, bottom = 8.0)
     }
 
     // The +'s slot in a style, in dp: its size, and its room to the screen's end and bottom.
@@ -225,12 +226,12 @@ class AddButtonLayoutTest {
     // as the pill; on the classic bar, the button alone.
     private fun slotOf(style: BottomBarStyle) = when (style) {
         BottomBarStyle.PILL -> Slot(width = 62.0, height = 59.0, end = PhonePillMargin, bottom = 4.0)
-        BottomBarStyle.CLASSIC -> Slot(width = 64.0, height = 64.0, end = 16.0, bottom = 8.0)
+        BottomBarStyle.CLASSIC -> Slot(width = 48.0, height = 48.0, end = 16.0, bottom = 8.0)
     }
 }
 
 // From 4 dp above the classic button's top to the screen's bottom, covering both styles.
-private const val Band = 76
+private const val Band = 60
 
 // How far rounding takes a pixel half covered by the button from halfway between the two colors.
 private const val Rounded = 3
