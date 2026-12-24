@@ -8,6 +8,7 @@ import com.nivy.data.model.Transaction
 import com.nivy.data.model.Transfer
 import com.nivy.data.model.countedInStats
 import com.nivy.data.model.getFromAccount
+import com.nivy.data.model.getToAccount
 import com.nivy.data.repository.CurrencyRepository
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
@@ -92,6 +93,9 @@ class CategoryTransactionsLogic @Inject constructor(
             transactions = transactions.filter { it.settled }
         )
 
-    private fun List<Transaction>.inAccounts(accounts: Set<UUID>): List<Transaction> =
-        filter { accounts.isEmpty() || it.getFromAccount().value in accounts }
+    // Those that leave or reach one of the [accounts], as TransactionsInRangeUseCase reads them for the page
+    // that opens this one.
+    private fun List<Transaction>.inAccounts(accounts: Set<UUID>): List<Transaction> = filter {
+        accounts.isEmpty() || it.getFromAccount().value in accounts || it.getToAccount()?.value in accounts
+    }
 }

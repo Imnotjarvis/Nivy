@@ -14,7 +14,6 @@ import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.ui.component.Breakdown
 import kotlinx.collections.immutable.ImmutableList
-import java.util.UUID
 
 @Immutable
 data class BudgetPageState(
@@ -64,8 +63,6 @@ data class BudgetPageContent(
     /** What was [spent] by category, and by account, most first: each adds up to it. */
     val categories: ImmutableList<CategorySpent>,
     val accounts: ImmutableList<AccountSpent>,
-    /** The accounts its expenses are of, which a category's page opened from this one keeps to. */
-    val paidFrom: ImmutableList<UUID>,
     /** Its expenses, by day. */
     val history: ImmutableList<TransactionHistoryItem>,
     /** What the expenses' rows are drawn with, and the currency of every amount here. */

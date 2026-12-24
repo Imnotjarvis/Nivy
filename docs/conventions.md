@@ -82,6 +82,10 @@ One that looks smaller than those around it gives way to another drawing, as
   times, as Balance's month and Trends draw, `AccountBalanceUseCase.balances` adds up what moved
   them, read once (`TransactionDao.balanceChanges`): both queries count by the same SQL, and their
   copy in `FakeTransactionDao` passes the same `BalanceCases` as they do.
+- **A category's page opened from a total:** it counts the accounts that total counts, in the
+  month before and in what's due too: from Expenses those in the balance, from a budget the
+  budget's own, however few of them paid. The page that opens it hands them over
+  (`TransactionsScreen.accountIdFilterList`), or none where it counts every account, as Categories.
 - **Many amounts in the base currency:** `BaseCurrencyRates`, which reads each currency's rate
   once and leaves out what has no rate, as above.
 - **Spending stats:** which purchases a habit tile counts, what's fixed, and which days are

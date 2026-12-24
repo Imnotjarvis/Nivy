@@ -192,7 +192,6 @@ class OneBudgetUseCaseTest {
             listOf(Rent to 700.0, Groceries to 60.0, null to 40.0)
         page.categories.last().expenses.map { it.title?.value } shouldBe listOf("Unknown", "Old")
         page.accounts.map { it.account to it.amount } shouldBe listOf(Card to 740.0, Cash to 60.0)
-        page.paidFrom.toSet() shouldBe setOf(Card.id.value, Cash.id.value)
         page.splitBy(Breakdown.Accounts) shouldBe Breakdown.Accounts
     }
 

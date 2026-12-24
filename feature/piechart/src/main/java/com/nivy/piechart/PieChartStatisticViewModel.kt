@@ -65,7 +65,7 @@ class PieChartStatisticViewModel @Inject constructor(
             totalAmount = data?.totalAmount ?: 0.0,
             categoryAmounts = data?.categoryAmounts ?: persistentListOf(),
             accountAmounts = data?.accountAmounts ?: persistentListOf(),
-            accountIdFilterList = content?.screen?.accountList ?: persistentListOf(),
+            accountIdFilterList = data?.accountIdFilterList ?: persistentListOf(),
             showCloseButtonOnly = content?.screen?.transactions.orEmpty().isNotEmpty(),
             choosePeriodModal = choosePeriodModal,
             // By account only where there's more than one to split by.

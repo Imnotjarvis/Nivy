@@ -3,6 +3,7 @@ package com.nivy.transactions
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.nivy.base.model.AccountType
+import com.nivy.base.model.TransactionType
 import com.nivy.base.resource.ResourceProvider
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
@@ -25,6 +26,7 @@ import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.wallet.PeriodState
 import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.previewTransaction
 import com.nivy.wallet.utils.ioThread
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -134,6 +136,32 @@ class CategoryPeriodLoaderTest {
         state.upcomingExpenses.doubleValue shouldBe 55.0
         state.overdue.value shouldBe listOf(bankOverdue, cashOverdue)
         state.overdueExpenses.doubleValue shouldBe 65.0
+    }
+
+    @Test
+    fun `a page for one account lists a transfer due into it, not only out of it`() = runTest {
+        // given: transfers have no category
+        fun transfer(from: Account, to: Account) = previewTransaction(
+            type = TransactionType.TRANSFER,
+            account = from,
+            toAccount = to,
+            amount = 100.0,
+            time = bankUpcoming.time,
+            settled = false,
+        )
+        val into = transfer(from = cash, to = bank)
+        val outOf = transfer(from = bank, to = cash)
+        val elsewhere = transfer(from = cash, to = cash)
+        coEvery { transactionRepository.findAllUnspecifiedAndBetween(any(), any()) } returns emptyList()
+        coEvery { transactionRepository.findAllDueToBetweenByCategoryUnspecified(any(), any()) } returns
+            listOf(into, outOf, elsewhere)
+        val state = newState()
+
+        // when
+        loader.initForCategory(state, pageCategory = null, accountFilterList = listOf(bank.id.value))
+
+        // then
+        state.upcoming.value shouldBe listOf(into, outOf)
     }
 
     @Test
