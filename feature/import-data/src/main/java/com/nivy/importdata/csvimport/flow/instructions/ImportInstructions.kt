@@ -4,13 +4,13 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.nivy.importdata.csvimport.ImportSource
-import com.nivy.importdata.csvimport.flow.ImportAction
 import com.nivy.importdata.csvimport.flow.ImportPage
-import com.nivy.importdata.csvimport.flow.ImportRow
-import com.nivy.importdata.csvimport.flow.PanelGap
 import com.nivy.importdata.csvimport.flow.StepNumber
-import com.nivy.importdata.csvimport.flow.panel
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.PageAction
+import com.nivy.wallet.ui.component.PanelGap
+import com.nivy.wallet.ui.component.PanelRow
+import com.nivy.wallet.ui.component.panel
 
 /** How to get the [source]'s file, a step a row, with the choice of the file at the page's foot. */
 @Composable
@@ -29,11 +29,11 @@ internal fun ImportInstructions(
         ),
         hasSkip = hasSkip,
         onSkip = onSkip,
-        foot = { ImportAction(stringResource(R.string.import_choose_file), onClick = onChooseFile) },
+        foot = { PageAction(stringResource(R.string.import_choose_file), onClick = onChooseFile) },
     ) {
         item { PanelGap() }
         panel(stepsOf(source).withIndex().toList()) { (index, step), piece ->
-            ImportRow(
+            PanelRow(
                 name = stringResource(step.name),
                 note = step.note?.let { stringResource(it) },
                 piece = piece,

@@ -56,7 +56,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
- * Where an editor's account is chosen, titled as its row is: every account with what it holds, and its
+ * Where an account is chosen, titled as the row that opens it: every account with what it holds, and its
  * credit cards under it. Only what's chosen, the [account] itself or the [creditCard] it's paid with, has
  * the accent and a tick, and it's in sight as the sheet opens. A tap on another picks it and closes; on
  * what's chosen already it only closes.
@@ -65,7 +65,7 @@ import kotlin.math.roundToInt
  * with a [charge], two chips move that by a month, and the sheet stays open.
  */
 @Composable
-internal fun BoxScope.AccountSheet(
+fun BoxScope.AccountSheet(
     visible: Boolean,
     title: String,
     accounts: ImmutableList<AccountChoice>,

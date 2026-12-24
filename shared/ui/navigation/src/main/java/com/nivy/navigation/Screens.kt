@@ -140,3 +140,18 @@ data class FigureScreen(
 data object InsightsScreen : Screen {
     override val isLegacy get() = false
 }
+
+/** The payments added from bank and wallet apps' notifications: turning it on, how it's going, the apps. */
+data object PaymentNotificationsScreen : Screen {
+    override val isLegacy get() = false
+}
+
+/** The apps whose notifications are read for payments. */
+data object PaymentAppsScreen : Screen {
+    override val isLegacy get() = false
+}
+
+/** The payments of the last 30 days that notifications told of: those not added and why, and those added. */
+data object PaymentsCaughtScreen : Screen {
+    override val isLegacy get() = false
+}

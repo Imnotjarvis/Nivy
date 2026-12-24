@@ -22,12 +22,15 @@ import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.navigation.ExchangeRatesScreen
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.ImportScreen
+import com.nivy.navigation.PaymentNotificationsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.rootScreen
+import com.nivy.wallet.ui.component.SettingRow
+import com.nivy.wallet.ui.component.SettingSwitchRow
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import java.time.Instant
 
@@ -140,12 +143,27 @@ internal fun AppearanceSection(
     }
 }
 
-/** How the amount's keypad is laid out, and whether a title can be picked from those used before. */
+/**
+ * The payments added from notifications, where the phone can have them, how the amount's keypad is laid
+ * out, and whether a title can be picked from those used before.
+ */
 @Composable
 internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
+    val nav = navigation()
+    val payments = state.paymentsFromNotifications
     Column {
         SettingsSectionTitle(stringResource(R.string.adding_transactions))
-        FeatureRow(SettingFeature.PhoneKeypad, First, state, onEvent)
+        if (payments != null) {
+            SettingRow(
+                icon = R.drawable.ic_card,
+                name = stringResource(R.string.payments_title),
+                description = stringResource(R.string.payments_setting_description),
+                value = stringResource(payments.label),
+                piece = First,
+                onClick = { nav.navigateTo(PaymentNotificationsScreen) },
+            )
+        }
+        FeatureRow(SettingFeature.PhoneKeypad, if (payments != null) PanelPiece.Middle else First, state, onEvent)
         FeatureRow(SettingFeature.TitleSuggestions, Last, state, onEvent)
     }
 }
@@ -348,6 +366,14 @@ private val Theme.icon: Int
         Theme.LIGHT -> R.drawable.home_more_menu_light_mode
         Theme.DARK -> R.drawable.home_more_menu_dark_mode
         Theme.AUTO -> R.drawable.home_more_menu_auto_mode
+    }
+
+@get:StringRes
+private val PaymentsFromNotifications.label: Int
+    get() = when (this) {
+        PaymentsFromNotifications.Off -> R.string.payments_setting_off
+        PaymentsFromNotifications.On -> R.string.payments_setting_on
+        PaymentsFromNotifications.Stopped -> R.string.payments_setting_stopped
     }
 
 @get:DrawableRes

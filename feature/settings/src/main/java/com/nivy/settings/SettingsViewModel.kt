@@ -115,6 +115,8 @@ class SettingsViewModel @Inject constructor(
             insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
             weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
+            // Left out of Settings until reading notifications is there to turn on.
+            paymentsFromNotifications = null,
         )
     }
 

@@ -23,8 +23,8 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.importdata.csv.domain.dividedByTen
 import com.nivy.importdata.csv.domain.multipliedByTen
-import com.nivy.importdata.csvimport.flow.GreyText
 import com.nivy.ui.R
+import com.nivy.wallet.ui.component.GreyText
 import com.nivy.wallet.ui.edit.core.ChipFrame
 import com.nivy.wallet.ui.edit.core.ChipPart
 import com.nivy.wallet.ui.edit.core.ChipStyle
