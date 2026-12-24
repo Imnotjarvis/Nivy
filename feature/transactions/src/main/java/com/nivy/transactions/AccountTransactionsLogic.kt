@@ -9,9 +9,7 @@ import com.nivy.domain.usecase.transaction.TransactionAmountsUseCase
 import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.domain.pure.transaction.filterOverdue
 import com.nivy.wallet.domain.pure.transaction.filterUpcoming
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
-import kotlin.coroutines.CoroutineContext
 
 /** Due transactions of one account, with totals in the base currency as the screen labels them. */
 class AccountTransactionsLogic @Inject constructor(
@@ -40,20 +38,4 @@ class AccountTransactionsLogic @Inject constructor(
 
     suspend fun total(transactions: List<Transaction>): Double =
         transactionAmountsUseCase.total(transactions, currencyRepository.getBaseCurrency())
-}
-
-/**
- * Loads the [account]'s due transactions in [range], and their totals, into [state], read on [io]. A
- * budget's page lists only what the budget spent: none then, nor any left from another page.
- */
-internal suspend fun AccountTransactionsLogic.loadDue(
-    state: CategoryLoadState,
-    account: Account,
-    range: FromToTimeRange,
-    budgetPage: Boolean,
-    io: CoroutineContext,
-) {
-    suspend fun due(read: suspend () -> List<Transaction>) = if (budgetPage) emptyList() else withContext(io) { read() }
-
-    state.setDue(due { upcoming(account, range) }, due { overdue(account, range) }, ::total)
 }

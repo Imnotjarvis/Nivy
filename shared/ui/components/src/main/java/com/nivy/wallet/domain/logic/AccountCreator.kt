@@ -57,16 +57,16 @@ class AccountCreator @Inject constructor(
         )
     }
 
-    /** Saves the [account], and its [creditCards] unless they're null. */
+    /** Saves the [account], and its [creditCards] and [newBalance] unless they're null. */
     suspend fun editAccount(
         account: Account,
-        newBalance: Double,
+        newBalance: Double?,
         creditCards: List<CreditCard>?,
         onRefreshUI: suspend () -> Unit
     ) = saving(onRefreshUI) {
         accountRepository.save(account)
         creditCards?.let { creditCardRepository.saveAccountCards(account.id, it) }
-        adjustAccountBalanceUseCase.adjust(account = account, newBalance = newBalance)
+        newBalance?.let { adjustAccountBalanceUseCase.adjust(account = account, newBalance = it) }
     }
 
     /** Runs [save] in the background, then [onRefreshUI]; a failure is shown instead. */

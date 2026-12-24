@@ -11,6 +11,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.ColorInt
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.repository.AccountRepository
+import com.nivy.domain.usecase.account.AdjustAccountBalanceUseCase
 import com.nivy.domain.UserWrites
 import com.nivy.ui.R
 import com.nivy.wallet.domain.logic.model.CreateAccountData
@@ -36,8 +37,9 @@ class AccountCreatorTest {
         coEvery { findMaxOrderNum() } returns 0.0
         coEvery { save(any()) } throws SQLiteException("disk I/O error")
     }
+    private val adjustBalance = mockk<AdjustAccountBalanceUseCase>(relaxed = true)
     private val creator = AccountCreator(
-        adjustAccountBalanceUseCase = mockk(relaxed = true),
+        adjustAccountBalanceUseCase = adjustBalance,
         accountRepository = accountRepository,
         creditCardRepository = mockk(relaxed = true),
         userWrites = UserWrites(toaster, saveHaptics),
@@ -103,5 +105,16 @@ class AccountCreatorTest {
         creator.editAccount(bank, newBalance = 0.0, creditCards = null) {}
 
         verify(exactly = 2) { saveHaptics.ended(saved = true) }
+    }
+
+    @Test
+    fun `an account edit adjusts the balance only to a new one`() = runTest {
+        coEvery { accountRepository.save(any()) } returns Unit
+
+        creator.editAccount(bank, newBalance = null, creditCards = null) {}
+        creator.editAccount(bank, newBalance = 80.0, creditCards = null) {}
+
+        coVerify(exactly = 1) { adjustBalance.adjust(any(), any(), any()) }
+        coVerify { adjustBalance.adjust(account = bank, newBalance = 80.0) }
     }
 }

@@ -2,7 +2,6 @@ package com.nivy.transactions
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.viewModelScope
 import com.nivy.base.model.AccountType
@@ -44,7 +43,6 @@ import com.nivy.wallet.data.model.FromToTimeRange
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.data.model.chartDays
 import com.nivy.wallet.data.model.toCloseTimeRange
-import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.logic.AccountCreator
 import com.nivy.wallet.domain.logic.CategoryCreator
 import com.nivy.wallet.domain.pure.transaction.AccountValueFunctions
@@ -53,8 +51,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.UUID
 import javax.inject.Inject
@@ -92,107 +90,58 @@ class TransactionsViewModel @Inject constructor(
     private val nav: Navigation,
 ) : ComposeViewModel<TransactionsState, TransactionsEvent>() {
 
-    private val period = mutableStateOf(periodState.selected)
-    private val contentPeriod = mutableStateOf<TimePeriod?>(periodState.selected)
+    // One view model serves every account's and category's page. It keeps those Back still leads to, for it
+    // to show each as it was left, and the one that's open, last.
+    private val pages = mutableStateOf<List<OpenPage>>(emptyList())
 
-    // The page whose content the state holds: one view model serves every account's and category's.
-    // None before the first load, whose content is the period's as it comes in.
-    private var contentScreen: TransactionsScreen? = null
-    private val categories = mutableStateOf<ImmutableList<Category>>(persistentListOf())
-    private val accounts = mutableStateOf<ImmutableList<Account>>(persistentListOf())
-    private val baseCurrency = mutableStateOf("")
-    private val currency = mutableStateOf("")
-    private val balance = mutableDoubleStateOf(0.0)
-    private val balanceBaseCurrency = mutableStateOf<Double?>(null)
-    private val income = mutableDoubleStateOf(0.0)
-    private val expenses = mutableDoubleStateOf(0.0)
-
-    // Upcoming
-    private val upcoming = mutableStateOf<ImmutableList<Transaction>>(persistentListOf())
-    private val upcomingIncome = mutableDoubleStateOf(0.0)
-    private val upcomingExpenses = mutableDoubleStateOf(0.0)
+    // What the person opens, folds and answers on the page.
     private val upcomingExpanded = mutableStateOf(false)
-
-    // Overdue
-    private val overdue = mutableStateOf<ImmutableList<Transaction>>(persistentListOf())
-    private val overdueIncome = mutableDoubleStateOf(0.0)
-    private val overdueExpenses = mutableDoubleStateOf(0.0)
     private val overdueExpanded = mutableStateOf(true)
-
-    // History
-    private val history =
-        mutableStateOf<ImmutableList<TransactionHistoryItem>>(persistentListOf())
-
-    private val account = mutableStateOf<Account?>(null)
-    private val creditCards = mutableStateOf<ImmutableList<CreditCard>>(persistentListOf())
-    private val category = mutableStateOf<Category?>(null)
-    private val initWithTransactions = mutableStateOf(false)
-    private val treatTransfersAsIncomeExpense = mutableStateOf(false)
+    private val valuesExpanded = mutableStateOf(true)
+    private val periodChartExpanded = mutableStateOf(true)
     private val enableDeletionButton = mutableStateOf(false)
     private val skipAllModalVisible = mutableStateOf(false)
     private val deleteModal1Visible = mutableStateOf(false)
     private val budgetsDeletedToo = mutableStateOf<ImmutableList<String>>(persistentListOf())
     private val choosePeriodModal = mutableStateOf<ChoosePeriodModalData?>(null)
-    private val investment = mutableStateOf<InvestmentData?>(null)
-    private val valuesExpanded = mutableStateOf(true)
-    private val periodChart = mutableStateOf<PeriodChart?>(null)
-    private val periodChartExpanded = mutableStateOf(true)
 
-    // An account's next 30 days; none on a category's or a budget's page.
-    private val nextDays = mutableStateOf<NextDays?>(null)
-
-    private val categoryLoadState = CategoryLoadState(
-        period = period,
-        baseCurrency = baseCurrency,
-        accounts = accounts,
-        category = category,
-        initWithTransactions = initWithTransactions,
-        balance = balance,
-        income = income,
-        expenses = expenses,
-        history = history,
-        upcoming = upcoming,
-        upcomingIncome = upcomingIncome,
-        upcomingExpenses = upcomingExpenses,
-        overdue = overdue,
-        overdueIncome = overdueIncome,
-        overdueExpenses = overdueExpenses,
-        chart = periodChart,
-    )
+    /** The state of [screen]'s page, which isn't whole before all of it is read for the first time. */
+    @Composable
+    fun uiState(screen: TransactionsScreen): TransactionsState = stateOf(pageOf(screen))
 
     @Composable
-    override fun uiState(): TransactionsState {
+    override fun uiState(): TransactionsState = stateOf(pages.value.lastOrNull())
+
+    @Composable
+    private fun stateOf(page: OpenPage?): TransactionsState {
+        val period = page?.period ?: periodState.selected
+        val content = page?.content ?: PageContent()
         return TransactionsState(
-            period = period.value,
-            // What the view model holds is left from the last time a page showed: since the month
-            // changed elsewhere, it's another month's until this one loads. Read once per composition
-            // is enough: the page's is new each time it appears, and a month picked on it also clears
-            // the content period here. A budget's page keeps to the budget's period.
-            contentPeriod = contentPeriod.value?.takeIf {
-                it == periodState.selected || contentScreen?.budgetPage != null
-            },
-            baseCurrency = baseCurrency.value,
-            currency = currency.value,
-            categories = categories.value,
-            accounts = accounts.value,
-            account = account.value,
-            creditCards = creditCards.value,
-            category = category.value,
-            balance = balance.doubleValue,
-            balanceBaseCurrency = balanceBaseCurrency.value,
-            income = income.doubleValue,
-            expenses = expenses.doubleValue,
-            initWithTransactions = initWithTransactions.value,
-            treatTransfersAsIncomeExpense = treatTransfersAsIncomeExpense.value,
-            history = history.value,
-            upcoming = upcoming.value,
+            period = period,
+            // The content is another month's while the one picked is on its way.
+            contentPeriod = content.period?.takeIf { it == period },
+            baseCurrency = content.baseCurrency,
+            currency = content.currency,
+            categories = content.categories,
+            accounts = content.accounts,
+            account = content.account,
+            creditCards = content.creditCards,
+            category = content.category,
+            balance = content.balance,
+            balanceBaseCurrency = content.balanceBaseCurrency,
+            income = content.income,
+            expenses = content.expenses,
+            initWithTransactions = content.initWithTransactions,
+            treatTransfersAsIncomeExpense = content.treatTransfersAsIncomeExpense,
+            history = content.history,
+            upcoming = content.upcoming.transactions,
             upcomingExpanded = upcomingExpanded.value,
-            upcomingIncome = upcomingIncome.doubleValue,
-            upcomingExpenses = upcomingExpenses.doubleValue,
-            overdue = overdue.value,
+            upcomingIncome = content.upcoming.income,
+            upcomingExpenses = content.upcoming.expenses,
+            overdue = content.overdue.transactions,
             overdueExpanded = overdueExpanded.value,
-            overdueIncome = overdueIncome.doubleValue,
-            overdueExpenses = overdueExpenses.doubleValue,
+            overdueIncome = content.overdue.income,
+            overdueExpenses = content.overdue.expenses,
             enableDeletionButton = enableDeletionButton.value,
             skipAllModalVisible = skipAllModalVisible.value,
             deleteModal1Visible = deleteModal1Visible.value,
@@ -200,10 +149,11 @@ class TransactionsViewModel @Inject constructor(
             choosePeriodModal = choosePeriodModal.value,
             showAccountColorsInTransactions = getShouldShowAccountSpecificColorInTransactions(),
             compactTransactions = features.compactTransactionsMode.asEnabledState(),
-            investment = investment.value?.copy(valuesExpanded = valuesExpanded.value),
-            periodChart = periodChart.value,
+            investment = content.investment,
+            valuesExpanded = valuesExpanded.value,
+            periodChart = content.chart,
             periodChartExpanded = periodChartExpanded.value,
-            nextDays = nextDays.value,
+            nextDays = content.nextDays,
         )
     }
 
@@ -212,95 +162,124 @@ class TransactionsViewModel @Inject constructor(
         return features.showAccountColorsInTransactions.asEnabledState()
     }
 
+    // The page opened as [screen], the very one the back stack holds: opened again, it's another.
+    private fun pageOf(screen: TransactionsScreen): OpenPage? = pages.value.find { it.screen === screen }
+
     override fun onEvent(event: TransactionsEvent) {
         when (event) {
             is TransactionsEvent.Delete -> delete(event.screen)
-            is TransactionsEvent.EditAccount -> editAccount(
-                event.screen,
-                event.account,
-                event.newBalance,
-                event.creditCards,
-            )
-
+            is TransactionsEvent.EditAccount -> editAccount(event.account, event.newBalance, event.creditCards)
             is TransactionsEvent.EditCategory -> editCategory(event.updatedCategory)
-            is TransactionsEvent.NextMonth -> nextMonth(event.screen)
-            is TransactionsEvent.PayOrGet -> payOrGet(event.screen, event.transaction)
-            is TransactionsEvent.PreviousMonth -> previousMonth(event.screen)
-            is TransactionsEvent.SetPeriod -> setPeriod(event.screen, event.period)
-            is TransactionsEvent.SkipTransaction -> skipTransaction(event.screen, event.transaction)
-            is TransactionsEvent.SkipTransactions -> skipTransactions(
-                event.screen,
-                event.transactions
-            )
-
-            is TransactionsEvent.UpdateAccountDeletionState -> updateAccountDeletionState(
-                event.confirmationText
-            )
-
+            is TransactionsEvent.NextMonth -> changeMonth(months = 1L)
+            is TransactionsEvent.PayOrGet -> payOrGet(event.transaction)
+            is TransactionsEvent.PreviousMonth -> changeMonth(months = -1L)
+            is TransactionsEvent.SetPeriod -> setPeriod(event.period)
+            is TransactionsEvent.SkipTransaction -> skipTransactions(listOf(event.transaction))
+            is TransactionsEvent.SkipTransactions -> skipTransactions(event.transactions)
+            is TransactionsEvent.UpdateAccountDeletionState -> updateAccountDeletionState(event.confirmationText)
             is TransactionsEvent.SetOverdueExpanded -> setOverdueExpanded(event.expanded)
             is TransactionsEvent.SetUpcomingExpanded -> setUpcomingExpanded(event.expanded)
             is TransactionsEvent.SetValuesExpanded -> valuesExpanded.value = event.expanded
             is TransactionsEvent.SetPeriodChartExpanded -> setPeriodChartExpanded(event.expanded)
-            is TransactionsEvent.SaveValue -> saveValue(event.screen, event.value)
-            is TransactionsEvent.DeleteValue -> deleteValue(event.screen, event.value)
+            is TransactionsEvent.SaveValue -> saveValue(event.value)
+            is TransactionsEvent.DeleteValue -> deleteValue(event.value)
             is TransactionsEvent.SetSkipAllModalVisible -> setSkipAllModalVisible(event.visible)
             is TransactionsEvent.OnDeleteModal1Visible -> setDeleteModal1Visible(event.delete)
             is TransactionsEvent.OnChoosePeriodModalData -> setChoosePeriodModalData(event.data)
         }
     }
 
-    private suspend fun initForAccount(initialAccount: Account, budget: Budget?) {
-        account.value = initialAccount
-        creditCards.value = creditCardRepository.findByAccount(initialAccount.id).toImmutableList()
-        val range = period.value.toRange(periodState.startDayOfMonth, timeConverter, timeProvider)
-
-        currency.value = initialAccount.asset.code
-
-        val balanceOutput = accountBalanceUseCase.balance(
-            account = initialAccount
+    // All that [screen]'s page shows of [period]; null when its account or category is gone: deleted on a
+    // page opened from this one, which went back here.
+    private suspend fun read(screen: TransactionsScreen, period: TimePeriod): PageContent? {
+        val baseCurrency = currencyRepository.getBaseCurrency().code
+        val page = PageContent(
+            period = period,
+            baseCurrency = baseCurrency,
+            currency = baseCurrency,
+            categories = categoryRepository.findAll().toImmutableList(),
+            accounts = accountRepository.findAll().toImmutableList(),
+            // A budget's page's period controls do nothing, as on a page given its transactions.
+            initWithTransactions = screen.budgetPage != null,
+            treatTransfersAsIncomeExpense = appPreferences.transfersAsIncomeExpense(),
         )
-        val balanceValue = balanceOutput.balance.toDouble()
-        balance.doubleValue = balanceValue
-        investment.value = if (initialAccount.type == AccountType.INVESTMENT) {
-            accountInvestmentData.investmentData(
-                initialAccount,
-                balanceValue,
-                balanceOutput.gain?.toDouble(),
-                balanceOutput.cash?.toDouble(),
-                valuesExpanded.value,
-            )
-        } else {
-            null
-        }
-        if (baseCurrency.value != currency.value) {
-            balanceBaseCurrency.value = BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(baseCurrency.value))
-                .inBaseOrNull(balanceValue, AssetCode.unsafe(currency.value))
-        }
+        val accountId = screen.accountId
+        val categoryId = screen.categoryId
+        return when {
+            accountId != null -> accountRepository.findById(AccountId(accountId))
+                ?.let { readAccount(page, it, period, screen.budgetPage?.budget) }
 
-        val includeTransfersInCalc = appPreferences.transfersAsIncomeExpense()
+            // The pie chart's account transfers slice also has a category id: it's "unspecified".
+            screen.unspecifiedCategory && categoryId != null && screen.transactions.isNotEmpty() ->
+                categoryPeriodLoader.forAccountTransfers(page, screen.accountIdFilterList, screen.transactions)
+
+            categoryId != null -> categoryRepository.findById(CategoryId(categoryId))
+                ?.let { categoryPeriodLoader.forCategory(page, it, screen.accountIdFilterList, screen.transactions) }
+
+            screen.unspecifiedCategory ->
+                categoryPeriodLoader.forCategory(page, null, screen.accountIdFilterList, screen.transactions)
+
+            else -> error("no id provided")
+        }
+    }
+
+    // The [page] of [account] in [period]; opened from a budget's page, with only what [budget] spent from it.
+    private suspend fun readAccount(
+        page: PageContent,
+        account: Account,
+        period: TimePeriod,
+        budget: Budget?,
+    ): PageContent {
+        val range = period.toRange(periodState.startDayOfMonth, timeConverter, timeProvider)
+        val balance = accountBalanceUseCase.balance(account = account)
+        val balanceValue = balance.balance.toDouble()
+        val transfersCounted = page.treatTransfersAsIncomeExpense
 
         // The account's transactions in the period, read once: its totals, history and chart all come from them.
-        val accountTransactions = accountTransactionsUseCase.transactions(
-            accountId = initialAccount.id.value,
+        val transactions = accountTransactionsUseCase.transactions(
+            accountId = account.id.value,
             range = range.toCloseTimeRange()
-        ).let { budget?.expensesIn(it) ?: it } // On a budget's page, only what the budget spent from it.
-        val incomeExpensePair = accountIncomeExpenseUseCase.incomeExpenseOf(
-            account = initialAccount,
-            transactions = accountTransactions,
-            includeTransfersInCalc = includeTransfersInCalc
+        ).let { budget?.expensesIn(it) ?: it }
+        val incomeExpense = accountIncomeExpenseUseCase.incomeExpenseOf(
+            account = account,
+            transactions = transactions,
+            includeTransfersInCalc = transfersCounted
         )
-        income.doubleValue = incomeExpensePair.income.toDouble()
-        expenses.doubleValue = incomeExpensePair.expense.toDouble()
 
-        history.value = transactionsWithDateDividersUseCase.withDateDividers(
-            baseCurrency = baseCurrency.value,
-            transactions = accountTransactions.filter { it.settled }
-        ).toImmutableList()
-        periodChart.value = accountChartOf(initialAccount, range, accountTransactions, includeTransfersInCalc)
-
-        accountLogic.loadDue(categoryLoadState, initialAccount, range, budget != null, dispatchers.io)
-        // From the balance the page shows, whatever its period; a budget's page doesn't look ahead.
-        nextDays.value = if (budget == null) nextDaysLoader.load(initialAccount, balanceValue) else null
+        return page.copy(
+            currency = account.asset.code,
+            account = account,
+            creditCards = creditCardRepository.findByAccount(account.id).toImmutableList(),
+            balance = balanceValue,
+            balanceBaseCurrency = if (account.asset.code == page.baseCurrency) {
+                null
+            } else {
+                BaseCurrencyRates(exchangeUseCase, AssetCode.unsafe(page.baseCurrency))
+                    .inBaseOrNull(balanceValue, account.asset)
+            },
+            investment = if (account.type == AccountType.INVESTMENT) {
+                accountInvestmentData.investmentData(
+                    account,
+                    balanceValue,
+                    balance.gain?.toDouble(),
+                    balance.cash?.toDouble(),
+                )
+            } else {
+                null
+            },
+            income = incomeExpense.income.toDouble(),
+            expenses = incomeExpense.expense.toDouble(),
+            history = transactionsWithDateDividersUseCase.withDateDividers(
+                baseCurrency = page.baseCurrency,
+                transactions = transactions.filter { it.settled }
+            ).toImmutableList(),
+            chart = accountChartOf(account, range, transactions, transfersCounted),
+            // A budget's page lists only what the budget spent, so nothing due, and doesn't look ahead.
+            upcoming = if (budget == null) dueOf(accountLogic.upcoming(account, range), accountLogic::total) else Due(),
+            overdue = if (budget == null) dueOf(accountLogic.overdue(account, range), accountLogic::total) else Due(),
+            // From the balance the page shows, whatever its period.
+            nextDays = if (budget == null) nextDaysLoader.load(account, balanceValue) else null,
+        )
     }
 
     /**
@@ -332,20 +311,6 @@ class TransactionsViewModel @Inject constructor(
         return accountChart(days, today, flows)
     }
 
-    /**
-     * The [page]'s account or category is gone: deleted on a page opened from this one, which went
-     * back here. There's nothing to show, so this page goes back too.
-     */
-    private suspend fun backFromGonePage(page: TransactionsScreen) = nav.backFrom(page)
-
-    private fun reset() {
-        account.value = null
-        category.value = null
-        investment.value = null
-        periodChart.value = null
-        nextDays.value = null
-    }
-
     private fun setUpcomingExpanded(expanded: Boolean) {
         upcomingExpanded.value = expanded
     }
@@ -361,44 +326,22 @@ class TransactionsViewModel @Inject constructor(
     }
 
     // A period chosen in the dialog is the one the app's screens show from then on.
-    private fun setPeriod(
-        screen: TransactionsScreen,
-        period: TimePeriod,
-    ) {
+    private fun setPeriod(period: TimePeriod) {
         periodState.select(period)
-        start(
-            screen = screen,
-            timePeriod = period,
-            reset = false
-        )
+        reload()
     }
 
     private fun setSkipAllModalVisible(visible: Boolean) {
         skipAllModalVisible.value = visible
     }
 
-    private fun nextMonth(screen: TransactionsScreen) {
-        val month = period.value.month
-        val year = period.value.year ?: timeProvider.localDateNow().year
-        if (month != null) {
-            start(
-                screen = screen,
-                timePeriod = periodState.selectMonth(month, 1L, year),
-                reset = false
-            )
-        }
-    }
-
-    private fun previousMonth(screen: TransactionsScreen) {
-        val month = period.value.month
-        val year = period.value.year ?: timeProvider.localDateNow().year
-        if (month != null) {
-            start(
-                screen = screen,
-                timePeriod = periodState.selectMonth(month, -1L, year),
-                reset = false
-            )
-        }
+    // Goes [months] on from the month the page is on, or back.
+    private fun changeMonth(months: Long) {
+        val period = pages.value.lastOrNull()?.period ?: return
+        val month = period.month ?: return
+        val year = period.year ?: timeProvider.localDateNow().year
+        periodState.selectMonth(month, months, year)
+        reload()
     }
 
     private fun delete(screen: TransactionsScreen) {
@@ -418,10 +361,11 @@ class TransactionsViewModel @Inject constructor(
     }
 
     private fun setDeleteModal1Visible(visible: Boolean) {
+        val content = pages.value.lastOrNull()?.content ?: return
         viewModelScope.launch {
             if (visible) {
                 budgetsDeletedToo.value = accountCategoryDeletion
-                    .budgetsDeletedWith(account = account.value?.id, category = category.value?.id)
+                    .budgetsDeletedWith(account = content.account?.id, category = content.category?.id)
                     .map { it.name.value }
                     .toImmutableList()
             }
@@ -435,142 +379,93 @@ class TransactionsViewModel @Inject constructor(
 
     private fun editCategory(updatedCategory: Category) {
         viewModelScope.launch {
-            categoryCreator.editCategory(updatedCategory) {
-                category.value = it
-            }
+            categoryCreator.editCategory(updatedCategory) { reload() }
         }
     }
 
     private fun editAccount(
-        screen: TransactionsScreen,
         account: Account,
-        newBalance: Double,
+        newBalance: Double?,
         creditCards: List<CreditCard>?,
     ) {
         viewModelScope.launch {
-            accountCreator.editAccount(account, newBalance, creditCards) {
-                start(
-                    screen = screen,
-                    timePeriod = period.value,
-                    reset = false
-                )
-            }
+            accountCreator.editAccount(account, newBalance, creditCards) { reload() }
         }
     }
 
-    private fun saveValue(screen: TransactionsScreen, value: AccountValue) {
+    private fun saveValue(value: AccountValue) {
         viewModelScope.launch {
             if (userWrites.save(R.string.msg_change_not_saved) { accountValueRepository.save(value) }) {
-                start(screen = screen, timePeriod = period.value, reset = false)
+                reload()
             }
         }
     }
 
-    private fun deleteValue(screen: TransactionsScreen, value: AccountValue) {
-        val currency = account.value?.asset ?: return
+    private fun deleteValue(value: AccountValue) {
+        val currency = pages.value.lastOrNull()?.content?.account?.asset ?: return
         viewModelScope.launch {
             if (userWrites.run(R.string.msg_change_not_saved) { deleteWithUndo.accountValue(value, currency) }) {
-                start(screen = screen, timePeriod = period.value, reset = false)
+                reload()
             }
         }
     }
 
-    private fun payOrGet(screen: TransactionsScreen, transaction: Transaction) {
+    private fun payOrGet(transaction: Transaction) {
         viewModelScope.launch {
             if (userWrites.save(R.string.msg_change_not_saved) { dueTransactionsUseCase.pay(transaction) }) {
-                start(screen = screen, reset = false)
+                reload()
             }
         }
     }
 
-    private fun skipTransaction(screen: TransactionsScreen, transaction: Transaction) {
-        skipTransactions(screen, listOf(transaction))
-    }
-
-    private fun skipTransactions(screen: TransactionsScreen, transactions: List<Transaction>) {
+    private fun skipTransactions(transactions: List<Transaction>) {
         viewModelScope.launch {
             if (userWrites.run(R.string.msg_change_not_saved) { dueTransactionsUseCase.skip(transactions) }) {
-                start(screen = screen, reset = false)
+                reload()
             }
         }
     }
 
     private fun updateAccountDeletionState(confirmationText: String) {
-        enableDeletionButton.value = account.value?.name?.value == confirmationText ||
-                category.value?.name?.value == confirmationText
+        val content = pages.value.lastOrNull()?.content ?: return
+        enableDeletionButton.value = content.account?.name?.value == confirmationText ||
+                content.category?.name?.value == confirmationText
     }
 
-    private var loadJob: Job? = null
-
-    // Whether the state holds [timePeriod]'s content of [screen], or the content coming in before the
-    // first load ends.
-    private fun holdsContent(screen: TransactionsScreen, timePeriod: TimePeriod): Boolean =
-        timePeriod == contentPeriod.value && (contentScreen == null || contentScreen == screen)
-
+    /**
+     * Reads [screen]'s page as it opens, and as Back comes to it, over [timePeriod], and shows it once all of
+     * it is there. Until then it stays as it was left, and one just opened shows nothing.
+     */
     fun start(
         screen: TransactionsScreen,
         timePeriod: TimePeriod = periodState.selected,
-        reset: Boolean = true,
     ) {
-        if (reset) {
-            reset()
-        }
+        val page = pageOf(screen) ?: OpenPage(screen, timePeriod)
+        val (behind, left) = (pages.value - page).partition { nav.isOpen(it.screen) }
+        left.forEach { it.reading?.cancel() }
+        pages.value = behind + page
+        load(page, timePeriod)
+    }
 
+    // Reads the page that's open again after a change. It may be another than the one the change was made on,
+    // when that's saved late: what changed may show on it too, and Back reads the other.
+    private fun reload() {
+        load(pages.value.lastOrNull() ?: return, periodState.selected)
+    }
+
+    private fun load(page: OpenPage, timePeriod: TimePeriod) {
         // A newer load replaces one still running, which would otherwise put back what it read:
         // a month chosen after another would show the other one's figures.
-        loadJob?.cancel()
-        // A budget's page keeps to the budget's period, whichever the app's is.
-        val pagePeriod = screen.budgetPage?.period() ?: timePeriod
-        loadJob = viewModelScope.launch {
-            period.value = pagePeriod
-            // Another period's or another page's content is on its way: until all of it is, what the
-            // state holds isn't whole.
-            if (!holdsContent(screen, pagePeriod)) contentPeriod.value = null
-
-            val baseCurrencyValue = currencyRepository.getBaseCurrency().code
-            baseCurrency.value = baseCurrencyValue
-            currency.value = baseCurrency.value
-
-            categories.value = categoryRepository.findAll().toImmutableList()
-            accounts.value = accountRepository.findAll().toImmutableList()
-            // A budget's page's period controls do nothing, as on a page given its transactions.
-            initWithTransactions.value = screen.budgetPage != null
-            treatTransfersAsIncomeExpense.value = appPreferences.transfersAsIncomeExpense()
+        page.reading?.cancel()
+        page.reading = viewModelScope.launch {
+            // A budget's page keeps to the budget's period, whichever the app's is.
+            val period = page.screen.budgetPage?.period() ?: timePeriod
+            page.period = period
             periodChartExpanded.value = appPreferences.periodChartExpanded()
-
-            when {
-                screen.accountId != null -> {
-                    val pageAccount = accountRepository.findById(AccountId(screen.accountId!!))
-                        ?: return@launch backFromGonePage(screen)
-                    initForAccount(pageAccount, screen.budgetPage?.budget)
-                }
-
-                // The pie chart's account transfers slice also has a category id: it's "unspecified".
-                screen.unspecifiedCategory && screen.categoryId != null && screen.transactions.isNotEmpty() -> {
-                    categoryPeriodLoader.initForAccountTransfersCategory(
-                        categoryLoadState,
-                        screen.accountIdFilterList,
-                        screen.transactions
-                    )
-                }
-
-                screen.categoryId != null || screen.unspecifiedCategory -> {
-                    val pageCategory = screen.categoryId?.let {
-                        categoryRepository.findById(CategoryId(it)) ?: return@launch backFromGonePage(screen)
-                    }
-                    categoryPeriodLoader.initForCategory(
-                        categoryLoadState,
-                        pageCategory,
-                        screen.accountIdFilterList,
-                        screen.transactions
-                    )
-                }
-
-                else -> error("no id provided")
-            }
-            // Written last: the page shows the period's content once all of it is there.
-            contentScreen = screen
-            contentPeriod.value = pagePeriod
+            // Off the main thread from the first to the last: back on it between two of them, each would
+            // wait for the page's opening to draw its next frame.
+            page.content = withContext(dispatchers.io) { read(page.screen, period) }
+                ?: return@launch nav.backFrom(page.screen)
         }
     }
 }

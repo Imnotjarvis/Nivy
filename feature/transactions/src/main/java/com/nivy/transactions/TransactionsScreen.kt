@@ -13,12 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.lazy.LazyListState
@@ -29,6 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nivy.data.model.Account
 import com.nivy.data.model.Transaction
 import com.nivy.design.system.motion.ChangingContent
 import com.nivy.design.system.motion.InPlace
@@ -71,10 +70,9 @@ import com.nivy.design.system.colors.accountColor
 @Composable
 fun BoxWithConstraintsScope.TransactionsScreen(screen: TransactionsScreen) {
     val viewModel: TransactionsViewModel = screenScopedViewModel()
-    val uiState = viewModel.uiState()
+    val uiState = viewModel.uiState(screen)
 
-    // Keyed on the screen: opening another account or category from here reuses this composable.
-    PageLoadEffect(screen) { opening -> viewModel.start(screen, reset = opening) }
+    PageLoadEffect(screen) { viewModel.start(screen) }
 
     UI(screen = screen, state = uiState, onEvent = viewModel::onEvent)
 }
@@ -86,13 +84,23 @@ internal fun BoxWithConstraintsScope.UI(
     state: TransactionsState,
     onEvent: (TransactionsEvent) -> Unit,
 ) {
+    // What the page shows is the last content that was whole: while another month's is on its way, the
+    // one before stays, then turns into it where it is. The same month read again changes at once.
+    val whole = rememberLastWhole(state) { state.contentPeriod != null }
+    // Where Back left the list, taken as the page comes: the one it goes back from then leaves its own.
+    val listState = rememberScrollPositionListState(key = "item_stats_lazy_column", screen = screen)
+    // Before any was whole, nothing: a part that came later would push down those already under it.
+    if (whole.contentPeriod == null) return
+    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
+    // The latest state says the rest: the month picked, what's open or folded, and the dialogs.
+    val shown = month.shown
     // Taken out of the state, so that the actions below change only when what they use does.
-    val account = state.account
-    val category = state.category
-    val creditCards = state.creditCards
-    val currency = state.currency
-    val balance = state.balance
-    val investment = state.investment
+    val account = shown.account
+    val category = shown.category
+    val creditCards = shown.creditCards
+    val currency = shown.currency
+    val balance = shown.balance
+    val investment = shown.investment
     val periodState = LocalPeriodState.current
     val screenSize = LocalScreenSize.current
     val pickedColor = account?.let { accountColor(it.color.value) }
@@ -120,20 +128,12 @@ internal fun BoxWithConstraintsScope.UI(
         )
     }
 
-    // What the page shows of a month is the last of it that was whole: while another month's content
-    // is on its way, the one before stays, then turns into it where it is. The same month loading again
-    // changes at once. Before any was whole, it's what there is, and the first whole content takes its
-    // place at once.
-    val whole = rememberLastWhole(state) { state.contentPeriod != null }
-    val month = rememberChangeInPlace(target = whole, contentKey = { it.contentPeriod })
-    // For what changes with the month: the rest, as an account's balance, is the latest state's.
-    val shown = month.shown
     var chartFolding by remember { mutableStateOf(false) }
-    val rowsMotion = rowsMotion(state, month, folding = chartFolding)
+    val rowsMotion = rowsMotion(month, folding = chartFolding)
     // The rows' actions are made here, as the list's content isn't composable and can't remember
     // them: given new ones each time, every row would be composed again.
-    val onPayOrGet = { transaction: Transaction -> onEvent(TransactionsEvent.PayOrGet(screen, transaction)) }
-    val onSkip = { transaction: Transaction -> onEvent(TransactionsEvent.SkipTransaction(screen, transaction)) }
+    val onPayOrGet = { transaction: Transaction -> onEvent(TransactionsEvent.PayOrGet(transaction)) }
+    val onSkip = { transaction: Transaction -> onEvent(TransactionsEvent.SkipTransaction(transaction)) }
     val setUpcomingExpanded = { expanded: Boolean -> onEvent(TransactionsEvent.SetUpcomingExpanded(expanded)) }
     val setOverdueExpanded = { expanded: Boolean -> onEvent(TransactionsEvent.SetOverdueExpanded(expanded)) }
 
@@ -142,19 +142,15 @@ internal fun BoxWithConstraintsScope.UI(
         modifier = Modifier
             .fillMaxSize()
             .background(itemColor)
-            .thenIf(!state.initWithTransactions) {
+            .thenIf(!shown.initWithTransactions) {
                 horizontalSwipeListener(
                     sensitivity = 150,
                     state = swipeListenerState,
-                    onSwipeLeft = { onEvent(TransactionsEvent.NextMonth(screen)) },
-                    onSwipeRight = { onEvent(TransactionsEvent.PreviousMonth(screen)) },
+                    onSwipeLeft = { onEvent(TransactionsEvent.NextMonth) },
+                    onSwipeRight = { onEvent(TransactionsEvent.PreviousMonth) },
                 )
             }
     ) {
-        val listState = rememberScrollPositionListState(
-            key = "item_stats_lazy_column",
-            screen = screen
-        )
         val valuesShown = investment?.values?.isNotEmpty() == true
         val surface = MaterialTheme.colorScheme.surface
         val density = LocalDensity.current
@@ -185,7 +181,6 @@ internal fun BoxWithConstraintsScope.UI(
                 Spacer(Modifier.statusBarsPadding())
                 Header(
                     screen = screen,
-                    state = state,
                     month = month,
                     itemColor = itemColor,
                     pickedColor = pickedColor,
@@ -221,10 +216,10 @@ internal fun BoxWithConstraintsScope.UI(
                             }
 
                             SectionDivider(
-                                expanded = investment.valuesExpanded,
+                                expanded = state.valuesExpanded,
                                 title = stringResource(R.string.value_updates),
                                 titleColor = Nivy,
-                                baseCurrency = state.baseCurrency,
+                                baseCurrency = shown.baseCurrency,
                                 income = 0.0,
                                 expenses = 0.0,
                                 showIncomeExpenseRow = false,
@@ -233,7 +228,7 @@ internal fun BoxWithConstraintsScope.UI(
                         }
                     }
                 }
-                if (investment.valuesExpanded) {
+                if (state.valuesExpanded) {
                     items(investment.values, key = { it.value.id.value }) { entry ->
                         Spacer(Modifier.height(12.dp))
                         ValueEntryRow(entry = entry, currency = currency) {
@@ -247,14 +242,13 @@ internal fun BoxWithConstraintsScope.UI(
                 }
             }
 
-            nextDaysItem(state.nextDays, screen.accountId, itemColor) { chartFolding = it }
+            nextDaysItem(shown.nextDays, screen.accountId, itemColor) { chartFolding = it }
 
             choosePeriodModal(
-                screen = screen,
                 period = state.period,
-                initWithTransactions = state.initWithTransactions,
+                initWithTransactions = shown.initWithTransactions,
                 // After the values or the next days the surface has started: no header color behind its corners.
-                itemColor = if (valuesShown || state.nextDays != null) surface else itemColor,
+                itemColor = if (valuesShown || shown.nextDays != null) surface else itemColor,
                 onEvent = onEvent,
             )
 
@@ -267,7 +261,7 @@ internal fun BoxWithConstraintsScope.UI(
                         modifier = Modifier.animateItem(
                             fadeInSpec = null,
                             placementSpec = null,
-                            fadeOutSpec = if (rowsMotion == RowsMotion.Still) null else appearTween(),
+                            fadeOutSpec = appearTween(),
                         ),
                     ) {
                         PeriodChartPanel(
@@ -284,7 +278,7 @@ internal fun BoxWithConstraintsScope.UI(
             }
 
             transactions(
-                baseData = AppBaseData(state.baseCurrency, state.accounts, state.categories),
+                baseData = AppBaseData(shown.baseCurrency, shown.accounts, shown.categories),
                 upcoming = DueSection(
                     trns = shown.upcoming,
                     stats = IncomeExpensePair(
@@ -341,7 +335,8 @@ internal fun BoxWithConstraintsScope.UI(
         modal = accountModalData,
         onCreateAccount = { },
         onEditAccount = { edited, newBalance, cards ->
-            onEvent(TransactionsEvent.EditAccount(screen, edited, newBalance, cards))
+            val balanceToSave = accountModalData?.balanceToSave(edited, newBalance)
+            onEvent(TransactionsEvent.EditAccount(edited, balanceToSave, cards))
         },
         dismiss = {
             accountModalData = null
@@ -352,47 +347,33 @@ internal fun BoxWithConstraintsScope.UI(
         modal = state.choosePeriodModal,
         dismiss = { onEvent(TransactionsEvent.OnChoosePeriodModalData(null)) },
     ) {
-        onEvent(TransactionsEvent.SetPeriod(screen, it))
+        onEvent(TransactionsEvent.SetPeriod(it))
     }
 
     AccountValueModal(
         modal = valueModalData,
-        onSave = { onEvent(TransactionsEvent.SaveValue(screen, it)) },
-        onDelete = { onEvent(TransactionsEvent.DeleteValue(screen, it)) },
+        onSave = { onEvent(TransactionsEvent.SaveValue(it)) },
+        onDelete = { onEvent(TransactionsEvent.DeleteValue(it)) },
         dismiss = {
             valueModalData = null
         }
     )
 }
 
+/**
+ * The [balance] to give the [edited] account as the dialog closes; null when it's the one it opened with,
+ * for it to stay what it is: the page may not have been read again when it opened. An account of another type
+ * keeps the balance that was shown: only an investment account's is its last value.
+ */
+internal fun AccountModalData.balanceToSave(edited: Account, balance: Double): Double? =
+    balance.takeIf { it != this.balance || edited.type != account?.type }
+
 // How the rows move: as another month's take their place, each comes and goes where it is; in the same
 // month, those around one that comes or goes slide to their new places. While the chart folds or opens
 // they follow its edge: sliding on their own, they'd trail behind it. They still fade, as another month can
-// come before it's done. Until whole content has been drawn they don't move at all, for what's left from
-// another month or another page to be replaced, not faded out row by row. A lazy list fades a row in by
-// how it moves in the frame it's added, and out by how it did the last time it was drawn: the rows move
-// from the frame after whole content is drawn, and still do while another month's content is on its way.
-@Composable
-private fun rowsMotion(
-    state: TransactionsState,
-    month: ChangingContent<TransactionsState>,
-    folding: Boolean,
-): RowsMotion {
-    val shown = month.shown.contentPeriod
-    // Without whole content for the month that shows, what's on its way is another page's.
-    val whole = shown != null && (state.contentPeriod != null || state.period != shown)
-    var wasWhole by remember { mutableStateOf(false) }
-    LaunchedEffect(whole) {
-        withFrameNanos {}
-        wasWhole = whole
-    }
-    return when {
-        month.changing -> RowsMotion.InPlace
-        !whole || !wasWhole -> RowsMotion.Still
-        folding -> RowsMotion.InPlace
-        else -> RowsMotion.Each
-    }
-}
+// come before it's done.
+private fun rowsMotion(month: ChangingContent<TransactionsState>, folding: Boolean): RowsMotion =
+    if (month.changing || folding) RowsMotion.InPlace else RowsMotion.Each
 
 // Rounded corners top effect: the list's surface starts under the header, its corners over the
 // header's color.

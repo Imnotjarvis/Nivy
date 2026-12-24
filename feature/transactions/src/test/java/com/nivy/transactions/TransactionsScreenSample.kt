@@ -35,6 +35,8 @@ fun TransactionsUiTest(isDark: Boolean) {
                             type = TransactionType.EXPENSE,
                             account = previewAccount("Cash", color = GreenDark, currency = "BGN", id = UUID(1L, 2L)),
                             amount = 10.0,
+                            // The same payment each time this is composed: another one would fade in.
+                            id = UUID(3L, 4L),
                         )
                     ),
                     periodChart = null,
