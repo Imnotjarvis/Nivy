@@ -13,6 +13,7 @@ import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.shouldBe
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -85,14 +86,26 @@ class LoansListTest {
         texts() shouldContain "You're owed"
     }
 
-    // The list with [state], its loans paid back folded, on the samples' stopped clock.
-    private fun list(state: LoanScreenState) {
+    @Test
+    fun `a loan read as open and as paid back is a row in each`() {
+        // when: its last record deleted, the list reloads
+        list(
+            LoanSamples.listState(open = listOf(LoanSamples.CarShown), paidBack = listOf(LoanSamples.CarShown)),
+            paidBackUnfolded = true,
+        )
+
+        // then: with the same key twice, the list would have thrown
+        texts().count { it == LoanSamples.CarShown.loan.name.value } shouldBe 2
+    }
+
+    // The list with [state], its loans paid back folded unless said, on the samples' stopped clock.
+    private fun list(state: LoanScreenState, paidBackUnfolded: Boolean = false) {
         paparazzi.snapshot {
             NivyPreview(theme = Theme.LIGHT, timeProvider = LoanSamples.FixedTime) {
                 root = LocalView.current as RootForTest
                 LoansOneList(
                     state = state,
-                    paidBackUnfolded = false,
+                    paidBackUnfolded = paidBackUnfolded,
                     setPaidBackUnfolded = {},
                     onBack = {},
                     onOpen = {},

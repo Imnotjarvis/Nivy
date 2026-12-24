@@ -153,18 +153,25 @@ internal class CategoryLoadState(
     val overdueExpenses: MutableDoubleState,
     val chart: MutableState<PeriodChart?>,
 ) {
-    /** The due transactions the page lists, and what they bring in and take out, as [total] adds them up. */
+    /**
+     * The due transactions the page lists, and what they bring in and take out, as [total] adds them up.
+     * Written together, once added up: until then, a payment moved from one list to the other was in both.
+     */
     suspend fun setDue(
         upcoming: List<Transaction>,
         overdue: List<Transaction>,
         total: suspend (List<Transaction>) -> Double,
     ) {
+        val upcomingIn = total(upcoming.filterIsInstance<Income>())
+        val upcomingOut = total(upcoming.filterIsInstance<Expense>())
+        val overdueIn = total(overdue.filterIsInstance<Income>())
+        val overdueOut = total(overdue.filterIsInstance<Expense>())
         this.upcoming.value = upcoming.toImmutableList()
-        upcomingIncome.doubleValue = total(upcoming.filterIsInstance<Income>())
-        upcomingExpenses.doubleValue = total(upcoming.filterIsInstance<Expense>())
+        upcomingIncome.doubleValue = upcomingIn
+        upcomingExpenses.doubleValue = upcomingOut
         this.overdue.value = overdue.toImmutableList()
-        overdueIncome.doubleValue = total(overdue.filterIsInstance<Income>())
-        overdueExpenses.doubleValue = total(overdue.filterIsInstance<Expense>())
+        overdueIncome.doubleValue = overdueIn
+        overdueExpenses.doubleValue = overdueOut
     }
 }
 

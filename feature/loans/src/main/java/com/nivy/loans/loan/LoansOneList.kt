@@ -62,8 +62,9 @@ internal fun LoansOneList(
             }
         }
 
-        // A loan added or paid back shows where it is at once, as before.
-        itemsIndexed(open, key = { _, item -> item.loan.id.value }) { index, loan ->
+        // A loan added or paid back shows where it is at once, as before. Each list has its own keys: a loan
+        // can be in both while they reload, and the same key twice closes the app.
+        itemsIndexed(open, key = { _, item -> "open ${item.loan.id.value}" }) { index, loan ->
             val last = index == open.lastIndex
             LoanRow(
                 modifier = Modifier.padding(bottom = if (last) 16.dp else 0.dp),
@@ -113,7 +114,7 @@ internal fun LoansOneList(
 
             // Unfolded, the rows fade in, as Planned payments' do; folded, they fade out.
             if (paidBackUnfolded) {
-                itemsIndexed(paidBack, key = { _, item -> item.loan.id.value }) { index, loan ->
+                itemsIndexed(paidBack, key = { _, item -> "paid back ${item.loan.id.value}" }) { index, loan ->
                     Animated {
                         LoanRow(
                             displayLoan = loan,

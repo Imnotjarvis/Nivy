@@ -211,7 +211,9 @@ private fun LazyListScope.section(
     }
 
     if (expanded) {
-        itemsIndexed(plans, key = { _, item -> item.rule.id.value }) { index, item ->
+        // The section's own keys: a plan changed to repeat, or not to, can be in both while they reload, and
+        // a list with the same key twice closes the app.
+        itemsIndexed(plans, key = { _, item -> "$key ${item.rule.id.value}" }) { index, item ->
             Animated {
                 PlannedPaymentRow(
                     baseCurrency = rows.currency,

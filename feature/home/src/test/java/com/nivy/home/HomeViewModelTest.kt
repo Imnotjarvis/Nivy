@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteFullException
 import com.nivy.base.SaveHaptics
 import com.nivy.base.TestDispatchersProvider
 import com.nivy.base.Toaster
+import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
 import com.nivy.base.time.impl.TestTimeConverter
 import com.nivy.data.DataObserver
@@ -16,6 +17,7 @@ import com.nivy.data.model.primitive.AssetCode
 import com.nivy.data.model.primitive.NotBlankTrimmedString
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.preferences.AppPreferences
+import com.nivy.design.system.colors.Palette
 import com.nivy.domain.UserWrites
 import com.nivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.nivy.domain.usecase.planned.DueTransactionsUseCase
@@ -40,6 +42,8 @@ import com.nivy.wallet.domain.data.TransactionHistoryDateDivider
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 import com.nivy.wallet.domain.pure.data.ClosedTimeRange
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
+import com.nivy.wallet.ui.previewAccount
+import com.nivy.wallet.ui.previewTransaction
 import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
@@ -74,6 +78,13 @@ class HomeViewModelTest : ComposeViewModelTest() {
     private val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     private val historyWithDateDividers = mockk<HistoryWithDateDividersUseCase> {
         coEvery { history(any(), any()) } returns monthsTransactions
+    }
+
+    private val upcomingTransactions = mockk<UpcomingTransactionsUseCase> {
+        coEvery { upcoming(any(), any()) } returns UpcomingTransactions(IncomeExpensePair.zero(), emptyList())
+    }
+    private val overdueTransactions = mockk<OverdueTransactionsUseCase> {
+        coEvery { overdue(any(), any()) } returns OverdueTransactions(IncomeExpensePair.zero(), emptyList())
     }
 
     // What's left a day in the running month.
@@ -111,12 +122,8 @@ class HomeViewModelTest : ComposeViewModelTest() {
         currencyRepository = mockk { coEvery { getBaseCurrency() } returns AssetCode.unsafe("EUR") },
         accountRepository = mockk { coEvery { findAll() } returns persistentListOf() },
         categoryRepository = mockk { coEvery { findAll() } returns emptyList() },
-        upcomingTransactionsUseCase = mockk<UpcomingTransactionsUseCase> {
-            coEvery { upcoming(any(), any()) } returns UpcomingTransactions(IncomeExpensePair.zero(), emptyList())
-        },
-        overdueTransactionsUseCase = mockk<OverdueTransactionsUseCase> {
-            coEvery { overdue(any(), any()) } returns OverdueTransactions(IncomeExpensePair.zero(), emptyList())
-        },
+        upcomingTransactionsUseCase = upcomingTransactions,
+        overdueTransactionsUseCase = overdueTransactions,
         transactionDao = mockk(relaxed = true),
         startDayOfMonthUseCase = mockk { coEvery { startDay() } returns 1 },
         timeProvider = FixedTime,
@@ -170,6 +177,21 @@ class HomeViewModelTest : ComposeViewModelTest() {
                 categories = emptyList(),
                 baseCurrency = "EUR",
             )
+        }
+    }
+
+    @Test
+    fun `what's upcoming comes with what's overdue, so that a payment moved from one to the other isn't in both`() {
+        // given: what's overdue doesn't come
+        val rent = previewTransaction(TransactionType.EXPENSE, previewAccount("Bank", Palette.Blue), 650.0)
+        coEvery { upcomingTransactions.upcoming(any(), any()) } returns
+            UpcomingTransactions(IncomeExpensePair.zero(), listOf(rent))
+        coEvery { overdueTransactions.overdue(any(), any()) } coAnswers { awaitCancellation() }
+
+        // when
+        viewModel.runTest {
+            // then
+            upcoming.trns shouldBe emptyList()
         }
     }
 
