@@ -26,9 +26,10 @@ import java.awt.image.BufferedImage
  * Another range picked, the simulator keeps what it shows under the range's selector whole while
  * the state's projection is still the old range's, until the new range's is worked out; then it
  * turns into the new range's where it is, the items with it. What's the same in both never changes
- * on the way. Another projection of the same range and the first projection show at once. Measured
- * on frames 20 ms apart, the state changing once the first frame is drawn, the page scrolled down
- * to where the items meet the month by month panel.
+ * on the way. Another projection of the same range and the first projection show at once. As the page
+ * opens, only its title shows, then all of it at once. Measured on frames 20 ms apart, the state
+ * changing once the first frame is drawn, the page scrolled down to where the items meet the month by
+ * month panel.
  */
 class SimulatorRangeChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -141,6 +142,25 @@ class SimulatorRangeChangeTest {
         assertTrue("the frame it shows in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
     }
 
+    @Test
+    fun `as the page opens, only its title shows, then all of it at once`() {
+        // given: the simulation and its items, read before the months ahead
+        val opening = Year.copy(loaded = false, ahead = null, projection = null, room = null)
+        val title = 0 until (TitleBottom * PxPerDp).toInt()
+        val rest = atRest(Year, scrolled = 0)
+
+        // when
+        animate(from = opening, to = Year, scrolled = 0)
+
+        // then
+        val first = frames.first()
+        assertTrue("the title is there", !first.blank(title))
+        assertTrue("nothing else is", first.blank(title.last + 1 until first.height))
+        val change = frames.indexOfFirst { !it.same(first, 0 until it.height) }
+        assertTrue("the page comes", change > 0)
+        assertTrue("the frame it comes in is drawn as at rest", frames[change].same(rest, 0 until rest.height))
+    }
+
     // From [from] to another range's [to], the page [scrolled] down, in dp: it turns into it where it is, on
     // the rows [under] this many dp of the screen.
     private fun turnsInPlace(
@@ -196,6 +216,11 @@ class SimulatorRangeChangeTest {
         (0 until width).maxOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)) }
     }
 
+    // Whether there's nothing on these [rows]: they're the page's own color.
+    private fun BufferedImage.blank(rows: IntRange): Boolean = rows.all { y ->
+        (0 until width).all { x -> getRGB(x, y) == getRGB(0, height - 1) }
+    }
+
     // Whether this frame's [rows] are [other]'s, pixel for pixel.
     private fun BufferedImage.same(other: BufferedImage, rows: IntRange): Boolean {
         val height = rows.last - rows.first + 1
@@ -223,7 +248,8 @@ private const val Savings = 1_100
 // near three times this.
 private const val Jump = 250
 
-// Where the range's selector ends, in dp, at the page's top.
+// Where the title ends, in dp, and the range's selector, at the page's top.
+private const val TitleBottom = 76.0
 private const val SelectorBottom = 200.0
 
 // The first car a year ahead, and five years ahead, each range's projection worked out from the

@@ -56,7 +56,8 @@ import kotlin.random.Random
 
 /**
  * The simulator's page: the [simulation] shown among the [simulations], its [items], and once
- * [ahead] is read, the [projection] over the [range]. [selectedMonth] is the month the month by
+ * [ahead] is read, the [projection] over the [range]. It's [loaded] once all of that is there for the
+ * first time, the projection worked out. [selectedMonth] is the month the month by
  * month panel details, of the projection's months; null for the one under the most pressure.
  * [floor] is the lowest the savings may go with the expense the panel "How much it can cost"
  * explores, nothing at first and kept while the page is; [room] is that panel's figures, worked out
@@ -65,6 +66,7 @@ import kotlin.random.Random
  */
 @Immutable
 data class SimulatorState(
+    val loaded: Boolean,
     val currency: String,
     val simulations: ImmutableList<Simulation>,
     val simulation: Simulation?,
@@ -144,6 +146,7 @@ class SimulatorViewModel @Inject constructor(
     private val toaster: Toaster,
     private val dispatchers: DispatchersProvider,
 ) : ComposeViewModel<SimulatorState, SimulatorEvent>() {
+    private var loaded by mutableStateOf(false)
     private var currency by mutableStateOf("")
     private var simulations by mutableStateOf<ImmutableList<Simulation>>(persistentListOf())
     private var simulation by mutableStateOf<Simulation?>(null)
@@ -177,6 +180,7 @@ class SimulatorViewModel @Inject constructor(
 
     @Composable
     override fun uiState(): SimulatorState = SimulatorState(
+        loaded = loaded,
         currency = currency,
         simulations = simulations,
         simulation = simulation,
@@ -367,6 +371,7 @@ class SimulatorViewModel @Inject constructor(
             projection = projected
             room = explored
             selectedMonth = selectedMonth?.takeIf { projected != null && it in projected.months.indices }
+            loaded = true
         }
     }
 

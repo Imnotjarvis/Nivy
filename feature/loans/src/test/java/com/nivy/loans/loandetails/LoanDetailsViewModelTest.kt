@@ -36,6 +36,7 @@ import com.nivy.loans.loandetails.events.LoanRecordModalEvent
 import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.Navigation
 import com.nivy.ui.R
+import com.nivy.ui.testing.runComposeTest
 import com.nivy.ui.testing.runTest
 import com.nivy.ui.time.impl.DateTimePicker
 import com.nivy.wallet.domain.logic.model.CreateLoanRecordData
@@ -49,6 +50,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
@@ -139,6 +142,79 @@ class LoanDetailsViewModelTest {
             displayLoanRecords.first().account shouldBe bank
             displayLoanRecords.map { it.loanRecordTransaction } shouldBe listOf(true, false, false)
             progress shouldBe LoanProgress(total = 1_300.0, paid = 200.0, interestPaid = 50.0)
+        }
+    }
+
+    @Test
+    fun `the page shows nothing until all of the loan is read, then all of it at once`() {
+        // given: its last payment's transaction comes once this completes
+        val last = CompletableDeferred<Unit>()
+        coEvery { transactionRepository.findLoanRecordTransaction(moreLent.id.value) } coAnswers {
+            last.await()
+            null
+        }
+        val states = mutableListOf<LoanDetailsScreenState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { last.complete(Unit) },
+        ) {
+            // then
+            loan shouldBe this@LoanDetailsViewModelTest.loan
+        }
+        states.first().loan shouldBe null
+        states.filter { it.loan != null }.distinct() shouldBe listOf(states.last())
+    }
+
+    @Test
+    fun `gone back to, the loan stays as it was left until all of it is read again`() {
+        // given: a payment came in since, whose transaction doesn't come
+        val left = mutableListOf<LoanDetailsScreenState>()
+        viewModel.runTest { left += this }
+        records = records + record(100.0, LoanRecordType.DECREASE)
+        coEvery { transactionRepository.findLoanRecordTransaction(records.last().id.value) } coAnswers {
+            awaitCancellation()
+        }
+
+        // when, then
+        viewModel.runTest { this shouldBe left.single() }
+    }
+
+    @Test
+    fun `a page just opened doesn't show the one left, whether it's another loan's or the same`() {
+        // given: a loan that doesn't come
+        viewModel.runTest {}
+        coEvery { loanRepository.findById(any()) } coAnswers { awaitCancellation() }
+
+        listOf(UUID.randomUUID(), loan.id.value).forEach { opened ->
+            // when
+            viewModel.screen = LoanDetailsScreen(loanId = opened)
+
+            // then
+            viewModel.runTest {
+                loan shouldBe null
+                displayLoanRecords shouldBe emptyList()
+            }
+        }
+    }
+
+    @Test
+    fun `a payment saved only once another loan is open leaves that one's page there`() {
+        // given: the save ends once this completes
+        val saved = CompletableDeferred<Unit>()
+        coEvery { loanTransactionsUseCase.saveRecord(any(), any(), any()) } coAnswers { saved.await() }
+        val laptop = loan.copy(id = LoanId(UUID.randomUUID()))
+        coEvery { loanRepository.findById(laptop.id) } returns laptop
+        coEvery { loanRepository.findRecordsByLoanId(laptop.id) } returns emptyList()
+        val edited = EditLoanRecordData(newLoanRecord = payment, originalLoanRecord = payment)
+        viewModel.runTest(events = listOf(LoanRecordModalEvent.OnEditLoanRecord(edited))) {}
+
+        // when
+        viewModel.screen = LoanDetailsScreen(loanId = laptop.id.value)
+        runComposeTest(present = { viewModel.uiState() }, actions = { saved.complete(Unit) }) {
+            // then
+            loan shouldBe laptop
         }
     }
 

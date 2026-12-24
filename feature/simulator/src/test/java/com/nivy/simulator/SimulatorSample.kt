@@ -170,6 +170,7 @@ internal object SimulatorSample {
         fun projectionOf(over: SimulatorRange) = project(ahead, plans.mapNotNull { it.whatIf }, over, Random(Seed))
         val projection = projectionOf(range)
         return SimulatorState(
+            loaded = true,
             currency = "EUR",
             simulations = if (simulation == null) persistentListOf() else persistentListOf(Car, Holiday),
             simulation = simulation,

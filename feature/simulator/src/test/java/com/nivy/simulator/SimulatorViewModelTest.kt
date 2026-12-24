@@ -41,6 +41,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -138,6 +139,32 @@ class SimulatorViewModelTest {
         val projection = projection.shouldNotBeNull()
         projection.months.size shouldBe 12
         projection.most.month.share shouldBe ((1_480.0 + 218.47 + 60.0) / 1_980.0 plusOrMinus 0.0001)
+    }
+
+    @Test
+    fun `the page is loaded once the first months are worked out, all of it there at once`() {
+        // given: the months ahead, read last, come once this completes
+        val months = CompletableDeferred<Unit>()
+        coEvery { simulatorUseCase.monthsAhead(any(), any()) } coAnswers {
+            months.await()
+            SimulatorSample.Ahead
+        }
+        val states = mutableListOf<SimulatorState>()
+
+        // when
+        runComposeTest(
+            present = { viewModel.uiState().also { states += it } },
+            actions = { viewModel.start(SimulatorScreen()) },
+        ) {
+            // then
+            loaded shouldBe false
+        }
+        runComposeTest(present = { viewModel.uiState().also { states += it } }, actions = { months.complete(Unit) }) {
+            loaded shouldBe true
+            simulation shouldBe SimulatorSample.Car
+            projection.shouldNotBeNull()
+        }
+        states.filter { it.loaded }.distinct() shouldBe listOf(states.last())
     }
 
     @Test

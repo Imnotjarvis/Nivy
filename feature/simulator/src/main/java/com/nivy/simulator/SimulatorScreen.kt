@@ -55,7 +55,9 @@ fun BoxWithConstraintsScope.SimulatorScreen(screen: SimulatorScreen) {
  * opens the others, and the range to look ahead over; then the money pressure, a usual month, the
  * simulation's items, the months one by one, the savings, how much an expense can cost, and each
  * financing's numbers.
- * Another range picked, what's under its selector changes once that range's months are worked out.
+ * What's under the title shows all at once, when the first months are worked out: what came after the
+ * rest would push it down. Another range picked, what's under its selector changes once that range's
+ * months are worked out.
  * Its dialogs open over it.
  */
 @Composable
@@ -82,7 +84,7 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
             .systemBarsPadding(),
     ) {
         PageHeader(title = stringResource(R.string.simulator), onBack = { nav.back() }) {
-            if (state.simulation != null) {
+            if (state.loaded && state.simulation != null) {
                 CircleButtonFilled(
                     icon = R.drawable.ic_edit,
                     contentDescription = stringResource(R.string.simulator_rename),
@@ -90,24 +92,26 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
                 DeleteButton { onEvent(SimulatorEvent.Delete) }
             }
         }
-        Spacer(Modifier.height(16.dp))
-        state.simulation?.let { simulation ->
-            NivyOutlinedButton(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .testTag("simulator_simulation"),
-                text = simulation.name.value,
-                iconStart = R.drawable.ic_calculator,
-                minHeight = 48.dp,
-            ) { onEvent(SimulatorEvent.Choose) }
-            Spacer(Modifier.height(12.dp))
+        if (state.loaded) {
+            Spacer(Modifier.height(16.dp))
+            state.simulation?.let { simulation ->
+                NivyOutlinedButton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .testTag("simulator_simulation"),
+                    text = simulation.name.value,
+                    iconStart = R.drawable.ic_calculator,
+                    minHeight = 48.dp,
+                ) { onEvent(SimulatorEvent.Choose) }
+                Spacer(Modifier.height(12.dp))
+            }
+            RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
+            // The items are the same over any range, but they turn with the rest, as what's over them can be
+            // taller over one than over another. Built anew, not moved: a moved switch would stop halfway.
+            InPlace(range) { SimulatorContent(range.shown, chips, onEvent) }
+            Spacer(Modifier.height(PageEnd))
         }
-        RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
-        // The items are the same over any range, but they turn with the rest, as what's over them can be
-        // taller over one than over another. Built anew, not moved: a moved switch would stop halfway.
-        InPlace(range) { SimulatorContent(range.shown, chips, onEvent) }
-        Spacer(Modifier.height(PageEnd))
     }
 
     ItemSheetModal(
