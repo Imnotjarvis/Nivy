@@ -8,14 +8,14 @@ import kotlin.math.abs
  * The amounts the person typed in the [question], to hide while the app hides its own: each number worth
  * 100 or more, but for a year's, and any with a currency beside it: a symbol, a code, [currency]'s in
  * small letters too, or its name, as "euros". A percent is none, nor is a smaller number, as of months.
- * They're read however they're typed: "5,000", "5 000", "5k", "1.2 million" or "five thousand".
+ * They're read however they're typed: "5,000", "5 000", "5k", "1.2 million" or "five thousand". The amounts
+ * [set] another way, as with a slider, are hidden however small they are, as those are amounts for sure.
  */
-internal class TypedAmounts(question: String, private val currency: String) {
-    // The larger of the two "5.000" may be: the other, 5, isn't what was typed.
-    private val large = numbersIn(question).filter { !it.percent && !it.isYear }
+internal class TypedAmounts(question: String, private val currency: String, set: List<Double> = emptyList()) {
+    // Of the two "5.000" may be, the larger: the other, 5, isn't what was typed.
+    private val given = set + numbersIn(question).filter { !it.percent && !it.isYear }
         .mapNotNull { number -> number.values.maxOrNull() }
         .filter { it >= Large }
-        .toList()
 
     /** [words], the question's or its answer's, with [HiddenAmount] in the place of each of them. */
     fun hiddenIn(words: String): String = buildString {
@@ -28,7 +28,7 @@ internal class TypedAmounts(question: String, private val currency: String) {
     }
 
     private fun WrittenNumber.isAmountIn(words: String): Boolean = !percent &&
-        (values.any { value -> large.any { abs(it - value) < Closeness } } || hasCurrencyIn(words))
+        (values.any { value -> given.any { abs(it - value) < Closeness } } || hasCurrencyIn(words))
 
     private fun WrittenNumber.hasCurrencyIn(words: String): Boolean {
         val before = words.take(range.first).trimEnd()

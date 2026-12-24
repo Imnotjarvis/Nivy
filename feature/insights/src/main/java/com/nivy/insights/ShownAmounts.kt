@@ -31,16 +31,17 @@ internal fun SavedAnswer.typedAmountsHidden(): SavedAnswer {
     return copy(
         question = question?.let(typed::hiddenIn),
         lines = lines.map(typed::hiddenIn),
-        panels = panels.map { panel ->
-            panel.copy(
-                title = typed.hiddenIn(panel.title),
-                finding = typed.hiddenIn(panel.finding),
-                notes = panel.notes.map(typed::hiddenIn),
-                items = panel.items.map { it.copy(label = typed.hiddenIn(it.label), note = typed.hiddenIn(it.note)) },
-            )
-        },
+        panels = panels.map { it.reworded(typed::hiddenIn) },
     )
 }
+
+/** This panel with its words, its figures' too, each as [written] has it. Its values stay as they are. */
+internal fun SavedPanel.reworded(written: (String) -> String): SavedPanel = copy(
+    title = written(title),
+    finding = written(finding),
+    notes = notes.map(written),
+    items = items.map { it.copy(label = written(it.label), note = written(it.note)) },
+)
 
 /**
  * This text of an answer, a sentence or a panel's words, as it's drawn: as it's kept, or, while the app
@@ -78,19 +79,12 @@ internal fun SavedValue.asShown(currency: String): SavedValue =
  * they're drawn, by [asShown] too.
  */
 internal fun SavedPanel.asShown(currency: String): SavedPanel = if (AmountPrivacy.hidden) {
-    copy(
-        title = title.asShown(currency),
-        finding = finding.asShown(currency),
-        notes = notes.map { it.asShown(currency) },
-        items = items.map { item ->
-            item.copy(
-                label = item.label.asShown(currency),
-                value = item.value.asShown(currency),
-                note = item.note.asShown(currency),
-            )
-        },
-        against = against?.asShown(currency),
-    )
+    reworded { it.asShown(currency) }.let { panel ->
+        panel.copy(
+            items = panel.items.map { it.copy(value = it.value.asShown(currency)) },
+            against = against?.asShown(currency),
+        )
+    }
 } else {
     this
 }
