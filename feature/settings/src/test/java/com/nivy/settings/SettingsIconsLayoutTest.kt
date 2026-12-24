@@ -101,7 +101,7 @@ private fun IntRange.center() = (first + last) / 2
 private fun px(dp: Int) = (dp * PxPerDp).toInt()
 
 // Tall enough for the whole screen.
-private const val ScreenHeight = 11_000
+private const val ScreenHeight = 12_000
 
 // The rows, the lock's delay among them: six under Money and dates, twelve under Appearance, three
 // under Adding transactions, three under Privacy, two under Insights, one under Notifications and
