@@ -5,10 +5,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.model.Transaction
 import com.nivy.design.system.NivyMaterial3Theme
 import com.nivy.design.system.colors.Palette
 import com.nivy.ui.testing.measuringPaparazzi
@@ -21,6 +27,7 @@ import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import com.nivy.wallet.ui.previewAccount
 import com.nivy.wallet.ui.previewTransaction
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -41,9 +48,15 @@ import java.util.UUID
  */
 class TransactionsAtRestTest {
     private val frames = mutableListOf<BufferedImage>()
+    private var root: RootForTest? = null
+    private var texts: List<String> = emptyList()
 
     @get:Rule
-    val paparazzi = measuringPaparazzi { frames += it }
+    val paparazzi = measuringPaparazzi { frame ->
+        frames += frame
+        texts = root?.semanticsOwner?.getAllSemanticsNodes(mergingEnabled = false).orEmpty()
+            .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
+    }
 
     @Before
     fun setup() {
@@ -61,6 +74,15 @@ class TransactionsAtRestTest {
         }
     }
 
+    @Test
+    fun `a payment read as upcoming and as overdue is a row in each`() {
+        // when: moved to another day between the two reads
+        paparazzi.snapshot { HomeList(animated = true, compact = false, overdue = listOf(Gym)) }
+
+        // then: with the same key twice, the list would have thrown
+        assertEquals("rows of the payment", 2, texts.count { it == "Gym" })
+    }
+
     private fun assertSameImage(still: BufferedImage, animated: BufferedImage, case: String) {
         assertEquals("$case: size", still.width to still.height, animated.width to animated.height)
         val rows = (0 until still.height).filter { y ->
@@ -74,9 +96,10 @@ class TransactionsAtRestTest {
 
     // As on Home: room under what's over the list, then payments to come and two days of history.
     @Composable
-    private fun HomeList(animated: Boolean, compact: Boolean) {
+    private fun HomeList(animated: Boolean, compact: Boolean, overdue: List<Transaction> = emptyList()) {
         NivyMaterial3Theme(dark = false) {
             NivyPreview(theme = Theme.LIGHT, timeProvider = FixedTime) {
+                root = LocalView.current as RootForTest
                 LazyColumn {
                     item { Spacer(Modifier.height(16.dp)) }
                     transactions(
@@ -86,7 +109,11 @@ class TransactionsAtRestTest {
                             expanded = true,
                             stats = IncomeExpensePair(income = BigDecimal.ZERO, expense = BigDecimal("35")),
                         ),
-                        overdue = null,
+                        overdue = DueSection(
+                            trns = overdue.toImmutableList(),
+                            expanded = true,
+                            stats = IncomeExpensePair(income = BigDecimal.ZERO, expense = BigDecimal("35")),
+                        ),
                         history = persistentListOf(
                             TransactionHistoryDateDivider(LocalDate.of(2026, 11, 6), income = 0.0, expenses = 12.4),
                             TransactionHistoryEntry(Lunch),

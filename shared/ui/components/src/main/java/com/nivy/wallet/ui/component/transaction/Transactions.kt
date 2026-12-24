@@ -169,6 +169,7 @@ private fun LazyListScope.upcomingSection(
         if (upcoming.expanded) {
             trnItems(
                 rows = rows,
+                section = "upcoming",
                 transactions = upcoming.trns,
             )
         }
@@ -230,20 +231,23 @@ private fun LazyListScope.overdueSection(
 
             trnItems(
                 rows = rows,
+                section = "overdue",
                 transactions = overdue.trns,
             )
         }
     }
 }
 
-// A due section's rows, on its panel under its header.
+// A due [section]'s rows, on its panel under its header. Their keys are the section's own: a list with the
+// same key twice closes the app, and the two sections are read one after the other.
 private fun LazyListScope.trnItems(
     rows: Rows,
+    section: String,
     transactions: List<Transaction>,
 ) {
     itemsIndexed(
         items = transactions,
-        key = { _, transaction -> transaction.id.value }
+        key = { _, transaction -> "$section ${transaction.id.value}" }
     ) { index, transaction ->
         val nav = navigation()
         Moving(rows) {

@@ -286,13 +286,13 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadDueTrns(baseCurrency: String, timeRange: ClosedTimeRange) {
         val upcomingResult = upcomingTransactionsUseCase.upcoming(baseCurrency = baseCurrency, range = timeRange)
+        val overdueResult = overdueTransactionsUseCase.overdue(baseCurrency = baseCurrency, toRange = timeRange.to)
+        // Written together: with the other still to be read, a payment moved between them was in both, or gone.
         upcoming = DueSection(
             trns = upcomingResult.upcomingTrns.toImmutableList(),
             stats = upcomingResult.upcoming,
             expanded = upcoming.expanded
         )
-
-        val overdueResult = overdueTransactionsUseCase.overdue(baseCurrency = baseCurrency, toRange = timeRange.to)
         overdue = DueSection(
             trns = overdueResult.overdueTrns.toImmutableList(),
             stats = overdueResult.overdue,

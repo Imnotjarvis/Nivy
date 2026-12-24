@@ -165,6 +165,28 @@ class CategoryPeriodLoaderTest {
     }
 
     @Test
+    fun `a payment moved from overdue to upcoming is never in both, while their totals are added up`() = runTest {
+        // given: the page lists it as overdue, and it's due on the 20th now
+        val state = newState()
+        loader.initForCategory(state, food, accountFilterList = emptyList())
+        val moved = bankOverdue.copy(time = bankUpcoming.time)
+        coEvery { transactionRepository.findAllDueToBetweenByCategory(any(), any(), any()) } returns listOf(moved)
+        val inBoth = mutableListOf<TransactionId>()
+        coEvery { amounts.total(any(), any()) } answers {
+            inBoth += state.upcoming.value.map { it.id }.intersect(state.overdue.value.map { it.id }.toSet())
+            0.0
+        }
+
+        // when
+        loader.initForCategory(state, food, accountFilterList = emptyList())
+
+        // then
+        inBoth shouldBe emptyList()
+        state.upcoming.value shouldBe listOf(moved)
+        state.overdue.value shouldBe emptyList()
+    }
+
+    @Test
     fun `a category's page charts its spending to today, over the month before's`() = runTest {
         // given: it's November 15
         val now = listOf(spent(20.0, "2026-11-02T10:00:00Z"), spent(30.0, "2026-11-14T10:00:00Z"))
