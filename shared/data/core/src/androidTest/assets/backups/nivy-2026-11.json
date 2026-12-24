@@ -365,7 +365,8 @@
       "kind": "app",
       "id": "com.example.bank",
       "name": "Bank",
-      "accountId": "aaaaaaaa-0000-4000-8000-000000000001"
+      "accountId": "aaaaaaaa-0000-4000-8000-000000000001",
+      "guessed": true
     },
     {
       "kind": "card",

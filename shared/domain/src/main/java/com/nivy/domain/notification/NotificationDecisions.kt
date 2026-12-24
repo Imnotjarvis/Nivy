@@ -1,44 +1,41 @@
 package com.nivy.domain.notification
 
+import com.nivy.data.model.AccountId
+import com.nivy.data.model.TransactionId
+import com.nivy.paymentreader.Counted
+import com.nivy.paymentreader.Handed
 import com.nivy.paymentreader.MoneyWay
 import com.nivy.paymentreader.NotPayment
 import com.nivy.paymentreader.PaymentNotificationReader
 import com.nivy.paymentreader.Reading
+import com.nivy.paymentreader.isSameAs
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-/** What became of a notification Nivy read. */
+/** What became of a notification that was read. The database keeps it by name. */
 enum class Outcome {
-    /** Added as an expense. */
+    /** Its transaction was added, by itself or by a tap. */
     Added,
 
-    /** Would have been added, while adding is off. */
-    WouldAdd,
-
-    /** The same payment as another app's notification, already added or would be. */
+    /** The same payment as another notification's, which is the one that's listed. */
     SamePayment,
 
-    /** Money, but not added: see its [Why]. */
+    /** Not added: see its [Why]. */
     NotAdded,
-
-    /** Not money, or a payment that was undone. */
-    Ignored,
 
     /** Added, then taken back. */
     Undone,
-
-    /** Not added, and put away. */
-    Dismissed,
 }
 
-/** Why a notification wasn't added. */
+/** Why a notification's payment wasn't added. The database keeps it by name. */
 enum class Why {
-    // The reader's: not money that moved.
-    Code, Hold, Declined, LowBalance, NotYet, Summary, Offer, Access, NoAmount, Hidden, Other,
+    Hold,
+    Declined,
+    NoAmount,
 
-    /** The same payment as one that was undone. */
-    UndoneBefore,
+    /** Android hid its text, as it took it for a security code. */
+    Hidden,
     MoneyIn,
     SentToPerson,
     Cash,
@@ -49,181 +46,270 @@ enum class Why {
     /** An amount, but nothing says which way it went. */
     Unread,
 
-    /** The same text as another of the app's within the hour. */
+    /** Like another, and it can be that one again: a person says. */
     LikelyRepeat,
 
-    /** A payment of the same amount was entered by hand in the hour before. */
+    /** A payment like it was entered by hand. */
     AddedByHand,
+
+    /** A planned payment is the same. */
+    Planned,
 
     /** The app has no account to pay from any more. */
     NoAccount,
 }
 
-/** A notification just posted: its app, Android's key for it, when it was posted, its text. */
-data class Posted(val packageName: String, val key: String, val postTime: Instant, val text: String)
-
-/** A notification read in the hour before, and what became of it. [about] is the one it repeats or matched. */
+/**
+ * A notification read before, and what became of it. [account] is what its app or its card pays from, or
+ * null while that's a guess. [about] is the one it repeats, or, when it's the [Outcome.SamePayment], the
+ * one that's listed for that payment.
+ */
 data class Earlier(
     val id: UUID,
-    val packageName: String,
-    val key: String,
-    val postTime: Instant,
-    val text: String,
-    val cents: Long?,
-    val currency: String?,
-    val card: String?,
+    val app: String,
+    val time: Instant,
+    val keyMark: Int,
+    val textMark: Int?,
+    val money: Reading.Money?,
+    val account: AccountId?,
     val outcome: Outcome,
+    val why: Why?,
     val about: UUID?,
 )
 
-/** A payment entered by hand on the account a notification's would go to. */
-data class HandEntered(val cents: Long, val currency: String, val time: Instant)
+/** A [transaction] that didn't come from a notification and is the same payment as one: [why] it isn't added. */
+data class InNivy(val transaction: TransactionId, val why: Why)
 
 sealed interface Decision {
-    /** The same notification again: nothing to keep. */
+    /** The very same notification, read again: nothing is kept of it. */
     data object Skip : Decision
 
-    /** What to keep: the [outcome], [why], the earlier notification it's [about], or [at] what time. */
+    /**
+     * What to keep: the [outcome] and [why], the earlier notification it's [about], and the transaction
+     * it [matches], entered by hand or planned. The earlier ones it [replaces] weren't added and are this
+     * same payment: they'd be listed beside it, to be added again.
+     */
     data class Keep(
         val outcome: Outcome,
         val why: Why? = null,
         val about: UUID? = null,
-        val at: Instant? = null,
+        val matches: TransactionId? = null,
+        val replaces: Set<UUID> = emptySet(),
     ) : Decision
 }
 
 /**
- * Whether a notification is a payment to add, and whether it's one already seen. Within an hour,
- * as Google Wallet's notification can trail the bank's by ten minutes and come again half an hour
- * after:
- * - the same notification again, or an update of it about the same amount, is skipped;
- * - the same text from the same app is a likely repeat, kept for a person to add;
- * - Google Wallet's notification and a bank's of the same amount are the same payment, their
- *   cards equal when both show one, the closest that hasn't been matched yet; two banks' never are;
- * - a payment that was undone keeps its repeats and Wallet's copy out;
- * - a payment of the same amount entered by hand in the hour before keeps it out too.
+ * Whether a notification's payment is one to add, or one already seen. Within an hour either way, as
+ * Google Wallet's notification can trail the bank's by ten minutes and come again half an hour after,
+ * and as those still in the shade are read in no order:
+ * - an app's update of what its notification said last, in the same words or to name the shop, is the
+ *   same payment;
+ * - so is another app's of the same amount, a wallet's and a bank's or two wallets', their cards equal
+ *   when both show one. One bank at most tells of a payment, and each wallet once: it's the closest of
+ *   those left, also when that was undone;
+ * - a payment entered by hand, or planned, isn't added again;
+ * - what can be another payment or the same is a likely repeat, for a person to add: the same words from
+ *   the same app, an update in other words that names no shop, and another app's that's paid from
+ *   another account.
+ *
+ * Later than that, only a notification the app posts again in the same words is a likely repeat, as some do
+ * when the phone restarts; unless it told of another payment too, being the one the app has for all.
+ *
+ * What's the same payment is kept too, though it's never listed: the next repeat is known by it.
  */
 object NotificationDecisions {
     val Window: Duration = Duration.ofHours(1)
 
-    fun decide(
-        posted: Posted,
-        reading: Reading,
-        earlier: List<Earlier>,
-        handEntered: List<HandEntered>,
-        accountCurrency: String?,
-        adding: Boolean,
-    ): Decision {
-        val recent = earlier.filter { !it.postTime.isBefore(posted.postTime - Window) }
-        if (recent.any { it.isSame(posted) }) return Decision.Skip
-        return when (reading) {
-            is Reading.Ignored -> Decision.Keep(Outcome.Ignored, reading.why.asWhy())
-            is Reading.Money -> decideMoney(posted, reading, recent, handEntered, accountCurrency, adding)
+    /** Whether [handed] was read before: the reader hands over what's in the shade each time it starts. */
+    fun isKept(handed: Handed, earlier: List<Earlier>): Boolean =
+        earlier.any { it.isFrom(handed) && it.time == handed.time }
+
+    /**
+     * What becomes of [posted], paid [from] an account and with its money as that one counts it: null
+     * when it's gone. [earlier] are those kept, and [inNivy] the same payment entered by hand or planned.
+     */
+    fun decide(posted: Handed.Payment, from: PaysFrom?, earlier: List<Earlier>, inNivy: InNivy?): Decision {
+        if (isKept(posted, earlier)) return Decision.Skip
+        val seen = Seen(posted, from, earlier)
+        val same = seen.settled ?: seen.booked ?: seen.undone
+        return if (same != null) {
+            Decision.Keep(Outcome.SamePayment, about = same.id, replaces = seen.open)
+        } else {
+            decideNew(posted, from, seen, inNivy)
         }
     }
 
-    @Suppress("LongParameterList")
-    private fun decideMoney(
-        posted: Posted,
-        money: Reading.Money,
-        recent: List<Earlier>,
-        handEntered: List<HandEntered>,
-        accountCurrency: String?,
-        adding: Boolean,
-    ): Decision {
-        val undone = undoneBefore(posted, money, recent)
-        val repeat = recent.firstOrNull { it.repeats(posted) }
+    // A payment that no other notification brought to Nivy.
+    private fun decideNew(posted: Handed.Payment, from: PaysFrom?, seen: Seen, inNivy: InNivy?): Decision {
+        val repeated = seen.repeated
+        val why = when {
+            inNivy != null && posted.money.way in MaybeSpent -> inNivy.why
+            repeated != null -> Why.LikelyRepeat
+            posted.money.way != MoneyWay.Spent -> notSpent(posted.money.way)
+            from == null -> Why.NoAccount
+            posted.money.currency != from.account.asset.code -> Why.OtherCurrency
+            else -> null
+        }
+        val replaced = seen.open + setOfNotNull(seen.copyNotAdded?.id)
         return when {
-            recent.any { it.isUpdateOf(posted, money) } -> Decision.Skip
-            money.way != MoneyWay.Spent -> Decision.Keep(Outcome.NotAdded, money.way.notSpentWhy())
-            undone != null -> Decision.Keep(Outcome.Ignored, Why.UndoneBefore, about = undone.id)
-            repeat != null -> Decision.Keep(Outcome.NotAdded, Why.LikelyRepeat, about = repeat.id)
-            else -> samePayment(posted, money, recent)
-                ?.let { Decision.Keep(Outcome.SamePayment, about = it.id) }
-                ?: added(money, handEntered, accountCurrency, adding)
+            why == null -> Decision.Keep(Outcome.Added, replaces = replaced)
+            why in Booked -> Decision.Keep(Outcome.NotAdded, why, matches = inNivy?.transaction, replaces = replaced)
+            seen.copyNotAdded != null ->
+                Decision.Keep(Outcome.SamePayment, about = seen.copyNotAdded.id, replaces = seen.open)
+
+            else -> {
+                val about = repeated?.id?.takeIf { why == Why.LikelyRepeat }
+                Decision.Keep(Outcome.NotAdded, why, about, replaces = seen.open)
+            }
         }
     }
 
-    private fun added(
-        money: Reading.Money,
-        handEntered: List<HandEntered>,
-        accountCurrency: String?,
-        adding: Boolean,
-    ): Decision {
-        val byHand = handEntered.firstOrNull { it.cents == money.cents && it.currency == money.currency }
-        return when {
-            accountCurrency == null -> Decision.Keep(Outcome.NotAdded, Why.NoAccount)
-            money.currency != accountCurrency -> Decision.Keep(Outcome.NotAdded, Why.OtherCurrency)
-            byHand != null -> Decision.Keep(Outcome.NotAdded, Why.AddedByHand, at = byHand.time)
-            else -> Decision.Keep(if (adding) Outcome.Added else Outcome.WouldAdd)
+    /** What [posted] can be, among the [earlier] ones within the hour. */
+    private class Seen(
+        private val posted: Handed.Payment,
+        private val from: PaysFrom?,
+        private val earlier: List<Earlier>,
+    ) {
+        private val near = earlier.filter { it.distanceTo(posted) <= Window }
+
+        // What the notification said last, when it can be of this payment: some apps use one for all of theirs.
+        private val before = near.filter { it.isFrom(posted) }.minByOrNull { it.distanceTo(posted) }
+            ?.takeIf { it.isAsMuchAs(posted) && !namesAnotherShop(it) }
+
+        /** The payment it was before the app changed it, when that says it's no other. */
+        val settled = before
+            ?.takeIf { it.isSettled() && (it.textMark == posted.textMark || posted.namesTheShopOf(it)) }
+            ?.let(::listed)
+
+        /** The notification itself before the app changed it, not added by what it said then. */
+        val open: Set<UUID> = setOfNotNull(before?.takeUnless { it.isSettled() }?.id)
+
+        // The payments other apps told of that this can be, each by the one that's listed, the closest
+        // first.
+        private val others = near.filter { it.canBe(posted) }.sortedBy { it.distanceTo(posted) }
+            .mapNotNull(::listed).distinct()
+            .filter { payment -> toldOf(payment).all { canShare(it.app, posted.app) } }
+
+        private val copies = others.filterNot(::isPaidFromAnother)
+
+        /** The payment as another app told of it, that's in Nivy. */
+        val booked = copies.firstOrNull { it.isInNivy() }
+
+        /** The payment as another app told of it, taken back. */
+        val undone = copies.firstOrNull { it.outcome == Outcome.Undone }
+
+        /** The payment as another app told of it, that wasn't added either. */
+        val copyNotAdded = copies.firstOrNull { it.outcome == Outcome.NotAdded && !it.isInNivy() }
+
+        /** The one it can be again, or not. */
+        val repeated = near.filter { it.id !in open && it.saysTheSame(posted) }.minByOrNull { it.distanceTo(posted) }
+            ?: before?.takeIf { it.isSettled() }
+            ?: others.firstOrNull { it.isInNivy() && isPaidFromAnother(it) }
+            ?: earlier.filter { it.isFrom(posted) }
+                .takeIf { its -> its.all { it.saysTheSame(posted) } }
+                ?.minByOrNull { it.distanceTo(posted) }
+
+        private fun listed(notification: Earlier): Earlier? =
+            if (notification.outcome == Outcome.SamePayment) {
+                earlier.find { it.id == notification.about }
+            } else {
+                notification
+            }
+
+        private fun toldOf(payment: Earlier): List<Earlier> =
+            earlier.filter { it.id == payment.id || it.outcome == Outcome.SamePayment && it.about == payment.id }
+
+        // Once another app told of the payment too, its shop can be in that one's words.
+        private fun namesAnotherShop(before: Earlier): Boolean =
+            toldOf(before).all { it.app == before.app } && !shopsAgree(before.money?.merchant, posted.money.merchant)
+
+        // A guess can be any account.
+        private fun isPaidFromAnother(payment: Earlier): Boolean {
+            val known = from?.takeUnless { it.guessed }?.account?.id
+            return known != null && toldOf(payment).any { it.account != null && it.account != known }
         }
     }
 
-    // Google Wallet's notification and a bank's of the same payment, the closest in time of those
-    // the other side hasn't matched yet.
-    private fun samePayment(posted: Posted, money: Reading.Money, recent: List<Earlier>): Earlier? {
-        val fromWallet = posted.isWallet()
-        val matched = recent
-            .filter { it.outcome == Outcome.SamePayment && it.isWallet() == fromWallet }
-            .mapNotNull { it.about }
-            .toSet()
-        return recent
-            .filter { it.outcome in AddedOrWould && it.isWallet() != fromWallet && it.id !in matched }
-            .filter { it.sameMoney(money) }
-            .minByOrNull { Duration.between(it.postTime, posted.postTime).abs() }
-    }
-
-    // An undone payment: the same text from the same app, or the other side's copy of it.
-    private fun undoneBefore(posted: Posted, money: Reading.Money, recent: List<Earlier>): Earlier? =
-        recent.filter { it.outcome == Outcome.Undone }.firstOrNull {
-            it.sameText(posted) || it.isWallet() != posted.isWallet() && it.sameMoney(money)
-        }
-
-    private fun Earlier.isSame(posted: Posted) =
-        packageName == posted.packageName && key == posted.key && postTime == posted.postTime
-
-    // The app changing its notification: the same key, about the same amount.
-    private fun Earlier.isUpdateOf(posted: Posted, money: Reading.Money) =
-        sameKey(posted) && cents == money.cents && outcome in Kept
-
-    private fun Earlier.sameKey(posted: Posted) = packageName == posted.packageName && key == posted.key
-
-    private fun Earlier.sameText(posted: Posted) = packageName == posted.packageName && text == posted.text
-
-    private fun Earlier.repeats(posted: Posted) = sameText(posted) && outcome in Repeatable
-
-    private fun Earlier.sameMoney(money: Reading.Money) =
-        cents == money.cents && currency == money.currency && cardsAgree(card, money.card)
-
-    // A card tells two payments apart only when both show one.
-    private fun cardsAgree(one: String?, other: String?) = one == null || other == null || one == other
-
-    private fun Earlier.isWallet() = packageName in PaymentNotificationReader.Wallets
-
-    private fun Posted.isWallet() = packageName in PaymentNotificationReader.Wallets
-
-    private val AddedOrWould = setOf(Outcome.Added, Outcome.WouldAdd)
-    private val Repeatable = setOf(Outcome.Added, Outcome.WouldAdd, Outcome.SamePayment)
-    private val Kept = Repeatable + Outcome.Undone
-
-    private fun NotPayment.asWhy(): Why = when (this) {
-        NotPayment.Code -> Why.Code
-        NotPayment.Hold -> Why.Hold
-        NotPayment.Declined -> Why.Declined
-        NotPayment.LowBalance -> Why.LowBalance
-        NotPayment.NotYet -> Why.NotYet
-        NotPayment.Summary -> Why.Summary
-        NotPayment.Offer -> Why.Offer
-        NotPayment.Access -> Why.Access
-        NotPayment.NoAmount -> Why.NoAmount
-        NotPayment.Hidden -> Why.Hidden
-        NotPayment.Other -> Why.Other
-    }
-
-    private fun MoneyWay?.notSpentWhy(): Why = when (this) {
+    private fun notSpent(way: MoneyWay?): Why = when (way) {
         MoneyWay.Received -> Why.MoneyIn
         MoneyWay.Sent -> Why.SentToPerson
         MoneyWay.Cash -> Why.Cash
         else -> Why.Unread
     }
+
+    private fun Earlier.distanceTo(posted: Handed): Duration = Duration.between(time, posted.time).abs()
+
+    private fun Earlier.isFrom(posted: Handed) = app == posted.app && keyMark == posted.keyMark
+
+    private fun Earlier.saysTheSame(posted: Handed.Payment) =
+        app == posted.app && textMark == posted.textMark && isAsMuchAs(posted)
+
+    // The same amount, that went the same way as far as both say.
+    private fun Earlier.isAsMuchAs(posted: Handed.Payment): Boolean {
+        val way = money?.way
+        return money.isOf(posted.money) && (way == null || posted.money.way == null || way == posted.money.way)
+    }
+
+    // The same amount, in either of the two currencies a payment abroad comes with.
+    private fun Reading.Money?.isOf(other: Reading.Money): Boolean =
+        this != null && amounts().any { its -> other.amounts().any(its::isSameAs) }
+
+    private fun Reading.Money.amounts() = listOfNotNull(Counted(cents, currency), counterpart)
+
+    // A name can be cut short: "NEGOZIO DI...".
+    private fun shopsAgree(one: String?, other: String?) = one == null || other == null ||
+        one.startsWith(other, ignoreCase = true) || other.startsWith(one, ignoreCase = true)
+
+    // Whether it names the shop where it didn't [before], or where that cut the name short.
+    private fun Handed.Payment.namesTheShopOf(before: Earlier): Boolean {
+        val shop = money.merchant.orEmpty()
+        val known = before.money?.merchant.orEmpty()
+        return shop.length > known.length && shop.startsWith(known, ignoreCase = true)
+    }
+
+    // Whether another app's notification can tell of the same payment.
+    private fun Earlier.canBe(posted: Handed.Payment): Boolean {
+        val its = money ?: return false
+        return canShare(app, posted.app) && its.isOf(posted.money) &&
+            isSpent(its.way, app, beside = posted.app) && isSpent(posted.money.way, posted.app, beside = app) &&
+            (cardsAgree(its.card, posted.money.card) || cardsCanDiffer(app, posted.app))
+    }
+
+    // One bank at most tells of a payment, and each wallet once.
+    private fun canShare(one: String, other: String) = one != other && (isWallet(one) || isWallet(other))
+
+    // What a wallet sends to a person is a payment like any other to the bank whose card it's taken from.
+    private fun isSpent(way: MoneyWay?, app: String, beside: String) =
+        way in MaybeSpent || way == MoneyWay.Sent && isWallet(app) && !isWallet(beside)
+
+    // A card tells two payments apart only when both show one.
+    private fun cardsAgree(one: String?, other: String?) = one == null || other == null || one == other
+
+    // Another wallet shows Curve's own card, and Curve the one it pays with.
+    private fun cardsCanDiffer(one: String, other: String) =
+        isWallet(one) && isWallet(other) && setOf(one, other).any { it in PaymentNotificationReader.PayWithOtherCards }
+
+    private fun Earlier.isInNivy() = outcome == Outcome.Added || outcome == Outcome.NotAdded && why in Booked
+
+    // An update says nothing new of it. Of one not added for another reason, it may.
+    private fun Earlier.isSettled() = outcome != Outcome.NotAdded || why in Booked || why == Why.LikelyRepeat
+
+    private val MaybeSpent = setOf(MoneyWay.Spent, null)
+
+    // Not added, as it's in Nivy already.
+    private val Booked = setOf(Why.AddedByHand, Why.Planned)
+}
+
+/** Whether [app] is a wallet, which tells of a payment beside the bank that makes it. */
+internal fun isWallet(app: String): Boolean = app in PaymentNotificationReader.Wallets
+
+/** Why what isn't a payment wasn't added, or null for what isn't kept. */
+internal fun NotPayment.asWhy(): Why? = when (this) {
+    NotPayment.Hold -> Why.Hold
+    NotPayment.Declined -> Why.Declined
+    NotPayment.NoAmount -> Why.NoAmount
+    NotPayment.Hidden -> Why.Hidden
+    NotPayment.Code, NotPayment.LowBalance, NotPayment.NotYet, NotPayment.Summary, NotPayment.Offer,
+    NotPayment.Access, NotPayment.Other,
+    -> null
 }

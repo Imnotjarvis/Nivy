@@ -334,11 +334,13 @@ class DeleteAllDataTest {
                 way = "Spent",
                 cents = 1_200,
                 currency = "EUR",
+                counterpartCents = null,
+                counterpartCurrency = null,
                 merchant = "Bakery",
                 card = null,
                 transactionId = transaction.id,
                 about = null,
-                guessedAccount = false,
+                guessedAccount = null,
             )
         )
     }

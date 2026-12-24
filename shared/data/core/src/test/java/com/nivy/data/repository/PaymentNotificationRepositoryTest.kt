@@ -42,11 +42,13 @@ class PaymentNotificationRepositoryTest {
                 way = "Spent",
                 cents = 1_250,
                 currency = "EUR",
+                counterpartCents = null,
+                counterpartCurrency = null,
                 merchant = "Bakery",
                 card = null,
                 transactionId = UUID.randomUUID(),
                 about = null,
-                guessedAccount = false,
+                guessedAccount = null,
             )
         )
 

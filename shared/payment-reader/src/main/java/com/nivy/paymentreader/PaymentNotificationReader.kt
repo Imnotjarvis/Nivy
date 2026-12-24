@@ -43,9 +43,9 @@ sealed interface Reading {
         /** The same payment as an account in [account], an ISO code, counts it, when it says so. */
         fun inCurrency(account: String): Money = when {
             currency == account -> this
-            counterpart?.currency == account ->
+            counterpart != null && counterpart.currency.canBe(account) ->
                 copy(cents = counterpart.cents, currency = account, counterpart = Counted(cents, currency))
-            account in SymbolCurrencies[currency].orEmpty() -> copy(currency = account)
+            currency.canBe(account) -> copy(currency = account)
             else -> this
         }
     }
@@ -60,6 +60,12 @@ private val SymbolCurrencies = mapOf(
 )
 
 internal val CurrencySymbols: Set<String> = SymbolCurrencies.keys
+
+/** Whether both are the same amount, one maybe with a sign that several currencies share. */
+fun Counted.isSameAs(other: Counted): Boolean =
+    cents == other.cents && (currency.canBe(other.currency) || other.currency.canBe(currency))
+
+private fun String.canBe(currency: String) = this == currency || currency in SymbolCurrencies[this].orEmpty()
 
 /**
  * One reader for every app's payment notifications, in Italian and English: the amount next to
@@ -76,8 +82,11 @@ object PaymentNotificationReader {
     /** Samsung Wallet: the card in the title, then the shop and the amount, with no verb. */
     const val SamsungWallet = "com.samsung.android.spay"
 
+    /** PayPal and Curve: they pay with the person's other cards, and can be a card in another wallet. */
+    val PayWithOtherCards = setOf("com.paypal.android.p2pmobile", "com.imaginecurve.curve.prd")
+
     /** The apps that tell of a payment beside the bank that makes it. */
-    val Wallets = setOf(GoogleWallet, SamsungWallet)
+    val Wallets = setOf(GoogleWallet, SamsungWallet) + PayWithOtherCards
 
     /** [hiddenText] is what Android writes in place of a text it hides, null where it never does. */
     fun read(notification: NotificationText, hiddenText: String? = null): Reading {

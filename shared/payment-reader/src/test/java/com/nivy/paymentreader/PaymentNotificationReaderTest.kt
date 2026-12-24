@@ -303,6 +303,18 @@ class PaymentNotificationReaderTest {
         abroad.inCurrency("EUR") shouldBe money(Spent, 4710, "AMAZON").copy(counterpart = Counted(5000, "$"))
         abroad.inCurrency("USD").currency shouldBe "USD"
         abroad.inCurrency("GBP") shouldBe abroad
+        // And back, with the bank's own amount kept by its sign.
+        abroad.inCurrency("EUR").inCurrency("USD") shouldBe
+            money(Spent, 5000, "AMAZON", "USD").copy(counterpart = Counted(4710, "EUR"))
+    }
+
+    @Test
+    fun `an amount with a sign that several currencies share is the same in any of them`() {
+        Counted(5000, "$").isSameAs(Counted(5000, "USD")) shouldBe true
+        Counted(5000, "CAD").isSameAs(Counted(5000, "$")) shouldBe true
+        Counted(5000, "CAD").isSameAs(Counted(5000, "USD")) shouldBe false
+        Counted(5000, "$").isSameAs(Counted(5000, "EUR")) shouldBe false
+        Counted(5000, "$").isSameAs(Counted(4710, "USD")) shouldBe false
     }
 
     private fun expect(vararg cases: Pair<NotificationText, Reading>) {

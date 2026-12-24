@@ -21,7 +21,8 @@ data class PaymentSourceEntity(
     // The app's package name, or the card's last four digits.
     @SerialName("id")
     val id: String,
-    // The app's name when it was chosen, shown while the phone doesn't have the app.
+    // The app's name when it was chosen, shown while the phone doesn't have the app. A card's is the
+    // wallet's it was seen in.
     @SerialName("name")
     val name: String?,
     @SerialName("accountId")
@@ -31,6 +32,9 @@ data class PaymentSourceEntity(
     @SerialName("creditCardId")
     @Serializable(with = KSerializerUUID::class)
     val creditCardId: UUID? = null,
+    // Whether nobody has said yet that it pays from that account: it's the one an app starts with.
+    @SerialName("guessed")
+    val guessed: Boolean = false,
 ) {
     companion object {
         const val App = "app"

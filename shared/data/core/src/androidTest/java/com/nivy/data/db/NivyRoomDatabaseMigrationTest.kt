@@ -57,13 +57,13 @@ class NivyRoomDatabaseMigrationTest {
         val newDb = helper.runMigrationsAndValidate(TestDb, 146, true)
 
         newDb.execSQL(
-            "INSERT INTO payment_sources (kind, id, name, accountId, creditCardId) " +
-                "VALUES ('app', 'com.example.bank', 'Bank', '${UUID.randomUUID()}', NULL)"
+            "INSERT INTO payment_sources (kind, id, name, accountId, creditCardId, guessed) " +
+                "VALUES ('app', 'com.example.bank', 'Bank', '${UUID.randomUUID()}', NULL, 1)"
         )
         newDb.execSQL(
             "INSERT INTO payment_notifications (id, packageName, appName, postTime, keyMark, textMark, outcome, " +
-                "way, cents, currency, merchant, guessedAccount) VALUES ('${UUID.randomUUID()}', " +
-                "'com.example.bank', 'Bank', 1798000000000, 7, 65535, 'Added', 'Spent', 1250, 'EUR', 'Bakery', 0)"
+                "way, cents, currency, merchant) VALUES ('${UUID.randomUUID()}', " +
+                "'com.example.bank', 'Bank', 1798000000000, 7, 65535, 'Added', 'Spent', 1250, 'EUR', 'Bakery')"
         )
         newDb.query("SELECT * FROM payment_notifications").use {
             it.columnNames.toList() shouldNotContainAnyOf listOf("title", "text")

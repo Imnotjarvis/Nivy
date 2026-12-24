@@ -87,6 +87,11 @@ One that looks smaller than those around it gives way to another drawing, as
   of it, so it isn't planned again (`PlannedPaymentsGenerator`). Paid, skipped, deleted from its page,
   or gone with an account it was moved to, one is the same to its plan (`DueTransactionsUseCase`): the
   next is planned after it, and a plan with nothing left to pay, as one paid once, goes.
+- **A payment read from a notification:** it's added once, whatever tells of it: the same
+  notification again, a wallet's and the bank's, one entered by hand or a planned one. The rules are
+  `NotificationDecisions` (`shared:domain`), and what they keep out is listed with why, to be added by
+  a tap: so is what can be another payment or the same. One transaction and what's kept of its
+  notification change together, one payment at a time (`OneAtATime`).
 - **Loan progress:** `Loan.progress(records)`, for the loans list and the loan's page alike.
   Interest records stay out of the loan's total.
 - **An account's balance:** the database sums it (`TransactionDao.balance`). For balances at many

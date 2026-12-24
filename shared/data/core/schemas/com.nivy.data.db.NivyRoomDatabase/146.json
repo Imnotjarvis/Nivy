@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 146,
-    "identityHash": "8d91aa78c688be990bc4dffb6f58213f",
+    "identityHash": "508b1eef6df46130d8f00458a1b49121",
     "entities": [
       {
         "tableName": "accounts",
@@ -1099,7 +1099,7 @@
       },
       {
         "tableName": "payment_notifications",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `packageName` TEXT NOT NULL, `appName` TEXT, `postTime` INTEGER NOT NULL, `keyMark` INTEGER NOT NULL, `textMark` INTEGER, `outcome` TEXT NOT NULL, `why` TEXT, `way` TEXT, `cents` INTEGER, `currency` TEXT, `merchant` TEXT, `card` TEXT, `transactionId` TEXT, `about` TEXT, `guessedAccount` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `packageName` TEXT NOT NULL, `appName` TEXT, `postTime` INTEGER NOT NULL, `keyMark` INTEGER NOT NULL, `textMark` INTEGER, `outcome` TEXT NOT NULL, `why` TEXT, `way` TEXT, `cents` INTEGER, `currency` TEXT, `counterpartCents` INTEGER, `counterpartCurrency` TEXT, `merchant` TEXT, `card` TEXT, `transactionId` TEXT, `about` TEXT, `guessedAccount` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -1162,6 +1162,16 @@
             "affinity": "TEXT"
           },
           {
+            "fieldPath": "counterpartCents",
+            "columnName": "counterpartCents",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "counterpartCurrency",
+            "columnName": "counterpartCurrency",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "merchant",
             "columnName": "merchant",
             "affinity": "TEXT"
@@ -1184,8 +1194,7 @@
           {
             "fieldPath": "guessedAccount",
             "columnName": "guessedAccount",
-            "affinity": "INTEGER",
-            "notNull": true
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -1208,7 +1217,7 @@
       },
       {
         "tableName": "payment_sources",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`kind` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT, `accountId` TEXT NOT NULL, `creditCardId` TEXT, PRIMARY KEY(`kind`, `id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`kind` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT, `accountId` TEXT NOT NULL, `creditCardId` TEXT, `guessed` INTEGER NOT NULL, PRIMARY KEY(`kind`, `id`))",
         "fields": [
           {
             "fieldPath": "kind",
@@ -1237,6 +1246,12 @@
             "fieldPath": "creditCardId",
             "columnName": "creditCardId",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "guessed",
+            "columnName": "guessed",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -1250,7 +1265,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8d91aa78c688be990bc4dffb6f58213f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '508b1eef6df46130d8f00458a1b49121')"
     ]
   }
 }

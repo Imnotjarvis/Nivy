@@ -32,12 +32,16 @@ Two tables hold them. Neither has a column for a notification's title or text, n
 only the payment is kept.
 
 - `payment_notifications` is this phone's log: each payment read, whether it was added and why not, and
-  the transaction it added. It's kept 30 days at most and is never in a backup. A transaction deleted
-  since leaves its row, which then reads as undone.
+  the transaction it added, or the one entered by hand or planned that it's the same as. It's kept 30
+  days at most and is never in a backup. A transaction deleted since leaves its row, which then reads as
+  undone. Another notification of a payment already read has a row too (`SamePayment`, `about` that one):
+  it's never listed, and its own repeats are known by it. `guessedAccount` is the account a payment was
+  put on while nobody had said what its app or card pays from: once someone does, it moves from there.
 - `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
-  account it pays from, or that account's credit card. It's in backups. A deleted credit card leaves
-  it on the account (`WriteCreditCardDao`). A deleted account leaves it too, but for its credit card:
-  the app stays chosen, and its page asks for another account.
+  account it pays from, or that account's credit card. An app starts with the account used most, and is
+  `guessed` until a person gives it one. It's in backups. A deleted credit card leaves it on the account
+  (`WriteCreditCardDao`). A deleted account leaves it too, but for its credit card: the app stays
+  chosen, and its page asks for another account.
 
 ## Data migrations
 

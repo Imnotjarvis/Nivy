@@ -29,13 +29,18 @@ data class PaymentNotificationEntity(
     val way: String?,
     val cents: Long?,
     val currency: String?,
+    // The same payment in another currency, when that's known: "50 $ (47,10 €)".
+    val counterpartCents: Long?,
+    val counterpartCurrency: String?,
     val merchant: String?,
     // The card's last four digits.
     val card: String?,
-    // The transaction it added, which may be deleted since.
+    // The transaction it added, which may be deleted since, or the one entered by hand or planned that
+    // it's the same payment as.
     val transactionId: UUID?,
     // The notification it repeats, or that told of the same payment first.
     val about: UUID?,
-    // Whether its account was a guess, as its card had none of its own yet.
-    val guessedAccount: Boolean,
+    // The account Nivy put its transaction on by a guess, as nobody had said what its app or its card
+    // pays from. Once someone does it moves, if it's still there. Null when it was no guess.
+    val guessedAccount: UUID?,
 )

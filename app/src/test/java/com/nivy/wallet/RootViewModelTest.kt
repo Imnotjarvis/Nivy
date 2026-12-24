@@ -17,6 +17,7 @@ import com.nivy.data.preferences.AppPreferences
 import com.nivy.design.system.colors.ColorMode
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.domain.features.Features
+import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.Navigation
@@ -89,6 +90,7 @@ class RootViewModelTest {
     private val themeState = ThemeState()
     private val nav = Navigation()
     private val weeklyBackupUseCase = mockk<WeeklyBackupUseCase>(relaxUnitFun = true)
+    private val paymentReader = mockk<PaymentReader>(relaxUnitFun = true)
     private val toaster = mockk<Toaster>(relaxed = true)
 
     private var now = 0L
@@ -120,6 +122,7 @@ class RootViewModelTest {
         appPreferences = appPreferences,
         transactionReminderScheduler = mockk(relaxed = true),
         weeklyBackupUseCase = weeklyBackupUseCase,
+        paymentReader = paymentReader,
         toaster = toaster,
         migrationsManager = mockk(relaxed = true),
         dateFormatState = mockk(relaxed = true),
@@ -309,6 +312,16 @@ class RootViewModelTest {
         // then
         coVerify(exactly = 1) { weeklyBackupUseCase.keepScheduled() }
     }
+
+    @Test
+    fun `while Nivy is open, the part that reads payments is told of the apps a backup brings`() =
+        runTest(dispatcher) {
+            // when
+            startedViewModel()
+
+            // then
+            coVerify(exactly = 1) { paymentReader.tellOfChanges() }
+        }
 
     @Test
     fun `a folder picked goes to what asked for it`() = runTest(dispatcher) {

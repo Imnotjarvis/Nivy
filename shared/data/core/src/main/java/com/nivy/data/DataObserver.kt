@@ -31,4 +31,11 @@ sealed interface DataWriteEvent {
      * add, an automatic payment and Undo do: the page on screen loads again.
      */
     data object TransactionsChanged : DataWriteEvent
+
+    /**
+     * What Nivy keeps of the payments read from notifications changed, or the apps and cards they're
+     * read for: one can come in while their pages are open. [TransactionsChanged] comes too when a
+     * transaction changed with it.
+     */
+    data object PaymentNotificationsChanged : DataWriteEvent
 }
