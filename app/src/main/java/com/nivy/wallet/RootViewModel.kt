@@ -164,7 +164,7 @@ class RootViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            // Its own colors come from the palette chosen in the settings.
+            // Its accent comes from the palette chosen in the settings.
             appPreferences.colorPalette.collect { ColorMode.palette = it }
         }
 
@@ -193,6 +193,9 @@ class RootViewModel @Inject constructor(
                 features.allFeatures.forEach { it.isEnabled(appContext) }
                 // So are the amounts to hide: the first screen would show them for a moment.
                 AmountPrivacy.hidden = appPreferences.hideAmounts.first()
+                // And the colors: it would open in Nivy's purple.
+                ColorMode.palette = appPreferences.colorPalette.first()
+                ColorMode.minimal = appPreferences.minimalColors.first()
 
                 // Navigation is a singleton that outlives activities: a widget's task-clearing
                 // launch would otherwise put the old activity's screens behind the new one.

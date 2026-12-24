@@ -83,7 +83,7 @@ class WalletBalanceWidgetDrawnTest {
         }
         val widget = WalletBalanceWidget(getAppStarter = { starter })
         val views = runBlocking {
-            GlanceRemoteViews().compose(context, DpSize(320.dp, 200.dp), state = kept) { widget.Kept(context) }
+            GlanceRemoteViews().compose(context, DpSize(320.dp, 200.dp), state = kept) { widget.Kept() }
         }.remoteViews
         return views.apply(context, FrameLayout(context)).words()
     }

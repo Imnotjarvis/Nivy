@@ -6,6 +6,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.BottomBarStyle
+import com.nivy.base.model.ColorPalette
 import com.nivy.base.model.ColorStrength
 import com.nivy.base.model.DateDisplayFormat
 import com.nivy.base.model.Theme
@@ -58,10 +59,21 @@ class SettingsDialogsPaparazziTest(
         ChooseCornerRadiusModal(visible = true, dismiss = {}, onSet = {})
     }
 
-    // Nivy's palette chosen, or minimal colors.
+    // Nivy's accent chosen, or minimal colors. The wallpaper's is the one Android starts with.
     @Test
     fun `snapshot the colors dialog`() = shot {
         ChooseColorsModal(visible = true, dismiss = {}, onChoosePalette = {}, onChooseMinimal = {})
+    }
+
+    // Amber, no longer offered, is still there for who has it, over both columns, in minimal colors too.
+    @Test
+    fun `snapshot the colors dialog, Amber chosen`() {
+        ColorMode.palette = ColorPalette.AMBER
+        try {
+            shot { ChooseColorsModal(visible = true, dismiss = {}, onChoosePalette = {}, onChooseMinimal = {}) }
+        } finally {
+            ColorMode.palette = ColorPalette.NIVY
+        }
     }
 
     // Soft, the strength the app starts with: the preview's header and chips in light tints.

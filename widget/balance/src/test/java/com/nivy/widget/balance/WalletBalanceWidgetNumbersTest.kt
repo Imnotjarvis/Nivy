@@ -107,7 +107,7 @@ class WalletBalanceWidgetNumbersTest {
             today = November20,
             startDay = 15,
             theme = Theme.DARK,
-            palette = ColorPalette.SUNSET,
+            palette = ColorPalette.PINK,
             minimal = true,
             hidden = true,
             locked = true,
@@ -120,7 +120,7 @@ class WalletBalanceWidgetNumbersTest {
         shown.appLocked shouldBe true
         shown.hideAmounts shouldBe true
         shown.theme shouldBe Theme.DARK
-        shown.palette shouldBe ColorPalette.SUNSET
+        shown.palette shouldBe ColorPalette.PINK
         shown.minimalColors shouldBe true
     }
 

@@ -5,8 +5,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,8 +43,7 @@ import com.nivy.design.system.typography.NivyTypography
 //                         the light theme, a step lighter on the dark one ("medium")
 //   onSurfaceVariant      secondary text and icons (gray)
 //   inverseSurface        the opposite theme's surfaceVariant ("mediumInverse")
-//   primary               the palette's accent (Nivy's purple); secondary its second color,
-//                         tertiary its third (green and orange in Nivy's); error red
+//   primary               the accent (Nivy's purple); secondary green, tertiary orange, error red
 //   secondaryContainer    the theme's soft green ("green1")
 @Composable
 fun NivyMaterial3Theme(
@@ -55,13 +52,11 @@ fun NivyMaterial3Theme(
 ) {
     // Before anything below draws: minimal colors draw with the theme's text color.
     ColorMode.dark = dark
-    // The wallpaper's colors, for its palette and its row in the Colors dialog, where Android has
-    // them. A new wallpaper restarts the activity, and with it this.
+    // The wallpaper's accent, for its palette and its choice in the Colors dialog, where Android has
+    // it. A new wallpaper restarts the activity, and with it this.
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val context = LocalContext.current
-        ColorMode.wallpaper = remember(context) {
-            wallpaperColors(dynamicLightColorScheme(context), dynamicDarkColorScheme(context))
-        }
+        ColorMode.wallpaper = remember(context) { wallpaperColors(context) }
     }
     val colorScheme = if (dark) nivyDarkColorScheme() else nivyLightColorScheme()
     MaterialTheme(
