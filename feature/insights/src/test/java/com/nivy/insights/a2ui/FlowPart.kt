@@ -77,9 +77,23 @@ internal object FlowPart : Part(
         "part into parts of its own. The parts of the same thing add up to it, the rest named as one more part.",
     properties = listOf(FlowProps.whole, FlowProps.parts),
 ) {
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean {
+        val whole = scene.amount(properties[FlowProps.whole]?.get(FlowProps.value)) ?: return false
+        val streams = properties[FlowProps.parts].orEmpty().map { part ->
+            val value = scene.amount(part[FlowProps.value])?.takeIf { it >= 0 } ?: return false
+            Triple(scene.words(part[FlowProps.label]), scene.words(part[FlowProps.from]), value)
+        }
+        val labels = streams.map { it.first }.toSet()
+        return addsUp(whole, streams.filter { it.second !in labels }.map { it.third }) && streams.all { (label, _, value) ->
+            val parts = streams.filter { it.second == label }.map { it.third }
+            parts.isEmpty() || addsUp(value, parts)
+        }
+    }
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
+        if (!holds(properties, scene)) return
         val whole = properties[FlowProps.whole] ?: return
         val streams = properties[FlowProps.parts].orEmpty().mapNotNull { part ->
             val value = scene.value(part[FlowProps.value]) ?: return@mapNotNull null

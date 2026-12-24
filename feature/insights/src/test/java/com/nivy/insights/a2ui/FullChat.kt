@@ -136,7 +136,7 @@ private fun TurnOnPage(
     val turn = shown.turn
     val scenes = listOf(turn.scene) + turn.also
     Column(modifier.padding(top = topGap(isFirst), bottom = FadeHeight)) {
-        Column(Modifier.alpha(shown.questionIn)) { Question(asked(turn, index, session.payload.currency)) }
+        Column(Modifier.alpha(shown.questionIn)) { Question(asked(turn, index, session)) }
         if (shown.progress != AnswerProgress.Waiting) {
             Spacer(Modifier.height(24.dp))
             var before = 0
@@ -168,29 +168,29 @@ private fun TurnOnPage(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Status(shown.progress, goesOn = isLast && index > 0)
+        Status(session.model, shown.progress, goesOn = isLast && index > 0)
     }
 }
 
 // The question as today's page has it: when it was asked, over the first alone, and what goes with it.
-private fun asked(turn: Turn, index: Int, currency: String) = SavedAnswer(
+private fun asked(turn: Turn, index: Int, session: ChatSession) = SavedAnswer(
     lines = emptyList(),
     question = turn.asked,
     period = "Last 12 months, " + if (turn.set.isEmpty()) {
         "a total a month"
     } else {
-        "with " + turn.set.entries.joinToString { (name, value) -> "$name at ${value.formatAlways(currency)} $currency" }
+        turn.set.entries.joinToString { (what, value) -> "${what.replaceFirstChar { it.lowercase() }} at ${value.formatAlways(session.payload.currency)}\u00A0${session.payload.currency}" }
     },
     grouping = "",
     askedAt = FirstAsked + index * MinuteAndAHalf,
-    model = InsightsSettings.DefaultModel,
+    model = session.model,
     panels = emptyList(),
-    currency = currency,
+    currency = session.payload.currency,
 )
 
 @Composable
-private fun Status(progress: AnswerProgress, goesOn: Boolean) {
-    val name = InsightsSettings.shortName(InsightsSettings.DefaultModel)
+private fun Status(model: String, progress: AnswerProgress, goesOn: Boolean) {
+    val name = InsightsSettings.shortName(model)
     val working = progress == AnswerProgress.Waiting || progress == AnswerProgress.Writing
     FromNivy(working = working, color = Nivy) {
         val style = MaterialTheme.typography.labelMedium.copy(color = Gray)

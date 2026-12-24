@@ -66,9 +66,17 @@ internal object BridgePart : Part(
         "whole difference. For why something rose or fell; the changes not named go in one more, so that they add up.",
     properties = listOf(BridgeProps.from, BridgeProps.changes, BridgeProps.to),
 ) {
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean {
+        val from = scene.amount(properties[BridgeProps.from]?.get(BridgeProps.value)) ?: return false
+        val to = scene.amount(properties[BridgeProps.to]?.get(BridgeProps.value)) ?: return false
+        val changes = properties[BridgeProps.changes].orEmpty().map { scene.amount(it[BridgeProps.value]) ?: return false }
+        return addsUp(to - from, changes)
+    }
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
+        if (!holds(properties, scene)) return
         val from = properties[BridgeProps.from] ?: return
         val to = properties[BridgeProps.to] ?: return
         val start = scene.value(from[BridgeProps.value]) ?: return
@@ -76,6 +84,8 @@ internal object BridgePart : Part(
         var level = 0.0
         val steps = properties[BridgeProps.changes].orEmpty().mapNotNull { change ->
             val value = scene.amount(change[BridgeProps.value]) ?: return@mapNotNull null
+            // What didn't change is no step.
+            if (addsUp(value, emptyList())) return@mapNotNull null
             Step(
                 label = scene.words(change[BridgeProps.label]).orEmpty(),
                 from = level,

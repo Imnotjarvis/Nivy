@@ -1,5 +1,8 @@
 package com.nivy.insights.a2ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.a2ui.compose.runtime.A2uiComponentProperties
 import androidx.a2ui.compose.runtime.A2uiComponentScope
 import androidx.a2ui.compose.runtime.A2uiProperty
@@ -35,6 +38,7 @@ import com.nivy.wallet.ui.component.EndsLine
 import com.nivy.wallet.ui.component.LegendDot
 import com.nivy.wallet.ui.component.LegendMark
 import com.nivy.wallet.ui.theme.components.NivySlider
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -66,27 +70,52 @@ internal object FigurePart : Part(
     description = "One figure, big, or 2 or 3 side by side, each its label over it and a grey note under it.",
     properties = listOf(ItemProps.items),
 ) {
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean =
+        properties[ItemProps.items].orEmpty().all { scene.value(it[ItemProps.value]) != null }
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
+        if (!holds(properties, scene)) return
         val items = properties[ItemProps.items].orEmpty()
         val type = MaterialTheme.typography
         val ink = MaterialTheme.colorScheme.onSurface
-        Row(modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            items.forEach { item ->
-                Column(Modifier.weight(1f)) {
-                    Text(scene.words(item[ItemProps.label]).orEmpty(), style = type.labelMedium.copy(color = Gray))
-                    Text(
-                        text = scene.value(item[ItemProps.value])?.written.orEmpty(),
-                        style = (if (items.size == 1) type.headlineMedium else type.titleLarge)
-                            .copy(color = ink, fontWeight = FontWeight.Bold),
-                    )
-                    scene.words(item[ItemProps.note])?.let {
-                        Text(it, style = type.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal))
+        val big = (if (items.size == 1) type.headlineMedium else type.titleLarge).copy(color = ink, fontWeight = FontWeight.Bold)
+        val small = type.labelMedium.copy(color = Gray)
+        val written = items.map { scene.value(it[ItemProps.value])?.written.orEmpty() }
+        val measurer = rememberTextMeasurer()
+        BoxWithConstraints(modifier.padding(horizontal = 8.dp)) {
+            val between = with(LocalDensity.current) { 16.dp.roundToPx() }
+            val column = (constraints.maxWidth - between * (items.size - 1)) / items.size.coerceAtLeast(1)
+            if (written.all { measurer.measure(it, big).size.width <= column }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items.forEachIndexed { index, item ->
+                        Column(Modifier.weight(1f)) {
+                            Text(scene.words(item[ItemProps.label]).orEmpty(), style = small)
+                            Text(written[index], style = big)
+                            Note(scene.words(item[ItemProps.note]))
+                        }
+                    }
+                }
+            } else {
+                // An amount is never broken or made smaller to fit: one under the other instead.
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    items.forEachIndexed { index, item ->
+                        Column {
+                            Text(scene.words(item[ItemProps.label]).orEmpty(), style = small)
+                            Text(written[index], style = big)
+                            Note(scene.words(item[ItemProps.note]))
+                        }
                     }
                 }
             }
         }
+    }
+
+    @Composable
+    private fun Note(words: String?) {
+        val style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal)
+        if (words != null) Text(words, style = style)
     }
 }
 
@@ -108,9 +137,19 @@ internal object HundredPart : Part(
     description = "Of every 100 of an amount, how many went on each part: a hundred squares, coloured by part.",
     properties = listOf(HundredProps.whole, HundredProps.parts),
 ) {
+    // Of a hundred, the parts may leave some over, drawn as nothing's; never more than there is.
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean {
+        val whole = scene.amount(properties[HundredProps.whole])?.takeIf { it > 0 } ?: return false
+        val parts = properties[HundredProps.parts].orEmpty().map { part ->
+            scene.amount(part[ItemProps.value])?.takeIf { it >= 0 } ?: return false
+        }
+        return parts.sum() < whole + 0.01
+    }
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
+        if (!holds(properties, scene)) return
         val whole = scene.amount(properties[HundredProps.whole])?.takeIf { it > 0 } ?: return
         val parts = properties[HundredProps.parts].orEmpty().mapNotNull { part ->
             val value = scene.value(part[ItemProps.value]) ?: return@mapNotNull null
@@ -231,9 +270,15 @@ internal object ComparePart : Part(
         "off, and by how much. For what changed the most.",
     properties = listOf(CompareProps.before, CompareProps.after, CompareProps.rows),
 ) {
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean =
+        properties[CompareProps.rows].orEmpty().all { row ->
+            listOf(CompareProps.was, CompareProps.now).all { scene.amount(row[it])?.let { amount -> amount >= 0 } == true }
+        }
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
+        if (!holds(properties, scene)) return
         val rows = properties[CompareProps.rows].orEmpty().mapNotNull { row ->
             val was = scene.amount(row[CompareProps.was]) ?: return@mapNotNull null
             val now = scene.amount(row[CompareProps.now]) ?: return@mapNotNull null
@@ -246,8 +291,8 @@ internal object ComparePart : Part(
             val ink = MaterialTheme.colorScheme.onSurface
             FlowRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 LegendDot(ink.copy(alpha = WasAlpha), before)
-                if (rows.any { it.now > it.was }) LegendDot(ink, "More in $after")
-                if (rows.any { it.now < it.was }) LegendDot(ink, "Less in $after", mark = LegendMark.Outlined)
+                if (rows.any { it.now > it.was }) LegendDot(rows.inkOf { it.now > it.was }, "More in $after")
+                if (rows.any { it.now < it.was }) LegendDot(rows.inkOf { it.now < it.was }, "Less in $after", mark = LegendMark.Outlined)
             }
             rows.forEach { row ->
                 Spacer(Modifier.height(16.dp))
@@ -258,6 +303,11 @@ internal object ComparePart : Part(
 }
 
 private class Moved(val label: String, val was: Double, val now: Double, val picked: Boolean)
+
+// The colour the key has for the rows that moved [way]: the accent when the one picked out is the only one.
+@Composable
+private fun List<Moved>.inkOf(way: (Moved) -> Boolean): Color =
+    if (filter(way).all { it.picked }) Nivy else MaterialTheme.colorScheme.onSurface
 
 @Composable
 private fun MovedRow(row: Moved, most: Double, currency: String) {
@@ -330,7 +380,8 @@ internal object SliderPart : Part(
         val set = properties.bindUpdater(SliderProps.value)
         val top = scene.amount(properties[SliderProps.most]) ?: return
         val step = Steps.first { maxOf(top, value) / it <= MostStops }
-        val most = ceil(maxOf(top, value) / step) * step
+        // Never past what there is: a cut of 330 from 321.55 would leave less than nothing.
+        val most = maxOf(floor(top / step), ceil(value / step), 1.0) * step
         val type = MaterialTheme.typography
         val ink = MaterialTheme.colorScheme.onSurface
         val written = savedAmount(value, scene.currency).written
@@ -348,7 +399,7 @@ internal object SliderPart : Part(
                 position = value.toFloat(),
                 range = 0f..most.toFloat(),
                 least = "0",
-                most = "${most.roundToInt()}",
+                most = "%,d".format(Locale.ENGLISH, most.roundToInt()),
                 onPosition = { set?.invoke((it / step).roundToInt() * step) },
                 track = MaterialTheme.colorScheme.surface,
             )

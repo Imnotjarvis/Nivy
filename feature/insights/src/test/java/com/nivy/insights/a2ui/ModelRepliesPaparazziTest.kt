@@ -5,6 +5,7 @@ import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.base.time.impl.FixedTimeProvider
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.insights.InsightsSample
 import com.nivy.insights.lentBy
 import com.nivy.ui.testing.PaparazziScreenshotTest
@@ -13,6 +14,7 @@ import com.nivy.ui.testing.WithNavigationBar
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
 import org.junit.Assert.assertEquals
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -21,29 +23,36 @@ import org.junit.runner.RunWith
  */
 @RunWith(TestParameterInjector::class)
 class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = true) {
-    enum class Chat(val file: String, vararg val questions: String) {
-        Sample("a", *SampleQuestions.toTypedArray()),
-        Year("b", "How did this year go?", "Which of my spending changed the most since October?"),
-        Laptop("c", "Can I afford a 1,500 laptop?", "What if I put 150 more aside every month for it?"),
-        SmallModel("h", "Where did November's money go?", "What if I keep shopping at 200 a month?"),
+    enum class Chat(val files: String, val model: String, vararg val questions: String) {
+        Sample("a", InsightsSettings.DefaultModel, *SampleQuestions.toTypedArray()),
+        Year("b", InsightsSettings.DefaultModel, *YearQuestions),
+        Laptop("c", InsightsSettings.DefaultModel, *LaptopQuestions),
+        SmallModel("h", InsightsSettings.DefaultModel, "Where did November's money go?", "What if I keep shopping at 200 a month?"),
+
+        // Asked through OpenRouter, as the app asks.
+        CheapSample("openrouter/a", CheapModel, *SampleQuestions.toTypedArray()),
+        CheapYear("openrouter/b", CheapModel, *YearQuestions),
+        CheapLaptop("openrouter/c", CheapModel, *LaptopQuestions),
+        CheapFood("openrouter/d", CheapModel, "Is my food spending getting out of hand?", "What if I cut it by 50 a month?", "Make it 100"),
     }
 
     @Test
     fun replies(@TestParameter chat: Chat) {
-        val session = ChatSession(InsightsSample.Payload)
-        chat.questions.forEachIndexed { i, question ->
-            session.reply(question, sceneFile("replies/${chat.file}-${i + 1}"))
-        }
+        val session = session(chat)
         assertEquals(emptyList<String>(), session.errors)
         draw(session, session.turns, height = 2_400 * chat.questions.size)
     }
 
-    /** The first two turns of each chat, each on a page of its own, for a board of them side by side. */
+    /** Each turn on a page of its own, for a board of them side by side. */
     @Test
-    fun turn(@TestParameter chat: Chat, @TestParameter("1", "2") turn: Int) {
-        val session = ChatSession(InsightsSample.Payload)
-        chat.questions.forEachIndexed { i, question -> session.reply(question, sceneFile("replies/${chat.file}-${i + 1}")) }
-        draw(session, listOf(session.turns[turn - 1]), height = 2_960)
+    fun turn(@TestParameter chat: Chat, @TestParameter("1", "2", "3", "4") turn: Int) {
+        assumeTrue(turn <= chat.questions.size)
+        val session = session(chat)
+        draw(session, listOf(session.turns[turn - 1]), height = if (chat.model == CheapModel) 2_560 else 2_960)
+    }
+
+    private fun session(chat: Chat) = ChatSession(InsightsSample.Payload, chat.model).apply {
+        chat.questions.forEachIndexed { i, question -> reply(question, sceneFile("replies/${chat.files}-${i + 1}")) }
     }
 
     private fun draw(session: ChatSession, turns: List<Turn>, height: Int) {
@@ -57,3 +66,9 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
         }
     }
 }
+
+private const val CheapModel = "mistralai/mistral-5-flash"
+
+private val YearQuestions = arrayOf("How did this year go?", "Which of my spending changed the most since October?")
+
+private val LaptopQuestions = arrayOf("Can I afford a 1,500 laptop?", "What if I put 150 more aside every month for it?")

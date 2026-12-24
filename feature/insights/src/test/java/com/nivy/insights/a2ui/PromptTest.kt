@@ -24,8 +24,11 @@ class PromptTest {
         val said = " Return JSON that matches the schema: the answer, a sentence at a time, then the panels that show " +
             "what it rests on."
         check(said in rules)
+        // Today's schema asks for every field; here a panel has only those it uses.
+        val everyField = panels.lines().first { it.startsWith("- Every panel has every field") }
+        val onlyTheirs = "- A panel has its kind, title and finding, notes if any, and the fields its kind uses below, no others."
         val prompt = rules.replace(said, " Each answer is a few sentences and what shows them, made of the parts below.") +
-            "\n\n" + guidelines() + parts() + "\n\nNivyPanel's panels\n" + panels.substringAfter('\n')
+            "\n\n" + guidelines() + parts() + "\n\nNivyPanel's panels\n" + panels.substringAfter('\n').replace(everyField, onlyTheirs)
         File(out, "today-prompt.txt").writeText(today)
         File(out, "today-schema.json").writeText("${ofTheData("answerSchema", kinds)}")
         File(out, "payload.json").writeText(InsightsSample.Payload.toJson())

@@ -11,6 +11,7 @@ import com.nivy.insights.answer.Piece
 import com.nivy.insights.answer.PlaceholderWriter
 import com.nivy.insights.answer.line
 import com.nivy.insights.answer.pieces
+import kotlin.math.abs
 
 /**
  * What writes the numbers of a scene: the phone's own [PlaceholderWriter], over the totals sent and the
@@ -53,6 +54,9 @@ internal class SceneWords(
         }
     }
 }
+
+/** Whether the [parts] of an amount come to the [whole] of it, to the cent. */
+internal fun addsUp(whole: Double, parts: List<Double>): Boolean = abs(whole - parts.sum()) < 0.01
 
 /** What writes the numbers of the scene being drawn. */
 internal val LocalSceneWords = staticCompositionLocalOf<SceneWords> { error("Outside a scene") }

@@ -1,5 +1,9 @@
 package com.nivy.insights.a2ui
 
+import kotlinx.serialization.json.JsonPrimitive
+import com.nivy.data.insights.PanelSlot
+import com.nivy.data.insights.PanelKind
+import androidx.a2ui.compose.runtime.A2uiComponentModel
 import androidx.a2ui.compose.runtime.A2uiComponentProperties
 import androidx.a2ui.compose.runtime.A2uiComponentScope
 import androidx.a2ui.compose.runtime.A2uiComponentState
@@ -71,12 +75,22 @@ internal val LocalComing = staticCompositionLocalOf<(Int) -> Float> { { 1f } }
 /** Whether only a scene's panels are drawn, as where a later answer changed one of an earlier answer's. */
 internal val LocalPanelsOnly = staticCompositionLocalOf { false }
 
+/** Whether this part, one of the [NivyCatalog]'s, [holds][Part.holds]. */
+private fun A2uiComponentModel.holds(scene: SceneWords): Boolean =
+    (NivyCatalog.components.firstOrNull { it.name == type } as? Part)?.holds(properties, scene) ?: true
+
 /** What a part of the catalog is: its name, what it says to the model, and its properties. */
 internal abstract class Part(
     override val name: String,
     override val description: String,
     override val properties: List<A2uiProperty<*>>,
 ) : A2uiComponent {
+    /**
+     * Whether the phone can work out all that this part shows. One it can't isn't drawn, nor is the panel around
+     * it, as a line of the answer is left out: never with a value missing, or taken for zero.
+     */
+    open fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean = true
+
     @Composable
     override fun A2uiComponentScope.Content(properties: A2uiComponentProperties, modifier: Modifier) =
         Drawn(properties, modifier)
@@ -98,26 +112,34 @@ private object AnswerPart : Part(
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val coming = LocalComing.current
         val panelsOnly = LocalPanelsOnly.current
+        val scene = LocalSceneWords.current
         Column(modifier) {
             properties.bindChildReferences(AnswerProps.children).orEmpty().forEachIndexed { index, child ->
                 val state = observeA2uiComponentState(child) as? A2uiComponentState.Success ?: return@forEachIndexed
-                if (panelsOnly && state.component.type == "Sentence") return@forEachIndexed
+                // A sentence with a number the phone can't write leaves no room behind it.
+                if (state.component.type == "Sentence" && (panelsOnly || !state.component.holds(scene))) return@forEachIndexed
                 val come = coming(index)
                 if (come <= 0f) return@forEachIndexed
                 Column(Modifier.alpha(come).padding(top = ((1f - come) * RiseFrom).dp)) {
                     val gap = when (state.component.type) {
                         "Sentence" -> if (index == 0) 0.dp else 12.dp
                         // Today's panels bring the room over them.
-                        "NivyPanel" -> 0.dp
+                        "NivyPanel", "Panel" -> 0.dp
                         else -> 16.dp
                     }
                     Spacer(Modifier.height(gap))
-                    A2uiComponent(state.component)
+                    if (state.component.type in OnThePage) {
+                        A2uiComponent(state.component)
+                    } else if (state.component.holds(scene)) {
+                        // A chart the model left out of a panel gets one, with no title.
+                        ChartPanel(title = "", legend = {}) { A2uiComponent(state.component) }
+                    }
                 }
             }
         }
     }
 
+    private val OnThePage = setOf("Sentence", "Panel", "NivyPanel")
     private const val RiseFrom = 12f
 }
 
@@ -131,6 +153,9 @@ private object SentencePart : Part(
     description = "A sentence of the answer, on the page itself.",
     properties = listOf(SentenceProps.text, SentenceProps.role),
 ) {
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean =
+        scene.words(properties[SentenceProps.text]) != null
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val text = LocalSceneWords.current.words(properties[SentenceProps.text]) ?: return
@@ -155,6 +180,10 @@ private object PanelPart : Part(
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
         val legend = scene.words(properties[PanelProps.legend])
+        val parts = properties.bindChildReferences(PanelProps.children).orEmpty()
+            .mapNotNull { (observeA2uiComponentState(it) as? A2uiComponentState.Success)?.component }
+        if (parts.any { !it.holds(scene) }) return
+        Spacer(Modifier.height(16.dp))
         ChartPanel(
             title = scene.words(properties[PanelProps.title]).orEmpty(),
             legend = { if (legend != null) LegendText(legend) },
@@ -272,16 +301,24 @@ private object NivyPanelProps {
 
 private object NivyPanelPart : Part(
     name = "NivyPanel",
-    description = "One of the 31 panels Nivy already draws, whole: its title, chart and finding.",
+    description = "One of the panels Nivy already draws, whole: its title, chart and finding. For what happened over the months, and the budgets.",
     properties = listOf(NivyPanelProps.panel),
 ) {
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
-        val json = JsonObject(mapOf("panels" to JsonArray(listOf(properties[NivyPanelProps.panel].asJson()))))
+        val panel = (properties[NivyPanelProps.panel].asJson() as? JsonObject)?.let(::used) ?: return
+        val json = JsonObject(mapOf("panels" to JsonArray(listOf(panel))))
         val panels = readPanels(json, scene.payload, scene.questions.joinToString("\n"), offeredKinds(scene.payload))
         AnswerPanels(panels, scene.currency, LocalLent.current)
     }
+}
+
+// The fields of [panel] its kind uses. Models fill others too, and today's rules leave the whole panel out for one.
+private fun used(panel: JsonObject): JsonObject {
+    val kind = PanelKind.of((panel["kind"] as? JsonPrimitive)?.content.orEmpty()) ?: return panel
+    val slots = PanelSlot.entries.filter { it !in kind.slots }.map { it.name.lowercase() }
+    return JsonObject(panel - slots.toSet())
 }
 
 /** Whether a value is money, and so written in green or red where it says which way it went. */

@@ -42,7 +42,7 @@ private object CourseProps {
     val adds = A2uiProperty.string("adds", required = true, description = "What adds up, as Saved")
     val months = A2uiProperty.number("months", required = true, description = "How many months ahead, 3 to 24")
     val label = A2uiProperty.string("label", required = true, description = "1 to 4 words")
-    val eachMonth = A2uiProperty.string("eachMonth", required = true, description = "What it adds a month, one placeholder")
+    val eachMonth = A2uiProperty.string("eachMonth", required = true, description = "All that adds up in a month, one placeholder")
     val now = A2uiProperty.nestedObject(
         "now",
         listOf(label, eachMonth),
@@ -53,14 +53,16 @@ private object CourseProps {
     val tried = A2uiProperty.nestedObject(
         "tried",
         listOf(label, eachMonth),
-        description = "With what the question tries, which may read a Slider",
+        description = "With what the question tries, the whole month again and never the change alone, as " +
+            "{calc:saved.avg+set.cut} beside {saved.avg}",
         isAdditionalPropertiesAllowed = false,
     )
     val month = A2uiProperty.string("month", required = true, description = "YYYY-MM, one of the months ahead")
-    val amount = A2uiProperty.string("amount", required = true, description = "What it adds once, below zero for a cost")
+    val amount = A2uiProperty.string("amount", required = true, description = "What it comes to, above zero, one placeholder")
+    val way = A2uiProperty.stringEnum("way", listOf("cost", "gain"), defaultValue = "cost")
     val once = A2uiProperty.nestedObject(
         "once",
-        listOf(label, month, amount),
+        listOf(label, month, amount, way),
         description = "Something that happens once, in the tried course",
         isAdditionalPropertiesAllowed = false,
     )
@@ -77,18 +79,37 @@ internal object CoursePart : Part(
         "difference filled. Nivy writes what both come to over it: never write that again. For what if.",
     properties = with(CourseProps) { listOf(adds, months, now, tried, once) },
 ) {
+    // What's tried has to be all there: without the one cost it's about, what it comes to would be wrong.
+    override fun holds(properties: A2uiComponentProperties, scene: SceneWords): Boolean {
+        val tried = properties[CourseProps.tried]
+        val once = properties[CourseProps.once]
+        return scene.amount(properties[CourseProps.now]?.get(CourseProps.eachMonth)) != null &&
+            (tried == null || scene.amount(tried[CourseProps.eachMonth]) != null) &&
+            (once == null || (scene.amount(once[CourseProps.amount]) != null && monthOf(once[CourseProps.month], properties, scene) != null))
+    }
+
+    private fun monthsAhead(properties: A2uiComponentProperties) = (properties[CourseProps.months]?.toInt() ?: 12).coerceIn(3, 24)
+
+    private fun firstMonth(scene: SceneWords) = YearMonth.from(scene.payload.today).plusMonths(1)
+
+    // Which of the months ahead [month] is, from 1.
+    private fun monthOf(month: String?, properties: A2uiComponentProperties, scene: SceneWords): Int? =
+        (1..monthsAhead(properties)).firstOrNull { "${firstMonth(scene).plusMonths(it - 1L)}" == month }
+
     @Composable
     override fun A2uiComponentScope.Drawn(properties: A2uiComponentProperties, modifier: Modifier) {
         val scene = LocalSceneWords.current
-        val months = (properties[CourseProps.months]?.toInt() ?: 12).coerceIn(3, 24)
-        val first = YearMonth.from(scene.payload.today).plusMonths(1)
+        if (!holds(properties, scene)) return
+        val months = monthsAhead(properties)
+        val first = firstMonth(scene)
         val now = properties[CourseProps.now] ?: return
         val tried = properties[CourseProps.tried]
         val once = properties[CourseProps.once]
         val nowEach = scene.amount(now[CourseProps.eachMonth]) ?: return
         val triedEach = scene.amount(tried?.get(CourseProps.eachMonth)) ?: nowEach
-        val at = once?.get(CourseProps.month)?.let { month -> (1..months).firstOrNull { "${first.plusMonths(it - 1L)}" == month } }
-        val onceAmount = if (at == null) 0.0 else scene.amount(once[CourseProps.amount]) ?: 0.0
+        val at = once?.let { monthOf(it[CourseProps.month], properties, scene) }
+        // The way it goes is said in a word, not by a sign, which models write in formulas the phone doesn't take.
+        val onceAmount = abs(scene.amount(once?.get(CourseProps.amount)) ?: 0.0) * if (once?.get(CourseProps.way) == "gain") 1 else -1
         val asNow = List(months + 1) { nowEach * it }
         val withIt = List(months + 1) { triedEach * it + if (at != null && it >= at) onceAmount else 0.0 }
         Column(modifier.fillMaxWidth()) {
@@ -116,7 +137,7 @@ internal object CoursePart : Part(
     }
 }
 
-// What it comes to by the last month, in the size of a page's figure, and against how things are now.
+// What it comes to by the last month, in the size of a page's figure, and against what it would with nothing changed.
 @Composable
 private fun ComesTo(label: String, comes: Double, more: Double, currency: String) {
     val colors = MaterialTheme.colorScheme
@@ -129,9 +150,9 @@ private fun ComesTo(label: String, comes: Double, more: Double, currency: String
         val far = savedAmount(abs(more), currency)
         Text(
             text = when {
-                far.value == 0.0 -> "The same as now"
-                more > 0 -> "${far.written} more than now"
-                else -> "${far.written} less than now"
+                far.value == 0.0 -> "The same as with no change"
+                more > 0 -> "${far.written} more than with no change"
+                else -> "${far.written} less than with no change"
             },
             style = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
         )
@@ -148,9 +169,12 @@ private fun CourseChart(now: List<Double>, tried: List<Double>, mark: Pair<Int, 
         val low = minOf(now.min(), tried.min(), 0.0)
         val inset = 6.dp.toPx()
         val last = now.lastIndex
+        val words = mark?.let { measurer.measure(it.second, style) }
+        // What happens once is named over the chart, clear of its lines.
+        val over = if (words == null) 0f else words.size.height + 4.dp.toPx()
         fun place(month: Int, value: Double) = Offset(
             x = inset + month * (size.width - 2 * inset) / last,
-            y = inset + ((high - value) / (high - low)).toFloat() * (size.height - 2 * inset),
+            y = over + inset + ((high - value) / (high - low)).toFloat() * (size.height - over - 2 * inset),
         )
         val nowLine = now.mapIndexed(::place)
         val triedLine = tried.mapIndexed(::place)
@@ -167,24 +191,21 @@ private fun CourseChart(now: List<Double>, tried: List<Double>, mark: Pair<Int, 
             lineTo(nowLine.first().x, 0f)
             close()
         }
-        val underBoth = Path().apply {
-            moveTo(nowLine.first().x, place(0, 0.0).y)
-            nowLine.indices.forEach { i -> lineTo(nowLine[i].x, maxOf(nowLine[i].y, triedLine[i].y)) }
-            lineTo(nowLine.last().x, place(0, 0.0).y)
+        fun under(line: List<Offset>) = Path().apply {
+            moveTo(line.first().x, place(0, 0.0).y)
+            line.forEach { lineTo(it.x, it.y) }
+            lineTo(line.last().x, place(0, 0.0).y)
             close()
         }
-        drawPath(underBoth, ink.copy(alpha = BothAlpha))
+        clipPath(under(triedLine)) { drawPath(under(nowLine), ink.copy(alpha = BothAlpha)) }
         clipPath(overNow) { drawPath(between, Nivy.copy(alpha = MoreAlpha)) }
         clipPath(overNow, ClipOp.Difference) { drawPath(between, ink.copy(alpha = LessAlpha)) }
-        if (mark != null) {
-            val (month, words) = mark
-            val x = place(month, 0.0).x
+        if (mark != null && words != null) {
+            val x = place(mark.first, 0.0).x
             dashedLine(Gray, Offset(x, 0f), Offset(x, size.height))
-            val text = measurer.measure(words, style)
-            // Clear of the lines: over them early on, under them later.
-            val early = month <= last / 2
-            val left = if (early) x + 8.dp.toPx() else x - text.size.width - 8.dp.toPx()
-            drawText(text, topLeft = Offset(left.coerceIn(0f, size.width - text.size.width), if (early) 0f else size.height - text.size.height - 8.dp.toPx()))
+            val beside = 8.dp.toPx()
+            val fits = x + beside + words.size.width <= size.width
+            drawText(words, topLeft = Offset(if (fits) x + beside else (x - beside - words.size.width).coerceAtLeast(0f), 0f))
         }
         plannedLine(nowLine, Gray)
         chartLine(triedLine, Nivy)

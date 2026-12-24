@@ -27,9 +27,9 @@ In characters, on the sample data. The totals are the same as today's, to the ch
 
 | | Today | Full chat |
 | --- | --- | --- |
-| Instructions and the list of parts | 14,746 | 21,228 |
+| Instructions and the list of parts | 14,746 | 22,309 |
 | Totals | 12,154 | 12,154 |
-| Each earlier question and its reply | | about 1,400 |
+| Each earlier question and its reply | | 1,100 to 1,400 |
 
 ## What's real, and what isn't
 
@@ -39,7 +39,26 @@ In characters, on the sample data. The totals are the same as today's, to the ch
 - [These six](answers-from-the-prompt-alone.png) are from a large and a small model, drawn as they came. Each
   was given the instructions, the totals and the chat so far, and nothing else. They weren't asked through
   OpenRouter, whatever the line under them says: that line is part of the page.
+- [These four](cheap-model.png) and [these seven](cheap-model-more.png) are from a cheap model asked through
+  OpenRouter with the app's own settings, drawn as they came. The next part says how it did.
 - Sending, the + for a new chat, saving a chat and the What's sent page aren't built.
+
+## How a cheap model did
+
+It was asked four chats, 11 questions in all, nine times over, for 8.4 US cents: under a tenth of a cent a
+question, and 3 to 34 seconds each.
+
+- The first time it wrote its messages in shapes of its own. Once the guidelines showed the exact lines, all 88
+  replies held.
+- The guidelines changed four times on the way. The last two rounds, 22 replies, were asked with them as they are
+  here, and checked claim by claim against the totals: every amount shown was right, and one sentence was left
+  out, for a placeholder that doesn't exist.
+- What it's weaker at is the argument. Asked how the year went, it doesn't say that the totals start in July.
+  Asked whether food is getting out of hand, it says no, over a panel with three months of four over budget. And
+  its laptop panel doesn't show when the 1,500 is reached.
+
+From what it got wrong, the phone now leaves out a panel it can't work out in full, rather than draw it with an
+amount missing, and gives a panel to a chart that came without one.
 
 ## Where things are
 
@@ -48,7 +67,7 @@ All under `feature/insights/src/test`:
 - `java/com/nivy/insights/a2ui/NivyCatalog.kt`: the parts, and what the model is told of each.
 - `resources/a2ui/guidelines.md`: the design guidelines the model gets.
 - `java/com/nivy/insights/a2ui/ChatSession.kt`: the chat, and how a follow-up changes an earlier panel.
-- `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn.
+- `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn, the cheap model's in `openrouter`.
 
 The app's own code changes only so that the tests can use its parts: a few functions of `Conversation.kt` are
 internal, `QuestionBox` takes its hint, and `PlaceholderWriter` can read a slider.
@@ -57,7 +76,7 @@ internal, `QuestionBox` takes its hint, and `PlaceholderWriter` can read a slide
 
 ```
 ./gradlew :feature:insights:testDebugUnitTest --tests 'com.nivy.insights.a2ui.*'
-FULL_CHAT_MOTION=1 ./gradlew :feature:insights:testDebugUnitTest --tests '*FullChatMotionTest*'
+FULL_CHAT_MOTION=1 ./gradlew :feature:insights:testDebugUnitTest --rerun --tests '*FullChatMotionTest*'
 ```
 
 The pictures come out in `feature/insights/build/reports/paparazzi`, and the instructions in

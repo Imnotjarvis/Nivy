@@ -6,6 +6,7 @@ import androidx.a2ui.engine.model.A2uiCoreSurfaceModel
 import androidx.a2ui.model.processor.processInput
 import androidx.a2ui.model.protocol.A2uiClientErrorMessage
 import androidx.a2ui.model.protocol.A2uiDataPath
+import com.nivy.data.insights.InsightsSettings
 import com.nivy.domain.usecase.insights.InsightsPayload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * A turn of the chat: what was [asked], with the sliders where the person had [set] them, and the [scene] that
+ * A turn of the chat: what was [asked], with the sliders where the person had [set] them, by what each sets, and the [scene] that
  * answers it, over [also], the copies of earlier scenes it changed.
  */
 internal class Turn(val asked: String, val set: Map<String, Double>, val scene: String, val also: List<String>)
@@ -32,7 +33,7 @@ internal class Turn(val asked: String, val set: Map<String, Double>, val scene: 
  *   with its slider where the person left it. An answer already given stays as it was given.
  * - What a slider is set to goes back with the next question, as [setNow] has it.
  */
-internal class ChatSession(val payload: InsightsPayload) {
+internal class ChatSession(val payload: InsightsPayload, val model: String = InsightsSettings.DefaultModel) {
     /** What didn't pass the catalog, as the library reports it, which could go back to the model. */
     val errors = CopyOnWriteArrayList<String>()
 
@@ -67,8 +68,9 @@ internal class ChatSession(val payload: InsightsPayload) {
     fun setNow(): Map<String, Double> {
         val turn = turns.lastOrNull() ?: return emptyMap()
         val sets = (listOf(turn.scene) + turn.also).map { surface(it)?.dataModel?.get(A2uiDataPath("/set")) }
+        val names = sliders((listOf(turn.scene) + turn.also).flatMap { linesOf[it].orEmpty() })
         return sets.filterIsInstance<Map<*, *>>().flatMap { it.entries }
-            .mapNotNull { (name, value) -> (value as? Number)?.let { "$name" to it.toDouble() } }
+            .mapNotNull { (name, value) -> (value as? Number)?.let { (names["$name"] ?: "$name") to it.toDouble() } }
             .toMap()
     }
 
@@ -118,6 +120,17 @@ internal class ChatSession(val payload: InsightsPayload) {
         const val SettleWait = 10L
     }
 }
+
+// What each slider in [lines] sets, in the model's words, by the name it's bound to.
+private fun sliders(lines: List<JsonObject>): Map<String, String> = lines
+    .flatMap { ((it["updateComponents"] as? JsonObject)?.get("components") as? JsonArray).orEmpty() }
+    .filterIsInstance<JsonObject>()
+    .filter { it["component"]?.jsonPrimitive?.content == "Slider" }
+    .mapNotNull { slider ->
+        val path = (slider["value"] as? JsonObject)?.get("path")?.jsonPrimitive?.content ?: return@mapNotNull null
+        path.substringAfterLast('/') to slider["label"]?.jsonPrimitive?.content.orEmpty()
+    }
+    .toMap()
 
 // The one message in a line, whichever it is.
 private val JsonObject.message: JsonObject? get() = values.firstNotNullOfOrNull { it as? JsonObject }
