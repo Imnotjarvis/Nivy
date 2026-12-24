@@ -23,6 +23,7 @@ internal class SettingsInBackup(private val preferences: AppPreferences) {
             flag("pie_chart_by_account", ::pieChartByAccount, ::setPieChartByAccount),
             flag("period_chart_expanded", ::periodChartExpanded, ::setPeriodChartExpanded),
             choice("date_format", dateFormat, set = ::setDateFormat),
+            choice("number_format", numberFormat, set = ::setNumberFormat),
             choice("color_palette", colorPalette, ColorPalette::stored, ::setColorPalette),
             choice("color_strength", colorStrength, set = ::setColorStrength),
             choice("bottom_bar_style", bottomBarStyle, set = ::setBottomBarStyle),

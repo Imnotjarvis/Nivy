@@ -2,13 +2,16 @@ package com.nivy.simulator
 
 import androidx.compose.runtime.Composable
 import app.cash.paparazzi.Paparazzi
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.data.model.SimulationItemKind
 import com.nivy.data.model.primitive.NonNegativeDouble
 import com.nivy.data.model.primitive.PositiveDouble
 import com.nivy.data.model.primitive.PositiveInt
 import com.nivy.ui.testing.runComposeTest
 import com.nivy.wallet.domain.pure.simulator.KnownMonth
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -20,12 +23,20 @@ import java.util.Locale
  * words: the first car's loan, its insurance and its fuel from March 2027.
  */
 class SimulatorTextTest {
+    private val phoneLanguage = Locale.getDefault()
+
     @get:Rule
     val paparazzi = Paparazzi()
 
     @Before
     fun setup() {
         Locale.setDefault(Locale.US)
+    }
+
+    @After
+    fun tearDown() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+        Locale.setDefault(phoneLanguage)
     }
 
     @Test
@@ -37,6 +48,33 @@ class SimulatorTextTest {
 
         // then
         note shouldBe "218.47 a month to\u00A0March\u00A02032\n4,900.00 down in\u00A0March\u00A02027"
+    }
+
+    @Test
+    fun `a yearly rate has two decimals`() {
+        listOf(0.0645, 0.0, 0.1, 0.123456).map(::ratePercent) shouldBe listOf("6.45%", "0.00%", "10.00%", "12.35%")
+        // One too small to show has no minus.
+        ratePercent(-0.00001) shouldBe "0.00%"
+    }
+
+    @Test
+    fun `a rate and a financing's note have the separators chosen, whatever the phone's language`() {
+        // when: a comma on a phone in English
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // then
+        ratePercent(0.0645) shouldBe "6,45%"
+        words { itemNote(SimulatorSample.Loan, "EUR", monthly = 218.47) } shouldBe
+            "218,47 a month to\u00A0March\u00A02032\n4.900,00 down in\u00A0March\u00A02027"
+
+        // when: a point on a phone in Italian
+        Locale.setDefault(Locale.ITALY)
+        AppNumberFormat.chosen = NumberDisplayFormat.POINT
+
+        // then
+        ratePercent(0.0645) shouldBe "6.45%"
+        words { itemNote(SimulatorSample.Loan, "EUR", monthly = 218.47) } shouldBe
+            "218.47 a month to\u00A0March\u00A02032\n4,900.00 down in\u00A0March\u00A02027"
     }
 
     @Test

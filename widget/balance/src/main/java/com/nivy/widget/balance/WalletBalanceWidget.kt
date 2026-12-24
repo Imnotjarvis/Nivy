@@ -17,6 +17,7 @@ import androidx.glance.appwidget.provideContent
 import androidx.glance.currentState
 import com.nivy.base.DefaultCornerRadiusDp
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.colors
@@ -36,6 +37,7 @@ object PrefsKey {
     const val CORNER_RADIUS = "cornerRadius"
     const val PERIOD = "period"
     const val HIDE_AMOUNTS = "hideAmounts"
+    const val NUMBER_FORMAT = "numberFormat"
     const val THEME = "theme"
     const val PALETTE = "palette"
     const val MINIMAL_COLORS = "minimalColors"
@@ -48,19 +50,29 @@ object PrefsKey {
 /**
  * How the widget writes its three figures, the balance, the income and the expenses: as Home
  * writes them, in [currency]'s format and in full, shortened from 100k on (123.46k), or masked
- * while the settings hide the amounts. It goes by [hidden], which the worker read from the
- * settings, not by what the app's screens go by (AmountPrivacy): that isn't set in a process
- * started for the widget alone. The balance's code is drawn beside its number, hidden or not.
+ * while the settings hide the amounts. It goes by [hidden] and [format], which the worker read from
+ * the settings, not by what the app's screens go by (AmountPrivacy, AppNumberFormat.chosen): those
+ * aren't set in a process started for the widget alone. The balance's code is drawn beside its
+ * number, hidden or not.
  */
-internal fun widgetAmount(amount: Double, currency: String, hidden: Boolean): String = when {
+internal fun widgetAmount(
+    amount: Double,
+    currency: String,
+    hidden: Boolean,
+    format: NumberDisplayFormat,
+): String = when {
     hidden -> amount.masked(NivyCurrency.fromCode(currency))
-    shouldShortAmount(amount) -> shortenAlways(amount)
-    else -> amount.formatAlways(currency)
+    shouldShortAmount(amount) -> shortenAlways(amount, format)
+    else -> amount.formatAlways(currency, format)
 }
 
 /** Income or expenses as [widgetAmount] writes them, with their code, hidden or not, as on Home's tiles. */
-internal fun widgetFigure(amount: Double, currency: String, hidden: Boolean): String =
-    "${widgetAmount(amount, currency, hidden)} $currency"
+internal fun widgetFigure(
+    amount: Double,
+    currency: String,
+    hidden: Boolean,
+    format: NumberDisplayFormat,
+): String = "${widgetAmount(amount, currency, hidden, format)} $currency"
 
 /** Keeps what the worker read for the widget to draw. */
 internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
@@ -71,6 +83,7 @@ internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
     this[doublePreferencesKey(PrefsKey.EXPENSE)] = shown.expense
     this[stringPreferencesKey(PrefsKey.PERIOD)] = shown.period
     this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)] = shown.hideAmounts
+    this[stringPreferencesKey(PrefsKey.NUMBER_FORMAT)] = shown.numberFormat.name
     this[stringPreferencesKey(PrefsKey.THEME)] = shown.theme.name
     this[stringPreferencesKey(PrefsKey.PALETTE)] = shown.palette.name
     this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] = shown.minimalColors
@@ -78,7 +91,7 @@ internal fun MutablePreferences.store(shown: WalletBalanceWidgetNumbers.Shown) {
 
 /**
  * What the worker last kept. Until it has read anything: nothing hidden, no month's name, and the
- * app's own defaults, its theme following the phone.
+ * app's own defaults, its theme and its number format following the phone.
  */
 internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     appLocked = this[booleanPreferencesKey(PrefsKey.APP_LOCKED)] ?: false,
@@ -88,6 +101,7 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
     expense = this[doublePreferencesKey(PrefsKey.EXPENSE)] ?: 0.00,
     period = this[stringPreferencesKey(PrefsKey.PERIOD)].orEmpty(),
     hideAmounts = hidesAmounts(),
+    numberFormat = writesNumbersIn(),
     theme = Theme.stored(this[stringPreferencesKey(PrefsKey.THEME)]) ?: Theme.AUTO,
     palette = ColorPalette.stored(this[stringPreferencesKey(PrefsKey.PALETTE)]) ?: ColorPalette.NIVY,
     minimalColors = this[booleanPreferencesKey(PrefsKey.MINIMAL_COLORS)] ?: false,
@@ -97,6 +111,12 @@ internal fun Preferences.shown() = WalletBalanceWidgetNumbers.Shown(
 // app was updated, that's Hide balance and Hide income: either one hides every amount, as in the app.
 private fun Preferences.hidesAmounts(): Boolean = this[booleanPreferencesKey(PrefsKey.HIDE_AMOUNTS)]
     ?: listOf(PrefsKey.HIDE_BALANCE, PrefsKey.HIDE_INCOME).any { this[booleanPreferencesKey(it)] == true }
+
+// Like the phone, as before there was a choice, for a widget kept before the app was updated.
+private fun Preferences.writesNumbersIn(): NumberDisplayFormat {
+    val kept = this[stringPreferencesKey(PrefsKey.NUMBER_FORMAT)]
+    return NumberDisplayFormat.entries.find { it.name == kept } ?: NumberDisplayFormat.Default
+}
 
 class WalletBalanceWidget(
     private val getAppStarter: () -> AppStarter,
@@ -118,11 +138,11 @@ class WalletBalanceWidget(
 
         WalletBalanceWidgetContent(
             appLocked = shown.appLocked,
-            balance = widgetAmount(shown.balance, shown.currency, hidden = shown.hideAmounts),
+            balance = widgetAmount(shown.balance, shown.currency, shown.hideAmounts, shown.numberFormat),
             currency = shown.currency,
             period = shown.period,
-            income = widgetFigure(shown.income, shown.currency, hidden = shown.hideAmounts),
-            expense = widgetFigure(shown.expense, shown.currency, hidden = shown.hideAmounts),
+            income = widgetFigure(shown.income, shown.currency, shown.hideAmounts, shown.numberFormat),
+            expense = widgetFigure(shown.expense, shown.currency, shown.hideAmounts, shown.numberFormat),
             colors = widgetColors(shown.theme, shown.palette.colors(), shown.minimalColors)
                 .copy(wallpaper = shown.palette.wallpaperAccent(shown.theme, shown.minimalColors)),
             cornerRadius = cornerRadius.dp,

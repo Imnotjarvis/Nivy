@@ -16,6 +16,7 @@ import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams.RenderingMode
 import com.android.resources.NightMode
 import com.nivy.base.model.ColorPalette
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.design.system.colors.colors
 import io.kotest.matchers.shouldBe
@@ -118,6 +119,11 @@ class WalletBalanceWidgetPaparazziTest {
     fun `snapshot the balance widget at 320 by 200 dp with the amounts hidden`() =
         snapshot(size = DpSize(320.dp, 200.dp), hidden = true)
 
+    // The number format the settings choose, on a phone in English.
+    @Test
+    fun `snapshot the balance widget at 320 by 200 dp with a decimal comma`() =
+        snapshot(size = DpSize(320.dp, 200.dp), format = NumberDisplayFormat.COMMA)
+
     // TalkBack reads each button by what it adds, and each figure's glyph by what it counts.
     @Test
     fun `the buttons and the figures are named for TalkBack`() {
@@ -136,9 +142,10 @@ class WalletBalanceWidgetPaparazziTest {
         theme: Theme = Theme.AUTO,
         minimal: Boolean = false,
         hidden: Boolean = false,
+        format: NumberDisplayFormat = NumberDisplayFormat.Default,
         locked: Boolean = false,
     ) {
-        paparazzi.snapshot(homeScreen(size, amounts, cornerRadius, theme, minimal, hidden, locked))
+        paparazzi.snapshot(homeScreen(size, amounts, cornerRadius, theme, minimal, hidden, format, locked))
     }
 
     // The widget on a home screen, drawn at [size] as Glance draws it for the launcher.
@@ -149,6 +156,7 @@ class WalletBalanceWidgetPaparazziTest {
         theme: Theme = Theme.AUTO,
         minimal: Boolean = false,
         hidden: Boolean = false,
+        format: NumberDisplayFormat = NumberDisplayFormat.Default,
         locked: Boolean = false,
     ): View {
         val context = paparazzi.context
@@ -157,11 +165,11 @@ class WalletBalanceWidgetPaparazziTest {
             GlanceRemoteViews().compose(context, size) {
                 WalletBalanceWidgetContent(
                     appLocked = locked,
-                    balance = widgetAmount(amounts.balance, "EUR", hidden),
+                    balance = widgetAmount(amounts.balance, "EUR", hidden, format),
                     currency = "EUR",
                     period = "December",
-                    income = widgetFigure(amounts.income, "EUR", hidden),
-                    expense = widgetFigure(amounts.expense, "EUR", hidden),
+                    income = widgetFigure(amounts.income, "EUR", hidden, format),
+                    expense = widgetFigure(amounts.expense, "EUR", hidden, format),
                     colors = widgetColors(theme, ColorPalette.NIVY.colors(), minimal),
                     cornerRadius = cornerRadius,
                     actions = WidgetActions(

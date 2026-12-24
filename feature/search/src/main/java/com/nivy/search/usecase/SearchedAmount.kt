@@ -62,8 +62,8 @@ internal class SearchedAmount private constructor(
     }
 }
 
-// Arabic's decimal and thousands separators, and the Adlam script's comma.
-private val OtherSeparators = mapOf('\u066B' to '.', '\u066C' to ',', '\u2E41' to ',')
+// Arabic's decimal and thousands separators and its comma, and the Adlam script's comma.
+private val OtherSeparators = mapOf('\u066B' to '.', '\u066C' to ',', '\u060C' to ',', '\u2E41' to ',')
 
 // What may set thousands apart, in one country or another: a point, a comma, an apostrophe or a
 // space, as typed or as a phone writes it.

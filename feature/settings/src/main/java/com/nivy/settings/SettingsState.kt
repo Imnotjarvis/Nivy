@@ -2,6 +2,7 @@ package com.nivy.settings
 
 import com.nivy.base.model.AppLockDelay
 import com.nivy.base.model.DateDisplayFormat
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import com.nivy.data.backup.WeeklyBackup
 import com.nivy.data.insights.InsightsSettings
@@ -18,6 +19,7 @@ data class SettingsState(
     val treatTransfersAsIncomeExpense: Boolean,
     val startDateOfMonth: Int,
     val dateFormat: DateDisplayFormat,
+    val numberFormat: NumberDisplayFormat,
     val progressState: Boolean,
     val featuresOn: ImmutableSet<SettingFeature>,
     // This showing of Settings has read them: before, it shows what's left of the last one, filling

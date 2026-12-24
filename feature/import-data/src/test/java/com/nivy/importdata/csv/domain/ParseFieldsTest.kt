@@ -1,6 +1,9 @@
 package com.nivy.importdata.csv.domain
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.importdata.csv.DateMetadata
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.LocalDateTime
@@ -61,6 +64,30 @@ class ParseFieldsTest {
         parseAmount("4,125", metadata = 1, decimalSeparator = '.') shouldBe 4125.0
         parseAmount("1.234.567", metadata = 1, decimalSeparator = '.') shouldBe 1234567.0
         parseAmount("12,5", metadata = 1, decimalSeparator = '.') shouldBe 12.5
+    }
+
+    @Test
+    fun `a file's amounts read the same whatever number format is chosen, and whatever the phone's language`() {
+        val language = Locale.getDefault()
+        try {
+            listOf("en-US", "it-IT", "de-DE", "sv-SE", "ar-EG").forEach { phone ->
+                Locale.setDefault(Locale.forLanguageTag(phone))
+                NumberDisplayFormat.entries.forEach { format ->
+                    AppNumberFormat.chosen = format
+                    withClue("$format on a phone in $phone") {
+                        listOf("1,234.56", "1.234,56", "1 234,56", "1234.56", "-1234,56").map(::amount) shouldBe
+                            List(5) { 1234.56 }
+                        listOf("1,234", "1.234").map(::amount) shouldBe listOf(1234.0, 1234.0)
+                        decimalSeparatorOf(listOf("-12.0", "-4.125")) shouldBe '.'
+                        decimalSeparatorOf(listOf("1.234", "12,50")) shouldBe ','
+                        parseAmount("4.125", metadata = 1, decimalSeparator = '.') shouldBe 4.125
+                    }
+                }
+            }
+        } finally {
+            AppNumberFormat.chosen = NumberDisplayFormat.Default
+            Locale.setDefault(language)
+        }
     }
 
     @Test

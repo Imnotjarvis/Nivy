@@ -4,7 +4,7 @@ package com.nivy.wallet.ui.component.amount
 sealed interface AmountKey {
     data class Digit(val value: Int) : AmountKey
 
-    /** The phone's own decimal separator. */
+    /** The decimal separator, as the app writes numbers. */
     data object Separator : AmountKey
 
     /** The signs of a sum, as their keys show them. */

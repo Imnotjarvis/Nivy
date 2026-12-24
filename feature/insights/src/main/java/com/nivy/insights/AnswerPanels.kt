@@ -57,9 +57,9 @@ import com.nivy.wallet.utils.formatDecimals
 import kotlin.math.roundToInt
 
 // An answer's panels, each drawn as its kind is: the title, with a legend beside it where the kind
-// has one, the chart, then the finding and its notes. Every value is as the phone wrote it when the
-// answer was read, an amount hidden while the app hides them; only a budget's spent, left or over is
-// written here, in the answer's currency.
+// has one, the chart, then the finding and its notes. The words are as they were when the answer was
+// read; every value is written as it's drawn, in the number format chosen by then, in the answer's
+// currency, an amount hidden while the app hides them.
 
 /**
  * The answer's [panels], in its order, each 16 dp under the one above. One of a kind a screen lends
@@ -112,14 +112,18 @@ private fun overBuckets(panel: SavedPanel, series: Int): Boolean =
     panel.buckets.isNotEmpty() && panel.series.size == series &&
         panel.series.all { it.values.size == panel.buckets.size }
 
-// The panel of [kind] the answer [kept], the amounts in it hidden while the app hides them.
+// The panel of [kind] the answer [kept], as it's shown now.
 @Composable
 private fun KindPanel(kind: PanelKind, kept: SavedPanel, currency: String) {
     val panel = kept.asShown(currency)
     when (kind) {
         PanelKind.Finding -> ChartPanel(title = panel.title, legend = {}) { Finding(panel, top = 0.dp) }
         PanelKind.Tiles -> TilesPanel(panel)
-        PanelKind.Bars -> if (panel.series.isEmpty()) ItemBarsPanel(panel, kept.items) else BucketBarsPanel(panel)
+        PanelKind.Bars -> if (panel.series.isEmpty()) {
+            ItemBarsPanel(panel, inFull = kept.items.map { it.copy(value = it.value.inFull(currency)) })
+        } else {
+            BucketBarsPanel(panel)
+        }
         PanelKind.Shares -> panel.against?.let { SharesPanel(panel, it) }
         PanelKind.Rows -> ChartPanel(title = panel.title, legend = {}) { ItemRows(panel) }
         // With a share asked about, the slider's panel, whose words are all Nivy's; without one, the
@@ -176,13 +180,13 @@ private fun TilesPanel(panel: SavedPanel) {
 
 // Figures as bars in the text's color, each one's label under its bar and its value under the
 // label, where every label and value fits its bar's slot at the text size shown, 8 dp to spare; the
-// figures as rows where one doesn't, so that nothing overlaps or is cut. It goes by the figures as they
-// were [kept], so hiding amounts doesn't change which of the two it is.
+// figures as rows where one doesn't, so that nothing overlaps or is cut. It goes by the figures written
+// [inFull], so hiding amounts doesn't change which of the two it is.
 @Composable
-private fun ItemBarsPanel(panel: SavedPanel, kept: List<SavedItem>) {
+private fun ItemBarsPanel(panel: SavedPanel, inFull: List<SavedItem>) {
     ChartPanel(title = panel.title, legend = {}) {
         BoxWithConstraints {
-            val fits = fitsSlots(kept, panel.highlight, constraints.maxWidth / kept.size)
+            val fits = fitsSlots(inFull, panel.highlight, constraints.maxWidth / inFull.size)
             Column {
                 if (fits) {
                     LabeledBars(

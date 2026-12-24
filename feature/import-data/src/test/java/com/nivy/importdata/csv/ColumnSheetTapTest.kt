@@ -1,11 +1,14 @@
 package com.nivy.importdata.csv
 
+import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.ui.testing.PageTapTest
 import com.nivy.ui.testing.phoneAt2x
 import com.nivy.wallet.NivyPreview
+import com.nivy.wallet.utils.AppNumberFormat
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
+import org.junit.After
 import org.junit.Test
 
 /**
@@ -14,6 +17,11 @@ import org.junit.Test
  */
 class ColumnSheetTapTest : PageTapTest() {
     private val sent = mutableListOf<CSVEvent>()
+
+    @After
+    fun writeNumbersAsThePhone() {
+        AppNumberFormat.chosen = NumberDisplayFormat.Default
+    }
 
     @Test
     fun `a field with only its column to choose takes the tap, and its sheet closes`() {
@@ -77,6 +85,31 @@ class ColumnSheetTapTest : PageTapTest() {
         // then
         moved shouldContain "41.20 is read as 4,120.00"
         sent shouldBe listOf(CSVEvent.MapAmount(4, "Value"), CSVEvent.AmountMultiplier(-10))
+    }
+
+    @Test
+    fun `the amounts read under a column are written again as another number format is chosen`() {
+        // given: under the phone's own
+        var before = emptyList<String>()
+
+        // when
+        onThePage({ before = words }, { AppNumberFormat.chosen = NumberDisplayFormat.COMMA })
+
+        // then
+        before shouldContain "41.20\u00A0· 2,400.00\u00A0· 3.20"
+        words shouldContain "41,20\u00A0· 2.400,00\u00A0· 3,20"
+    }
+
+    @Test
+    fun `an amount as the file writes it is read as one in the format chosen`() {
+        // given
+        AppNumberFormat.chosen = NumberDisplayFormat.COMMA
+
+        // when
+        onThePage(tap("Amount"), tap("× 10"), tap("× 10"))
+
+        // then
+        words shouldContain "41.20 is read as 4.120,00"
     }
 
     @Test

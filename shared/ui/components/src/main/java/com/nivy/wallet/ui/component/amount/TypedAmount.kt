@@ -11,8 +11,9 @@ import java.math.MathContext
  * An amount as it's typed: a number, or a sum typed straight in ("12.50+30"), which it works out. Each
  * key gives another one ([press]); this one stays as it is.
  *
- * Its numbers are written as the phone writes them, with its digits, its separators and its minus, and a
- * sum's signs are kept apart from them, so a number below zero is never taken for a sign and a number.
+ * Its numbers are written as the app writes them (`AppNumberFormat`), with the format's digits, separators
+ * and minus, and a sum's signs are kept apart from them, so a number below zero is never taken for a sign
+ * and a number.
  */
 class TypedAmount private constructor(
     private val rules: AmountRules,
@@ -101,7 +102,7 @@ class TypedAmount private constructor(
         number.isEmpty() -> this
 
         // Turned as it's written, not as a number: "-0." is still on its way to -0.50. Its minus is the
-        // phone's own, all that it writes before the digits of a number below zero.
+        // format's own, all that comes before the digits of a number below zero.
         else -> TypedAmount(
             rules = rules,
             number = if (number.first().isDigit()) {

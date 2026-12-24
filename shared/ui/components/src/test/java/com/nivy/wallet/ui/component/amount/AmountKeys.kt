@@ -1,8 +1,8 @@
 package com.nivy.wallet.ui.component.amount
 
 /**
- * This amount after [keys], one press each, as they look on the pad: "12.50+30". "." is the phone's own
- * separator, "<" backspace, and "±" turns the amount's sign.
+ * This amount after [keys], one press each, as they look on the pad: "12.50+30". "." is the decimal
+ * separator, whichever the app writes, "<" backspace, and "±" turns the amount's sign.
  */
 internal fun TypedAmount.press(keys: String): TypedAmount = amountKeys(keys).fold(this) { amount, key ->
     amount.press(key)

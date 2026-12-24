@@ -52,6 +52,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
     var chooseThemeVisible by remember { mutableStateOf(false) }
     var chooseStartDateOfMonthVisible by remember { mutableStateOf(false) }
     var chooseDateFormatVisible by remember { mutableStateOf(false) }
+    var chooseNumberFormatVisible by remember { mutableStateOf(false) }
     var chooseLockDelayVisible by remember { mutableStateOf(false) }
     var chooseCornerRadiusVisible by remember { mutableStateOf(false) }
     var chooseColorsVisible by remember { mutableStateOf(false) }
@@ -95,6 +96,7 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
                 onChooseCurrency = { currencyModalVisible = true },
                 onChooseStartDay = { chooseStartDateOfMonthVisible = true },
                 onChooseDateFormat = { chooseDateFormatVisible = true },
+                onChooseNumberFormat = { chooseNumberFormatVisible = true },
             )
         }
 
@@ -162,6 +164,13 @@ internal fun BoxWithConstraintsScope.UI(state: SettingsState, onEvent: (Settings
         selected = state.dateFormat,
         dismiss = { chooseDateFormatVisible = false },
         onSelect = { onEvent(SettingsEvent.SetDateFormat(it)) },
+    )
+
+    ChooseNumberFormatModal(
+        visible = chooseNumberFormatVisible,
+        selected = state.numberFormat,
+        dismiss = { chooseNumberFormatVisible = false },
+        onSelect = { onEvent(SettingsEvent.SetNumberFormat(it)) },
     )
 
     ChooseLockDelayModal(

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.wallet.utils.localDecimalSeparator
 import kotlinx.coroutines.awaitCancellation
 
 /** What an editor's tests draw on a phone. */
@@ -51,16 +52,19 @@ private object NoKeyboard : SoftwareKeyboardController {
     override fun hide() = Unit
 }
 
-/** Types [keys] on the page's number keys as it's first drawn, "12.50+30". */
+/**
+ * Types [keys] on the page's number keys as it's first drawn, "12.50+30". "." is the decimal separator's
+ * key, whichever the app writes: a comma where that's chosen.
+ */
 @Composable
 fun Typed(keys: String) {
     val root = LocalView.current as RootForTest
     LaunchedEffect(Unit) {
-        keys.forEach { key ->
+        keys.map { if (it == '.') localDecimalSeparator() else it.toString() }.forEach { key ->
             root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
                 .last { node ->
                     SemanticsActions.OnClick in node.config &&
-                        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == key.toString() }
+                        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == key }
                 }
                 .let { checkNotNull(it.config[SemanticsActions.OnClick].action)() }
         }
