@@ -1,10 +1,10 @@
-package com.nivy.reports.insights
+package com.nivy.reports.trends
 
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 
 /** The labels under a chart, in pixels: 694 across, on a phone 411 dp wide at 2 pixels a dp. */
-class LentTrendsPanelsTest {
+class MonthLabelsTest {
     @Test
     fun `a year's names all have room`() {
         // 43 each, 58 from one's start to the next one's

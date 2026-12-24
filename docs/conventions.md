@@ -783,6 +783,12 @@ One that looks smaller than those around it gives way to another drawing, as
   own color is drawn as everywhere, only softened (`asItemColor`), its name and its figure beside
   it, or in its row, whose dot has the same color; in minimal colors its grey keeps 3:1 against the
   panel (`asMark`), and a donut's parts take theirs by their place (`partGreys`).
+- **Legends:** a panel's legend is at the end of its title's row or, where the two would meet, under
+  the title, its keys side by side. Where the title changes with the range, as over Trends' net
+  worth, it's under the title over all of them (`legendUnder`), so the chart stays where it is.
+- **Dates under a chart:** over more than a year, Trends' charts name each January and the first month
+  there is. No two touch (`MonthLabels`): the first month's gives way to a January near it, and where
+  the Januaries themselves have no room, every other one is left out, or more.
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
