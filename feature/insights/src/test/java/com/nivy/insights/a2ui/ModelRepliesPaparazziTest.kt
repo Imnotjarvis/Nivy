@@ -33,9 +33,17 @@ class ModelRepliesPaparazziTest : PaparazziScreenshotTest(useDeviceResolution = 
         CheapSample("openrouter/a", CheapModel, *SampleQuestions.toTypedArray()),
         CheapYear("openrouter/b", CheapModel, *YearQuestions),
         CheapLaptop("openrouter/c", CheapModel, *LaptopQuestions),
-        CheapFood("openrouter/d", CheapModel, "Is my food spending getting out of hand?", "What if I cut it by 50 a month?", "Make it 100"),
+        CheapFood("openrouter/d", CheapModel, *FoodQuestions),
         StrongYear("openrouter-strong/b", StrongModel, YearQuestions.first()),
         StrongLaptop("openrouter-strong/c", StrongModel, LaptopQuestions.first()),
+
+        // The cheap model without a limit on its thinking, and the stronger one at its least.
+        UnlimitedYear("openrouter-unlimited/b", CheapModel, YearQuestions.first()),
+        UnlimitedLaptop("openrouter-unlimited/c", CheapModel, *LaptopQuestions),
+        UnlimitedFood("openrouter-unlimited/d", CheapModel, FoodQuestions.first()),
+        LeastYear("openrouter-least/b", StrongModel, YearQuestions.first()),
+        LeastLaptop("openrouter-least/c", StrongModel, *LaptopQuestions),
+        LeastFood("openrouter-least/d", StrongModel, FoodQuestions.first()),
     }
 
     @Test
@@ -75,5 +83,7 @@ private const val StrongModel = "google/gemini-helium"
 private val Heights = mapOf(CheapModel to 2_680, StrongModel to 3_900)
 
 private val YearQuestions = arrayOf("How did this year go?", "Which of my spending changed the most since October?")
+
+private val FoodQuestions = arrayOf("Is my food spending getting out of hand?", "What if I cut it by 50 a month?", "Make it 100")
 
 private val LaptopQuestions = arrayOf("Can I afford a 1,500 laptop?", "What if I put 150 more aside every month for it?")

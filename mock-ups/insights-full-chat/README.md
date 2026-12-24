@@ -42,6 +42,9 @@ In characters, on the sample data. The totals are the same as today's, to the ch
 - [These four](cheap-model.png) and [these seven](cheap-model-more.png) are from a cheap model asked through
   OpenRouter with the app's own settings, drawn as they came. The next part says how it did.
 - [These two](stronger-model.png) are from a stronger model, asked the same way, beside the cheap one's.
+- [These twelve](thinking-compared.png) are the same four questions asked three ways: the cheap model with the
+  app's limit on its thinking and without it, and the stronger one at its least thinking. They're the second of
+  three rounds.
 - Sending, the + for a new chat, saving a chat and the What's sent page aren't built.
 
 ## How a cheap model did
@@ -72,7 +75,28 @@ It was asked two of the questions the cheap one was weakest at, once each, with 
 - The two cost 18.9 US cents, more than a hundred times the cheap model's, and took 48 and 75 seconds. It
   thought for 7,619 and 12,429 tokens where the app allows 3,200: OpenRouter's
   [page on thinking](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens-providers.md) says that
-  for this maker's models the limit only picks a level. Asking for a low level instead hasn't been tried.
+  for this maker's models the limit only picks a level.
+
+## How much thinking is worth it
+
+The four questions the cheap model was weakest at, asked three times over each way: 36 answers. Six reviewers
+each ranked one round's three answers to every question, without being told whose they were, 24 rankings in all.
+
+| | Cheap, thinking limited | Cheap, no limit | Stronger, least thinking |
+| --- | --- | --- | --- |
+| Ranked first, second, last | 8, 8, 8 | 12, 5, 7 | 4, 11, 9 |
+| Cost of an answer | 0.09 US cents | 0.20 US cents | 1.0 US cent |
+| Time, average and longest | 16 and 28 seconds | 37 and 71 seconds | 4 and 6 seconds |
+| Thinking, on average | 1,938 tokens | 5,028 tokens | 115 tokens |
+
+- Every amount shown was right in the 24 new answers, as in the limited ones before.
+- Most rankings were close. Without the limit the cheap model did better on food and on the year, and worse on
+  both laptop questions.
+- The stronger model at its least thinking is the only one quick enough to feel like a chat, and ranked lowest.
+- Two slips have nothing to do with thinking: an id written `figures.buckets.finished` instead of
+  `buckets.finished`, which loses a sentence, and "150 more aside" read as 10, 3.8 or 1.9 months to the laptop.
+  The guidelines or the phone can settle both.
+- Without the limit the most it thought was 9,537 tokens, so the 16,000 the app allows an answer were enough.
 
 ## Where things are
 
@@ -82,7 +106,8 @@ All under `feature/insights/src/test`:
 - `resources/a2ui/guidelines.md`: the design guidelines the model gets.
 - `java/com/nivy/insights/a2ui/ChatSession.kt`: the chat, and how a follow-up changes an earlier panel.
 - `resources/a2ui/*.jsonl` and `resources/a2ui/replies`: the replies drawn, the cheap model's in `openrouter`
-  and the stronger one's in `openrouter-strong`.
+  the stronger one's in `openrouter-strong`,
+  and the two thinking settings' in `openrouter-unlimited` and `openrouter-least`.
 
 The app's own code changes only so that the tests can use its parts: a few functions of `Conversation.kt` are
 internal, `QuestionBox` takes its hint, and `PlaceholderWriter` can read a slider.
