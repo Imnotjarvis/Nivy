@@ -16,9 +16,17 @@ import com.nivy.wallet.data.model.AccountData
 import kotlinx.collections.immutable.persistentListOf
 import java.util.UUID
 
-/** Four accounts, for the screenshot tests. */
+/**
+ * Four accounts, for the screenshot tests: under their totals, unless [totalShown] is false, and with
+ * chips to filter them by type where they're of more than one ([typeChips]).
+ */
 @Composable
-private fun AccountsTabSample(theme: Theme, compact: Boolean) {
+internal fun AccountsTabSample(
+    theme: Theme,
+    compact: Boolean,
+    totalShown: Boolean = true,
+    typeChips: Boolean = false,
+) {
     NivyPreview(theme = theme) {
         val acc1 = Account(
             id = AccountId(UUID.randomUUID()),
@@ -105,7 +113,11 @@ private fun AccountsTabSample(theme: Theme, compact: Boolean) {
             baseCurrency = "BGN",
             accountsData = accounts,
             shownAccountsData = accounts,
-            accountTypes = persistentListOf(),
+            accountTypes = if (typeChips) {
+                persistentListOf(AccountType.CASH, AccountType.BANK, AccountType.OTHER)
+            } else {
+                persistentListOf()
+            },
             typeFilter = null,
             archivedCount = 0,
             showArchived = false,
@@ -113,7 +125,7 @@ private fun AccountsTabSample(theme: Theme, compact: Boolean) {
             totalBalanceWithoutExcluded = "25.54",
             reorderVisible = false,
             compactAccountsModeEnabled = compact,
-            hideTotalBalance = false,
+            hideTotalBalance = !totalShown,
             loaded = true,
         )
         // A screenshot is one frame: the cards as shown, not as they start to fade in.

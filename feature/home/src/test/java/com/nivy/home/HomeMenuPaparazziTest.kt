@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -14,8 +13,6 @@ import com.google.testing.junit.testparameterinjector.TestParameterInjector
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
-import com.nivy.wallet.LocalMainScreenState
-import com.nivy.wallet.MainScreenState
 import com.nivy.wallet.NivyPreview
 import com.nivy.wallet.domain.pure.data.IncomeExpensePair
 import org.junit.Test
@@ -77,12 +74,7 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
     ) {
         snapshot(look.theme, minimal = look.minimal) {
             NivyPreview(if (look.theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT) {
-                // Whether the menu is open is the main screen's to keep, so Home opens with it open.
-                val mainScreen = remember { MainScreenState().apply { homeMenuExpanded = menuOpen } }
-                CompositionLocalProvider(
-                    LocalMainScreenState provides mainScreen,
-                    LocalLayoutDirection provides direction,
-                ) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     // A box of its own, laid out in [direction] too: the menu's panel takes its
                     // corner from the box Home draws it in.
                     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -94,6 +86,7 @@ class HomeMenuPaparazziTest : PaparazziScreenshotTest() {
                             },
                             onEvent = {},
                             listState = rememberLazyListState(initialFirstVisibleItemIndex = if (atTop) 0 else 1),
+                            menuOpen = menuOpen,
                         )
                     }
                 }

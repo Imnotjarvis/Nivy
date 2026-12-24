@@ -137,6 +137,8 @@ internal fun BoxWithConstraintsScope.UI(
             }
 
             if (state.accountTypes.size > 1) {
+                // The totals leave this room under them; without them, it's under the title.
+                if (state.hideTotalBalance) Spacer(Modifier.height(16.dp))
                 AccountTypeFilter(
                     types = state.accountTypes,
                     selected = state.typeFilter,

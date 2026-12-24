@@ -795,10 +795,11 @@ One that looks smaller than those around it gives way to another drawing, as
   top 8 dp under it, as wide as its widest row but stopping 24 dp from the end edge, and 16 dp above
   the navigation bar, past which its rows scroll. As the + turns into an x, the button turns a
   quarter turn toward the panel, clockwise or, right to left, counterclockwise, and back as it
-  closes. TalkBack reads it as "Quick access", or "Close" while the menu is open, as the + reads
-  "Add transaction" or "Close". At the end of the balance's row, the eye hides every amount or
-  shows them again: a neutral round button, open while they show and crossed out while they're
-  hidden. TalkBack reads what a tap does, "Hide amounts" or "Show amounts".
+  closes. A row closes the menu as its page opens, and no page keeps it open under it: Back always
+  finds Home with it closed. TalkBack reads the button as "Quick access", or "Close" while the menu
+  is open, as the + reads "Add transaction" or "Close". At the end of the balance's row, the eye
+  hides every amount or shows them again: a neutral round button, open while they show and crossed
+  out while they're hidden. TalkBack reads what a tap does, "Hide amounts" or "Show amounts".
 - **Home's month:** under its two totals, what they come to, a line each in the same size, with no
   line drawn under them. First the cash flow, green with a + or in red, left out when it's 0. Then,
   in the month running today and with a salary to split, what's left a day, in the text's color:

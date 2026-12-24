@@ -29,7 +29,6 @@ import com.nivy.design.system.motion.InPlace
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.home.customerjourney.CustomerJourney
-import com.nivy.wallet.LocalMainScreenState
 import com.nivy.wallet.ui.component.transaction.RowsMotion
 import com.nivy.wallet.ui.component.transaction.transactions
 import com.nivy.navigation.SearchScreen
@@ -53,7 +52,7 @@ fun BoxWithConstraintsScope.HomeTab(modifier: Modifier = Modifier) {
 }
 
 // Its modifier goes to its content and to its menu's button, which is drawn beside the content to
-// stay over the menu's panel.
+// stay over the menu's panel. The menu starts closed, unless [menuOpen].
 @Suppress("ComposeModifierReused")
 @Composable
 internal fun BoxWithConstraintsScope.HomeUi(
@@ -61,18 +60,14 @@ internal fun BoxWithConstraintsScope.HomeUi(
     onEvent: (HomeEvent) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberScrollPositionListState(key = "home_lazy_column"),
+    menuOpen: Boolean = false,
 ) {
-    val mainScreenState = LocalMainScreenState.current
-
     var choosePeriodModal: ChoosePeriodModalData? by remember {
         mutableStateOf(null)
     }
-    var moreMenuExpanded by remember { mutableStateOf(mainScreenState.homeMenuExpanded) }
+    // Not kept while another page is shown: Back always finds Home with its menu closed.
+    var moreMenuExpanded by remember { mutableStateOf(menuOpen) }
     var skipAllModalVisible by remember { mutableStateOf(false) }
-    val setMoreMenuExpanded = { expanded: Boolean ->
-        moreMenuExpanded = expanded
-        mainScreenState.homeMenuExpanded = expanded
-    }
 
     val pullToSearch = rememberPullToSearch()
     val nav = navigation()
@@ -125,7 +120,7 @@ internal fun BoxWithConstraintsScope.HomeUi(
         val followHeader = Modifier.offset { IntOffset(0, -listState.firstVisibleItemScrollOffset) }
         MoreMenu(
             expanded = moreMenuExpanded,
-            setExpanded = setMoreMenuExpanded,
+            setExpanded = { moreMenuExpanded = it },
             modifier = followHeader,
             buttonModifier = modifier.then(followHeader),
             insights = uiState.insights,
