@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Each names the app it's in, or with Nivy Debug beside Nivy, Android would ask which one to open.
+     The build writes that name in (LauncherShortcuts in app/build.gradle.kts). -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="sc_add_expense"
@@ -7,7 +9,10 @@
         android:shortcutShortLabel="@string/add_expense"
         android:shortcutLongLabel="@string/add_expense"
         android:shortcutDisabledMessage="@string/add_expense">
-        <intent android:action="ivy.wallet.intent.action.add_transaction">
+        <intent
+            android:action="ivy.wallet.intent.action.add_transaction"
+            android:targetClass="com.ivy.wallet.RootActivity"
+            android:targetPackage="${applicationId}">
             <extra
                 android:name="add_transaction_type_extra"
                 android:value="EXPENSE" />
@@ -20,7 +25,10 @@
         android:shortcutShortLabel="@string/add_income"
         android:shortcutLongLabel="@string/add_income"
         android:shortcutDisabledMessage="@string/add_income">
-        <intent android:action="ivy.wallet.intent.action.add_transaction">
+        <intent
+            android:action="ivy.wallet.intent.action.add_transaction"
+            android:targetClass="com.ivy.wallet.RootActivity"
+            android:targetPackage="${applicationId}">
             <extra
                 android:name="add_transaction_type_extra"
                 android:value="INCOME" />
@@ -33,7 +41,10 @@
         android:shortcutShortLabel="@string/account_transfers"
         android:shortcutLongLabel="@string/account_transfers"
         android:shortcutDisabledMessage="@string/account_transfers">
-        <intent android:action="ivy.wallet.intent.action.add_transaction">
+        <intent
+            android:action="ivy.wallet.intent.action.add_transaction"
+            android:targetClass="com.ivy.wallet.RootActivity"
+            android:targetPackage="${applicationId}">
             <extra
                 android:name="add_transaction_type_extra"
                 android:value="TRANSFER" />

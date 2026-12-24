@@ -13,7 +13,7 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
-PACKAGE="${PACKAGE:-com.ivy.wallet.offline.debug}"
+AAPT2="${AAPT2:-$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)}"
 ACTIVITY="com.ivy.wallet.RootActivity"
 ADD_TRANSACTION_ACTION="ivy.wallet.intent.action.add_transaction"
 OUT="build/smoke"
@@ -134,7 +134,9 @@ for apk in "$@"; do
         exit 1
     fi
     name=$(basename "$apk" .apk)
-    echo "== $name"
+    # The app this APK is, and only that one, is uninstalled first.
+    PACKAGE=$("$AAPT2" dump packagename "$apk") || { echo "FAIL [$name] no app in it"; fail=1; continue; }
+    echo "== $name, $PACKAGE"
     adb uninstall "$PACKAGE" >/dev/null 2>&1 || true
     if ! adb install "$apk"; then
         echo "FAIL [$name] install"
