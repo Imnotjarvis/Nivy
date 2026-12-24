@@ -152,7 +152,9 @@ tasks.withType<Test>().configureEach {
 }
 
 // The launcher's shortcuts, with the app's own ID written in: Android reads them with its own
-// resources, so it can't be a string of the app's.
+// resources, so it can't be a string of the app's. The app gets the file written here instead of
+// the one in res, which stays there for lint: it doesn't read what the build writes, and would
+// take the shortcuts' icons for unused.
 @CacheableTask
 abstract class LauncherShortcuts : DefaultTask() {
     @get:InputFile
@@ -175,7 +177,7 @@ abstract class LauncherShortcuts : DefaultTask() {
 androidComponents {
     onVariants { variant ->
         val task = tasks.register<LauncherShortcuts>("${variant.name}LauncherShortcuts") {
-            shortcuts = layout.projectDirectory.file("src/main/shortcuts/shortcuts.xml")
+            shortcuts = layout.projectDirectory.file("src/main/res/xml/shortcuts.xml")
             applicationId = variant.applicationId
         }
         variant.sources.res?.addGeneratedSourceDirectory(task, LauncherShortcuts::resources)
