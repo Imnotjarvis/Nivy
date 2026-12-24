@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -22,6 +21,7 @@ import com.nivy.design.system.colors.White
 import com.nivy.design.system.colors.contrastOf
 import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.motion.appearTween
+import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import kotlin.math.roundToInt
 
@@ -55,7 +55,7 @@ fun choiceColor(
 fun Modifier.choiceFrame(share: Float, outline: BorderStroke?, shape: Shape): Modifier {
     val filled = if (share > 0f) background(Nivy.copy(alpha = Nivy.alpha * share), shape) else this
     if (share == 1f || outline == null) return filled
-    return filled.border(outline.width, outline.brush.by(1f - share), shape)
+    return filled.outline(BorderStroke(outline.width, outline.brush.by(1f - share)), shape)
 }
 
 private fun Brush.by(share: Float): Brush =

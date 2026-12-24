@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.component.transaction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -14,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.design.system.shapes.ShapeBottom
 import com.nivy.design.system.shapes.ShapeTop
+import com.nivy.design.system.shapes.smoothCorners
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
 import com.nivy.wallet.domain.data.TransactionHistoryItem
 
@@ -46,7 +46,7 @@ data class PanelPiece(val first: Boolean, val last: Boolean) {
 /** The piece's outline: the app's corners where the panel has them. */
 internal val PanelPiece.shape: Shape
     get() = when {
-        first && last -> RoundedCornerShape(AppCornerRadius.value)
+        first && last -> smoothCorners(AppCornerRadius.value)
         first -> ShapeTop
         last -> ShapeBottom
         else -> RectangleShape

@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui.theme.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.isKeyboardVisible
 import com.nivy.design.utils.keyboardHeight
 import com.nivy.ui.R
@@ -124,7 +124,7 @@ private fun SearchInput(
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .clip(PillShape)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable {
                 inputFocus.requestFocus()
             },

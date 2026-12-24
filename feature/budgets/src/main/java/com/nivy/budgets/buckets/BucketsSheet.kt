@@ -3,7 +3,6 @@ package com.nivy.budgets.buckets
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -48,6 +47,7 @@ import com.nivy.design.system.motion.closeInPlace
 import com.nivy.design.system.motion.openInPlace
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.thenIf
 import com.nivy.ui.R
@@ -403,7 +403,7 @@ private fun Field(value: String, tag: String? = null, open: Boolean = false, onC
         Modifier
             .thenIf(tag != null) { testTag(tag.orEmpty()) }
             .clip(PillShape)
-            .border(2.dp, if (open) Nivy else MaterialTheme.colorScheme.surfaceVariant, PillShape)
+            .outline(2.dp, if (open) Nivy else MaterialTheme.colorScheme.surfaceVariant, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
     } else {
         Modifier
@@ -427,7 +427,7 @@ private fun ShareField(share: String, onClick: () -> Unit) {
     Text(
         modifier = Modifier
             .clip(PillShape)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         text = share,

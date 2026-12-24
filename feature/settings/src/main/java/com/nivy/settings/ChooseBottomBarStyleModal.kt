@@ -1,6 +1,5 @@
 package com.nivy.settings
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
@@ -27,6 +26,7 @@ import com.nivy.base.model.BottomBarStyle
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.BottomBarStylePreview
 import com.nivy.wallet.ui.theme.components.ChoiceTick
@@ -87,7 +87,7 @@ private fun StyleOption(style: BottomBarStyle, selected: Boolean, onClick: () ->
             .clip(shape)
             .choiceFrame(share, SoftOutline, shape)
             // Over the bar too, which would hide the fill's edge.
-            .border(SelectedOutline, Nivy.copy(alpha = share), shape)
+            .outline(SelectedOutline, Nivy.copy(alpha = share), shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .testTag("bottom_bar_${style.name}"),
     ) {

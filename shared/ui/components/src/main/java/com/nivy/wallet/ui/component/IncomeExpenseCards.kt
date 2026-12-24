@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +41,7 @@ import com.nivy.design.system.colors.incomeGreen
 import com.nivy.design.system.colors.readableOn
 import com.nivy.design.system.shapes.SoftOutline
 import com.nivy.design.system.shapes.nestedShape
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.system.typography.numberTitleLarge
 import com.nivy.ui.R
 import com.nivy.wallet.domain.data.TransactionHistoryEntry
@@ -427,7 +427,7 @@ private fun Tile(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp)
-                    .then(if (mainButton) Modifier else Modifier.border(SoftOutline, shape)),
+                    .then(if (mainButton) Modifier else Modifier.outline(SoftOutline, shape)),
                 text = addButtonText,
                 backgroundColor = fill,
                 shape = shape,

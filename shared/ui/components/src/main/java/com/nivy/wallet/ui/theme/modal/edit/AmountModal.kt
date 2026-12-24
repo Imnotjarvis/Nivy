@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.modal.edit
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -31,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.shapes.PillShape
 import com.nivy.design.system.shapes.SoftOutline
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.system.typography.numberBodyLarge
 import com.nivy.design.utils.hideKeyboard
 import com.nivy.ui.R
@@ -182,7 +182,7 @@ private fun PlusMinusButton(onClick: () -> Unit) {
         modifier = Modifier
             .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .clip(PillShape)
-            .border(SoftOutline, PillShape)
+            .outline(SoftOutline, PillShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,

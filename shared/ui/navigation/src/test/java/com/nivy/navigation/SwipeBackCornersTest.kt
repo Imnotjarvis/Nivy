@@ -58,6 +58,20 @@ class SwipeBackCornersTest {
         page(x = Width - 1 - 13 * PixelsPerDp, y = top + 13 * PixelsPerDp) shouldBe true
     }
 
+    @Test
+    fun `its top bends into its corners before a quarter circle would`() {
+        // given
+        AppCornerRadius.setting = 48.dp
+
+        // when
+        pulled(80)
+
+        // then: 48 dp from its side, where a quarter circle starts, its curve is half a dp down already.
+        val top = 80 * PixelsPerDp
+        page(x = 48 * PixelsPerDp, y = top) shouldBe false
+        page(x = 80 * PixelsPerDp, y = top) shouldBe true
+    }
+
     // The finger [distanceDp] down, where letting go goes back 80 dp down, as on a screen.
     private fun pulled(distanceDp: Int) {
         val swipe = SwipeBack(80 * PixelsPerDp, canGoBack = { true }, goBack = { true }, onReachPoint = {})

@@ -1,6 +1,5 @@
 package com.nivy.wallet.ui.theme.wallet
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +20,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.thenIf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -62,7 +62,7 @@ fun PeriodSelector(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .border(SoftOutline, PillShape),
+            .outline(SoftOutline, PillShape),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Spacer(Modifier.width(20.dp))

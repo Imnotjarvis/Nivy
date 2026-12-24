@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Nivy
 import com.nivy.design.system.haptics.stopPassed
 import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.system.shapes.smoothCorners
 import com.nivy.ui.R
 import com.nivy.wallet.ui.theme.components.ChoiceChip
 import com.nivy.wallet.ui.theme.components.NivySlider
@@ -129,13 +129,13 @@ private fun RadiusPreview(radius: Dp) {
             .padding(horizontal = 24.dp)
             .fillMaxWidth()
             .height(112.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(radius)),
+            .background(MaterialTheme.colorScheme.surfaceVariant, smoothCorners(radius)),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(width = 160.dp, height = 48.dp)
-                .background(Nivy, RoundedCornerShape(radius))
+                .background(Nivy, smoothCorners(radius))
         )
     }
 }

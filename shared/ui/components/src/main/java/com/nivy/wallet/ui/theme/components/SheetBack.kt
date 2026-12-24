@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
-import com.nivy.design.system.shapes.AppCornerRadius
+import com.nivy.design.system.shapes.cornerReach
 import com.nivy.navigation.BackPreview
 
 /**
@@ -35,7 +35,7 @@ internal fun Modifier.sheetBack(preview: BackPreview, sheetHeight: () -> Int, fi
         drawRect(fill, topLeft = Offset(0f, sheetTop + sheetHeight() / 2), size = size)
         drawContent()
         if (edge != null) {
-            val sidesTop = sheetTop + (AppCornerRadius.value.toPx() - 1f).coerceAtLeast(0f)
+            val sidesTop = sheetTop + (cornerReach().toPx() - 1f).coerceAtLeast(0f)
             val side = Size(SheetOutline.toPx(), size.height * 2)
             drawRect(edge, topLeft = Offset(0f, sidesTop), size = side)
             drawRect(edge, topLeft = Offset(size.width - side.width, sidesTop), size = side)

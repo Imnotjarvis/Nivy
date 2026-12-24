@@ -3,7 +3,6 @@ package com.nivy.wallet.ui.theme.components
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.InteractionSource
@@ -57,6 +56,7 @@ import com.nivy.design.system.colors.readableTint
 import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.shapes.AppBottomBar
 import com.nivy.design.system.shapes.nestedShape
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.bottomFade
 import com.nivy.design.utils.bottomFadeHeight
 import com.nivy.design.utils.consumeClicks
@@ -166,7 +166,7 @@ internal fun TabsBottomBarLayout(
                 .padding(horizontal = pillMargin)
                 .padding(top = BarHeight - PillHeight - PillBottom, bottom = PillBottom)
                 .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
-                .border(FloatingBlockEdge, edge, MaterialTheme.shapes.medium)
+                .outline(FloatingBlockEdge, edge, MaterialTheme.shapes.medium)
                 .then(pillModifier)
                 .padding(end = PillFabSlot)
 

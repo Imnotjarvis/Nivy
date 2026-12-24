@@ -159,11 +159,12 @@ class AddButtonLayoutTest {
     }
 
     // The button in the bottom end corner, each row's first and last pixel nearer its fill than
-    // halfway to what's around it: the accent on the bar's surface, or open, the grey over the dim.
+    // what's around it, or halfway, whichever way its color rounds: the accent on the bar's surface,
+    // or open, the grey over the dim.
     private fun plus(image: BufferedImage, expanded: Boolean): List<Row> {
         val fill = if (expanded) grey else Nivy.toArgb()
         val around = if (expanded) surface.dimmed() else surface
-        val near = colorDistance(fill, around) / 2
+        val near = colorDistance(fill, around) / 2 + Rounded
         val button = checkNotNull(slot)
         val xs = (button.left * PxPerDp).toInt() until (button.right * PxPerDp).toInt()
         return (image.height - px(Band) until image.height).mapNotNull { y ->
@@ -230,6 +231,9 @@ class AddButtonLayoutTest {
 
 // From 4 dp above the classic button's top to the screen's bottom, covering both styles.
 private const val Band = 76
+
+// How far rounding takes a pixel half covered by the button from halfway between the two colors.
+private const val Rounded = 3
 
 // The room on an edge between two frames, on an edge measured against its dp, on a curve, and on a
 // node's dp, as layout rounds it.

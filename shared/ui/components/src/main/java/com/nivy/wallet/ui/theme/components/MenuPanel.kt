@@ -2,7 +2,6 @@ package com.nivy.wallet.ui.theme.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nivy.design.system.motion.PanelSolidAt
+import com.nivy.design.system.shapes.outline
 import com.nivy.design.utils.blockTouches
 import com.nivy.design.utils.consumeClicks
 import com.nivy.design.utils.rememberInteractionSource
@@ -87,7 +87,7 @@ fun BoxScope.MenuPanel(
                 clip = true
             }
             .background(MaterialTheme.colorScheme.surface)
-            .border(FloatingBlockEdge, MaterialTheme.colorScheme.surfaceVariant, shape)
+            .outline(FloatingBlockEdge, MaterialTheme.colorScheme.surfaceVariant, shape)
             .thenIf(!open) { blockTouches() }
             .consumeClicks(rememberInteractionSource())
             .graphicsLayer { alpha = rowsAlpha(shown()) }

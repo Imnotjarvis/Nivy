@@ -117,6 +117,25 @@ class SegmentedTrackMotionTest {
         assertEquals("it ends on the last option", option(3), frames.last().fill())
     }
 
+    @Test
+    fun `the fill keeps its corners' curve on its way`() {
+        // when
+        drawChangingTrack()
+
+        // then
+        val rest = frames.first().corners()
+        val crossing = frames.filter { it.fill().first in First.first + 1 until Second.first }
+        assertTrue("the fill is seen on its way", crossing.size > 3)
+        assertTrue("its corners bend: $rest", rest.first() < rest.last() - px(NestedRadius))
+        crossing.forEachIndexed { i, frame ->
+            val corners = frame.corners()
+            assertTrue(
+                "frame $i, its rows from the top down are as wide as at rest: $corners, at rest $rest",
+                corners.zip(rest).all { (moving, still) -> abs(moving - still) <= 2 },
+            )
+        }
+    }
+
     // Four options across the screen, 16 dp from its sides, in its middle: the first selected, then
     // the second once the first frame is drawn, and [then] another, 100 ms after.
     private fun drawChangingTrack(then: Int = 1) {
@@ -154,6 +173,15 @@ class SegmentedTrackMotionTest {
         val y = height / 2 - px(OverLabel)
         val xs = (0 until width).filter { colorDistance(getRGB(it, y), Nivy.toArgb()) < Clear }
         return xs.first()..xs.last()
+    }
+
+    // How wide the fill is on each of its rows, from its top to where its label starts.
+    private fun BufferedImage.corners(): List<Int> {
+        val label = height / 2 - px(OverLabel)
+        val center = fill().let { (it.first + it.last) / 2 }
+        fun filled(x: Int, y: Int) = colorDistance(getRGB(x, y), Nivy.toArgb()) < Clear
+        val top = (label downTo 0).first { y -> !filled(center, y) } + 1
+        return (top..label).map { y -> (0 until width).count { x -> filled(x, y) } }
     }
 
     // An option's label: the color furthest from what's behind it, over the label's middle, where
@@ -212,6 +240,9 @@ private const val LabelHalfWidth = 12.0
 private const val LabelHalfHeight = 8.0
 private const val AboveLabel = 15.0
 private const val OverLabel = 9.0
+
+// The radius of the fill's corners, in dp: the track's 16 less the 8 it keeps around its options.
+private const val NestedRadius = 8.0
 
 // Just inside an option, in dp, clear of its label; how wide the fill's smoothed edge is at the most, in
 // pixels, its corners' curve included; and how far a mix of two colors can be off, in a channel's levels.

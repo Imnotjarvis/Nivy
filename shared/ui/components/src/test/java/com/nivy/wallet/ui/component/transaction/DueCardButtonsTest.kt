@@ -94,19 +94,22 @@ class DueCardButtonsTest {
                 val cardLeft = (0 until center).first { near(image.getRGB(it, across), card) }
                 val cardRight = (image.width - 1 downTo center).first { near(image.getRGB(it, across), card) }
                 // Up from the card's bottom, through Skip past its rounded corner: Skip's bottom
-                // and top edges, then across its middle, where its sides are straight.
+                // and top edges, then across its middle, where its sides are straight, from just inside
+                // the card's, still a pixel or two in at the end of its smooth corners.
                 val x = cardLeft + (cardRight - cardLeft) / 5
                 val buttonBottom = (cardBottom downTo top).first { !near(image.getRGB(x, it), card) }
                 val buttonTop = (buttonBottom downTo top).first { near(image.getRGB(x, it), card) }
                 val middle = (buttonTop + buttonBottom) / 2
-                val skipLeft = (cardLeft until center).first { !near(image.getRGB(it, middle), card) }
-                val payRight = (cardRight downTo center).first { !near(image.getRGB(it, middle), card) }
+                val skipLeft = (cardLeft + CornerEnd until center).first { !near(image.getRGB(it, middle), card) }
+                val payRight = (cardRight - CornerEnd downTo center).first { !near(image.getRGB(it, middle), card) }
                 return ButtonInsets(
                     left = skipLeft - cardLeft,
                     right = cardRight - payRight,
                     bottom = cardBottom - buttonBottom,
                 )
             }
+
+            private const val CornerEnd = 4
 
             // The same color, give or take anti-aliasing.
             private fun near(a: Int, b: Int): Boolean =

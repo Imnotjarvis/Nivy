@@ -36,6 +36,7 @@ import com.nivy.design.system.motion.appearTween
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.design.utils.LocalScreenSize
+import com.nivy.design.utils.roundedTop
 import com.nivy.design.utils.thenIf
 import com.nivy.wallet.LocalPeriodState
 import com.nivy.wallet.data.AppBaseData
@@ -402,7 +403,7 @@ internal fun RoundedTopJoin(itemColor: Color) {
             .height(32.dp)
             .fillMaxWidth()
             .background(itemColor) // itemColor is displayed below the clip
-            .background(MaterialTheme.colorScheme.surface, ShapeTop)
+            .roundedTop(MaterialTheme.colorScheme.surface)
     )
 }
 

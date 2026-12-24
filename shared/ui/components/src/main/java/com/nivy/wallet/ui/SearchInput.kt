@@ -1,7 +1,6 @@
 package com.nivy.wallet.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.nivy.design.system.shapes.outline
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.design.utils.selectEndTextFieldValue
 import com.nivy.ui.R
@@ -56,7 +56,7 @@ fun SearchInput(
             .padding(horizontal = 16.dp)
             .clip(PillShape)
             .background(MaterialTheme.colorScheme.surface)
-            .border(SoftOutline, PillShape),
+            .outline(SoftOutline, PillShape),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {

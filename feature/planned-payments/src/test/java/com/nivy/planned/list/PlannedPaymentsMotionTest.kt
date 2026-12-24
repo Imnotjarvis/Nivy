@@ -96,10 +96,13 @@ class PlannedPaymentsMotionTest {
             "80 ms in, what's under the row lies between its places: ${rest.lastInk()} < $end < ${full.lastInk()}",
             end in rest.lastInk() + 1 until full.lastInk(),
         )
-        // The row starts where the two lists first differ, on their start's half, and what's under
-        // it has left this much of it to it alone.
-        val start = (0 until rest.height).first { y -> !rest.same(full, y..y, rest.width / 2) }
-        val row = start until start + end - rest.lastInk()
+        // The two lists first differ, on their start's half, where what's over the row takes its corners
+        // or gives them up; past those corners, where the row starts. What's under it has left this much
+        // of it to it alone.
+        val half = rest.width / 2
+        val start = (0 until rest.height).first { y -> !rest.same(full, y..y, 0 until half) }
+        val top = (start until rest.height).first { y -> !rest.same(full, y..y, PastCorners until half) }
+        val row = top until top + end - rest.lastInk()
         val shown = at.ink(row) / full.ink(row)
         assertTrue("80 ms in, the row is partly drawn: %.2f".format(shown), shown in Partly)
         val done = frames.after(change, 300)
@@ -156,11 +159,16 @@ class PlannedPaymentsMotionTest {
     private fun BufferedImage.lastInk(): Int =
         (height - 1 downTo 0).first { y -> (0 until width).any { x -> getRGB(x, y) != page } }
 
-    // Whether this frame's [rows] are [other]'s, pixel for pixel, on their first [columns].
-    private fun BufferedImage.same(other: BufferedImage, rows: IntRange, columns: Int = width): Boolean {
+    // Whether this frame's [rows] are [other]'s, pixel for pixel, on these [columns].
+    private fun BufferedImage.same(
+        other: BufferedImage,
+        rows: IntRange,
+        columns: IntRange = 0 until width,
+    ): Boolean {
+        val width = columns.last - columns.first + 1
         val height = rows.last - rows.first + 1
-        return getRGB(0, rows.first, columns, height, null, 0, columns)
-            .contentEquals(other.getRGB(0, rows.first, columns, height, null, 0, columns))
+        return getRGB(columns.first, rows.first, width, height, null, 0, width)
+            .contentEquals(other.getRGB(columns.first, rows.first, width, height, null, 0, width))
     }
 
     // The frame [millis] after the one at [index].
@@ -218,6 +226,10 @@ private const val Duration = 600L
 
 // Taller than the phone's screen, in px, so the list ends on it.
 private const val ScreenHeight = 4_000
+
+// Past a block's start corners, in px from the screen's start: its 16 dp to the side, then the
+// 24.5 dp a 16 dp corner takes along its edge.
+private const val PastCorners = 150
 
 // How much of the ink counts as part of it.
 private val Partly = 0.05..0.95

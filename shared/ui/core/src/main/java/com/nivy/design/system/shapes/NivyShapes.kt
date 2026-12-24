@@ -1,7 +1,8 @@
 package com.nivy.design.system.shapes
 
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +44,7 @@ object AppBottomBar {
 
 /** Material's shapes, all with the app's corner radius. */
 fun nivyShapes(radius: Dp): Shapes {
-    val shape = RoundedCornerShape(radius)
+    val shape = smoothCorners(radius)
     return Shapes(
         extraSmall = shape,
         small = shape,
@@ -55,11 +56,11 @@ fun nivyShapes(radius: Dp): Shapes {
 
 /** Bottom sheets, modals and card headers round only their top corners. */
 val ShapeTop: Shape
-    get() = RoundedCornerShape(topStart = AppCornerRadius.value, topEnd = AppCornerRadius.value)
+    get() = smoothCorners(topStart = AppCornerRadius.value, topEnd = AppCornerRadius.value)
 
 /** A panel from the top, or the last piece of a panel drawn in pieces, rounds only its bottom corners. */
 val ShapeBottom: Shape
-    get() = RoundedCornerShape(bottomStart = AppCornerRadius.value, bottomEnd = AppCornerRadius.value)
+    get() = smoothCorners(bottomStart = AppCornerRadius.value, bottomEnd = AppCornerRadius.value)
 
 /**
  * For a block set [inset] close inside another one, 8 dp in like the selected half of a two-option
@@ -67,19 +68,45 @@ val ShapeBottom: Shape
  * radius less the inset, never under 4 dp. Further in, like a card's chips and buttons, a block
  * keeps the app's radius: less a wider inset, its corners would come out nearly square.
  */
-fun nestedShape(inset: Dp): Shape = RoundedCornerShape((AppCornerRadius.value - inset).coerceAtLeast(4.dp))
+fun nestedShape(inset: Dp): Shape = smoothCorners((AppCornerRadius.value - inset).coerceAtLeast(4.dp))
 
 /** Pills follow the app's corner radius; square elements (round icon buttons) stay circles. */
 val PillShape: Shape get() = Pill(AppCornerRadius.value)
 
 private data class Pill(val radius: Dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        at(size).createOutline(size, layoutDirection, density)
+
+    // What it is on an element of [size].
+    fun at(size: Size): CornerBasedShape {
         val square = abs(size.width - size.height) <= size.minDimension * SquareTolerance
-        val shape = if (square) CircleShape else RoundedCornerShape(radius)
-        return shape.createOutline(size, layoutDirection, density)
+        return if (square) CircleShape else smoothCorners(radius)
     }
 }
 
 // Within this much of square counts as square: a round button whose padding isn't quite even
 // stays a circle.
 private const val SquareTolerance = 0.1f
+
+/**
+ * The line [inset] pixels inside this shape's edge on a block of [size], from the line's own top left:
+ * its corners are concentric with the edge's.
+ */
+internal fun Shape.outlineInside(
+    inset: Float,
+    size: Size,
+    layoutDirection: LayoutDirection,
+    density: Density,
+): Outline {
+    val shape = if (this is Pill) at(size) else this
+    val inside = Size((size.width - 2 * inset).coerceAtLeast(0f), (size.height - 2 * inset).coerceAtLeast(0f))
+    if (shape !is CornerBasedShape) return shape.createOutline(inside, layoutDirection, density)
+
+    fun CornerSize.lessInset() = CornerSize((toPx(size, density) - inset).coerceAtLeast(0f))
+    return shape.copy(
+        topStart = shape.topStart.lessInset(),
+        topEnd = shape.topEnd.lessInset(),
+        bottomEnd = shape.bottomEnd.lessInset(),
+        bottomStart = shape.bottomStart.lessInset(),
+    ).createOutline(inside, layoutDirection, density)
+}
