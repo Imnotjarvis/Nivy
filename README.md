@@ -32,8 +32,9 @@ docs/         notes: installing, the database, the backup format, Cashew, conven
 ./gradlew :app:assembleDebug
 ```
 
-`./gradlew :app:assembleDemo` builds the APK to install: R8-minified and signed with the committed
-debug key. CI builds and tests it on every push to `main` ([docs/install.md](docs/install.md)).
+`./gradlew :app:assembleDemo` builds the app as it ships, R8-minified. CI builds and tests it on
+every push to `main`, and signs it with Nivy's own key: that's the APK to install
+([docs/install.md](docs/install.md)).
 
 ## Checks
 

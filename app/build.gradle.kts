@@ -90,7 +90,8 @@ android {
 
             signingConfig = signingConfigs.getByName("debug")
 
-            applicationIdSuffix = ".debug"
+            // An app of its own, beside Nivy, which a phone updates only with Nivy's own key.
+            applicationIdSuffix = ".test"
             resValue("string", "app_name", "Nivy Debug")
         }
 
@@ -104,6 +105,7 @@ android {
             isDebuggable = false
             isDefault = false
 
+            // CI signs it again with Nivy's own key (scripts/signApk.sh).
             signingConfig = signingConfigs.getByName("debug")
 
             applicationIdSuffix = ".debug"

@@ -7,10 +7,11 @@
 #           (no compiling); detekt's findings also go to the Security tab (code scanning)
 #   build   debug APK ("apk-debug" artifact); when the device job runs, also the instrumented
 #           tests
-#   demo    the R8-minified "demo" APK, signed with the committed debug key ("apk-demo"
-#           artifact), which it then goes through on an emulator (screenshots in "demo-results");
-#           only when the device job runs. Its own job, in parallel with build: R8 and the
-#           release-variant compile take longer than the debug build
+#   demo    the R8-minified "demo" APK ("apk-before-signing" artifact), which it then goes through
+#           on an emulator (screenshots in "demo-results"); only when the device job runs. Its own
+#           job, in parallel with build: R8 and the release-variant compile take longer than the
+#           debug build
+#   sign    on main only: signs the demo APK with Nivy's own key ("apk-demo" artifact)
 #   test    unit tests, and screenshot tests compared with their reference images; two machines
 #           run a half each (scripts/testTasks.sh), in parallel with build
 #   device  goes through the debug APK on an emulator and runs the instrumented tests; screenshots
@@ -39,11 +40,11 @@
 # Artifacts are kept for 3 days; an older APK can be rebuilt with a manual run on its commit.
 #
 # The APK to install: the demo build, R8-minified and not debuggable, which its job also installs
-# on an emulator and takes through onboarding to Home. The latest run on main has the newest. It's
-# signed with the committed debug key, so it needs no secret, and every demo or debug APK updates
-# the installed app. Its version comes from the commit it's built from (its date and time, see
-# app/build.gradle.kts), so a later commit's APK always installs over an earlier one's.
-# docs/install.md says how to install it.
+# on an emulator and takes through onboarding to Home. The latest run on main has the newest. The
+# sign job signs it with Nivy's own key, which GitHub gives to main alone: a phone takes no other
+# APK as an update of Nivy. Its version comes from the commit it's built from (its date and time,
+# see app/build.gradle.kts), so a later commit's APK always installs over an earlier one's. To try a
+# branch, its debug APK installs beside Nivy, as an app of its own. docs/install.md says how.
 #
 # Jobs run on an explicit Ubuntu 26.04 image rather than ubuntu-latest, so an image switch
 # never changes the build without a commit here.
@@ -134,6 +135,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # Before Java is set up: the sign job has only what's on GitHub's image.
+      - name: Check that an APK is signed with Nivy's key alone, or not at all
+        run: scripts/testSignApk.sh
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -358,7 +363,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: apk-demo
+          name: apk-before-signing
           retention-days: 3
           path: app/build/outputs/apk/demo/*.apk
 
@@ -383,6 +388,55 @@ jobs:
           retention-days: 3
           path: build/smoke/
           if-no-files-found: ignore
+
+  # Signs the demo APK with Nivy's own key, which makes it the APK to install. The key and its
+  # password are secrets of the "signing" environment, and GitHub gives those to runs on main only:
+  # that rule is in the repository's settings, so a branch's copy of this file can't change it. The
+  # job runs as little as it can: no Gradle, no cache, only GitHub's own actions, one script and the
+  # tools on GitHub's image. Whoever changes this job on main can take the key: read a change to it
+  # well. The signature says that an APK comes from here, not that its code is good: the other jobs
+  # check that.
+  sign:
+    needs: demo
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment:
+      name: signing
+      # The environment is there for its secrets: without this, each run would show as a deployment.
+      deployment: false
+    steps:
+      # The script, and the public key Nivy was signed with before, which hands over to its own.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /debug.jks
+            /scripts/signApk.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-before-signing
+          path: before
+
+      # Only this step gets the key. An APK with any other certificate is never uploaded.
+      - name: Sign the APK and check its certificate
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+          # The key's SHA-256 fingerprint. It's public: every signed APK shows it.
+          CERTIFICATE: '52786e8ece2a6b88fc63a4ae993158328cbaef323b4b6a8d38bf1c6fa6550e3b'
+        run: |
+          mkdir signed
+          scripts/signApk.sh before/app-demo.apk signed/app-demo.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-demo
+          retention-days: 3
+          path: signed/app-demo.apk
+          if-no-files-found: error
 
   # Separate from "build" so the device job doesn't wait on (or get skipped by) unit tests. Two
   # machines take a half each: on one, the tests were often the last check to finish.
@@ -550,7 +604,7 @@ jobs:
         with:
           # The instrumented tests run even when the smoke test fails, whose result comes last.
           script: |
-            timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk; echo $? > build/smoke-exit-code
+            PACKAGE=com.ivy.wallet.offline.test timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk; echo $? > build/smoke-exit-code
             ./gradlew :shared:data:core:connectedDebugAndroidTest :shared:domain:connectedDebugAndroidTest --continue; echo $? > build/device-tests-exit-code
             scripts/checkInstrumentedTestsRan.sh shared/data/core shared/domain
             exit "$(( $(cat build/smoke-exit-code) | $(cat build/device-tests-exit-code) ))"
