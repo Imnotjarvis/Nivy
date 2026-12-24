@@ -327,7 +327,9 @@ One that looks smaller than those around it gives way to another drawing, as
   takes its fill, and its tick's room, as the one before gives them up, in 200 ms, what's on it in
   whichever of its two colors reads on the fill so far (`chosenShare`, `choiceFrame`, `choiceColor`,
   `ChoiceTick`).
-- **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it.
+- **Current tab:** a bar's current tab shows by its color alone, with no mark or pill around it. A
+  press on a tab shows a circle around its icon. Both hold in either style of the bottom bar, which
+  stays in its place as the page scrolls.
 - **Choices in sight:** in a dialog, chips to choose from wrap onto as many lines as they need
   (`ListItemFlowRow`) rather than scroll, so the chosen ones are always in sight. A list of choices
   is made of `ChoiceRow`s; the account sheet's rows, which hold an icon and a balance too, share

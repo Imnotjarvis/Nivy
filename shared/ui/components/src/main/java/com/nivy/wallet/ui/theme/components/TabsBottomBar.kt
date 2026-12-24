@@ -68,18 +68,25 @@ import com.nivy.wallet.data.model.MainTab
 // The main screen's bottom bar, its tabs and its + button. The menu the + opens over it is in
 // BottomBarMenu.kt.
 
-// Both styles keep the same room above the system navigation bar.
-internal val BarHeight = 80.dp
-internal val FabSize = 64.dp
+// How far each style reaches above the system navigation bar: the pill floats at the foot of its 80 dp;
+// the classic bar, its 48 dp + 8 dp from its edges, is about as tall as the pill.
+private val PillBarHeight = 80.dp
+private val ClassicBarHeight = 64.dp
+internal val BottomBarStyle.barHeight: Dp
+    get() = when (this) {
+        BottomBarStyle.PILL -> PillBarHeight
+        BottomBarStyle.CLASSIC -> ClassicBarHeight
+    }
+internal val FabSize = 48.dp
 private val PillHeight = 59.dp
 private val PillBottom = 4.dp
 private val BottomBarStyle.addBottomMargin: Dp
-    get() = if (this == BottomBarStyle.PILL) PillBottom else (BarHeight - FabSize) / 2
+    get() = if (this == BottomBarStyle.PILL) PillBottom else (ClassicBarHeight - FabSize) / 2
 internal val FabEndMargin = 16.dp
 
 // The classic bar's hairline along its top: on the light theme, the bar and the page are nearly
 // one white.
-internal val ClassicHairline = 1.dp
+private val ClassicHairline = 1.dp
 
 // Four 55 dp tabs and the +. In split screen the tabs share the space left after the +.
 private val PillWidth = 282.dp
@@ -113,17 +120,13 @@ internal fun pillSideMargin(width: Dp): Dp = ((width - PillWidth) / 2).coerceAtL
  * where [BottomBarFab] nests the + button. Classic: docked, as wide as the screen and on down under
  * the navigation bar, under a hairline, its tabs spaced across its row to mirror the +
  * ([ClassicIconTabs]). Taps on the pill or the classic bar don't reach what's behind them; beside
- * the pill, they do. Either way the current tab shows by its color alone.
- *
- * [hiddenFraction] slides the bar down, from 0, in its place, to 1, off the screen's bottom edge, as
- * [BottomBarScroll] hides it; taps follow it. It's read as the bar is drawn, so animating it doesn't
- * recompose it.
+ * the pill, they do. Either way the current tab shows by its color alone, and the bar stays in its
+ * place as the page scrolls.
  */
 @Composable
 fun BoxWithConstraintsScope.TabsBottomBar(
     tabs: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
-    hiddenFraction: () -> Float = { 0f },
 ) {
     val style = AppBottomBar.style
     val background = style.barBackground()
@@ -133,7 +136,6 @@ fun BoxWithConstraintsScope.TabsBottomBar(
     TabsBottomBarLayout(
         modifier = modifier
             .align(Alignment.BottomCenter)
-            .slideOff(hidingDistance(), hiddenFraction)
             .fillMaxWidth()
             .thenIf(style == BottomBarStyle.CLASSIC) { background(background).then(taps) }
             .thenIf(style == BottomBarStyle.PILL) { bottomFade(background, fade) }
@@ -164,7 +166,7 @@ internal fun TabsBottomBarLayout(
         BottomBarStyle.PILL ->
             Modifier
                 .padding(horizontal = pillMargin)
-                .padding(top = BarHeight - PillHeight - PillBottom, bottom = PillBottom)
+                .padding(top = PillBarHeight - PillHeight - PillBottom, bottom = PillBottom)
                 .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
                 .outline(FloatingBlockEdge, edge, MaterialTheme.shapes.medium)
                 .then(pillModifier)
@@ -178,7 +180,7 @@ internal fun TabsBottomBarLayout(
             Spacer(Modifier.fillMaxWidth().height(ClassicHairline).background(edge))
         }
         Row(
-            modifier = Modifier.fillMaxWidth().height(BarHeight).then(tabModifier),
+            modifier = Modifier.fillMaxWidth().height(style.barHeight).then(tabModifier),
             content = if (style == BottomBarStyle.CLASSIC) {
                 { ClassicIconTabs(tabs) }
             } else {
@@ -228,8 +230,9 @@ fun BottomBarStylePreview(style: BottomBarStyle, modifier: Modifier = Modifier) 
 /**
  * A tab of [TabsBottomBar]: its icon, which TalkBack reads by the tab's [name]. Selected, it takes
  * [selectedColor], which alone shows the current tab: there's no mark or pill. Chosen, it fades to
- * it as the page changes, in 200 ms, and pops; the tab left fades back. Without [onClick], as in a
- * sample of the bar, it can't be tapped and TalkBack skips it.
+ * it as the page changes, in 200 ms, and pops; the tab left fades back. All of its share of the bar
+ * takes a tap, and shows it by a circle around the icon. Without [onClick], as in a sample of the bar,
+ * it can't be tapped and TalkBack skips it.
  */
 @Composable
 fun RowScope.BottomBarTab(
@@ -249,16 +252,11 @@ fun RowScope.BottomBarTab(
     val interaction = if (onClick == null) {
         Modifier
     } else {
-        // Center the press on the icon without cutting into the tab's tap area.
-        val indication = if (AppBottomBar.style == BottomBarStyle.PILL) {
-            ripple(bounded = false, radius = 22.dp)
-        } else {
-            LocalIndication.current
-        }
         Modifier.selectable(
             selected = selected,
             interactionSource = null,
-            indication = indication,
+            // Center the press on the icon without cutting into the tab's tap area.
+            indication = ripple(bounded = false, radius = PressRadius),
             role = Role.Tab,
             onClick = onClick,
         ).testTag(name.lowercase())
@@ -283,6 +281,9 @@ fun RowScope.BottomBarTab(
         )
     }
 }
+
+// The circle a tab's press shows, inside the pill and the classic bar alike.
+private val PressRadius = 22.dp
 
 // The icon's scale: 1, but as its tab is chosen, a fifth bigger, then back, a little past as it
 // settles: not as the bar first shows it selected. Chosen again before it settles, it settles from
@@ -310,12 +311,12 @@ private const val PopDamping = 0.5f
  * pill, it's nested in the pill's end: a 46 dp button, 6.5 dp in from the pill's top, bottom and end,
  * its corners following the pill's with the same inset, down to 4 dp. A tap anywhere
  * in its slot, from the tabs to the pill's end, takes it, and the button alone shows it. On the
- * classic bar, it's a 64 dp button with the blocks' corners, 16 dp from the screen's end. It stays
+ * classic bar, it's a 48 dp button with the blocks' corners, 16 dp from the screen's end. It stays
  * as it is while [BottomBarMenu] opens, over the dim. [iconRotation] turns the + alone, into an x
  * say; it's read as the button is drawn, so animating it doesn't recompose it. The + is
  * [contentColor], by default what's readable on [backgroundColor]: fading the button between colors,
  * fade it to what's readable on where it's going, or it would flip from light to dark partway.
- * [hiddenFraction] slides it down with the bar, as far, read as it's drawn. [modifier] is its slot's.
+ * [modifier] is its slot's.
  */
 @Composable
 fun BoxWithConstraintsScope.BottomBarFab(
@@ -324,7 +325,6 @@ fun BoxWithConstraintsScope.BottomBarFab(
     modifier: Modifier = Modifier,
     contentColor: Color = readableTint(backgroundColor, White),
     iconRotation: () -> Float = { 0f },
-    hiddenFraction: () -> Float = { 0f },
     onClick: () -> Unit,
 ) {
     val style = AppBottomBar.style
@@ -335,7 +335,6 @@ fun BoxWithConstraintsScope.BottomBarFab(
         modifier = Modifier
             // At the bar's end, above the navigation bar.
             .align(Alignment.BottomEnd)
-            .slideOff(hidingDistance(), hiddenFraction)
             .zIndex(FabZIndex)
             .navigationBarsPadding()
             .padding(end = style.addEndMargin(pillSideMargin(maxWidth)), bottom = style.addBottomMargin)

@@ -119,7 +119,7 @@ class AddMenuMotionTest(
         val panel = checkNotNull(frame.panel) { "$at: the menu" }
         val scale = StartScale + (1 - StartScale) * shown
         // Its corner on the bar's top, as the layout has it, at its end, where it's drawn open.
-        val bottom = frame.height - BarHeight * PxPerDp
+        val bottom = frame.height - style.barHeight * PxPerDp
         val (end, start) = when (direction) {
             LayoutDirection.Ltr -> whole.right + 1.0 to whole.left.toDouble()
             LayoutDirection.Rtl -> whole.left.toDouble() to whole.right + 1.0
@@ -191,7 +191,7 @@ class AddMenuMotionTest(
 
     private fun measure(image: BufferedImage): Frame {
         val width = image.width
-        val over = image.height - px(BarHeight + Hairline + HairlineRoom)
+        val over = image.height - px(style.barHeight + Hairline + HairlineRoom)
         val pixels = image.getRGB(0, 0, width, over, null, 0, width)
         val before = first ?: pixels.also { first = it }
         val page = pixels[Corner * width + Corner]
@@ -259,12 +259,10 @@ private val Page = Color(0xFF2C5BD0)
 private const val Corner = 2
 private const val FirstRow = "Expense"
 
-// In dp: the bar's height, the classic bar's hairline above it, and a little more, under which the
-// menu isn't looked for, as the hairline is lighter than the page too: the menu's bottom, on the
-// bar's top, is where the layout has it; inside the menu's top, where its fill is, in its 8 dp
-// padding at 60% of its size too; how far inside its edges its rows' ink is looked for, clear of
-// its corners.
-private const val BarHeight = 80
+// In dp: the classic bar's hairline above it, and a little more, under which the menu isn't looked
+// for, as the hairline is lighter than the page too: the menu's bottom, on the bar's top, is where the
+// layout has it; inside the menu's top, where its fill is, in its 8 dp padding at 60% of its size too;
+// how far inside its edges its rows' ink is looked for, clear of its corners.
 private const val Hairline = 1
 private const val HairlineRoom = 1
 private const val TopPadding = 4

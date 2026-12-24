@@ -2,7 +2,6 @@ package com.nivy.main
 
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,14 +24,11 @@ import com.nivy.wallet.ui.theme.modal.edit.AccountModalData
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.nivy.data.model.QuickAdd
 import com.nivy.navigation.QuickAddsScreen
 import com.nivy.wallet.data.AppBaseData
 import com.nivy.wallet.ui.component.quickadd.currency
 import com.nivy.wallet.ui.component.quickadd.name
-import com.nivy.wallet.ui.theme.components.BottomBarScroll
-import com.nivy.wallet.ui.theme.components.rememberBottomBarScroll
 import com.nivy.wallet.ui.theme.modal.edit.AmountModal
 import kotlinx.collections.immutable.ImmutableList
 import java.util.UUID
@@ -41,26 +37,22 @@ import java.util.UUID
  * The main screen: the tab the user's on, under the bottom bar. Budget and Trends come from their
  * own features, which this one doesn't depend on, so the app hands them in: [budgetTab] and
  * [trendsTab], each taking its content's modifier as the other tabs do. [undoMessage] comes from it
- * too, as every page has it. The bar hides as the page scrolls down and comes back as it scrolls up,
- * and the message with it.
+ * too, as every page has it. The bar stays in its place as the page scrolls.
  */
 @Composable
 fun BoxWithConstraintsScope.MainScreen(
     budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
-    undoMessage: @Composable BoxWithConstraintsScope.(hiddenFraction: () -> Float) -> Unit,
+    undoMessage: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
     val viewModel: MainViewModel = viewModel()
-    val barScroll = rememberBottomBarScroll()
 
     LaunchedEffect(LocalOutsideChanges.current) {
         viewModel.start()
     }
-    // Each time the app opens or comes back to the main screen: what came due adds itself, and the
-    // bar shows again.
+    // Each time the app opens or comes back to the main screen, what came due adds itself.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.addAutomaticPayments()
-        barScroll.show()
     }
 
     val mainScreenState = LocalMainScreenState.current
@@ -70,7 +62,6 @@ fun BoxWithConstraintsScope.MainScreen(
     }
     UI(
         tab = mainScreenState.tab,
-        barScroll = barScroll,
         budgetTab = budgetTab,
         trendsTab = trendsTab,
         selectTab = viewModel::selectTab,
@@ -88,7 +79,7 @@ fun BoxWithConstraintsScope.MainScreen(
         dismiss = viewModel::dismissAmount,
     )
 
-    undoMessage { barScroll.hiddenFraction }
+    undoMessage()
 }
 
 /** The amount of [quickAdd], which has none of its own, entered on the keypad, under its name. */
@@ -118,7 +109,6 @@ internal fun BoxWithConstraintsScope.QuickAddAmount(
 @Composable
 private fun BoxWithConstraintsScope.UI(
     tab: MainTab,
-    barScroll: BottomBarScroll,
     budgetTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
     trendsTab: @Composable BoxWithConstraintsScope.(Modifier) -> Unit,
 
@@ -129,15 +119,9 @@ private fun BoxWithConstraintsScope.UI(
     onQuickAdd: (QuickAdd) -> Unit,
     onEditQuickAdd: (QuickAdd) -> Unit,
 ) {
-    // Each tab comes with the bar shown.
-    LaunchedEffect(barScroll, tab) {
-        barScroll.show()
-    }
     // A new account's dialog: the + in the Accounts tab's header opens it.
     var accountModalData: AccountModalData? by remember { mutableStateOf(null) }
-    // What each page scrolls, a list or a column, reaches the bar from the page's content.
-    TabPages(tab) { shown, content ->
-        val page = content.nestedScroll(barScroll.connection)
+    TabPages(tab) { shown, page ->
         when (shown) {
             MainTab.HOME -> HomeTab(page)
             MainTab.ACCOUNTS -> AccountsTab(
@@ -156,9 +140,6 @@ private fun BoxWithConstraintsScope.UI(
     }
 
     var addMenuExpanded by remember { mutableStateOf(false) }
-    // Open, the add menu keeps the bar shown: it opens from the +, and the page scrolling on under
-    // it, as a fling, doesn't take the bar away.
-    SideEffect { barScroll.keepShown = addMenuExpanded }
 
     val nav = navigation()
     BottomBar(
@@ -207,8 +188,6 @@ private fun BoxWithConstraintsScope.UI(
             onEditQuickAdd = onEditQuickAdd,
             onEdit = { nav.navigateTo(QuickAddsScreen) },
         ),
-
-        hiddenFraction = { barScroll.hiddenFraction },
     )
 
     AccountModal(

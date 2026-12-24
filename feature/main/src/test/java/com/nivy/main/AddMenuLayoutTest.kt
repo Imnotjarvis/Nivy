@@ -108,7 +108,8 @@ class AddMenuLayoutTest {
         val fill = image.fill()
         val at = "$style, $direction"
         val screen = image.width / PxPerDp
-        assertDp("$at: its bottom, from the screen's", BarHeight, dp(image.height - (fill.bottom + 1)) - Edge)
+        val bottom = dp(image.height - (fill.bottom + 1)) - Edge
+        assertDp("$at: its bottom, from the screen's", style.barHeight.toDouble(), bottom)
         val end = when (direction) {
             LayoutDirection.Ltr -> screen - dp(fill.right + 1) - Edge
             LayoutDirection.Rtl -> dp(fill.left) - Edge
@@ -233,7 +234,7 @@ class AddMenuLayoutTest {
         val first = history.first()
         val panel = first.panel().at
         assertDp("its top, from the status bar's", MenuTop, panel.top)
-        assertDp("its bottom, from the screen's", BarHeight, screen - panel.bottom)
+        assertDp("its bottom, from the screen's", BottomBarStyle.PILL.barHeight.toDouble(), screen - panel.bottom)
         val last = "Coffee $ManyQuickAdds"
         assertTrue("$last, out of sight at first", first.button(last).at.top > panel.bottom)
 
@@ -307,7 +308,7 @@ class AddMenuLayoutTest {
     // The panel's fill: the bounds of the surface's pixels above the bar, where nothing else is it.
     private fun BufferedImage.fill(): Bounds {
         var bounds: Bounds? = null
-        for (y in 0 until height - px(BarHeight - AboveBar)) {
+        for (y in 0 until height - px(AppBottomBar.style.barHeight - UnderMenu)) {
             for (x in 0 until width) {
                 if (getRGB(x, y) == surface) bounds = bounds?.plus(x, y) ?: Bounds(x, y, x, y)
             }
@@ -397,13 +398,11 @@ private const val LongPress = "long press"
 private const val Plus = "+"
 private const val Dim = "dim"
 
-// In dp: the bar's height, the menu's bottom from the screen's; the room above it where the panel
-// is looked for, clear of the pill's and the classic +'s tops; the panel's edge; a
-// row's height, and its end padding; Edit's end from the menu's, its text 16 dp in as the amounts'
-// under it; the menu's padding above its first row and under its last, and its top under the
-// status bar; the bar's side margins: the pill's, and the classic +'s.
-private const val BarHeight = 80.0
-private const val AboveBar = 6.0
+// In dp: how far under the menu's bottom the panel is still looked for, clear of the pill's and the
+// classic +'s tops; the panel's edge; a row's height, and its end padding; Edit's end from the menu's,
+// its text 16 dp in as the amounts' under it; the menu's padding above its first row and under its
+// last, and its top under the status bar; the classic bar's side margin, its +'s.
+private const val UnderMenu = 6.0
 private const val Edge = 1.0
 private const val RowHeight = 48.0
 private const val RowEndPadding = 16.0
