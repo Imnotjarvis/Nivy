@@ -39,6 +39,7 @@ import com.nivy.navigation.CategoriesScreen
 import com.nivy.navigation.InsightsScreen
 import com.nivy.navigation.LoansScreen
 import com.nivy.navigation.PlannedPaymentsScreen
+import com.nivy.navigation.Screen
 import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.SettingsScreen
 import com.nivy.navigation.navigation
@@ -55,7 +56,8 @@ import com.nivy.wallet.ui.theme.components.PageHeaderTop
  * 200 ms and goes in 150: the panel grows down out of the button's corner, as the add menu grows up
  * out of the +'s, and the button turns a quarter turn, as the + turns into an x. The button stays
  * where it is, over the panel, and closes the menu from where it opened it, as the dim and Back do.
- * The button and panel follow the header as Home scrolls.
+ * A row closes it too, as its screen opens over it. The button and panel follow the header as Home
+ * scrolls.
  *
  * The button is drawn beside Home's content, not in it, to stay over the menu: [buttonModifier] is
  * the content's own, so that the button fades and grows with it as the main screen changes tabs.
@@ -76,6 +78,11 @@ fun BoxWithConstraintsScope.MoreMenu(
         label = "more_menu",
     )
     val shown by remember { derivedStateOf { progress.value > 0f } }
+    val nav = navigation()
+    val goTo = { screen: Screen ->
+        setExpanded(false)
+        nav.navigateTo(screen)
+    }
 
     if (shown) {
         BackHandler(enabled = expanded) { setExpanded(false) }
@@ -84,7 +91,13 @@ fun BoxWithConstraintsScope.MoreMenu(
             setExpanded(false)
         }
 
-        QuickAccess(shown = { progress.value }, open = expanded, insights = insights, modifier = modifier)
+        QuickAccess(
+            shown = { progress.value },
+            open = expanded,
+            insights = insights,
+            goTo = goTo,
+            modifier = modifier,
+        )
     }
 
     MenuButton(
@@ -92,6 +105,7 @@ fun BoxWithConstraintsScope.MoreMenu(
         expanded = expanded,
         menuShown = shown,
         setExpanded = setExpanded,
+        onSearch = { goTo(SearchScreen) },
         modifier = buttonModifier,
     )
 }
@@ -108,9 +122,9 @@ private fun BoxWithConstraintsScope.QuickAccess(
     shown: () -> Float,
     open: Boolean,
     insights: Boolean,
+    goTo: (Screen) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nav = navigation()
     val text = MaterialTheme.colorScheme.onSurface
     MenuPanel(
         shown = shown,
@@ -129,23 +143,23 @@ private fun BoxWithConstraintsScope.QuickAccess(
             .then(modifier),
     ) {
         MenuRow(R.drawable.ic_search, stringResource(R.string.search), text) {
-            nav.navigateTo(SearchScreen)
+            goTo(SearchScreen)
         }
         MenuRow(R.drawable.home_more_menu_settings, stringResource(R.string.settings), text) {
-            nav.navigateTo(SettingsScreen)
+            goTo(SettingsScreen)
         }
         MenuRow(R.drawable.home_more_menu_categories, stringResource(R.string.categories), text) {
-            nav.navigateTo(CategoriesScreen)
+            goTo(CategoriesScreen)
         }
         MenuRow(R.drawable.ic_planned_payments, stringResource(R.string.planned_payments_inline), text) {
-            nav.navigateTo(PlannedPaymentsScreen)
+            goTo(PlannedPaymentsScreen)
         }
         MenuRow(R.drawable.home_more_menu_loans, stringResource(R.string.loans), text) {
-            nav.navigateTo(LoansScreen)
+            goTo(LoansScreen)
         }
         if (insights) {
             MenuRow(R.drawable.home_more_menu_reports, stringResource(R.string.insights), text) {
-                nav.navigateTo(InsightsScreen)
+                goTo(InsightsScreen)
             }
         }
     }
@@ -165,9 +179,9 @@ private fun MenuButton(
     expanded: Boolean,
     menuShown: Boolean,
     setExpanded: (Boolean) -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val nav = navigation()
     val name = stringResource(if (expanded) R.string.close else R.string.quick_access)
     val searchLabel = stringResource(R.string.search_transactions)
     val turn = when (LocalLayoutDirection.current) {
@@ -197,7 +211,7 @@ private fun MenuButton(
                     // readers also reach it here, without opening it.
                     customActions = listOf(
                         CustomAccessibilityAction(searchLabel) {
-                            nav.navigateTo(SearchScreen)
+                            onSearch()
                             true
                         }
                     )

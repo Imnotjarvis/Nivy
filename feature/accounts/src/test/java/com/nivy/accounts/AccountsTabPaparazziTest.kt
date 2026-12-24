@@ -2,6 +2,7 @@ package com.nivy.accounts
 
 import com.google.testing.junit.testparameterinjector.TestParameter
 import com.google.testing.junit.testparameterinjector.TestParameterInjector
+import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PaparazziScreenshotTest
 import com.nivy.ui.testing.PaparazziTheme
 import org.junit.Test
@@ -30,6 +31,14 @@ class AccountsTabPaparazziTest(
     fun `snapshot accountTab compact composable`() {
         snapshot(theme) {
             AccountsTabCompactUITest(theme == PaparazziTheme.Dark)
+        }
+    }
+
+    @Test
+    fun `snapshot accountTab without its totals, the chips that filter by type under its header`() {
+        snapshot(theme) {
+            val shown = if (theme == PaparazziTheme.Dark) Theme.DARK else Theme.LIGHT
+            AccountsTabSample(shown, compact = false, totalShown = false, typeChips = true)
         }
     }
 }
