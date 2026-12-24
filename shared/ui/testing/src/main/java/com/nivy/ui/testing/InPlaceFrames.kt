@@ -49,13 +49,14 @@ private fun BufferedImage.assertBetween(old: BufferedImage, rest: BufferedImage,
         pixels.indices.filter { x -> pixels[x].past(from[x], to[x]) > RoundingLevels }.map { x -> x to y }
     }
     val most = rows.count() * width / EdgePixelsIn
-    assertTrue("$at ms in, ${past.size} pixels are past their two colors, from ${past.firstOrNull()}", past.size <= most)
+    assertTrue("$at ms in, ${past.size} pixels leave their two colors, from ${past.firstOrNull()}", past.size <= most)
 }
 
 // How far this color is out of the way between two others, in the channel furthest from it.
 private fun Int.past(from: Int, to: Int): Int = Channels.maxOf { shift ->
     val channel = channel(shift)
-    maxOf(minOf(from.channel(shift), to.channel(shift)) - channel, channel - maxOf(from.channel(shift), to.channel(shift)))
+    val ends = listOf(from.channel(shift), to.channel(shift))
+    maxOf(ends.min() - channel, channel - ends.max())
 }
 
 // How far these rows have come from [old] to [rest], of the whole way, over the pixels that go any.
@@ -76,9 +77,10 @@ private fun BufferedImage.shareOf(old: BufferedImage, rest: BufferedImage, rows:
     return come.toDouble() / way
 }
 
-private fun Int.channel(shift: Int) = this shr shift and 0xFF
+private fun Int.channel(shift: Int) = this shr shift and FullChannel
 
 private val Channels = listOf(16, 8, 0)
+private const val FullChannel = 0xFF
 
 // How far a color drawn as the sum of two shares can be off by rounding, in a channel's levels, and what that
 // can come to over the rows. A curve's edge is smoothed a little differently in a layer: one pixel in so many.

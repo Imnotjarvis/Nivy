@@ -181,6 +181,28 @@ class HomeMonthChangeTest {
     }
 
     @Test
+    fun `rows in both months go where they are to their places`() {
+        // given: a month with a payment upcoming over the two overdue, and one with neither that nor its lines
+        val from = FullHome.copy(overdue = FullHome.overdue.copy(expanded = true))
+        val to = from.copy(
+            period = February,
+            contentPeriod = February,
+            stats = IncomeExpensePair.zero(),
+            leftADay = null,
+            upcoming = SampleHomeState.upcoming,
+            history = Later.history,
+        )
+        val label = labelRows()
+        val rest = atRest(to)
+
+        // when
+        animate(from, to)
+
+        // then
+        frames.assertRowsFadeInPlace(rest, rows = label.last + 1 until rest.height)
+    }
+
+    @Test
     fun `a month that comes as the search bar is part way takes the place of the one shown`() {
         // given
         val label = labelRows()

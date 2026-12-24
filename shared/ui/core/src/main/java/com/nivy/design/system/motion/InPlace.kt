@@ -3,7 +3,6 @@ package com.nivy.design.system.motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -69,6 +68,20 @@ fun <T> rememberChangeInPlace(target: T, contentKey: (T) -> Any? = { it }): Chan
 }
 
 /**
+ * The last [state] that was whole: [isWhole] says whether this one is, given the one returned until
+ * now. What a page shows while the content of another month or range is on its way.
+ */
+@Composable
+fun <T> rememberLastWhole(state: T, isWhole: (last: T) -> Boolean): T {
+    // Not a snapshot state: written as the page composes, it would have each change compose it twice.
+    val last = remember { Holder(state) }
+    if (isWhole(last.value)) last.value = state
+    return last.value
+}
+
+private class Holder<T>(var value: T)
+
+/**
  * What a page has to show, [shown], while it changes in place. [changing] from the moment other content
  * takes the place of what was shown until it's at rest: for what would move on its own as the content
  * changes, as a list's rows, to hold still. It changes only then, so reading it doesn't recompose on
@@ -87,7 +100,8 @@ class ChangingContent<T> internal constructor(
  * anew for each, so what it remembers is that content's: what outlives it, as a panel left open, is
  * remembered outside. A page has as many parts as it has blocks that change, each alike.
  *
- * A selector that glides stays out of them: a part's old picture keeps it where it was.
+ * A selector that glides stays out of them: a part's old picture keeps it where it was. Don't move a
+ * Material switch from one content to the next (`movableContentOf`): moved halfway, it stops there.
  */
 @Composable
 fun InPlace(
@@ -104,16 +118,6 @@ fun InPlace(
         }
     }
 }
-
-/**
- * On an item of a list that's there for some of what [change] shows and not for the rest: it comes and goes
- * where it is, as the parts beside it change in place, rather than gliding to its place or from it.
- */
-fun LazyItemScope.itemInPlace(change: ChangingContent<*>): Modifier = Modifier.animateItem(
-    fadeInSpec = if (change.changing) appearTween() else null,
-    placementSpec = null,
-    fadeOutSpec = appearTween(),
-)
 
 // The contents a page has shown, by their turn, and how far each that isn't at rest yet has come in.
 internal class Turns(private var key: Any?) {

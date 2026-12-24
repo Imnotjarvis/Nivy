@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,7 +31,6 @@ import com.nivy.navigation.screenScopedViewModel
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.rememberScrollPositionListState
-import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.component.BreakdownToggle
 import com.nivy.wallet.ui.component.PickedPart
 import com.nivy.wallet.ui.component.transaction.RowsMotion
@@ -160,17 +158,9 @@ internal fun BoxWithConstraintsScope.UI(
             }
         }
 
-        // It comes or goes with the rows it splits, and what's over it can be taller in one month than in
-        // another: so it changes in place too, there or not.
         item(key = "breakdown") {
-            // The same toggle in each month: its fill glides on, and TalkBack stays on it.
-            val toggle = remember {
-                movableContentOf<Breakdown, (Breakdown) -> Unit> { breakdown, onSelect ->
-                    BreakdownToggle(breakdown, Modifier.padding(top = 24.dp), onSelect)
-                }
-            }
-            InPlace(month) {
-                if (shown.splitsByAccount) toggle(state.breakdown) { onEvent(BudgetPageEvent.OnBreakdown(it)) }
+            BreakdownToggle(state.breakdown, there = shown.splitsByAccount, month) {
+                onEvent(BudgetPageEvent.OnBreakdown(it))
             }
         }
 
@@ -193,7 +183,7 @@ internal fun BoxWithConstraintsScope.UI(
 
         // In step with the shares over them, which another split can make taller too. A day's date keeps 24 dp
         // from what's over it by itself.
-        inPlace(split, rowsMove).transactions(
+        transactions(
             baseData = shown.baseData,
             upcoming = null,
             overdue = null,
@@ -205,7 +195,12 @@ internal fun BoxWithConstraintsScope.UI(
             setUpcomingExpanded = {},
             setOverdueExpanded = {},
             compact = state.compactTransactions,
-            motion = RowsMotion.Still,
+            motion = when {
+                !rowsMove -> RowsMotion.Still
+                split.changing -> RowsMotion.InPlace
+                else -> RowsMotion.Each
+            },
+            change = split,
         )
     }
 

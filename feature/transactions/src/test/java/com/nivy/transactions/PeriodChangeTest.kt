@@ -152,6 +152,21 @@ class PeriodChangeTest {
     }
 
     @Test
+    fun `a payment overdue in both months goes where it is to its place`() {
+        // given: it's under the chart in the one, and at the list's top in the other
+        val label = labelRows()
+        val from = PageSample.State.copy(periodChartExpanded = true).withOverdue()
+        val to = Later.copy(periodChartExpanded = true).withOverdue()
+        val rest = atRest(to)
+
+        // when
+        animate(from, to)
+
+        // then
+        frames.assertRowsFadeInPlace(rest, rows = label.last + 1 until rest.height, beside = 0 until label.first)
+    }
+
+    @Test
     fun `a category's figure changes with its month`() {
         // given
         val label = labelRows(CategoryNovember)
@@ -536,6 +551,22 @@ private val EarlyBus = TransactionHistoryEntry(
         title = "Bus",
         id = UUID(0, 6),
     )
+)
+
+// The month with a payment overdue since November's 20th.
+private fun TransactionsState.withOverdue() = copy(
+    overdue = persistentListOf(
+        previewTransaction(
+            type = TransactionType.EXPENSE,
+            account = PageSample.Bank,
+            amount = 9.99,
+            time = Instant.parse("2026-11-20T12:00:00Z"),
+            settled = false,
+            title = "Music",
+            id = UUID(0, 8),
+        )
+    ),
+    overdueExpenses = 9.99,
 )
 
 // Another page's November: a taxi on the 20th.

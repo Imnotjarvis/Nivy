@@ -75,8 +75,6 @@ fun IncomeExpensesCards(
     hasAddButtons: Boolean,
     tileColor: Color,
     modifier: Modifier = Modifier,
-    // Draws the figures, each tile's amount and count, apart from its label and button.
-    figuresModifier: Modifier = Modifier,
     transfersCountedFor: Set<AccountId> = emptySet(),
 
     incomeHeaderCardClicked: () -> Unit = {},
@@ -99,7 +97,6 @@ fun IncomeExpensesCards(
                 detail = greyText(countText(incomeCount), grey),
                 addButtonText = if (hasAddButtons) stringResource(R.string.add_income) else null,
                 tileColor = tileColor,
-                figuresModifier = figuresModifier,
                 onClick = incomeHeaderCardClicked,
             ) {
                 onAddTransaction(TransactionType.INCOME)
@@ -117,7 +114,6 @@ fun IncomeExpensesCards(
                 addButtonText = if (hasAddButtons) stringResource(R.string.add_expense) else null,
                 mainButton = true,
                 tileColor = tileColor,
-                figuresModifier = figuresModifier,
                 onClick = expenseHeaderCardClicked,
             ) {
                 onAddTransaction(TransactionType.EXPENSE)

@@ -8,13 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
 import com.nivy.base.model.Theme
 import com.nivy.ui.testing.PxPerDp
@@ -23,7 +17,6 @@ import com.nivy.ui.testing.colorDistance
 import com.nivy.ui.testing.firstChange
 import com.nivy.ui.testing.measuringPaparazzi
 import com.nivy.wallet.NivyPreview
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -32,10 +25,10 @@ import java.awt.image.BufferedImage
 /**
  * Another range picked, the simulator keeps what it shows under the range's selector whole while
  * the state's projection is still the old range's, until the new range's is worked out; then it
- * turns into the new range's where it is, the items with it, the same ones as before. What's the
- * same in both never changes on the way. Another projection of the same range and the first
- * projection show at once. Measured on frames 20 ms apart, the state changing once the first frame
- * is drawn, the page scrolled down to where the items meet the month by month panel.
+ * turns into the new range's where it is, the items with it. What's the same in both never changes
+ * on the way. Another projection of the same range and the first projection show at once. Measured
+ * on frames 20 ms apart, the state changing once the first frame is drawn, the page scrolled down
+ * to where the items meet the month by month panel.
  */
 class SimulatorRangeChangeTest {
     private val frames = mutableListOf<BufferedImage>()
@@ -93,30 +86,28 @@ class SimulatorRangeChangeTest {
     }
 
     @Test
-    fun `the items' switches are the same ones over another range`() {
+    fun `a switch still moving as another range's projection comes ends where it was flipped to`() {
         // given
-        val switches = mutableListOf<List<Int>>()
+        val flipped = Year.copy(items = SimulatorSample.state(items = WithoutFuel).items)
+        val new = SimulatorSample.state(items = WithoutFuel, range = SimulatorRange.TwoYears)
+        val rest = atRest(new)
 
-        // when
+        // when: 60 ms after the flip
         paparazzi.gif(start = 0, end = Duration, fps = Fps) {
-            Page(scrolled = 0) {
+            Page(Scrolled) {
                 var state by remember { mutableStateOf(Year) }
-                val root = LocalView.current as RootForTest
                 LaunchedEffect(Unit) {
                     withFrameNanos {}
-                    switches += root.switches()
-                    state = Five
-                    repeat(AtRestFrames) { withFrameNanos {} }
-                    switches += root.switches()
+                    state = flipped
+                    repeat(FlippingFrames) { withFrameNanos {} }
+                    state = new
                 }
                 state
             }
         }
 
         // then
-        val (old, new) = switches
-        assertEquals("a switch for each item", Year.items.size, old.size)
-        assertEquals("TalkBack finds the ones it knows", old, new)
+        assertTrue("it's drawn as at rest", frames.last().same(rest, 0 until rest.height))
     }
 
     @Test
@@ -200,11 +191,6 @@ class SimulatorRangeChangeTest {
         }
     }
 
-    // What TalkBack knows the page's switches by.
-    private fun RootForTest.switches(): List<Int> = semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
-        .filter { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
-        .map { it.id }
-
     // How far the pixel of these [rows] furthest from its color in [other] is from it.
     private fun BufferedImage.furthest(other: BufferedImage, rows: IntRange): Int = rows.maxOf { y ->
         (0 until width).maxOf { x -> colorDistance(getRGB(x, y), other.getRGB(x, y)) }
@@ -222,8 +208,8 @@ class SimulatorRangeChangeTest {
 private const val Fps = 50
 private const val Duration = 800L
 
-// What another range takes to be at rest, in frames.
-private const val AtRestFrames = 20
+// Not yet what a switch takes to move, in frames.
+private const val FlippingFrames = 3
 
 // How far down, in dp, the page is scrolled: the range's selector above, the items' end and the
 // month by month panel, or the savings five years ahead, on screen.

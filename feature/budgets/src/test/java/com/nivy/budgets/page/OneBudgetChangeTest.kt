@@ -18,6 +18,7 @@ import com.nivy.ui.testing.runs
 import com.nivy.ui.testing.sameRow
 import com.nivy.wallet.ui.component.Breakdown
 import com.nivy.wallet.ui.previewCategory
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -87,7 +88,7 @@ class OneBudgetChangeTest {
         animate(from = loadedPage(PaidFromTwoEach, period = month(10)), to = new)
 
         // then
-        assertTrue("the toggle stays as it was", frames.firstChange(frames.first().toggle()) < 0)
+        assertEquals("the toggle has the same place", frames.first().toggle(), rest.toggle())
         frames.assertTurnsInPlace(rest, rows = px(BarBottom) until rest.height)
     }
 
@@ -115,8 +116,8 @@ class OneBudgetChangeTest {
         // when
         animate(from = new.copy(breakdown = Breakdown.Categories), to = new, firstItem = Toggle)
 
-        // then: neither sliding over the rows that go nor there at once
-        frames.assertTurnsInPlace(rest, rows = px(HeaderBottom) until rest.height)
+        // then
+        frames.assertComeAndGo(rest, rows = px(HeaderBottom) until rest.height)
     }
 
     @Test
@@ -130,7 +131,9 @@ class OneBudgetChangeTest {
             animate(from = loadedPage(PaidFromTwo, period = month(from)), to = new)
 
             // then
-            frames.assertTurnsInPlace(rest, rows = px(BarBottom) until rest.height)
+            val toggle = (if (from == 11) frames.first() else rest).toggle()
+            frames.assertTurnsInPlace(rest, rows = px(BarBottom) until toggle.first)
+            frames.assertComeAndGo(rest, rows = toggle.first until rest.height)
             frames.clear()
         }
     }
@@ -158,23 +161,7 @@ class OneBudgetChangeTest {
         animate(from = loadedPage(ManyDays, period = month(9)), to = new, firstItem = Expenses)
 
         // then
-        val old = frames.first()
-        val rows = px(HeaderBottom) until rest.height
-        val change = frames.firstChange(rows)
-        assertTrue("the expenses change", change > 0)
-        val most = old.ink(rows)
-        frames.forEachIndexed { i, frame ->
-            val slid = frame.strayFrom(old, rest, rows)
-            assertTrue("frame $i draws $slid pixels where neither month has them", slid == 0)
-            val shown = frame.ink(rows) / most
-            assertTrue("frame $i isn't blank: %.2f".format(shown), shown > NotBlank)
-        }
-        val midway = frames.after(change, 100)
-        assertTrue("100 ms in, they're coming", rows.any { y -> !midway.sameRow(old, y) })
-        assertTrue("100 ms in, they aren't all in", rows.any { y -> !midway.sameRow(rest, y) })
-        val done = frames.after(change, 300)
-        val left = rows.firstOrNull { y -> !done.sameRow(rest, y) }
-        assertTrue("300 ms in, they're drawn as at rest, but for row $left", left == null)
+        frames.assertComeAndGo(rest, rows = px(HeaderBottom) until rest.height)
     }
 
     @Test
@@ -219,6 +206,29 @@ class OneBudgetChangeTest {
         UI(state = state(), listState = rememberLazyListState(initialFirstVisibleItemIndex = firstItem))
     }
 
+    // Checks that on [rows] what goes and what comes are drawn over the page where they are, one as the other,
+    // to [rest]: nothing slides, is there or gone at once, or leaves them blank.
+    private fun List<BufferedImage>.assertComeAndGo(rest: BufferedImage, rows: IntRange) {
+        val old = first()
+        val change = firstChange(rows)
+        assertTrue("something changes", change > 0)
+        val most = old.ink(rows)
+        forEachIndexed { i, frame ->
+            val slid = frame.strayFrom(old, rest, rows)
+            assertTrue("frame $i draws $slid pixels where neither has them", slid == 0)
+            val shown = frame.ink(rows) / most
+            assertTrue("frame $i isn't blank: %.2f".format(shown), shown > NotBlank)
+        }
+        val jumped = this[change].goneFarFrom(old, rest, rows)
+        assertTrue("$jumped pixels are far on their way in the first frame", jumped == 0)
+        val midway = after(change, 100)
+        assertTrue("100 ms in, it's on its way", rows.any { y -> !midway.sameRow(old, y) })
+        assertTrue("100 ms in, it isn't all there", rows.any { y -> !midway.sameRow(rest, y) })
+        val done = after(change, 300)
+        val left = rows.firstOrNull { y -> !done.sameRow(rest, y) }
+        assertTrue("300 ms in, it's drawn as at rest, but for row $left", left == null)
+    }
+
     // The rows of the toggle: the second block under the month's bar, after the months' panel.
     private fun BufferedImage.toggle(): IntRange =
         (px(BarBottom) until height).filter { y -> getRGB(px(BlockInset), y) != page() }.runs()
@@ -245,6 +255,19 @@ class OneBudgetChangeTest {
                     val ends = intArrayOf(page.channel(shift), from.channel(shift), to.channel(shift))
                     pixel.channel(shift) !in ends.min() - Rounding..ends.max() + Rounding
                 }
+            }
+        }
+    }
+
+    // How many pixels of these [rows] have gone more than a quarter of the way from [old]'s color, to [rest]'s
+    // or the page's.
+    private fun BufferedImage.goneFarFrom(old: BufferedImage, rest: BufferedImage, rows: IntRange): Int {
+        val page = page()
+        return rows.sumOf { y ->
+            (0 until width).count { x ->
+                val from = old.getRGB(x, y)
+                val way = maxOf(colorDistance(rest.getRGB(x, y), from), colorDistance(page, from))
+                colorDistance(getRGB(x, y), from) > way / 4 + Channels.size * Rounding
             }
         }
     }

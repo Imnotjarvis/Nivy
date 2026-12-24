@@ -23,6 +23,7 @@ import com.nivy.wallet.data.model.Month
 import com.nivy.wallet.data.model.TimePeriod
 import com.nivy.wallet.ui.component.Breakdown
 import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,8 +76,27 @@ class PieChartChangeTest {
 
         // then: under the month's bar, whose name changes at once
         val old = frames.first()
-        assertTrue("the toggle stays as it was", frames.firstChange(old.blocks()[0]) < 0)
+        val toggle = old.blocks()[0]
+        assertTrue("the toggle stays as it was", frames.all { it.differing(old, toggle) == 0 })
         frames.assertTurnsInPlace(rest, rows = px(BarBottom) until rest.height)
+    }
+
+    @Test
+    fun `under a month whose total leaves something out, the toggle turns into itself lower down`() {
+        // given: the note of what's left out, under the total
+        val november = PieChartSample.State
+        val december = november.copy(period = December, contentPeriod = December, leftOut = 10_000.0)
+        listOf(november to december, december to november).forEach { (from, to) ->
+            val rest = atRest(to)
+
+            // when
+            animate(from = from, to = to)
+
+            // then
+            assertNotEquals("the toggle has another place", frames.first().blocks()[0], rest.blocks()[0])
+            frames.assertTurnsInPlace(rest, rows = px(BarBottom) until rest.height)
+            frames.clear()
+        }
     }
 
     @Test
@@ -98,7 +118,8 @@ class PieChartChangeTest {
         val rows = px(BarBottom) until rest.height
         val shown = frames.drop(1).map { it.differing(old, rows) }
         assertTrue("the other month comes in", shown.max() > 0)
-        assertTrue("it never jumps: $shown", shown.zipWithNext().all { (before, after) -> after - before < shown.max() / 2 })
+        val steps = shown.zipWithNext { before, after -> after - before }
+        assertTrue("it never jumps: $shown", steps.all { it < shown.max() / 2 })
         assertTrue("it ends as it was", rows.all { y -> frames.last().sameRow(rest, y) })
     }
 

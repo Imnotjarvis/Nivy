@@ -63,27 +63,6 @@ class TimePeriodTest {
     }
 
     @Test
-    fun `a later month lies after, an earlier one before, across a year's end too`() {
-        val november = month(11, 2026)
-
-        month(12, 2026).directionFrom(november) shouldBe 1
-        month(1, 2027).directionFrom(november) shouldBe 1
-        month(10, 2026).directionFrom(november) shouldBe -1
-        month(12, 2025).directionFrom(november) shouldBe -1
-    }
-
-    @Test
-    fun `the same month, or a period that isn't a month, lies neither way`() {
-        val november = month(11, 2026)
-        val range = TimePeriod(fromToRange = FromToTimeRange(from = null, to = null))
-
-        month(11, 2026).directionFrom(november) shouldBe 0
-        range.directionFrom(november) shouldBe 0
-        november.directionFrom(range) shouldBe 0
-        TimePeriod(month = Month.fromMonthValue(12)).directionFrom(november) shouldBe 0
-    }
-
-    @Test
     fun `a range whose first day has its year writes it at its last day too`() {
         // given: today is November 15, 2026
         val formatter = formatter(LocalDate.of(2026, 11, 15))

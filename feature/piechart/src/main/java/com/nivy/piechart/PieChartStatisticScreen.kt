@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.motion.InPlace
-import com.nivy.design.system.motion.itemInPlace
 import com.nivy.design.system.motion.rememberChangeInPlace
 import com.nivy.design.system.motion.rememberLastWhole
 import com.nivy.navigation.PieChartStatisticScreen
@@ -174,13 +173,9 @@ internal fun BoxWithConstraintsScope.UI(
             }
         }
 
-        // It stays where it is as the month changes, and comes or goes with the panel only next to a month
-        // with nothing to split.
-        if (whole.showBreakdownToggle) {
-            item(key = "breakdown") {
-                BreakdownToggle(state.breakdown, itemInPlace(month).padding(top = 24.dp)) {
-                    onEvent(PieChartStatisticEvent.OnBreakdownSelected(it))
-                }
+        item(key = "breakdown") {
+            BreakdownToggle(state.breakdown, there = whole.showBreakdownToggle, month) {
+                onEvent(PieChartStatisticEvent.OnBreakdownSelected(it))
             }
         }
 

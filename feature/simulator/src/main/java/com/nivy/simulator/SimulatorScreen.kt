@@ -17,8 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,11 +74,6 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
     // How far the chips of the expenses to explore are scrolled: kept over their panel, which is built
     // anew for another range, and let go with it.
     val chips = key(whole.room == null) { rememberScrollState() }
-    // The items are the same over any range: they're taken along as what's around them is built anew for
-    // another, so TalkBack stays on a switch, and turn with it where it is, as they can come lower or higher.
-    val items = remember {
-        movableContentOf<SimulatorState, (SimulatorEvent) -> Unit> { shown, onItemEvent -> Items(shown, onItemEvent) }
-    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -111,9 +104,9 @@ internal fun BoxWithConstraintsScope.SimulatorUi(
             Spacer(Modifier.height(12.dp))
         }
         RangeTrack(state.range) { onEvent(SimulatorEvent.SelectRange(it)) }
-        InPlace(range) {
-            SimulatorContent(range.shown, chips, onEvent) { items(range.shown, onEvent) }
-        }
+        // The items are the same over any range, but they turn with the rest, as what's over them can be
+        // taller over one than over another. Built anew, not moved: a moved switch would stop halfway.
+        InPlace(range) { SimulatorContent(range.shown, chips, onEvent) }
         Spacer(Modifier.height(PageEnd))
     }
 
@@ -137,7 +130,6 @@ private fun SimulatorContent(
     state: SimulatorState,
     chips: ScrollState,
     onEvent: (SimulatorEvent) -> Unit,
-    items: @Composable () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         val ahead = state.ahead
@@ -170,7 +162,26 @@ private fun SimulatorContent(
         }
 
         GroupTitle(stringResource(R.string.simulator_what_if))
-        items()
+        // Without a simulation the button makes one.
+        val (add, addEvent) = if (simulation == null) {
+            R.string.simulator_new to SimulatorEvent.New
+        } else {
+            R.string.simulator_add to SimulatorEvent.AddItem
+        }
+        ItemsPanel(
+            items = state.items,
+            currency = simulationCurrency,
+            // An item switched on that does nothing: its currency has no rate to the base currency.
+            noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
+                stringResource(R.string.simulator_no_rate, simulationCurrency, currency)
+            } else {
+                null
+            },
+            onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
+            onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
+            add = add,
+            onAdd = { onEvent(addEvent) },
+        )
 
         if (projection != null) {
             if (projection.range != SimulatorRange.FiveYears) {
@@ -218,32 +229,6 @@ private fun SimulatorContent(
             }
         }
     }
-}
-
-// The simulation's items, with the button that adds one.
-@Composable
-private fun Items(state: SimulatorState, onEvent: (SimulatorEvent) -> Unit) {
-    val simulationCurrency = state.simulation?.currency?.code ?: state.currency
-    // Without a simulation the button makes one.
-    val (add, addEvent) = if (state.simulation == null) {
-        R.string.simulator_new to SimulatorEvent.New
-    } else {
-        R.string.simulator_add to SimulatorEvent.AddItem
-    }
-    ItemsPanel(
-        items = state.items,
-        currency = simulationCurrency,
-        // An item switched on that does nothing: its currency has no rate to the base currency.
-        noRate = if (state.items.any { it.item.on && it.whatIf == null }) {
-            stringResource(R.string.simulator_no_rate, simulationCurrency, state.currency)
-        } else {
-            null
-        },
-        onSwitch = { plan, on -> onEvent(SimulatorEvent.SwitchItem(plan.item.id, on)) },
-        onEdit = { onEvent(SimulatorEvent.EditItem(it.item.id)) },
-        add = add,
-        onAdd = { onEvent(addEvent) },
-    )
 }
 
 // Going ahead: the items switched on become planned payments.
