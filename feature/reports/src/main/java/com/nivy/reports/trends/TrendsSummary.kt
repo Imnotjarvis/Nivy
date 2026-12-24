@@ -1,0 +1,132 @@
+package com.nivy.reports.trends
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import com.nivy.design.system.colors.Gray
+import com.nivy.design.system.colors.expenseRed
+import com.nivy.design.system.colors.incomeGreen
+import com.nivy.ui.R
+import com.nivy.wallet.data.model.TimePeriod
+import com.nivy.wallet.ui.theme.components.BalanceRow
+import com.nivy.wallet.utils.unbroken
+
+/**
+ * The net worth now and, under it, how it changed over the range, beside the same adjusted for inflation
+ * where there's one: in the euros of the range's first month, where the first is in each month's own.
+ */
+@Composable
+internal fun NetWorthSummary(detail: TrendsDetail, currency: String) {
+    val months = detail.months
+    Column(Modifier.padding(horizontal = 24.dp)) {
+        FigureLabel(stringResource(R.string.net_worth))
+        Spacer(Modifier.height(4.dp))
+        BalanceRow(
+            modifier = Modifier.testTag("trends_net_worth"),
+            currency = currency,
+            balance = months.last().netWorth,
+        )
+        Spacer(Modifier.height(12.dp))
+        SideBySide {
+            Change(
+                label = changeLabel(detail.range, months.first().period),
+                from = months.first().netWorth,
+                to = months.last().netWorth,
+                currency = currency,
+            )
+            detail.adjustedNetWorth?.let { adjusted ->
+                Change(
+                    label = stringResource(R.string.trends_adjusted_for_inflation),
+                    from = adjusted.first(),
+                    to = adjusted.last(),
+                    currency = currency,
+                )
+            }
+        }
+    }
+}
+
+// The range, as its panel's title says it, but with the first month short ("Since Sep 2025"): whole, a
+// long one has no room beside the other change on a narrow phone.
+@Composable
+@ReadOnlyComposable
+private fun changeLabel(range: TrendsRange, first: TimePeriod): String = when (range) {
+    TrendsRange.All -> stringResource(R.string.since_time, shortMonthYear(first))
+    else -> overTitle(range, first)
+}
+
+// How much the net worth changed [from] what it was [to] what it is, under what the change is, [label],
+// and over its share of what it was, when that's above nothing. TalkBack reads the three as one.
+@Composable
+private fun Change(label: String, from: Double, to: Double, currency: String) {
+    val change = to - from
+    val page = MaterialTheme.colorScheme.background
+    val color = if (change >= 0) incomeGreen(page) else expenseRed(page)
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        FigureLabel(label)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "${signed(change, currency)} $currency".unbroken(),
+            style = MaterialTheme.typography.bodyMedium.copy(color = color, fontWeight = FontWeight.Bold),
+        )
+        if (from > 0) {
+            Text(
+                text = signedPercent(change / from),
+                style = MaterialTheme.typography.bodyMedium.copy(color = color),
+            )
+        }
+    }
+}
+
+// A small grey label over a figure, in regular weight, so the figure leads.
+@Composable
+private fun FigureLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(color = Gray, fontWeight = FontWeight.Normal),
+    )
+}
+
+// One or two [changes] in columns, the second from the middle of the row, or from as much before it as it
+// needs to stay whole. Where the two don't fit side by side, as in large text, it goes under the first.
+@Composable
+private fun SideBySide(changes: @Composable () -> Unit) {
+    Layout(content = changes, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val gap = ColumnsGap.roundToPx()
+        val width = constraints.maxWidth
+        val columns = measurables.map { it.measure(Constraints(maxWidth = width)) }
+        val first = columns.first()
+        val second = columns.getOrNull(1) ?: return@Layout layout(width, first.height) { first.placeRelative(0, 0) }
+        val start = maxOf(first.width + gap, minOf((width + gap) / 2, width - second.width))
+        if (start + second.width <= width) {
+            layout(width, maxOf(first.height, second.height)) {
+                first.placeRelative(0, 0)
+                second.placeRelative(start, 0)
+            }
+        } else {
+            val top = first.height + UnderGap.roundToPx()
+            layout(width, top + second.height) {
+                first.placeRelative(0, 0)
+                second.placeRelative(0, top)
+            }
+        }
+    }
+}
+
+// Between two changes side by side, and one under the other.
+private val ColumnsGap = 16.dp
+private val UnderGap = 12.dp

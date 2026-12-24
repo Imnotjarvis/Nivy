@@ -454,7 +454,7 @@ One that looks smaller than those around it gives way to another drawing, as
   the code in regular weight, a space between them (`figureAndCode`), so the number leads; in a row
   or a sentence both have the text's weight. A small label over an amount is in regular weight and
   the secondary grey, so the amount leads: "Spent" over Expenses' total, "Received" over Income's,
-  "Active balance" over Home's, Accounts' and Balance's.
+  "Active balance" over Home's, Accounts' and Balance's, "Net worth" over Trends'.
 - **Hidden amounts:** one switch, Privacy's "Hide amounts", hides every amount in the app and in the
   balance widget; the eye beside Home's balance does the same (`AmountPrivacy`). An amount reads
   `****`, with its sign and its code: "-**** EUR". What isn't an amount stays: colors, percentages,
@@ -529,6 +529,12 @@ One that looks smaller than those around it gives way to another drawing, as
   Balance's after planned payments has, in grey under it, what's planned by the period's last day,
   with its sign ("-688.54 EUR planned by Nov 30", or "Nothing planned by Nov 30"), so it follows
   from the active balance over it.
+- **How the net worth changed:** under Trends' net worth, two changes side by side: over the range,
+  and "Adjusted for inflation". Each is a small grey label over its amount and, under that, its share
+  of what the net worth was, both in green or in red, a line each. The range is said as its panel's
+  title says it ("Over the year"), but its first month short ("Since Sep 2025"), so that both changes
+  fit a 360 dp phone. In larger text, or with amounts too wide for that, the second goes under the
+  first: nothing is cut or made smaller.
 - **Left out:** what the salary's split leaves out of the statistics, on the month's Salary split
   and the range's Where the salary went, is a row each under the buckets (`LeftOutRows`): a grey
   name, as it's context, that wraps rather than being cut, and the amount at the end, as in

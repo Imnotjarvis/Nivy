@@ -33,10 +33,11 @@ import com.nivy.reports.trends.accountKeys
 import com.nivy.reports.trends.monthAxis
 import com.nivy.reports.trends.monthName
 import com.nivy.reports.trends.monthYear
-import com.nivy.reports.trends.netWorthChange
 import com.nivy.reports.trends.period
 import com.nivy.reports.trends.rangePhrase
 import com.nivy.reports.trends.sidesText
+import com.nivy.reports.trends.signed
+import com.nivy.reports.trends.signedPercent
 import com.nivy.reports.trends.simulationsText
 import com.nivy.ui.R
 import com.nivy.wallet.data.model.TimePeriod
@@ -105,6 +106,25 @@ internal fun LentNetWorth(shown: NetWorthShown) {
         }
     }
 }
+
+/**
+ * The net worth's [change] since the [first] of a range's months, the range said by its [phrase]: how
+ * much, and of how much, when it started above nothing.
+ */
+@Composable
+@ReadOnlyComposable
+private fun netWorthChange(first: Double, change: Double, currency: String, phrase: String): String =
+    if (first > 0) {
+        stringResource(
+            R.string.trends_change,
+            signed(change, currency),
+            currency,
+            phrase,
+            signedPercent(change / first)
+        )
+    } else {
+        stringResource(R.string.trends_change_amount, signed(change, currency), currency, phrase)
+    }
 
 @Composable
 @ReadOnlyComposable
