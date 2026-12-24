@@ -1,12 +1,12 @@
-package com.nivy.domain.notification
+package com.nivy.paymentreader
 
-import com.nivy.domain.notification.MoneyWay.Received
-import com.nivy.domain.notification.MoneyWay.Sent
-import com.nivy.domain.notification.MoneyWay.Spent
-import com.nivy.domain.notification.Why.Declined
-import com.nivy.domain.notification.Why.NoAmount
-import com.nivy.domain.notification.Why.NotYet
-import com.nivy.domain.notification.Why.Offer
+import com.nivy.paymentreader.MoneyWay.Received
+import com.nivy.paymentreader.MoneyWay.Sent
+import com.nivy.paymentreader.MoneyWay.Spent
+import com.nivy.paymentreader.NotPayment.Declined
+import com.nivy.paymentreader.NotPayment.NotYet
+import com.nivy.paymentreader.NotPayment.Offer
+import com.nivy.paymentreader.NotPayment.Other
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -38,7 +38,7 @@ class PaymentNotificationWordingsTest {
             to money(Spent, 3130, "NEGOZIO LOUNGE", currency = "CAD"),
         samsung("Prova Visa Card", "SQ *BAR TRANSFER'S PLA EUR 3.75") to money(Spent, 375, "SQ *BAR TRANSFER'S PLA"),
         samsung("Prova Visa Card", "NEGOZIO # 284 EUR 5.99") to money(Spent, 599, "NEGOZIO # 284"),
-        samsung("Samsung Wallet", "You earned 8 points.") to Reading.Ignored(NoAmount),
+        samsung("Samsung Wallet", "You earned 8 points.") to Reading.Ignored(Other),
     )
 
     @Test

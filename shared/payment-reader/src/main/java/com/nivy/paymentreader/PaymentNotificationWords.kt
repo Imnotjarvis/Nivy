@@ -1,4 +1,4 @@
-package com.nivy.domain.notification
+package com.nivy.paymentreader
 
 // The words and shapes PaymentNotificationReader reads by, in Italian and English.
 
@@ -13,6 +13,7 @@ private const val NoBreak = "\u00A0\u202F\u2009\u2007"
 internal val SpaceLike = Regex("[$NoBreak]")
 internal val ThousandsSpace = Regex("""(?<=\d)[$NoBreak](?=\d{3}(?!\d))""")
 internal val Spaces = Regex("[ \t]+")
+internal val SpacesAndLines = Regex("""[\s\p{Z}]+""")
 
 // A line's end, or a full stop, but not an abbreviation's: "DR. MAX", "n. 1234".
 internal val SentenceEnd = Regex(
@@ -119,46 +120,46 @@ internal val Done = signs(
 )
 
 /** The reasons whose words a shop's name can have: "Promo Sport", "Budget Rent". */
-internal val InShopNames = setOf(Why.Summary, Why.Offer, Why.Access)
+internal val InShopNames = setOf(NotPayment.Summary, NotPayment.Offer, NotPayment.Access)
 
 /** The reasons whose words a payment made can have: "You paid 5 € with a coupon". */
-internal val InPayments = setOf(Why.Offer, Why.Access)
+internal val InPayments = setOf(NotPayment.Offer, NotPayment.Access)
 
 internal val NotMoneySigns = linkedMapOf(
-    Why.Hold to signs(
+    NotPayment.Hold to signs(
         "blocco temporaneo", "importo bloccato", "bloccat[oi] temporaneamente", "pre-?autorizzazione",
         "pagamento aggiornato", "temporary hold", "on hold", "pre-?authori[sz]ation", "payment updated",
         "authori[sz]ation hold",
     ),
-    Why.Declined to signs(
+    NotPayment.Declined to signs(
         "rifiutat[oa]", "non riuscit[oa]", "non (?:è |e )?andat[oa] a buon fine", "negat[oa]", "respint[oa]",
         "non hai pagato", "annullat[oa]", "stornat[oa]", "revocat[oa]", "non autorizzat[oa]", "declined", "failed",
         "cancell?ed", "reversed", "rejected", "unsuccessful",
     ),
-    Why.LowBalance to signs(
+    NotPayment.LowBalance to signs(
         "saldo (?:inferiore|basso|insufficiente)", "fondi insufficienti", "disponibilit[àa] insufficiente",
         "low balance", "insufficient funds", "balance is low",
     ),
-    Why.NotYet to signs(
+    NotPayment.NotYet to signs(
         "verr[àa] (?:addebitat|prelevat)[oa]", "sar[àa] (?:addebitat|prelevat)[oa]", "verranno addebitat[ie]",
         "addebiter(?:emo|[àa])", "in scadenza", "scade", "scadr[àa]", "promemoria", "ricorda", "ti ricordiamo",
         "in sospeso", "in attesa", "programmat[oa]", "avviso di pagamento", "richiesta di (?:pagamento|denaro)",
         "(?:chiesto|richiesto)", "will be (?:debited|charged)", "payment due", "is due", "due date", "upcoming",
         "reminder", "pending", "scheduled", "payment request", "request(?:s|ed)",
     ),
-    Why.Summary to signs(
+    NotPayment.Summary to signs(
         "(?:quest[ao]|scors[ao]|ultim[ao]|quell[ao]) (?:settimana|mese|anno)", "(?:settimana|mese|anno) scors[ao]",
         "ultimi \\d+ (?:giorni|mesi)", "riepilogo (?:settimanale|mensile|di|delle)",
         "estratto conto (?:è|di|mensile|disponibile)",
         "in totale", "finora", "budget", "(?:this|last) (?:week|month|year)", "last \\d+ days", "so far",
         "in total", "(?:weekly|monthly) (?:summary|report|recap)", "statement (?:is|of)",
     ),
-    Why.Offer to signs(
+    NotPayment.Offer to signs(
         "termini e condizioni", "si applicano", "offerta", "promozione", "promo", "gratis", "spesa minima",
         "spendi", "acquista", "approfitt\\w*", "risparmia", "vinci", "in palio", "coupon", "codice sconto",
         "terms and conditions", "terms apply", "promotion", "offer", "save up to", "minimum spend",
     ),
-    Why.Access to signs(
+    NotPayment.Access to signs(
         "accesso", "login", "log-in", "nuovo dispositivo", "new device", "sign-?in", "signed in",
     ),
 )

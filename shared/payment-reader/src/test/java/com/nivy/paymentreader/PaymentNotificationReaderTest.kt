@@ -1,18 +1,20 @@
-package com.nivy.domain.notification
+package com.nivy.paymentreader
 
-import com.nivy.domain.notification.MoneyWay.Cash
-import com.nivy.domain.notification.MoneyWay.Received
-import com.nivy.domain.notification.MoneyWay.Sent
-import com.nivy.domain.notification.MoneyWay.Spent
-import com.nivy.domain.notification.Why.Access
-import com.nivy.domain.notification.Why.Code
-import com.nivy.domain.notification.Why.Declined
-import com.nivy.domain.notification.Why.Hold
-import com.nivy.domain.notification.Why.LowBalance
-import com.nivy.domain.notification.Why.NoAmount
-import com.nivy.domain.notification.Why.NotYet
-import com.nivy.domain.notification.Why.Offer
-import com.nivy.domain.notification.Why.Summary
+import com.nivy.paymentreader.MoneyWay.Cash
+import com.nivy.paymentreader.MoneyWay.Received
+import com.nivy.paymentreader.MoneyWay.Sent
+import com.nivy.paymentreader.MoneyWay.Spent
+import com.nivy.paymentreader.NotPayment.Access
+import com.nivy.paymentreader.NotPayment.Code
+import com.nivy.paymentreader.NotPayment.Declined
+import com.nivy.paymentreader.NotPayment.Hidden
+import com.nivy.paymentreader.NotPayment.Hold
+import com.nivy.paymentreader.NotPayment.LowBalance
+import com.nivy.paymentreader.NotPayment.NoAmount
+import com.nivy.paymentreader.NotPayment.NotYet
+import com.nivy.paymentreader.NotPayment.Offer
+import com.nivy.paymentreader.NotPayment.Other
+import com.nivy.paymentreader.NotPayment.Summary
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -66,7 +68,7 @@ class PaymentNotificationReaderTest {
         wallet("CONAD", "Rimborso di 12,50 € su Carta Visa ••1501")
             to money(Received, 1250, "CONAD", card = "1501"),
         wallet("CONAD", "Pagamento rifiutato: 12,50 € con Carta Visa ••1501") to Reading.Ignored(Declined),
-        wallet("Your pass is ready", "Boarding pass from MDE to CLO") to Reading.Ignored(NoAmount),
+        wallet("Your pass is ready", "Boarding pass from MDE to CLO") to Reading.Ignored(Other),
     )
 
     @Test
@@ -111,7 +113,7 @@ class PaymentNotificationReaderTest {
         // Four decimals aren't an amount.
         bank("Bank", "Hai pagato 12,3456 € presso Bar") to Reading.Ignored(NoAmount),
         // Only a balance isn't an amount either.
-        bank("Bank", "Saldo disponibile: 1.234,56 €") to Reading.Ignored(NoAmount),
+        bank("Bank", "Saldo disponibile: 1.234,56 €") to Reading.Ignored(Other),
     )
 
     @Test
@@ -226,7 +228,7 @@ class PaymentNotificationReaderTest {
         bank("Bank", "Lidl", "-12,50 €") to money(Spent, 1250, "Lidl"),
         bank("Bank", "Mario Rossi", "+12,50 €") to money(Received, 1250, "Mario Rossi"),
         // An IBAN's digits aren't an amount.
-        bank("Bank", "Bonifico su 01234567890123456789012 EUR") to Reading.Ignored(NoAmount),
+        bank("Bank", "Bonifico su 01234567890123456789012 EUR") to Reading.Ignored(Other),
     )
 
     @Test
@@ -256,6 +258,37 @@ class PaymentNotificationReaderTest {
             to Reading.Ignored(Code),
         bank("Bank", "Pagamento di 12,50 € presso CONAD rifiutato") to Reading.Ignored(Declined),
         bank("Bank", "Pagamento di 12,50 € presso CONAD non autorizzato") to Reading.Ignored(Declined),
+    )
+
+    @Test
+    fun `without an amount, only a payment's own words are worth telling`() = expect(
+        bank("Bank", "Hai pagato con la carta *1234 presso CONAD") to Reading.Ignored(NoAmount),
+        bank("Bank", "Pagamento autorizzato presso CONAD") to Reading.Ignored(NoAmount),
+        bank("Bank", "You paid at Lidl with your card") to Reading.Ignored(NoAmount),
+        bank("Bank", "Pagamento rifiutato presso CONAD") to Reading.Ignored(Declined),
+        // A bank's news, and what's about something else than a payment.
+        bank("Bank", "Scopri le novità sui pagamenti con smartphone") to Reading.Ignored(Other),
+        bank("Bank", "Hai ricevuto un nuovo documento") to Reading.Ignored(Other),
+        bank("Bank", "Hai inviato la richiesta") to Reading.Ignored(Other),
+        bank("Bank", "Hai effettuato l'accesso da un nuovo telefono") to Reading.Ignored(Access),
+        bank("Bank", "Accesso non riuscito") to Reading.Ignored(Other),
+        bank("Bank", "Il tuo appuntamento in filiale è stato annullato") to Reading.Ignored(Other),
+        bank("Bank", "Hai pagato con la carta? Approfitta della promozione") to Reading.Ignored(Offer),
+    )
+
+    @Test
+    fun `a text Android hid says so, whatever its title`() {
+        val hiddenText = "Contenuti della notifica sensibili nascosti"
+
+        PaymentNotificationReader.read(bank("Bank", hiddenText), hiddenText) shouldBe Reading.Ignored(Hidden)
+        PaymentNotificationReader.read(bank("Bank", "Hai pagato 3 € a Bar Roma"), hiddenText) shouldBe
+            money(Spent, 300, "Bar Roma")
+    }
+
+    @Test
+    fun `a title on two lines names a shop on one, and too long a number isn't an amount`() = expect(
+        bank("Bank", "BAR\u2028ROMA\nCENTRO", "Hai pagato 2 €") to money(Spent, 200, "BAR ROMA CENTRO"),
+        bank("Bank", "Hai pagato 123.456.789.123.456.789.123 € presso CONAD") to Reading.Ignored(NoAmount),
     )
 
     @Test

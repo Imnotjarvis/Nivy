@@ -1,5 +1,9 @@
 package com.nivy.domain.notification
 
+import com.nivy.paymentreader.MoneyWay
+import com.nivy.paymentreader.NotPayment
+import com.nivy.paymentreader.PaymentNotificationReader
+import com.nivy.paymentreader.Reading
 import io.kotest.matchers.shouldBe
 import org.junit.Test
 import java.time.Instant
@@ -21,7 +25,7 @@ class NotificationDecisionsTest {
 
     @Test
     fun `what isn't a payment is ignored or kept as not added, with why`() {
-        decide(posted(intesa, "Codice 1234"), Reading.Ignored(Why.Code)) shouldBe
+        decide(posted(intesa, "Codice 1234"), Reading.Ignored(NotPayment.Code)) shouldBe
             Decision.Keep(Outcome.Ignored, Why.Code)
         decide(posted(intesa, "Hai ricevuto"), payment.copy(way = MoneyWay.Received)) shouldBe
             Decision.Keep(Outcome.NotAdded, Why.MoneyIn)

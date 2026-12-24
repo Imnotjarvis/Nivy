@@ -1,4 +1,4 @@
-package com.nivy.domain.notification
+package com.nivy.paymentreader
 
 import kotlin.math.roundToLong
 
@@ -50,7 +50,7 @@ sealed interface Reading {
         }
     }
 
-    data class Ignored(val why: Why) : Reading
+    data class Ignored(val why: NotPayment) : Reading
 }
 
 // The currencies written with a symbol that several share.
@@ -58,6 +58,8 @@ private val SymbolCurrencies = mapOf(
     "$" to setOf("USD", "CAD", "AUD", "NZD", "SGD", "HKD", "MXN", "ARS", "COP", "CLP"),
     "¥" to setOf("JPY", "CNY"),
 )
+
+internal val CurrencySymbols: Set<String> = SymbolCurrencies.keys
 
 /**
  * One reader for every app's payment notifications, in Italian and English: the amount next to
@@ -77,19 +79,18 @@ object PaymentNotificationReader {
     /** The apps that tell of a payment beside the bank that makes it. */
     val Wallets = setOf(GoogleWallet, SamsungWallet)
 
-    fun read(notification: NotificationText): Reading {
+    /** [hiddenText] is what Android writes in place of a text it hides, null where it never does. */
+    fun read(notification: NotificationText, hiddenText: String? = null): Reading {
+        if (hiddenText != null && notification.text == hiddenText) return Reading.Ignored(NotPayment.Hidden)
         val title = notification.title?.let(::normalize).orEmpty()
         val all = listOf(title, notification.text?.let(::normalize).orEmpty())
             .filter { it.isNotEmpty() }
             .joinToString("\n")
-        val amount = amountIn(all)
-        val money = amount?.let { money(notification, title, all, it) }
-        val sentence = amount?.let { all.substring(sentenceAround(all, it)) }.orEmpty()
-        val notMoney = notMoney(all, sentence, shop = money?.takeIf { it.way != null }?.merchant)
-        return when {
-            notMoney != null -> Reading.Ignored(notMoney)
-            else -> money ?: Reading.Ignored(Why.NoAmount)
-        }
+        val amount = amountIn(all) ?: return Reading.Ignored(withoutAmount(all))
+        val money = money(notification, title, all, amount)
+        val sentence = all.substring(sentenceAround(all, amount))
+        val notMoney = notMoney(all, sentence, shop = money.merchant.takeIf { money.way != null })
+        return notMoney?.let(Reading::Ignored) ?: money
     }
 
     /**
@@ -132,21 +133,33 @@ object PaymentNotificationReader {
         )
     }
 
+    // Without an amount, only what's about a payment is told: "Login failed" and "You've received a
+    // message" have some of the same words, and a bank's news must never be listed.
+    private fun withoutAmount(all: String): NotPayment {
+        val why = notMoney(all, sentence = null, shop = null)
+            ?: if (Done.containsMatchIn(all)) NotPayment.NoAmount else NotPayment.Other
+        return if (why.told && wayIn(all) != MoneyWay.Spent) NotPayment.Other else why
+    }
+
     // The words that make it something else than a payment. A shop's name can have some of them, and
-    // so can a payment made: "Promo Sport" isn't an offer, nor is "You paid 5 € with a coupon".
-    private fun notMoney(all: String, sentence: String, shop: String?): Why? {
+    // so can a payment made: "Promo Sport" isn't an offer, nor is "You paid 5 € with a coupon". The
+    // [sentence] is the amount's, null without one: then there's no payment for an offer to be part of.
+    private fun notMoney(all: String, sentence: String?, shop: String?): NotPayment? {
         val besidesShop = if (shop == null) all else all.replace(shop, " ")
-        val done = Done.containsMatchIn(besidesShop)
+        val done = sentence != null && Done.containsMatchIn(besidesShop)
         val said = NotMoneySigns.entries.firstOrNull { (why, words) ->
             !(done && why in InPayments) && words.containsMatchIn(if (why in InShopNames) besidesShop else all)
         }?.key
         return when {
-            isCode(besidesShop, done) -> Why.Code
+            isCode(besidesShop, done) -> NotPayment.Code
             said != null -> said
-            !done && OfferOfAmount.containsMatchIn(sentence.replace(shop.orEmpty().ifEmpty { "\n" }, " ")) -> Why.Offer
+            !done && offersAmount(sentence.orEmpty(), shop) -> NotPayment.Offer
             else -> null
         }
     }
+
+    private fun offersAmount(sentence: String, shop: String?): Boolean =
+        OfferOfAmount.containsMatchIn(if (shop == null) sentence else sentence.replace(shop, " "))
 
     // A code to type, or a payment to confirm. A payment made can have both words and digits like
     // a code's, as in "at CARREFOUR 5566. Not you? Verify it in the app": there, only a code right
@@ -174,13 +187,13 @@ object PaymentNotificationReader {
         } ?: moved.firstOrNull()
     }
 
-    private fun amountsIn(all: String): List<Amount> = AmountPattern.findAll(all).map { match ->
+    private fun amountsIn(all: String): List<Amount> = AmountPattern.findAll(all).mapNotNull { match ->
         val groups = match.groupValues
         val sign = listOf(SymbolBefore, CodeBefore, SymbolAfter, CodeAfter)
             .map { groups[it] }
             .first { it.isNotEmpty() }
         val number = groups[NumberAfterCurrency].ifEmpty { groups[NumberBeforeCurrency] }
-        Amount(cents(number), currencyCode(sign), match.range.first, match.range.last + 1)
+        cents(number)?.let { Amount(it, currencyCode(sign), match.range.first, match.range.last + 1) }
     }.toList()
 
     // The words right before an amount: of its sentence, and past the amount [before] it, with what
@@ -192,11 +205,11 @@ object PaymentNotificationReader {
     }
 
     // In its currency's cents: the last separator is the decimal mark when one or two digits
-    // follow it; the others group thousands.
-    private fun cents(number: String): Long {
+    // follow it; the others group thousands. Null when it's too long to be an amount.
+    private fun cents(number: String): Long? {
         val decimals = Decimals.find(number)
         val whole = (decimals?.let { number.substring(0, it.range.first) } ?: number).filter(Char::isDigit)
-        return (whole + (decimals?.groupValues?.get(1)?.padEnd(2, '0') ?: "00")).toLong()
+        return (whole + (decimals?.groupValues?.get(1)?.padEnd(2, '0') ?: "00")).toLongOrNull()
     }
 
     private fun currencyCode(sign: String): String = when {
@@ -263,7 +276,7 @@ object PaymentNotificationReader {
     }
 
     private fun offers(name: String) =
-        OfferOfAmount.containsMatchIn(name) || NotMoneySigns.getValue(Why.Offer).containsMatchIn(name)
+        OfferOfAmount.containsMatchIn(name) || NotMoneySigns.getValue(NotPayment.Offer).containsMatchIn(name)
 
     private fun named(text: String, leadIn: Regex): String? = leadIn.findAll(text)
         .firstNotNullOfOrNull { merchantFrom(text.substring(it.range.last + 1)) }
@@ -290,10 +303,11 @@ object PaymentNotificationReader {
             wayIn(name) != null || Heading.containsMatchIn(name) || CardPatterns.any { it.containsMatchIn(name) }
         }
 
-    // Without emoji and symbols, trailing punctuation or runs of spaces; null when no word is left.
+    // On one line, without emoji and symbols, trailing punctuation or runs of spaces; null when no
+    // word is left.
     private fun clean(text: String): String? = text
         .filterNot { it.isSurrogate() || it == VariationSelector || Character.getType(it) == SymbolType }
-        .replace(Spaces, " ")
+        .replace(SpacesAndLines, " ")
         .trim()
         .trimEnd('.', ',', ';', ':', '-', '–')
         .trim()
@@ -303,7 +317,7 @@ object PaymentNotificationReader {
     private const val VariationSelector = '\uFE0F'
     private val SymbolType = Character.OTHER_SYMBOL.toInt()
     private const val MerchantMinLength = 2
-    private const val MerchantMaxLength = 60
+    internal const val MerchantMaxLength = 60
 
     // How far before an amount a word like balance makes it one.
     private const val LookBehind = 25

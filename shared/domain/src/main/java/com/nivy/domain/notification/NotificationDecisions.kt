@@ -1,5 +1,9 @@
 package com.nivy.domain.notification
 
+import com.nivy.paymentreader.MoneyWay
+import com.nivy.paymentreader.NotPayment
+import com.nivy.paymentreader.PaymentNotificationReader
+import com.nivy.paymentreader.Reading
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -31,7 +35,7 @@ enum class Outcome {
 /** Why a notification wasn't added. */
 enum class Why {
     // The reader's: not money that moved.
-    Code, Hold, Declined, LowBalance, NotYet, Summary, Offer, Access, NoAmount,
+    Code, Hold, Declined, LowBalance, NotYet, Summary, Offer, Access, NoAmount, Hidden, Other,
 
     /** The same payment as one that was undone. */
     UndoneBefore,
@@ -113,7 +117,7 @@ object NotificationDecisions {
         val recent = earlier.filter { !it.postTime.isBefore(posted.postTime - Window) }
         if (recent.any { it.isSame(posted) }) return Decision.Skip
         return when (reading) {
-            is Reading.Ignored -> Decision.Keep(Outcome.Ignored, reading.why)
+            is Reading.Ignored -> Decision.Keep(Outcome.Ignored, reading.why.asWhy())
             is Reading.Money -> decideMoney(posted, reading, recent, handEntered, accountCurrency, adding)
         }
     }
@@ -201,6 +205,20 @@ object NotificationDecisions {
     private val AddedOrWould = setOf(Outcome.Added, Outcome.WouldAdd)
     private val Repeatable = setOf(Outcome.Added, Outcome.WouldAdd, Outcome.SamePayment)
     private val Kept = Repeatable + Outcome.Undone
+
+    private fun NotPayment.asWhy(): Why = when (this) {
+        NotPayment.Code -> Why.Code
+        NotPayment.Hold -> Why.Hold
+        NotPayment.Declined -> Why.Declined
+        NotPayment.LowBalance -> Why.LowBalance
+        NotPayment.NotYet -> Why.NotYet
+        NotPayment.Summary -> Why.Summary
+        NotPayment.Offer -> Why.Offer
+        NotPayment.Access -> Why.Access
+        NotPayment.NoAmount -> Why.NoAmount
+        NotPayment.Hidden -> Why.Hidden
+        NotPayment.Other -> Why.Other
+    }
 
     private fun MoneyWay?.notSpentWhy(): Why = when (this) {
         MoneyWay.Received -> Why.MoneyIn
