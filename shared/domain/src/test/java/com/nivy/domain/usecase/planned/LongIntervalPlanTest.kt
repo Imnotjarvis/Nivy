@@ -99,7 +99,7 @@ class LongIntervalPlanTest : PlanTest() {
         // given: paid in a version that planned none this far away
         val passport = plan(from = "2026-11-20", to = null, every = IntervalType.YEAR, n = 5)
         passport.pay("2026-11-20")
-        passport.delete("2031-11-20")
+        passport.loses("2031-11-20")
         passport.forgetsItsLastDate()
 
         // when
@@ -108,4 +108,26 @@ class LongIntervalPlanTest : PlanTest() {
         // then
         passport.unpaid() shouldBe listOf(at("2031-11-20"))
     }
+
+    @Test
+    fun `its payment deleted from its page, a plan every five years has the next one, and Undo brings it back`() =
+        runTest {
+            // given
+            val passport = plan(from = "2026-11-20", to = null, every = IntervalType.YEAR, n = 5)
+            val payment = passport.payment("2026-11-20")
+
+            // when
+            passport.delete("2026-11-20")
+
+            // then
+            passport.unpaid() shouldBe listOf(at("2031-11-20"))
+            passport.dates() shouldBe PlanDates(next = at("2031-11-20"))
+
+            // when
+            undo()
+
+            // then
+            passport.unpaid() shouldBe listOf(at("2026-11-20"))
+            passport.payment("2026-11-20") shouldBe payment
+        }
 }

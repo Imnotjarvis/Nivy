@@ -51,11 +51,15 @@ class DeleteWithUndoUseCase @Inject constructor(
     private val databaseTransaction: DatabaseTransaction,
     private val undoOffers: UndoOffers,
 ) {
-    /** Deletes the transaction with [id], paid or due. */
+    /** Deletes the transaction with [id]: a paid one alone, a due one as Skip does, for its plan to go on. */
     suspend fun transaction(id: TransactionId) {
         val transaction = transactionRepository.findById(id) ?: return
         val deleted = databaseTransaction.run {
-            withTags(listOf(transaction)).also { transactionRepository.deleteById(id) }
+            if (transaction.settled) {
+                withTags(listOf(transaction)).also { transactionRepository.deleteById(id) }
+            } else {
+                dueTransactionsUseCase.delete(listOf(transaction)).addingThemselves()
+            }
         }
         undoOffers.offer(Undoable.DeletedTransaction(transaction)) { dueTransactionsUseCase.takeBack(deleted) }
     }
@@ -138,17 +142,20 @@ class DeleteWithUndoUseCase @Inject constructor(
     // As [DueTransactionsUseCase.takeBack] brings them back: deleted, they lose their tags.
     private suspend fun withTags(transactions: List<Transaction>): List<Handled> {
         val tags = tagRepository.findByAssociatedId(transactions.map { AssociationId(it.id.value) })
-        val declined = appPreferences.declinedAutomaticPayments()
         return transactions.map { transaction ->
             val id = AssociationId(transaction.id.value)
-            val rule = transaction.metadata.recurringRuleId
-                ?.let { plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it)) }
             Handled(
                 due = transaction,
-                rule = rule,
+                rule = transaction.metadata.recurringRuleId
+                    ?.let { plannedPaymentRuleRepository.findById(PlannedPaymentRuleId(it)) },
                 tags = tags[id].orEmpty().map { TagAssociation(it.id, id) },
-                addsItself = rule?.automatic == true && transaction.automaticKey() !in declined,
             )
-        }
+        }.addingThemselves()
+    }
+
+    // An automatic payment that was still to add itself does once it's back, unless one taken back before.
+    private suspend fun List<Handled>.addingThemselves(): List<Handled> {
+        val declined = appPreferences.declinedAutomaticPayments()
+        return map { it.copy(addsItself = it.rule?.automatic == true && it.due.automaticKey() !in declined) }
     }
 }

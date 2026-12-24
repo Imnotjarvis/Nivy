@@ -109,6 +109,27 @@ class DeleteWithUndoUseCaseTest {
     }
 
     @Test
+    fun `a due payment is deleted as Skip does, and an automatic one still adds itself once back`() = runTest {
+        // given
+        val rule = rule().copy(automatic = true)
+        val due = expense(settled = false, rule = rule.id)
+        coEvery { transactionRepository.findById(due.id) } returns due
+        coEvery { dueTransactionsUseCase.delete(listOf(due)) } returns listOf(Handled(due, rule))
+
+        // when
+        useCase.transaction(due.id)
+
+        // then
+        undoOffers.current.value?.done shouldBe Undoable.DeletedTransaction(due)
+
+        // when
+        undo()
+
+        // then
+        coVerify { dueTransactionsUseCase.takeBack(listOf(Handled(due, rule, addsItself = true))) }
+    }
+
+    @Test
     fun `a transaction already gone offers nothing`() = runTest {
         // given
         val gone = expense(settled = true)
