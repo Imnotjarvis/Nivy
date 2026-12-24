@@ -11,7 +11,8 @@ run installs it on an emulator and goes through onboarding to Home. Nothing is p
 3. On the phone, unzip it in the files app and open `app-demo.apk`. Android asks once to allow
    installing from the files app.
 
-No recent run? Actions > Build > Run workflow, on `main`, with "build".
+No recent run, or only one for a change to the docs, which builds no APK? Actions > Build > Run
+workflow, on `main`, with "build".
 
 Android offers to **update** the Nivy you have. If it refuses the APK, don't delete Nivy to get past
 that: its data would go with it.

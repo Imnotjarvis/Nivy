@@ -23,12 +23,13 @@ case "$*" in
         ;;
 esac
 ADB
-chmod +x "$tmp/adb"
+printf '#!/bin/bash\necho com.ivy.wallet.offline.debug\n' > "$tmp/aapt2"
+chmod +x "$tmp/adb" "$tmp/aapt2"
 
 # Runs the smoke test with $2 in the crash log, and expects its exit code to be $1.
 expect() {
     local status=0 output
-    output=$(PATH="$tmp:$PATH" CRASH_LOG=$2 scripts/smokeTestApks.sh app.apk 2>&1) || status=$?
+    output=$(PATH="$tmp:$PATH" AAPT2="$tmp/aapt2" CRASH_LOG=$2 scripts/smokeTestApks.sh app.apk 2>&1) || status=$?
     if [ "$status" -ne "$1" ]; then
         echo "Expected exit $1, got $status, with this crash log:"
         echo "$2"
