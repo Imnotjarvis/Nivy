@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Whether the phone can run the payment reader: only from Android 11, the first that can keep
+         a part of an app offline (values-v30). -->
+    <bool name="payment_reader_available">false</bool>
+</resources>

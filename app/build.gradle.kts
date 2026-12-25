@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HostTestBuilder
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -142,6 +144,24 @@ android {
     }
 }
 
+// The unit tests are given the manifest that's installed, with what every module adds to it
+// (PaymentReaderProcessTest).
+class MergedManifest(
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    val file: Provider<RegularFile>,
+) : CommandLineArgumentProvider {
+    override fun asArguments() = listOf("-DmergedManifest=${file.get().asFile}")
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.configureTestTask {
+            it.jvmArgumentProviders += MergedManifest(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+        }
+    }
+}
+
 // NumbersWrittenOneWayTest reads the code and the texts of every module: a change to a text alone, which
 // the tests' classes don't have, runs it again too, rather than take its last result from the cache.
 tasks.withType<Test>().configureEach {
@@ -196,6 +216,7 @@ dependencies {
     implementation(projects.feature.loans)
     implementation(projects.feature.main)
     implementation(projects.feature.onboarding)
+    implementation(projects.feature.paymentNotifications)
     implementation(projects.feature.piechart)
     implementation(projects.feature.plannedPayments)
     implementation(projects.feature.quickAdd)

@@ -3,6 +3,7 @@ package com.nivy.wallet.domain.logic
 import com.nivy.data.db.dao.read.TransactionDao
 import com.nivy.data.db.entity.TransactionEntity
 import com.nivy.data.model.Category
+import com.nivy.data.model.CategoryId
 import com.nivy.data.repository.CategoryRepository
 import java.time.Instant
 import java.util.UUID
@@ -50,6 +51,16 @@ class SmartTitleSuggestionsLogic @Inject constructor(
                 )
             }
             .filter { it.title != title }
+    }
+
+    /** The category the transactions titled [title], whatever its capitals, are in most. */
+    suspend fun categoryOf(title: String): Category? {
+        val name = title.trim().lowercase()
+        return transactionDao.findAllByTitleMatchingPattern(title.trim())
+            // A % or a _ in it finds others too.
+            .filter { it.title.orEmpty().trim().lowercase() == name }
+            .most { it.categoryId }
+            ?.let { categoryRepository.findById(CategoryId(it)) }
     }
 }
 

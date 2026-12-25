@@ -22,12 +22,16 @@ import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.navigation.ExchangeRatesScreen
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.navigation.ImportScreen
+import com.nivy.navigation.PaymentNotificationsScreen
 import com.nivy.navigation.navigation
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
 import com.nivy.wallet.domain.logic.notification.TransactionReminderScheduler
 import com.nivy.wallet.rootScreen
+import com.nivy.wallet.ui.component.PanelSectionTitle
+import com.nivy.wallet.ui.component.SettingRow
+import com.nivy.wallet.ui.component.SettingSwitchRow
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import java.time.Instant
 
@@ -45,7 +49,7 @@ internal fun MoneyAndDatesSection(
 ) {
     val nav = navigation()
     Column {
-        SettingsSectionTitle(stringResource(R.string.money_and_dates))
+        PanelSectionTitle(stringResource(R.string.money_and_dates))
         SettingRow(
             icon = R.drawable.ic_currency,
             name = stringResource(R.string.currency),
@@ -104,7 +108,7 @@ internal fun AppearanceSection(
     onChooseBottomBar: () -> Unit,
 ) {
     Column {
-        SettingsSectionTitle(stringResource(R.string.appearance))
+        PanelSectionTitle(stringResource(R.string.appearance))
         SettingRow(
             icon = state.currentTheme.icon,
             name = stringResource(R.string.theme),
@@ -148,12 +152,27 @@ internal fun AppearanceSection(
     }
 }
 
-/** How the amount's keypad is laid out, and whether a title can be picked from those used before. */
+/**
+ * The payments added from notifications, where the phone can have them, how the amount's keypad is laid
+ * out, and whether a title can be picked from those used before.
+ */
 @Composable
 internal fun AddingTransactionsSection(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
+    val nav = navigation()
+    val payments = state.paymentsFromNotifications
     Column {
-        SettingsSectionTitle(stringResource(R.string.adding_transactions))
-        FeatureRow(SettingFeature.PhoneKeypad, First, state, onEvent)
+        PanelSectionTitle(stringResource(R.string.adding_transactions))
+        if (payments != null) {
+            SettingRow(
+                icon = R.drawable.ic_card,
+                name = stringResource(R.string.payments_title),
+                description = stringResource(R.string.payments_setting_description),
+                value = stringResource(payments.label),
+                piece = First,
+                onClick = { nav.navigateTo(PaymentNotificationsScreen) },
+            )
+        }
+        FeatureRow(SettingFeature.PhoneKeypad, if (payments != null) PanelPiece.Middle else First, state, onEvent)
         FeatureRow(SettingFeature.TitleSuggestions, Last, state, onEvent)
     }
 }
@@ -170,7 +189,7 @@ internal fun PrivacySection(
     onChooseLockDelay: () -> Unit,
 ) {
     Column {
-        SettingsSectionTitle(stringResource(R.string.privacy))
+        PanelSectionTitle(stringResource(R.string.privacy))
         SettingSwitchRow(
             icon = R.drawable.ic_fingerprint,
             name = stringResource(R.string.lock_app),
@@ -213,7 +232,7 @@ internal fun InsightsSection(
     onChooseModel: () -> Unit,
 ) {
     Column {
-        SettingsSectionTitle(stringResource(R.string.insights))
+        PanelSectionTitle(stringResource(R.string.insights))
         SettingRow(
             icon = R.drawable.ic_key,
             name = stringResource(R.string.insights_openrouter_key),
@@ -237,7 +256,7 @@ internal fun InsightsSection(
 internal fun NotificationsSection(state: SettingsState, onEvent: (SettingsEvent) -> Unit) {
     val time = with(LocalTimeFormatter.current) { TransactionReminderScheduler.ReminderTime.format() }
     Column {
-        SettingsSectionTitle(stringResource(R.string.notifications))
+        PanelSectionTitle(stringResource(R.string.notifications))
         SettingSwitchRow(
             icon = R.drawable.ic_bell,
             name = stringResource(R.string.daily_reminder),
@@ -264,7 +283,7 @@ internal fun YourDataSection(
     val rootScreen = rootScreen()
     val weekly = state.weeklyBackup
     Column {
-        SettingsSectionTitle(stringResource(R.string.your_data))
+        PanelSectionTitle(stringResource(R.string.your_data))
         SettingSwitchRow(
             icon = R.drawable.ic_shield,
             name = stringResource(R.string.weekly_backup),
@@ -356,6 +375,14 @@ private val Theme.icon: Int
         Theme.LIGHT -> R.drawable.home_more_menu_light_mode
         Theme.DARK -> R.drawable.home_more_menu_dark_mode
         Theme.AUTO -> R.drawable.home_more_menu_auto_mode
+    }
+
+@get:StringRes
+private val PaymentsFromNotifications.label: Int
+    get() = when (this) {
+        PaymentsFromNotifications.Off -> R.string.payments_setting_off
+        PaymentsFromNotifications.On -> R.string.payments_setting_on
+        PaymentsFromNotifications.Stopped -> R.string.payments_setting_stopped
     }
 
 @get:DrawableRes
