@@ -1,13 +1,11 @@
 package com.ivy.wallet
 
 import android.appwidget.AppWidgetManager
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -43,7 +41,6 @@ import com.nivy.design.system.shapes.AppCornerRadius
 import com.nivy.domain.RootScreen
 import com.nivy.navigation.Navigation
 import com.nivy.navigation.NavigationRoot
-import com.nivy.paymentnotifications.PaymentAddedNotification
 import com.nivy.ui.LocalOutsideChanges
 import com.nivy.ui.R
 import com.nivy.ui.time.TimeFormatter
@@ -106,9 +103,6 @@ class RootActivity : ComponentActivity(), RootScreen {
     @Inject
     lateinit var saveHaptics: SaveHaptics
 
-    @Inject
-    lateinit var paymentAddedNotification: PaymentAddedNotification
-
     private var notificationPermissionAsked = false
 
     private val viewModel: RootViewModel by viewModels()
@@ -129,13 +123,6 @@ class RootActivity : ComponentActivity(), RootScreen {
 
     // Nothing to do with the answer: without the permission Android drops notifications.
     private val notificationPermissionLauncher = registerForActivityResult(RequestPermission()) {}
-
-    // Asked for by a page. Once it was refused twice, Android says no without asking: it then counts as
-    // refused once neither before nor after, unlike when the person has just said no.
-    private val askToNotifyLauncher = registerForActivityResult(RequestPermission()) { allowed ->
-        if (!allowed && !hadRefusedOnce && !hasRefusedOnce()) openNotificationSettings()
-    }
-    private var hadRefusedOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -246,7 +233,6 @@ class RootActivity : ComponentActivity(), RootScreen {
                 WalletBalanceWidgetReceiver.updateBroadcast(this@RootActivity)
             }
         }
-        lifecycleScope.launch { paymentAddedNotification.takeAwayOnceHidden() }
     }
 
     // By default blocks are as round as the screen's corners. Android reports their radius from
@@ -285,40 +271,6 @@ class RootActivity : ComponentActivity(), RootScreen {
         lifecycleScope.launch {
             if (appPreferences.showNotifications()) notificationPermissionLauncher.launch(permission)
         }
-    }
-
-    override fun askToNotify() {
-        val permission = Manifest.permission.POST_NOTIFICATIONS
-        // Before Android 13 there's nothing to ask for: only its page turns them on again.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-        ) {
-            openNotificationSettings()
-        } else {
-            hadRefusedOnce = hasRefusedOnce()
-            askToNotifyLauncher.launch(permission)
-        }
-    }
-
-    // Whether the person refused notifications once: Android would still ask again.
-    private fun hasRefusedOnce(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-
-    private fun openNotificationSettings() {
-        openPage(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-        )
-    }
-
-    // From the activity, so that Back leads from it to the app.
-    override fun openPage(page: Intent): Boolean = try {
-        startActivity(page)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        // The phone has it, but keeps it to its own apps.
-        false
     }
 
     override fun createNewFile(fileName: String, onCreated: (Uri) -> Unit) {
@@ -390,8 +342,6 @@ class RootActivity : ComponentActivity(), RootScreen {
             WalletBalanceWidgetReceiver.updateBroadcast(this)
             AddTransactionWidget.updateBroadcast(this)
             AddTransactionWidgetCompact.updateBroadcast(this)
-            // Nor do the phone's notifications go on telling of a payment that was undone meanwhile.
-            paymentAddedNotification.takeAwayUndone()
         }
     }
 

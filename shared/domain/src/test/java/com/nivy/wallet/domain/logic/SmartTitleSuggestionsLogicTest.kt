@@ -25,8 +25,6 @@ class SmartTitleSuggestionsLogicTest {
         transactionDao = dao,
         categoryRepository = mockk<CategoryRepository> {
             coEvery { findAll() } returns listOf(groceries, restaurant, orderFood)
-            coEvery { findById(any()) } returns null
-            coEvery { findById(groceries.id) } returns groceries
         },
     )
     private val food = UUID.randomUUID()
@@ -103,23 +101,6 @@ class SmartTitleSuggestionsLogicTest {
                 TitleSuggestion("Bar Roma", null),
             )
         }
-
-    @Test
-    fun `a title's category is the one it's in most, whatever its capitals, and none of a longer title's`() = runTest {
-        // given
-        save("CONAD", "Conad ", category = groceries.id.value)
-        save("Conad", category = restaurant.id.value)
-        save("Conad City", "Conad City", "Conad City", category = orderFood.id.value)
-        save("Bar Roma")
-        save("Gym", category = food)
-
-        // then
-        logic.categoryOf(" conad") shouldBe groceries
-        logic.categoryOf("Conad%") shouldBe null
-        logic.categoryOf("Bar Roma") shouldBe null
-        // Its category was deleted since.
-        logic.categoryOf("Gym") shouldBe null
-    }
 
     private suspend fun save(vararg titles: String, category: UUID? = null) = titles.forEach { title ->
         dao.save(

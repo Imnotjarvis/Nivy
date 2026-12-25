@@ -62,7 +62,6 @@ class AccountsViewModel @Inject constructor(
                 when (event) {
                     DataWriteEvent.AccountsChanged, DataWriteEvent.AllDataChange,
                     DataWriteEvent.TransactionsChanged -> onStart()
-                    DataWriteEvent.PaymentNotificationsChanged -> Unit
                 }
             }
         }

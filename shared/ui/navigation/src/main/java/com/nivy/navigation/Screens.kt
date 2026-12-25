@@ -26,14 +26,10 @@ data class EditTransactionScreen(
     val categoryId: UUID? = null,
     // A new transfer's destination: the money comes from another account.
     val toAccountId: UUID? = null,
-    // A new transaction filled in from a quick add, or from a notification's payment.
+    // A new transaction filled in from a quick add.
     val title: String? = null,
     val amount: Double? = null,
     val creditCardId: UUID? = null,
-    // When a new one was, if not now.
-    val time: Instant? = null,
-    // The notification whose payment a new one is, once it's saved.
-    val paymentNotificationId: UUID? = null,
 ) : Screen
 
 data class TransactionsScreen(
@@ -142,20 +138,5 @@ data class FigureScreen(
 
 /** Insights: a period's totals sent to a model through OpenRouter, and what it finds in them. */
 data object InsightsScreen : Screen {
-    override val isLegacy get() = false
-}
-
-/** The payments added from bank and wallet apps' notifications: turning it on, how it's going, the apps. */
-data object PaymentNotificationsScreen : Screen {
-    override val isLegacy get() = false
-}
-
-/** The apps whose notifications are read for payments. */
-data object PaymentAppsScreen : Screen {
-    override val isLegacy get() = false
-}
-
-/** The payments of the last 30 days that notifications told of: those not added and why, and those added. */
-data object PaymentsCaughtScreen : Screen {
     override val isLegacy get() = false
 }

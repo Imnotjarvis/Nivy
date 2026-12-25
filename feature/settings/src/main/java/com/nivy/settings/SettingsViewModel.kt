@@ -26,7 +26,6 @@ import com.nivy.domain.RootScreen
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.BoolFeature
 import com.nivy.domain.features.Features
-import com.nivy.domain.notification.PaymentReader
 import com.nivy.domain.usecase.backup.WeeklyBackupUseCase
 import com.nivy.domain.usecase.csv.ExportCsvUseCase
 import com.nivy.domain.usecase.data.DeleteAllDataUseCase
@@ -76,7 +75,6 @@ class SettingsViewModel @Inject constructor(
     private val saveHaptics: SaveHaptics,
     private val features: Features,
     private val insightsSettings: InsightsSettings,
-    private val paymentReader: PaymentReader,
     @ApplicationContext
     private val context: Context,
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
@@ -89,7 +87,6 @@ class SettingsViewModel @Inject constructor(
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
-    private val notificationsAllowed = mutableStateOf(false)
 
     @Composable
     override fun uiState(): SettingsState {
@@ -120,24 +117,7 @@ class SettingsViewModel @Inject constructor(
             insightsModel = insightsSettings.model.collectAsState(initial = InsightsSettings.DefaultModel).value,
             weeklyBackup = backupSettings.weekly.collectAsState(initial = null).value,
             lastBackupAt = backupSettings.lastBackupAt.collectAsState(initial = null).value,
-            paymentsFromNotifications = paymentsFromNotifications(),
         )
-    }
-
-    @Composable
-    private fun paymentsFromNotifications(): PaymentsFromNotifications? {
-        if (!paymentReader.available) return null
-        val on by appPreferences.paymentsFromNotifications.collectAsState(initial = false)
-        return when {
-            !on -> PaymentsFromNotifications.Off
-            notificationsAllowed.value -> PaymentsFromNotifications.On
-            else -> PaymentsFromNotifications.Stopped
-        }
-    }
-
-    /** Settings opens, or is at the front again: Android's page may have changed what Nivy can read. */
-    fun onShown() {
-        notificationsAllowed.value = paymentReader.allowed()
     }
 
     // The flag [this] is kept as.
@@ -159,8 +139,6 @@ class SettingsViewModel @Inject constructor(
     private fun SettingFeature.across(value: Boolean) = if (this == SettingFeature.TotalAboveAccounts) !value else value
 
     private suspend fun onStart() {
-        // Under a page that's held back, Settings shows before it's at the front.
-        onShown()
         initializeCurrency()
         initializeCurrentTheme()
         initializeLockApp()

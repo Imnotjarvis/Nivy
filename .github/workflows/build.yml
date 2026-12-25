@@ -154,9 +154,6 @@ jobs:
       - name: Offline guard
         run: scripts/verifyOffline.sh
 
-      - name: Check that the offline guard finds each way online
-        run: scripts/testVerifyOffline.sh
-
       - name: Check that a missing emulator cannot stall crash log collection
         run: scripts/testCheckInstrumentedTestsRan.sh
 

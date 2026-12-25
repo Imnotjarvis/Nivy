@@ -234,8 +234,7 @@ fun SelectableOptionRow(
  * One of a dialog's choices, in a list across it, 24 dp from its sides: the [chosen] one is filled
  * with the accent and has a tick before its [text], in [style]; the others are outlined. What tells
  * it apart besides its name, as a file's column has its first value, is its [sample], in grey at the
- * row's end: on one line, cut before the name would be. Where several can be chosen, its [role] is a
- * checkbox.
+ * row's end: on one line, cut before the name would be.
  */
 @Composable
 fun ChoiceRow(
@@ -244,10 +243,9 @@ fun ChoiceRow(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     sample: String? = null,
-    role: Role = Role.RadioButton,
     onClick: () -> Unit,
 ) {
-    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier, role = role) { share, content ->
+    ChoiceFrame(chosen = chosen, onClick = onClick, modifier = modifier) { share, content ->
         Spacer(Modifier.width(4.dp))
         // Every row keeps the tick's room, the menus' 32 dp, so the texts line up; the rows stay as
         // tall.
@@ -289,7 +287,6 @@ internal fun ChoiceFrame(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     start: Dp = 24.dp,
-    role: Role = Role.RadioButton,
     content: @Composable RowScope.(share: Float, color: Color) -> Unit,
 ) {
     val shape = MaterialTheme.shapes.medium
@@ -300,7 +297,7 @@ internal fun ChoiceFrame(
             .fillMaxWidth()
             .clip(shape)
             .choiceFrame(share, SoftOutline, shape)
-            .selectable(selected = chosen, role = role, onClick = onClick)
+            .selectable(selected = chosen, role = Role.RadioButton, onClick = onClick)
             .padding(end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -17,8 +17,6 @@ import androidx.compose.ui.unit.dp
 import com.nivy.design.system.colors.Gray
 import com.nivy.design.system.typography.numberHeadlineMedium
 import com.nivy.ui.R
-import com.nivy.wallet.ui.component.PanelGap
-import com.nivy.wallet.ui.component.readAsOne
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.ProgressBar

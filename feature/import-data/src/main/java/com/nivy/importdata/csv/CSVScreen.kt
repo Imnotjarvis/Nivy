@@ -32,21 +32,21 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nivy.design.system.colors.Gray
 import com.nivy.domain.RootScreen
+import com.nivy.importdata.csvimport.flow.ImportAction
 import com.nivy.importdata.csvimport.flow.ImportPage
 import com.nivy.importdata.csvimport.flow.ImportProcessing
 import com.nivy.importdata.csvimport.flow.ImportResultUI
+import com.nivy.importdata.csvimport.flow.ImportRow
+import com.nivy.importdata.csvimport.flow.ImportSectionTitle
+import com.nivy.importdata.csvimport.flow.PanelGap
+import com.nivy.importdata.csvimport.flow.panel
+import com.nivy.importdata.csvimport.flow.readAsOne
 import com.nivy.importdata.csvimport.flow.whileOn
 import com.nivy.navigation.CSVScreen
 import com.nivy.navigation.PageStepBackHandler
 import com.nivy.navigation.navigation
 import com.nivy.onboarding.viewmodel.OnboardingViewModel
 import com.nivy.ui.R
-import com.nivy.wallet.ui.component.PageAction
-import com.nivy.wallet.ui.component.PanelGap
-import com.nivy.wallet.ui.component.PanelRow
-import com.nivy.wallet.ui.component.PanelSectionTitle
-import com.nivy.wallet.ui.component.panel
-import com.nivy.wallet.ui.component.readAsOne
 import com.nivy.wallet.ui.component.transaction.PanelPiece
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.edit.core.EditorChip
@@ -144,7 +144,7 @@ private fun Context.openFile(onEvent: (CSVEvent) -> Unit) {
 private fun BeforeFile(launchedFromOnboarding: Boolean, onChooseFile: () -> Unit) {
     ImportPage(
         title = stringResource(R.string.csv_title),
-        foot = { PageAction(stringResource(R.string.import_choose_file), onClick = onChooseFile) },
+        foot = { ImportAction(stringResource(R.string.import_choose_file), onClick = onChooseFile) },
     ) {
         item { PanelGap() }
         val notes = listOfNotNull(
@@ -152,7 +152,7 @@ private fun BeforeFile(launchedFromOnboarding: Boolean, onChooseFile: () -> Unit
             (R.string.csv_duplicates to R.string.csv_duplicates_note).takeUnless { launchedFromOnboarding },
         )
         panel(notes) { (name, note), piece ->
-            PanelRow(name = stringResource(name), note = stringResource(note), piece = piece)
+            ImportRow(name = stringResource(name), note = stringResource(note), piece = piece)
         }
     }
 }
@@ -177,7 +177,7 @@ private fun FilePage(
             pluralStringResource(R.plurals.csv_columns, columns.size, columns.size),
         footNote = if (missing.isEmpty()) null else stringResource(R.string.csv_columns_missing, listed(missing)),
         foot = {
-            PageAction(
+            ImportAction(
                 text = pluralStringResource(R.plurals.csv_import_rows, rows, count),
                 enabled = ready,
                 onClick = onImport,
@@ -187,7 +187,7 @@ private fun FilePage(
         item { PanelGap() }
         item { FirstRows(csv, columns, onChooseFile) }
         CSVSection.entries.forEach { section ->
-            item { PanelSectionTitle(stringResource(section.title)) }
+            item { ImportSectionTitle(stringResource(section.title)) }
             panel(fields.filter { it.field.section == section }) { field, piece ->
                 FieldRow(field, piece) { onOpen(field.field) }
             }
@@ -262,7 +262,7 @@ private fun Cell(text: String, color: Color, weight: FontWeight) {
 @Composable
 private fun FieldRow(field: MappedField, piece: PanelPiece, onClick: () -> Unit) {
     val unread = field.mapped && !field.status.success
-    PanelRow(
+    ImportRow(
         name = stringResource(field.field.title),
         note = when {
             unread -> stringResource(field.field.unread)

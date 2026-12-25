@@ -6,10 +6,8 @@ import com.nivy.base.threading.DispatchersProvider
 import com.nivy.base.time.TimeProvider
 import com.nivy.data.db.DatabaseTransaction
 import com.nivy.data.model.Account
-import com.nivy.data.model.TransactionId
 import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
-import com.nivy.domain.notification.PaymentNotificationActions
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
 import com.nivy.domain.usecase.loan.LoanTransactionsUseCase
 import com.nivy.domain.usecase.loan.NoLoanExchangeRate
@@ -32,7 +30,6 @@ class TransactionSaving @Inject constructor(
     private val loanTransactionsUseCase: LoanTransactionsUseCase,
     private val creditCardChargeUseCase: CreditCardChargeUseCase,
     private val dueTransactionsUseCase: DueTransactionsUseCase,
-    private val paymentNotificationActions: PaymentNotificationActions,
     private val dispatchers: DispatchersProvider,
     private val timeProvider: TimeProvider,
     private val databaseTransaction: DatabaseTransaction,
@@ -88,7 +85,7 @@ class TransactionSaving @Inject constructor(
     /**
      * Runs [save] in the background; it returns false when it can't save. Then, or when it fails,
      * the screen says so and stays open with what was entered, instead of closing as if saved.
-     * Any failure ends that way, where UserWrites catches only a refused write: nothing typed
+     * Any failure ends that way, where UserWrites catches the database's alone: nothing typed
      * into the editor is to be lost with it.
      */
     @Suppress("TooGenericExceptionCaught")
@@ -110,17 +107,15 @@ class TransactionSaving @Inject constructor(
 
     /**
      * Saves [draft] on its card's charge date, after its loan, which [loanUpdating] is told about,
-     * then runs [linkTags], in one database transaction; false when it isn't a valid transaction. A new
-     * one that's the payment of the notification [paymentNotificationId] is kept as such in it too.
+     * then runs [linkTags], in one database transaction; false when it isn't a valid transaction.
      */
     internal suspend fun save(
         draft: TransactionDraft,
-        paymentNotificationId: UUID?,
         linkTags: suspend () -> Unit,
         loanUpdating: (Boolean) -> Unit,
     ): Boolean {
         val transaction = draft.toDomain(transactionMapper) ?: return false
-        val save: suspend () -> Unit = {
+        databaseTransaction.run {
             if (transaction.metadata.loanId != null) {
                 loanUpdating(true)
                 try {
@@ -131,11 +126,6 @@ class TransactionSaving @Inject constructor(
             }
             transactionRepo.save(creditCardChargeUseCase.dated(transaction))
             linkTags()
-        }
-        if (paymentNotificationId == null) {
-            databaseTransaction.run(save)
-        } else {
-            paymentNotificationActions.addedAs(paymentNotificationId, TransactionId(draft.id), save)
         }
         return true
     }

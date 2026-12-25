@@ -56,16 +56,16 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /**
- * Where an account is chosen, titled as the row that opens it: every account with what it holds, and its
+ * Where an editor's account is chosen, titled as its row is: every account with what it holds, and its
  * credit cards under it. Only what's chosen, the [account] itself or the [creditCard] it's paid with, has
  * the accent and a tick, and it's in sight as the sheet opens. A tap on another picks it and closes; on
- * what's chosen already it closes too, after [onKeep].
+ * what's chosen already it only closes.
  *
  * An account's row pays as a new expense on it starts ([cardOfTappedAccount]). Under the card chosen,
  * with a [charge], two chips move that by a month, and the sheet stays open.
  */
 @Composable
-fun BoxScope.AccountSheet(
+internal fun BoxScope.AccountSheet(
     visible: Boolean,
     title: String,
     accounts: ImmutableList<AccountChoice>,
@@ -77,7 +77,6 @@ fun BoxScope.AccountSheet(
     creditCard: CreditCard? = null,
     charge: CardCharge? = null,
     onMoveCharge: (months: Int) -> Unit = {},
-    onKeep: () -> Unit = {},
 ) {
     // What's picked shows on the page: the sheet closes as it was.
     val shown = dialogData(ShownAccounts(title, accounts, account, creditCard, charge), visible)
@@ -112,10 +111,7 @@ fun BoxScope.AccountSheet(
                         onChoose(choice.account, card)
                         dismiss()
                     },
-                    onKeep = {
-                        onKeep()
-                        dismiss()
-                    },
+                    onKeep = dismiss,
                     onMoveCharge = onMoveCharge,
                 )
             }

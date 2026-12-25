@@ -34,7 +34,6 @@ import com.nivy.data.repository.TransactionRepository
 import com.nivy.data.repository.mapper.TransactionMapper
 import com.nivy.domain.UserWrites
 import com.nivy.domain.features.Features
-import com.nivy.domain.notification.PaymentNotificationActions
 import com.nivy.domain.usecase.account.ShownBalancesUseCase
 import com.nivy.domain.usecase.category.MostUsedCategoriesUseCase
 import com.nivy.domain.usecase.creditcard.CreditCardChargeUseCase
@@ -99,10 +98,6 @@ abstract class EditTransactionViewModelFixture {
     protected val saveHaptics = mockk<SaveHaptics>(relaxed = true)
     protected val loanTransactionsUseCase = mockk<LoanTransactionsUseCase>(relaxed = true)
     protected val dueTransactionsUseCase = mockk<DueTransactionsUseCase>(relaxed = true)
-    protected val paymentNotificationActions = mockk<PaymentNotificationActions> {
-        // It runs the save in its own database transaction.
-        coEvery { addedAs(any(), any(), any()) } coAnswers { thirdArg<suspend () -> Unit>()() }
-    }
     protected val deleteWithUndo = mockk<DeleteWithUndoUseCase>(relaxUnitFun = true)
     protected val tagRepository = mockk<TagRepository>(relaxUnitFun = true) {
         coEvery { findAll() } returns emptyList()
@@ -159,7 +154,6 @@ abstract class EditTransactionViewModelFixture {
                 loanTransactionsUseCase = loanTransactionsUseCase,
                 creditCardChargeUseCase = CreditCardChargeUseCase(creditCardRepository, timeConverter),
                 dueTransactionsUseCase = dueTransactionsUseCase,
-                paymentNotificationActions = paymentNotificationActions,
                 timeProvider = FixedTime,
                 dispatchers = TestDispatchersProvider,
                 databaseTransaction = databaseTransaction,

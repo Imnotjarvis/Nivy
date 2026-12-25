@@ -15,10 +15,6 @@ import com.nivy.importdata.cashew.LeftOut.Reason
 import com.nivy.ui.R
 import com.nivy.ui.time.LocalTimeFormatter
 import com.nivy.ui.time.TimeFormatter
-import com.nivy.wallet.ui.component.GreyText
-import com.nivy.wallet.ui.component.PanelSectionTitle
-import com.nivy.wallet.ui.component.RowName
-import com.nivy.wallet.ui.component.panel
 import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.utils.unbroken
 
@@ -46,7 +42,7 @@ private fun LazyListScope.reasons(
     onShowAll: (Reason) -> Unit,
 ) {
     if (leftOut.isEmpty()) return
-    item { PanelSectionTitle(stringResource(title)) }
+    item { ImportSectionTitle(stringResource(title)) }
     panel(leftOut.flatMap { linesOf(it, whole = it.reason in whole) }) { line, piece ->
         Box(
             modifier = Modifier

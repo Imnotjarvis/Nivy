@@ -1,4 +1,4 @@
-package com.nivy.wallet.ui.component
+package com.nivy.settings
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,30 +28,37 @@ import com.nivy.wallet.ui.component.transaction.panelPiece
 import com.nivy.wallet.ui.theme.components.IconSize
 import com.nivy.wallet.ui.theme.components.NivyIcon
 import com.nivy.wallet.ui.theme.components.NivySwitch
+import com.nivy.wallet.ui.theme.components.SectionTitle
 
-// The rows of a panel of settings.
+/**
+ * A section's title, on the page above its panel, as a day's date is over its rows: 24 dp under the
+ * panel before, or the page's title, at the page text's edge, its panel 12 dp under it.
+ */
+@Composable
+internal fun SettingsSectionTitle(text: String) {
+    Spacer(Modifier.height(24.dp))
+    SectionTitle(text = text, modifier = Modifier.padding(horizontal = 24.dp))
+    Spacer(Modifier.height(12.dp))
+}
 
 /**
  * A setting that opens something: a dialog to choose it, or a page. Its [value], if it shows one,
- * at the end in the text's color, whole: a name too long for the rest of the row wraps. When what it
- * does has [failed], its [description] says so, in the text's color.
+ * at the end in the text's color, whole: a name too long for the rest of the row wraps.
  */
 @Composable
-fun SettingRow(
+internal fun SettingRow(
     @DrawableRes icon: Int,
     name: String,
     piece: PanelPiece,
     modifier: Modifier = Modifier,
     description: String? = null,
     value: String? = null,
-    failed: Boolean = false,
     onClick: () -> Unit,
 ) {
     SettingRowLayout(
         icon = icon,
         name = name,
         description = description,
-        failed = failed,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
             .clickable(role = Role.Button, onClick = onClick),
@@ -74,7 +82,7 @@ fun SettingRow(
  * [description] says so, in the text's color.
  */
 @Composable
-fun SettingSwitchRow(
+internal fun SettingSwitchRow(
     @DrawableRes icon: Int,
     name: String,
     on: Boolean,
@@ -88,7 +96,7 @@ fun SettingSwitchRow(
         icon = icon,
         name = name,
         description = description,
-        failed = failed,
+        descriptionColor = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
         modifier = modifier
             .panelPiece(piece, MaterialTheme.colorScheme.surfaceVariant)
             .toggleable(value = on, role = Role.Switch, onValueChange = onChange),
@@ -100,7 +108,7 @@ fun SettingSwitchRow(
 
 /**
  * A row of a settings panel, a piece of it ([PanelPiece]): its icon, in the text's color, then its
- * name and, 4 dp under it, what it does, in grey unless it has [failed], then [end].
+ * name and, 4 dp under it, what it does, in grey unless [descriptionColor] is another, then [end].
  * 56 dp tall at least; with more lines, as tall as they need.
  */
 @Composable
@@ -108,8 +116,8 @@ private fun SettingRowLayout(
     @DrawableRes icon: Int,
     name: String,
     description: String?,
-    failed: Boolean,
     modifier: Modifier = Modifier,
+    descriptionColor: Color = Gray,
     end: @Composable RowScope.() -> Unit,
 ) {
     Row(
@@ -138,7 +146,7 @@ private fun SettingRowLayout(
                 Text(
                     text = description,
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        color = if (failed) MaterialTheme.colorScheme.onSurface else Gray,
+                        color = descriptionColor,
                         fontWeight = FontWeight.Normal,
                     ),
                 )

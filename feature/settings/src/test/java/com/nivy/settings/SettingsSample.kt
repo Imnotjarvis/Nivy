@@ -6,10 +6,7 @@ import com.nivy.base.model.NumberDisplayFormat
 import com.nivy.base.model.Theme
 import kotlinx.collections.immutable.persistentSetOf
 
-/**
- * Settings once they're read: in euros, the lock and every feature off, no Insights key added, and payments
- * from notifications offered, as from Android 11, and off.
- */
+/** Settings once they're read: in euros, the lock and every feature off, no Insights key added. */
 internal val SampleSettingsState = SettingsState(
     currencyCode = "EUR",
     currentTheme = Theme.LIGHT,
@@ -24,5 +21,4 @@ internal val SampleSettingsState = SettingsState(
     progressState = false,
     featuresOn = persistentSetOf(),
     loaded = true,
-    paymentsFromNotifications = PaymentsFromNotifications.Off,
 )

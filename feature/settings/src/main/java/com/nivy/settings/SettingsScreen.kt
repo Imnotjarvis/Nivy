@@ -21,8 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import com.nivy.design.system.typography.numberLabelMedium
 import com.nivy.navigation.rememberOnBack
 import com.nivy.navigation.screenScopedViewModel
@@ -40,7 +38,6 @@ import com.nivy.wallet.ui.theme.modal.startDayOfMonthLine
 @Composable
 fun BoxWithConstraintsScope.SettingsScreen() {
     val viewModel: SettingsViewModel = screenScopedViewModel()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onShown() }
     UI(state = viewModel.uiState(), onEvent = viewModel::onEvent)
 }
 

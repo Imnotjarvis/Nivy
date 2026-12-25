@@ -66,7 +66,7 @@ class UndoViewModel @Inject constructor(
                     DataWriteEvent.TransactionsChanged -> outsideChanges++
                     // What it would put back belongs to the data that was replaced.
                     DataWriteEvent.AllDataChange -> undoOffers.current.value?.let(undoOffers::withdraw)
-                    DataWriteEvent.AccountsChanged, DataWriteEvent.PaymentNotificationsChanged -> Unit
+                    DataWriteEvent.AccountsChanged -> Unit
                 }
             }
         }

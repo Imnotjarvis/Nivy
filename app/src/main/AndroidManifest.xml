@@ -2,8 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- INTERNET is declared only by shared:data:core, the one module that goes online, and denied
-         below to the process that reads notifications.
+    <!-- INTERNET is declared only by shared:data:core, the one module that goes online.
          Files are read and written through the system file picker, so no storage permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -25,17 +24,6 @@
         android:theme="@style/AppTheme"
         tools:ignore="LockedOrientationActivity"
         tools:targetApi="tiramisu">
-
-        <!-- The processes the app runs in. The one that reads notifications has no internet, which
-             Android itself refuses it, from Android 11. Every process a component names has to be
-             here, or the app doesn't install. Only the app's own manifest can say it: the build
-             drops a module's. -->
-        <processes>
-            <process />
-            <process android:process=":reader">
-                <deny-permission android:name="android.permission.INTERNET" />
-            </process>
-        </processes>
 
         <!-- Components the system stores by class name keep their com.ivy names, written in full:
              a short ".Name" would resolve against the com.nivy.wallet namespace. -->

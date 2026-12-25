@@ -17,9 +17,6 @@ private val saveMap = mutableMapOf<String, KeyParams>()
 // How far down each page that another covers was, by its key.
 private val coveredPages = mutableMapOf<String, Int>()
 
-// The same of those that are lists: the first row in sight, and how far down it.
-private val coveredLists = mutableMapOf<String, Pair<Int, Int>>()
-
 @Immutable
 private data class KeyParams(
     val params: String,
@@ -61,26 +58,6 @@ fun rememberPageScrollState(key: String, covered: () -> Boolean): ScrollState {
         onDispose { if (stillThere()) coveredPages[key] = scrollState.value else coveredPages.remove(key) }
     }
     return scrollState
-}
-
-/** [rememberPageScrollState] of a page that's a list, for a screen that's the same object each time it opens. */
-@Composable
-fun rememberPageListState(key: String, covered: () -> Boolean): LazyListState {
-    val listState = rememberSaveable(saver = LazyListState.Saver) {
-        val (index, offset) = coveredLists[key] ?: (0 to 0)
-        LazyListState(index, offset)
-    }
-    val stillThere by rememberUpdatedState(covered)
-    DisposableEffect(key) {
-        onDispose {
-            if (stillThere()) {
-                coveredLists[key] = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-            } else {
-                coveredLists.remove(key)
-            }
-        }
-    }
-    return listState
 }
 
 /**

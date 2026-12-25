@@ -10,7 +10,7 @@ import java.util.UUID
 
 /**
  * A new transaction's draft, on the screen's account or else the last one chosen, with the screen's
- * card or else the account's default one, and the title, the amount and the time it's filled in with.
+ * card or else the account's default one, and the title and amount a quick add fills in.
  */
 internal suspend fun newDraft(
     screen: EditTransactionScreen,
@@ -33,7 +33,6 @@ internal suspend fun newDraft(
         amount = screen.amount ?: 0.0,
         toAmount = 0.0,
         title = screen.title,
-        dateTime = screen.time,
         creditCardId = card?.id?.value,
     )
 }

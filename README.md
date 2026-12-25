@@ -17,7 +17,6 @@ shared/
   base/       common utilities
   data/       Room database, repositories and data models
   domain/     business logic
-  payment-reader/  reads payment notifications, in a process without internet
   ui/         design system, navigation and shared components
 buildSrc/     Gradle convention plugins
 gradle/       version catalog and wrapper
