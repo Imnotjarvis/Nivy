@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.service.notification.NotificationListenerService
+import androidx.annotation.ChecksSdkIntAtLeast
 import com.nivy.paymentreader.Handover
 import com.nivy.paymentreader.PaymentListener
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -35,6 +36,7 @@ class AndroidReaderOnPhone @Inject constructor(
     // The access is the listener's, not the app's: another of Nivy's could have it without this one.
     private val listener = ComponentName(context, PaymentListener::class.java)
 
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.R)
     override val available: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
 
     override fun allowed(): Boolean =

@@ -1,14 +1,12 @@
 package com.nivy.paymentreader
 
 import android.annotation.SuppressLint
-import android.annotation.TargetApi
 import android.app.Notification
 import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.res.Resources
 import android.database.ContentObserver
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -23,7 +21,6 @@ import java.time.Instant
  * Android keeps the access a person gave under this class's name: renaming or moving it takes the
  * access away. Its manifest entry turns it on from Android 11.
  */
-@TargetApi(Build.VERSION_CODES.R)
 class PaymentListener : NotificationListenerService() {
     // Everything happens on this thread, as waiting for the main process would hold up Android's.
     private val thread = HandlerThread("payment-reader")

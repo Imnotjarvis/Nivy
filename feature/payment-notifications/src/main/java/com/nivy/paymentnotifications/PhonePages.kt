@@ -26,7 +26,10 @@ class PhonePages @Inject constructor(
      */
     val fromFile: Boolean by lazy {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            context.packageManager.getInstallSourceInfo(context.packageName).packageSource in FromFile
+            context.packageManager.getInstallSourceInfo(context.packageName).packageSource in setOf(
+                PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE,
+                PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE,
+            )
     }
 
     /** Whether Android shows the notifications of the payments added. */
@@ -35,10 +38,12 @@ class PhonePages @Inject constructor(
     /** Opens where Android lets Nivy read notifications, or stops it. */
     fun openAccess(from: RootScreen) {
         val listener = ComponentName(context, PaymentListener::class.java).flattenToString()
-        val own = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener)
+        val opened = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && from.openPage(
+            Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener)
+        )
         // Without that page the phone has a list of every app's switch.
-        if (!from.openPage(own)) from.openPage(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        if (!opened) from.openPage(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
 
     /** Opens Android's page about Nivy. */
@@ -57,11 +62,6 @@ class PhonePages @Inject constructor(
     }
 
     private companion object {
-        val FromFile = setOf(
-            PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE,
-            PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE,
-        )
-
         // As Samsung tells developers to open it: developer.samsung.com/mobile/app-management.html
         const val SamsungSleepingApps = "com.samsung.android.sm.ACTION_OPEN_CHECKABLE_LISTACTIVITY"
         const val SamsungBattery = "com.samsung.android.lool"

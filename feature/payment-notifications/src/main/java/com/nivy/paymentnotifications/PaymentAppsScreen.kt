@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ internal fun BoxWithConstraintsScope.PaymentAppsUI(state: PaymentAppsState, onEv
 }
 
 @Composable
+@ReadOnlyComposable
 private fun AppsPage.action(): String = when {
     changing -> stringResource(R.string.save)
     chosen.isEmpty() -> stringResource(R.string.payments_continue)

@@ -1,5 +1,6 @@
 package com.nivy.paymentreader
 
+import android.content.ContentResolver
 import android.net.Uri
 import android.os.Bundle
 import java.time.Instant
@@ -34,7 +35,7 @@ object Handover {
     fun pingUri(applicationId: String): Uri = uri(applicationId, "ping")
 
     private fun uri(applicationId: String, path: String): Uri =
-        Uri.parse("content://${authority(applicationId)}/$path")
+        Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority(authority(applicationId)).path(path).build()
 }
 
 /** The chosen apps, by package name, each with its name. */

@@ -288,15 +288,15 @@ class RootActivity : ComponentActivity(), RootScreen {
     }
 
     override fun askToNotify() {
-        val permission = Manifest.permission.POST_NOTIFICATIONS
-        // Before Android 13 there's nothing to ask for: only its page turns them on again.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
         ) {
-            openNotificationSettings()
-        } else {
             hadRefusedOnce = hasRefusedOnce()
-            askToNotifyLauncher.launch(permission)
+            askToNotifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            // Before Android 13 there's nothing to ask for: only its page turns them on again.
+            openNotificationSettings()
         }
     }
 

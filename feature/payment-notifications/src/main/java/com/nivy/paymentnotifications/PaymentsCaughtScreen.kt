@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
 import com.nivy.base.model.TransactionType
 import com.nivy.design.system.colors.incomeGreen
@@ -115,6 +116,7 @@ private fun NotAddedRow(payment: NotAddedFromNotification, piece: PanelPiece, on
 
 /** "25.00 EUR at Esselunga", "25.00 EUR from Mario Rossi", or what's known of it. */
 @Composable
+@ReadOnlyComposable
 private fun NotAddedFromNotification.what(): String? {
     val kept = keptAmount(amount ?: return shop, currency ?: return shop)
     val withWhom = when (way) {
