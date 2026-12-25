@@ -229,7 +229,8 @@ for apk in "$@"; do
     sleep 3
     check "$name" back || { fail=1; continue; }
 
-    adb shell am start -W -n "$PACKAGE/$ACTIVITY"
+    # From nothing, as the widgets open the app: under the page just left, the app is still there.
+    adb shell am start -W -n "$PACKAGE/$ACTIVITY" --activity-clear-task
     try_payments "$name" || fail=1
 done
 

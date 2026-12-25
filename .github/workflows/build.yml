@@ -611,7 +611,7 @@ jobs:
           script: |
             timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk > smoke.txt 2>&1; echo $? > build/smoke-exit-code
             scripts/tell.sh Smoke smoke.txt
-            timeout -k 10s 7m scripts/tryRealPayments.sh > real.txt 2>&1; scripts/tell.sh Real real.txt
+            [ "$(cat build/smoke-exit-code)" = 0 ] && timeout -k 10s 7m scripts/tryRealPayments.sh > real.txt 2>&1; scripts/tell.sh Real real.txt
             ./gradlew :shared:data:core:connectedDebugAndroidTest :shared:domain:connectedDebugAndroidTest --continue; echo $? > build/device-tests-exit-code
             scripts/checkInstrumentedTestsRan.sh shared/data/core shared/domain
             exit "$(( $(cat build/smoke-exit-code) | $(cat build/device-tests-exit-code) ))"
