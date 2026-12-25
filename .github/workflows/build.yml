@@ -379,11 +379,11 @@ jobs:
         run: ./gradlew --stop
 
       - name: Smoke test on an emulator
-        timeout-minutes: 28
+        timeout-minutes: 20
         uses: $/.github/actions/emulator
         with:
           script: |
-            timeout -k 10s 5m scripts/smokeTestApks.sh app/build/outputs/apk/demo/app-demo.apk > smoke.txt 2>&1; code=$?; scripts/tell.sh Smoke smoke.txt; exit $code
+            timeout -k 10s 5m scripts/smokeTestApks.sh app/build/outputs/apk/demo/app-demo.apk
             timeout -k 10s 3m scripts/testSignedUpdate.sh app/build/outputs/apk/demo/app-demo.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -604,14 +604,12 @@ jobs:
           path: apks
 
       - name: Smoke test and instrumented tests on an emulator
-        timeout-minutes: 28
+        timeout-minutes: 20
         uses: $/.github/actions/emulator
         with:
           # The instrumented tests run even when the smoke test fails, whose result comes last.
           script: |
-            timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk > smoke.txt 2>&1; echo $? > build/smoke-exit-code
-            scripts/tell.sh Smoke smoke.txt
-            [ "$(cat build/smoke-exit-code)" = 0 ] && timeout -k 10s 7m scripts/tryRealPayments.sh > real.txt 2>&1; scripts/tell.sh Real real.txt
+            timeout -k 10s 5m scripts/smokeTestApks.sh apks/app-debug.apk; echo $? > build/smoke-exit-code
             ./gradlew :shared:data:core:connectedDebugAndroidTest :shared:domain:connectedDebugAndroidTest --continue; echo $? > build/device-tests-exit-code
             scripts/checkInstrumentedTestsRan.sh shared/data/core shared/domain
             exit "$(( $(cat build/smoke-exit-code) | $(cat build/device-tests-exit-code) ))"

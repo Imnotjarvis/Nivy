@@ -1,0 +1,35 @@
+# For this run alone, with the APK a Build run left.
+name: Try
+on:
+  push:
+    branches: [claude/project-thread-mlruy5]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: try
+  cancel-in-progress: true
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['36', '37.0']
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-debug
+          path: apks
+          run-id: 51712867652
+          github-token: ${{ github.token }}
+      - uses: $/.github/actions/emulator
+        with:
+          api: ${{ matrix.api }}
+          script: |
+            timeout -k 10s 6m scripts/smokeTestApks.sh apks/app-debug.apk > smoke.txt 2>&1; echo $? > smoke-code; scripts/tell.sh Smoke smoke.txt
+            [ "$(cat smoke-code)" = 0 ] && timeout -k 10s 12m scripts/tryRealPayments.sh > real.txt 2>&1; scripts/tell.sh Real real.txt
