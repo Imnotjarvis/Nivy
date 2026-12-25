@@ -42,6 +42,8 @@ class SettingsInBackupTest {
             "consumer_price_index",
             "consumer_prices_tried_at",
         )
+        // Reading payments from notifications is turned on on the phone that reads them, never by a file.
+        val thisPhones = setOf("payments_from_notifications", "payments_heard_at")
 
         // when: every key the app declares
         val declared = AppPreferences::class.java.declaredFields
@@ -49,7 +51,8 @@ class SettingsInBackupTest {
             .map { field -> (field.apply { isAccessible = true }.get(null) as Preferences.Key<*>).name }
 
         // then
-        SettingsInBackup(here).current().keys shouldBe declared.toSet() - elsewhere - notSettings
+        SettingsInBackup(here).current().keys shouldBe
+            declared.toSet() - elsewhere - notSettings - thisPhones
     }
 
     @Test
@@ -63,6 +66,7 @@ class SettingsInBackupTest {
 
         // then
         restored.showNotifications() shouldBe false
+        restored.tellPayments() shouldBe false
         restored.hideAmounts.first() shouldBe true
         restored.transfersAsIncomeExpense() shouldBe true
         restored.minimalColors.first() shouldBe true
@@ -208,6 +212,7 @@ class SettingsInBackupTest {
 
     private suspend fun AppPreferences.changeEverySetting() {
         setShowNotifications(false)
+        setTellPayments(false)
         setHideAmounts(true)
         setTransfersAsIncomeExpense(true)
         setMinimalColors(true)

@@ -1,8 +1,9 @@
 # The database
 
 Nivy keeps everything in one Room database, `ivywallet.db`, defined by `NivyRoomDatabase`
-(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 145. Versions up to 130 come
-from Ivy Wallet; Nivy's own start at 131.
+(`shared/data/core/src/main/java/com/nivy/data/db/`). It's at version 146. Versions up to 130 come
+from Ivy Wallet; Nivy's own start at 131. It's opened with a write-ahead log on every phone, so that
+it can be read while a transaction is open.
 
 The oldest database the migrations upgrade is version 130, the one Nivy's first release had: Nivy
 is installed as an app of its own, so it never opens a database of Ivy Wallet's. `migrateAll` in
@@ -25,6 +26,20 @@ is installed as an app of its own, so it never opens a database of Ivy Wallet's.
 
 The app's database is opened with every migration (`addMigrations(*NivyRoomDatabase.migrations())`),
 so a missing one fails the instrumented tests rather than wiping anyone's data.
+
+## Taking a change back
+
+A phone's database never goes back a version: a Nivy that knows only an older one stops as it opens,
+with the data untouched. So a feature that needs a change to the schema comes in two pull requests:
+the schema's first, with its backups and "Delete all data", then the feature. Reverting the second one
+is safe on every phone. The first is never reverted: what it added goes with a new version.
+
+## Payments from notifications
+
+Three tables hold them. None has a column for a notification's title or text, nor may one be added:
+only the payment is kept. `payment_notifications` is this phone's log, and is never in a backup.
+`payment_sources` (the apps chosen and the cards seen in their notifications, with the account each
+pays from) and `known_shops` (each shop's last payment) are.
 
 ## Data migrations
 

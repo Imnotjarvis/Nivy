@@ -14,13 +14,15 @@ interface WriteCreditCardDao {
 
     /**
      * Deletes the card. What was bought with it stays on the date it was charged, as a plain
-     * expense; its planned payments and quick adds stay, paid from the account.
+     * expense; its planned payments, its quick adds and the apps and cards that paid with it stay,
+     * paid from the account.
      */
     @Transaction
     suspend fun deleteById(id: UUID) {
         unlinkTransactions(id)
         unlinkPlannedPaymentRules(id)
         unlinkQuickAdds(id)
+        unlinkPaymentSources(id)
         deleteCreditCardRow(id)
     }
 
@@ -43,11 +45,30 @@ interface WriteCreditCardDao {
     @Query("UPDATE quick_adds SET creditCardId = NULL WHERE creditCardId = :id")
     suspend fun unlinkQuickAdds(id: UUID)
 
+    @Query("UPDATE payment_sources SET creditCardId = NULL WHERE creditCardId = :id")
+    suspend fun unlinkPaymentSources(id: UUID)
+
     @Query("DELETE FROM credit_cards WHERE id = :id")
     suspend fun deleteCreditCardRow(id: UUID)
 
+    /**
+     * Deletes the cards of an account that's deleted with all it holds. Only the apps and cards that
+     * paid with one stay, without it, as they do without the account.
+     */
+    @Transaction
+    suspend fun deleteAllByAccountId(accountId: UUID) {
+        unlinkPaymentSourcesOfAccount(accountId)
+        deleteCreditCardRowsOfAccount(accountId)
+    }
+
+    @Query(
+        "UPDATE payment_sources SET creditCardId = NULL " +
+            "WHERE creditCardId IN (SELECT id FROM credit_cards WHERE accountId = :accountId)"
+    )
+    suspend fun unlinkPaymentSourcesOfAccount(accountId: UUID)
+
     @Query("DELETE FROM credit_cards WHERE accountId = :accountId")
-    suspend fun deleteAllByAccountId(accountId: UUID)
+    suspend fun deleteCreditCardRowsOfAccount(accountId: UUID)
 
     @Query("DELETE FROM credit_cards")
     suspend fun deleteAll()

@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nivy.data.db.migration.Migration130to131_DropUsers
 import com.nivy.data.db.migration.Migration131to132_DeleteSoftDeleted
 import com.nivy.data.db.migration.Migration135to136_CreditCards
+import io.kotest.matchers.collections.shouldNotContainAnyOf
 import io.kotest.matchers.shouldBe
 import org.junit.Rule
 import org.junit.Test
@@ -43,6 +44,36 @@ class NivyRoomDatabaseMigrationTest {
         newDb.query("SELECT COUNT(*) FROM payment_notifications").use {
             it.moveToFirst()
             it.getInt(0) shouldBe 0
+        }
+        newDb.close()
+    }
+
+    @Test
+    fun migrate145to146_PaymentNotificationsWithoutTheirText() {
+        helper.createDatabase(TestDb, 145).close()
+
+        // The two tables from 140 again, without the notifications' text, and the shops': Room adds them,
+        // and checks the schema.
+        val newDb = helper.runMigrationsAndValidate(TestDb, 146, true)
+
+        newDb.execSQL(
+            "INSERT INTO payment_sources (kind, id, name, accountId, creditCardId, guessed) " +
+                "VALUES ('app', 'com.example.bank', 'Bank', '${UUID.randomUUID()}', NULL, 1)"
+        )
+        newDb.execSQL(
+            "INSERT INTO payment_notifications (id, packageName, appName, postTime, keyMark, textMark, outcome, " +
+                "way, cents, currency, merchant) VALUES ('${UUID.randomUUID()}', " +
+                "'com.example.bank', 'Bank', 1798000000000, 7, 65535, 'Added', 'Spent', 1250, 'EUR', 'Bakery')"
+        )
+        newDb.query("SELECT * FROM payment_notifications").use {
+            it.columnNames.toList() shouldNotContainAnyOf listOf("title", "text")
+            it.moveToFirst()
+            it.isNull(it.getColumnIndexOrThrow("transactionId")) shouldBe true
+        }
+        newDb.execSQL("INSERT INTO known_shops (name, transactionId) VALUES ('bakery', '${UUID.randomUUID()}')")
+        newDb.query("SELECT title, categoryId FROM known_shops WHERE name = 'bakery'").use {
+            it.moveToFirst()
+            (it.isNull(0) && it.isNull(1)) shouldBe true
         }
         newDb.close()
     }
@@ -158,8 +189,8 @@ class NivyRoomDatabaseMigrationTest {
             close()
         }
 
-        // Payment notifications wait on their own branch: their two tables go, read or not, and
-        // Room checks that nothing else changed.
+        // The two tables go, with the notifications' text they kept, and Room checks that nothing
+        // else changed.
         val newDb = helper.runMigrationsAndValidate(TestDb, 141, true)
 
         newDb.query(

@@ -251,6 +251,19 @@ class AppPreferences @Inject constructor(
     suspend fun declinedAutomaticPayments(): Set<String> = get(DeclinedAutomaticPayments, emptySet())
     suspend fun setDeclinedAutomaticPayments(ids: Set<String>) = set(DeclinedAutomaticPayments, ids)
 
+    /** Whether the payments the chosen apps' notifications tell of are added, as it changes: off until turned on. */
+    val paymentsFromNotifications: Flow<Boolean> =
+        dataStore.data.map { it[PaymentsFromNotifications] ?: false }.distinctUntilChanged()
+    suspend fun setPaymentsFromNotifications(on: Boolean) = set(PaymentsFromNotifications, on)
+
+    /** Whether Nivy says so, with a notification of its own, when it adds a payment from another app's. */
+    suspend fun tellPayments(): Boolean = get(TellPayments, true)
+    suspend fun setTellPayments(tell: Boolean) = set(TellPayments, tell)
+
+    /** When a chosen app last posted a notification that Nivy got, or null if none did. */
+    suspend fun paymentsHeardAt(): Instant? = dataStore.data.first()[PaymentsHeardAt]?.let(Instant::ofEpochMilli)
+    suspend fun setPaymentsHeardAt(at: Instant) = set(PaymentsHeardAt, at.toEpochMilli())
+
     private suspend fun <T> get(key: Preferences.Key<T>, default: T): T =
         dataStore.data.first()[key] ?: default
 
@@ -288,6 +301,9 @@ class AppPreferences @Inject constructor(
         private val ConsumerPriceIndex = stringPreferencesKey("consumer_price_index")
         private val ConsumerPricesTriedAt = longPreferencesKey("consumer_prices_tried_at")
         private val DeclinedAutomaticPayments = stringSetPreferencesKey("declined_automatic_payments")
+        private val PaymentsFromNotifications = booleanPreferencesKey("payments_from_notifications")
+        private val TellPayments = booleanPreferencesKey("tell_payments")
+        private val PaymentsHeardAt = longPreferencesKey("payments_heard_at")
         private const val CardDismissedSuffix = "_cj_dismissed"
 
         // The settings that used to live in the database's settings table.

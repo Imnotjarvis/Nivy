@@ -16,6 +16,7 @@ import com.nivy.data.repository.CategoryRepository
 import com.nivy.data.repository.CreditCardRepository
 import com.nivy.data.repository.ExchangeRatesRepository
 import com.nivy.data.repository.LoanRepository
+import com.nivy.data.repository.PaymentNotificationRepository
 import com.nivy.data.repository.PlannedPaymentRuleRepository
 import com.nivy.data.repository.QuickAddRepository
 import com.nivy.data.repository.SimulationRepository
@@ -47,6 +48,7 @@ class DeleteAllDataUseCase @Inject constructor(
     private val loanRepository: LoanRepository,
     private val quickAddRepository: QuickAddRepository,
     private val simulationRepository: SimulationRepository,
+    private val paymentNotificationRepository: PaymentNotificationRepository,
     private val insightsSettings: InsightsSettings,
     private val weeklyBackupUseCase: WeeklyBackupUseCase,
 ) {
@@ -67,6 +69,7 @@ class DeleteAllDataUseCase @Inject constructor(
                 loanRepository.deleteAll()
                 quickAddRepository.deleteAll()
                 simulationRepository.deleteAll()
+                paymentNotificationRepository.deleteAll()
             }
             // Before the settings, which say what folder to give back.
             weeklyBackupUseCase.turnOff()
