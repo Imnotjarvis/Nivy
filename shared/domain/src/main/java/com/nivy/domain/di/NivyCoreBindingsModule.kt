@@ -2,6 +2,8 @@ package com.nivy.domain.di
 
 import com.nivy.domain.features.Features
 import com.nivy.domain.features.NivyFeatures
+import com.nivy.domain.notification.AndroidReaderOnPhone
+import com.nivy.domain.notification.ReaderOnPhone
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.EntryPoint
@@ -13,6 +15,9 @@ import dagger.hilt.components.SingletonComponent
 interface NivyCoreBindingsModule {
     @Binds
     fun bindFeatures(features: NivyFeatures): Features
+
+    @Binds
+    fun bindReaderOnPhone(reader: AndroidReaderOnPhone): ReaderOnPhone
 }
 
 @EntryPoint

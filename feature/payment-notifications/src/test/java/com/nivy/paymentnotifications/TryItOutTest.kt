@@ -1,0 +1,183 @@
+package com.nivy.paymentnotifications
+
+import com.nivy.base.model.NumberDisplayFormat
+import com.nivy.base.resource.AndroidResourceProvider
+import com.nivy.data.preferences.AppPreferences
+import com.nivy.domain.notification.PaymentReader
+import com.nivy.paymentreader.Counted
+import com.nivy.paymentreader.Handed
+import com.nivy.paymentreader.MoneyWay
+import com.nivy.paymentreader.NotPayment
+import com.nivy.paymentreader.NotificationText
+import com.nivy.paymentreader.PaymentNotificationReader
+import com.nivy.paymentreader.Reading
+import com.nivy.paymentreader.inCents
+import com.nivy.ui.R
+import com.nivy.ui.testing.measuringPaparazzi
+import com.nivy.wallet.utils.AppNumberFormat
+import io.kotest.assertions.assertSoftly
+import io.kotest.assertions.withClue
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+import java.util.Locale
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TryItOutTest {
+    // For the app's words.
+    @get:Rule
+    val paparazzi = measuringPaparazzi {}
+
+    private var format = NumberDisplayFormat.POINT
+    private val phone = FakePaymentsOnPhone()
+    private val reader = mockk<PaymentReader> { coEvery { isListening() } returns true }
+    private val preferences = mockk<AppPreferences> { every { numberFormat } answers { flowOf(format) } }
+    private val words by lazy { AndroidResourceProvider(paparazzi.context) }
+    private val tryItOut by lazy { TryItOut(reader, phone, preferences, words) }
+
+    @After
+    fun tearDown() {
+        AppNumberFormat.phoneLanguage = Locale::getDefault
+    }
+
+    // ---- What it posts
+
+    @Test
+    fun `it reads as the made-up payment, in every format and language numbers are written in`() = runTest {
+        // given
+        val written = mutableSetOf<String>()
+        val languages = listOf("en", "it", "de-CH", "fr", "sv", "ar-EG", "fa", "mr", "bn", "my", "ne")
+
+        assertSoftly {
+            for (language in languages) for (chosen in NumberDisplayFormat.entries) {
+                AppNumberFormat.phoneLanguage = { Locale.forLanguageTag(language) }
+                format = chosen
+                phone.onMadeUp = { written += phone.madeUp.orEmpty().replace('\u00A0', ' ') }
+
+                // when
+                val went = tryOnce { tryItOut.handedOver(handedOver(read())) }
+
+                // then
+                withClue("$language, $chosen: ${read()}") { went shouldBe TryIt.Read }
+            }
+        }
+        written shouldBe setOf(
+            "Made-up payment\nYou paid 1.00 EUR at Test Shop",
+            "Made-up payment\nYou paid 1,00 EUR at Test Shop",
+        )
+    }
+
+    // ---- How it goes
+
+    @Test
+    fun `nothing is posted before the reader is listening, as it would never read it`() = runTest {
+        // given
+        coEvery { reader.isListening() } returns false
+
+        // then
+        tryItOut.run() shouldBe TryIt.NotHeard
+        phone.madeUpShown shouldBe 0
+    }
+
+    @Test
+    fun `it waits 10 seconds for it to come back, and takes it away either way`() = runTest {
+        // when
+        val went = tryOnce { phone.madeUp shouldBe "Made-up payment\nYou paid 1.00\u00A0EUR at Test Shop" }
+
+        // then
+        went shouldBe TryIt.NotHeard
+        currentTime shouldBe 10_000
+        phone.madeUp.shouldBeNull()
+
+        // when: tried again, and it comes back
+        val again = tryOnce { tryItOut.handedOver(handedOver(madeUp)) }
+
+        // then
+        again shouldBe TryIt.Read
+        phone.madeUp.shouldBeNull()
+    }
+
+    @Test
+    fun `one that reads as anything but the made-up payment isn't it`() = runTest {
+        // given
+        val others = listOf(
+            madeUp.copy(way = null, merchant = null),
+            madeUp.copy(way = MoneyWay.Received),
+            madeUp.copy(cents = 10_000),
+            madeUp.copy(currency = "USD"),
+            madeUp.copy(merchant = "Test"),
+            madeUp.copy(card = "1501"),
+            madeUp.copy(counterpart = Counted(110, "USD")),
+        ).map(::handedOver) + Handed.NotAdded(phone.ownApp, Instant.EPOCH, 0, NotPayment.Hidden)
+
+        // then
+        tryOnce { others.forEach(tryItOut::handedOver) } shouldBe TryIt.NotHeard
+    }
+
+    @Test
+    fun `one that came back before isn't this one`() = runTest {
+        // given
+        tryItOut.handedOver(handedOver(madeUp))
+
+        // then
+        tryItOut.run() shouldBe TryIt.NotHeard
+    }
+
+    @Test
+    fun `the page left while it waits, it's taken away`() = runTest {
+        // given
+        val trying = launch { tryItOut.run() }
+        runCurrent()
+
+        // when
+        trying.cancel()
+        runCurrent()
+
+        // then
+        phone.madeUp.shouldBeNull()
+    }
+
+    // ----
+
+    /** How a try goes, with [posted] once it's posted. */
+    private suspend fun TestScope.tryOnce(posted: () -> Unit): TryIt {
+        val trying = async { tryItOut.run() }
+        runCurrent()
+        posted()
+        return trying.await()
+    }
+
+    // What the reader makes of the notification that's there, its own app's being without a name.
+    private fun read(): Reading {
+        val (title, text) = phone.madeUp?.split('\n') ?: listOf(null, null)
+        return PaymentNotificationReader.read(NotificationText(phone.ownApp, appName = null, title, text))
+    }
+
+    private fun handedOver(reading: Reading): Handed = when (reading) {
+        is Reading.Money -> Handed.Payment(phone.ownApp, Instant.EPOCH, keyMark = 0, textMark = 0, money = reading)
+        is Reading.Ignored -> Handed.NotAdded(phone.ownApp, Instant.EPOCH, keyMark = 0, why = reading.why)
+    }
+
+    private val madeUp
+        get() = Reading.Money(
+            way = MoneyWay.Spent,
+            cents = MadeUpPayment.Amount.inCents(),
+            currency = MadeUpPayment.Currency,
+            merchant = words.getString(R.string.payments_try_shop),
+            card = null,
+        )
+}

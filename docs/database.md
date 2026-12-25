@@ -37,9 +37,25 @@ is safe on every phone. The first is never reverted: what it added goes with a n
 ## Payments from notifications
 
 Three tables hold them. None has a column for a notification's title or text, nor may one be added:
-only the payment is kept. `payment_notifications` is this phone's log, and is never in a backup.
-`payment_sources` (the apps chosen and the cards seen in their notifications, with the account each
-pays from) and `known_shops` (each shop's last payment) are.
+only the payment is kept.
+
+- `payment_notifications` is this phone's log: each payment read, whether it was added and why not,
+  and the transaction it added, or the one entered by hand or planned that it's the same as. It's
+  kept for 30 days (`KeptNotifications.deleteOld`, as Nivy opens too) and is never in a backup. A
+  transaction deleted since leaves its row, which then reads as undone. Another notification of a
+  payment already read has a row too (`SamePayment`, `about` that one): it's never listed, and its
+  own repeats are known by it. `guessedAccount` is the account a payment was put on while nobody had
+  said what its app or card pays from: once someone does, it moves from there.
+- `payment_sources` holds the apps chosen and the cards seen in their notifications, each with the
+  account it pays from, or that account's credit card. An app starts with the account used most, and is
+  `guessed` until a person gives it one. It's in backups. A deleted credit card leaves it on the account
+  (`WriteCreditCardDao`). A deleted account leaves it too, but for its credit card: the app stays
+  chosen, and its page asks for another account.
+- `known_shops` has a row for each name that notifications give a shop, or a person, with the
+  transaction of the last payment from there: the next one gets the title and category that transaction
+  has by then. The last income from there has a row of its own, with a `+` before the name. `title` and
+  `categoryId` are what that transaction was added with, for once it's deleted. It's kept as long as the
+  data is, and is in backups.
 
 ## Data migrations
 

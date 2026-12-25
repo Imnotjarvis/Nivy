@@ -8,6 +8,9 @@ android {
 }
 
 dependencies {
+    // What it hands over is what this module's functions take.
+    api(projects.shared.paymentReader)
+
     implementation(projects.shared.base)
     implementation(projects.shared.data.core)
 

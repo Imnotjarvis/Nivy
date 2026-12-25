@@ -27,6 +27,9 @@ import com.nivy.navigation.LoanDetailsScreen
 import com.nivy.navigation.LoansScreen
 import com.nivy.navigation.MainScreen
 import com.nivy.navigation.OnboardingScreen
+import com.nivy.navigation.PaymentAppsScreen
+import com.nivy.navigation.PaymentNotificationsScreen
+import com.nivy.navigation.PaymentsCaughtScreen
 import com.nivy.navigation.PieChartStatisticScreen
 import com.nivy.navigation.PlannedPaymentsScreen
 import com.nivy.navigation.QuickAddsScreen
@@ -38,6 +41,9 @@ import com.nivy.navigation.SearchScreen
 import com.nivy.navigation.SettingsScreen
 import com.nivy.navigation.TransactionsScreen
 import com.nivy.onboarding.OnboardingScreen
+import com.nivy.paymentnotifications.PaymentAppsScreen
+import com.nivy.paymentnotifications.PaymentNotificationsScreen
+import com.nivy.paymentnotifications.PaymentsCaughtScreen
 import com.nivy.piechart.PieChartStatisticScreen
 import com.nivy.planned.edit.EditPlannedScreen
 import com.nivy.planned.list.PlannedPaymentsScreen
@@ -103,5 +109,8 @@ private fun BoxWithConstraintsScope.Page(screen: Screen?) {
         is CSVScreen -> CSVScreen(screen = screen)
         is SimulatorScreen -> SimulatorScreen(screen = screen)
         is InsightsScreen -> InsightsScreen()
+        is PaymentNotificationsScreen -> PaymentNotificationsScreen()
+        is PaymentAppsScreen -> PaymentAppsScreen()
+        is PaymentsCaughtScreen -> PaymentsCaughtScreen()
     }
 }

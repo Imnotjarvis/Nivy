@@ -5,13 +5,14 @@ import androidx.annotation.StringRes
 import com.nivy.base.SaveHaptics
 import com.nivy.base.Toaster
 import timber.log.Timber
+import java.io.IOException
 import javax.inject.Inject
 
 /**
  * Changes the person asked for, written with their failure shown. A database that can't take a
- * write, full or locked, throws; uncaught in a view model's scope, that ends the app. Here it shows
- * a message instead, and the screen stays as it was. Cancellation isn't a database failure and goes
- * on as one.
+ * write, full or locked, throws, as the settings' file does; uncaught in a view model's scope, that
+ * ends the app. Here it shows a message instead, and the screen stays as it was. Cancellation isn't a
+ * failed write and goes on as itself.
  */
 class UserWrites @Inject constructor(
     private val toaster: Toaster,
@@ -22,9 +23,15 @@ class UserWrites @Inject constructor(
         write()
         true
     } catch (e: SQLiteException) {
+        show(failed, e)
+    } catch (e: IOException) {
+        show(failed, e)
+    }
+
+    private suspend fun show(@StringRes failed: Int, e: Exception): Boolean {
         Timber.e(e)
         toaster.show(failed)
-        false
+        return false
     }
 
     /**

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Android keeps notification access under this class name: it must never change, or the
+             access goes. It runs in a process of its own, which the app's manifest keeps offline.
+             Silent notifications too, as Google Wallet's can be; never conversations. -->
+        <service
+            android:name="com.nivy.paymentreader.PaymentListener"
+            android:enabled="@bool/payment_reader_available"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:process=":reader">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="alerting|silent" />
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations" />
+        </service>
+    </application>
+</manifest>
