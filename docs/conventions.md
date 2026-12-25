@@ -846,11 +846,13 @@ One that looks smaller than those around it gives way to another drawing, as
 - **Page headers:** every page has the same header (`PageHeader`), so nothing jumps from one to the
   next: its title in 24 sp, centered on a row 48 dp tall, 20 dp below the status bar. A page opened
   from another has the arrow that leaves it at the row's start, where Home has its menu button, and
-  its title 8 dp after it; a tab has its title there. At the end are the page's own round buttons,
-  48 dp each and 8 dp apart, whose names TalkBack reads, Delete last and red. What's under the row
-  starts 16 dp below it, or 8 dp for a grey line that goes with the title. A title is never cut or
-  made smaller: too long for its room, it goes on onto a second line, and where one of its words has
-  no room beside the buttons, it goes under them. The header scrolls away with its page; where it
+  its title 16 dp after it, as far from the button as the arrow is from the button's edge; a tab has
+  its title there. At the end are the page's own round buttons, 48 dp each and 8 dp apart, whose
+  names TalkBack reads, Delete last and red. What's under the row starts 16 dp below it, or 8 dp for
+  a grey line that goes with the title. A title is never cut or made smaller: too long for its room,
+  it goes on onto a second line, and where one of its words has no room beside the buttons, it goes
+  under them. Where 12 dp after the arrow saves it a line, as it does Categories' on a phone 360 dp
+  wide, it starts there. The header scrolls away with its page; where it
   stays, as in Reports, Expenses, Insights and a budget's page, it's solid, and on Expenses, Income
   and a budget's page, once the total under it has scrolled away, the total takes the title's place
   ("Expenses 1,480.00 EUR", `TotalPageHeader`). An account's, a category's or a loan's page has its
